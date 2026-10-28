@@ -16,6 +16,8 @@ async def test_actual_solidcraft_build(tmp_path,spec):
     folder=Path(result['directory'])
     checks=json.loads((folder/'validation.json').read_text())['tube_checks']
     assert all(c['passed'] and c['closed'] for c in checks)
+    interfaces=json.loads((folder/'interfaces.json').read_text())
+    assert interfaces['datums']['head_top']['origin_mm']==[spec.reach,0,spec.stack]
     native=Path(result['native'])
     assert native.stat().st_size>1000
     assert Path(result['step']).stat().st_size>1000

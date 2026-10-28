@@ -9,6 +9,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .models import FrameSpec
+from .interfaces import frame_interfaces
 from .geometry import solve, sub, unit, cross, norm
 
 
@@ -112,6 +113,7 @@ async def build_frame(spec: FrameSpec, *, root: Path | None = None):
         (folder/name).write_text(json.dumps(value,indent=2,allow_nan=False)+'\n')
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
+    write('interfaces.json',frame_interfaces(spec))
     executable=os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
     if not executable:
         write('status.json',{'status':'failed','reason':'solidcraft-cli not found'})

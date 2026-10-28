@@ -18,6 +18,13 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert result['records'][0]['id']=='bfs-jbypm3019'
             result=decode_result(await s.call_tool('frame_solve',{'spec':{'reach':402}}))
             assert result['points']['head_top'][0]==402
+            frames=decode_result(await s.call_tool('frame_interfaces',{'spec':{}}))
+            target=frames['datums']['head_bottom']
+            placement=decode_result(await s.call_tool('component_place',{'request':{
+                'source':{'name':'test_asset','origin_mm':[0,0,0],'basis':'proxy'},
+                'target':target}}))
+            assert placement['transform']['translation_mm']==target['origin_mm']
+            assert placement['compatibility']=='not_evaluated'
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))

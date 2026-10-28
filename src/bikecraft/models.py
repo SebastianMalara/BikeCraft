@@ -39,7 +39,7 @@ class FrameSpec(StrictModel):
     stack: float = Field(default=600, gt=200, lt=1000)
     head_angle: float = Field(default=69.5, gt=45, lt=90)
     head_length: float = Field(default=155, gt=30, lt=400)
-    seat_angle: float = Field(default=74, gt=45, lt=90)
+    seat_angle: float = Field(default=74, gt=45, lt=90, description="Legacy BB-to-seat-top chord angle in degrees; differs from upper tangent on a bent tube")
     seat_length: float = Field(default=500, gt=200, lt=800)
     chainstay: float = Field(default=420, gt=200, lt=700)
     bb_drop: float = Field(default=85, ge=-100, le=150)
