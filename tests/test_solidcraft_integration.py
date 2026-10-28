@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pytest
 from bikecraft.models import FrameSpec
+from bikecraft.specifications import from_geometry, FieldEvidence
 from bikecraft.solidcraft import build_frame
 
 pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Set BIKECRAFT_INTEGRATION=1 to run installed SolidCraft')
@@ -11,9 +12,11 @@ pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reaso
 @pytest.mark.asyncio
 @pytest.mark.parametrize('spec',[FrameSpec(),FrameSpec(reach=402,seat_bend_offset=0,top_tube={'code':'ZONL12670','trim_start':15,'reverse':True})])
 async def test_actual_solidcraft_build(tmp_path,spec):
-    result=await build_frame(spec,root=tmp_path)
+    document=from_geometry(spec,evidence={'reach':FieldEvidence(basis='measured',reference='test-fixture')})
+    result=await build_frame(spec,root=tmp_path,document=document)
     assert result['body_count']==10
     folder=Path(result['directory'])
+    assert json.loads((folder/'document.json').read_text())==document.model_dump(mode='json')
     checks=json.loads((folder/'validation.json').read_text())['tube_checks']
     assert all(c['passed'] and c['closed'] for c in checks)
     interfaces=json.loads((folder/'interfaces.json').read_text())

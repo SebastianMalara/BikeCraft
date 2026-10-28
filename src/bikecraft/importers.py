@@ -1,7 +1,9 @@
 """Explicit mapping for tabular CSV exports; no proprietary BCAD parser."""
+import hashlib
 import csv
 import io
 from .models import FrameSpec
+from .specifications import FieldEvidence, from_geometry
 
 REQUIRED_GEOMETRY={'reach','stack','head_angle','head_length','seat_angle','seat_length','chainstay','bb_drop'}
 NUMERIC_FIELDS=set(FrameSpec.model_fields)-{'name','top_tube','down_tube','source_id'}
@@ -34,7 +36,12 @@ def import_geometry_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
         except ValueError as exc: raise ValueError(f'{column}: expected a bare number in mm/degrees with decimal point') from exc
     values.update(name='Imported CSV geometry',source_id='user-csv')
     spec=FrameSpec.model_validate(values)
-    return {'spec':spec.model_dump(),'imported_fields':sorted(targets),
+    digest=hashlib.sha256(csv_text.encode('utf-8')).hexdigest()
+    evidence={field:FieldEvidence(basis='imported',reference=f'csv-sha256:{digest};row={row};column={column}',
+                                 note='CSV row is zero-based after the header; numeric values require mm/degrees.')
+              for column,field in column_map.items()}
+    document=from_geometry(spec,origin_format='tabular_csv',evidence=evidence)
+    return {'document':document.model_dump(),'spec':spec.model_dump(),'imported_fields':sorted(targets),
             'defaulted_fields':sorted(set(FrameSpec.model_fields)-set(values)),
             'ignored_columns':sorted(set(fields)-set(column_map)),
             'units':'mm / degrees, explicitly required; no conversion',

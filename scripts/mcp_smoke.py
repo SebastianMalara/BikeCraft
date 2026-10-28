@@ -17,7 +17,11 @@ async def main():
     async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):
         async with ClientSession(r,w) as session:
             await session.initialize()
-            result=decode_result(await session.call_tool('frame_build',{'spec':spec}))
+            normalized=decode_result(await session.call_tool('spec_normalize',{'payload':spec}))
+            document=normalized['document']
+            result=decode_result(await session.call_tool('document_build',{'document':document}))
+            saved=json.loads((Path(result['directory'])/'document.json').read_text())
+            assert saved==document
             assert result['status']=='complete' and result['body_count']==10
             print(json.dumps(result,indent=2))
 

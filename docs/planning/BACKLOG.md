@@ -1,6 +1,6 @@
 # Backlog BikeCraft
 
-Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono il primo incremento in sviluppo; il completamento richiede merge e verifiche.
+Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono integrate con PR #23. BC-004 è in sviluppo: schema, migrazione e provenienza; restano preset e fixture BikeCAD reale.
 
 ## Sequenza
 
@@ -13,10 +13,10 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 
 | Issue | Priorità | Dipendenze | Stato |
 |---|---|---|---|
-| [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | In sviluppo |
-| [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | In sviluppo |
+| [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | Integrata (#23) |
+| [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
 | [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Pianificata |
-| [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Pianificata |
+| [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | In sviluppo |
 | [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Pianificata |
 | [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Pianificata |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Pianificata |

@@ -21,9 +21,10 @@
         "Test automatici Linux Python 3.11 e 3.12",
         "Piantone curvo: distinguere corda BB–sommità e tangente superiore"
       ],
-      "state": "in_progress",
+      "state": "done",
       "github_number": 1,
-      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/1"
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/1",
+      "completed_by_pr": 23
     },
     {
       "id": "BC-002",
@@ -49,9 +50,10 @@
         "Rifiutare assi degeneri; test su casi orientati e inversi",
         "Restituire riferimenti e trasformazioni verificabili; nessuna compatibilità commerciale implicita"
       ],
-      "state": "in_progress",
+      "state": "done",
       "github_number": 2,
-      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/2"
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/2",
+      "completed_by_pr": 23
     },
     {
       "id": "BC-003",
@@ -108,9 +110,10 @@
         "Rifiutare unità ambigue e input contraddittori",
         "Non eseguire script FreeCAD ricevuti e non promettere parsing BCAD"
       ],
-      "state": "planned",
+      "state": "in_progress",
       "github_number": 4,
-      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/4"
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/4",
+      "progress": "Schema v1, migrazione legacy, diff e provenienza in sviluppo; preset e fixture BikeCAD reale ancora da completare."
     },
     {
       "id": "BC-005",

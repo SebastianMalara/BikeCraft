@@ -9,6 +9,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .models import FrameSpec
+from .specifications import SpecDocument, from_geometry
 from .interfaces import frame_interfaces
 from .geometry import solve, sub, unit, cross, norm
 
@@ -104,7 +105,9 @@ def output_root():
     return Path(os.environ.get('BIKECRAFT_OUTPUT_DIR','build/bikecraft')).expanduser().resolve()
 
 
-async def build_frame(spec: FrameSpec, *, root: Path | None = None):
+async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None):
+    document=document or from_geometry(spec,origin_format='legacy_v0.1')
+    if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
     plan=compile_frame(spec)  # Validation before creating artifacts or subprocesses.
     root=(root or output_root()).resolve()
     root.mkdir(parents=True,exist_ok=True)
@@ -113,6 +116,7 @@ async def build_frame(spec: FrameSpec, *, root: Path | None = None):
         (folder/name).write_text(json.dumps(value,indent=2,allow_nan=False)+'\n')
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
+    write('document.json',document.model_dump())
     write('interfaces.json',frame_interfaces(spec))
     executable=os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
     if not executable:

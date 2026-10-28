@@ -25,6 +25,11 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'target':target}}))
             assert placement['transform']['translation_mm']==target['origin_mm']
             assert placement['compatibility']=='not_evaluated'
+            normalized=decode_result(await s.call_tool('spec_normalize',{'payload':{'reach':402}}))
+            assert normalized['document']['evidence']['head_od']['basis']=='assumed'
+            compared=decode_result(await s.call_tool('spec_compare',{'before':{'reach':382},'after':normalized['document']}))
+            assert compared['requires_geometry_rebuild']
+            assert (await s.call_tool('spec_normalize',{'payload':{'schema_version':2}})).isError
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))
