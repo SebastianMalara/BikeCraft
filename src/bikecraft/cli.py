@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from .specifications import SpecDocument, load_document, normalize_document, compare_documents
 from .catalog import search, export_sqlite
+from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
 from .geometry import solve
 from .interfaces import frame_interfaces
@@ -16,6 +17,8 @@ def main():
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     sub.add_parser('schema')
+    sub.add_parser('catalog-schema')
+    p=sub.add_parser('catalog-validate'); p.add_argument('path',type=Path)
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -23,9 +26,15 @@ def main():
     p.add_argument('--row',action='append',type=int); p.add_argument('--document',action='store_true',help='Emit one buildable document; requires exactly one imported row')
     p=sub.add_parser('compare'); p.add_argument('before',type=Path); p.add_argument('after',type=Path)
     p=sub.add_parser('catalog'); p.add_argument('query',nargs='?',default=''); p.add_argument('--kind')
+    p.add_argument('--interface'); p.add_argument('--geometry-status')
+    p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
-    if args.command=='preset-schema': result=CSVImportPreset.model_json_schema()
+    if args.command=='catalog-schema': result=Catalog.model_json_schema()
+    elif args.command=='catalog-validate':
+        catalog=Catalog.model_validate_json(args.path.read_text())
+        result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}
+    elif args.command=='preset-schema': result=CSVImportPreset.model_json_schema()
     elif args.command=='preset-list': result=list_presets()
     elif args.command=='preset-save': result=save_preset(CSVImportPreset.model_validate_json(args.preset.read_text()))
     elif args.command=='import-csv':
@@ -37,7 +46,7 @@ def main():
     elif args.command=='schema': result=SpecDocument.model_json_schema()
     elif args.command=='compare': result=compare_documents(json.loads(args.before.read_text()),json.loads(args.after.read_text()))
     elif args.command=='normalize': result=normalize_document(json.loads(args.spec.read_text()))['document']
-    elif args.command=='catalog': result=search(args.query,args.kind)
+    elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status)
     elif args.command=='export-db': result=export_sqlite(args.path)
     else:
         document=load_document(json.loads(args.spec.read_text()))

@@ -5,10 +5,13 @@ import math
 import sqlite3
 from pathlib import Path
 from .models import Tube
+from .catalog_schema import Catalog, DimensionFilter
 
 
 def load_catalog():
-    return json.loads(files("bikecraft").joinpath("data/catalog.json").read_text())
+    data = json.loads(files("bikecraft").joinpath("data/catalog.json").read_text())
+    Catalog.model_validate(data)
+    return data
 
 
 def get_tube(code: str) -> Tube:
@@ -17,11 +20,28 @@ def get_tube(code: str) -> Tube:
     raise ValueError(f"Unknown tube code: {code}")
 
 
-def search(query="", kind=None):
+def search(query="", kind=None, dimensions: list[DimensionFilter] | None = None,
+           interface: str | None = None, geometry_status: str | None = None):
     c = load_catalog()
-    rows = [{"kind":"tube", "id":t["code"], **t} for t in c["tubes"]] + c["components"]
-    return [r for r in rows if (not kind or r["kind"] == kind)
-            and query.casefold() in json.dumps(r).casefold()]
+    rows = [{"kind":"tube", "id":t["code"], **t} for t in c['tubes']] + c['components']
+    def matches(row):
+        if kind and row['kind'] != kind: return False
+        if query.casefold() not in json.dumps(row).casefold(): return False
+        if geometry_status and row.get('geometry_status') != geometry_status: return False
+        # Text discovery only: neither dimensional fit nor mating compatibility.
+        if interface and interface.casefold() not in json.dumps(row.get('interfaces', {})).casefold():
+            return False
+        for constraint in dimensions or []:
+            groups = {'mm': row.get('dimensions_mm', {}), 'deg': row.get('angles_deg', {}),
+                      'g': {'mass': row['mass_g']} if 'mass_g' in row else {}}
+            if row['kind'] == 'tube':
+                groups['mm'] = {'od': row['od'], 'stock_length': row['length']}
+            value = groups[constraint.unit].get(constraint.name)
+            if value is None: return False
+            if constraint.minimum is not None and value < constraint.minimum: return False
+            if constraint.maximum is not None and value > constraint.maximum: return False
+        return True
+    return [r for r in rows if matches(r)]
 
 
 def stock_stations(tube: Tube):
@@ -55,6 +75,7 @@ def tube_volume(tube: Tube, profile):
 
 def export_sqlite(path: Path):
     """Export JSON source of truth to indexed SQLite, preserving source relationships."""
+    catalog=load_catalog()
     path=Path(path)
     path.parent.mkdir(parents=True,exist_ok=True)
     # Exclusive creation also refuses a concurrent export or an existing symlink.
@@ -63,7 +84,6 @@ def export_sqlite(path: Path):
             pass
     except FileExistsError as exc:
         raise ValueError("Refusing to overwrite an existing database") from exc
-    catalog=load_catalog()
     try:
         with sqlite3.connect(path) as db:
             db.execute("PRAGMA foreign_keys=ON")

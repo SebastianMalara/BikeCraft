@@ -18,6 +18,10 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert {'catalog_search','tube_cut','frame_solve','frame_plan','frame_build','catalog_export_database'}<=names
             result=decode_result(await s.call_tool('catalog_search',{'kind':'yoke'}))
             assert result['records'][0]['id']=='bfs-jbypm3019'
+            filtered=decode_result(await s.call_tool('catalog_search',{'dimensions':[{'name':'clamp_diameter','unit':'mm','minimum':31.8,'maximum':31.8}]}))
+            assert filtered['records'][0]['id']=='ritchey-comp-beacon-460'
+            assert filtered['compatibility']=='not_evaluated'
+            assert (await s.call_tool('catalog_validate',{'payload':{}})).isError
             result=decode_result(await s.call_tool('frame_solve',{'spec':{'reach':402}}))
             assert result['points']['head_top'][0]==402
             frames=decode_result(await s.call_tool('frame_interfaces',{'spec':{}}))

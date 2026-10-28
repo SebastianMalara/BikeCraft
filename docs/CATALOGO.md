@@ -39,3 +39,31 @@ L’evoluzione utile del formato è un insieme di **interfacce con sistemi di ri
 - [Paragon DR0079](https://paragonmachineworks.com/files/public-docs/DR0079.pdf).
 
 Le masse e le quote non costituiscono approvazione del produttore. Il database non contiene né prezzi né disponibilità corrente.
+
+## Validazione e ricerca strutturata
+
+Ogni caricamento del catalogo valida lo schema v1, le unità mm/deg/g, i record,
+le quote finite, l'unicità degli ID e i riferimenti alle fonti, inclusi i conflitti.
+Campi sconosciuti e versioni non supportate vengono rifiutati. La validazione
+controlla la coerenza dei dati, non verifica autonomamente la fonte web.
+
+```sh
+bikecraft catalog-schema
+bikecraft catalog-validate src/bikecraft/data/catalog.json
+bikecraft catalog --kind handlebar --dimension '{"name":"clamp_diameter","unit":"mm","minimum":31.8,"maximum":31.8}'
+bikecraft catalog --interface 'BSA 68'
+```
+
+I filtri dimensionali sono intervalli inclusivi, combinati in AND. Quote assenti
+non corrispondono a nessun intervallo; non si applicano tolleranze implicite.
+Per i tubi sono disponibili `od` e `stock_length` in mm; per i componenti i nomi
+in `dimensions_mm` e `angles_deg`, più `mass` in g quando presente.
+`interface` cerca testo nelle interfacce dichiarate: non calcola accoppiamenti.
+`geometry_status` filtra lo stato pubblicato; `published_geometry_only` indica
+quote di geometria del telaio, non un asset 3D.
+
+Via MCP, `catalog_search` espone gli stessi filtri e restituisce sempre
+`compatibility: not_evaluated`. `catalog_validate` controlla un payload candidato
+senza installarlo. Gli asset STEP autorizzati, i datum locali dei componenti e
+le verifiche di accoppiamento restano lavoro successivo di BC-006; questo
+incremento non aggiunge né dichiara disponibili superfici CAD esatte.
