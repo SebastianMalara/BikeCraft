@@ -15,6 +15,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build.
 - Importazione di una riga CSV con associazione esplicita fra colonne e campi. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
 - Server MCP per agenti e CLI per l’uso manuale.
+- Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
 
 ## Avvio
 
@@ -25,10 +26,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 .venv/bin/bikecraft catalog --kind tube
 .venv/bin/bikecraft solve examples/albarda-m.json
+.venv/bin/bikecraft interfaces examples/albarda-m.json
 .venv/bin/bikecraft build examples/albarda-m.json
 ```
 
 In questo workspace l’ambiente `.venv` è già installato. Con `uv` si può usare `uv pip install --python .venv/bin/python -e '.[dev]'` al posto di pip.
+
+Ogni build salva anche `interfaces.json`, con i riferimenti geometrici e le relative assunzioni.
 
 Ogni build crea una nuova cartella in `build/bikecraft/`, restituita dal comando. Aprire `frame.solidcraft` in SolidCraft. `build/demo-result.json` indica il risultato dimostrativo generato durante lo sviluppo.
 
@@ -43,7 +47,7 @@ Variabili opzionali:
 
 Avvio: `.venv/bin/bikecraft-mcp` (trasporto stdio). Vedere [configurazione e strumenti](docs/MCP.md).
 
-Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`.
+Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`.
 
 Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
 

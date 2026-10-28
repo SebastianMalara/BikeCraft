@@ -6,6 +6,7 @@ from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volum
 from .geometry import solve
 from .importers import import_geometry_csv
 from .models import FrameSpec
+from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
 from .solidcraft import compile_frame, build_frame, output_root
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
@@ -54,6 +55,17 @@ def catalog_export_database() -> dict:
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
     """Import a tabular BikeCAD-style CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)
+
+
+@mcp.tool()
+def frame_interfaces(spec: FrameSpec) -> dict:
+    """Get named assembly datums, axes and explicit provenance limits for a frame."""
+    return solve_interfaces(spec)
+
+@mcp.tool()
+def component_place(request: PlacementRequest) -> dict:
+    """Compute a rigid local-to-parent placement between two datums. Does not certify compatibility or modify CAD."""
+    return place_component(request)
 
 
 def main(): mcp.run(transport='stdio')

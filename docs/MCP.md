@@ -32,6 +32,8 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
+| `frame_interfaces` | spec | Datum del telaio e convenzioni degli assi |
+| `component_place` | request con source/target | Trasformazione rigida; compatibilità non valutata |
 
 `spec` è validata tramite Pydantic: i campi sconosciuti e le misure non finite vengono rifiutati. `{}` seleziona il caso dimostrativo Albarda; i default non sono misure universali di biciclette. Usare il JSON completo per una build riproducibile.
 
@@ -58,3 +60,5 @@ Mappa di esempio per `examples/geometry-table.csv`:
 ```
 
 Il risultato elenca i campi completati con default. Non accettarli come quote rilevate dal file.
+
+Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md](INTERFACES.md). Sono ora disponibili dieci strumenti MCP.
