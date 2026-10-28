@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
+from .catalog_schema import Catalog, DimensionFilter
 from .geometry import solve
 from .importers import import_geometry_csv
 from .models import FrameSpec
@@ -14,9 +15,19 @@ from .solidcraft import compile_frame, build_frame, output_root
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 @mcp.tool()
-def catalog_search(query: str = '', kind: str | None = None) -> dict:
+def catalog_search(query: str = '', kind: str | None = None,
+                   dimensions: list[DimensionFilter] | None = None,
+                   interface: str | None = None, geometry_status: str | None = None) -> dict:
     """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, yoke, dropout."""
-    return {'records':search(query,kind),'units':load_catalog()['units']}
+    return {'records':search(query,kind,dimensions,interface,geometry_status),
+            'units':load_catalog()['units'], 'compatibility':'not_evaluated'}
+
+@mcp.tool()
+def catalog_validate(payload: dict) -> dict:
+    """Validate a candidate catalog without installing it or changing CAD."""
+    catalog = Catalog.model_validate(payload)
+    return {'valid': True, 'components': len(catalog.components), 'tubes': len(catalog.tubes),
+            'sources': len(catalog.sources)}
 
 @mcp.tool()
 def catalog_sources() -> dict:
