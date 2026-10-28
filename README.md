@@ -14,7 +14,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Piantone piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi sono **proxy**, non disegni OEM.
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build.
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
-- Importazione di una riga CSV con associazione esplicita fra colonne e campi. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
+- Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
 - Server MCP per agenti e CLI per l’uso manuale.
 - Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
 
@@ -48,7 +48,7 @@ Variabili opzionali:
 
 Avvio: `.venv/bin/bikecraft-mcp` (trasporto stdio). Vedere [configurazione e strumenti](docs/MCP.md).
 
-Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`, `spec_normalize`, `spec_compare`, `document_build`.
+Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`, `spec_normalize`, `spec_compare`, `document_build`, `import_preset_save`, `import_preset_list`, `geometry_import_preset`.
 
 Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
 

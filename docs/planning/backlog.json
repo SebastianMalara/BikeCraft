@@ -113,7 +113,7 @@
       "state": "in_progress",
       "github_number": 4,
       "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/4",
-      "progress": "Schema v1, migrazione legacy, diff e provenienza in sviluppo; preset e fixture BikeCAD reale ancora da completare."
+      "progress": "Schema v1, migrazione e provenienza integrati in #24; preset persistenti, conversioni esplicite e import multi-riga implementati. Resta la fixture BikeCAD reale."
     },
     {
       "id": "BC-005",

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from .specifications import SpecDocument, load_document, normalize_document, compare_documents
 from .catalog import search, export_sqlite
+from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
 from .geometry import solve
 from .interfaces import frame_interfaces
 from .solidcraft import compile_frame, build_frame
@@ -15,11 +16,25 @@ def main():
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     sub.add_parser('schema')
+    sub.add_parser('preset-schema')
+    sub.add_parser('preset-list')
+    p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
+    p=sub.add_parser('import-csv'); p.add_argument('csv',type=Path); p.add_argument('--preset',required=True,type=Path)
+    p.add_argument('--row',action='append',type=int); p.add_argument('--document',action='store_true',help='Emit one buildable document; requires exactly one imported row')
     p=sub.add_parser('compare'); p.add_argument('before',type=Path); p.add_argument('after',type=Path)
     p=sub.add_parser('catalog'); p.add_argument('query',nargs='?',default=''); p.add_argument('--kind')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
-    if args.command=='schema': result=SpecDocument.model_json_schema()
+    if args.command=='preset-schema': result=CSVImportPreset.model_json_schema()
+    elif args.command=='preset-list': result=list_presets()
+    elif args.command=='preset-save': result=save_preset(CSVImportPreset.model_validate_json(args.preset.read_text()))
+    elif args.command=='import-csv':
+        preset=CSVImportPreset.model_validate_json(args.preset.read_text())
+        result=import_with_preset(args.csv.read_bytes().decode('utf-8'),preset,args.row)
+        if args.document:
+            if len(result['results'])!=1: parser.error('--document requires exactly one row; use --row')
+            result=result['results'][0]['document']
+    elif args.command=='schema': result=SpecDocument.model_json_schema()
     elif args.command=='compare': result=compare_documents(json.loads(args.before.read_text()),json.loads(args.after.read_text()))
     elif args.command=='normalize': result=normalize_document(json.loads(args.spec.read_text()))['document']
     elif args.command=='catalog': result=search(args.query,args.kind)

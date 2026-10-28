@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import os
 import sys
 import pytest
@@ -30,6 +32,23 @@ async def test_real_stdio_domain_tools(tmp_path):
             compared=decode_result(await s.call_tool('spec_compare',{'before':{'reach':382},'after':normalized['document']}))
             assert compared['requires_geometry_rebuild']
             assert (await s.call_tool('spec_normalize',{'payload':{'schema_version':2}})).isError
+            preset=json.loads(Path('examples/import-presets/geometry-table-v1.json').read_text())
+            saved=decode_result(await s.call_tool('import_preset_save',{'preset':preset}))
+            assert saved['created']
+            assert not decode_result(await s.call_tool('import_preset_save',{'preset':preset}))['created']
+            assert len(decode_result(await s.call_tool('import_preset_list',{}))['presets'])==1
+            imported=decode_result(await s.call_tool('geometry_import_preset',{
+                'csv_text':Path('examples/geometry-table-multi.csv').read_text(),
+                'preset_id':saved['id'],'rows':[1]}))
+            document=imported['results'][0]['document']
+            assert document['geometry']['reach']==402
+            assert document['evidence']['head_od']['basis']=='assumed'
+            assert (await s.call_tool('geometry_import_preset',{
+                'csv_text':Path('examples/geometry-table-multi.csv').read_text(),'preset_id':saved['id'],'rows':[True]})).isError
+            if os.environ.get('BIKECRAFT_INTEGRATION')=='1':
+                built=decode_result(await s.call_tool('document_build',{'document':document}))
+                assert built['body_count']==10
+                assert json.loads((Path(built['directory'])/'document.json').read_text())==document
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))

@@ -9,3 +9,5 @@ La lunghezza forcella è interpretata come distanza rettilinea asse–sede coron
 `geometry-table.csv`: fixture sintetica per il formato tabellare dell’importatore; non un export acquisito da BikeCAD.
 
 `mcp-server.json`: configurazione del server per client MCP stdio, con i percorsi locali di questo progetto.
+
+`geometry-table-multi.csv` e `import-presets/geometry-table-v1.json`: fixture sintetica con due bici e relativo preset mm/gradi. Non sono export reali di BikeCAD.

@@ -39,4 +39,4 @@ L’importatore CSV conserva il suo vecchio risultato `spec` e aggiunge `documen
 
 ## Ambito di BC-004
 
-Questo incremento completa schema, migrazione, confronto e conservazione della provenienza. L’issue BC-004 resta aperta per preset salvabili, unità convertibili e una prova con un **CSV realmente esportato da BikeCAD**. La fixture presente nel repository è ancora sintetica. Non viene letto il formato proprietario BCAD e non vengono eseguiti script FreeCAD.
+Questo incremento completa schema, migrazione, confronto e conservazione della provenienza. I [preset salvabili](IMPORT_PRESETS.md) aggiungono unità convertibili e import multi-riga. L’issue BC-004 resta aperta per una prova con un **CSV realmente esportato da BikeCAD**. La fixture presente nel repository è ancora sintetica. Non viene letto il formato proprietario BCAD e non vengono eseguiti script FreeCAD.
