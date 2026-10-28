@@ -61,4 +61,6 @@ Mappa di esempio per `examples/geometry-table.csv`:
 
 Il risultato elenca i campi completati con default. Non accettarli come quote rilevate dal file.
 
-Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md](INTERFACES.md). Sono ora disponibili dieci strumenti MCP.
+Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md](INTERFACES.md). Sono ora disponibili tredici strumenti MCP.
+
+Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.

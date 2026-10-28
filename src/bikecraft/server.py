@@ -6,6 +6,7 @@ from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volum
 from .geometry import solve
 from .importers import import_geometry_csv
 from .models import FrameSpec
+from .specifications import SpecDocument, normalize_document, compare_documents
 from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
 from .solidcraft import compile_frame, build_frame, output_root
 
@@ -66,6 +67,22 @@ def frame_interfaces(spec: FrameSpec) -> dict:
 def component_place(request: PlacementRequest) -> dict:
     """Compute a rigid local-to-parent placement between two datums. Does not certify compatibility or modify CAD."""
     return place_component(request)
+
+
+@mcp.tool()
+def spec_normalize(payload: dict) -> dict:
+    """Validate/migrate a legacy or v1 specification, making units, conventions and assumptions explicit."""
+    return normalize_document(payload)
+
+@mcp.tool()
+def spec_compare(before: dict, after: dict) -> dict:
+    """Compare geometry and evidence independently; refuses unsupported versions or units."""
+    return compare_documents(before,after)
+
+@mcp.tool()
+async def document_build(document: SpecDocument) -> dict:
+    """Build a versioned document through SolidCraft and preserve its evidence beside the artifacts."""
+    return await build_frame(document.geometry,document=document)
 
 
 def main(): mcp.run(transport='stdio')
