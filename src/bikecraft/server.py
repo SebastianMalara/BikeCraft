@@ -6,6 +6,7 @@ from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volum
 from .geometry import solve
 from .importers import import_geometry_csv
 from .models import FrameSpec
+from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument, normalize_document, compare_documents
 from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
 from .solidcraft import compile_frame, build_frame, output_root
@@ -83,6 +84,22 @@ def spec_compare(before: dict, after: dict) -> dict:
 async def document_build(document: SpecDocument) -> dict:
     """Build a versioned document through SolidCraft and preserve its evidence beside the artifacts."""
     return await build_frame(document.geometry,document=document)
+
+
+@mcp.tool()
+def import_preset_save(preset: CSVImportPreset) -> dict:
+    """Persist a validated CSV recipe by content hash; identical saves reuse the same ID."""
+    return save_preset(preset)
+
+@mcp.tool()
+def import_preset_list() -> dict:
+    """List saved recipes and report invalid files without silently using them."""
+    return list_presets()
+
+@mcp.tool()
+def geometry_import_preset(csv_text: str, preset_id: str, rows: list[RowIndex] | None = None) -> dict:
+    """Import up to 100 CSV rows using a saved preset with explicit units and angle convention. No CAD mutation."""
+    return import_with_preset(csv_text,load_preset(preset_id),rows)
 
 
 def main(): mcp.run(transport='stdio')

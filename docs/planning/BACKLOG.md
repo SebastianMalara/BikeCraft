@@ -1,6 +1,6 @@
 # Backlog BikeCraft
 
-Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono integrate con PR #23. BC-004 è in sviluppo: schema, migrazione e provenienza; restano preset e fixture BikeCAD reale.
+Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono integrate con PR #23. BC-004: schema, migrazione e provenienza integrati; preset, conversioni e import multi-riga implementati. Resta la verifica con una fixture BikeCAD reale.
 
 ## Sequenza
 
