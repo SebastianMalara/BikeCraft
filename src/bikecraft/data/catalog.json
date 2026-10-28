@@ -1,0 +1,657 @@
+{
+  "schema_version": 1,
+  "units": {
+    "length": "mm",
+    "angle": "deg",
+    "mass": "g"
+  },
+  "sources": [
+    {
+      "id": "columbus-2021",
+      "url": null,
+      "title": "Columbus Steel Catalogue 2021, supplied PDF",
+      "reviewed_on": "2026-10-28",
+      "sha256": "7e210bfb3a3099a23b19056a93ddd1c06a3f8edb3230501b22e8550ec9c80070",
+      "filename": "Columbus-2021-Steel-Catalogue-v2-web.pdf",
+      "page_numbering": "1-based PDF page",
+      "redistribution": "Not established; source PDF not bundled"
+    },
+    {
+      "id": "nordest-albarda3",
+      "url": "https://nordestcycles.com/en/product/albarda-3-frame",
+      "title": "Nordest Albarda 3 frame",
+      "reviewed_on": "2026-10-28"
+    },
+    {
+      "id": "nordest-albarda3-es",
+      "url": "https://nordestcycles.com/producto/cuadro-albarda-3",
+      "title": "Nordest Albarda 3, Spanish page",
+      "reviewed_on": "2026-10-28"
+    },
+    {
+      "id": "seido-mgv410",
+      "url": "https://www.seido-components.com/products/mgv-fork",
+      "title": "SEIDO MGV 410 fork",
+      "reviewed_on": "2026-10-28"
+    },
+    {
+      "id": "ritchey-beacon",
+      "url": "https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar",
+      "title": "Ritchey Comp Beacon handlebar",
+      "reviewed_on": "2026-10-28"
+    },
+    {
+      "id": "bfs-jbypm3019",
+      "url": "https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell",
+      "title": "Bicycle Fabrication Supply JBYPM3019 plate yoke kit",
+      "reviewed_on": "2026-10-28"
+    },
+    {
+      "id": "paragon-dr0079",
+      "url": "https://paragonmachineworks.com/files/public-docs/DR0079.pdf",
+      "title": "Paragon DR0079 drawing",
+      "reviewed_on": "2026-10-28",
+      "redistribution": "Drawing requires permission for reproduction; linked, not bundled"
+    }
+  ],
+  "tubes": [
+    {
+      "code": "ZONM12650",
+      "family": "29'r",
+      "od": 31.7,
+      "length": 650.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        360.0,
+        40.0,
+        150.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONL12750001",
+      "family": "29'r",
+      "od": 35.0,
+      "length": 750.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        125.0,
+        40.0,
+        340.0,
+        40.0,
+        205.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONA12750",
+      "family": "29'r",
+      "od": 38.0,
+      "length": 750.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        410.0,
+        40.0,
+        200.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONA12750001",
+      "family": "29'r",
+      "od": 38.0,
+      "length": 750.0,
+      "thickness": [
+        1.0,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        270.0,
+        40.0,
+        300.0,
+        40.0,
+        100.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONH12750",
+      "family": "29'r",
+      "od": 42.0,
+      "length": 750.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        410.0,
+        40.0,
+        200.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONI11600",
+      "family": "Zona",
+      "od": 25.4,
+      "length": 600.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        100.0,
+        40.0,
+        320.0,
+        40.0,
+        100.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONM11600",
+      "family": "Zona",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        50.0,
+        40.0,
+        370.0,
+        40.0,
+        100.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONM11560",
+      "family": "Zona",
+      "od": 28.6,
+      "length": 560.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        50.0,
+        40.0,
+        330.0,
+        40.0,
+        100.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONM11600001",
+      "family": "Zona",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        95.0,
+        40.0,
+        320.0,
+        40.0,
+        105.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONI12650",
+      "family": "Zona",
+      "od": 28.6,
+      "length": 650.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        100.0,
+        40.0,
+        320.0,
+        40.0,
+        150.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONL11600",
+      "family": "Zona",
+      "od": 31.7,
+      "length": 600.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        350.0,
+        40.0,
+        110.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONL11560",
+      "family": "Zona",
+      "od": 31.7,
+      "length": 560.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        310.0,
+        40.0,
+        110.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONM12670",
+      "family": "Zona",
+      "od": 31.7,
+      "length": 670.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        100.0,
+        40.0,
+        370.0,
+        40.0,
+        120.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONL12670",
+      "family": "Zona",
+      "od": 35.0,
+      "length": 670.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        410.0,
+        40.0,
+        120.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONL12670001",
+      "family": "Zona",
+      "od": 35.0,
+      "length": 670.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        125.0,
+        40.0,
+        340.0,
+        40.0,
+        125.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONA12670",
+      "family": "Zona",
+      "od": 38.0,
+      "length": 670.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        410.0,
+        40.0,
+        120.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ZONH12670",
+      "family": "Zona",
+      "od": 42.0,
+      "length": 670.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        410.0,
+        40.0,
+        120.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "CRMI11600",
+      "family": "Cromor",
+      "od": 25.4,
+      "length": 600.0,
+      "thickness": [
+        0.9,
+        0.6,
+        0.9
+      ],
+      "lengths": [
+        95.0,
+        60.0,
+        230.0,
+        60.0,
+        155.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "CRMI12640",
+      "family": "Cromor",
+      "od": 28.6,
+      "length": 640.0,
+      "thickness": [
+        0.9,
+        0.6,
+        0.9
+      ],
+      "lengths": [
+        85.0,
+        60.0,
+        320.0,
+        60.0,
+        115.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "CRRM11600",
+      "family": "Cromor",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.9,
+        0.6,
+        0.9
+      ],
+      "lengths": [
+        85.0,
+        60.0,
+        280.0,
+        60.0,
+        115.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "CRMM12640",
+      "family": "Cromor",
+      "od": 31.8,
+      "length": 640.0,
+      "thickness": [
+        0.9,
+        0.6,
+        0.9
+      ],
+      "lengths": [
+        85.0,
+        60.0,
+        320.0,
+        60.0,
+        115.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 14,
+      "transition_model": "linear_assumption"
+    }
+  ],
+  "components": [
+    {
+      "id": "nordest-albarda3-m",
+      "kind": "frame",
+      "brand": "Nordest",
+      "name": "Albarda 3 M",
+      "source_ids": [
+        "nordest-albarda3",
+        "nordest-albarda3-es"
+      ],
+      "geometry_status": "published_geometry_only",
+      "dimensions_mm": {
+        "reach": 382,
+        "stack": 600,
+        "head_length": 155,
+        "seat_length": 500,
+        "chainstay": 420,
+        "bb_drop": 85,
+        "effective_top_tube": 554,
+        "wheelbase": 1042,
+        "design_fork_length": 400,
+        "design_fork_offset": 52,
+        "bb_width": 68,
+        "rear_old": 142,
+        "seatpost": 27.2
+      },
+      "angles_deg": {
+        "head": 69.5,
+        "seat": 74
+      },
+      "material": "Double-butted CrMo 4130; tubing manufacturer unspecified",
+      "interfaces": {
+        "bb": "BSA 68",
+        "rear_axle": "12 x 142",
+        "headset": "ZS44 upper; ZS44 or EC44 lower"
+      },
+      "conflicts": [
+        {
+          "field": "seat_clamp_diameter_mm",
+          "values": [
+            {
+              "value": 28.6,
+              "source_id": "nordest-albarda3"
+            },
+            {
+              "value": 29.8,
+              "source_id": "nordest-albarda3-es"
+            }
+          ],
+          "resolution": "unresolved; measure actual frame"
+        }
+      ]
+    },
+    {
+      "id": "seido-mgv410",
+      "kind": "fork",
+      "brand": "SEIDO",
+      "name": "MGV 410",
+      "source_ids": [
+        "seido-mgv410"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "dimensions_mm": {
+        "axle_to_crown": 410,
+        "offset": 53,
+        "steerer_upper": 28.6,
+        "crown_race_seat": 40,
+        "uncut_steerer": 300,
+        "crown_width": 57,
+        "hub_spacing": 100,
+        "axle_diameter": 12
+      },
+      "material": "UD carbon",
+      "mass_g": 530,
+      "mass_conditions": "Uncut; excludes axle and bolts",
+      "clearance_claims": [
+        "58-622",
+        "64-584"
+      ]
+    },
+    {
+      "id": "ritchey-comp-beacon-460",
+      "kind": "handlebar",
+      "brand": "Ritchey",
+      "name": "Comp Beacon 46 cm",
+      "source_ids": [
+        "ritchey-beacon"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "dimensions_mm": {
+        "nominal_width": 460,
+        "clamp_diameter": 31.8,
+        "drop": 80,
+        "reach": 65
+      },
+      "angles_deg": {
+        "flare": 36,
+        "flare_out": 6,
+        "backsweep": 4.5
+      },
+      "material": "Double-butted 6061 aluminium",
+      "notes": [
+        "Published 300 g mass is for 42 cm, not assigned to this 46 cm variant."
+      ]
+    },
+    {
+      "id": "bfs-jbypm3019",
+      "kind": "yoke",
+      "brand": "Bicycle Fabrication Supply",
+      "name": "JBYPM3019 plate yoke kit",
+      "sku": "FRM-JBYPM3019-KIT",
+      "source_ids": [
+        "bfs-jbypm3019"
+      ],
+      "geometry_status": "metadata_only",
+      "dimensions_mm": {
+        "plate_thickness": 4.7625,
+        "bridge_thickness": 3.175,
+        "stay_od": 19,
+        "stay_wall": 0.9,
+        "reference_bb_width": 73,
+        "reference_bb_od": 38
+      },
+      "angles_deg": {
+        "plate_bend": 30
+      },
+      "material": "4130 plates and bridge; printed 316L stay plugs",
+      "mass_g": 170,
+      "compatibility_conditions": [
+        "Reference BB 73 x 38 mm; other shells require design adjustment",
+        "29 x 2.6 at 415 mm CS; 29 x 2.8 at 420 mm CS; 27.5 x 2.8 at 400 mm CS",
+        "Minimum 52 mm chainline and 162 mm Q factor; up to 34T direct mount"
+      ],
+      "notes": [
+        "Not an identification of the Albarda yoke. No exact CAD asset included."
+      ]
+    },
+    {
+      "id": "paragon-dr0079",
+      "kind": "dropout",
+      "brand": "Paragon Machine Works",
+      "name": "Eccentric UDH / T-type dropout drawing DR0079",
+      "source_ids": [
+        "paragon-dr0079"
+      ],
+      "geometry_status": "metadata_only",
+      "notes": [
+        "Drawing reference, not a verified orderable SKU. Exact geometry and compatibility require review of the drawing and matching inserts."
+      ],
+      "asset_license": "No redistribution permission established"
+    }
+  ],
+  "curation": {
+    "tube_scope": "21 straight circular Zona / 29r / Cromor rows, PDF page 14; shaped variants excluded",
+    "verification": "Source transcription and numerical consistency, not manufacturer endorsement",
+    "unknown_dimensions": "Absent; never inferred from product photographs"
+  }
+}

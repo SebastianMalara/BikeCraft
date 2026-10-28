@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bikecraft"
+version = "0.1.0"
+description = "Source-backed bicycle geometry and component catalog, with an MCP bridge to SolidCraft"
+requires-python = ">=3.11"
+dependencies = ["mcp==1.30.0", "pydantic>=2.11,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[project.scripts]
+bikecraft = "bikecraft.cli:main"
+bikecraft-mcp = "bikecraft.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bikecraft"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+
+asyncio_default_fixture_loop_scope = "function"

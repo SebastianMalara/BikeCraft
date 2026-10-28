@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bikecraft": {
+      "command": "/Volumes/Workspace/Repos/BikeCraft/.venv/bin/bikecraft-mcp",
+      "env": {
+        "BIKECRAFT_SOLIDCRAFT_CLI": "/opt/homebrew/bin/solidcraft-cli",
+        "BIKECRAFT_OUTPUT_DIR": "/Volumes/Workspace/Repos/BikeCraft/build/bikecraft"
+      }
+    }
+  }
+}

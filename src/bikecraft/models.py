@@ -1,0 +1,77 @@
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Tube(StrictModel):
+    """Straight circular stock. Distances are mm; painted end is station zero."""
+    code: str
+    family: str
+    od: float = Field(gt=0)
+    length: float = Field(gt=0)
+    thickness: tuple[float, float, float]
+    lengths: tuple[float, float, float, float, float]
+    source_id: str
+    source_page: int = Field(gt=0)
+    transition_model: Literal["linear_assumption"] = "linear_assumption"
+
+    @model_validator(mode="after")
+    def physical(self):
+        if any(x <= 0 or 2*x >= self.od for x in self.thickness):
+            raise ValueError("Wall thickness must be positive and below outer radius")
+        if any(x < 0 for x in self.lengths) or abs(sum(self.lengths)-self.length) > .01:
+            raise ValueError("Butt lengths must sum to stock length")
+        return self
+
+
+class TubeAssignment(StrictModel):
+    code: str
+    trim_start: float = Field(default=0, ge=0)
+    reverse: bool = False
+
+
+class FrameSpec(StrictModel):
+    name: str = "Albarda 3 M - reference"
+    reach: float = Field(default=382, gt=100, lt=700)
+    stack: float = Field(default=600, gt=200, lt=1000)
+    head_angle: float = Field(default=69.5, gt=45, lt=90)
+    head_length: float = Field(default=155, gt=30, lt=400)
+    seat_angle: float = Field(default=74, gt=45, lt=90)
+    seat_length: float = Field(default=500, gt=200, lt=800)
+    chainstay: float = Field(default=420, gt=200, lt=700)
+    bb_drop: float = Field(default=85, ge=-100, le=150)
+    rear_old: float = Field(default=142, gt=50, lt=250)
+    bb_width: float = Field(default=68, gt=30, lt=150)
+    bb_od: float = Field(default=40, gt=20, lt=80)
+    head_od: float = Field(default=52, gt=30, lt=90)
+    head_id: float = Field(default=44, gt=20, lt=80)
+    seat_od: float = Field(default=28.6, gt=20, lt=50)
+    seat_wall: float = Field(default=0.8, gt=0, lt=5)
+    seat_bend_height: float = Field(default=130, gt=20, lt=300)
+    seat_bend_offset: float = Field(default=18, ge=0, lt=70)
+    top_joint_inset: float = Field(default=25, ge=0, lt=100)
+    down_joint_inset: float = Field(default=35, ge=0, lt=100)
+    fork_length: float = Field(default=410, gt=200, lt=700)
+    fork_offset: float = Field(default=53, ge=0, lt=100)
+    lower_headset_stack: float = Field(default=12, ge=0, lt=50)
+    front_bsd: float = Field(default=622, gt=100, lt=900)
+    front_tire_height: float = Field(default=55.88, gt=10, lt=150)
+    rear_bsd: float = Field(default=622, gt=100, lt=900)
+    rear_tire_height: float = Field(default=48, gt=10, lt=150)
+    top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
+    down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
+    source_id: str = "nordest-albarda3"
+
+    @model_validator(mode="after")
+    def physical(self):
+        if self.head_id >= self.head_od: raise ValueError("Head tube ID must be below OD")
+        if self.seat_wall*2 >= self.seat_od: raise ValueError("Invalid seat wall")
+        if self.chainstay <= abs(self.bb_drop): raise ValueError("Chainstay cannot reach axle height")
+        if self.seat_bend_height >= self.seat_length*.7: raise ValueError("Seat bend too high")
+        if self.top_joint_inset+self.down_joint_inset >= self.head_length:
+            raise ValueError("Head tube junctions cross")
+        if self.fork_offset >= self.fork_length: raise ValueError("Fork offset exceeds length")
+        return self

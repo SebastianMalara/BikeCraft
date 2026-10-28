@@ -1,0 +1,60 @@
+# Collegare un agente a BikeCraft
+
+Il server usa l’SDK Python MCP ufficiale 1.30.0, stdio. Il client deve avviare il processo; non serve un servizio HTTP. Ogni richiesta di build apre il proprio SolidCraft headless: più richieste non condividono un documento CAD.
+
+Esempio per un client che accetta `mcpServers` (adattare i percorsi su un altro computer):
+
+```json
+{
+  "mcpServers": {
+    "bikecraft": {
+      "command": "/Volumes/Workspace/Repos/BikeCraft/.venv/bin/bikecraft-mcp",
+      "env": {
+        "BIKECRAFT_SOLIDCRAFT_CLI": "/opt/homebrew/bin/solidcraft-cli",
+        "BIKECRAFT_OUTPUT_DIR": "/Volumes/Workspace/Repos/BikeCraft/build/bikecraft"
+      }
+    }
+  }
+}
+```
+
+Il file `examples/mcp-server.json` contiene questa configurazione. Non viene applicata automaticamente alle impostazioni personali del client. Il server è stato verificato con un client MCP reale via stdio.
+
+## Strumenti
+
+| Strumento | Input principale | Risultato |
+|---|---|---|
+| `catalog_search` | query, kind opzionali | Record e unità, con stato della geometria |
+| `catalog_sources` | nessuno | Fonti e criteri di cura |
+| `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
+| `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
+| `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
+| `frame_plan` | spec | Comandi deterministici e limiti |
+| `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
+| `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
+
+`spec` è validata tramite Pydantic: i campi sconosciuti e le misure non finite vengono rifiutati. `{}` seleziona il caso dimostrativo Albarda; i default non sono misure universali di biciclette. Usare il JSON completo per una build riproducibile.
+
+Esempio:
+
+```json
+{"spec":{"name":"Albarda M, prova reach +20","reach":402}}
+```
+
+Per un tubo il lato iniziale corrisponde all’estremità verniciata Columbus; con `reverse=true` è l’estremità opposta. `trim_start` e `trim_end` sono rimozioni dal grezzo orientato, non percentuali di scala.
+
+Il server non espone shell, codice Python libero o comandi CAD arbitrari. I comandi CAD sono prodotti internamente. Una build crea sempre una cartella nuova, ha un timeout di cinque minuti e registra lo stato di fallimento; gli artefatti parziali non sono risultati validati.
+
+## CSV e BikeCAD
+
+BikeCAD permette di configurare le colonne esportate: [documentazione ufficiale CSV](https://www.bikecad.ca/tabulate). Ha anche un [export Python per FreeCAD](https://www.bikecad.ca/freecad_export); questo prototipo non lo esegue né lo converte.
+
+L’importatore BikeCraft accetta **una tabella con intestazioni e una bici per riga**. La struttura è verificata su una fixture sintetica; occorrerà una prova con un export reale dell’utente per confermare il suo preset BikeCAD. Numeri senza suffissi, millimetri e gradi, punto decimale; separatore virgola, punto e virgola o tab.
+
+Mappa di esempio per `examples/geometry-table.csv`:
+
+```json
+{"Reach":"reach","Stack":"stack","HA":"head_angle","HT":"head_length","SA":"seat_angle","ST":"seat_length","CS":"chainstay","Drop":"bb_drop"}
+```
+
+Il risultato elenca i campi completati con default. Non accettarli come quote rilevate dal file.

@@ -1,0 +1,60 @@
+"""Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
+import tempfile
+from pathlib import Path
+from mcp.server.fastmcp import FastMCP
+from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
+from .geometry import solve
+from .importers import import_geometry_csv
+from .models import FrameSpec
+from .solidcraft import compile_frame, build_frame, output_root
+
+mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
+
+@mcp.tool()
+def catalog_search(query: str = '', kind: str | None = None) -> dict:
+    """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, yoke, dropout."""
+    return {'records':search(query,kind),'units':load_catalog()['units']}
+
+@mcp.tool()
+def catalog_sources() -> dict:
+    """Source URLs, PDF checksum, curation policy and known provenance limits."""
+    c=load_catalog()
+    return {'sources':c['sources'],'curation':c['curation']}
+
+@mcp.tool()
+def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = False) -> dict:
+    """Clip a tube's real stock profile without scaling butting; zero is the painted end unless reversed."""
+    t=get_tube(code); profile=trimmed_profile(t,length,trim_start,reverse)
+    return {'tube':t.model_dump(),'profile_mm':profile,'volume_mm3':tube_volume(t,profile),'trim_end_mm':t.length-trim_start-length}
+
+@mcp.tool()
+def frame_solve(spec: FrameSpec) -> dict:
+    """Solve centreline points and tube cuts, without modifying SolidCraft."""
+    return solve(spec)
+
+@mcp.tool()
+def frame_plan(spec: FrameSpec) -> dict:
+    """Preview deterministic SolidCraft commands and limitations; no CAD changes."""
+    return compile_frame(spec)
+
+@mcp.tool()
+async def frame_build(spec: FrameSpec) -> dict:
+    """Build a NEW isolated frame document, STEP and validation reports in the configured output directory."""
+    return await build_frame(spec)
+
+@mcp.tool()
+def catalog_export_database() -> dict:
+    """Create a fresh SQLite snapshot of the curated catalog without overwriting files."""
+    root=output_root(); root.mkdir(parents=True,exist_ok=True)
+    folder=Path(tempfile.mkdtemp(prefix='catalog-',dir=root))
+    return export_sqlite(folder/'components.sqlite')
+
+
+@mcp.tool()
+def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
+    """Import a tabular BikeCAD-style CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
+    return import_geometry_csv(csv_text,column_map,row,delimiter)
+
+
+def main(): mcp.run(transport='stdio')
+if __name__=='__main__': main()

@@ -1,0 +1,25 @@
+"""Opt in: builds two independent native files through the actual SolidCraft MCP."""
+import json
+import os
+from pathlib import Path
+import pytest
+from bikecraft.models import FrameSpec
+from bikecraft.solidcraft import build_frame
+
+pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Set BIKECRAFT_INTEGRATION=1 to run installed SolidCraft')
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('spec',[FrameSpec(),FrameSpec(reach=402,seat_bend_offset=0,top_tube={'code':'ZONL12670','trim_start':15,'reverse':True})])
+async def test_actual_solidcraft_build(tmp_path,spec):
+    result=await build_frame(spec,root=tmp_path)
+    assert result['body_count']==10
+    folder=Path(result['directory'])
+    checks=json.loads((folder/'validation.json').read_text())['tube_checks']
+    assert all(c['passed'] and c['closed'] for c in checks)
+    native=Path(result['native'])
+    assert native.stat().st_size>1000
+    assert Path(result['step']).stat().st_size>1000
+    inspection=json.loads((folder/'inspection.json').read_text())
+    assert not any(f['error'] for f in inspection['timeline'])
+    measurements=json.loads((folder/'measurements.json').read_text())
+    assert all(b['material']=='Steel' and b['closed'] for b in measurements['bodies'])
