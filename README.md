@@ -1,5 +1,7 @@
 # BikeCraft — prototipo 0.1
 
+[Repository](https://github.com/SebastianMalara/BikeCraft) · [Backlog e milestone](docs/planning/BACKLOG.md) · [Analisi BikeCAD](docs/research/BIKECAD.md)
+
 BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistica e componenti documentati a un modello SolidCraft. Il caso iniziale è la **Nordest Albarda 3 M**, con una scelta **dimostrativa** di tubi Columbus: non è una ricostruzione dei tubi OEM Nordest.
 
 Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. Questo prototipo è indipendente.

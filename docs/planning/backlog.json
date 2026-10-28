@@ -1,0 +1,702 @@
+{
+  "reviewed_on": "2026-10-28",
+  "issues": [
+    {
+      "id": "BC-001",
+      "priority": "P0",
+      "area": "foundation",
+      "title": "Convenzioni geometriche e CI riproducibile",
+      "depends_on": [],
+      "features": [
+        "Coordinate, unità e semantica degli angoli esplicite",
+        "Test Python e MCP senza dipendere dal CAD installato; integrazione CAD opt-in",
+        "Dati sconosciuti distinti dai valori verificati"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/driving_vs_driven",
+        "https://www.bikecad.ca/angle_from_bb_to_top_of_seat_tube"
+      ],
+      "acceptance": [
+        "Sistema destrorso X avanti/Y sinistra/Z alto documentato",
+        "Test automatici Linux Python 3.11 e 3.12",
+        "Piantone curvo: distinguere corda BB–sommità e tangente superiore"
+      ],
+      "state": "in_progress",
+      "github_number": 1,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/1"
+    },
+    {
+      "id": "BC-002",
+      "priority": "P0",
+      "area": "assembly",
+      "title": "Datum e posizionamento orientato dei componenti",
+      "depends_on": [
+        "BC-001"
+      ],
+      "features": [
+        "Riferimenti BB, tubo sterzo, asse posteriore e reggisella",
+        "Trasformazioni rigide locale→telaio e accoppiamento di datum",
+        "Contratti tipizzati esposti via MCP"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/standard_parts_library",
+        "https://www.bikecad.ca/dropout_spacing_new",
+        "https://www.bikecad.ca/yokes"
+      ],
+      "acceptance": [
+        "Datum con origine, assi ortonormali, unità e qualità del dato",
+        "Placement con verso concorde/opposto, rotazione e offset",
+        "Rifiutare assi degeneri; test su casi orientati e inversi",
+        "Restituire riferimenti e trasformazioni verificabili; nessuna compatibilità commerciale implicita"
+      ],
+      "state": "in_progress",
+      "github_number": 2,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/2"
+    },
+    {
+      "id": "BC-003",
+      "priority": "P0",
+      "area": "tubing",
+      "title": "Tubazioni reali: butting, curve e sezioni",
+      "depends_on": [
+        "BC-001"
+      ],
+      "features": [
+        "Profili circolari, ovali, conici, aero e rettangolari",
+        "Butting tagliato senza scala; tubi orientati e scarti",
+        "Curve multiple, continuità, raggi, sleeve, offset e ponticelli"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/tubing_profiles",
+        "https://www.bikecad.ca/curved_tubes_new_method",
+        "https://www.bikecad.ca/rectangular",
+        "https://www.bikecad.ca/headtube_profiles",
+        "https://www.bikecad.ca/problem_curves"
+      ],
+      "acceptance": [
+        "Preservare stazioni di spessore nel taglio e nella piega",
+        "Validare raggio, auto-intersezione e spessore minimo geometrico",
+        "Fixture per tubo ovale e piantone a due curve",
+        "Nessuna attribuzione automatica Columbus al telaio Nordest"
+      ],
+      "state": "planned",
+      "github_number": 3,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/3"
+    },
+    {
+      "id": "BC-004",
+      "priority": "P0",
+      "area": "interop",
+      "title": "Import BikeCAD e specifiche versionate",
+      "depends_on": [
+        "BC-001"
+      ],
+      "features": [
+        "CSV singolo e multi-modello; input e quote derivate",
+        "Mapping salvabili, unità, campi mancanti e conflitti",
+        "Versioni dello schema, migrazioni e confronto fra spec"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/exporting_csv_file",
+        "https://www.bikecad.ca/tabulate",
+        "https://www.bikecad.ca/driving_vs_driven",
+        "https://www.bikecad.ca/csv_versions"
+      ],
+      "acceptance": [
+        "Fixture da export BikeCAD reale oltre a quella sintetica",
+        "Round-trip JSON e migrazione della spec 0.1",
+        "Rifiutare unità ambigue e input contraddittori",
+        "Non eseguire script FreeCAD ricevuti e non promettere parsing BCAD"
+      ],
+      "state": "planned",
+      "github_number": 4,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/4"
+    },
+    {
+      "id": "BC-005",
+      "priority": "P0",
+      "area": "backend",
+      "title": "Build SolidCraft affidabili e artefatti riproducibili",
+      "depends_on": [
+        "BC-001"
+      ],
+      "features": [
+        "Manifest, versioni del backend e impronte degli input",
+        "Job isolati, timeout, cancellazione e ripresa",
+        "Identità stabili di corpi e feature, aggiornamenti e export"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/freecad_export",
+        "https://www.bikecad.ca/dropouts_in_freecad"
+      ],
+      "acceptance": [
+        "Retry non crea artefatti duplicati per lo stesso job",
+        "Fallimenti distinguibili da risultati validati",
+        "Confronto CAD/analitico e reload di STEP/native",
+        "Test di due build concorrenti senza documento condiviso"
+      ],
+      "state": "planned",
+      "github_number": 5,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/5"
+    },
+    {
+      "id": "BC-006",
+      "priority": "P0",
+      "area": "catalog",
+      "title": "Catalogo curato e import di asset autorizzati",
+      "depends_on": [
+        "BC-001",
+        "BC-002"
+      ],
+      "features": [
+        "Librerie standard/custom per tutte le famiglie",
+        "Provenienza per quota, revisioni e conflitti",
+        "Licenza, hash, unità e datum degli STEP del produttore"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/standard_parts_library",
+        "https://www.bikecad.ca/forks_from_production_drawings",
+        "https://www.bikecad.ca/stems",
+        "https://www.bikecad.ca/enve_seatposts",
+        "https://www.bikecad.ca/dropouts_in_freecad"
+      ],
+      "acceptance": [
+        "Schema validato e ricerca per interfaccia/quote",
+        "Distinguere metadata, envelope, dimensioned e exact_asset",
+        "Aggiungere uno STEP autorizzato e rifiutare unità ignote",
+        "Aggiornamento DB riproducibile con controllo delle fonti"
+      ],
+      "state": "planned",
+      "github_number": 6,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/6"
+    },
+    {
+      "id": "BC-007",
+      "priority": "P1",
+      "area": "assembly",
+      "title": "Forcella, headset e cockpit del caso Albarda",
+      "depends_on": [
+        "BC-002",
+        "BC-006"
+      ],
+      "features": [
+        "Forcella blade e offset; sterzo e stack headset",
+        "Stem reversibile/quill/integrato, spacer e taglio cannotto",
+        "Manubri flat/drop/flared/aero, leve e cross-top"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/forks_from_production_drawings",
+        "https://www.bikecad.ca/stems",
+        "https://www.bikecad.ca/ENVE_handlebars",
+        "https://www.bikecad.ca/one_piece_bar_and_stem",
+        "https://www.bikecad.ca/extra_spacers",
+        "https://www.bikecad.ca/steerer_tube_extra_cut"
+      ],
+      "acceptance": [
+        "SEIDO MGV410, stem 40 mm e spacer 30 mm sotto",
+        "Beacon 46 e Tektro RL726 con qualità della geometria indicata",
+        "Quote headset Cane Creek ZS mancanti restano misure richieste",
+        "Orientamento stem positivo e confronto con foto e quote"
+      ],
+      "state": "planned",
+      "github_number": 7,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/7"
+    },
+    {
+      "id": "BC-008",
+      "priority": "P1",
+      "area": "assembly",
+      "title": "Carro, yoke e forcellini con interfacce reali",
+      "depends_on": [
+        "BC-002",
+        "BC-003",
+        "BC-006"
+      ],
+      "features": [
+        "Yoke mono/bilaterali e quota di avanzamento",
+        "OLD distinto dalle superfici di riferimento dei forcellini",
+        "Slider/track, UDH/T-type, attacchi foderi e freno",
+        "Foderi curvi, wishbone, loop e scarichi"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/yokes",
+        "https://www.bikecad.ca/yokes_single_sided",
+        "https://www.bikecad.ca/yoke_f_dim",
+        "https://www.bikecad.ca/dropout_spacing_new",
+        "https://www.bikecad.ca/track_and_sliding_dropouts",
+        "https://www.bikecad.ca/derailleur_mounting",
+        "https://www.bikecad.ca/chainstay_dimples"
+      ],
+      "acceptance": [
+        "Eliminare yoke cilindrico dal caso validato",
+        "Modello parametrico o asset autorizzato con datum",
+        "Nessuna inferenza universale DS=OLD da una sola famiglia",
+        "Verificare spazio gomma/corona/pedivella per condizioni esplicite"
+      ],
+      "state": "planned",
+      "github_number": 8,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/8"
+    },
+    {
+      "id": "BC-009",
+      "priority": "P1",
+      "area": "assembly",
+      "title": "Ruote, pneumatici e assetto a terra",
+      "depends_on": [
+        "BC-001",
+        "BC-002"
+      ],
+      "features": [
+        "BSD, larghezza/altezza pneumatico, profili e mozzi",
+        "Raggi ruota differenti e contatti a terra",
+        "Quote BB, standover, trail e front/rear center"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/tire_diameters",
+        "https://www.bikecad.ca/tire_profile",
+        "https://www.bikecad.ca/wheel_display_modes",
+        "https://www.bikecad.ca/custom_standover",
+        "https://www.bikecad.ca/pedal_axle_height"
+      ],
+      "acceptance": [
+        "Albarda 29×2.2 anteriore e 700×48 posteriore",
+        "Dati nominali distinti da gonfiati misurati",
+        "Scegliere e documentare convenzione axle-to-crown",
+        "Test di assetto, altezza BB e trail con misure indipendenti"
+      ],
+      "state": "planned",
+      "github_number": 9,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/9"
+    },
+    {
+      "id": "BC-010",
+      "priority": "P1",
+      "area": "validation",
+      "title": "Assieme cinematico e interferenze durante lo sterzo",
+      "depends_on": [
+        "BC-005",
+        "BC-007",
+        "BC-008",
+        "BC-009"
+      ],
+      "features": [
+        "Rotazione attorno all’asse sterzo",
+        "Collisioni e distanze minime statiche e campionate",
+        "Toe overlap, corona forcella, tubo obliquo e inclinazione"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/toe_overlap",
+        "https://www.bikecad.ca/fork_crown_clearance",
+        "https://www.bikecad.ca/lean_angle_demo",
+        "https://www.bikecad.ca/iso_toe_clearance"
+      ],
+      "acceptance": [
+        "Sweep ±70° con passo configurabile e angolo peggiore",
+        "Dichiarare differenza fra envelope e superfici esatte",
+        "Controllare bici, mani/leve e oggetti montati",
+        "Nessuna dichiarazione di assenza collisioni continua da solo campionamento"
+      ],
+      "state": "planned",
+      "github_number": 10,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/10"
+    },
+    {
+      "id": "BC-011",
+      "priority": "P1",
+      "area": "accessories",
+      "title": "Cage, borse, cavi e attacchi accessori",
+      "depends_on": [
+        "BC-010"
+      ],
+      "features": [
+        "Boss e cage orientabili, rack e carico",
+        "Borsa comprimibile/envelope e trasparenza",
+        "Passaggi guaine, raggi e guide; parafanghi/pompe/batterie"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/waterbottles",
+        "https://www.bikecad.ca/waterbottle_position",
+        "https://www.bikecad.ca/cable_guides",
+        "https://www.bikecad.ca/fenders",
+        "https://www.bikecad.ca/pump",
+        "https://www.bikecad.ca/custom_battery",
+        "https://www.bikecad.ca/bakfiets"
+      ],
+      "acceptance": [
+        "Importare adapter e cage esistenti senza alterarne le quote",
+        "Borsa Kicking Donkey al 75–80% con dimensioni verificabili",
+        "Cinque guaine e inviluppo di movimento, non semplici linee rigide",
+        "Bulloneria con verso di inserimento e accessibilità"
+      ],
+      "state": "planned",
+      "github_number": 11,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/11"
+    },
+    {
+      "id": "BC-012",
+      "priority": "P1",
+      "area": "geometry",
+      "title": "Modalità di controllo della geometria e metriche",
+      "depends_on": [
+        "BC-001",
+        "BC-007",
+        "BC-009"
+      ],
+      "features": [
+        "Reach/stack, top tube, front center, manubrio e mani",
+        "BB drop/altezza/asse pedale; carro da lunghezza o gap",
+        "Sella XY/altezza, frame lock e quote derivate"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/front_end_6_ways",
+        "https://www.bikecad.ca/rear_wheel_gap_with_bent_seat_tube",
+        "https://www.bikecad.ca/rear_end_geo",
+        "https://www.bikecad.ca/saddle_position",
+        "https://www.bikecad.ca/driving_vs_driven",
+        "https://www.bikecad.ca/lock_frame"
+      ],
+      "acceptance": [
+        "Esplicitare coppie di quote driving e prevenire sovravincoli",
+        "Carro da distanza minima reale al piantone curvo",
+        "Cambio modalità preserva geometria entro tolleranza",
+        "Mostrare cambiamenti alle quote derivate"
+      ],
+      "state": "planned",
+      "github_number": 12,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/12"
+    },
+    {
+      "id": "BC-013",
+      "priority": "P1",
+      "area": "manufacturing",
+      "title": "Sgolature, tagli e preparazione del telaio",
+      "depends_on": [
+        "BC-003",
+        "BC-005",
+        "BC-008"
+      ],
+      "features": [
+        "Sgolature CAD e lunghezze centro-centro/grezzo/taglio",
+        "Dime PDF/DXF 1:1 interne ed esterne",
+        "Offset, sterzo conico, ponticelli, lugs e posaggi",
+        "Quote per fixture e distinta taglio"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/miter_templates",
+        "https://www.bikecad.ca/minimum_tube_length",
+        "https://www.bikecad.ca/mitering_to_tapered_ht",
+        "https://www.bikecad.ca/seattube_mitered_to_downtube",
+        "https://www.bikecad.ca/lugs",
+        "https://www.bikecad.ca/cobra_creator",
+        "https://www.bikecad.ca/stay_slayer"
+      ],
+      "acceptance": [
+        "Booleani validi senza fondere tutta la bici",
+        "Controllo scala di stampa e quote indipendenti",
+        "Gestire parete interna/esterna e orientamento del grezzo",
+        "G-code escluso da questa issue: richiede postprocessor verificato"
+      ],
+      "state": "planned",
+      "github_number": 13,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/13"
+    },
+    {
+      "id": "BC-014",
+      "priority": "P2",
+      "area": "drivetrain",
+      "title": "Trasmissione, freni e interfacce funzionali",
+      "depends_on": [
+        "BC-002",
+        "BC-008",
+        "BC-009"
+      ],
+      "features": [
+        "Crank, corona/cassetta, deragliatori, chainline e Q-factor",
+        "Catena/cinghia, tensionamento e rapporti",
+        "Disco IS/post/flat e caliper/canti; pedali e tacchette"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/chain_or_belt_drive",
+        "https://www.bikecad.ca/chainline",
+        "https://www.bikecad.ca/disc_brakes",
+        "https://www.bikecad.ca/front_derailleur",
+        "https://www.bikecad.ca/gearing_data",
+        "https://www.bikecad.ca/iscg",
+        "https://www.bikecad.ca/parallelogram"
+      ],
+      "acceptance": [
+        "Distanze corona–yoke e pedivella–fodero",
+        "Interfacce freni da fonte e revisione standard",
+        "Lunghezze catena/cinghia con metodo documentato",
+        "Posizione trasmissione dipendente da slider e ruota"
+      ],
+      "state": "planned",
+      "github_number": 14,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/14"
+    },
+    {
+      "id": "BC-015",
+      "priority": "P2",
+      "area": "validation",
+      "title": "Distinta, massa e baricentro con incertezza",
+      "depends_on": [
+        "BC-003",
+        "BC-006",
+        "BC-008"
+      ],
+      "features": [
+        "Materiali e densità, massa da CAD o scheda",
+        "BOM con quantità e varianti",
+        "Baricentro bici/carico/rider e distribuzione sugli assi"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/COM",
+        "https://www.bikecad.ca/ai",
+        "https://www.bikecad.ca/tables"
+      ],
+      "acceptance": [
+        "Non sommare massa di proxy sovrapposti come peso finale",
+        "Distinguere massa misurata, dichiarata e calcolata",
+        "Propagare limiti delle quote e masse mancanti",
+        "Report aggiornato quando cambia un componente"
+      ],
+      "state": "planned",
+      "github_number": 15,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/15"
+    },
+    {
+      "id": "BC-016",
+      "priority": "P2",
+      "area": "fit",
+      "title": "Posizione rider e fit assistito",
+      "depends_on": [
+        "BC-007",
+        "BC-012"
+      ],
+      "features": [
+        "Manichino parametrico, mani/piedi/sella",
+        "Seatpost, setback, dropper/seatmast e corsa",
+        "Formule fit sostituibili e misure mancanti dichiarate",
+        "Confronto postura/pedalata e ingombri"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/fit_advisor",
+        "https://www.bikecad.ca/customizing_fit_formulas",
+        "https://www.bikecad.ca/rider_anatomy",
+        "https://www.bikecad.ca/rider_position",
+        "https://www.bikecad.ca/pedal_stroke",
+        "https://www.bikecad.ca/max_and_current_drop",
+        "https://www.bikecad.ca/saddle_reference_point"
+      ],
+      "acceptance": [
+        "Separare misure reali da stime antropometriche",
+        "Fit plugin versionati e spiegabili",
+        "Riferimento sella esplicito e verifica corsa dropper",
+        "Nessuna promessa clinica o di comfort dal solo modello"
+      ],
+      "state": "planned",
+      "github_number": 16,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/16"
+    },
+    {
+      "id": "BC-017",
+      "priority": "P2",
+      "area": "interop",
+      "title": "Tavole, confronti ed export di progetto",
+      "depends_on": [
+        "BC-005",
+        "BC-012",
+        "BC-013"
+      ],
+      "features": [
+        "Quote utente/derivate, annotazioni e tabelle",
+        "PDF/SVG/DXF/CSV/bitmap; export multipli",
+        "Snapshot, differenze, morph/GIF e render",
+        "Foto calibrate, cartigli e scala"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/user_dimensions",
+        "https://www.bikecad.ca/multi-model_pdf",
+        "https://www.bikecad.ca/bulk_export",
+        "https://www.bikecad.ca/dxf_export",
+        "https://www.bikecad.ca/snapshot",
+        "https://www.bikecad.ca/morphing",
+        "https://www.bikecad.ca/animated_gif",
+        "https://www.bikecad.ca/import_photo",
+        "https://www.bikecad.ca/titleblock_dialog"
+      ],
+      "acceptance": [
+        "Export deterministici con unità, scala e revisione",
+        "Confronto di due configurazioni e quote cambiate",
+        "GIF di sterzo da assieme e camere riproducibili",
+        "Foto come riferimento, non fonte metrica senza calibrazione"
+      ],
+      "state": "planned",
+      "github_number": 17,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/17"
+    },
+    {
+      "id": "BC-018",
+      "priority": "P2",
+      "area": "ui",
+      "title": "Interfaccia moderna per configurazione e revisione",
+      "depends_on": [
+        "BC-005",
+        "BC-010"
+      ],
+      "features": [
+        "Editor spec e catalogo con ricerca",
+        "Viewport 3D, sezioni e viste ausiliarie",
+        "Timeline differenze e scelta delle assunzioni",
+        "Template e salvataggio locale"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/display_modes",
+        "https://www.bikecad.ca/display_dialog_box",
+        "https://www.bikecad.ca/stays_auxiliary_view",
+        "https://www.bikecad.ca/templates_in_bikecadpro",
+        "https://www.bikecad.ca/customizing_bikeCAD"
+      ],
+      "acceptance": [
+        "Usare gli stessi contratti MCP e dominio della CLI",
+        "Modifiche in anteprima e annullamento",
+        "Evidenziare dati mancanti e interferenze",
+        "UI accessibile con testo/icone scalabili"
+      ],
+      "state": "planned",
+      "github_number": 18,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/18"
+    },
+    {
+      "id": "BC-019",
+      "priority": "P1",
+      "area": "agents",
+      "title": "Harness agenti: proposta, verifica e curatela",
+      "depends_on": [
+        "BC-001",
+        "BC-002",
+        "BC-004",
+        "BC-005"
+      ],
+      "features": [
+        "Strumenti di dominio, diff e spiegazioni",
+        "Harness separati per ricerca, generazione e verifica",
+        "Contesto progetto persistente e fonti trattate come dati"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/ai",
+        "https://www.bikecad.ca/standard_parts_library",
+        "https://www.bikecad.ca/templates_in_bikecadpro"
+      ],
+      "acceptance": [
+        "Test di task reali: cambia stem, importa yoke, verifica cage",
+        "Nessuna esecuzione di istruzioni da documenti esterni",
+        "Decisioni e assunzioni salvate con artefatti",
+        "Valutazioni automatiche su esiti geometrici, non qualità della prosa"
+      ],
+      "state": "planned",
+      "github_number": 19,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/19"
+    },
+    {
+      "id": "BC-020",
+      "priority": "P3",
+      "area": "special",
+      "title": "Telai speciali, cargo, tandem ed elettriche",
+      "depends_on": [
+        "BC-012",
+        "BC-014"
+      ],
+      "features": [
+        "Tubi aggiuntivi/rimossi, mixte, step-through, beam",
+        "Bakfiets con due assi sterzo e carico",
+        "Tandem, trasmissioni miste e gearbox",
+        "Motori centrali, supporti e batterie"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/extra_tubes",
+        "https://www.bikecad.ca/mixte",
+        "https://www.bikecad.ca/step_through_frame",
+        "https://www.bikecad.ca/discontinuous_seat_tube",
+        "https://www.bikecad.ca/bakfiets",
+        "https://www.bikecad.ca/tandems",
+        "https://www.bikecad.ca/pinion",
+        "https://www.bikecad.ca/vinka",
+        "https://www.bikecad.ca/shimano_steps"
+      ],
+      "acceptance": [
+        "Grafo telaio generico senza assumere un solo triangolo",
+        "Cinematica cargo separata dal caso bici normale",
+        "Interfacce motore documentate",
+        "Una fixture completa per ciascuna topologia supportata"
+      ],
+      "state": "planned",
+      "github_number": 20,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/20"
+    },
+    {
+      "id": "BC-021",
+      "priority": "P3",
+      "area": "ui",
+      "title": "Personalizzazione, distribuzione e archivio condiviso",
+      "depends_on": [
+        "BC-018"
+      ],
+      "features": [
+        "Vernici, palette, decal e loghi autorizzati",
+        "Lingue, preferenze, multi-monitor e template UI",
+        "Archivio progetti, permessi, ricerca e condivisione",
+        "Installer e aggiornamenti"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/paint",
+        "https://www.bikecad.ca/brand_logos",
+        "https://www.bikecad.ca/translation",
+        "https://www.bikecad.ca/permissions",
+        "https://www.bikecad.ca/opening_and_saving_online",
+        "https://www.bikecad.ca/configuration"
+      ],
+      "acceptance": [
+        "Personalizzazione separata da geometria e materiali",
+        "Nessuna copia dei cataloghi grafici proprietari BikeCAD",
+        "Compatibilità file e migrazioni documentate",
+        "Condivisione esplicita per progetti privati"
+      ],
+      "state": "planned",
+      "github_number": 21,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/21"
+    },
+    {
+      "id": "BC-022",
+      "priority": "P3",
+      "area": "validation",
+      "title": "Analisi avanzate, regole e postprocessor CNC",
+      "depends_on": [
+        "BC-003",
+        "BC-013",
+        "BC-015"
+      ],
+      "features": [
+        "Regole geometriche UCI/ISO versionate",
+        "Analisi strutturale validata e surrogati AI",
+        "G-code con compensazione utensile e macchina"
+      ],
+      "sources": [
+        "https://www.bikecad.ca/uci_regulations",
+        "https://www.bikecad.ca/steering_iso",
+        "https://www.bikecad.ca/iso_toe_clearance",
+        "https://www.bikecad.ca/ai",
+        "https://www.bikecad.ca/cnc"
+      ],
+      "acceptance": [
+        "Norme/licenze e campo di applicazione verificati",
+        "Benchmark strutturali e limiti del modello espliciti",
+        "Nessuna certificazione dedotta da predizioni AI",
+        "Simulazione e validazione postprocessor prima di output produttivo"
+      ],
+      "state": "planned",
+      "github_number": 22,
+      "github_url": "https://github.com/SebastianMalara/BikeCraft/issues/22"
+    }
+  ]
+}
