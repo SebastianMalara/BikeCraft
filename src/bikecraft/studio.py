@@ -8,13 +8,12 @@ from importlib.resources import files
 from pathlib import Path
 
 from .catalog import load_catalog
-from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
+from .assembly import AssemblyDocument, WheelPair, effective_frame, load_project, resolve_assembly
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
-from .models import FrameSpec
-from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_controls
+from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_transaction
+from .presets import CSVImportPreset, import_with_preset
 from .solidcraft import build_assembly, build_frame
-from .specifications import FieldEvidence, from_geometry
 
 
 WHEEL_DRIVEN_FIELDS = {"front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"}
@@ -27,22 +26,11 @@ ASSETS = {
 }
 
 
-def apply_changes(document, changes):
-    before = document.geometry.model_dump(mode="json")
-    updated = FrameSpec.model_validate({**before, **changes})
-    after = updated.model_dump(mode="json")
-    evidence = dict(document.evidence)
-    for field in changes:
-        if before[field] != after[field]:
-            evidence[field] = FieldEvidence(basis="declared", note="Modifica nell'editor BikeCraft.")
-    return from_geometry(updated, origin_format=document.origin_format, evidence=evidence)
-
-
-def apply_project_changes(document, changes, wheel_changes):
+def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None):
     if not isinstance(document, AssemblyDocument):
         if wheel_changes:
             raise ValueError("Wheel edits require an assembly")
-        return apply_changes(document, changes)
+        return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
         raise ValueError("Edit the mounted wheel to change tire dimensions")
     wheels = document.wheels.model_dump(mode="json")
@@ -52,7 +40,20 @@ def apply_project_changes(document, changes, wheel_changes):
         if any(previous[key] != wheel[key] for key in ("tire_bsd_mm", "tire_height_mm", "tire_width_mm")):
             wheel.update(tire_basis="assumed", measurement_reference=None)
         wheels[position] = wheel
-    return AssemblyDocument(frame=apply_changes(document.frame, changes), wheels=wheels)
+    pair = WheelPair.model_validate(wheels)
+    effective_before = effective_frame(document)
+    effective_after = effective_frame(document.model_copy(update={"wheels": pair}))
+    mounted_changes = {key: getattr(effective_after, key) for key in WHEEL_DRIVEN_FIELDS
+                       if getattr(effective_after, key) != getattr(effective_before, key)}
+    original = document.frame.model_copy(update={"geometry": effective_before})
+    updated = apply_geometry_transaction(original, changes={**changes, **mounted_changes},
+                                         mode=mode, values=values, constraints=constraints)
+    # Mounted wheels own tire dimensions; retain the standalone frame's stored values.
+    data = updated.model_dump(mode="json")
+    for key in WHEEL_DRIVEN_FIELDS:
+        data["geometry"][key] = getattr(document.frame.geometry, key)
+        data["evidence"][key] = document.frame.evidence[key].model_dump(mode="json")
+    return AssemblyDocument(frame=data, wheels=pair)
 
 
 def preview(document, view="side"):
@@ -61,7 +62,8 @@ def preview(document, view="side"):
     geometry = resolved["geometry"] if resolved else solve(spec)
     return {
         "document": document.model_dump(mode="json"),
-        "controls": geometry_controls(document.frame if resolved else document),
+        "controls": geometry_controls(document.frame.model_copy(update={"geometry": spec}) if resolved else document),
+        "constraints": (document.frame if resolved else document).constraints.model_dump(mode="json"),
         "effective_geometry": spec.model_dump(mode="json"),
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
         "ground": resolved["ground"] if resolved else None,
@@ -116,7 +118,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build", "/api/new"}:
+            if self.path not in {"/api/preview", "/api/build", "/api/new", "/api/import-csv"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -130,14 +132,26 @@ def make_server(document, port):
                     active = create_project(payload.get("preset", "blank"), payload.get("name"))
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
+                if self.path == "/api/import-csv":
+                    csv_text = payload.get("csv_text")
+                    if not isinstance(csv_text, str):
+                        raise ValueError("Seleziona un file CSV di testo.")
+                    preset = CSVImportPreset.model_validate(payload.get("preset"))
+                    report = import_with_preset(csv_text, preset, [payload.get("row", 0)])
+                    imported = report.pop("results")[0]
+                    active = load_project(imported["document"])
+                    report.update(row=imported["row"], assumed_fields=imported["assumed_fields"],
+                                  imported_fields=sorted(binding.field for binding in preset.columns.values()))
+                    self.reply(200, {**preview(active, payload.get("view", "side")), "import_report": report})
+                    return
                 wheel_changes = payload.get("wheel_changes", {})
                 if not isinstance(wheel_changes, dict) or not all(isinstance(edits, dict) for edits in wheel_changes.values()):
                     raise ValueError("Modifiche alle ruote non valide.")
-                active = apply_project_changes(load_project(payload.get("document")), payload.get("changes", {}), wheel_changes)
-                if "control_mode" in payload or "controls" in payload:
-                    frame = active.frame if isinstance(active, AssemblyDocument) else active
-                    updated = apply_geometry_controls(frame, payload.get("control_mode"), payload.get("controls"))
-                    active = AssemblyDocument(frame=updated, wheels=active.wheels) if isinstance(active, AssemblyDocument) else updated
+                active = apply_project_changes(
+                    load_project(payload.get("document")), payload.get("changes", {}), wheel_changes,
+                    mode=payload.get("control_mode"), values=payload.get("controls"),
+                    constraints=payload.get("constraints"),
+                )
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return

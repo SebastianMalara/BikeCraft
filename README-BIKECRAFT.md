@@ -8,9 +8,13 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Studio 2D → SolidCraft
 
-Avvia `bikecraft studio` per un progetto personalizzato. Il comando **Nuovo progetto** offre basi modificabili Strada, Gravel e MTB rigida, con quote iniziali dichiarate come assunzioni. Puoi assegnare un nome, scegliere fra reach/stack e orizzontale equivalente/stack, salvare e riaprire il JSON ed esportare il disegno o il modello CAD.
+Avvia `bikecraft studio` per un progetto personalizzato. Il comando **Nuovo progetto** offre basi modificabili Strada, Gravel e MTB rigida, con quote iniziali dichiarate come assunzioni. Puoi assegnare un nome, scegliere le quote pilotanti, bloccare singole quote o il telaio, salvare e riaprire il JSON ed esportare il disegno o il modello CAD.
 
-L’orizzontale equivalente è la distanza orizzontale, alla sommità dello sterzo, fino alla retta che unisce il movimento alla sommità del piantone. Su un piantone curvo segue quindi la convenzione della corda. Il cambio di modalità conserva la geometria. Il file salva le quote risolte e si riapre in modalità reach/stack.
+L’orizzontale equivalente è la distanza orizzontale, alla sommità dello sterzo, fino alla retta che unisce il movimento alla sommità del piantone. Su un piantone curvo segue quindi la convenzione della corda. Il cambio di modalità conserva la geometria. Il file salva quote risolte, modalità e blocchi. Sono disponibili anche orizzontale equivalente/angolo del tubo orizzontale e front center/lunghezza sterzo. Il front center è la distanza orizzontale nel riferimento del telaio e questa modalità mantiene lo stack. L’angolo dell’orizzontale segue la linea tra sommità del piantone e giunzione superiore sullo sterzo.
+
+Per il carro puoi pilotare lunghezza diretta o proiezione orizzontale. Per il movimento puoi scegliere BB drop o altezza da terra, calcolata includendo assetto e raggi delle due ruote. I blocchi impediscono anche modifiche indirette. Con il telaio bloccato si possono cambiare forcella e ruote per osservarne il nuovo assetto.
+
+**Importa CSV** consente di caricare un file e il relativo preset JSON di mapping, selezionare il modello e controllare quote importate, assunzioni e avvisi prima di aprire il risultato. I preset sono nella cartella `examples/import-presets`.
 
 ```sh
 bikecraft project-presets

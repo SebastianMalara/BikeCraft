@@ -30,6 +30,14 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':moved['document'],'mode':'reach_stack',
                 'values':{'reach':controls['reach'],'stack':controls['stack']}}))
             assert restored['controls']==pytest.approx(controls)
+            locked=decode_result(await s.call_tool('project_geometry', {
+                'document':restored['document'], 'constraints':{'locked_fields':['reach']}}))
+            assert locked['document']['constraints']['locked_fields']==['reach']
+            assert (await s.call_tool('project_geometry', {
+                'document':locked['document'], 'changes':{'reach':410}})).isError
+            assert (await s.call_tool('project_geometry', {
+                'document':created['document'], 'mode':'reach_stack',
+                'values':{'reach':True, 'stack':580}})).isError
             assert (await s.call_tool('project_new',{'preset':'missing'})).isError
             result=decode_result(await s.call_tool('catalog_search',{'kind':'yoke'}))
             assert result['records'][0]['id']=='bfs-jbypm3019'

@@ -23,6 +23,7 @@
         <button id="new" type="button" disabled>Nuovo</button>
         <button id="open" type="button" disabled>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="open-csv" type="button" disabled>Importa CSV</button>
         <button id="save" type="button" disabled>Salva JSON</button>
         <button id="build" class="primary" type="button" disabled>Genera 3D</button>
       </div>
@@ -41,12 +42,17 @@
         <dl class="metrics">
           <div><dt>Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
           <div><dt>BB drop</dt><dd id="drop">—</dd></div>
-          <div><dt>Carro</dt><dd id="stay">—</dd></div>
+          <div><dt>Carro diretto</dt><dd id="stay">—</dd></div>
+          <div><dt>Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
+          <div><dt>Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
+          <div><dt>Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
         </dl>
       </section>
       <aside class="inspector" aria-labelledby="geometry-title">
         <h2 id="geometry-title">Geometria</h2>
         <p>Quote in millimetri e gradi</p>
+        <button id="lock-frame" type="button" aria-pressed="false" disabled><span class="lock-icon" aria-hidden="true"></span> Blocca telaio</button>
+        <button id="restore-geometry" type="button" hidden>Ripristina quote valide</button>
         <form id="geometry">
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name">Nome del progetto</label>
@@ -76,6 +82,32 @@
       <div class="actions">
         <button id="cancel-new" type="button">Annulla</button>
         <button id="create-project" class="primary" type="submit">Crea progetto</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="csv-dialog" aria-labelledby="csv-title">
+    <form id="csv-form">
+      <h2 id="csv-title">Importa quote da CSV</h2>
+      <p>Il preset JSON indica le colonne, le unità e il riferimento dell’angolo sella.</p>
+      <label class="editor-label" for="csv-file">Tabella CSV</label>
+      <input id="csv-file" type="file" accept=".csv,text/csv" required>
+      <label class="editor-label" for="csv-preset">Preset di mappatura JSON</label>
+      <input id="csv-preset" type="file" accept=".json,application/json" required>
+      <label class="editor-label" for="csv-row">Riga dati o modello</label>
+      <input id="csv-row" type="number" value="1" min="1" step="1" aria-describedby="csv-row-help" required>
+      <p id="csv-row-help">Per una tabella, conta le righe dopo l’intestazione. Per un export verticale, usa 1.</p>
+      <p id="csv-error" class="dialog-error" role="alert" hidden></p>
+      <section id="csv-review" aria-labelledby="csv-review-title" hidden>
+        <h3 id="csv-review-title" tabindex="-1">Anteprima importazione</h3>
+        <p id="csv-project-name"></p>
+        <dl id="csv-mapped-fields"></dl>
+        <ul id="csv-notes"></ul>
+        <p class="discard-notice" id="csv-discard-notice" hidden>Le modifiche al progetto attuale verranno scartate.</p>
+      </section>
+      <div class="actions">
+        <button id="cancel-csv" type="button">Annulla</button>
+        <button id="preview-csv" type="submit">Verifica importazione</button>
+        <button id="accept-csv" class="primary" type="button" hidden>Usa progetto importato</button>
       </div>
     </form>
   </dialog>

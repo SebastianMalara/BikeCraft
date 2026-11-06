@@ -26,6 +26,12 @@ def main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    p=sub.add_parser('geometry',help='Edit geometry and persistent constraints atomically')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--mode')
+    p.add_argument('--values',type=json.loads)
+    p.add_argument('--changes',type=json.loads,default={})
+    p.add_argument('--constraints',type=json.loads)
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     sub.add_parser('schema')
@@ -52,7 +58,12 @@ def main():
         document=load_project(json.loads(args.spec.read_text()))
         print(draw_assembly(document,args.view) if isinstance(document,AssemblyDocument) else draw_frame(document.geometry,args.view))
         return
-    if args.command=='new':
+    if args.command=='geometry':
+        from .projects import apply_geometry_transaction
+        document=load_document(json.loads(args.spec.read_text()))
+        result=apply_geometry_transaction(document,changes=args.changes,mode=args.mode,
+                                          values=args.values,constraints=args.constraints).model_dump(mode='json')
+    elif args.command=='new':
         result=create_project(args.preset,args.name).model_dump(mode='json')
     elif args.command=='project-presets':
         result=list_project_presets()

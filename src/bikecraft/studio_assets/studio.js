@@ -15,13 +15,26 @@ const presetCopy = {
   rigid_mtb: ["MTB rigida", "Geometria indicativa da mountain bike con forcella rigida."],
 };
 const groups = [
-  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
-  ["Carro e movimento", [["chainstay", "Carro"], ["bb_drop", "BB drop"], ["rear_old", "OLD"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
+  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
+  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "OLD"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
-  ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"]]],
+  ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
+  ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"]]],
   ["Catalogo tubi", [["top_tube", "Orizzontale"], ["down_tube", "Obliquo"]]],
 ];
-let documentState, token, drag, geometryControls;
+const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
+const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle"]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", "bb_height"]);
+const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
+const modeOptions = {
+  reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
+  effective_top_tube_stack: ["Orizzontale effettivo + stack", ["effective_top_tube", "stack"], "L’orizzontale effettivo va dalla sommità dello sterzo alla proiezione della corda del piantone."],
+  effective_top_tube_angle: ["Orizzontale effettivo + inclinazione", ["effective_top_tube", "top_tube_angle"], "L’inclinazione segue la linea fra la sommità del piantone e la giunzione alta sullo sterzo."],
+  front_center_head_length: ["Avancentro + lunghezza sterzo", ["front_center", "head_length"], "Distanza orizzontale dal BB all’asse anteriore nelle coordinate del telaio, a stack fisso."],
+};
+const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
+let documentState, token, drag, geometryControls, lastResult;
+let constraints = defaultConstraints;
 let view = "side";
 let renderedView = view;
 let revision = 0;
@@ -29,18 +42,14 @@ let timer;
 let busy = false;
 let replacing = false;
 let dirty = false;
+let lastValidDirty = false;
 let previewState = "loading";
 const inputs = new Map();
-const positionKeys = new Set(["reach", "stack", "effective_top_tube"]);
-const controlMode = document.createElement("select");
-controlMode.id = "control-mode";
-controlMode.setAttribute("aria-describedby", "control-help");
-controlMode.add(new Option("Reach + stack", "reach_stack"));
-controlMode.add(new Option("Orizzontale effettivo + stack", "effective_top_tube_stack"));
-const controlHelp = document.createElement("p");
-controlHelp.id = "control-help";
+const lockButtons = new Map();
+const modeSelectors = new Map();
 const tubeFields = new Set(["top_tube", "down_tube"]);
 const wheelDriven = new Set(["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"]);
+const frameLockExceptions = new Set([...wheelDriven, "fork_length", "fork_offset", "lower_headset_stack"]);
 const wheelPanel = document.createElement("section");
 wheelPanel.className = "group wheel-panel";
 wheelPanel.hidden = true;
@@ -110,6 +119,29 @@ function applyWheelView() {
   }
 }
 
+function addModeSelector(section, key, id, labelText, choices, helpText) {
+  const container = document.createElement("div");
+  container.className = "control-mode";
+  const label = document.createElement("label");
+  label.className = "editor-label";
+  label.htmlFor = id;
+  label.textContent = labelText;
+  const select = document.createElement("select");
+  select.id = id;
+  const help = document.createElement("p");
+  help.id = id + "-help";
+  select.setAttribute("aria-describedby", help.id);
+  for (const [value, text] of choices) select.add(new Option(text, value));
+  select.addEventListener("change", () => {
+    const value = select.value;
+    select.value = constraints[key];
+    editConstraints({[key]: value});
+  });
+  modeSelectors.set(key, {select, help, helpText});
+  container.append(label, select, help);
+  section.append(container);
+}
+
 for (const [title, entries] of groups) {
   const section = document.createElement("section");
   section.className = "group";
@@ -117,28 +149,32 @@ for (const [title, entries] of groups) {
   heading.textContent = title;
   section.append(heading);
   if (title === "Posizione") {
-    const selector = document.createElement("div");
-    selector.className = "control-mode";
-    const label = document.createElement("label");
-    label.className = "editor-label";
-    label.htmlFor = controlMode.id;
-    label.textContent = "Quote di riferimento";
-    selector.append(label, controlMode, controlHelp);
-    section.append(selector);
+    addModeSelector(section, "mode", "control-mode", "Quote di riferimento anteriori",
+      Object.entries(modeOptions).map(([key, [label]]) => [key, label]), (value) => modeOptions[value][2]);
+  }
+  if (title === "Carro e movimento") {
+    addModeSelector(section, "rear_mode", "rear-mode", "Quota di riferimento del carro",
+      [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"]],
+      () => "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
+    addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
+      [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"]],
+      () => "Il drop è riferito all’asse posteriore. L’altezza da terra considera i raggi delle ruote e l’assetto.");
   }
   const grid = document.createElement("div");
   grid.className = "input-grid";
   for (const [key, title] of entries) {
+    const field = document.createElement("div");
+    field.className = "geometry-field";
     const label = document.createElement("label");
-    const caption = document.createElement("span");
-    caption.id = "label-" + key;
-    caption.textContent = title;
+    label.id = "label-" + key;
+    label.htmlFor = "field-" + key;
+    label.textContent = title;
     let control;
     if (tubeFields.has(key)) {
-      label.className = "wide";
+      field.classList.add("wide");
       control = document.createElement("select");
     } else if (key === "chainstay_layout") {
-      label.className = "wide";
+      field.classList.add("wide");
       control = document.createElement("select");
       control.add(new Option("Due foderi tubolari", "tubular"));
       control.add(new Option("Yoke schematico", "legacy_yoke"));
@@ -148,12 +184,32 @@ for (const [title, entries] of groups) {
       control.step = "any";
       control.required = !["rear_tire_width", "bb_bore"].includes(key);
     }
-    if (key === "effective_top_tube") label.className = "wide";
     control.id = "field-" + key;
-    control.setAttribute("aria-labelledby", caption.id);
     inputs.set(key, control);
-    label.append(caption, control);
-    grid.append(label);
+    field.append(label);
+    if (control.type === "number" && !derivedFields.has(key)) {
+      const row = document.createElement("div");
+      row.className = "dimension-control";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dimension-lock";
+      button.dataset.lockField = key;
+      button.setAttribute("aria-label", "Blocca " + title);
+      const icon = document.createElement("span");
+      icon.className = "lock-icon";
+      icon.setAttribute("aria-hidden", "true");
+      button.append(icon);
+      button.addEventListener("click", () => {
+        const locked = constraints.locked_fields;
+        editConstraints({locked_fields: locked.includes(key) ? locked.filter((field) => field !== key) : [...locked, key]});
+      });
+      lockButtons.set(key, button);
+      row.append(control, button);
+      field.append(row);
+    } else {
+      field.append(control);
+    }
+    grid.append(field);
   }
   section.append(grid);
   fields.append(section);
@@ -164,13 +220,38 @@ function status(message, error = false) {
   $("#status").classList.toggle("error", error);
 }
 
+function frameFieldLocked(key) {
+  return constraints.frame_locked && !frameLockExceptions.has(key);
+}
+
+function canDrag(handle) {
+  const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop"];
+  const supported = handle === "head"
+    ? ["reach_stack", "effective_top_tube_stack"].includes(constraints.mode)
+    : constraints.bb_mode === "bb_drop";
+  return supported && !keys.some((key) => frameFieldLocked(key) || constraints.locked_fields.includes(key));
+}
+
 function syncControls() {
   const locked = busy || replacing || !documentState;
   const ready = !locked && !drag && previewState === "ready";
   fields.disabled = locked || Boolean(drag);
-  controlMode.disabled = !ready;
+  for (const {select} of modeSelectors.values()) select.disabled = !ready;
+  const frameLock = $("#lock-frame");
+  frameLock.disabled = !ready;
+  frameLock.setAttribute("aria-pressed", String(constraints.frame_locked));
+  frameLock.title = constraints.frame_locked ? "Sblocca telaio" : "Blocca telaio";
+  for (const [key, button] of lockButtons) {
+    const pressed = constraints.locked_fields.includes(key);
+    button.disabled = !ready || frameFieldLocked(key);
+    button.setAttribute("aria-pressed", String(pressed));
+    button.title = (pressed ? "Sblocca " : "Blocca ") + fieldLabels.get(key);
+  }
+  $("#restore-geometry").hidden = previewState !== "invalid";
+  $("#restore-geometry").disabled = locked;
   $("#new").disabled = locked || Boolean(drag);
   $("#open").disabled = locked || Boolean(drag);
+  $("#open-csv").disabled = locked || Boolean(drag);
   for (const id of ["save", "build", "export-svg"]) {
     $("#" + id).disabled = !ready;
   }
@@ -178,12 +259,16 @@ function syncControls() {
     tab.disabled = locked || Boolean(drag);
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
+  const handles = [...drawing.querySelectorAll("[data-drag]")];
+  for (const handle of handles) handle.setAttribute("aria-disabled", String(!canDrag(handle.dataset.drag)));
+  const sideCaption = handles.every((handle) => canDrag(handle.dataset.drag))
+    ? "Trascina i punti verdi per spostare sterzo o asse posteriore."
+    : "Le maniglie disponibili seguono le quote di riferimento e i blocchi attivi.";
   $("#project-state").hidden = !dirty;
   $("#caption").textContent = {
     pending: "Aggiornamento in corso. Il disegno mostra l’ultima geometria valida.",
     invalid: "Il disegno mostra l’ultima geometria valida. Correggi le quote per aggiornare la vista.",
-  }[previewState] ?? (renderedView === "side"
-    ? "Trascina i punti verdi per spostare sterzo o asse posteriore."
+  }[previewState] ?? (renderedView === "side" ? sideCaption
     : "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.");
 }
 
@@ -199,59 +284,67 @@ async function api(path, payload) {
   return result;
 }
 
-function drivingPosition() {
-  return controlMode.value === "reach_stack" ? "reach" : "effective_top_tube";
+function activeControls() {
+  return new Set([...modeOptions[constraints.mode][1], constraints.rear_mode, constraints.bb_mode]);
 }
 
-function syncPosition(reset) {
-  const driving = drivingPosition();
-  for (const [key, label] of [["reach", "Reach"], ["effective_top_tube", "Orizzontale effettivo"]]) {
-    const input = inputs.get(key);
-    const derived = key !== driving;
-    input.readOnly = derived;
-    $("#label-" + key).textContent = derived ? label + " (calcolato)" : label;
-    if (derived || reset) input.value = derived ? Number(geometryControls[key].toFixed(2)) : geometryControls[key];
+function syncGeometry(spec, wheels) {
+  const active = activeControls();
+  for (const [key, {select, help, helpText}] of modeSelectors) {
+    select.value = constraints[key];
+    help.textContent = helpText(constraints[key]);
   }
-  if (reset) inputs.get("stack").value = geometryControls.stack;
-  controlHelp.textContent = driving === "reach"
-    ? "L’orizzontale effettivo è misurato alla sommità dello sterzo, fino alla proiezione della corda del piantone."
-    : "Il reach è calcolato dall’orizzontale effettivo, dallo stack e dall’angolo sella.";
+  for (const [key, input] of inputs) {
+    const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
+    const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key);
+    if (input.type !== "number") {
+      input.value = tubeFields.has(key) ? spec[key].code : spec[key];
+      input.disabled = locked;
+      continue;
+    }
+    const derived = pairedFields.has(key) && !active.has(key);
+    const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
+    const unit = angleFields.has(key) ? "°" : "mm";
+    const indicator = locked ? " · bloccato" : mountedWheel ? " · ruota" : fixedStack ? " · fisso" : derived ? " · calcolato" : "";
+    $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
+    input.readOnly = locked || derived || mountedWheel;
+    const value = geometryControls[key] ?? spec[key];
+    const displayed = value != null && input.readOnly ? Number(value.toFixed(2)) : value;
+    if (input.valueAsNumber !== displayed || input.validity.badInput) input.value = displayed ?? "";
+  }
 }
 
 function render(result, resetInputs) {
   documentState = result.document;
+  lastResult = result;
+  constraints = result.constraints ?? (documentState.frame ?? documentState).constraints ?? defaultConstraints;
   geometryControls = result.controls;
   renderedView = view;
   const spec = result.effective_geometry;
   const wheels = documentState.wheels;
   wheelPanel.hidden = !wheels;
-  if (resetInputs) {
-    nameInput.value = spec.name;
-    for (const [key, input] of inputs) {
-      if (!positionKeys.has(key)) input.value = tubeFields.has(key) ? spec[key].code : spec[key] ?? "";
-    }
-    for (const [position, controls] of Object.entries(wheelInputs)) {
-      wheelVisibility[position].checked = true;
-      for (const [key, input] of Object.entries(controls)) input.value = wheels?.[position][key] ?? "";
-    }
-  }
+  if (resetInputs) nameInput.value = spec.name;
   for (const [position, controls] of Object.entries(wheelInputs)) {
-    for (const input of Object.values(controls)) input.disabled = !wheels;
+    if (resetInputs) wheelVisibility[position].checked = true;
+    for (const [key, input] of Object.entries(controls)) {
+      input.disabled = !wheels;
+      const value = wheels?.[position][key];
+      if (input.valueAsNumber !== value || input.validity.badInput) input.value = value ?? "";
+    }
     if (wheels) wheelPanel.querySelector(`[data-select-wheel="${position}"]`).title =
       wheels[position].tire_label + (wheels[position].tire_basis === "measured" ? " · misurata" : " · studio");
-  }
-  for (const key of wheelDriven) {
-    inputs.get(key).disabled = Boolean(wheels);
-    if (wheels) inputs.get(key).value = spec[key];
   }
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   applyWheelView();
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
-  $("#drop").textContent = spec.bb_drop + " mm";
-  $("#stay").textContent = spec.chainstay + " mm";
-  syncPosition(resetInputs);
+  $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
+  $("#stay").textContent = spec.chainstay.toFixed(1) + " mm";
+  for (const [id, key] of [["front-center", "front_center"], ["rear-horizontal", "rear_horizontal"], ["bb-height", "bb_height"]]) {
+    $("#" + id).textContent = geometryControls[key].toFixed(1) + " mm";
+  }
+  syncGeometry(spec, wheels);
 }
 
 function previewPayload() {
@@ -263,8 +356,9 @@ function previewPayload() {
     if (!name) throw new Error("Inserisci un nome per il progetto.");
     changes.name = name;
   }
+  const active = activeControls();
   for (const [key, input] of inputs) {
-    if (input.disabled || positionKeys.has(key)) continue;
+    if (input.disabled || input.readOnly || active.has(key)) continue;
     if (tubeFields.has(key)) {
       const current = frame[key];
       changes[key] = input.value === current.code ? current : {code: input.value, trim_start: 0, reverse: false};
@@ -272,12 +366,16 @@ function previewPayload() {
       changes[key] = input.type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value;
     }
   }
-  const driving = drivingPosition();
   return {
     document: documentState,
     changes,
-    control_mode: controlMode.value,
-    controls: {[driving]: inputs.get(driving).valueAsNumber, stack: inputs.get("stack").valueAsNumber},
+    ...(!constraints.frame_locked && {
+      control_mode: constraints.mode,
+      controls: Object.fromEntries([...active].map((key) => {
+        const input = inputs.get(key);
+        return [key, input.readOnly ? geometryControls[key] : input.valueAsNumber];
+      })),
+    }),
     wheel_changes: documentState.wheels ? Object.fromEntries(
       Object.entries(wheelInputs).map(([position, controls]) => [
         position, Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, input.valueAsNumber])),
@@ -306,6 +404,7 @@ async function update(ticket, payload) {
     if (ticket !== revision) return;
     render(result, false);
     previewState = "ready";
+    lastValidDirty = dirty;
     syncControls();
     status("Progetto aggiornato.");
   } catch (error) {
@@ -322,7 +421,7 @@ function scheduleUpdate(changed) {
     clearDownloads();
   }
   try {
-    const payload = previewPayload();
+    const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     previewState = "pending";
     syncControls();
     status("Aggiornamento delle quote…");
@@ -332,11 +431,36 @@ function scheduleUpdate(changed) {
   }
 }
 
+async function editConstraints(changes) {
+  replacing = true;
+  syncControls();
+  try {
+    const result = await api("/api/preview", {document: documentState, constraints: changes, view});
+    render(result, false);
+    dirty = lastValidDirty = true;
+    clearDownloads();
+    status("Vincoli geometrici aggiornati.");
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    replacing = false;
+    syncControls();
+  }
+}
+
+$("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
+$("#restore-geometry").addEventListener("click", () => {
+  nameInput.value = lastResult.effective_geometry.name;
+  render(lastResult, false);
+  previewState = "ready";
+  dirty = lastValidDirty;
+  syncControls();
+  status("Ultime quote valide ripristinate.");
+});
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (event.target !== controlMode && event.target.type !== "checkbox") scheduleUpdate(true);
+  if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") scheduleUpdate(true);
 });
-controlMode.addEventListener("change", () => syncPosition(true));
 drawing.addEventListener("click", event => {
   const wheel = event.target.closest("[data-wheel]");
   if (!wheel) return;
@@ -350,20 +474,18 @@ for (const button of document.querySelectorAll("[data-view]")) {
   });
 }
 
-async function replaceProject(load, unsaved, message) {
+async function replaceProject(load, unsaved, message, projectView = renderedView) {
   replacing = true;
   syncControls();
   try {
-    const projectView = renderedView;
     const result = await load(projectView);
     clearTimeout(timer);
     ++revision;
     view = projectView;
-    controlMode.value = "reach_stack";
     selectedWheel = "rear";
     render(result, true);
     previewState = "ready";
-    dirty = unsaved;
+    dirty = lastValidDirty = unsaved;
     clearDownloads();
     status(message);
   } finally {
@@ -444,6 +566,112 @@ $("#file").addEventListener("change", async (event) => {
   }
 });
 
+const csvDialog = $("#csv-dialog");
+const csvForm = $("#csv-form");
+const csvFile = $("#csv-file");
+const csvPreset = $("#csv-preset");
+const csvRow = $("#csv-row");
+const csvReview = $("#csv-review");
+const csvAccept = $("#accept-csv");
+const csvError = $("#csv-error");
+let csvCandidate;
+let csvLoading = false;
+
+function clearCsvReview() {
+  csvCandidate = undefined;
+  csvReview.hidden = true;
+  csvAccept.hidden = true;
+  csvError.hidden = true;
+  csvError.textContent = "";
+}
+
+function showCsvReview(result, preset) {
+  const report = result.import_report;
+  const source = preset.layout === "vertical" ? "Modello" : "Riga";
+  $("#csv-project-name").textContent = `${source} ${report.row + 1} · ${result.effective_geometry.name}`;
+  const mapped = $("#csv-mapped-fields");
+  mapped.replaceChildren();
+  for (const [column, binding] of Object.entries(preset.columns)) {
+    const key = binding.field;
+    const title = document.createElement("dt");
+    title.textContent = `${fieldLabels.get(key) ?? key} · ${column}`;
+    const value = document.createElement("dd");
+    value.textContent = `${result.effective_geometry[key]} ${angleFields.has(key) ? "°" : "mm"}`;
+    mapped.append(title, value);
+  }
+  const notes = $("#csv-notes");
+  const translatedWarnings = {
+    "Tabular import only; this is not a BCAD parser.": "L’importazione legge le quote tabellari del CSV.",
+    "Vertical CSV import only; this is not a BCAD parser.": "L’export verticale contiene le quote di un solo modello.",
+    "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "L’angolo sella è riferito alla corda dal movimento centrale alla sommità del piantone.",
+    "Assumed fields remain demonstration defaults and require review.": "Verifica i valori di esempio usati per le quote mancanti.",
+  };
+  const warnings = report.warnings.map((warning) => translatedWarnings[warning] ?? warning);
+  if (report.ignored_columns.length) warnings.push("Colonne ignorate · " + report.ignored_columns.join(", "));
+  if (report.assumed_fields.length) {
+    const labels = report.assumed_fields.map((key) => fieldLabels.get(key) ?? (key === "name" ? "Nome" : key));
+    warnings.push("Valori di esempio · " + labels.join(", "));
+  }
+  notes.replaceChildren(...warnings.map((warning) => {
+    const item = document.createElement("li");
+    item.textContent = warning;
+    return item;
+  }));
+  $("#csv-discard-notice").hidden = !dirty;
+  csvAccept.textContent = dirty ? "Scarta e importa" : "Usa progetto importato";
+  csvReview.hidden = false;
+  csvAccept.hidden = false;
+  $("#csv-review-title").focus();
+}
+
+$("#open-csv").addEventListener("click", () => {
+  csvForm.reset();
+  clearCsvReview();
+  csvDialog.showModal();
+});
+$("#cancel-csv").addEventListener("click", () => csvDialog.close());
+csvDialog.addEventListener("cancel", (event) => {
+  if (csvLoading) event.preventDefault();
+});
+csvForm.addEventListener("input", clearCsvReview);
+csvForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (csvLoading) return;
+  clearCsvReview();
+  const file = csvFile.files[0];
+  const mapping = csvPreset.files[0];
+  const row = csvRow.valueAsNumber - 1;
+  const projectView = renderedView;
+  const controls = [csvFile, csvPreset, csvRow, $("#preview-csv"), $("#cancel-csv")];
+  csvLoading = true;
+  for (const control of controls) control.disabled = true;
+  try {
+    if (file.size + mapping.size > 512_000) throw new Error("I file di importazione superano 512 kB.");
+    const [csv_text, presetText] = await Promise.all([file.text(), mapping.text()]);
+    let preset;
+    try {
+      preset = JSON.parse(presetText);
+    } catch {
+      throw new Error("Il preset di mappatura deve essere un file JSON valido.");
+    }
+    const result = await api("/api/import-csv", {csv_text, preset, row, view: projectView});
+    showCsvReview(result, preset);
+    csvCandidate = {result, projectView};
+  } catch (error) {
+    csvError.textContent = error.message;
+    csvError.hidden = false;
+  } finally {
+    csvLoading = false;
+    for (const control of controls) control.disabled = false;
+  }
+});
+csvAccept.addEventListener("click", async () => {
+  if (!csvCandidate || replacing) return;
+  const {result, projectView} = csvCandidate;
+  await replaceProject(() => result, true, "Progetto importato dal CSV.", projectView);
+  csvDialog.close();
+});
+
 function download(contents, type, filename) {
   const href = URL.createObjectURL(new Blob([contents], {type}));
   const link = document.createElement("a");
@@ -455,7 +683,7 @@ function download(contents, type, filename) {
 
 $("#save").addEventListener("click", () => {
   download(JSON.stringify(documentState, null, 2) + "\n", "application/json", "bikecraft.json");
-  dirty = false;
+  dirty = lastValidDirty = false;
   syncControls();
   status("File JSON pronto per il download.");
 });
@@ -487,7 +715,7 @@ function position(event) {
 
 drawing.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-drag]");
-  if (!handle || busy || $("#build").disabled || event.button !== 0) return;
+  if (!handle || !canDrag(handle.dataset.drag) || $("#build").disabled || event.button !== 0) return;
   event.preventDefault();
   drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
           x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
@@ -511,13 +739,13 @@ drawing.addEventListener("pointerup", (event) => {
   const {x, y} = position(event);
   const handle = drag.handle.dataset.drag;
   restoreHandle();
-  const driving = drivingPosition();
+  const [driving] = modeOptions[constraints.mode][1];
   const stack = Number((-y).toFixed(1));
   const seatAngle = inputs.get("seat_angle").valueAsNumber * Math.PI / 180;
   const horizontal = driving === "reach" ? x : x + stack / Math.tan(seatAngle);
   const change = handle === "head"
     ? {[driving]: horizontal, stack}
-    : {chainstay: Math.hypot(x, y), bb_drop: -y};
+    : {[constraints.rear_mode]: constraints.rear_mode === "chainstay" ? Math.hypot(x, y) : -x, bb_drop: -y};
   if (handle === "rear" && x >= 0) return;
   for (const [key, value] of Object.entries(change)) inputs.get(key).value = value.toFixed(1);
   scheduleUpdate(true);

@@ -26,11 +26,39 @@ class FieldEvidence(StrictModel):
         return self
 
 
+# Numeric geometric fields only; names and tube assignments are not scalar locks.
+NUMERIC_GEOMETRY_FIELDS = frozenset({
+    'reach', 'stack', 'head_angle', 'head_length', 'seat_angle', 'seat_length',
+    'chainstay', 'bb_drop', 'rear_old', 'bb_width', 'bb_od', 'bb_bore',
+    'head_od', 'head_id', 'seat_od', 'seat_wall', 'seat_bend_height',
+    'seat_bend_offset', 'top_joint_inset', 'down_joint_inset', 'fork_length',
+    'fork_offset', 'lower_headset_stack', 'front_bsd', 'front_tire_height',
+    'rear_bsd', 'rear_tire_height', 'rear_tire_width',
+})
+
+
+class GeometryConstraints(StrictModel):
+    mode: Literal['reach_stack', 'effective_top_tube_stack', 'effective_top_tube_angle',
+                  'front_center_head_length'] = 'reach_stack'
+    locked_fields: list[str] = Field(default_factory=list)
+    frame_locked: bool = False
+    rear_mode: Literal['chainstay', 'rear_horizontal'] = 'chainstay'
+    bb_mode: Literal['bb_drop', 'bb_height'] = 'bb_drop'
+
+    @field_validator('locked_fields')
+    @classmethod
+    def valid_locks(cls, fields):
+        if len(fields) != len(set(fields)) or set(fields) - NUMERIC_GEOMETRY_FIELDS:
+            raise ValueError('Locks must be unique numeric geometry field names')
+        return fields
+
+
 class SpecDocument(StrictModel):
     schema_version: Literal[1]
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
     origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv'] = 'native_v1'
 
@@ -86,6 +114,9 @@ def compare_documents(before: dict, after: dict):
     geometry_changes=[{'field':key,'before':ga[key],'after':gb[key]} for key in ga if ga[key]!=gb[key]]
     evidence_changes=[{'field':key,'before':a.evidence[key].model_dump(),'after':b.evidence[key].model_dump()}
                       for key in ga if a.evidence[key]!=b.evidence[key]]
+    ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
+    constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
     return {'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
+            'constraints_changes':constraints_changes,
             'requires_geometry_rebuild':bool(geometry_changes),
             'origin_format_changed':a.origin_format!=b.origin_format}
