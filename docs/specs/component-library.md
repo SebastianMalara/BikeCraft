@@ -1,0 +1,45 @@
+# Libreria riutilizzabile e catalogo componenti
+
+Questo incremento di BC-006 permette di salvare, riutilizzare e scambiare parametri di parti generiche. Le forme rimangono **modelli di ingombro**: un preset e il relativo catalogo non certificano tolleranze, compatibilità, forma commerciale o prestazioni. L'issue #6 resta aperta per le famiglie non modellate, asset vendor autorizzati montati nell'assieme e preset commerciali verificati. Nessuna nuova equivalenza numerica BikeCAD è dimostrata.
+
+La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive il salvataggio e il riuso di componenti personalizzati nelle librerie. È un riferimento per il flusso, non un confronto diretto dei formati o dei risultati.
+
+## Parti e montaggio
+
+Il registro comprende dieci famiglie: ruota, forcella, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta e pedali. Le ruote hanno destinazioni anteriore e posteriore separate: sono undici destinazioni complessive. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+
+Un preset contiene soltanto i parametri della famiglia, non la posa dell'intera bici. Per esempio, corsa e diametro appartengono al reggisella; esposizione, inserimento e compressione installati restano nel progetto. Analogamente, posizione e inclinazione installate della sella non vengono salvate come forma della sella. Applicare un preset produce una proposta con documento, differenze e avvisi; rispetta vincoli e impostazioni di installazione. Le incompatibilità validate rifiutano la transazione. I controlli nominali non dimostrano la compatibilità generale: un asse non specificato resta sconosciuto e il rapporto lo segnala.
+
+Lo Studio apre «Libreria parti», mostra parti incluse e personali, consente ricerca, anteprima delle modifiche e conferma esplicita. Una parte montata si può estrarre con nome, ID e revisione; import/export JSON scambia la libreria personale. Il browser conserva la raccolta localmente quando disponibile; in caso di errore o conflitto di salvataggio avvisa e consente l'esportazione dalla scheda. Il progetto contiene una copia della revisione applicata: aggiornare la libreria non modifica automaticamente una bici salvata. L'ispettore distingue revisione corrispondente, componente modificato e generatore non supportato.
+
+## Documento e provenienza
+
+La raccolta portabile è un oggetto JSON `{"library_version": 1, "presets": [...]}`. Ogni preset ha `library_version`, `id`, `revision`, `name`, `family`, `generator_version`, `geometry_level`, `parameters` ed `evidence`. Il livello generato oggi è `envelope`. Ogni valore foglia, inclusi i valori nelle liste, ha un percorso JSON e una base `assumed`, `declared`, `measured` o `imported`; misure e import richiedono un riferimento. Le quote pneumatico dichiarate misurate richiedono evidenze misurate coerenti con il riferimento della ruota. L'estrazione conserva evidenze applicabili ai valori invariati e indica come assunti i valori non verificati.
+
+ID e revisione identificano il contenuto: ripetere la stessa revisione con dati diversi è un conflitto; un ID non cambia famiglia tra revisioni della raccolta. La validazione della raccolta è atomica: una voce errata impedisce l'accettazione dell'intero file. Le versioni di generatore sconosciute non vengono applicate silenziosamente. Le fonti indicate dall'utente restano dichiarazioni, non accertamenti indipendenti.
+
+Il core espone `component.library`, `component.validate`, `component.validate_library`, `component.extract`, `component.apply` e `component.inspect`. La CLI offre `component-library`, `component-validate`, `library-validate`, `component-extract`, `component-apply` e `component-inspect`; `component-apply` restituisce una proposta senza sovrascrivere l'input e `--document` emette il solo progetto risultante. Gli equivalenti MCP sono `component_library`, `component_preset_validate`, `component_library_validate`, `component_preset_extract`, `component_preset_apply` e `component_presets_inspect`. [Implementazione](../../src/bikecraft/component_library.py) · [MCP](../MCP.md)
+
+## Qualità del catalogo e STEP dichiarati
+
+Il catalogo curato mantiene le vecchie etichette `geometry_status`. Il nuovo `geometry_quality` opzionale distingue `metadata`, `envelope`, `dimensioned` ed `exact_asset`; i record legacy non vengono promossi automaticamente e senza revisione il nuovo livello resta sconosciuto. Un inviluppo richiede dimensioni positive e fonte; le quote dichiarate `dimensioned` richiedono provenienza per campo. `exact_asset` richiede metadati del file e della fonte dei diritti: indica la rappresentazione del file dichiarato, non una corrispondenza verificata con un componente OEM. [Schema](../../src/bikecraft/catalog_schema.py)
+
+La verifica `asset-verify` in CLI legge un file locale scelto dall'utente; MCP `component_asset_verify` riceve bytes base64 limitati a 16 MiB, senza leggere percorsi arbitrari né scaricare URL. Verifica SHA-256, metadati non vuoti, datum ortonormale destrorso e dichiarazioni di lunghezza STEP in millimetri nel sottoinsieme Part 21 supportato. Unità ambigue, convertite o non risolvibili vengono rifiutate: alcuni STEP validi potrebbero richiedere un importatore più generale. Il risultato mantiene `geometry_verified: false` e `rights_verified: false`: questa scansione non dimostra sintassi CAD completa, topologia, fedeltà vendor o verità della licenza dichiarata. Non installa l'asset nell'assieme e non ne autorizza la ridistribuzione. [Verificatore](../../src/bikecraft/asset_verification.py)
+
+`catalog-manifest` calcola il digest canonico del catalogo e riporta gli hash delle fonti dichiarati; `export-db` produce SQLite da uno snapshot con inserimenti deterministici e manifest incorporato. `catalog-source-verify` confronta bytes forniti con un hash già registrato; MCP `catalog_source_verify` riceve bytes base64. Nessuno dei due controlla automaticamente le pagine online o i diritti.
+
+I test catalogo e asset eseguiti durante lo sviluppo hanno passato 45 casi, inclusi hash alterati, unità ambigue e datum non validi. Una prova separata ha creato un cilindro generico in SolidCraft headless, esportato e riaperto lo STEP e confrontato il volume analitico: è una fixture originale, non un modello vendor. Le verifiche sono nei [test catalogo e asset](../../tests/test_catalog_assets.py) e nei [test della libreria](../../tests/test_component_library.py); i risultati finali e i limiti delle verifiche sono nel [rapporto di parità](bikecad-parity-report.md#incremento-bc-006--libreria-di-parti-e-qualità-del-catalogo).
+
+## Esempio CLI
+
+Con l’ambiente e il core installati, si può creare una bici da strada, aggiungere la seduta, salvare la forma della sella e riapplicarla al progetto:
+
+```sh
+bikecraft new --preset road > strada.json
+bikecraft seating strada.json > strada-seduta.json
+bikecraft component-extract strada-seduta.json --slot saddle --id sella-personale --name "Sella personale" > sella.json
+bikecraft component-apply strada-seduta.json sella.json --slot saddle --document > strada-con-sella.json
+bikecraft component-inspect strada-con-sella.json
+```
+
+L’esempio conserva valori generici assunti; non attesta una misura o un componente commerciale. L’output del comando `component-apply` senza `--document` include anche differenze e avvisi da esaminare.

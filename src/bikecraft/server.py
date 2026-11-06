@@ -54,6 +54,76 @@ def project_presets() -> dict:
     """List generic editable starting geometries."""
     return native_runtime.run("project.presets", {})
 
+
+@mcp.tool()
+def component_library() -> dict:
+    """List supported reusable parts and generic study presets; no vendor accuracy is implied."""
+    return native_runtime.run('component.library', {})
+
+
+@mcp.tool()
+def component_preset_validate(preset: dict) -> dict:
+    """Validate one versioned preset and its per-parameter provenance, without storing it."""
+    return native_runtime.run('component.validate', {'preset': preset})
+
+
+@mcp.tool()
+def component_library_validate(library: dict) -> dict:
+    """Validate an entire portable library atomically; never install or fetch its references."""
+    return native_runtime.run('component.validate_library', {'library': library})
+
+
+@mcp.tool()
+def component_preset_extract(document: dict, slot: str, id: str, name: str, revision: int = 1) -> dict:
+    """Copy one mounted part into a portable preset, excluding the bike's installation settings."""
+    return native_runtime.run('component.extract', {'document': document, 'slot': slot,
+        'id': id, 'name': name, 'revision': revision})
+
+
+@mcp.tool()
+def component_preset_apply(document: dict, slot: str, preset: dict) -> dict:
+    """Return a proposed document, diff and warnings. This does not save files or mutate CAD.
+
+    A preset snapshot stays in the returned project. Installation settings and
+    frame locks are preserved; incompatible dimensions fail atomically. Review
+    the changes before replacing a saved project or starting a CAD build.
+    """
+    return native_runtime.run('component.apply', {'document': document, 'slot': slot, 'preset': preset})
+
+
+@mcp.tool()
+def component_presets_inspect(document: dict) -> dict:
+    """Compare mounted parts with their frozen presets; a newer library never changes a bike implicitly."""
+    return native_runtime.run('component.inspect', {'document': document})
+
+
+def _supplied_bytes(content_base64: str) -> bytes:
+    import base64
+    import binascii
+    from .asset_verification import MAX_ASSET_BYTES
+    if len(content_base64) > 4 * ((MAX_ASSET_BYTES + 2) // 3):
+        raise ValueError('Supplied content exceeds the supported size limit')
+    try:
+        data = base64.b64decode(content_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError('Supplied content must be valid base64') from exc
+    if len(data) > MAX_ASSET_BYTES:
+        raise ValueError('Supplied content exceeds the supported size limit')
+    return data
+
+
+@mcp.tool()
+def component_asset_verify(content_base64: str, metadata: dict) -> dict:
+    """Check supplied STEP bytes and metadata; never read arbitrary host paths or URLs.
+
+    This verifies integrity and supported unit declarations, not CAD topology,
+    manufacturer accuracy or the truth of a license/consent declaration.
+    """
+    from .asset_verification import verify_asset_bytes
+    data = _supplied_bytes(content_base64)
+    return verify_asset_bytes(data, metadata)
+
+
 @mcp.tool()
 def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
     """Add a generic fork, headset, stem and flat bar, or edit their dimensions."""
@@ -114,9 +184,10 @@ def project_geometry(document: SpecDocument, mode: str | None = None, values: di
 @mcp.tool()
 def catalog_search(query: str = '', kind: str | None = None,
                    dimensions: list[DimensionFilter] | None = None,
-                   interface: str | None = None, geometry_status: str | None = None) -> dict:
+                   interface: str | None = None, geometry_status: str | None = None,
+                   geometry_quality: str | None = None) -> dict:
     """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, yoke, dropout."""
-    return {'records':search(query,kind,dimensions,interface,geometry_status),
+    return {'records':search(query,kind,dimensions,interface,geometry_status,geometry_quality),
             'units':load_catalog()['units'], 'compatibility':'not_evaluated'}
 
 @mcp.tool()
@@ -131,6 +202,21 @@ def catalog_sources() -> dict:
     """Source URLs, PDF checksum, curation policy and known provenance limits."""
     c=load_catalog()
     return {'sources':c['sources'],'curation':c['curation']}
+
+
+@mcp.tool()
+def catalog_manifest() -> dict:
+    """Return reproducible catalog and source fingerprints; no network/source verification is implied."""
+    from .catalog import catalog_manifest as manifest
+    return manifest()
+
+
+@mcp.tool()
+def catalog_source_verify(source_id: str, content_base64: str, catalog: dict | None = None) -> dict:
+    """Compare supplied source bytes with a recorded hash, without fetching URLs or reading host paths."""
+    from .catalog import verify_source_bytes
+    return verify_source_bytes(source_id, _supplied_bytes(content_base64), catalog)
+
 
 @mcp.tool()
 def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = False) -> dict:

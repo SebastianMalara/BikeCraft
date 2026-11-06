@@ -1,4 +1,5 @@
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
+import {bindComponentLibrary} from "./component-library.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -116,7 +117,21 @@ const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggis
 const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, cassetta e rapporti", "drivetrain");
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
-projectPanel.append($("label[for='field-name']"), nameInput);
+projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
+const componentLibrary = bindComponentLibrary({
+  currentDocument: () => documentState,
+  request: async (operation, payload) => {
+    try {
+      return await core.request(++revision, {operation, payload, resultOnly: true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  applyDocument: (document, onSuccess, onError) =>
+    commitProjectEdit(undefined, {document}, "Parte applicata al progetto.", onSuccess, onError),
+  download,
+});
 
 function revealControl(control, focus = false) {
   if (!control) return;
@@ -1554,6 +1569,7 @@ function syncControls() {
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
   attachDrivetrain.disabled = !ready;
+  componentLibrary.setReady(ready);
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
@@ -1631,7 +1647,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions].find((candidate) => candidate.open);
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog].find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
     const previousStatus = $("#status").textContent;

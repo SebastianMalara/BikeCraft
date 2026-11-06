@@ -13,6 +13,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Studio con quote, blocchi, viste 2D e gruppi di controlli richiudibili. Ruote e avantreno generici con manubri flat/drop.
 - [Sella e reggisella rigido/dropper](docs/specs/seating-assembly.md) parametrici, corsa e posizione, quote dal BB e profondità d’inserimento esplicita. Modelli di studio, disponibili anche in CAD/STEP.
 - [Distinta, masse e baricentri](docs/specs/mass-bom.md) con fonti, quantità, varianti, limiti e dati mancanti espliciti. Report JSON/CSV legati alla revisione, senza ricavare il peso dai solidi generici.
+- [Libreria riutilizzabile](docs/specs/component-library.md) con 11 preset generici per 10 famiglie: estrazione, revisione, applicazione esplicita e scambio JSON; le quote di montaggio restano nel progetto.
 - Catalogo curato con **23 tubi Columbus** circolari e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
 - Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
 - Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
@@ -79,7 +80,7 @@ Fonte modificabile: `src/bikecraft/data/catalog.json`. Snapshot SQLite già pron
 .venv/bin/bikecraft export-db build/components.sqlite
 ```
 
-Tabelle: `components`, `sources`, `component_sources`, `dimensions`. Le dimensioni hanno unità esplicite; dettagli, condizioni e conflitti restano nei record JSON. Un export non sovrascrive un database esistente.
+Tabelle: `manifest`, `components`, `sources`, `component_sources`, `dimensions`. Le dimensioni hanno unità esplicite; dettagli, condizioni e conflitti restano nei record JSON. Un export non sovrascrive un database esistente.
 
 Esempio SQL:
 

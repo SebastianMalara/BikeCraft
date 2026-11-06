@@ -150,6 +150,10 @@
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name">Nome del progetto</label>
             <input id="field-name" type="text">
+            <div id="component-library-entry" class="library-entry">
+              <button id="open-component-library" type="button" disabled>Libreria parti</button>
+              <p>Riusa parti incluse o salvate in questo browser.</p>
+            </div>
             <section class="group" id="tube-profiles" aria-labelledby="tube-profiles-title">
               <h3 id="tube-profiles-title">Profili e curve</h3>
               <label class="editor-label" for="tube-member">Tubo del telaio</label>
@@ -360,6 +364,59 @@
         <button id="accept-csv" class="primary" type="button" hidden>Usa progetto importato</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="component-library" aria-labelledby="component-library-title">
+    <h2 id="component-library-title">Libreria parti</h2>
+    <p>Le parti personali sono salvate in questo browser. Per portarle altrove, esporta la libreria in JSON.</p>
+    <p id="library-storage-note" class="discard-notice" role="status" hidden></p>
+    <button id="library-export-original" type="button" hidden>Esporta copia originale</button>
+    <p id="library-status" role="status" tabindex="-1"></p>
+    <p id="library-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <button id="library-load" type="button" hidden>Riprova a caricare la libreria</button>
+    <fieldset id="library-fields" disabled>
+      <div class="input-grid library-grid">
+        <label>Famiglia<select id="library-family"></select></label>
+        <label id="library-slot-label">Destinazione<select id="library-slot"></select></label>
+        <label class="wide">Cerca per nome<input id="library-search" type="search" autocomplete="off"></label>
+        <label class="wide">Parte della libreria<select id="library-preset" aria-describedby="library-selection"></select></label>
+      </div>
+      <p id="library-selection"></p>
+      <p id="library-binding" hidden></p>
+      <button id="library-preview" type="button">Verifica applicazione</button>
+      <section id="library-review" aria-labelledby="library-review-title" hidden>
+        <h3 id="library-review-title" tabindex="-1">Anteprima dell’applicazione</h3>
+        <p id="library-review-target"></p>
+        <ul id="library-warnings" hidden></ul>
+        <dl id="library-changes"></dl>
+        <details class="advanced-controls" id="library-parameters-details">
+          <summary>Quote e dati della parte</summary>
+          <dl id="library-parameters"></dl>
+        </details>
+        <button id="library-confirm" class="primary" type="button">Applica al progetto</button>
+      </section>
+      <details class="advanced-controls" id="library-save-details">
+        <summary>Salva parte attuale</summary>
+        <form id="library-save-form">
+          <p id="library-save-target">Salva la parte montata nella destinazione selezionata.</p>
+          <div class="input-grid library-grid">
+            <label class="wide">Nome della parte<input id="library-save-name" type="text" maxlength="120" required></label>
+            <label>Codice parte<input id="library-save-id" type="text" maxlength="64" spellcheck="false" required></label>
+            <label>Revisione<input id="library-save-revision" type="number" min="1" step="1" value="1" required></label>
+          </div>
+          <button id="library-save" type="submit">Salva nella libreria</button>
+        </form>
+      </details>
+      <details class="advanced-controls" id="library-file-details">
+        <summary>Importa o esporta libreria</summary>
+        <p>Il file contiene le tue parti personali. L’importazione aggiunge le parti alla libreria.</p>
+        <div class="actions">
+          <input id="library-file" type="file" accept=".json,application/json" hidden>
+          <button id="library-import" type="button">Importa libreria JSON</button>
+          <button id="library-export" type="button">Esporta libreria JSON</button>
+        </div>
+      </details>
+    </fieldset>
+    <div class="actions"><button id="close-component-library" type="button">Chiudi</button></div>
   </dialog>
   <dialog id="tube-editor" aria-labelledby="tube-editor-title">
     <form id="tube-editor-form" novalidate>

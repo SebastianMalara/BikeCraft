@@ -170,3 +170,13 @@ Applicare è una transazione annullabile; un errore conserva la bozza e apre il 
 La prova del flusso comprende validazione, ripristino, annulla/ripeti, riapertura JSON, desktop, 390 px, reflow e tastiera. Zoom effettivo 200% verificato con Chrome for Testing 149.0.7827.55 (1440×913/DPR 1 → 720×456/DPR 2), senza overflow della pagina o del dialogo. Screen reader non verificato. [Contratto di dominio e limiti](advanced-tubing.md).
 
 Schermate dell’incremento: [Studio e sezione del tubo](../images/advanced-tubing-studio.png) · [Editor aero su mobile](../images/advanced-tubing-mobile.png).
+
+## Libreria parti
+
+«Libreria parti» distingue parti incluse e personali, ricerca per famiglia, destinazione e revisione. L’utente verifica parametri, evidenze, avvisi e differenze prima di applicare; la revisione salvata nel progetto resta distinta dalla libreria e dalle quote di installazione. La raccolta personale si importa/esporta in JSON; se il salvataggio locale fallisce, l’avviso invita a esportare i dati ancora presenti nella scheda. Un conflitto di revisione non sovrascrive dati silenziosamente. [Contratto](component-library.md).
+
+La prova di questo flusso copre desktop, 390 px, reflow, tastiera ed effettivo zoom browser 200% nel dialogo; screen reader non verificato. Le verifiche finali della suite sono registrate separatamente nel rapporto di parità.
+
+![Libreria parti nello Studio](../images/component-library-studio.png)
+
+![Libreria parti su schermo stretto](../images/component-library-mobile.png)

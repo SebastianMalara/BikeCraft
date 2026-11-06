@@ -34,7 +34,7 @@ enum TireBasis {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Wheel {
+pub(crate) struct Wheel {
     tire_label: String,
     tire_bsd_mm: f64,
     tire_height_mm: f64,
@@ -71,7 +71,7 @@ impl Wheel {
         }
     }
 
-    fn validate(&self) -> CoreResult<()> {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
         let exclusive = [
             (self.tire_bsd_mm, 100., 900.),
             (self.rim_bsd_mm, 100., 900.),
@@ -244,6 +244,8 @@ struct Assembly {
     seating: Option<Seating>,
     drivetrain: Option<Drivetrain>,
     mass_properties: Option<MassProperties>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    component_presets: std::collections::BTreeMap<String, Value>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
@@ -303,12 +305,16 @@ impl Assembly {
             seating: None,
             drivetrain: None,
             mass_properties: None,
+            component_presets: Default::default(),
         };
         assembly.validate()?;
         Ok(assembly)
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.component_presets.values().any(|v| !v.is_object()) {
+            return Err(CoreError::validation("Component bindings must be objects"));
+        }
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         let spec = frame_spec(&self.frame["geometry"])?;
@@ -352,6 +358,15 @@ impl Assembly {
 
 pub fn normalize(document: &Value) -> CoreResult<Value> {
     Ok(json!(Assembly::parse(document)?))
+}
+
+pub(crate) fn promote_document(document: &Value) -> CoreResult<Value> {
+    let assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    Ok(json!(assembly))
 }
 
 /// Canonical mounted dimensions for presentation adapters; wheel geometry is

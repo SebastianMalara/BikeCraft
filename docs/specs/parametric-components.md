@@ -1,6 +1,6 @@
 # Libreria di componenti parametrici
 
-Specifiche di implementazione per BikeCraft, 6 novembre 2026. Il primo rilascio collega ruote, forcella e cockpit al telaio Albarda Custom M. Ciascun componente generico si può creare inserendo le quote o scegliendo un preset, quindi montare nell'assieme, ispezionare nelle viste 2D ed esportare come solido. I dati di un produttore possono alimentare gli stessi generatori quando le quote richieste sono disponibili.
+Specifiche di implementazione per BikeCraft, 6 novembre 2026. Per il contratto implementato, le famiglie disponibili e i limiti attuali vedere [Libreria riutilizzabile e catalogo componenti](component-library.md); il resto di questa pagina conserva obiettivi e proposte non ancora interamente consegnati. Il primo rilascio collega ruote, forcella e cockpit al telaio Albarda Custom M. Ciascun componente generico si può creare inserendo le quote o scegliendo un preset, quindi montare nell'assieme, ispezionare nelle viste 2D ed esportare come solido. I dati di un produttore possono alimentare gli stessi generatori quando le quote richieste sono disponibili.
 
 ## Base di partenza
 

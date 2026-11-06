@@ -1,0 +1,614 @@
+//! Portable study-component presets; placement remains owned by the project.
+use crate::{
+    assembly, drivetrain::Drivetrain, frontend::FrontEnd, models, seating::Seating, CoreError,
+    CoreResult, Resources,
+};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
+
+fn error<T>(message: &str) -> CoreResult<T> {
+    Err(CoreError::geometry(message))
+}
+pub fn library() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/component_library.json"
+    ))
+    .expect("valid component registry")
+}
+fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
+    registry["families"]
+        .as_array()?
+        .iter()
+        .find(|v| v["family"] == name)
+}
+fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
+    registry["families"].as_array()?.iter().find(|v| {
+        v["slots"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|s| s == slot))
+    })
+}
+fn object<'a>(v: &'a Value, message: &str) -> CoreResult<&'a Map<String, Value>> {
+    v.as_object().ok_or_else(|| CoreError::geometry(message))
+}
+fn fields(value: &Value, keys: &[&str]) -> bool {
+    value
+        .as_object()
+        .is_some_and(|m| m.len() == keys.len() && keys.iter().all(|k| m.contains_key(*k)))
+}
+fn leaves(value: &Value, path: &str, out: &mut Vec<String>) {
+    match value {
+        Value::Object(m) => {
+            for (k, v) in m {
+                leaves(
+                    v,
+                    &format!("{}/{}", path, k.replace('~', "~0").replace('/', "~1")),
+                    out,
+                )
+            }
+        }
+        Value::Array(a) => {
+            for (i, v) in a.iter().enumerate() {
+                leaves(v, &format!("{path}/{i}"), out)
+            }
+        }
+        _ => out.push(path.into()),
+    }
+}
+fn parse<T: DeserializeOwned>(value: Value) -> CoreResult<T> {
+    serde_json::from_value(value).map_err(|e| CoreError::validation(e.to_string()))
+}
+fn model_error<T>(result: CoreResult<T>) -> CoreResult<T> {
+    result
+}
+fn combined(base: Value, params: &Value, exclude_frame: bool) -> Value {
+    let mut result = base;
+    for (k, v) in params.as_object().unwrap() {
+        if !exclude_frame || !FRAME_FIELDS.contains(&k.as_str()) {
+            result[k] = v.clone();
+        }
+    }
+    result
+}
+const FRAME_FIELDS: &[&str] = &["fork_length", "fork_offset", "lower_headset_stack"];
+fn group(family: &str) -> Option<&'static str> {
+    match family {
+        "fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
+        "seatpost" | "saddle" => Some("seating"),
+        "crankset" | "cassette" | "pedals" => Some("drivetrain"),
+        _ => None,
+    }
+}
+fn parameter_types(value: &Value, template: &Value, key: &str) -> bool {
+    match template {
+        Value::Null => {
+            value.is_null()
+                || if key == "measurement_reference" {
+                    value.is_string()
+                } else {
+                    value.is_number()
+                }
+        }
+        Value::Object(m) => value.as_object().is_some_and(|o| {
+            o.len() == m.len()
+                && m.iter()
+                    .all(|(k, v)| o.get(k).is_some_and(|x| parameter_types(x, v, k)))
+        }),
+        Value::Array(a) => value
+            .as_array()
+            .is_some_and(|v| v.iter().all(|x| parameter_types(x, &a[0], key))),
+        Value::Bool(_) => value.is_boolean(),
+        Value::Number(n) => {
+            if n.is_i64() || n.is_u64() {
+                value.is_i64() || value.is_u64()
+            } else {
+                value.is_number()
+            }
+        }
+        Value::String(_) => value.is_string(),
+    }
+}
+
+pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
+    if !fields(
+        value,
+        &[
+            "library_version",
+            "id",
+            "revision",
+            "name",
+            "family",
+            "generator_version",
+            "geometry_level",
+            "parameters",
+            "evidence",
+        ],
+    ) {
+        return error("Invalid component preset fields");
+    }
+    if value["library_version"].as_u64() != Some(1)
+        || !value["revision"]
+            .as_u64()
+            .is_some_and(|n| n > 0 && n <= 1_000_000)
+    {
+        return error("Invalid component version");
+    }
+    for key in ["id", "name"] {
+        if !value[key]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= 200)
+        {
+            return error("Invalid component identity");
+        }
+    }
+    let reg = library();
+    let name = value["family"]
+        .as_str()
+        .ok_or_else(|| CoreError::geometry("Unsupported component family or geometry level"))?;
+    let row = family(&reg, name)
+        .ok_or_else(|| CoreError::geometry("Unsupported component family or geometry level"))?;
+    if value["geometry_level"] != "envelope" {
+        return error("Unsupported component family or geometry level");
+    }
+    let version = value["generator_version"]
+        .as_str()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| CoreError::geometry("Invalid generator version"))?;
+    if version != row["generator_version"] && !allow_unsupported {
+        return error("Unsupported component generator version");
+    }
+    let params = object(&value["parameters"], "Invalid component parameter fields")?;
+    let keys = row["parameter_fields"].as_array().unwrap();
+    if params.len() != keys.len()
+        || keys
+            .iter()
+            .any(|v| !params.contains_key(v.as_str().unwrap()))
+    {
+        return error("Invalid component parameter fields");
+    }
+    let template = reg["presets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["family"] == name)
+        .unwrap();
+    if !parameter_types(&value["parameters"], &template["parameters"], "") {
+        return error("Invalid component parameter types");
+    }
+    let mut paths = vec![];
+    leaves(&value["parameters"], "/parameters", &mut paths);
+    let evidence = object(
+        &value["evidence"],
+        "Every component parameter requires evidence",
+    )?;
+    if evidence.len() != paths.len() || paths.iter().any(|p| !evidence.contains_key(p)) {
+        return error("Every component parameter requires evidence");
+    }
+    let mut out = value.clone();
+    for path in &paths {
+        let entry = object(&evidence[path], "Invalid component evidence")?;
+        if entry
+            .keys()
+            .any(|k| !["basis", "reference", "note"].contains(&k.as_str()))
+            || !entry
+                .get("basis")
+                .and_then(Value::as_str)
+                .is_some_and(|b| ["assumed", "declared", "measured", "imported"].contains(&b))
+        {
+            return error("Invalid component evidence");
+        }
+        let reference = entry.get("reference").unwrap_or(&Value::Null);
+        let note = entry.get("note").cloned().unwrap_or(json!(""));
+        if !(reference.is_null() || reference.is_string()) || !note.is_string() {
+            return error("Invalid component evidence");
+        }
+        if ["measured", "imported"].contains(&entry["basis"].as_str().unwrap())
+            && reference.as_str().unwrap_or("").trim().is_empty()
+        {
+            return error("Measured or imported evidence requires a reference");
+        }
+        out["evidence"][path]["reference"] = reference.clone();
+        out["evidence"][path]["note"] = note;
+    }
+    if name == "wheel" && value["parameters"]["tire_basis"] == "measured" {
+        let reference = value["parameters"]["measurement_reference"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty());
+        if reference.is_none()
+            || ["tire_bsd_mm", "tire_height_mm", "tire_width_mm"]
+                .iter()
+                .any(|field| {
+                    let e = &out["evidence"][format!("/parameters/{field}")];
+                    e["basis"] != "measured" || e["reference"].as_str() != reference
+                })
+        {
+            return error(
+                "Measured tire dimensions require matching measured evidence and reference",
+            );
+        }
+    }
+    if version != row["generator_version"] {
+        return Ok(out);
+    }
+    match name {
+        "wheel" => {
+            let wheel: assembly::Wheel = parse(value["parameters"].clone())?;
+            model_error(wheel.validate())?;
+        }
+        "fork" | "headset" | "stem" | "handlebar" => {
+            let mut front = combined(json!(FrontEnd::default()), &value["parameters"], true);
+            if name == "fork" {
+                front["stem_steerer_clamp_diameter_mm"] = front["steerer_diameter_mm"].clone();
+            }
+            if name == "stem" {
+                front["steerer_diameter_mm"] = front["stem_steerer_clamp_diameter_mm"].clone();
+                front["handlebar_clamp_diameter_mm"] = front["stem_bar_clamp_diameter_mm"].clone();
+            }
+            if name == "handlebar" {
+                front["stem_bar_clamp_diameter_mm"] = front["handlebar_clamp_diameter_mm"].clone();
+            }
+            let item: FrontEnd = parse(front)?;
+            model_error(item.validate())?;
+            let mut frame = Map::new();
+            for key in FRAME_FIELDS {
+                if let Some(v) = params.get(*key) {
+                    frame.insert((*key).into(), v.clone());
+                }
+            }
+            model_error(models::frame_spec(&Value::Object(frame)))?;
+        }
+        "seatpost" | "saddle" => {
+            let mut seat = combined(json!(Seating::default()), &value["parameters"], false);
+            if name == "seatpost" {
+                let insertion = seat["minimum_insertion_mm"]
+                    .as_f64()
+                    .ok_or_else(|| CoreError::geometry("Invalid insertion"))?
+                    .max(120.);
+                let exposed = (seat["dropper_travel_mm"]
+                    .as_f64()
+                    .ok_or_else(|| CoreError::geometry("Invalid travel"))?
+                    + 10.)
+                    .max(220.);
+                seat["insertion_mm"] = json!(insertion);
+                seat["exposed_length_mm"] = json!(exposed);
+            }
+            let item: Seating = parse(seat)?;
+            model_error(item.validate())?;
+        }
+        _ => {
+            let mut drive = combined(json!(Drivetrain::default()), &value["parameters"], false);
+            drive["selected_chainring"] = json!(0);
+            drive["selected_cog"] = json!(0);
+            let item: Drivetrain = parse(drive)?;
+            model_error(item.validate())?;
+        }
+    }
+    Ok(out)
+}
+
+pub fn validate_library(value: &Value) -> CoreResult<Value> {
+    if !fields(value, &["library_version", "presets"])
+        || value["library_version"].as_u64() != Some(1)
+    {
+        return error("Invalid component library");
+    }
+    let p = value["presets"]
+        .as_array()
+        .filter(|v| v.len() <= 1000)
+        .ok_or_else(|| CoreError::geometry("Invalid component library"))?;
+    let mut ids = BTreeSet::new();
+    let mut families = std::collections::BTreeMap::new();
+    let mut presets = vec![];
+    for item in p {
+        let item = validate(item, false)?;
+        let key = (
+            item["id"].as_str().unwrap().to_owned(),
+            item["revision"].as_u64().unwrap(),
+        );
+        if !ids.insert(key) {
+            return error("Duplicate component id and revision");
+        }
+        let id = item["id"].as_str().unwrap();
+        let family = item["family"].as_str().unwrap();
+        if families
+            .insert(id.to_owned(), family.to_owned())
+            .is_some_and(|old| old != family)
+        {
+            return error("Component id cannot change family across revisions");
+        }
+        presets.push(item);
+    }
+    Ok(json!({"library_version":1,"presets":presets}))
+}
+
+fn normalized_document(document: &Value) -> CoreResult<Value> {
+    if document.get("assembly_version").is_some() {
+        assembly::normalize(document)
+    } else {
+        crate::documents::load_document(document)
+    }
+}
+fn equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(k, v)| b.get(k).is_some_and(|v2| equal(v, v2)))
+        }
+        _ => a == b,
+    }
+}
+fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
+    let reg = library();
+    let row =
+        family_for_slot(&reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
+    if document.get("assembly_version").is_none() {
+        return error("Component slot is not present");
+    }
+    let name = row["family"].as_str().unwrap();
+    let data = if name == "wheel" {
+        &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else {
+        &document[group(name).unwrap()]
+    };
+    if data.is_null() {
+        return error("Component slot is not present");
+    }
+    let mut result = Map::new();
+    for v in row["parameter_fields"].as_array().unwrap() {
+        let key = v.as_str().unwrap();
+        let value = if FRAME_FIELDS.contains(&key) {
+            &document["frame"]["geometry"][key]
+        } else {
+            &data[key]
+        };
+        result.insert(key.into(), value.clone());
+    }
+    Ok(Value::Object(result))
+}
+fn param_leaf<'a>(params: &'a Value, path: &str) -> Option<&'a Value> {
+    params.pointer(path.strip_prefix("/parameters")?)
+}
+pub fn extract(
+    document: &Value,
+    slot: &str,
+    id: &str,
+    name: &str,
+    revision: u64,
+) -> CoreResult<Value> {
+    let reg = library();
+    let row =
+        family_for_slot(&reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
+    let doc = normalized_document(document)?;
+    let params = parameters(&doc, slot)?;
+    let previous = doc["component_presets"]
+        .get(slot)
+        .and_then(|p| validate(p, false).ok())
+        .filter(|p| p["family"] == row["family"]);
+    let mut paths = vec![];
+    leaves(&params, "/parameters", &mut paths);
+    let mut evidence = Map::new();
+    for path in paths {
+        let mut entry = json!({"basis":"assumed","reference":null,"note":"Extracted from project; not independently verified."});
+        let mut retained = false;
+        if let Some(old) = &previous {
+            if let (Some(before), Some(after), Some(e)) = (
+                param_leaf(&old["parameters"], &path),
+                param_leaf(&params, &path),
+                old["evidence"].get(&path),
+            ) {
+                let parts: Vec<&str> = path.split('/').collect();
+                let mut same_item =
+                    if parts.len() > 3 && ["chainrings", "cassette"].contains(&parts[2]) {
+                        let old_items = old["parameters"][parts[2]].as_array();
+                        let new_items = params[parts[2]].as_array();
+                        match (old_items, new_items, parts[3].parse::<usize>()) {
+                            (Some(a), Some(b), Ok(i)) if a.len() == b.len() => {
+                                a.get(i).zip(b.get(i)).is_some_and(|(x, y)| equal(x, y))
+                            }
+                            _ => false,
+                        }
+                    } else {
+                        true
+                    };
+                if row["family"] == "wheel"
+                    && [
+                        "/parameters/tire_bsd_mm",
+                        "/parameters/tire_height_mm",
+                        "/parameters/tire_width_mm",
+                    ]
+                    .contains(&path.as_str())
+                {
+                    same_item = same_item
+                        && ["tire_basis", "measurement_reference"]
+                            .iter()
+                            .all(|key| equal(&old["parameters"][*key], &params[*key]));
+                }
+                if same_item && equal(before, after) {
+                    entry = e.clone();
+                    retained = true;
+                }
+            }
+        }
+        if !retained {
+            let key = path.strip_prefix("/parameters/").unwrap();
+            if FRAME_FIELDS.contains(&key) {
+                let e = &doc["frame"]["evidence"][key];
+                if ["measured", "imported"].contains(&e["basis"].as_str().unwrap_or(""))
+                    && e["reference"]
+                        .as_str()
+                        .is_some_and(|s| !s.trim().is_empty())
+                {
+                    entry = json!({"basis":e["basis"],"reference":e["reference"],"note":e["note"]});
+                }
+            } else if row["family"] == "wheel"
+                && ["tire_bsd_mm", "tire_height_mm", "tire_width_mm"].contains(&key)
+                && params["tire_basis"] == "measured"
+                && params["measurement_reference"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty())
+            {
+                entry = json!({"basis":"measured","reference":params["measurement_reference"],"note":"Tire measurement recorded in project."});
+            }
+        }
+        evidence.insert(path, entry);
+    }
+    validate(
+        &json!({"library_version":1,"id":id,"revision":revision,"name":name,"family":row["family"],"generator_version":row["generator_version"],"geometry_level":"envelope","parameters":params,"evidence":evidence}),
+        false,
+    )
+}
+pub fn inspect(document: &Value) -> CoreResult<Value> {
+    let doc = normalized_document(document)?;
+    let reg = library();
+    let mut rows = vec![];
+    if let Some(bindings) = doc["component_presets"].as_object() {
+        for (slot, preset) in bindings {
+            let status = if let Ok(p) = validate(preset, true) {
+                if let Some(row) = family_for_slot(&reg, slot) {
+                    if p["family"] != row["family"]
+                        || p["generator_version"] != row["generator_version"]
+                    {
+                        "unsupported_generator"
+                    } else if parameters(&doc, slot).is_ok_and(|v| equal(&v, &p["parameters"])) {
+                        "matching"
+                    } else {
+                        "modified"
+                    }
+                } else {
+                    "unsupported_generator"
+                }
+            } else {
+                "unsupported_generator"
+            };
+            rows.push(json!({"slot":slot,"preset":preset,"status":status}));
+        }
+    }
+    Ok(json!({"bindings":rows}))
+}
+fn diff(a: &Value, b: &Value, path: &str, out: &mut Vec<Value>) {
+    if let (Some(a), Some(b)) = (a.as_object(), b.as_object()) {
+        let keys: BTreeSet<_> = a.keys().chain(b.keys()).collect();
+        for key in keys {
+            let next = format!("{}/{}", path, key.replace('~', "~0").replace('/', "~1"));
+            diff(
+                a.get(key).unwrap_or(&Value::Null),
+                b.get(key).unwrap_or(&Value::Null),
+                &next,
+                out,
+            );
+        }
+    } else if !equal(a, b) {
+        out.push(json!({"path":path,"before":a,"after":b}));
+    }
+}
+pub fn apply(
+    document: &Value,
+    slot: &str,
+    preset: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let preset = validate(preset, false)?;
+    let reg = library();
+    let row = family_for_slot(&reg, slot)
+        .ok_or_else(|| CoreError::geometry("Component family does not match slot"))?;
+    if row["family"] != preset["family"] {
+        return error("Component family does not match slot");
+    }
+    let original = normalized_document(document)?;
+    if let Some(bindings) = original["component_presets"].as_object() {
+        for old in bindings.values() {
+            if old["id"] == preset["id"] && old["family"] != preset["family"] {
+                return error("Component id cannot change family across revisions");
+            }
+            if old["id"] == preset["id"] && old["revision"] == preset["revision"] {
+                let existing = validate(old, true).map_err(|_| {
+                    CoreError::geometry("Existing component revision conflicts with this preset")
+                })?;
+                if !equal(&existing, &preset) {
+                    return error("Existing component revision conflicts with this preset");
+                }
+            }
+        }
+    }
+    let mut warnings = vec![];
+    let mut doc = assembly::promote_document(&original)?;
+    if original.get("assembly_version").is_none() {
+        warnings.push("Promoted frame to assembly with generic wheel assumptions.");
+    }
+    let family = preset["family"].as_str().unwrap();
+    let g = group(family);
+    if (family == "crankset" || family == "cassette")
+        && !doc["drivetrain"].is_null()
+        && !equal(
+            &doc["drivetrain"]["chain_pitch_mm"],
+            &preset["parameters"]["chain_pitch_mm"],
+        )
+    {
+        return error("Component chain pitch differs from the existing drivetrain.");
+    }
+    if let Some(g) = g {
+        if doc[g].is_null() {
+            doc = match g {
+                "front_end" => assembly::add_front_end(&doc, &json!({}), resources)?,
+                "seating" => assembly::add_seating(&doc, &json!({}), resources)?,
+                _ => assembly::add_drivetrain(&doc, &json!({}), resources)?,
+            };
+            warnings.push(match g {
+                "front_end" => "Added generic front_end assumptions.",
+                "seating" => "Added generic seating assumptions.",
+                _ => "Added generic drivetrain assumptions.",
+            });
+        }
+    }
+    let mut geometry = Map::new();
+    let mut component = Map::new();
+    for (k, v) in preset["parameters"].as_object().unwrap() {
+        if FRAME_FIELDS.contains(&k.as_str()) {
+            geometry.insert(k.clone(), v.clone());
+        } else {
+            component.insert(k.clone(), v.clone());
+        }
+    }
+    let mut edits = json!({"changes":geometry});
+    if family == "wheel" {
+        let side = slot.strip_prefix("wheel_").unwrap();
+        edits["wheel_changes"] = json!({});
+        edits["wheel_changes"][side] = Value::Object(component.clone());
+    } else {
+        edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
+    }
+    doc = assembly::apply_geometry(&doc, &edits, resources)?;
+    if family == "wheel" {
+        doc["wheels"][slot.strip_prefix("wheel_").unwrap()] = Value::Object(component);
+    }
+    if doc.get("component_presets").is_none() {
+        doc["component_presets"] = json!({});
+    }
+    doc["component_presets"][slot] = preset.clone();
+    doc = assembly::normalize(&doc)?;
+    let spec = models::frame_spec(&assembly::effective_geometry(&doc)?)?;
+    crate::geometry::solve(&spec, resources)?;
+    if slot == "fork" || slot == "wheel_front" {
+        if doc["front_end"].is_null() {
+            warnings.push("Front hub fit is not evaluated without a fork.");
+        } else if doc["front_end"]["fork_axle_diameter_mm"].is_null() {
+            warnings.push("Front hub fit checks OLD only; fork axle diameter is unknown.");
+        }
+    }
+    if slot == "wheel_rear" {
+        warnings
+            .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "crankset" || family == "cassette" {
+        warnings.push("Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.");
+    }
+    let mut changes = vec![];
+    diff(&original, &doc, "", &mut changes);
+    Ok(json!({"document":doc,"changes":changes,"warnings":warnings}))
+}

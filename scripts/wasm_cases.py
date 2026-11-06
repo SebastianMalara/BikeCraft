@@ -36,6 +36,86 @@ def main():
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
+    library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
+    preset_collection = {'library_version': 1, 'presets': library['presets']}
+    slots = {row['family']: row['slots'][0] for row in library['families']}
+    add('library-catalog', 'component.library', {})
+    add('library-collection', 'component.validate_library', {'library':preset_collection})
+    for preset in library['presets']:
+        slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
+        add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
+        add('library-apply-' + preset['id'], 'component.apply', {'document':road, 'slot':slot, 'preset':preset})
+    wheel_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-wheel')
+    library_source = {'contract_version':1, 'operation':'component.apply',
+                      'payload':{'document':road, 'slot':'wheel_front', 'preset':wheel_preset}}
+    library_result = execute(library_source)
+    if not library_result['ok']:
+        raise RuntimeError('The built-in wheel must apply to the sample frame')
+    library_bound = library_result['result']['document']
+    documents['library_bound'] = library_bound
+    add('library-extract', 'component.extract', {'document':library_bound, 'slot':'wheel_front',
+                                                'id':'my-wheel', 'name':'Ruota personale', 'revision':2})
+    add('library-inspect', 'component.inspect', {'document':library_bound})
+    modified_library_document = copy.deepcopy(library_bound)
+    modified_library_document['wheels']['front']['tire_width_mm'] += 1
+    add('library-inspect-modified', 'component.inspect', {'document':modified_library_document})
+    unsupported_library_document = copy.deepcopy(library_bound)
+    unsupported_library_document['component_presets']['wheel_front']['generator_version'] = 'wheels-9.9.9'
+    add('library-inspect-unsupported', 'component.inspect', {'document':unsupported_library_document})
+    add('library-duplicate', 'component.validate_library',
+        {'library':{'library_version':1, 'presets':[wheel_preset, wheel_preset]}})
+    add('library-evidence-missing', 'component.validate', {'preset':{**wheel_preset, 'evidence':{}}})
+    add('library-wrong-slot', 'component.apply', {'document':road, 'slot':'fork', 'preset':wheel_preset})
+    measured_wheel = copy.deepcopy(wheel_preset)
+    measurement_source = 'Riferimento pneumatico di prova'
+    measured_wheel['parameters'].update(tire_basis='measured', measurement_reference=measurement_source)
+    for field in ('tire_bsd_mm', 'tire_height_mm', 'tire_width_mm'):
+        measured_wheel['evidence']['/parameters/' + field] = {'basis':'measured', 'reference':measurement_source, 'note':''}
+    add('library-measured-wheel', 'component.validate', {'preset':measured_wheel})
+    wrong_measurement = copy.deepcopy(measured_wheel)
+    wrong_measurement['evidence']['/parameters/tire_width_mm']['reference'] = 'Riferimento diverso'
+    add('library-wheel-inconsistent-measurement', 'component.validate', {'preset':wrong_measurement})
+    crankset = next(preset for preset in library['presets'] if preset['family'] == 'crankset')
+    cassette = next(preset for preset in library['presets'] if preset['family'] == 'cassette')
+    library_drive = execute({'contract_version':1, 'operation':'component.apply',
+                             'payload':{'document':road, 'slot':'crankset', 'preset':crankset}})
+    if not library_drive['ok']:
+        raise RuntimeError('The built-in crankset must apply to the sample frame')
+    library_drive = library_drive['result']['document']
+    for preset in (cassette, crankset):
+        different_pitch = copy.deepcopy(preset)
+        different_pitch['revision'] += 1
+        different_pitch['parameters']['chain_pitch_mm'] = library_drive['drivetrain']['chain_pitch_mm'] + 1
+        add('library-incompatible-pitch-' + preset['family'], 'component.apply',
+            {'document':library_drive, 'slot':preset['family'], 'preset':different_pitch})
+    measured_part = {'basis':'measured', 'reference':'Banco di prova', 'note':''}
+    wrong_family = copy.deepcopy(library_drive)
+    wrong_family['component_presets']['crankset'] = copy.deepcopy(cassette)
+    wrong_family['component_presets']['crankset']['evidence']['/parameters/chain_pitch_mm'] = measured_part
+    add('library-extract-wrong-family-evidence', 'component.extract',
+        {'document':wrong_family, 'slot':'crankset', 'id':'crank-test', 'name':'Guarnitura prova'})
+    bound_cassette = execute({'contract_version':1, 'operation':'component.apply',
+                              'payload':{'document':library_drive, 'slot':'cassette', 'preset':cassette}})
+    if not bound_cassette['ok']:
+        raise RuntimeError('The built-in cassette must apply to a drivetrain with the same pitch')
+    bound_cassette = bound_cassette['result']['document']
+    for index in (0, 2):
+        bound_cassette['component_presets']['cassette']['evidence'][f'/parameters/cassette/{index}/thickness_mm'] = measured_part
+    swapped = copy.deepcopy(bound_cassette)
+    cogs = swapped['drivetrain']['cassette']
+    cogs[0], cogs[1] = cogs[1], cogs[0]
+    add('library-extract-reordered-evidence', 'component.extract',
+        {'document':swapped, 'slot':'cassette', 'id':'cassette-test', 'name':'Cassetta prova'})
+    shortened = copy.deepcopy(bound_cassette)
+    shortened['drivetrain']['cassette'].pop()
+    add('library-extract-shortened-evidence', 'component.extract',
+        {'document':shortened, 'slot':'cassette', 'id':'cassette-test', 'name':'Cassetta prova'})
+    remeasured = copy.deepcopy(library_bound)
+    remeasured['component_presets']['wheel_front'] = copy.deepcopy(measured_wheel)
+    current_measurement = 'Nuovo riferimento pneumatico'
+    remeasured['wheels']['front'].update(tire_basis='measured', measurement_reference=current_measurement)
+    add('library-extract-current-measurement', 'component.extract',
+        {'document':remeasured, 'slot':'wheel_front', 'id':'wheel-test', 'name':'Ruota rimisurata'})
     # Albarda-sized unequal tires: nominal 29x2.2 front and measured 700x48
     # rear. The reference is a fixture claim, not a real-world measurement.
     mixed = copy.deepcopy(assembly)
@@ -204,6 +284,32 @@ def main():
         case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests}
+    for label, status in [('library-inspect','matching'), ('library-inspect-modified','modified'),
+                          ('library-inspect-unsupported','unsupported_generator')]:
+        if by_label[label]['result']['bindings'][0]['status'] != status:
+            raise RuntimeError('Unexpected bound component state: ' + label)
+    if any(by_label[label]['ok'] for label in ('library-duplicate','library-evidence-missing','library-wrong-slot')):
+        raise RuntimeError('The library accepted an invalid preset, collection, or destination')
+    if not by_label['library-measured-wheel']['ok'] or by_label['library-wheel-inconsistent-measurement']['ok']:
+        raise RuntimeError('Measured wheel provenance was not verified')
+    for family in ('cassette', 'crankset'):
+        mismatch = by_label['library-incompatible-pitch-' + family]
+        if mismatch['ok'] or 'chain pitch differs' not in mismatch['errors'][0]['message']:
+            raise RuntimeError('The library accepted a different chain pitch on an existing drivetrain')
+    wrong_family_evidence = by_label['library-extract-wrong-family-evidence']['result']['preset']['evidence']
+    if wrong_family_evidence['/parameters/chain_pitch_mm']['basis'] != 'assumed':
+        raise RuntimeError('Extraction must ignore evidence from a different family')
+    reordered_evidence = by_label['library-extract-reordered-evidence']['result']['preset']['evidence']
+    shortened_evidence = by_label['library-extract-shortened-evidence']['result']['preset']['evidence']
+    if (reordered_evidence['/parameters/cassette/0/thickness_mm']['basis'] != 'assumed'
+            or reordered_evidence['/parameters/cassette/2/thickness_mm'] != measured_part
+            or shortened_evidence['/parameters/cassette/2/thickness_mm']['basis'] != 'assumed'):
+        raise RuntimeError('Extraction must tie evidence to the unchanged object at the same array position')
+    measured_evidence = by_label['library-extract-current-measurement']['result']['preset']['evidence']
+    if any(measured_evidence['/parameters/' + field]['basis'] != 'measured' or
+           measured_evidence['/parameters/' + field]['reference'] != current_measurement
+           for field in ('tire_bsd_mm', 'tire_height_mm', 'tire_width_mm')):
+        raise RuntimeError('Extraction must use the current tire measurement reference')
     if (by_label['mixed-wheels-unknown-axle'].get('result',{}).get('front_hub_fit') != 'matched_old_only'
             or by_label['mixed-wheels-matched-axle'].get('result',{}).get('front_hub_fit') != 'matched_old_and_axle'
             or by_label['mixed-wheels-mismatch-axle']['ok']):

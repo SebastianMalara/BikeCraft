@@ -21,13 +21,14 @@ def get_tube(code: str) -> Tube:
 
 
 def search(query="", kind=None, dimensions: list[DimensionFilter] | None = None,
-           interface: str | None = None, geometry_status: str | None = None):
+           interface: str | None = None, geometry_status: str | None = None, geometry_quality: str | None = None):
     c = load_catalog()
     rows = [{"kind":"tube", "id":t["code"], **t} for t in c['tubes']] + c['components']
     def matches(row):
         if kind and row['kind'] != kind: return False
         if query.casefold() not in json.dumps(row).casefold(): return False
         if geometry_status and row.get('geometry_status') != geometry_status: return False
+        if geometry_quality and row.get('geometry_quality') != geometry_quality: return False
         # Text discovery only: neither dimensional fit nor mating compatibility.
         if interface and interface.casefold() not in json.dumps(row.get('interfaces', {})).casefold():
             return False
@@ -88,6 +89,7 @@ def export_sqlite(path: Path):
         with sqlite3.connect(path) as db:
             db.execute("PRAGMA foreign_keys=ON")
             db.executescript(
+                'CREATE TABLE manifest(key TEXT PRIMARY KEY, value TEXT NOT NULL);'
                 'CREATE TABLE sources(id TEXT PRIMARY KEY, data TEXT NOT NULL);'
                 'CREATE TABLE components(id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL);'
                 'CREATE INDEX components_by_kind ON components(kind);'
@@ -96,12 +98,15 @@ def export_sqlite(path: Path):
                 'CREATE TABLE dimensions(component_id TEXT REFERENCES components(id), '
                 'name TEXT, value REAL NOT NULL, unit TEXT NOT NULL, PRIMARY KEY(component_id,name));'
             )
-            db.executemany('INSERT INTO sources VALUES (?,?)',[(s["id"],json.dumps(s)) for s in catalog["sources"]])
-            rows=search()
-            db.executemany('INSERT INTO components VALUES (?,?,?)',[(r["id"],r["kind"],json.dumps(r)) for r in rows])
+            manifest=catalog_manifest(catalog)
+            canonical=lambda value: json.dumps(value,sort_keys=True,separators=(',', ':'),ensure_ascii=False,allow_nan=False)
+            db.execute('INSERT INTO manifest VALUES (?,?)',('catalog',canonical(manifest)))
+            db.executemany('INSERT INTO sources VALUES (?,?)',[(s['id'],canonical(s)) for s in sorted(catalog['sources'],key=lambda source:source['id'])])
+            rows=sorted([{'kind':'tube','id':t['code'],**t} for t in catalog['tubes']] + catalog['components'],key=lambda row:row['id'])
+            db.executemany('INSERT INTO components VALUES (?,?,?)',[(r['id'],r['kind'],canonical(r)) for r in rows])
             for row in rows:
                 ids=[row['source_id']] if row['kind']=='tube' else row['source_ids']
-                db.executemany('INSERT INTO component_sources VALUES (?,?)',[(row['id'],id) for id in ids])
+                db.executemany('INSERT INTO component_sources VALUES (?,?)',[(row['id'],source_id) for source_id in sorted(ids)])
                 dims=[]
                 if row['kind']=='tube':
                     dims=[('od',row['od'],'mm'),('stock_length',row['length'],'mm')]
@@ -111,8 +116,40 @@ def export_sqlite(path: Path):
                     for group,unit in [('dimensions_mm','mm'),('angles_deg','deg')]:
                         dims += [(key,value,unit) for key,value in row.get(group,{}).items()]
                     if 'mass_g' in row: dims.append(('mass',row['mass_g'],'g'))
-                db.executemany('INSERT INTO dimensions VALUES (?,?,?,?)',[(row['id'],key,value,unit) for key,value,unit in dims])
-        return {"path":str(path),"components":len(rows),"sources":len(catalog["sources"])}
+                db.executemany('INSERT INTO dimensions VALUES (?,?,?,?)',[(row['id'],key,value,unit) for key,value,unit in sorted(dims)])
+        return {"path":str(path),"components":len(rows),"sources":len(catalog["sources"]),"manifest":manifest}
     except BaseException:
         path.unlink(missing_ok=True)
         raise
+
+
+def catalog_manifest(catalog=None):
+    """Deterministic content fingerprint; this does not check live source URLs."""
+    import hashlib
+    data = load_catalog() if catalog is None else catalog
+    Catalog.model_validate(data)
+    encoded = json.dumps(data, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
+    return {'schema_version': 1, 'catalog_sha256': hashlib.sha256(encoded).hexdigest(),
+            'sources': sorted(({'id': source['id'], 'sha256': source.get('sha256')}
+                               for source in data['sources']), key=lambda source: source['id']),
+            'source_hashes_verified': False}
+
+
+def verify_source_bytes(source_id: str, data: bytes, catalog=None):
+    """Compare supplied source bytes to a recorded digest; no network access."""
+    import hashlib
+    document = load_catalog() if catalog is None else catalog
+    Catalog.model_validate(document)
+    source = next((entry for entry in document['sources'] if entry['id'] == source_id), None)
+    if source is None:
+        raise ValueError('Unknown catalog source')
+    expected = source.get('sha256')
+    if not expected:
+        raise ValueError('Source has no recorded digest to verify')
+    if not isinstance(data, bytes):
+        raise ValueError('Source must be supplied as bytes')
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != expected:
+        raise ValueError('Source SHA-256 does not match catalog')
+    return {'source_id': source_id, 'sha256': digest, 'bytes': len(data), 'verified': True,
+            'scope': 'Supplied bytes only; no live URL or rights verification.'}

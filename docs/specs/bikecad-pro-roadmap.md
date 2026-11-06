@@ -104,3 +104,9 @@ Orizzontale, obliquo e piantone accettano profili tondi, ovali, rettangolari anc
 Il CAD seleziona la regione cava, conserva le transizioni materiali, colloca il tubo con un movimento rigido e verifica volume, ingombro e una sola shell anche nelle riaperture. Le revisioni distinguono modifiche compatibili da sostituzioni della catena di feature. Le prove includono un piantone con due pieghe e profili arrotondati/aero ruotati e piegati. [Contratto e limiti](advanced-tubing.md) · [Regressioni CAD](../../tests/test_tubing_cad.py).
 
 L’issue #3 resta aperta: sleeve, offset dedicati, ponticelli, altri membri del telaio e una verifica continua delle auto-intersezioni non sono consegnati. L’integrazione numerica non dichiara un limite rigoroso dell’errore; le giunzioni non sono sgolate. È un incremento della seconda tappa, senza nuova equivalenza BikeCAD dimostrata.
+
+### BC-006 · Libreria riutilizzabile e provenienza
+
+Dieci famiglie generiche, undici destinazioni e undici preset supportano estrazione, revisione e applicazione esplicita. La copia nel progetto conserva parametri ed evidenze, distinguendoli dalla posa di installazione. Studio, CLI e MCP condividono il core; sono disponibili livelli di qualità del catalogo, verifica limitata di STEP dichiarati e manifest dell’export SQLite. [Contratto e limiti](component-library.md).
+
+La #6 resta aperta: mancano altre famiglie, asset vendor autorizzati effettivamente montabili e preset commerciali verificati. L’export deterministico e il confronto degli hash forniti non costituiscono da soli un workflow completo di aggiornamento delle fonti. Nessuna nuova equivalenza numerica BikeCAD è dimostrata.

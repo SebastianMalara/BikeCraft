@@ -54,6 +54,7 @@ class AssemblyDocument(StrictModel):
     seating: SeatingSpec | None = None
     drivetrain: DrivetrainSpec | None = None
     mass_properties: MassProperties | None = None
+    component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check_rear_spacing(self):

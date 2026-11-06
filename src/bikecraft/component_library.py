@@ -1,0 +1,212 @@
+"""Portable, versioned component parameters with explicit provenance."""
+import copy
+import json
+import math
+from importlib.resources import files
+from .assembly import AssemblyDocument, add_front_end, add_seating, add_drivetrain, promote_assembly, load_project
+from .models import FrameSpec
+from .frontend import FrontEndSpec
+from .seating import SeatingSpec
+from .drivetrain import DrivetrainSpec
+from .project_edits import apply_project_changes
+
+REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').read_text())
+FAMILIES={v['family']:v for v in REGISTRY['families']}
+SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
+FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack'}
+GROUPS={'fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain'}
+
+
+def _leaves(value,path='/parameters'):
+    if isinstance(value,dict):
+        for key,child in value.items(): yield from _leaves(child,path+'/'+key.replace('~','~0').replace('/','~1'))
+    elif isinstance(value,list):
+        for i,child in enumerate(value): yield from _leaves(child,path+'/'+str(i))
+    else: yield path
+
+
+def library(): return copy.deepcopy(REGISTRY)
+
+
+def _parameter_types(value,template,key=''):
+    if template is None:
+        return value is None or (isinstance(value,str) if key=='measurement_reference' else type(value) in (int,float) and math.isfinite(value))
+    if isinstance(template,dict):
+        return isinstance(value,dict) and set(value)==set(template) and all(_parameter_types(value[k],v,k) for k,v in template.items())
+    if isinstance(template,list):
+        return isinstance(value,list) and all(_parameter_types(x,template[0],key) for x in value)
+    if type(template) is bool: return type(value) is bool
+    if type(template) is int: return type(value) is int
+    if isinstance(template,float): return type(value) in (int,float) and math.isfinite(value)
+    return isinstance(value,str)
+
+
+def validate_preset(value, *, allow_unsupported=False):
+    if not isinstance(value,dict) or set(value)!={'library_version','id','revision','name','family','generator_version','geometry_level','parameters','evidence'}: raise ValueError('Invalid component preset fields')
+    p=copy.deepcopy(value)
+    if type(p['library_version']) is not int or p['library_version']!=1 or type(p['revision']) is not int or not 0<p['revision']<=1000000: raise ValueError('Invalid component version')
+    if any(not isinstance(p[k],str) or not p[k].strip() or len(p[k])>200 for k in ('id','name')): raise ValueError('Invalid component identity')
+    family=p['family']
+    if not isinstance(family,str) or family not in FAMILIES or p['geometry_level']!='envelope': raise ValueError('Unsupported component family or geometry level')
+    version=FAMILIES[family]['generator_version']
+    if not isinstance(p['generator_version'],str) or not p['generator_version'].strip(): raise ValueError('Invalid generator version')
+    if p['generator_version']!=version and not allow_unsupported: raise ValueError('Unsupported component generator version')
+    params=p['parameters'];fields=FAMILIES[family]['parameter_fields']
+    if not isinstance(params,dict) or set(params)!=set(fields): raise ValueError('Invalid component parameter fields')
+    template=next(v['parameters'] for v in REGISTRY['presets'] if v['family']==family)
+    if not _parameter_types(params,template): raise ValueError('Invalid component parameter types')
+    evidence=p['evidence']
+    if not isinstance(evidence,dict) or set(evidence)!=set(_leaves(params)): raise ValueError('Every component parameter requires evidence')
+    for entry in evidence.values():
+        if not isinstance(entry,dict) or set(entry)-{'basis','reference','note'} or entry.get('basis') not in ('assumed','declared','measured','imported'): raise ValueError('Invalid component evidence')
+        reference=entry.get('reference');note=entry.get('note','')
+        if reference is not None and not isinstance(reference,str) or not isinstance(note,str): raise ValueError('Invalid component evidence')
+        if entry['basis'] in ('measured','imported') and not (reference or '').strip(): raise ValueError('Measured or imported evidence requires a reference')
+        entry.update(reference=reference,note=note)
+    if family=='wheel' and params['tire_basis']=='measured':
+        reference=params['measurement_reference']
+        if not isinstance(reference,str) or not reference.strip() or any(
+            evidence['/parameters/'+field]['basis']!='measured' or evidence['/parameters/'+field]['reference']!=reference
+            for field in ('tire_bsd_mm','tire_height_mm','tire_width_mm')):
+            raise ValueError('Measured tire dimensions require matching measured evidence and reference')
+    if allow_unsupported and p['generator_version']!=version: return p
+    # Validate the family's existing domain model with temporary compatible
+    # mates; those temporary values are never written to a project.
+    if family=='wheel':
+        from .assembly import WheelSpec
+        WheelSpec.model_validate(params)
+    elif family in ('fork','headset','stem','handlebar'):
+        front=FrontEndSpec().model_dump(mode='json');front.update({k:v for k,v in params.items() if k not in FRAME_FIELDS})
+        if family=='fork': front['stem_steerer_clamp_diameter_mm']=front['steerer_diameter_mm']
+        if family=='stem': front['steerer_diameter_mm']=front['stem_steerer_clamp_diameter_mm'];front['handlebar_clamp_diameter_mm']=front['stem_bar_clamp_diameter_mm']
+        if family=='handlebar': front['stem_bar_clamp_diameter_mm']=front['handlebar_clamp_diameter_mm']
+        FrontEndSpec.model_validate(front)
+        FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
+    elif family in ('seatpost','saddle'):
+        seat=SeatingSpec().model_dump(mode='json');seat.update(params)
+        if family=='seatpost': seat['insertion_mm']=max(120,seat['minimum_insertion_mm']);seat['exposed_length_mm']=max(220,seat['dropper_travel_mm']+10)
+        SeatingSpec.model_validate(seat)
+    else:
+        drive=DrivetrainSpec().model_dump(mode='json');drive.update(params);drive['selected_chainring']=0;drive['selected_cog']=0
+        DrivetrainSpec.model_validate(drive)
+    return p
+
+
+def validate_library(value):
+    if not isinstance(value,dict) or set(value)!={'library_version','presets'} or type(value['library_version']) is not int or value['library_version']!=1 or not isinstance(value['presets'],list) or len(value['presets'])>1000: raise ValueError('Invalid component library')
+    presets=[validate_preset(x) for x in value['presets']]; ids=[(p['id'],p['revision']) for p in presets]
+    if len(set(ids))!=len(ids): raise ValueError('Duplicate component id and revision')
+    families={}
+    for preset in presets:
+        previous=families.setdefault(preset['id'],preset['family'])
+        if previous!=preset['family']: raise ValueError('Component id cannot change family across revisions')
+    return {'library_version':1,'presets':presets}
+
+
+def parameters(document,slot):
+    if slot not in SLOTS: raise ValueError('Unknown component slot')
+    if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
+    family=SLOTS[slot]
+    if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    else:
+        group=getattr(document,GROUPS[family])
+        if group is None: raise ValueError('Component slot is not present')
+        data={**document.frame.geometry.model_dump(mode='json'),**group.model_dump(mode='json')}
+    return {k:data[k] for k in FAMILIES[family]['parameter_fields']}
+
+
+def extract(document,slot,id,name,revision=1):
+    family=SLOTS.get(slot)
+    if family is None: raise ValueError('Unknown component slot')
+    doc=load_project(document);params=parameters(doc,slot)
+    evidence={path:{'basis':'assumed','reference':None,'note':'Extracted from project; not independently verified.'} for path in _leaves(params)}
+    previous=doc.component_presets.get(slot)
+    try: previous=validate_preset(previous)
+    except (ValueError,TypeError,KeyError): previous=None
+    if previous and previous['family']!=family: previous=None
+    def leaf(value,path):
+        for part in path.split('/')[2:]:
+            part=part.replace('~1','/').replace('~0','~')
+            value=value[int(part)] if isinstance(value,list) else value[part]
+        return value
+    for path in evidence:
+        if previous and path in previous['evidence']:
+            try:
+                parts=path.split('/')
+                if len(parts)>3 and parts[2] in ('chainrings','cassette'):
+                    old_items=previous['parameters'][parts[2]];new_items=params[parts[2]];index=int(parts[3])
+                    same_item=len(old_items)==len(new_items) and old_items[index]==new_items[index]
+                else: same_item=True
+                if family=='wheel' and path in ('/parameters/tire_bsd_mm','/parameters/tire_height_mm','/parameters/tire_width_mm'):
+                    same_item=same_item and all(previous['parameters'][key]==params[key] for key in ('tire_basis','measurement_reference'))
+                if same_item and leaf(previous['parameters'],path)==leaf(params,path): evidence[path]=previous['evidence'][path];continue
+            except (KeyError,IndexError,ValueError,TypeError): pass
+        field=path.removeprefix('/parameters/')
+        if field in FRAME_FIELDS:
+            entry=doc.frame.evidence.get(field)
+            if entry and entry.basis in ('measured','imported') and (entry.reference or '').strip():
+                evidence[path]={'basis':entry.basis,'reference':entry.reference,'note':entry.note}
+        elif family=='wheel' and field in ('tire_bsd_mm','tire_height_mm','tire_width_mm') and params['tire_basis']=='measured' and (params['measurement_reference'] or '').strip():
+            evidence[path]={'basis':'measured','reference':params['measurement_reference'],'note':'Tire measurement recorded in project.'}
+    return validate_preset({'library_version':1,'id':id,'revision':revision,'name':name,'family':family,'generator_version':FAMILIES[family]['generator_version'],'geometry_level':'envelope','parameters':params,'evidence':evidence})
+
+
+def inspect(document):
+    doc=load_project(document)
+    if not isinstance(doc,AssemblyDocument): return {'bindings':[]}
+    rows=[]
+    for slot,preset in sorted(doc.component_presets.items()):
+        try:
+            normalized=validate_preset(preset,allow_unsupported=True)
+            if slot not in SLOTS or normalized['family']!=SLOTS[slot] or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
+            else:
+                try: status='matching' if parameters(doc,slot)==normalized['parameters'] else 'modified'
+                except ValueError: status='modified'
+        except (ValueError,TypeError,KeyError): status='unsupported_generator'
+        rows.append({'slot':slot,'preset':preset,'status':status})
+    return {'bindings':rows}
+
+
+def apply(document,slot,preset):
+    preset=validate_preset(preset)
+    if SLOTS.get(slot)!=preset['family']: raise ValueError('Component family does not match slot')
+    original=load_project(document);warnings=[];doc=original
+    if isinstance(doc,AssemblyDocument):
+        for old in doc.component_presets.values():
+            if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
+                raise ValueError('Component id cannot change family across revisions')
+            if old.get('id')==preset['id'] and old.get('revision')==preset['revision']:
+                try: existing=validate_preset(old,allow_unsupported=True)
+                except (ValueError,TypeError,KeyError): raise ValueError('Existing component revision conflicts with this preset') from None
+                if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
+    if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
+    family=preset['family'];group=GROUPS.get(family)
+    if family in ('crankset','cassette') and doc.drivetrain is not None and doc.drivetrain.chain_pitch_mm != preset['parameters']['chain_pitch_mm']:
+        raise ValueError('Component chain pitch differs from the existing drivetrain.')
+    if group and getattr(doc,group) is None:
+        doc={'front_end':add_front_end,'seating':add_seating,'drivetrain':add_drivetrain}[group](doc)
+        warnings.append('Added generic '+group+' assumptions.')
+    changes={k:v for k,v in preset['parameters'].items() if k in FRAME_FIELDS}
+    group_changes={k:v for k,v in preset['parameters'].items() if k not in FRAME_FIELDS}
+    kwargs={}
+    if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
+    else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
+    doc=apply_project_changes(doc,changes,**kwargs)
+    data=doc.model_dump(mode='json')
+    if family=='wheel': data['wheels'][slot.removeprefix('wheel_')]=group_changes
+    data.setdefault('component_presets',{})[slot]=preset
+    doc=AssemblyDocument.model_validate(data)
+    from .geometry import solve
+    from .assembly import effective_frame
+    solve(effective_frame(doc))
+    if slot in ('fork','wheel_front'):
+        if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
+        elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
+    if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
+    before=original.model_dump(mode='json');after=doc.model_dump(mode='json')
+    def diff(a,b,path=''):
+        if isinstance(a,dict) and isinstance(b,dict):
+            return sum((diff(a.get(k),b.get(k),path+'/'+k.replace('~','~0').replace('/','~1')) for k in sorted(set(a)|set(b))),[])
+        return [] if a==b else [{'path':path,'before':a,'after':b}]
+    return {'document':after,'changes':diff(before,after),'warnings':warnings}

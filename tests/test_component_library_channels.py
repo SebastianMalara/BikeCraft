@@ -1,0 +1,151 @@
+"""Portable parts survive CLI, MCP, project edits and actual CAD revisions."""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from bikecraft import native_runtime, server
+from bikecraft.assembly import AssemblyDocument
+from bikecraft.solidcraft import build_assembly, decode_result
+
+
+def cli(*args):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    return subprocess.run([sys.executable, '-m', 'bikecraft.cli', *map(str, args)],
+                          env=env, text=True, capture_output=True)
+
+
+def test_registry_presets_validate_across_channels():
+    from bikecraft.reference_engine import execute
+    registry = server.component_library()
+    result = cli('component-library')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == registry
+    reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
+    assert reference['ok'] and reference['result'] == registry
+    families = {family['family'] for family in registry['families']}
+    assert len(families) == 10
+    assert {preset['family'] for preset in registry['presets']} == families
+    for preset in registry['presets']:
+        assert server.component_preset_validate(preset)['preset'] == preset
+        checked = execute({'contract_version': 1, 'operation': 'component.validate',
+                           'payload': {'preset': preset}})
+        assert checked['ok'] and checked['result']['preset'] == preset
+        slot = ('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front') \
+            if preset['family'] == 'wheel' else preset['family']
+        project = server.project_new('gravel')['document']
+        mounted = server.component_preset_apply(project, slot, preset)['document']
+        extracted = server.component_preset_extract(mounted, slot, 'roundtrip', 'Round trip')['preset']
+        assert extracted['parameters'] == preset['parameters']
+        assert extracted['evidence'] == preset['evidence']
+        assert server.component_presets_inspect(mounted)['bindings'][0]['status'] == 'matching'
+
+
+def test_reusable_saddle_preserves_another_bikes_installation_and_provenance(tmp_path):
+    first = server.assembly_seating(server.project_new('road')['document'],
+        {'saddle_length_mm': 285, 'saddle_width_mm': 155, 'saddle_tilt_deg': -8,
+         'saddle_fore_aft_mm': 30})['document']
+    source = tmp_path/'source.json'
+    source.write_text(json.dumps(first))
+    extracted = cli('component-extract', source, '--slot', 'saddle', '--id', 'personal.saddle',
+                    '--name', 'Sella personale', '--revision', '2')
+    assert extracted.returncode == 0, extracted.stderr
+    preset = json.loads(extracted.stdout)
+    assert 'saddle_tilt_deg' not in preset['parameters']
+    assert 'saddle_fore_aft_mm' not in preset['parameters']
+    part = tmp_path/'saddle.json'
+    part.write_text(extracted.stdout)
+    target = server.assembly_seating(server.project_new('gravel')['document'],
+        {'saddle_tilt_deg': 12, 'saddle_fore_aft_mm': -20, 'exposed_length_mm': 250})['document']
+    original = copy.deepcopy(target)
+    project = tmp_path/'target.json'
+    project.write_text(json.dumps(target))
+    proposal = cli('component-apply', project, part, '--slot', 'saddle')
+    assert proposal.returncode == 0, proposal.stderr
+    proposed = json.loads(proposal.stdout)
+    assert proposed == server.component_preset_apply(target, 'saddle', preset)
+    result = proposed['document']
+    assert result['seating']['saddle_length_mm'] == 285
+    assert result['seating']['saddle_width_mm'] == 155
+    assert result['seating']['saddle_tilt_deg'] == 12
+    assert result['seating']['saddle_fore_aft_mm'] == -20
+    assert result['seating']['exposed_length_mm'] == 250
+    assert result['frame'] == target['frame']
+    assert target == original == json.loads(project.read_text())
+    assert proposed['changes']
+    assert result['component_presets']['saddle']['revision'] == 2
+    changed = server.assembly_seating(result, {'saddle_width_mm': 160})['document']
+    binding = server.component_presets_inspect(changed)['bindings'][0]
+    assert binding['status'] == 'modified'
+    assert changed['component_presets'] == result['component_presets']
+    reopened = native_runtime.run('document.normalize', {'document': json.loads(json.dumps(changed))})
+    assert reopened['document']['component_presets'] == changed['component_presets']
+
+
+def test_library_cli_rejects_conflicts_without_touching_the_input(tmp_path):
+    preset = server.component_library()['presets'][0]
+    conflict = copy.deepcopy(preset)
+    conflict['name'] = 'Conflicting same revision'
+    payload = {'library_version': 1, 'presets': [preset, conflict]}
+    path = tmp_path/'library.json'
+    path.write_text(json.dumps(payload))
+    before = path.read_bytes()
+    result = cli('library-validate', path)
+    assert result.returncode == 2
+    assert 'Traceback' not in result.stderr
+    assert path.read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_real_stdio_component_library_roundtrip():
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,
+                           args=['-m', 'bikecraft.server'], env=env)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            async def call(name, payload):
+                return decode_result(await session.call_tool(name, payload))
+            library = await call('component_library', {})
+            stem = next(p for p in library['presets'] if p['family'] == 'stem')
+            doc = (await call('project_new', {'preset': 'road'}))['document']
+            proposed = await call('component_preset_apply', {'document': doc, 'slot': 'stem', 'preset': stem})
+            inspected = await call('component_presets_inspect', {'document': proposed['document']})
+            assert inspected['bindings'][0]['status'] == 'matching'
+            assert proposed['document']['component_presets']['stem'] == stem
+            validated = await call('component_library_validate',
+                {'library': {'library_version': 1, 'presets': [stem]}})
+            assert validated['library']['presets'] == [stem]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_reused_part_reaches_cad_and_preserves_revision_identity(tmp_path):
+    source = server.assembly_front_end(server.project_new('road')['document'],
+        {'stem_length_mm': 110})['document']
+    preset = server.component_preset_extract(source, 'stem', 'personal.long-stem', 'Attacco lungo')['preset']
+    target = server.assembly_front_end(server.project_new('gravel')['document'])['document']
+    applied = server.component_preset_apply(target, 'stem', preset)['document']
+    first = await build_assembly(AssemblyDocument.model_validate(applied), root=tmp_path)
+    folder = Path(first['directory'])
+    saved = json.loads((folder/'document.json').read_text())
+    assert saved['component_presets']['stem'] == preset
+    before = json.loads((folder/'semantic-map.json').read_text())
+    next_preset = copy.deepcopy(preset)
+    next_preset['revision'] = 2
+    next_preset['parameters']['stem_length_mm'] = 120
+    updated = server.component_preset_apply(applied, 'stem', next_preset)['document']
+    second = await build_assembly(AssemblyDocument.model_validate(updated), root=tmp_path, source_bundle=folder)
+    after_folder = Path(second['directory'])
+    after = json.loads((after_folder/'semantic-map.json').read_text())
+    assert second['update_summary']['replaced'] == []
+    assert {name: entry['producer_id'] for name, entry in before['bodies'].items()} == {
+        name: entry['producer_id'] for name, entry in after['bodies'].items()}
+    validation = json.loads((after_folder/'validation.json').read_text())
+    assert all(check['passed'] for check in validation['front_end_checks'])
+    assert all(check['passed'] for check in validation['step_roundtrip']['body_checks'])

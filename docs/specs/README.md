@@ -6,6 +6,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | --- | --- |
 | [Copertura BikeCAD](bikecad-coverage.md) | Capacità da riprodurre, stato di BikeCraft, priorità e prove di accettazione. |
 | [Componenti parametrici](parametric-components.md) | Famiglie generabili, preset, parametri, attacchi e prima implementazione. |
+| [Libreria e catalogo componenti](component-library.md) | Preset riutilizzabili, provenienza, qualità e limiti della verifica asset. |
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
 | [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Core nativo, parità Python/Rust, confini e integrazioni successive. |
 | [Adapter nativi CLI, MCP e CAD](core-native-adapters.md) | Preparazione, verifica STEP e limiti del modello di studio. |
