@@ -14,16 +14,38 @@ function waitUntilReady(page) {
   return page.waitForFunction(() => !document.querySelector('#save').disabled);
 }
 
+const serverCalculations = [];
+async function observePreview(page) {
+    await page.addInitScript(() => {
+      window.__previewSequence = 0;
+      document.addEventListener('bikecraft:preview', ({detail}) => {
+        window.__lastPreview = detail;
+        window.__previewSequence++;
+      });
+      const NativeWorker = window.Worker;
+      const held = [];
+      window.__releaseCore = () => held.splice(0).forEach((deliver) => deliver());
+      window.Worker = class extends NativeWorker {
+        addEventListener(type, listener, options) {
+          if (type !== 'message') return super.addEventListener(type, listener, options);
+          super.addEventListener(type, (event) => {
+            const deliver = () => listener.call(this, event);
+            if (window.__holdCore) held.push(deliver); else deliver();
+          }, options);
+        }
+      };
+    });
+    page.on('request', (request) => {
+      if (/\/api\/(preview|new|front-end)$/.test(request.url())) serverCalculations.push(request.url());
+    });
+}
+
 async function editAndReadPreview(page, edit) {
-  const url = new URL('/api/preview', studioUrl).href;
-  const responsePromise = page.waitForResponse((response) => (
-    response.url() === url && response.request().method() === 'POST'
-  ));
+  const previous = await page.evaluate(() => window.__previewSequence || 0);
   await edit();
-  const response = await responsePromise;
-  assert.equal(response.ok(), true, await response.text());
+  await page.waitForFunction((before) => window.__previewSequence > before, previous);
   await waitUntilReady(page);
-  return response.json();
+  return page.evaluate(() => window.__lastPreview);
 }
 
 function assertExactPosition(actual, expected) {
@@ -105,7 +127,7 @@ async function exerciseHandlebar(page) {
   const validDrawing = await drawing.evaluate((svg) => svg.outerHTML);
   await dropFlare.fill('90');
   await page.locator('#front-end-drop_flare_deg[aria-invalid="true"]').waitFor();
-  assert.equal(await drawing.evaluate((svg) => svg.outerHTML), validDrawing);
+  assert.equal((await drawing.evaluate((svg) => svg.outerHTML)).replace(/ aria-disabled="[^"]*"/g, ''), validDrawing.replace(/ aria-disabled="[^"]*"/g, ''));
   assert.equal(await page.locator('#save').isDisabled(), true);
   await page.locator('#restore-geometry').click();
   await waitUntilReady(page);
@@ -136,6 +158,7 @@ async function run() {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(page);
     await page.goto(studioUrl.href);
     await waitUntilReady(page);
     await assertOpenPanel(page, 'panel-geometry');
@@ -224,14 +247,8 @@ async function run() {
     assert.equal(await page.locator('[data-select-front-end="stem"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#front-end-stem_length_mm').inputValue(), '95');
 
-    // Hold the preview request until the user switches sections, then let the server reject it.
-    let releasePreview;
-    const waitForSwitch = new Promise((resolve) => { releasePreview = resolve; });
-    const previewUrl = new URL('/api/preview', studioUrl).href;
-    await page.route(previewUrl, async (route) => {
-      await waitForSwitch;
-      await route.continue();
-    }, { times: 1 });
+    // Delay the worker reply until the user closes the field's section.
+    await page.evaluate(() => { window.__holdCore = true; });
     const previousDrawing = await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML);
     const stemLength = page.locator('#front-end-stem_length_mm');
     try {
@@ -239,12 +256,13 @@ async function run() {
       await openPanel(page, 'panel-project');
       assert.equal(await stemLength.isVisible(), false);
     } finally {
-      releasePreview();
+      await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
     }
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
     await assertOpenPanel(page, 'panel-cockpit');
     assert.equal(await page.locator('#save').isDisabled(), true);
-    assert.equal(await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML), previousDrawing);
+    assert.equal((await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML)).replace(/ aria-disabled="[^"]*"/g, ''), previousDrawing.replace(/ aria-disabled="[^"]*"/g, ''));
+    assert.equal(await page.locator('#drawing [data-drag][aria-disabled="false"]').count(), 0);
     await stemLength.fill('');
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
     await page.locator('#restore-geometry').click();
@@ -289,6 +307,7 @@ async function run() {
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     mobile.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(mobile);
     await mobile.goto(studioUrl.href);
     await waitUntilReady(mobile);
     await mobile.locator('#file').setInputFiles(upload);
@@ -304,12 +323,14 @@ async function run() {
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });
     zoomProxy.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(zoomProxy);
     await zoomProxy.goto(studioUrl.href);
     await waitUntilReady(zoomProxy);
     await assertNoHorizontalOverflow(zoomProxy);
     await openPanel(zoomProxy, 'panel-project', 'Enter');
     assert.equal(await zoomProxy.locator('#field-name').isEditable(), true);
     assert.deepEqual(pageErrors, []);
+    assert.deepEqual(serverCalculations, [], 'Ordinary edits must not call server solve endpoints');
     console.log('Studio UX smoke passed on desktop, 390 px mobile, and a 720 px reflow proxy.');
   } finally {
     await browser.close();

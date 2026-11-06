@@ -1,0 +1,42 @@
+use bikecraft_core::{CoreError, Resources};
+use serde_json::{json, Value};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub struct Engine {
+    resources: Resources,
+}
+
+#[wasm_bindgen]
+impl Engine {
+    #[wasm_bindgen(constructor)]
+    pub fn new(catalog_json: &str) -> Result<Engine, JsValue> {
+        let value: Value =
+            serde_json::from_str(catalog_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let resources =
+            Resources::from_catalog(&value).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        Ok(Self { resources })
+    }
+    pub fn capabilities(&self) -> String {
+        let mut value = bikecraft_core::capabilities();
+        value["engine"]["id"] = json!("rust-wasm");
+        value["preview"] = json!({"version": 1, "views": ["side", "top", "cockpit"]});
+        value.to_string()
+    }
+    pub fn execute(&self, request_json: &str) -> String {
+        let mut response = bikecraft_core::execute_json(request_json, &self.resources);
+        response["engine"]["id"] = json!("rust-wasm");
+        response.to_string()
+    }
+    pub fn preview(&self, document_json: &str, view: &str) -> String {
+        let outcome = serde_json::from_str(document_json)
+            .map_err(|e| CoreError::new("invalid_request", "/document", e.to_string()))
+            .and_then(|document| bikecraft_presentation::preview(&document, view, &self.resources));
+        let mut response = json!({"contract_version":1,"engine":{"id":"rust-wasm","version":env!("CARGO_PKG_VERSION")},"ok":outcome.is_ok(),"errors":[]});
+        match outcome {
+            Ok(result) => response["result"] = result,
+            Err(error) => response["errors"] = json!([error]),
+        }
+        response.to_string()
+    }
+}

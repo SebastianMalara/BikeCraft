@@ -1,0 +1,57 @@
+# Rapporto di parità BikeCAD Pro
+
+Aggiornamento: 6 novembre 2026. Stato della revisione: evidenze CORE-03 registrate; verifica complessiva in corso. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+
+## Come leggere il rapporto
+
+- **Operazione verificata**: un'operazione circoscritta ha un confronto ripetibile con un risultato BikeCAD identificato, con versione, input, convenzioni e tolleranza dichiarati. Non estende la conclusione ad altre operazioni o configurazioni.
+- **Parziale**: esiste almeno una capacità BikeCraft pertinente, ma mancano parte del flusso, varianti o confronto necessario per dichiarare l'equivalenza.
+- **Assente**: la capacità indicata è ancora da realizzare secondo la matrice tecnica. Non implica che ogni possibile prerequisito sia assente.
+- **Non verificata**: non esiste qui prova sufficiente per decidere l'equivalenza. Può applicarsi anche a una funzione implementata.
+
+Le righe raggruppano famiglie della [matrice BC-001–022](bikecad-coverage.md#matrice-di-copertura), non operazioni atomiche. Una famiglia parziale può contenere operazioni assenti o non verificate. Non si riporta una percentuale globale: il numero di link FAQ o di famiglie non è un denominatore di funzionalità confrontabili. L'[inventario](../research/bikecad-inventory.json) è un indice di fonti, non una misura di parità.
+
+## Confronto diretto disponibile
+
+| Operazione e risultato | Evidenza e limite |
+| --- | --- |
+| **Verificata, caso circoscritto:** import delle righe numeriche selezionate di un CSV italiano di BikeCAD Pro 20.1 e controllo dell'interasse risolto. Il CSV espone 990 mm; BikeCraft calcola circa 989,57 mm con i valori selezionati e le assunzioni documentate. | [Provenienza, convenzioni e limiti](../research/bikecad-csv-validation.md) · [fixture](../../examples/import-presets/bikecad-pro-20.1-it-numeric.csv) · [test import](../../tests/test_bikecad_export.py) · [test contratto](../../tests/test_core_contract.py). Accordo entro l'arrotondamento visualizzato, non ricostruzione completa: modello strada predefinito, piantone dritto, una lingua e un layout. |
+
+L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in esecuzione; censire un controllo non equivale a provarne il comportamento. Le novità fino alla **24.5** provengono dalle note ufficiali: la 24.5 non è stata eseguita per questo confronto. Sottoschede, varianti, export e calcoli richiedono prove dedicate. I test geometrici con valori indipendenti verificano proprietà di BikeCraft; il confronto Python/Rust verifica coerenza fra implementazioni BikeCraft. Nessuno dei due, da solo, dimostra corrispondenza completa con Pro. [Test geometrici](../../tests/test_geometry.py) · [test Python/Rust](../../tests/test_rust_core.py)
+
+## Stato per famiglia
+
+Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equivalenza BikeCAD salvo il caso CSV sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
+
+| ID | Famiglia | Stato e limite principale | Evidenza BikeCraft |
+| --- | --- | --- | --- |
+| BC-001, 012 | Geometria, quote e modalità | **Parziale**: solver, modalità anteriori e posteriori e blocchi; modalità basate sui contatti rider e confronto Pro per ciascuna modalità non verificati. | [Contratto e prove](../../tests/test_core_contract.py) |
+| BC-002 | Interfacce e posizionamento | **Parziale**: trasformazioni e riferimenti; montaggio completo e compatibilità degli standard restano aperti. | [Test posizionamento](../../tests/test_core_contract.py) |
+| BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**: tubi e carro con limitazioni geometriche; sezioni, sagomature e attacchi completi restano aperti. | [Geometria](../../src/bikecraft/geometry.py) · [matrice](bikecad-coverage.md#matrice-di-copertura) |
+| BC-004 | Import e scambio | **Parziale**: caso CSV 20.1 verificato sopra; varianti, altre lingue e BCAD nativo non verificati. | [Test CSV](../../tests/test_bikecad_export.py) |
+| BC-005 | Build CAD ed export 3D | **Parziale**: build SolidCraft/STEP per le geometrie implementate; assieme completo e equivalenza all'export Pro non verificati. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) |
+| BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: parti generiche e varianti manubrio; librerie riutilizzabili, modelli e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
+| BC-009 | Ruote e metriche a terra | **Parziale**: ruote generiche e raggi differenti; raggiatura e varianti BikeCAD non verificate. | [Test assieme](../../tests/test_assembly.py) |
+| BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
+| BC-014 | Trasmissione e freni | **Assente** come assieme e analisi configurabili. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-015 | Distinta, massa e baricentro | **Assente** per distinta, massa e baricentro della bici: i volumi di singoli tubi sono solo un prerequisito e non costituiscono una stima della massa complessiva. | [Test volume](../../tests/test_core_contract.py) |
+| BC-016 | Rider e fit | **Assente** per il flusso fit configurabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
+| BC-019 | Automazione MCP | **Parziale**: operazioni BikeCraft esposte; non è una funzione di parità Pro e le interfacce non coprono ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
+| BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
+| BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+
+## Avanzamento tecnico e prossime prove
+
+Il porting Rust e l'integrazione WASM/Worker sono avanzamenti tecnici: **aggiungono zero nuove capacità funzionali BikeCAD per il solo fatto del porting**. Conservare le capacità esistenti e dimostrare la coerenza dei percorsi è una prova separata dalla parità con BikeCAD. CORE-03 ha superato il confronto nel browser su 26 casi relativi a 11 operazioni di dominio e 14 anteprime, confrontando i percorsi Python, Rust nativo e WASM. Sono passati anche la prova UX e quattro scenari di recupero del Worker, con progetto vuoto, assieme drop e demo gravel; nei percorsi osservati non ci sono state chiamate ai vecchi endpoint di calcolo. Queste prove riguardano la migrazione BikeCraft, non un confronto aggiuntivo con BikeCAD. [Procedura di confronto](../../scripts/wasm_parity.cjs) · [Recupero Worker](../../scripts/studio_worker_recovery.cjs).
+
+La misurazione in Chrome 156 ha registrato avvio di 23 ms, p95 a caldo di circa 0,30 ms per solve e 0,40 ms per preview, memoria lineare di 1.441.792 byte e risposte decodificate di 9.273 byte per il binding JS e 802.993 byte per WASM. Il contesto browser era nuovo; avvio include import, inizializzazione WASM e costruzione del motore, mentre i tempi a caldo usano 10 riscaldamenti e 100 chiamate ciascuno, inclusi serializzazione e parsing JSON. Non includono layout, rendering o memoria totale del processo e non dimostrano un'accelerazione rispetto ad altri motori. Il report generato è `build/wasm/parity-report.json`; i valori dipendono dall'ambiente della prova.
+
+Priorità di prodotto: completare e verificare l'assieme generico e i suoi export; aggiungere misure e interferenze con pose dichiarate; poi sgolature, dime e tavole riproducibili. In parallelo ampliare il confronto con export BikeCAD reali, configurazioni e convenzioni diverse, e verificare separatamente i flussi della versione aggiornata. Le [prove di uscita della roadmap](bikecad-pro-roadmap.md#tappe-e-prove-di-uscita) definiscono la chiusura delle tappe.
+
+## Aggiornamento a ogni PR
+
+Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

@@ -1,0 +1,514 @@
+//! SVG presentation of the shared, in-memory geometry engine.
+use bikecraft_core::{
+    assembly, documents, geometry,
+    models::{frame_spec, FrameSpec},
+    CoreError, CoreResult, Resources,
+};
+use serde_json::{json, Value};
+use std::fmt::Write;
+
+fn n(v: &Value) -> f64 {
+    v.as_f64().expect("validated geometry number")
+}
+fn p(v: &Value) -> [f64; 3] {
+    [n(&v[0]), n(&v[1]), n(&v[2])]
+}
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#x27;")
+}
+fn num(v: f64) -> String {
+    if v == 0. {
+        "0".into()
+    } else {
+        format!("{v}")
+    }
+}
+fn pyfloat(v: f64) -> String {
+    let s = format!("{v}");
+    if !s.contains('.') && !s.contains('e') {
+        format!("{s}.0")
+    } else {
+        s
+    }
+}
+fn project(pt: [f64; 3], side: bool) -> (f64, f64) {
+    let y = if side { -pt[2] } else { -pt[1] };
+    (pt[0], if y == 0. { 0. } else { y })
+}
+fn poly(m: &mut String, pts: &[[f64; 3]], side: bool, color: &str, width: f64) {
+    let coords = pts
+        .iter()
+        .map(|pt| {
+            let (x, y) = project(*pt, side);
+            format!("{x:.3},{y:.3}")
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    write!(m,"<polyline points=\"{coords}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"1\"/>",num(width)).unwrap();
+}
+// The arguments mirror the SVG circle attributes used by both projections.
+#[allow(clippy::too_many_arguments)]
+fn ring(
+    m: &mut String,
+    pt: [f64; 3],
+    side: bool,
+    radius: f64,
+    color: &str,
+    width: f64,
+    fill: &str,
+    attrs: &str,
+) {
+    let (x, y) = project(pt, side);
+    write!(m,"<circle cx=\"{x:.3}\" cy=\"{y:.3}\" r=\"{radius:.3}\" fill=\"{fill}\" stroke=\"{color}\" stroke-width=\"{}\" {attrs}/>",num(width)).unwrap();
+}
+fn dimension(m: &mut String, a: [f64; 3], b: [f64; 3], side: bool) {
+    poly(m, &[a, b], side, "#657568", 1.5);
+    for pt in [a, b] {
+        ring(m, pt, side, 3.5, "none", 0., "#657568", "");
+    }
+    let (x1, y1) = project(a, side);
+    let (x2, y2) = project(b, side);
+    write!(m,"<text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"26\"></text>",(x1+x2)/2.,(y1+y2)/2.-10.).unwrap();
+}
+fn samples(v: &Value) -> Vec<[f64; 3]> {
+    v.as_array().unwrap().iter().map(p).collect()
+}
+fn wheel(m: &mut String, w: &Value, side: bool) {
+    let [x, _, z] = p(&w["center_mm"]);
+    write!(
+        m,
+        "<g data-wheel=\"{}\"><title>{}</title>",
+        esc(w["id"].as_str().unwrap()),
+        esc(w["parameters"]["tire_label"].as_str().unwrap())
+    )
+    .unwrap();
+    for (role, color) in [("tire", "#809186"), ("rim", "#9aab9e"), ("hub", "#556960")] {
+        let profile: Vec<(f64, f64)> = w["profiles"][role]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| (n(&v[0]), n(&v[1])))
+            .collect();
+        let outer = profile
+            .iter()
+            .map(|x| x.1)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let inner = profile.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
+        write!(m, "<g data-wheel-part=\"{role}\">").unwrap();
+        if side {
+            ring(m, [x, 0., z], true, outer, color, 3., "none", "");
+            ring(m, [x, 0., z], true, inner, color, 1.5, "none", "");
+        } else {
+            let mut stations: Vec<f64> = profile.iter().map(|x| x.0).collect();
+            stations.sort_by(f64::total_cmp);
+            stations.dedup();
+            let edge: Vec<(f64, f64)> = stations
+                .into_iter()
+                .map(|station| {
+                    let mut max = f64::NEG_INFINITY;
+                    for i in 0..profile.len() {
+                        let (y1, r1) = profile[i];
+                        let (y2, r2) = profile[(i + 1) % profile.len()];
+                        if station >= y1.min(y2) && station <= y1.max(y2) {
+                            let r = if y1 == y2 {
+                                r1.max(r2)
+                            } else {
+                                r1 + (r2 - r1) * (station - y1) / (y2 - y1)
+                            };
+                            max = max.max(r);
+                        }
+                    }
+                    (station, max)
+                })
+                .collect();
+            let coords = edge
+                .iter()
+                .map(|(y, r)| format!("{:.3},{:.3}", x + r, -y))
+                .chain(
+                    edge.iter()
+                        .rev()
+                        .map(|(y, r)| format!("{:.3},{:.3}", x - r, -y)),
+                )
+                .collect::<Vec<_>>()
+                .join(" ");
+            write!(m,"<polygon points=\"{coords}\" fill=\"{color}\" fill-opacity=\".18\" stroke=\"{color}\"/>").unwrap();
+        }
+        m.push_str("</g>");
+    }
+    m.push_str("</g>");
+}
+fn render(
+    spec: &FrameSpec,
+    g: &Value,
+    wheels: Option<&Value>,
+    front: Option<&Value>,
+    view: &str,
+) -> CoreResult<String> {
+    if view == "cockpit" {
+        return cockpit(
+            spec,
+            front.ok_or_else(|| {
+                CoreError::validation("Cockpit view requires a mounted front end")
+            })?,
+        );
+    }
+    if view != "side" && view != "top" {
+        return Err(CoreError::validation("View must be side, top or cockpit"));
+    }
+    let side = view == "side";
+    let pts = &g["points"];
+    let rear = p(&pts["rear_axle"]);
+    let front_ax = p(&pts["front_axle"]);
+    let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
+    let fr = spec.front_bsd / 2. + spec.front_tire_height;
+    let mut m = String::new();
+    let bounds = if side {
+        if let Some(w) = wheels {
+            for wheel_value in w.as_object().unwrap().values() {
+                wheel(&mut m, wheel_value, true);
+            }
+        } else {
+            for (ax, r, bsd) in [(rear, rr, spec.rear_bsd), (front_ax, fr, spec.front_bsd)] {
+                ring(&mut m, ax, true, r, "#bccac1", 3., "none", "");
+                ring(&mut m, ax, true, bsd / 2., "#dce5de", 1.5, "none", "");
+                ring(&mut m, ax, true, 7., "#657568", 2., "#fff", "");
+            }
+        }
+        if let Some(f) = front {
+            for c in f["primitives"].as_array().unwrap() {
+                if c["kind"] != "cylinder" {
+                    return Err(CoreError::validation("Unsupported front-end primitive"));
+                }
+                let id = c["id"].as_str().unwrap();
+                let mut group = id.split('_').next().unwrap();
+                if group == "spacers" {
+                    group = "headset";
+                }
+                write!(
+                    m,
+                    "<g data-front-end=\"{}\" data-component=\"{}\">",
+                    esc(id),
+                    esc(group)
+                )
+                .unwrap();
+                poly(
+                    &mut m,
+                    &[p(&c["start_mm"]), p(&c["end_mm"])],
+                    true,
+                    "#718b7b",
+                    n(&c["diameter_mm"]),
+                );
+                m.push_str("</g>");
+            }
+        } else {
+            poly(
+                &mut m,
+                &[p(&pts["fork_crown"]), front_ax],
+                true,
+                "#8b9f92",
+                12.,
+            );
+        }
+        poly(
+            &mut m,
+            &[p(&pts["head_bottom"]), p(&pts["head_top"])],
+            true,
+            "#24392d",
+            spec.head_od,
+        );
+        for t in g["tubes"].as_object().unwrap().values() {
+            poly(
+                &mut m,
+                &[p(&t["start"]), p(&t["end"])],
+                true,
+                "#24392d",
+                n(&t["stock"]["od"]),
+            );
+        }
+        poly(
+            &mut m,
+            &samples(&g["seat_curve"]["samples"]),
+            true,
+            "#24392d",
+            spec.seat_od,
+        );
+        poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
+        poly(
+            &mut m,
+            &samples(&g["chainstay_paths"]["Drive"]["samples"]),
+            true,
+            "#54735e",
+            19.,
+        );
+        ring(
+            &mut m,
+            p(&pts["bb"]),
+            true,
+            spec.bb_od / 2.,
+            "#24392d",
+            3.,
+            "#edf3ef",
+            "",
+        );
+        poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
+        dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
+        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"26\">BB {} mm</text>",-rear[2]/2.+8.,num(spec.bb_drop)).unwrap();
+        ring(
+            &mut m,
+            p(&pts["head_top"]),
+            true,
+            13.,
+            "#253e32",
+            2.,
+            "#d3ff78",
+            "data-drag=\"head\"",
+        );
+        ring(
+            &mut m,
+            rear,
+            true,
+            13.,
+            "#253e32",
+            2.,
+            "#d3ff78",
+            "data-drag=\"rear\"",
+        );
+        let (mut x0, mut x1, mut z0, mut z1) = (
+            (rear[0] - rr).min(-spec.seat_length) - 65.,
+            (front_ax[0] + fr).max(n(&pts["head_top"][0])) + 65.,
+            (rear[2] - rr).min(front_ax[2] - fr) - 55.,
+            (rear[2] + rr)
+                .max(front_ax[2] + fr)
+                .max(spec.stack)
+                .max(n(&pts["seat_top"][2]))
+                + 65.,
+        );
+        if let Some(f) = front {
+            for c in f["primitives"].as_array().unwrap() {
+                let r = n(&c["diameter_mm"]) / 2.;
+                for point in [p(&c["start_mm"]), p(&c["end_mm"])] {
+                    x0 = x0.min(point[0] - r - 25.);
+                    x1 = x1.max(point[0] + r + 25.);
+                    z0 = z0.min(point[2] - r - 25.);
+                    z1 = z1.max(point[2] + r + 25.);
+                }
+            }
+        }
+        [x0, -z1, x1 - x0, z1 - z0]
+    } else {
+        let width = spec.rear_tire_width.unwrap_or(50.);
+        let tf = rear[0] + rr;
+        let x0 = (rear[0] - 48.).min(-100.);
+        let x1 = 80f64.max(tf + 25.);
+        if let Some(w) = wheels {
+            wheel(&mut m, &w["rear"], false);
+        } else if tf > x0 {
+            write!(m,"<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{width:.3}\" rx=\"{:.3}\" fill=\"#e0e9e0\" stroke=\"#a4b9a9\"/>",rear[0]-rr,-width/2.,2.*rr,width/2.).unwrap();
+        }
+        poly(
+            &mut m,
+            &[[0., -spec.bb_width / 2., 0.], [0., spec.bb_width / 2., 0.]],
+            false,
+            "#24392d",
+            spec.bb_od,
+        );
+        for stay in g["chainstay_paths"].as_object().unwrap().values() {
+            poly(&mut m, &samples(&stay["samples"]), false, "#54735e", 19.);
+        }
+        dimension(
+            &mut m,
+            [rear[0], -spec.rear_old / 2., 0.],
+            [rear[0], spec.rear_old / 2., 0.],
+            false,
+        );
+        write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">OLD {} mm</text><text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">BB {} mm</text>",rear[0]+10.,-(spec.rear_old/2.+15.),num(spec.rear_old),spec.bb_width/2.+25.,num(spec.bb_width)).unwrap();
+        let half = (spec.rear_old / 2.)
+            .max(spec.bb_width / 2.)
+            .max(width / 2. + 16.)
+            + 50.;
+        [x0, -half, x1 - x0, 2. * half]
+    };
+    let title = if side {
+        "Profilo del telaio"
+    } else {
+        "Carro in pianta"
+    };
+    let boxstr = bounds
+        .iter()
+        .map(|v| format!("{v:.3}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    Ok(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title><defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#f7faf6\"/><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"url(#bike-grid)\"/>{m}</svg>",esc(&spec.name),pyfloat(bounds[0]),pyfloat(bounds[1]),pyfloat(bounds[2]),pyfloat(bounds[3]),pyfloat(bounds[0]),pyfloat(bounds[1]),pyfloat(bounds[2]),pyfloat(bounds[3])))
+}
+fn cockpit(spec: &FrameSpec, f: &Value) -> CoreResult<String> {
+    let primitives: Vec<&Value> = f["primitives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| {
+            let id = c["id"].as_str().unwrap();
+            id.starts_with("stem_")
+                || id.starts_with("handlebar_")
+                || id.starts_with("headset_")
+                || id == "spacers"
+        })
+        .collect();
+    if primitives.is_empty() {
+        return Err(CoreError::validation(
+            "Cockpit view requires stem and handlebar geometry",
+        ));
+    }
+    let (mut minx, mut maxx, mut miny, mut maxy) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
+    let mut m = String::new();
+    for c in &primitives {
+        if c["kind"] != "cylinder" {
+            return Err(CoreError::validation("Unsupported front-end primitive"));
+        }
+        let r = n(&c["diameter_mm"]) / 2.;
+        for pt in [p(&c["start_mm"]), p(&c["end_mm"])] {
+            minx = minx.min(pt[0] - r);
+            maxx = maxx.max(pt[0] + r);
+            miny = miny.min(-pt[1] - r);
+            maxy = maxy.max(-pt[1] + r);
+        }
+    }
+    let d = &f["datums"];
+    let l = p(d
+        .get("handlebar_left_shoulder")
+        .unwrap_or(&d["handlebar_left"]));
+    let r = p(d
+        .get("handlebar_right_shoulder")
+        .unwrap_or(&d["handlebar_right"]));
+    let stem = p(&d["stem_center"]);
+    let bar = p(&d["handlebar_center"]);
+    let dx = maxx + 35.;
+    let dy = maxy + 40.;
+    let (x0, x1, y0, y1) = (
+        (minx - 40.).min((stem[0] + bar[0]) / 2. - 110.),
+        (dx + 200.).max((stem[0] + bar[0]) / 2. + 110.),
+        miny - 40.,
+        dy + 45.,
+    );
+    for c in primitives {
+        let id = c["id"].as_str().unwrap();
+        let mut group = id.split('_').next().unwrap();
+        if group == "spacers" {
+            group = "headset";
+        }
+        let label = match group {
+            "headset" => "Serie sterzo",
+            "stem" => "Attacco",
+            _ => "Manubrio",
+        };
+        let a = p(&c["start_mm"]);
+        let b = p(&c["end_mm"]);
+        write!(m,"<g data-front-end=\"{}\" data-component=\"{}\"><polyline points=\"{:.3},{:.3} {:.3},{:.3}\" fill=\"none\" stroke=\"#718b7b\" stroke-width=\"{}\" stroke-linecap=\"round\"/><title>{label}</title></g>",esc(id),esc(group),a[0],-a[1],b[0],-b[1],pyfloat(n(&c["diameter_mm"]))).unwrap();
+    }
+    let (ly, ry) = (-l[1], -r[1]);
+    write!(m,"<g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"15\"><text x=\"{:.3}\" y=\"{:.3}\">Larghezza {:.1} mm</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">Avanc. attacco {:.1} mm</text></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(l[1]-r[1]).abs(),(stem[0]+bar[0])/2.,dy+20.,bar[0]-stem[0]).unwrap();
+    Ok(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {:.3} {:.3}\" role=\"img\" aria-label=\"Cockpit in pianta\"><title>Cockpit in pianta · {}</title><rect x=\"{x0:.3}\" y=\"{y0:.3}\" width=\"{:.3}\" height=\"{:.3}\" fill=\"#f7faf6\"/>{m}</svg>",x1-x0,y1-y0,esc(&spec.name),x1-x0,y1-y0))
+}
+
+/// Produce the same preview data as the studio, using only supplied resources.
+pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResult<Value> {
+    let is_assembly = document.get("assembly_version").is_some();
+    let doc = if is_assembly {
+        assembly::normalize(document)?
+    } else {
+        documents::load_document(document)?
+    };
+    let resolved = if is_assembly {
+        Some(assembly::solve(&doc, resources)?)
+    } else {
+        None
+    };
+    let frame = if is_assembly { &doc["frame"] } else { &doc };
+    let effective = if is_assembly {
+        assembly::effective_geometry(&doc)?
+    } else {
+        frame["geometry"].clone()
+    };
+    let spec = frame_spec(&effective)?;
+    let geometry = if let Some(r) = &resolved {
+        r["geometry"].clone()
+    } else {
+        geometry::solve(&spec, resources)?
+    };
+    let sa = spec.seat_angle.to_radians();
+    let ha = spec.head_angle.to_radians();
+    let sx = -spec.seat_length * sa.cos();
+    let sz = spec.seat_length * sa.sin();
+    let jx = spec.reach + spec.top_joint_inset * ha.cos();
+    let jz = spec.stack - spec.top_joint_inset * ha.sin();
+    let front = p(&geometry["points"]["front_axle"]);
+    let rear = p(&geometry["points"]["rear_axle"]);
+    let rf = spec.front_bsd / 2. + spec.front_tire_height;
+    let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
+    let theta = ((rf - rr) / (front[0] - rear[0]).hypot(front[2] - rear[2])).asin()
+        - (front[2] - rear[2]).atan2(front[0] - rear[0]);
+    let height = rr - (rear[0] * theta.sin() + spec.bb_drop * theta.cos());
+    let controls = json!({"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
+    let wheels = resolved.as_ref().map(|r| &r["wheels"]);
+    let front_end = resolved
+        .as_ref()
+        .map(|r| &r["front_end"])
+        .filter(|v| !v.is_null());
+    let svg = render(&spec, &geometry, wheels, front_end, view)?;
+    Ok(
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"metrics":{"wheelbase":geometry["wheelbase_frame_coordinates"],"pitch":geometry["ground_pitch_deg"],"seat_id":spec.seat_od-2.*spec.seat_wall}}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn resources() -> Resources {
+        let catalog =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+    #[test]
+    fn preview_uses_geometry_and_escapes_name() {
+        let resources = resources();
+        let document =
+            bikecraft_core::projects::new("blank", Some("<bike & rider>"), &resources).unwrap();
+        let result = preview(&document, "side", &resources).unwrap();
+        let svg = result["svg"].as_str().unwrap();
+        assert!(svg.contains("&lt;bike &amp; rider&gt;"));
+        assert!(svg.contains("data-drag=\"head\""));
+        assert!(svg.contains("data-drag=\"rear\""));
+        assert!(
+            (n(&result["controls"]["effective_top_tube"])
+                - (390. + 580. / 73f64.to_radians().tan()))
+            .abs()
+                < 1e-9
+        );
+        assert!((n(&result["metrics"]["seat_id"]) - 27.).abs() < 1e-9);
+        assert!(preview(&document, "cockpit", &resources).is_err());
+    }
+    #[test]
+    fn assembly_views_have_component_and_wheel_geometry() {
+        let resources = resources();
+        let document = bikecraft_core::projects::new("blank", None, &resources).unwrap();
+        let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
+        for (view, expected) in [
+            ("side", "data-wheel=\"wheel.front\""),
+            ("top", "data-wheel=\"wheel.rear\""),
+            ("cockpit", "data-component=\"handlebar\""),
+        ] {
+            let result = preview(&assembly, view, &resources).unwrap();
+            assert!(result["svg"].as_str().unwrap().contains(expected));
+            assert!(result["ground"].is_object());
+            assert!(result["front_end"].is_object());
+        }
+    }
+}

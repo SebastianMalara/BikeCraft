@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BikeCraft Studio</title>
   <link rel="stylesheet" href="/studio.css">
-  <script src="/studio.js" defer></script>
+  <script src="/studio.js" type="module"></script>
 </head>
 <body>
   <header class="topbar">
@@ -28,18 +28,22 @@
         <button id="build" class="primary" type="button" disabled>Genera 3D</button>
       </div>
     </div>
+    <div class="project-feedback">
+      <p id="status" role="status" aria-live="polite" tabindex="-1">Caricamento del motore di calcolo…</p>
+      <button id="retry-core" type="button" aria-describedby="status" hidden>Riprova</button>
+    </div>
     <div class="workspace">
       <section class="board" aria-label="Disegno">
         <div class="board-header">
           <div class="tabs" aria-label="Viste del progetto">
-            <button type="button" data-view="side" aria-pressed="true">Laterale</button>
-            <button type="button" data-view="top" aria-pressed="false">Pianta carro</button>
+            <button type="button" data-view="side" aria-pressed="true" disabled>Laterale</button>
+            <button type="button" data-view="top" aria-pressed="false" disabled>Pianta carro</button>
             <button type="button" data-view="cockpit" aria-pressed="false" disabled>Pianta cockpit</button>
           </div>
           <button id="export-svg" type="button" disabled>Esporta SVG</button>
         </div>
         <div id="drawing"></div>
-        <div class="board-caption" id="caption">Trascina i punti verdi per spostare sterzo o asse posteriore.</div>
+        <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
         <dl class="metrics">
           <div><dt>Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
           <div><dt>BB drop</dt><dd id="drop">—</dd></div>
@@ -52,7 +56,6 @@
       <aside class="inspector" aria-labelledby="geometry-title">
         <h2 id="geometry-title">Progetta la bici</h2>
         <p>Apri una sezione o seleziona una parte nel disegno.</p>
-        <p id="status" role="status" aria-live="polite">Caricamento del progetto…</p>
         <button id="lock-frame" type="button" aria-pressed="false" disabled><span class="lock-icon" aria-hidden="true"></span> <span id="frame-lock-label">Blocca telaio</span></button>
         <button id="restore-geometry" type="button" hidden>Ripristina quote valide</button>
         <form id="geometry">

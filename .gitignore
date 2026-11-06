@@ -10,6 +10,7 @@ build/
 .coverage
 htmlcov/
 /target/
+/src/bikecraft/studio_assets/wasm/
 .env
 .env.*
 !.env.example

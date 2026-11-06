@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/* Real-browser WASM parity and descriptive measurements. Start the studio first. */
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+const root = path.resolve(__dirname, '..');
+const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8774';
+const python = process.env.BIKECRAFT_PYTHON || 'python3';
+const cases = JSON.parse(execFileSync(python, [path.join(__dirname, 'wasm_cases.py')], {cwd:root, maxBuffer:64*1024*1024, encoding:'utf8'}));
+const angle = new Set(['head_angle','seat_angle','top_tube_angle','ground_pitch_deg','declared_seat_chord_angle_deg','upper_seat_tangent_angle_deg']);
+function compare(a, b, p = []) {
+  const where = p.join('.') || '<root>';
+  if (typeof b === 'number') {
+    const key = [...p].reverse().find(x => typeof x === 'string') || '';
+    const tolerance = key.includes('volume') ? 1e-3 : angle.has(key) || key.endsWith('_deg') ? 1e-8 : p.some(k => ['rotation','x_axis','z_axis','steering_axis'].includes(k)) ? 1e-9 : 1e-6;
+    if (typeof a !== 'number' || !Number.isFinite(a) || Math.abs(a-b) > tolerance) throw Error(`${where}: ${a} != ${b} (tolerance ${tolerance})`);
+  } else if (Array.isArray(b)) {
+    if (!Array.isArray(a) || a.length !== b.length) throw Error(`${where}: array mismatch`);
+    b.forEach((v,i) => compare(a[i],v,[...p,i]));
+  } else if (b !== null && typeof b === 'object') {
+    if (!a || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).sort().join('\0') !== Object.keys(b).sort().join('\0')) throw Error(`${where}: object keys mismatch`);
+    Object.entries(b).forEach(([k,v]) => compare(a[k],v,[...p,k]));
+  } else if (a !== b) throw Error(`${where}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
+}
+function compareResponse(actual, reference, label) {
+  if (actual.contract_version !== 1 || actual.engine?.id !== 'rust-wasm' || actual.engine?.version !== '0.1.0') throw Error(`${label}: wrong WASM identity`);
+  if (actual.ok !== reference.ok || actual.request_id !== reference.request_id) throw Error(`${label}: envelope mismatch`);
+  if (reference.ok) { if (actual.errors.length) throw Error(`${label}: unexpected errors`); compare(actual.result, reference.result, [label]); }
+  else { if ('result' in actual || !actual.errors.length) throw Error(`${label}: missing error`); compare(actual.errors[0].code, reference.errors[0].code, [label,'error','code']); compare(actual.errors[0].path,reference.errors[0].path,[label,'error','path']); }
+}
+async function main() {
+  const browser = await chromium.launch({headless:true, ...(process.env.BIKECRAFT_BROWSER_CHANNEL ? {channel:process.env.BIKECRAFT_BROWSER_CHANNEL} : {})});
+  try {
+    const page = await browser.newPage();
+    const transfers = {};
+    const assetSha256 = {};
+    const pendingTransfers = [];
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.pathname === '/wasm/bikecraft_wasm.js' || url.pathname === '/wasm/bikecraft_wasm_bg.wasm') {
+        pendingTransfers.push(response.body().then(body => { transfers[url.pathname] = body.length; assetSha256[url.pathname] = crypto.createHash('sha256').update(body).digest('hex'); }));
+      }
+    });
+    // Keep the page on the studio origin without allowing its UI worker to prewarm the module.
+    await page.route('**/studio.js', route => route.abort());
+    await page.goto(base, {waitUntil:'domcontentloaded'});
+    const result = await page.evaluate(async ({cases}) => {
+      const start = performance.now();
+      const module = await import('/wasm/bikecraft_wasm.js');
+      const exports = await module.default();
+      if (!(exports.memory instanceof WebAssembly.Memory)) throw Error('Module did not expose WebAssembly linear memory');
+      const engine = new module.Engine(JSON.stringify(cases.resources));
+      const startup_ms = performance.now() - start;
+      const capabilities = JSON.parse(engine.capabilities());
+      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1) throw Error('Invalid WASM capabilities');
+      const responses = cases.cases.map(c => JSON.parse(engine.execute(JSON.stringify(c.request))));
+      const previews = cases.previews.map(c => JSON.parse(engine.preview(JSON.stringify(c.document), c.view)));
+      function svgEqual(actual, expected) {
+        const parser = new DOMParser();
+        const a = parser.parseFromString(actual, 'image/svg+xml');
+        const b = parser.parseFromString(expected, 'image/svg+xml');
+        if (a.querySelector('parsererror') || b.querySelector('parsererror')) throw Error('Invalid SVG XML');
+        const number = /[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g;
+        function attr(x,y,label) {
+          if (x === y) return;
+          const xn=x.match(number) || [], yn=y.match(number) || [];
+          if (!xn.length || xn.length !== yn.length || x.replace(number,'#') !== y.replace(number,'#')) throw Error(`${label}: ${x} != ${y}`);
+          for (let i=0;i<xn.length;i++) if (Math.abs(Number(xn[i])-Number(yn[i])) > 0.0011) throw Error(`${label}: ${x} != ${y}`);
+        }
+        function walk(x,y) {
+          if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) throw Error(`SVG node mismatch ${x.nodeName} ${y.nodeName}`);
+          if (x.nodeType === Node.TEXT_NODE) { if (x.nodeValue !== y.nodeValue) throw Error(`SVG text mismatch ${x.nodeValue} ${y.nodeValue}`); return; }
+          if (x.nodeType !== Node.ELEMENT_NODE) return;
+          const names=[...x.attributes].map(z=>z.name).sort(), other=[...y.attributes].map(z=>z.name).sort();
+          if (names.join('\0') !== other.join('\0')) throw Error(`SVG attributes differ on ${x.nodeName}`);
+          for (const name of names) attr(x.getAttribute(name),y.getAttribute(name),`${x.nodeName}@${name}`);
+          if (x.childNodes.length !== y.childNodes.length) throw Error(`SVG children differ on ${x.nodeName}`);
+          for (let i=0;i<x.childNodes.length;i++) walk(x.childNodes[i],y.childNodes[i]);
+        }
+        walk(a.documentElement,b.documentElement);
+      }
+      const svgErrors = previews.map((p,i) => { try { if (!p.ok) throw Error(JSON.stringify(p.errors)); svgEqual(p.result.svg,cases.previews[i].python.svg); return null; } catch (e) { return String(e); } });
+      const fixture = cases.cases.find(c => c.label === 'road');
+      const previewCase = cases.previews.find(c => c.label === 'road-side');
+      const req = fixture.request, doc = previewCase.document;
+      const solve = () => { const r=JSON.parse(engine.execute(JSON.stringify(req))); if (!r.ok) throw Error(JSON.stringify(r.errors)); };
+      const render = () => { const r=JSON.parse(engine.preview(JSON.stringify(doc),'side')); if (!r.ok) throw Error(JSON.stringify(r.errors)); };
+      for (let i=0;i<10;i++) { solve(); render(); }
+      const samples = {solve:[], preview:[]};
+      for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
+      return {startup_ms, capabilities, responses, previews, svgErrors, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+    }, {cases});
+    for (let i=0;i<cases.cases.length;i++) {
+      const c=cases.cases[i]; compareResponse(result.responses[i],c.python,c.label+' Python'); compareResponse(result.responses[i],c.native,c.label+' native');
+    }
+    for (let i=0;i<cases.previews.length;i++) {
+      const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
+      if (!r.ok || r.engine?.id !== 'rust-wasm' || r.contract_version !== 1) throw Error(`${c.label}: invalid preview envelope`);
+      const actual={...r.result}, expected={...c.python}; delete actual.svg; delete expected.svg; compare(actual,expected,[c.label]);
+    }
+    await Promise.all(pendingTransfers);
+    if (!transfers['/wasm/bikecraft_wasm.js'] || !transfers['/wasm/bikecraft_wasm_bg.wasm']) throw Error('WASM module and glue downloads were not observed');
+    const p95 = samples => [...samples].sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
+    const expectedOperations = ['assembly.front_end','assembly.solve','component.place','document.compare','document.normalize','frame.interfaces','frame.solve','project.geometry','project.new','project.presets','tube.cut'];
+    const operations = [...new Set(cases.cases.map(c=>c.request.operation))].sort();
+    if (operations.join('\0') !== expectedOperations.join('\0')) throw Error('Domain operation coverage is incomplete');
+    const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,
+      revision:{head:git('rev-parse','HEAD'), dirty:!!git('status','--porcelain')},
+      environment:{platform:os.platform(), os_release:os.release(), architecture:os.arch(), logical_cpus:os.cpus().length, node:process.version, playwright:require('playwright/package.json').version},
+      asset_sha256:assetSha256,
+      case_labels:cases.cases.map(c=>c.label), preview_labels:cases.previews.map(c=>c.label),
+      cases_sha256:crypto.createHash('sha256').update(JSON.stringify(cases.cases.map(c=>c.request))).digest('hex'),
+      operations, startup_ms:result.startup_ms,
+      warm_solve_p95_ms:p95(result.samples.solve), warm_preview_p95_ms:p95(result.samples.preview),
+      linear_memory_bytes:result.linear_memory_bytes, downloaded_response_body_bytes:transfers, warm_samples_ms:result.samples,
+      methodology:'Fresh browser context; timed module import, WASM initialization and Engine construction; 10 warmups and 100 calls each including JSON serialization/parsing; decoded response body bytes; linear memory only; no browser layout, paint or total process memory.'};
+    const output=path.join(root,'build/wasm/parity-report.json'); fs.mkdirSync(path.dirname(output),{recursive:true}); fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n'); console.log(`WASM parity passed: ${report.cases} cases, ${report.previews} previews; report: ${output}`);
+  } finally { await browser.close(); }
+}
+main().catch(error=>{console.error(error); process.exitCode=1;});

@@ -1,4 +1,4 @@
-"use strict";
+import {CoreClient, CoreUnavailableError} from "./core-client.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -33,7 +33,7 @@ const modeOptions = {
   front_center_head_length: ["Avancentro + lunghezza sterzo", ["front_center", "head_length"], "Distanza orizzontale dal BB all’asse anteriore nelle coordinate del telaio, a stack fisso."],
 };
 const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
-let documentState, token, drag, geometryControls, lastResult;
+let documentState, token, drag, geometryControls, lastResult, coreResources, retryCoreAction;
 let constraints = defaultConstraints;
 let view = "side";
 let renderedView = view;
@@ -44,6 +44,12 @@ let replacing = false;
 let dirty = false;
 let lastValidDirty = false;
 let previewState = "loading";
+let coreState = "loading";
+const retryCore = $("#retry-core");
+const core = new CoreClient((error) => {
+  // If an edit is debouncing, its request will pick up the failure.
+  if (coreState === "ready" && previewState !== "pending") coreFailed(error);
+});
 const inputs = new Map();
 const displayedGeometryValues = new Map();
 const lockButtons = new Map();
@@ -457,9 +463,12 @@ function canDrag(handle) {
 }
 
 function syncControls() {
-  const locked = busy || replacing || !documentState;
+  const locked = busy || replacing || coreState !== "ready" || !documentState;
   const ready = !locked && !drag && previewState === "ready";
+  const canReplace = !locked && !drag && previewState !== "pending";
   fields.disabled = locked || Boolean(drag);
+  retryCore.hidden = !retryCoreAction;
+  retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
   const frameLock = $("#lock-frame");
@@ -475,9 +484,9 @@ function syncControls() {
   }
   $("#restore-geometry").hidden = previewState !== "invalid";
   $("#restore-geometry").disabled = locked;
-  $("#new").disabled = locked || Boolean(drag);
-  $("#open").disabled = locked || Boolean(drag);
-  $("#open-csv").disabled = locked || Boolean(drag);
+  $("#new").disabled = !canReplace;
+  $("#open").disabled = !canReplace;
+  $("#open-csv").disabled = !canReplace;
   for (const id of ["save", "build", "export-svg"]) {
     $("#" + id).disabled = !ready;
   }
@@ -486,12 +495,12 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!canDrag(handle.dataset.drag)));
+  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || !canDrag(handle.dataset.drag)));
   const sideCaption = handles.every((handle) => canDrag(handle.dataset.drag))
     ? "Trascina i punti verdi per spostare sterzo o asse posteriore."
     : "Le maniglie disponibili seguono le quote di riferimento e i blocchi attivi.";
   $("#project-state").hidden = !dirty;
-  $("#caption").textContent = {
+  const caption = {
     pending: "Aggiornamento in corso. Il disegno mostra l’ultima geometria valida.",
     invalid: "Il disegno mostra l’ultima geometria valida. Correggi le quote per aggiornare la vista.",
   }[previewState] ?? {
@@ -499,10 +508,13 @@ function syncControls() {
     top: "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.",
     cockpit: "Pianta nominale del cockpit nelle coordinate del telaio. X verso l’anteriore, Y verso sinistra.",
   }[renderedView];
+  $("#caption").textContent = coreState === "ready" ? caption : lastResult
+    ? "Il disegno mostra l’ultima geometria valida."
+    : "Il disegno sarà disponibile quando il motore di calcolo è pronto.";
 }
 
 async function api(path, payload) {
-  const options = payload === undefined ? {} : {
+  const options = payload === undefined ? {signal: AbortSignal.timeout(15_000)} : {
     method: "POST",
     headers: {"Content-Type": "application/json", "X-BikeCraft-Token": token},
     body: JSON.stringify(payload),
@@ -511,6 +523,27 @@ async function api(path, payload) {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "La richiesta non è riuscita.");
   return result;
+}
+
+function coreFailed(error, resume) {
+  const dialog = [newDialog, csvDialog].find((candidate) => candidate.open);
+  if (dialog) dialog.close();
+  if (!resume) {
+    const wasBuilding = busy;
+    const previousStatus = $("#status").textContent;
+    const wasError = $("#status").classList.contains("error");
+    resume = () => {
+      if (wasBuilding && !busy) status("Motore di calcolo pronto.");
+      else status(previousStatus, wasError);
+      if (dialog) dialog.showModal();
+    };
+  }
+  retryCoreAction = resume;
+  coreState = "unavailable";
+  if (drag) restoreHandle();
+  status(error.message + " Seleziona Riprova per riavviare il calcolo.", true);
+  syncControls();
+  if (dialog) retryCore.focus();
 }
 
 function activeControls() {
@@ -586,6 +619,7 @@ function render(result, resetInputs) {
     $("#" + id).textContent = geometryControls[key].toFixed(1) + " mm";
   }
   syncGeometry(spec, wheels);
+  document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 
 function inputChanges(controls, current) {
@@ -640,7 +674,7 @@ function previewPayload() {
   return {
     document: documentState,
     changes,
-    ...(solveControls && {control_mode: constraints.mode, controls}),
+    ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
       front_end_changes: inputChanges(frontEndInputs, documentState.front_end),
@@ -668,7 +702,9 @@ function invalidPreview(error, frontEndEdit, control) {
 
 async function update(ticket, payload, frontEndEdit, control) {
   try {
-    const result = await api("/api/preview", payload);
+    const {view: projectView, ...edits} = payload;
+    const operation = "changes" in edits ? "project.geometry" : undefined;
+    const result = await core.request(ticket, {operation, view: projectView, payload: edits});
     if (ticket !== revision) return;
     render(result, false);
     previewState = "ready";
@@ -677,13 +713,21 @@ async function update(ticket, payload, frontEndEdit, control) {
     status("Progetto aggiornato.");
   } catch (error) {
     if (ticket !== revision) return;
-    invalidPreview(error, frontEndEdit, control);
+    if (error instanceof CoreUnavailableError) {
+      coreFailed(error, () => {
+        status("Aggiornamento delle quote…");
+        return update(++revision, payload, frontEndEdit, control);
+      });
+    } else {
+      invalidPreview(error, frontEndEdit, control);
+    }
   }
 }
 
 function scheduleUpdate(changed, frontEndEdit = false, control = null) {
   clearTimeout(timer);
   const ticket = ++revision;
+  core.discardPending();
   if (changed) {
     dirty = true;
     clearDownloads();
@@ -702,34 +746,42 @@ function scheduleUpdate(changed, frontEndEdit = false, control = null) {
   }
 }
 
-async function commitProjectEdit(path, changes, message) {
+async function commitProjectEdit(operation, changes, message, onSuccess) {
   replacing = true;
   syncControls();
+  status("Aggiornamento del progetto…");
+  let succeeded = false;
   try {
-    const result = await api(path, {document: documentState, ...changes, view});
+    const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
     render(result, false);
     dirty = lastValidDirty = true;
     clearDownloads();
     status(message);
-    return true;
+    succeeded = true;
   } catch (error) {
-    status(error.message, true);
-    if (path === "/api/front-end") setFrontEndError(error.message);
-    return false;
+    if (error instanceof CoreUnavailableError) {
+      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess));
+    } else {
+      status(error.message, true);
+      if (operation === "assembly.front_end") setFrontEndError(error.message);
+    }
   } finally {
     replacing = false;
     syncControls();
   }
+  if (succeeded) onSuccess?.();
 }
 
 function editConstraints(changes) {
-  return commitProjectEdit("/api/preview", {constraints: changes}, "Vincoli geometrici aggiornati.");
+  return commitProjectEdit("project.geometry", {constraints: changes}, "Vincoli geometrici aggiornati.");
 }
 
-attachFrontEnd.addEventListener("click", async () => {
+attachFrontEnd.addEventListener("click", () => {
   setFrontEndError();
-  const mounted = await commitProjectEdit("/api/front-end", {}, "Forcella e cockpit aggiunti al progetto.");
-  if (mounted) { openInspector("panel-cockpit"); $("[data-select-front-end='stem']").focus(); }
+  commitProjectEdit("assembly.front_end", {}, "Forcella e cockpit aggiunti al progetto.", () => {
+    openInspector("panel-cockpit");
+    $("[data-select-front-end='stem']").focus();
+  });
 });
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
@@ -771,13 +823,13 @@ function viewForProject(requestedView, document) {
   return requestedView === "cockpit" && !document?.front_end ? "side" : requestedView;
 }
 
-async function replaceProject(load, unsaved, message, projectView = renderedView) {
+async function replaceProject(load, options) {
+  const {unsaved, message, dialog, reportError, projectView = renderedView} = options;
   replacing = true;
   syncControls();
+  if (!dialog?.open) status("Caricamento del progetto…");
   try {
-    const result = await load(projectView);
-    clearTimeout(timer);
-    ++revision;
+    const result = await load(projectView, ++revision);
     view = viewForProject(projectView, result.document);
     selectedWheel = "rear";
     selectedComponent = "stem";
@@ -786,7 +838,18 @@ async function replaceProject(load, unsaved, message, projectView = renderedView
     previewState = "ready";
     dirty = lastValidDirty = unsaved;
     clearDownloads();
+    if (dialog?.open) dialog.close();
     status(message);
+  } catch (error) {
+    if (error instanceof CoreUnavailableError) {
+      coreFailed(error, () => replaceProject(load, options));
+    } else {
+      status(error.message, true);
+      if (dialog) {
+        if (!dialog.open) dialog.showModal();
+        reportError(error.message);
+      }
+    }
   } finally {
     replacing = false;
     syncControls();
@@ -833,11 +896,9 @@ newForm.addEventListener("submit", async (event) => {
   newProjectError();
   try {
     await replaceProject(
-      (view) => api("/api/new", {preset, name, view: viewForProject(view)}), true, "Nuovo progetto creato.",
+      (view, ticket) => core.request(ticket, {operation: "project.new", payload: {preset, name}, view: viewForProject(view)}),
+      {unsaved: true, message: "Nuovo progetto creato.", dialog: newDialog, reportError: newProjectError},
     );
-    newDialog.close();
-  } catch (error) {
-    newProjectError(error.message);
   } finally {
     for (const control of controls) control.disabled = false;
     newForm.removeAttribute("aria-busy");
@@ -849,20 +910,18 @@ $("#open").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
-  if (!file || !documentState || busy || replacing || drag) return;
+  if (!file || $("#open").disabled) return;
   if (dirty && !window.confirm("Scartare le modifiche al progetto attuale e aprire il file JSON?")) return;
-  try {
-    await replaceProject(async (view) => {
-      if (file.size > 512_000) throw new Error("Il file supera 512 kB.");
-      const imported = JSON.parse(await file.text());
-      if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
-        throw new Error("Il progetto deve essere un oggetto JSON.");
-      }
-      return api("/api/preview", {document: imported, view: viewForProject(view, imported)});
-    }, false, "Progetto aperto.");
-  } catch (error) {
-    status(error.message, true);
-  }
+  await replaceProject(async (view, ticket) => {
+    if (file.size > 512_000) throw new Error("Il file supera 512 kB.");
+    const documentJson = await file.text();
+    const imported = JSON.parse(documentJson);
+    if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
+      throw new Error("Il progetto deve essere un oggetto JSON.");
+    }
+    // Keep the source text so invalid numbers and nesting reach the core validator intact.
+    return core.request(ticket, {documentJson, view: viewForProject(view, imported)});
+  }, {unsaved: false, message: "Progetto aperto."});
 });
 
 const csvDialog = $("#csv-dialog");
@@ -880,8 +939,12 @@ function clearCsvReview() {
   csvCandidate = undefined;
   csvReview.hidden = true;
   csvAccept.hidden = true;
-  csvError.hidden = true;
-  csvError.textContent = "";
+  setCsvError();
+}
+
+function setCsvError(message = "") {
+  csvError.textContent = message;
+  csvError.hidden = !message;
 }
 
 function showCsvReview(result, preset) {
@@ -928,14 +991,16 @@ $("#open-csv").addEventListener("click", () => {
   clearCsvReview();
   csvDialog.showModal();
 });
-$("#cancel-csv").addEventListener("click", () => csvDialog.close());
+$("#cancel-csv").addEventListener("click", () => {
+  if (!replacing) csvDialog.close();
+});
 csvDialog.addEventListener("cancel", (event) => {
-  if (csvLoading) event.preventDefault();
+  if (csvLoading || replacing) event.preventDefault();
 });
 csvForm.addEventListener("input", clearCsvReview);
 csvForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (csvLoading) return;
+  if (csvLoading || replacing) return;
   clearCsvReview();
   const file = csvFile.files[0];
   const mapping = csvPreset.files[0];
@@ -957,8 +1022,7 @@ csvForm.addEventListener("submit", async (event) => {
     showCsvReview(result, preset);
     csvCandidate = {result, projectView};
   } catch (error) {
-    csvError.textContent = error.message;
-    csvError.hidden = false;
+    setCsvError(error.message);
   } finally {
     csvLoading = false;
     for (const control of controls) control.disabled = false;
@@ -966,9 +1030,21 @@ csvForm.addEventListener("submit", async (event) => {
 });
 csvAccept.addEventListener("click", async () => {
   if (!csvCandidate || replacing) return;
-  const {result, projectView} = csvCandidate;
-  await replaceProject(() => result, true, "Progetto importato dal CSV.", projectView);
-  csvDialog.close();
+  const {result: {document}, projectView} = csvCandidate;
+  const controls = [...csvForm.elements];
+  for (const control of controls) control.disabled = true;
+  csvForm.setAttribute("aria-busy", "true");
+  setCsvError();
+  try {
+    await replaceProject(
+      (view, ticket) => core.request(ticket, {payload: {document}, view}),
+      {unsaved: true, message: "Progetto importato dal CSV.", projectView, dialog: csvDialog, reportError: setCsvError},
+    );
+  } finally {
+    for (const control of controls) control.disabled = false;
+    csvForm.removeAttribute("aria-busy");
+    if (csvDialog.open) csvAccept.focus();
+  }
 });
 
 function download(contents, type, filename) {
@@ -999,9 +1075,9 @@ $("#build").addEventListener("click", async () => {
     $("#native").href = result.download.native;
     $("#step").href = result.download.step;
     $("#downloads").hidden = false;
-    status(result.body_count + " solidi verificati. Cartella: " + result.directory);
+    if (coreState === "ready") status(result.body_count + " solidi verificati. Cartella: " + result.directory);
   } catch (error) {
-    status(error.message, true);
+    if (coreState === "ready") status(error.message, true);
   } finally {
     busy = false;
     syncControls();
@@ -1054,22 +1130,49 @@ drawing.addEventListener("lostpointercapture", (event) => {
   if (drag?.id === event.pointerId) restoreHandle();
 });
 
-syncControls();
-api("/api/project").then((result) => {
-  token = result.token;
-  for (const preset of result.presets) {
+function loadProjectOptions(bootstrap) {
+  for (const preset of bootstrap.presets) {
     const [label, description] = presetCopy[preset.id] ?? [preset.label, preset.description];
     const option = new Option(label, preset.id);
     option.dataset.description = description;
     newPreset.add(option);
   }
   for (const field of tubeFields) {
-    for (const tube of result.tubes) {
+    for (const tube of bootstrap.tubes) {
       inputs.get(field).add(new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code));
     }
   }
-  render(result, true);
-  previewState = "ready";
+}
+
+async function startCore(resume) {
+  coreState = "loading";
+  status("Caricamento del motore di calcolo…");
   syncControls();
-  status("Quote di studio. Verifica gli ingombri con i componenti reali.");
-}).catch((error) => status(error.message, true));
+  try {
+    const bootstrap = coreResources ?? await api("/api/project");
+    const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
+    await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
+    if (!documentState) {
+      const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});
+      token = bootstrap.token;
+      loadProjectOptions(bootstrap);
+      render(result, true);
+      previewState = "ready";
+    }
+    coreResources = bootstrap;
+    coreState = "ready";
+    retryCoreAction = undefined;
+    syncControls();
+  } catch (error) {
+    coreFailed(error, resume ?? (() => status("Quote di studio. Verifica gli ingombri con i componenti reali.")));
+    return;
+  }
+  if (resume) await resume();
+  else status("Quote di studio. Verifica gli ingombri con i componenti reali.");
+}
+
+retryCore.addEventListener("click", () => {
+  $("#status").focus();
+  startCore(retryCoreAction);
+});
+startCore();
