@@ -948,7 +948,8 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let theta = ((rf - rr) / (front[0] - rear[0]).hypot(front[2] - rear[2])).asin()
         - (front[2] - rear[2]).atan2(front[0] - rear[0]);
     let height = rr - (rear[0] * theta.sin() + spec.bb_drop * theta.cos());
-    let controls = json!({"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
+    let rear_gap = bikecraft_core::rear_gap::measure(&spec);
+    let controls = json!({"rear_wheel_gap":rear_gap["rear_wheel_gap_mm"],"rear_wheel_gap_detail":rear_gap,"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
     let wheels = resolved.as_ref().map(|r| &r["wheels"]);
     let front_end = resolved
         .as_ref()

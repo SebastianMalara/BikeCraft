@@ -1,0 +1,86 @@
+"""Independent straight-tube witness through the public CLI and real MCP stdio."""
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from bikecraft.projects import create_project
+from bikecraft.solidcraft import decode_result
+
+
+def expected_chainstay(geometry, gap, radius=None):
+    """Distance to an inclined straight tube, with an interior perpendicular foot."""
+    angle = math.radians(geometry['seat_angle'])
+    radius = radius if radius is not None else geometry['rear_bsd']/2 + geometry['rear_tire_height']
+    horizontal = (radius + geometry['seat_od']/2 + gap + geometry['bb_drop']*math.cos(angle))/math.sin(angle)
+    foot = horizontal*math.cos(angle) + geometry['bb_drop']*math.sin(angle)
+    assert 0 < foot < geometry['seat_length']
+    chainstay = math.hypot(horizontal, geometry['bb_drop'])
+    assert chainstay - geometry['bb_od']/2 - radius > gap  # BB is not limiting this fixture.
+    return chainstay
+
+
+def test_cli_gap_edit_uses_real_public_transaction_and_preserves_source(tmp_path):
+    document = create_project('gravel').model_dump(mode='json')
+    document['geometry']['seat_bend_offset'] = 0
+    source = tmp_path/'original frame.json'
+    source.write_text(json.dumps(document))
+    original = source.read_bytes()
+    geometry = document['geometry']
+    values = {'reach':geometry['reach'], 'stack':geometry['stack'], 'rear_wheel_gap':12}
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'geometry', str(source),
+                             '--mode', 'reach_stack', '--values', json.dumps(values)],
+                            env=env, check=True, capture_output=True, text=True, timeout=30)
+    edited = json.loads(result.stdout)
+    assert edited['geometry']['chainstay'] == pytest.approx(expected_chainstay(geometry, 12), abs=1e-6)
+    assert edited['constraints']['rear_mode'] == 'rear_wheel_gap'
+    assert source.read_bytes() == original
+
+
+@pytest.mark.asyncio
+async def test_mcp_gap_discovery_locked_failure_recovery_and_assembly(tmp_path):
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve()), 'BIKECRAFT_OUTPUT_DIR':str(tmp_path)}
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)) as (r,w):
+        async with ClientSession(r,w) as session:
+            await session.initialize()
+            tool = next(t for t in (await session.list_tools()).tools if t.name == 'project_geometry')
+            assert 'rear_wheel_gap' in tool.description
+            async def call(name, args):
+                result = await session.call_tool(name, args)
+                assert not result.isError, result
+                return decode_result(result)
+            created = await call('project_new', {'preset':'gravel'})
+            straight = await call('project_geometry', {'document':created['document'], 'changes':{'seat_bend_offset':0}})
+            geometry = straight['document']['geometry']
+            values = {'reach':geometry['reach'], 'stack':geometry['stack'], 'rear_wheel_gap':12}
+            edited = await call('project_geometry', {'document':straight['document'], 'mode':'reach_stack', 'values':values})
+            assert edited['controls']['rear_wheel_gap'] == pytest.approx(12, abs=1e-6)
+            assert edited['document']['geometry']['chainstay'] == pytest.approx(expected_chainstay(geometry, 12), abs=1e-6)
+            locked = await call('project_geometry', {'document':edited['document'], 'constraints':{'locked_fields':['chainstay']}})
+            failed = await session.call_tool('project_geometry', {'document':locked['document'], 'mode':'reach_stack', 'values':{**values, 'rear_wheel_gap':17}})
+            assert failed.isError
+            unchanged = await call('project_geometry', {'document':locked['document'], 'constraints':{'rear_mode':'chainstay'}})
+            assert unchanged['document']['geometry'] == edited['document']['geometry']
+            unlocked = await call('project_geometry', {'document':unchanged['document'], 'constraints':{'locked_fields':[]}})
+            recovered = await call('project_geometry', {'document':unlocked['document'], 'mode':'reach_stack', 'values':{**values, 'rear_wheel_gap':17}})
+            assert recovered['controls']['rear_wheel_gap'] == pytest.approx(17, abs=1e-6)
+            # Mounted tires, not the stale standalone frame defaults, govern the solve.
+            assembly = await call('assembly_front_end', {'document':recovered['document']})
+            request = {'contract_version':1, 'operation':'project.geometry', 'payload':{
+                'document':assembly['document'], 'wheel_changes':{'rear':{'tire_height_mm':60}},
+                'mode':'reach_stack', 'values':values}}
+            response = await call('core_execute', {'request':request})
+            assert response['ok'], response
+            assembled = response['result']['document']
+            radius = assembled['wheels']['rear']['tire_bsd_mm']/2 + 60
+            assert assembled['frame']['geometry']['chainstay'] == pytest.approx(expected_chainstay(geometry, 12, radius), abs=1e-6)
+            assert assembled['frame']['geometry']['rear_tire_height'] == geometry['rear_tire_height']
+            reopened = await call('core_execute', {'request':{'contract_version':1, 'operation':'document.normalize', 'payload':{'document':assembled}}})
+            assert reopened['ok'] and reopened['result']['document'] == assembled

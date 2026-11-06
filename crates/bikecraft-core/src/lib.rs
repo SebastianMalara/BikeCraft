@@ -12,6 +12,7 @@ mod mass_properties;
 pub mod models;
 pub mod projects;
 pub mod rear_clearance;
+pub mod rear_gap;
 pub mod rear_triangle;
 mod seating;
 pub mod tubing;

@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il denominatore di questa prima rilevazione è **20 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate tutte qui sotto. È un campione dichiarato, non l'inventario completo delle 22 issue o delle funzioni Pro; le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale dal campione.
+Il campione comprende **21 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate tutte qui sotto: alle 20 della prima rilevazione è aggiunta S21 sul gap ruota–piantone. È un campione dichiarato, non l'inventario completo delle 22 issue o delle funzioni Pro; le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale dal campione.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -42,6 +42,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S18 · BC-017 | Confrontare due configurazioni e quote cambiate | P | ? | V | ? | [Confronto documenti](../../tests/test_core_contract.py); la vista grafica e il pacchetto tavole completo restano aperti. |
 | S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
 | S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | N | N | N | ? | [Backlog](../planning/BACKLOG.md): un output CNC produttivo richiede postprocessor e profilo macchina verificati. |
+| S21 · BC-012 | Calcolare il carro da gap laterale con piantone circolare curvo e BB drop | V | V | V | ? | [Contratto](rear-wheel-gap.md) · [CLI/MCP](../../tests/test_rear_gap_channels.py); ramo posteriore e diametro costante, nessun confronto numerico diretto Pro. |
 
 ## Maturità e prossima rilevazione
 

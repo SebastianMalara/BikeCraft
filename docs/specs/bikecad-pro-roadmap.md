@@ -6,6 +6,12 @@ L’obiettivo è progettare, verificare e documentare una bici nuova da un proge
 
 L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di BikeCAD Pro 20.1 con la guida pubblica e le note fino alla 24.5. Le operazioni aggiunte dall’audit fanno parte dei criteri di uscita delle rispettive issue. La corrispondenza fra indice e issue dimostra la tracciabilità delle famiglie. La parità richiede le prove per operazione.
 
+## Priorità corrente: copertura funzionale Pro
+
+La priorità richiesta è ridurre i gap funzionali rispetto a BikeCAD Pro. Il lavoro locale su installazione guidata e distribuzione è conservato separatamente e non precede i prossimi incrementi di progettazione. MCP, coerenza Rust/WASM, UX-SOP e rapporto di parità restano criteri di consegna di ogni funzione.
+
+Il prossimo blocco è BC-012: carro pilotato dalla distanza ruota–piantone, poi modalità basate sui riferimenti sella e cockpit. Seguono le capacità mancanti di componenti e analisi delle tappe 2–3 e le tavole di officina della tappa 4, secondo le dipendenze. Ogni incremento dichiara il proprio perimetro e mantiene aperta l'issue quando restano criteri non soddisfatti; l'implementazione di un algoritmo non dimostra da sola equivalenza numerica con Pro.
+
 ## Direzione architetturale: bikecraft-core
 
 Decisione approvata il 6 novembre 2026, **core nativo e Worker WASM integrati con [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42); adapter CORE-04 integrati con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43)**: nucleo `bikecraft-core` in Rust compilabile nativamente e in WebAssembly; Studio sopra il nucleo condiviso, con calcoli browser in Worker; SolidCraft resta il backend CAD attraverso un adapter nativo. Proa è escluso dal piano attuale. Il codice Python rimane operativo durante una migrazione per incrementi verificati.
@@ -41,7 +47,7 @@ Il flusso telaio della prima tappa include ora le prove seguenti. Le issue #12 e
 | --- | --- |
 | Creare e riaprire | Preset personalizzato, strada, gravel e MTB rigida, nome e provenienza delle quote. JSON riapribile con modalità e blocchi persistenti. |
 | Geometria anteriore | Reach/stack, orizzontale equivalente/stack, orizzontale equivalente/angolo e front center/lunghezza sterzo. Conversioni verificate sui riferimenti geometrici del modello. |
-| Carro e BB | Lunghezza carro diretta o orizzontale, BB drop o altezza da terra. Il calcolo include assetto e raggi differenti. Soluzioni impossibili o ambigue sono rifiutate. |
+| Carro e BB | Lunghezza carro diretta/orizzontale o [gap laterale ruota–piantone](rear-wheel-gap.md), BB drop o altezza da terra. Gap e altezza BB non sono ancora combinabili. Il calcolo delle quote a terra include assetto e raggi differenti; profili e rami non supportati sono espliciti. |
 | Bloccare quote | Blocchi per quote numeriche e blocco telaio. Gli edit diretti e indiretti passano dalla stessa transazione, usata da Studio, CLI e MCP. Un edit fallito conserva il documento precedente. |
 | Analizzare il modello | Viste laterale e in pianta, quote derivate nell’ispettore, trascinamento compatibile con modalità e blocchi. |
 | Importare quote | Anteprima CSV con preset esplicito, campi importati, valori assunti e avvisi prima dell’accettazione. Supporto delle tabelle e dell’export verticale del singolo modello. |

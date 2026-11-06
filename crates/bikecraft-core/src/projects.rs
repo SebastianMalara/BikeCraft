@@ -269,17 +269,32 @@ pub fn apply_geometry(
         let v = values
             .as_object()
             .ok_or_else(|| err("Invalid geometry controls"))?;
-        let optional = ["chainstay", "rear_horizontal", "bb_drop", "bb_height"];
+        let optional = [
+            "chainstay",
+            "rear_horizontal",
+            "rear_wheel_gap",
+            "bb_drop",
+            "bb_height",
+        ];
         if expected.iter().any(|k| !v.contains_key(*k))
             || v.keys()
                 .any(|k| !expected.contains(&k.as_str()) && !optional.contains(&k.as_str()))
         {
             return Err(err("Invalid geometry controls"));
         }
-        if (v.contains_key("chainstay") && v.contains_key("rear_horizontal"))
+        if ["chainstay", "rear_horizontal", "rear_wheel_gap"]
+            .iter()
+            .filter(|k| v.contains_key(**k))
+            .count()
+            > 1
             || (v.contains_key("bb_drop") && v.contains_key("bb_height"))
         {
             return Err(err("Choose one control per rear/BB dimension"));
+        }
+        if v.contains_key("rear_wheel_gap") && v.contains_key("bb_height") {
+            return Err(err(
+                "Rear wheel gap and BB height cannot be controlled together",
+            ));
         }
         for k in v.keys() {
             number(values, k)?;
@@ -330,8 +345,11 @@ pub fn apply_geometry(
         }
         d["constraints"]["mode"] = json!(mode);
         for (state, keys) in [
-            ("rear_mode", ["chainstay", "rear_horizontal"]),
-            ("bb_mode", ["bb_drop", "bb_height"]),
+            (
+                "rear_mode",
+                &["chainstay", "rear_horizontal", "rear_wheel_gap"][..],
+            ),
+            ("bb_mode", &["bb_drop", "bb_height"][..]),
         ] {
             if let Some(selected) = keys.iter().find(|k| v.contains_key(**k)) {
                 if constraints
@@ -365,10 +383,23 @@ pub fn apply_geometry(
             let drop = inverse_bb(g, number(values, "bb_height")?, rear)?;
             set(g, "bb_drop", drop)?;
         }
+        if v.contains_key("rear_wheel_gap") {
+            let spec = models::frame_spec(g)?;
+            let length =
+                crate::rear_gap::inverse(&spec, number(values, "rear_wheel_gap")?).map_err(err)?;
+            set(g, "chainstay", length)?;
+        }
         if let Some(r) = rear {
             let drop = number(g, "bb_drop")?;
             set(g, "chainstay", r.hypot(drop))?;
         }
+    }
+    if d["constraints"]["rear_mode"] == "rear_wheel_gap"
+        && d["constraints"]["bb_mode"] == "bb_height"
+    {
+        return Err(err(
+            "Rear wheel gap and BB height cannot be controlled together",
+        ));
     }
     if d["geometry"]["tube_overrides"]
         .as_object()

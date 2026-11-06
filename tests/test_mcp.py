@@ -29,7 +29,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             restored=decode_result(await s.call_tool('project_geometry',{
                 'document':moved['document'],'mode':'reach_stack',
                 'values':{'reach':controls['reach'],'stack':controls['stack']}}))
-            assert restored['controls']==pytest.approx(controls)
+            # Numeric controls use tolerance; gap diagnostics include structured witnesses.
+            restored_controls = dict(restored['controls'])
+            expected_controls = dict(controls)
+            assert restored_controls.pop('rear_wheel_gap_detail') == expected_controls.pop('rear_wheel_gap_detail')
+            assert restored_controls == pytest.approx(expected_controls)
             locked=decode_result(await s.call_tool('project_geometry', {
                 'document':restored['document'], 'constraints':{'locked_fields':['reach']}}))
             assert locked['document']['constraints']['locked_fields']==['reach']

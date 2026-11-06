@@ -327,6 +327,28 @@ def main():
     locked = copy.deepcopy(gravel); locked['constraints']['locked_fields'] = ['reach']
     add('lock-error', 'project.geometry', {'document':locked, 'changes': {'reach':locked['geometry']['reach']+4}})
     add('invalid-mode', 'project.geometry', {'document':road, 'mode':'unknown', 'values':{}})
+    # BC-012: the same rear gap operation and rejection paths run in all engines.
+    straight_gap = copy.deepcopy(gravel)
+    straight_gap['geometry']['seat_bend_offset'] = 0
+    documents['rear_gap_straight'] = straight_gap
+    documents['rear_gap_curved'] = tubing_document
+    gap_values = {'reach':gravel['geometry']['reach'], 'stack':gravel['geometry']['stack'], 'rear_wheel_gap':12}
+    for label, document in [('straight', straight_gap), ('legacy', gravel), ('curved', tubing_document)]:
+        add('rear-gap-' + label, 'project.geometry', {'document':document, 'mode':'reach_stack',
+            'values':{**gap_values, 'reach':document['geometry']['reach'], 'stack':document['geometry']['stack']}})
+    oval_gap = copy.deepcopy(straight_gap)
+    oval_gap['geometry']['tube_overrides'] = {'seat_tube':tubing_stock('oval', [(0,30,34,1,0),(1000,30,34,1,0)])}
+    documents['rear_gap_unsupported'] = oval_gap
+    add('rear-gap-nonround', 'project.geometry', {'document':oval_gap, 'mode':'reach_stack', 'values':gap_values})
+    add('rear-gap-overlap', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, 'rear_wheel_gap':-1}})
+    for label, extra in [('coupled-height', {'bb_height':300}), ('unreachable', {'rear_wheel_gap':-10000}),
+                         ('boolean', {'rear_wheel_gap':True}), ('overconstrained', {'chainstay':430})]:
+        add('rear-gap-' + label, 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, **extra}})
+    gap_locked = copy.deepcopy(straight_gap)
+    gap_locked['constraints']['locked_fields'] = ['chainstay']
+    add('rear-gap-locked', 'project.geometry', {'document':gap_locked, 'mode':'reach_stack', 'values':gap_values})
+    add('rear-gap-mounted', 'project.geometry', {'document':assembly, 'mode':'reach_stack', 'values':gap_values,
+        'wheel_changes':{'rear':{'tire_height_mm':60}}})
     binary = ROOT / 'target/release/bikecraft-core-cli'
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
@@ -336,6 +358,12 @@ def main():
         case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests}
+    for label in ('straight', 'legacy', 'curved', 'overlap', 'mounted'):
+        if not by_label['rear-gap-' + label]['ok']:
+            raise RuntimeError('A supported rear gap fixture failed: ' + label)
+    for label in ('nonround', 'coupled-height', 'unreachable', 'boolean', 'overconstrained', 'locked'):
+        if by_label['rear-gap-' + label]['ok']:
+            raise RuntimeError('An unsupported rear gap request was accepted: ' + label)
     for label, status in [('library-inspect','matching'), ('library-inspect-modified','modified'),
                           ('library-inspect-unsupported','unsupported_generator')]:
         if by_label[label]['result']['bindings'][0]['status'] != status:

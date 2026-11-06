@@ -193,6 +193,11 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
 
     Pass the complete latest document returned by a project/assembly tool.
     Returns a proposed document and controls without modifying files or CAD.
+    For rear tire clearance, use mode="reach_stack" and values containing reach,
+    stack and rear_wheel_gap (mm). This solves chainstay from the side-view gap
+    to a supported round seat tube and BB shell. Supply the target again when
+    changing other dimensions; rear_mode alone records the selected control.
+    A simultaneous bb_height target is not supported; use bb_drop instead.
     """
     result = native_runtime.run("project.geometry", {"document": document.model_dump(mode="json"),
         "mode": mode, "values": values, "changes": changes, "constraints": constraints})
