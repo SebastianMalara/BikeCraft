@@ -1,6 +1,6 @@
 # Rapporto di parità BikeCAD Pro
 
-Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 verificato localmente, PR da aprire. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 verificato localmente, [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43) in revisione. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
 ## Come leggere il rapporto
 
