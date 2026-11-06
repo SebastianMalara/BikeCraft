@@ -18,9 +18,9 @@ from . import native_runtime
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 @mcp.tool()
-def build_job_start(document: dict, idempotency_key: str | None = None) -> dict:
+def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None) -> dict:
     """Start an isolated persistent CAD build; repeat a key only with the same input and engine."""
-    return BuildJobs().start(document, idempotency_key)
+    return BuildJobs().start(document, idempotency_key, source_job_id=source_job_id)
 
 @mcp.tool()
 def build_job_status(job_id: str) -> dict:

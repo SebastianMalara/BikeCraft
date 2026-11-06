@@ -16,6 +16,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import sub, unit, cross, norm
 from . import native_runtime
+from . import cad_updates
 
 
 class BuildValidationError(RuntimeError):
@@ -195,7 +196,7 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Only top and down tubes use catalogued butting. Remaining frame bodies are explicitly named proxies.',
-                           'Frame geometry is parametric in BikeCraft JSON: regenerate after changing reach/stack. Native fixed profiles are not a fully associative CAD frame.',
+                           'Frame geometry is parametric in BikeCraft JSON; CAD revisions edit the native study model. Native fixed profiles are not a fully associative CAD frame.',
                            ('Tubular rear triangle uses circular swept study sections; dropout solids, accessories and clearance checks remain to be designed.'
                             if spec.chainstay_layout == 'tubular' else
                             'Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted.'),
@@ -217,10 +218,10 @@ def output_root():
     return Path(os.environ.get('BIKECRAFT_OUTPUT_DIR','build/bikecraft')).expanduser().resolve()
 
 
-async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None):
+async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None, source_bundle: Path | None = None):
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
-    return await build_plan(spec, compile_frame(spec, document=document), document, root=root)
+    return await build_plan(spec, compile_frame(spec, document=document), document, root=root, source_bundle=source_bundle)
 
 
 def compile_assembly(document):
@@ -311,9 +312,9 @@ def compile_assembly(document):
     return plan
 
 
-async def build_assembly(document, *, root=None):
+async def build_assembly(document, *, root=None, source_bundle: Path | None = None):
     plan = compile_assembly(document)
-    return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root)
+    return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root, source_bundle=source_bundle)
 
 
 def validate_frame_bounds(spec, geometry, measurements):
@@ -502,7 +503,9 @@ def _revision():
         return {'head':None, 'dirty':None}
 
 
-async def build_plan(spec, plan, document, *, root=None):
+async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | None = None):
+    source = (cad_updates.verify_source(source_bundle, plan['engine_metadata'], backend_identity())
+              if source_bundle is not None else None)
     root=(root or output_root()).resolve()
     root.mkdir(parents=True,exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix='frame-',dir=root))
@@ -525,8 +528,18 @@ async def build_plan(spec, plan, document, *, root=None):
                     await session.initialize()
                     async def call(name,args):
                         return decode_result(await session.call_tool(name,args))
-                    await call('new_design',{'name':spec.name})
-                    result=await call('batch',{'commands':plan['commands'],'verbose':False,'rollback':True})
+                    update_summary = None
+                    if source is None:
+                        await call('new_design',{'name':spec.name})
+                        result=await call('batch',{'commands':plan['commands'],'verbose':False,'rollback':True})
+                    else:
+                        private_source = folder/'source-copy.solidcraft'
+                        shutil.copyfile(source['path']/'frame.solidcraft', private_source)
+                        if _sha256(private_source) != source['manifest']['artifacts']['frame.solidcraft']['sha256']:
+                            raise cad_updates.CadUpdateError('Source native file changed during copying')
+                        await call('open',{'path':str(private_source)})
+                        update_summary, updated_map = await cad_updates.apply_revision(call,source,plan,folder/'plan.json')
+                        result = {'update_summary': update_summary}
                     write('build-log.json',result)
                     design=await call('inspect_design',{'sketches':False,'measure':True})
                     write('inspection.json',design)
@@ -553,11 +566,17 @@ async def build_plan(spec, plan, document, *, root=None):
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     drivetrain_checks = validate_drivetrain_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
+                    before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
+                    if source is not None and before_map != updated_map:
+                        raise BuildValidationError('Native semantic identity changed during validation')
                     await call('save',{'path':str(folder/'frame.solidcraft')})
                     await call('open', {'path':str(folder/'frame.solidcraft')})
                     native_reopened = await call('measure', {})
                     write('native-measurements.json', native_reopened)
                     native_check = validate_step_roundtrip(measurements, native_reopened)
+                    after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
+                    if before_map != after_map: raise BuildValidationError('Native semantic identity changed after reopening')
+                    write('semantic-map.json',after_map)
                     await call('export',{'path':str(folder/'frame.step')})
                     step_path = folder/'frame.step'
                     if 'SI_UNIT(.MILLI.,.METRE.)' not in step_path.read_text(errors='replace').upper():
@@ -579,14 +598,18 @@ async def build_plan(spec, plan, document, *, root=None):
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:
                 raise BuildValidationError(f'Missing/empty artifact {name}')
-        artifact_names=['frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json']
+        artifact_names=['frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json','semantic-map.json']
+        if update_summary is not None:
+            write('update-report.json', update_summary)
+            artifact_names.append('update-report.json')
+            (folder/'source-copy.solidcraft').unlink()
         mass = plan.get('assembly',{}).get('mass_properties')
         if mass is not None:
             write('mass-report.json',{'schema_version':1,'document_sha256':_sha256(folder/'document.json'),
                                       'engine_metadata':plan['engine_metadata'],'mass_properties':mass})
             (folder/'BOM.csv').write_text(mass_bom_csv(mass),encoding='utf-8',newline='')
             artifact_names += ['mass-report.json','BOM.csv']
-        manifest = {'schema_version':1, 'document_sha256':_sha256(folder/'document.json'),
+        manifest = {'schema_version':1, 'cad_identity_version':1, 'document_sha256':_sha256(folder/'document.json'),
                     'revision':_revision(), 'solidcraft_backend':backend_identity(), **plan['engine_metadata'],
                     'artifacts':{name:{'sha256':_sha256(folder/name), 'bytes':(folder/name).stat().st_size}
                                  for name in artifact_names},
@@ -594,6 +617,9 @@ async def build_plan(spec, plan, document, *, root=None):
         write('manifest.json',manifest)
         report={'status':'complete','directory':str(folder),'native':str(folder/'frame.solidcraft'),'step':str(folder/'frame.step'),
                 'body_count':len(design.get('bodies',[])),'limitations':plan['limitations'],'warnings':plan['geometry']['warnings']}
+        if update_summary is not None:
+            report['update_summary'] = update_summary
+            report['update_report'] = str(folder/'update-report.json')
         if mass is not None:
             report.update(mass_report=str(folder/'mass-report.json'), bom=str(folder/'BOM.csv'))
         write('status.json',report)

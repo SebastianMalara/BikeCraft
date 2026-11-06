@@ -151,3 +151,12 @@ Campi, stato e recupero seguono la SOP; input non validi non sostituiscono il do
 Il gruppo «Distinta e masse» parte chiuso. Mostra completezza e subtotali; la selezione di una riga apre un dialogo con massa e fonte in primo piano. Quantità, variante, incertezza, baricentro e volume/materiale si aprono quando servono. L’utente può aggiungere ciclista, carico e altri componenti; un record reso obsoleto da una modifica richiede una riconferma esplicita per quella riga. Non viene ricalcolata silenziosamente una massa da un ingombro di studio.
 
 Gli errori conservano la bozza del dialogo e il focus; annulla/ripristina e JSON conservano i dati. Il report distingue totale completo, subtotale noto e incertezza sconosciuta. Il CSV protegge i testi che un foglio di calcolo potrebbe interpretare come formule. I download diretti conservano documento e analisi della stessa preview; quelli CAD appartengono alla revisione del job. La prova automatica include dati misurati/dichiarati/calcolati, volume qualificato, invalidazione, riconferma, carichi e quantità, riapertura, tastiera e mobile. Screen reader e zoom browser reale al 200% restano non verificati. [Contratto](mass-bom.md).
+
+
+## Aggiornamenti del modello 3D
+
+Il primo job usa «Genera 3D»; una generazione verificata associata al progetto abilita «Aggiorna 3D». Il dialogo riporta la sorgente e offre aggiornamento o generazione da zero. Escape chiude e restituisce il focus. Nuovo/apri di un progetto diverso cancella l’associazione automatica anche se il nome coincide. Una sorgente non valida richiede una scelta esplicita per ripartire da zero; un retry di trasporto riusa documento, chiave e sorgente.
+
+La revisione completata mostra il conteggio delle parti conservate, aggiunte, rimosse e sostituite, con rapporto scaricabile e accesso agli artefatti precedenti. Lo stato della vista e le modifiche in corso restano separati dal documento del job. I vecchi job senza mappa continuano ad avere download ma richiedono una prima generazione aggiornata per entrare nel nuovo flusso. [Contratto](cad-revision-updates.md).
+
+Verifica di questo flusso: smoke desktop/390 px/reflow e quattro scenari di recupero Worker; prova browser→HTTP→CAD reale con 87 parti conservate e sorgente invariata. Zoom browser effettivo 200% verificato per apertura del dialogo, tastiera ed Escape in Chrome for Testing 149.0.7827.55 (viewport CSS 1440×913→720×456, DPR 1→2), senza overflow orizzontale. Non è una verifica a 200% di ogni funzione del prodotto; screen reader non verificato.

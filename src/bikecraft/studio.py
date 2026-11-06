@@ -19,7 +19,7 @@ from .solidcraft import build_assembly, build_frame
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime
-from .build_jobs import BuildJobs, JobConflict, JobNotFound
+from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 
 
 ASSETS = {
@@ -83,15 +83,34 @@ def make_server(document, port):
 
     def public_job(job):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
+        data['source_job_id'] = job['source']['job_id'] if job.get('source') else None
+        data['source'] = job.get('source')
         if job['status'] == 'complete':
-            if job['job_id'] not in job_downloads:
+            key=(job['job_id'],job['attempt'],job['manifest_sha256'])
+            if key not in job_downloads:
                 prefix = f"/download/{secrets.token_urlsafe(18)}"
                 kinds = ['native','step','manifest','validation','report']
                 if 'mass_report' in job['result'] and 'bom' in job['result']: kinds += ['mass_report','bom']
-                job_downloads[job['job_id']] = {kind: f'{prefix}/{kind}' for kind in kinds}
-                for kind, url in job_downloads[job['job_id']].items(): artifacts[url] = (job['job_id'], kind)
-            data['download'] = job_downloads[job['job_id']]
+                if 'update_report' in job['result']: kinds += ['update_report']
+                if job.get('source'):
+                    source_kinds={'source_native':'frame.solidcraft','source_step':'frame.step',
+                                  'source_manifest':'manifest.json','source_report':'validation.json',
+                                  'source_mass_report':'mass-report.json','source_bom':'BOM.csv',
+                                  'source_update_report':'update-report.json'}
+                    kinds += [kind for kind,name in source_kinds.items() if name in job['source_files']]
+                job_downloads[key] = {kind: f'{prefix}/{kind}' for kind in kinds}
+                for kind, url in job_downloads[key].items():
+                    artifacts[url] = (job['job_id'],kind,job['attempt'],job['manifest_sha256'])
+            data['download'] = job_downloads[key]
             data['body_count'] = job['result']['body_count']
+            # status() already checked the manifest hash. Runtime compatibility
+            # is rechecked when an update is actually requested.
+            try:
+                manifest=json.loads((Path(job['result']['directory'])/'manifest.json').read_text())
+                data['update_eligible'] = type(manifest.get('cad_identity_version')) is int and manifest['cad_identity_version'] == 1
+            except (OSError, ValueError):
+                data['update_eligible'] = False
+            if 'update_summary' in job['result']: data['update_summary'] = job['result']['update_summary']
         return data
 
     class Handler(BaseHTTPRequestHandler):
@@ -179,13 +198,13 @@ def make_server(document, port):
                     self.reply(200, public_job(action(payload['job_id'])))
                     return
                 if self.path == "/api/build/start":
-                    if set(payload) - {'document','core','idempotency_key'} or not {'document','core'} <= set(payload):
+                    if set(payload) - {'document','core','idempotency_key','source_job_id'} or not {'document','core'} <= set(payload):
                         raise ValueError('La generazione accetta documento, versione del motore e chiave facoltativa.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
                             payload['core'] != resource_metadata['core']):
                         raise ValueError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
-                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'))))
+                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'), source_job_id=payload.get('source_job_id'))))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
@@ -254,8 +273,10 @@ def make_server(document, port):
                     self.reply(200, {**result, "download": downloads})
                 finally:
                     build_lock.release()
+            except SourceUnavailable as exc:
+                self.reply(409, {"error": str(exc), "code": "source_unavailable"})
             except JobConflict as exc:
-                self.reply(409, {"error": str(exc)})
+                self.reply(409, {"error": str(exc), "code": "job_conflict"})
             except JobNotFound as exc:
                 self.reply(404, {"error": str(exc)})
             except native_runtime.NativeCoreUnavailable:

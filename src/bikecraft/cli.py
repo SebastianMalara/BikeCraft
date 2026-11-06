@@ -49,7 +49,7 @@ def _main():
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')
     p.add_argument('request',type=Path); p.add_argument('--reference',action='store_true',help='Use the Python reference explicitly')
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
-    p.add_argument('spec',type=Path); p.add_argument('--key')
+    p.add_argument('spec',type=Path); p.add_argument('--key'); p.add_argument('--from-job',dest='source_job_id')
     for name in ('job-status','job-cancel','job-retry'):
         p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
@@ -69,7 +69,7 @@ def _main():
     args=parser.parse_args()
     if args.command.startswith('job-'):
         jobs=BuildJobs()
-        if args.command=='job-start': result=jobs.start(json.loads(args.spec.read_text()),args.key)
+        if args.command=='job-start': result=jobs.start(json.loads(args.spec.read_text()),args.key,source_job_id=args.source_job_id)
         else: result={'job-status':jobs.status,'job-cancel':jobs.cancel,'job-retry':jobs.retry}[args.command](args.job_id)
         print(json.dumps(result,indent=2,allow_nan=False)); return
     if args.command=='core-run':

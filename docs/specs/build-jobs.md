@@ -1,14 +1,14 @@
 # Job di generazione SolidCraft
 
-I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft e **non aggiunge parità funzionale BikeCAD**. BC-005 / [issue #5](https://github.com/SebastianMalara/BikeCraft/issues/5) **rimane aperta**: l'identità delle feature durante aggiornamenti CAD in situ non è verificata.
+I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft e **non aggiunge parità funzionale BikeCAD**. Gli [aggiornamenti di revisione](cad-revision-updates.md) estendono il percorso a copie verificate dei modelli nativi, con evidenza delle identità conservate o sostituite.
 
 ## Identità e ciclo di vita
 
-La directory predefinita è `build/bikecraft/jobs` sotto la directory corrente; `BIKECRAFT_OUTPUT_DIR` cambia la radice degli output. Ogni job ha un ID stabile e conserva input, stato e tentativi separati. Una chiave di idempotenza esplicita, lunga 1–200 caratteri, identifica lo stesso job: ripeterla con documento, timeout e identità del motore identici restituisce il job esistente; un conflitto viene rifiutato. Senza chiave viene creato un nuovo job. La chiave non avvia automaticamente un nuovo tentativo per un job fallito.
+La directory predefinita è `build/bikecraft/jobs` sotto la directory corrente; `BIKECRAFT_OUTPUT_DIR` cambia la radice degli output. Ogni job ha un ID stabile e conserva input, stato e tentativi separati. Una chiave di idempotenza esplicita, lunga 1–200 caratteri, identifica lo stesso job: ripeterla con documento, sorgente della revisione, timeout e identità del motore identici restituisce il job esistente; un conflitto viene rifiutato. Senza chiave viene creato un nuovo job. La chiave non avvia automaticamente un nuovo tentativo per un job fallito.
 
 Gli stati sono `queued`, `running`, `cancelling`, `complete`, `failed`, `cancelled` e `interrupted`. La cancellazione è una richiesta: attendere lo stato terminale `cancelled`, che arriva dopo la chiusura del processo CAD. Un worker che non detiene più il proprio lock viene segnalato come `interrupted`; non viene ripreso automaticamente. `retry` avvia esplicitamente un nuovo tentativo con lo stesso ID e numero incrementato, mantenendo i diagnostici dei tentativi precedenti e rimuovendo i loro eventuali file CAD/STEP e manifest. Se il motore, il catalogo, l'adapter o il backend sono cambiati, il retry è rifiutato: occorre creare un nuovo job. Un job già completo viene restituito senza generare una seconda copia.
 
-Il tempo massimo predefinito è 300 secondi; `BIKECRAFT_BUILD_TIMEOUT_SECONDS` può ridurlo a un valore positivo non superiore a 300. La scadenza annulla il processo CAD e riporta `timeout`. La preparazione sincrona può ritardare la scadenza finché la propria chiamata nativa, limitata separatamente, non termina: non è una garanzia di tempo totale rigido. I lock tra processi usano `fcntl.flock`; questo percorso è destinato a macOS e Linux, non è stato portato a Windows.
+Il tempo massimo predefinito è 300 secondi; `BIKECRAFT_BUILD_TIMEOUT_SECONDS` può ridurlo a un valore positivo non superiore a 300. La scadenza annulla il processo CAD e riporta `timeout`. La preparazione sincrona può ritardare la scadenza finché la propria chiamata nativa, limitata separatamente, non termina: non è una garanzia di tempo totale rigido. Controlli monotoni dopo la preparazione e dopo la validazione impediscono comunque di pubblicare un risultato arrivato oltre la scadenza. I lock tra processi usano `fcntl.flock`; questo percorso è destinato a macOS e Linux, non è stato portato a Windows.
 
 ## Interfacce
 
@@ -16,23 +16,24 @@ La CLI avvia e interroga job persistenti:
 
 ```text
 bikecraft job-start progetto.json --key revisione-1
+bikecraft job-start modificato.json --from-job JOB_SORGENTE --key revisione-2
 bikecraft job-status JOB_ID
 bikecraft job-cancel JOB_ID
 bikecraft job-retry JOB_ID
 ```
 
-`--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
+`--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?, source_job_id?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
 
 Lo Studio usa gli endpoint locali seguenti, con host `127.0.0.1` e header `X-BikeCraft-Token` della sessione:
 
 | Metodo e percorso | Corpo / risultato |
 | --- | --- |
-| `POST /api/build/start` | `{document, core, idempotency_key?}`; `core` deve corrispondere ai metadati della sessione. |
+| `POST /api/build/start` | `{document, core, idempotency_key?, source_job_id?}`; `core` deve corrispondere ai metadati della sessione. |
 | `GET /api/build/status?id=JOB_ID` | Stato corrente e, quando completo e verificato, link di download. |
 | `POST /api/build/cancel` | `{job_id}`; può restituire `cancelling`. |
 | `POST /api/build/retry` | `{job_id}`; conserva l'ID. |
 
-La risposta pubblica contiene `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`). Quando disponibile include `body_count` e `download` con `native`, `step`, `manifest`, `validation` e `report` (alias della validazione). I link sono capacità di download della sessione Studio e vengono ricreati dopo il riavvio. Il precedente `POST /api/build` sincrono resta disponibile.
+La risposta pubblica contiene `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`). Quando disponibile include `body_count` e `download` con `native`, `step`, `manifest`, `validation` e `report` (alias della validazione). I link sono capacità di download della sessione Studio, vincolate a tentativo e impronta del manifest; vengono ricreati dopo il riavvio e non si riassegnano a un successivo tentativo. Una build con mappa nativa ha `update_eligible:true`; un aggiornamento completato include `source`, `update_summary` e `download.update_report`. I link `source_native`, `source_step`, `source_manifest` e `source_report` leggono la copia privata della sorgente conservata dal job figlio, anche se il job originale viene rigenerato. I report massa/distinta aggiungono `mass_report` e `bom` quando presenti, con varianti `source_` per la copia sorgente. Il precedente `POST /api/build` sincrono resta disponibile per build nuove.
 
 ## Integrità e prove
 
@@ -42,4 +43,4 @@ Lo stato completo e i download vengono riverificati contro gli hash e i risultat
 
 [Test del ciclo di vita](../../tests/test_build_jobs.py) coprono avvio dalla CLI, idempotenza, conflitti, cancellazione e timeout con chiusura del processo, retry, rilevamento di worker interrotto e recupero dell'inizializzazione. Il test opt-in con SolidCraft avvia **due job contemporanei**, verifica l'isolamento e la riapertura di entrambi i formati e rileva artefatti o manifest alterati. Il [test HTTP](../../tests/test_studio.py) copre token, idempotenza e cancellazione. Le verifiche CAD richiedono `BIKECRAFT_INTEGRATION=1` e il backend installato.
 
-Ogni tentativo rigenera un nuovo documento CAD: i nomi dei corpi sono deterministici, ma questo non dimostra aggiornamenti delle feature in un documento esistente né la stabilità della loro identità attraverso tali aggiornamenti. La riproducibilità richiede inoltre la disponibilità delle stesse versioni e risorse registrate; il manifest non conserva automaticamente una copia degli eseguibili o del catalogo.
+Senza sorgente ogni tentativo genera un nuovo documento CAD. Con `source_job_id` modifica una copia privata del documento nativo verificato: la mappa e il rapporto distinguono identità conservate, aggiunte, rimosse e sostituite, con confronto dopo la riapertura. I vecchi job privi di mappa restano scaricabili ma non aggiornabili. La riproducibilità richiede inoltre la disponibilità delle stesse versioni e risorse registrate; il manifest non conserva automaticamente una copia degli eseguibili o del catalogo.

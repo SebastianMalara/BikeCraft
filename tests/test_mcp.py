@@ -169,3 +169,16 @@ async def test_mass_properties_roundtrip_over_real_stdio():
             assert mounted['mass_properties']['groups']['bike']['assumed_center_count']==1
             resolved=decode_result(await session.call_tool('assembly_solve',{'document':mounted['document']}))
             assert resolved['mass_properties']==mounted['mass_properties']
+
+
+@pytest.mark.asyncio
+async def test_mcp_revision_start_refuses_unknown_source(tmp_path):
+    env={**os.environ,'BIKECRAFT_OUTPUT_DIR':str(tmp_path),'PYTHONPATH':str(Path('src').resolve())}
+    document=json.loads(Path('examples/albarda-custom-m.json').read_text())
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):
+        async with ClientSession(r,w) as session:
+            await session.initialize()
+            tools={tool.name:tool for tool in (await session.list_tools()).tools}
+            assert 'source_job_id' in tools['build_job_start'].inputSchema['properties']
+            result=await session.call_tool('build_job_start',{'document':document,'source_job_id':'f'*32})
+            assert result.isError

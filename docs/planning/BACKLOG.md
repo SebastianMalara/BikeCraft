@@ -1,6 +1,6 @@
 # Backlog BikeCraft
 
-Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono integrate con PR #23. BC-004: schema, migrazione e provenienza integrati; preset, conversioni e import multi-riga implementati. La fixture reale BikeCAD Pro 20.1, il mapping verticale, le modalità geometriche e i blocchi persistenti sono integrati in main con le PR #27–#29. BC-004 è chiusa. La seconda tappa prosegue con l’assieme anteriore generico BC-007 (forcella, headset, attacco e flat bar). Vedere la [prova CSV](../research/bikecad-csv-validation.md) e la [roadmap](../specs/bikecad-pro-roadmap.md).
+Stato aggiornato al 6 novembre 2026. Geometria e vincoli, import CSV, ruote, forcella/cockpit, sella/reggisella, trasmissione, distinta/masse e Studio sono implementati nei rispettivi perimetri documentati. Il backend include job persistenti, revisioni native con identità verificate ed export SolidCraft/STEP. La copertura complessiva resta parziale: ogni riga sotto conserva i criteri mancanti, e il [parity report](../specs/bikecad-parity-report.md) distingue capacità BikeCraft da confronti numerici realmente eseguiti con BikeCAD. Il caso Albarda è una regressione, non l’unico progetto supportato.
 
 La [roadmap di copertura di BikeCAD Pro](../specs/bikecad-pro-roadmap.md) raggruppa le issue per consegna di prodotto e definisce le prove di uscita. Il [piano per i componenti 2D/3D](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi.
 
@@ -19,7 +19,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
 | [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Parziale: butting e curve; sezioni avanzate aperte |
 | [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
-| [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Parziale: job persistenti e verifiche; aggiornamenti in situ aperti |
+| [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Implementata: job, revisioni isolate, identità native ed export verificati |
 | [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Parziale: catalogo tubi e metadati; libreria completa aperta |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
 | [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Pianificata |
