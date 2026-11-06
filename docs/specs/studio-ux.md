@@ -1,12 +1,44 @@
 # UX di BikeCraft Studio
 
-Proposta del 6 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
+Specifica di lavoro, aggiornata il 6 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
 
 ## Punto di partenza
 
-Lo Studio attuale presenta una vista laterale, una pianta del carro e un pannello di quote. Due maniglie spostano sterzo e asse posteriore. Il server locale ricalcola l'SVG e restituisce interasse, BB drop e lunghezza carro. L'export SolidCraft e STEP riguarda il telaio. La rappresentazione di ruote e forcella è schematica e i suoi elementi SVG non identificano ancora istanze di componenti. Il layout e il flusso sono stati esaminati nel sorgente e nello screenshot locale già presente. [Markup](../../src/bikecraft/studio_assets/index.html) · [Interazioni](../../src/bikecraft/studio_assets/studio.js) · [Disegno](../../src/bikecraft/drawing.py)
+**Disponibile nella baseline:** apertura e salvataggio JSON, importazione CSV, viste laterale e pianta del carro, quote e blocchi, ruote e avantreno generico, selezione di componenti e generazione 3D di studio. Le capacità esatte dipendono dal documento aperto; ruote e avantreno generici sono assunzioni, non componenti certificati. [Markup](../../src/bikecraft/studio_assets/index.html) · [Interazioni](../../src/bikecraft/studio_assets/studio.js) · [Disegno](../../src/bikecraft/drawing.py)
+
+**Obiettivo, non stato già consegnato:** le sezioni da «Area di lavoro» in poi descrivono il comportamento desiderato e i lotti futuri; non attestano che ogni vista, layer, selezione o analisi sia già disponibile. L'aggiornamento dell'ispettore descritto nella SOP seguente è il lavoro in corso e va verificato nel PR che lo implementa.
 
 BikeCAD documenta la visibilità per componente, una vista ausiliaria dei foderi con controlli indipendenti dalla laterale e raccolte di quote richiamabili come template. Distingue quote imposte e derivate. Permette inoltre di usare una cattura del progetto come sfondo di confronto e di interpolare due file in un'animazione. Per Studio si propone di condividere la selezione tra le viste, adattare i layer al lavoro in corso e ancorare il confronto a riferimenti geometrici dichiarati. [Display](https://www.bikecad.ca/display_dialog_box) · [Vista ausiliaria foderi](https://www.bikecad.ca/stays_auxiliary_view) · [Quote](https://bikecad.ca/dimensions_dialog) · [Quote imposte e derivate](https://www.bikecad.ca/driving_vs_driven) · [Snapshot](https://www.bikecad.ca/enable_snapshot) · [Morph](https://bikecad.ca/morphing)
+
+## SOP obbligatoria per ogni modifica di Studio
+
+Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel PR indicare la prova eseguita e il risultato; una voce non pertinente richiede una breve motivazione. Una funzione futura non va presentata come disponibile. Per le scelte di disclosure: [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/); per semantica e tastiera: [W3C Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) e [W3C Accordion](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/).
+
+1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
+2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare gruppi richiudibili per Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit e Progetto, con dettagli avanzati apribili su richiesta. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
+3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi.
+4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
+5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
+6. **Verificare e documentare.** Provare il percorso principale, errore e recupero, tastiera, viewport largo e stretto, zoom 200%, mantenimento dello stato e salvataggio/riapertura quando pertinenti. Allegare test, passi e risultato, più screenshot quando il layout cambia; segnalare ciò che non è stato verificato. Aggiornare questa specifica se cambia il contratto UX.
+
+### Matrice di accettazione del lavoro in corso
+
+| Scenario | Prova e risultato atteso |
+|---|---|
+| Primo accesso | Identificare le cinque aree per compito; i controlli principali sono reperibili senza aprire dettagli avanzati. |
+| Apertura e chiusura | Espandere e richiudere un gruppo con mouse e con `Enter`/`Spazio`; nome e stato accessibile concordano e i valori immessi restano invariati. |
+| Selezione contestuale | Selezionare un componente dal disegno e dal controllo equivalente; il gruppo pertinente si apre e identifica la selezione senza perdere il contesto. |
+| Errore in un gruppo chiuso | Causare un errore di validazione, chiudere il gruppo e riprovare: stato ed errore restano visibili e il campo è raggiungibile per la correzione. |
+| Accessibilità e layout | Completare il percorso principale solo con tastiera; a 1366 × 768 e 390 × 844 CSS px e al 200% di zoom controlli, stato e recupero sono raggiungibili senza scorrimento orizzontale della pagina. |
+| Persistenza e regressioni | Modificare una quota, aprire/chiudere gruppi, salvare e riaprire: le quote persistono; apertura/chiusura non modifica la geometria. Verificare che la vista usi l'ultima risposta valida. |
+
+
+### Verifica ripetibile
+
+La CI esegue `scripts/studio_ux_smoke.cjs` con Playwright 1.62.1 e Chromium e conserva screenshot e log come artefatti `studio-ux`. Per eseguirlo localmente, avviare `bikecraft studio --port 8773` e, con Playwright disponibile a Node, usare `node scripts/studio_ux_smoke.cjs`. `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_BROWSER_CHANNEL` e `BIKECRAFT_UX_ARTIFACTS` configurano server, browser e cartella di output.
+
+Il runner verifica disclosure da tastiera, selezione contestuale, quote alternative, errori tra sezioni, recupero e JSON. Il viewport da 720 × 500 CSS px è una prova di reflow equivalente allo spazio disponibile a zoom 200% su una finestra 1440 × 1000; non sostituisce una verifica manuale dello zoom browser o con screen reader.
+
 
 ## Area di lavoro
 

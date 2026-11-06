@@ -45,12 +45,62 @@ let dirty = false;
 let lastValidDirty = false;
 let previewState = "loading";
 const inputs = new Map();
+const displayedGeometryValues = new Map();
 const lockButtons = new Map();
 const modeSelectors = new Map();
 const tubeFields = new Set(["top_tube", "down_tube"]);
 const wheelDriven = new Set(["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"]);
 const frameLockExceptions = new Set([...wheelDriven, "fork_length", "fork_offset", "lower_headset_stack"]);
+
+// Native disclosures keep keyboard operation and expanded state in the browser.
+// Opening a group never replaces controls or changes the project document.
+const inspectorPanels = new Map();
+function disclosure(id, title, hint, open = false) {
+  const panel = document.createElement("details");
+  panel.id = id;
+  panel.className = "inspector-section";
+  panel.name = "inspector";
+  panel.open = open;
+  const summary = document.createElement("summary");
+  const label = document.createElement("span");
+  label.textContent = title;
+  const description = document.createElement("small");
+  description.textContent = hint;
+  summary.append(label, description);
+  const content = document.createElement("div");
+  content.className = "section-content";
+  panel.append(summary, content);
+  fields.append(panel);
+  inspectorPanels.set(id, {panel, content, summary});
+  return content;
+}
+const geometryPanel = disclosure("panel-geometry", "Geometria telaio", "Posizione, carro e altezza del movimento", true);
+const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, piantone, giunzioni e movimento");
+const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi");
+const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio");
+const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto");
+projectPanel.append($("label[for='field-name']"), nameInput);
+
+function revealControl(control, focus = false) {
+  if (!control) return;
+  // Reveal outer panels first; an input may also belong to a component selector.
+  const panels = [];
+  for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+    if (parent.tagName === "DETAILS") panels.unshift(parent);
+  }
+  for (const panel of panels) panel.open = true;
+  const component = control.closest("[data-front-end-details]");
+  if (component) selectComponent(component.dataset.frontEndDetails);
+  const wheel = control.closest("[data-wheel-details]");
+  if (wheel) { selectedWheel = wheel.dataset.wheelDetails; applyWheelView(); }
+  if (focus) control.focus();
+}
+function openInspector(id) {
+  inspectorPanels.get(id).panel.open = true;
+}
+
 const frontEndPanel = $("#front-end-panel");
+cockpitPanel.append(frontEndPanel);
 const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
@@ -207,7 +257,7 @@ for (const position of ["front", "rear"]) {
 }
 const groundInfo = document.createElement("p");
 wheelPanel.append(groundInfo);
-fields.append(wheelPanel);
+wheelsPanel.append(wheelPanel);
 
 function applyWheelView() {
   for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
@@ -246,6 +296,7 @@ function addModeSelector(section, key, id, labelText, choices, helpText) {
   section.append(container);
 }
 
+const geometrySections = new Map();
 for (const [title, entries] of groups) {
   const section = document.createElement("section");
   section.className = "group";
@@ -264,8 +315,18 @@ for (const [title, entries] of groups) {
       [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"]],
       () => "Il drop è riferito all’asse posteriore. L’altezza da terra considera i raggi delle ruote e l’assetto.");
   }
+  const advanced = document.createElement("details");
+  advanced.className = "advanced-controls";
+  const advancedSummary = document.createElement("summary");
+  advancedSummary.textContent = "Modalità e quote calcolate";
+  advanced.append(advancedSummary);
+  for (const mode of [...section.querySelectorAll(".control-mode")]) advanced.append(mode);
+  const derivedGrid = document.createElement("div");
+  derivedGrid.className = "input-grid";
+  advanced.append(derivedGrid);
   const grid = document.createElement("div");
   grid.className = "input-grid";
+  if (["Posizione", "Carro e movimento"].includes(title)) geometrySections.set(title, {grid, derivedGrid});
   for (const [key, title] of entries) {
     const field = document.createElement("div");
     field.className = "geometry-field";
@@ -316,8 +377,30 @@ for (const [title, entries] of groups) {
     grid.append(field);
   }
   section.append(grid);
-  fields.append(section);
+  if (geometrySections.has(title)) {
+    section.append(advanced);
+    geometryPanel.append(section);
+  } else if (title === "Ruote e forcella") {
+    heading.textContent = "Dimensioni forcella";
+    cockpitPanel.prepend(section);
+  } else tubesPanel.append(section);
 }
+// Construction and wheel dimensions have one canonical home in the inspector.
+const construction = document.createElement("section");
+construction.className = "group";
+construction.innerHTML = '<h3>Movimento e carro</h3><div class="input-grid"></div>';
+for (const key of ["rear_old", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]) {
+  construction.lastChild.append(inputs.get(key).closest(".geometry-field"));
+}
+tubesPanel.append(construction);
+const frameWheels = document.createElement("div");
+frameWheels.className = "input-grid";
+for (const key of wheelDriven) frameWheels.append(inputs.get(key).closest(".geometry-field"));
+wheelsPanel.prepend(frameWheels);
+const mountedWheelHint = document.createElement("p");
+mountedWheelHint.textContent = "Modifica le gomme montate scegliendo la ruota qui sotto.";
+wheelsPanel.prepend(mountedWheelHint);
+
 
 function status(message, error = false) {
   $("#status").textContent = message;
@@ -346,6 +429,7 @@ function syncControls() {
   frameLock.disabled = !ready;
   frameLock.setAttribute("aria-pressed", String(constraints.frame_locked));
   frameLock.title = constraints.frame_locked ? "Sblocca telaio" : "Blocca telaio";
+  $("#frame-lock-label").textContent = frameLock.title;
   for (const [key, button] of lockButtons) {
     const pressed = constraints.locked_fields.includes(key);
     button.disabled = !ready || frameFieldLocked(key);
@@ -408,18 +492,27 @@ function syncGeometry(spec, wheels) {
       continue;
     }
     const derived = pairedFields.has(key) && !active.has(key);
+    if (pairedFields.has(key)) {
+      const target = geometrySections.get(["chainstay", "rear_horizontal", "bb_drop", "bb_height"].includes(key) ? "Carro e movimento" : "Posizione");
+      const parent = derived ? target.derivedGrid : target.grid;
+      const field = input.closest(".geometry-field");
+      if (field.parentElement !== parent) parent.append(field);
+    }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
     const unit = angleFields.has(key) ? "°" : "mm";
     const indicator = locked ? " · bloccato" : mountedWheel ? " · ruota" : fixedStack ? " · fisso" : derived ? " · calcolato" : "";
     $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
     input.readOnly = locked || derived || mountedWheel;
     const value = geometryControls[key] ?? spec[key];
-    const displayed = value != null && input.readOnly ? Number(value.toFixed(2)) : value;
+    const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
+    displayedGeometryValues.set(key, displayed);
+    input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
     if (input.valueAsNumber !== displayed || input.validity.badInput) input.value = displayed ?? "";
   }
 }
 
 function render(result, resetInputs) {
+  for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
   documentState = result.document;
   lastResult = result;
   constraints = result.constraints ?? (documentState.frame ?? documentState).constraints ?? defaultConstraints;
@@ -428,6 +521,8 @@ function render(result, resetInputs) {
   const spec = result.effective_geometry;
   const wheels = documentState.wheels;
   wheelPanel.hidden = !wheels;
+  frameWheels.hidden = Boolean(wheels);
+  mountedWheelHint.hidden = !wheels;
   if (resetInputs) nameInput.value = spec.name;
   for (const [position, controls] of Object.entries(wheelInputs)) {
     if (resetInputs) wheelVisibility[position].checked = true;
@@ -460,7 +555,14 @@ function numericChanges(controls, current) {
 }
 
 function previewPayload() {
-  if (!$("#geometry").checkValidity()) throw new Error("Completa le quote richieste.");
+  const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid);
+  if (invalid) {
+    revealControl(invalid);
+    invalid.setAttribute("aria-invalid", "true");
+    const error = new Error("Completa la quota evidenziata oppure ripristina le ultime quote valide.");
+    error.control = invalid;
+    throw error;
+  }
   const frame = (documentState.frame ?? documentState).geometry;
   const changes = {};
   if (nameInput.value !== frame.name) {
@@ -480,7 +582,8 @@ function previewPayload() {
   }
   const controls = Object.fromEntries([...active].map((key) => {
     const input = inputs.get(key);
-    return [key, input.readOnly ? geometryControls[key] : input.valueAsNumber];
+    const unchanged = input.valueAsNumber === displayedGeometryValues.get(key);
+    return [key, input.readOnly || unchanged ? geometryControls[key] : input.valueAsNumber];
   }));
   const wheelChanges = {};
   if (documentState.wheels) {
@@ -511,7 +614,10 @@ function clearDownloads() {
   $("#step").removeAttribute("href");
 }
 
-function invalidPreview(error, frontEndEdit) {
+function invalidPreview(error, frontEndEdit, control) {
+  control = error.control ?? control;
+  revealControl(control);
+  if (control?.matches("input, select")) control.setAttribute("aria-invalid", "true");
   previewState = "invalid";
   view = renderedView;
   syncControls();
@@ -519,7 +625,7 @@ function invalidPreview(error, frontEndEdit) {
   if (frontEndEdit) setFrontEndError(error.message);
 }
 
-async function update(ticket, payload, frontEndEdit) {
+async function update(ticket, payload, frontEndEdit, control) {
   try {
     const result = await api("/api/preview", payload);
     if (ticket !== revision) return;
@@ -530,11 +636,11 @@ async function update(ticket, payload, frontEndEdit) {
     status("Progetto aggiornato.");
   } catch (error) {
     if (ticket !== revision) return;
-    invalidPreview(error, frontEndEdit);
+    invalidPreview(error, frontEndEdit, control);
   }
 }
 
-function scheduleUpdate(changed, frontEndEdit = false) {
+function scheduleUpdate(changed, frontEndEdit = false, control = null) {
   clearTimeout(timer);
   const ticket = ++revision;
   if (changed) {
@@ -542,15 +648,16 @@ function scheduleUpdate(changed, frontEndEdit = false) {
     clearDownloads();
   }
   setFrontEndError();
+  for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
     previewState = "pending";
     syncControls();
     status("Aggiornamento delle quote…");
-    timer = setTimeout(() => update(ticket, payload, frontEndEdit || hasFrontEndChanges), 100);
+    timer = setTimeout(() => update(ticket, payload, frontEndEdit || hasFrontEndChanges, control), 100);
   } catch (error) {
-    invalidPreview(error, frontEndEdit);
+    invalidPreview(error, frontEndEdit, control);
   }
 }
 
@@ -581,7 +688,7 @@ function editConstraints(changes) {
 attachFrontEnd.addEventListener("click", async () => {
   setFrontEndError();
   const mounted = await commitProjectEdit("/api/front-end", {}, "Forcella e cockpit aggiunti al progetto.");
-  if (mounted) $("[data-select-front-end='stem']").focus();
+  if (mounted) { openInspector("panel-cockpit"); $("[data-select-front-end='stem']").focus(); }
 });
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
@@ -595,17 +702,19 @@ $("#restore-geometry").addEventListener("click", () => {
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
   if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") {
-    scheduleUpdate(true, frontEndPanel.contains(event.target));
+    scheduleUpdate(true, frontEndPanel.contains(event.target), event.target);
   }
 });
 drawing.addEventListener("click", event => {
   const component = event.target.closest("[data-component]");
   if (component) {
     selectComponent(component.dataset.component);
+    openInspector("panel-cockpit");
     return;
   }
   const wheel = event.target.closest("[data-wheel]");
   if (!wheel) return;
+  openInspector("panel-wheels");
   selectedWheel = wheel.dataset.wheel.split(".")[1];
   applyWheelView();
 });
@@ -626,6 +735,7 @@ async function replaceProject(load, unsaved, message, projectView = renderedView
     view = projectView;
     selectedWheel = "rear";
     selectedComponent = "stem";
+    openInspector("panel-geometry");
     render(result, true);
     previewState = "ready";
     dirty = lastValidDirty = unsaved;
@@ -860,6 +970,7 @@ drawing.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-drag]");
   if (!handle || !canDrag(handle.dataset.drag) || $("#build").disabled || event.button !== 0) return;
   event.preventDefault();
+  openInspector("panel-geometry");
   drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
           x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
   drawing.setPointerCapture(event.pointerId);
