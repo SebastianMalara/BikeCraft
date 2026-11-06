@@ -53,3 +53,8 @@ input, select { font: inherit; color: inherit; padding: 7px 8px; border: 1px sol
 #downloads p { margin: 6px 0 0; }
 @media(max-width: 760px) { .workspace { grid-template-columns: minmax(0,1fr); } #drawing { height: 330px; } }
 @media(max-width: 420px) { main { padding: 16px 10px; } .topbar { padding: 11px; } .version { display: none; } .metrics div { padding: 9px; } }
+.wheel-panel > button { margin: 0 4px 8px 0; }
+.wheel-panel > button[aria-pressed="true"] { background: #e3eee4; border-color: #607d68; }
+.wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
+#drawing [data-wheel] { cursor: pointer; }
+#drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }

@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from bikecraft.models import FrameSpec
 from bikecraft.specifications import from_geometry, FieldEvidence
-from bikecraft.solidcraft import build_frame
+from bikecraft.assembly import AssemblyDocument
+from bikecraft.solidcraft import build_assembly, build_frame
 
 pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Set BIKECRAFT_INTEGRATION=1 to run installed SolidCraft')
 
@@ -39,3 +40,16 @@ async def test_actual_solidcraft_build(tmp_path,spec):
         assert not any('yoke' in name.lower() for name in bodies)
         assert bodies['Left_chainstay_PROXY']['volume_mm3']==pytest.approx(
             bodies['Drive_chainstay_PROXY']['volume_mm3'], rel=1e-5)
+
+
+@pytest.mark.asyncio
+async def test_wheel_assembly_exports_six_separate_bodies(tmp_path):
+    document = AssemblyDocument.model_validate_json(Path('examples/albarda-custom-assembly.json').read_text())
+    result = await build_assembly(document, root=tmp_path)
+    folder = Path(result['directory'])
+    assert result['body_count'] == 15
+    validation = json.loads((folder/'validation.json').read_text())
+    assert len(validation['wheel_checks']) == 6
+    assert all(check['passed'] for check in validation['wheel_checks'])
+    assert json.loads((folder/'document.json').read_text()) == document.model_dump(mode='json')
+    assert (folder/'frame.step').read_text().startswith('ISO-10303-21')

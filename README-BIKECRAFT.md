@@ -8,6 +8,17 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Studio 2D → SolidCraft
 
+L'assieme Albarda include ruota anteriore e posteriore, ognuna con gomma, cerchio e mozzo. Nello Studio puoi selezionare una ruota, modificare le sue quote e salvarle con il progetto. La vista laterale, la pianta del carro e l'export SolidCraft/STEP derivano dagli stessi profili di rivoluzione.
+
+```sh
+bikecraft studio examples/albarda-custom-assembly.json
+bikecraft assembly-solve examples/albarda-custom-assembly.json
+bikecraft draw examples/albarda-custom-assembly.json --view top
+bikecraft assembly-build examples/albarda-custom-assembly.json
+```
+
+Il documento di assieme usa `assembly_version: 1` e contiene una specifica telaio e le due istanze. Le quote delle gomme montate alimentano il solver senza riscrivere la specifica telaio. Il preset usa due gomme 29×2.2 con quote di studio e un mozzo anteriore da 100 mm assunto. Per quote gonfiate rilevate, registra il riferimento della misura. Il rapporto include punti di contatto, interasse e altezza BB a terra. I solidi semplificati coprono gomma, cerchio e mozzo e il rapporto CAD ne verifica dimensioni e posa. Raggi, freni e compatibilità con la forcella sono incrementi successivi. [Piano di copertura](docs/specs/README.md) · [Issue #9](https://github.com/SebastianMalara/BikeCraft/issues/9)
+
 Dalla radice del repository, nell’ambiente Python già configurato:
 
 ```sh

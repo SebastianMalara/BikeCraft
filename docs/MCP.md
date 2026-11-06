@@ -31,6 +31,9 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
+| `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
+| `assembly_draw` | document, view: `side` o `top` | Disegno SVG dell'assieme |
+| `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |

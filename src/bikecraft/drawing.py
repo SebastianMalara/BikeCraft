@@ -2,9 +2,15 @@
 from html import escape
 
 from .geometry import solve
+from .assembly import effective_frame, resolve_assembly
 
 
-def draw_frame(spec, view="side", *, geometry=None):
+def draw_assembly(document, view="side", *, resolved=None):
+    resolved = resolve_assembly(document) if resolved is None else resolved
+    return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"])
+
+
+def draw_frame(spec, view="side", *, geometry=None, wheels=None):
     if view not in {"side", "top"}:
         raise ValueError("View must be side or top")
     geometry = geometry if geometry is not None else solve(spec)
@@ -33,11 +39,38 @@ def draw_frame(spec, view="side", *, geometry=None):
         markup.append(f'<text x="{(x1+x2)/2:.2f}" y="{(y1+y2)/2+text_y:.2f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="26">{escape(label)}</text>')
 
+    def wheel_projection(wheel):
+        x, _, z = wheel["center_mm"]
+        markup.append(f'<g data-wheel="{wheel["id"]}"><title>{escape(wheel["parameters"]["tire_label"])}</title>')
+        for role, color in (("tire", "#809186"), ("rim", "#9aab9e"), ("hub", "#556960")):
+            profile = wheel["profiles"][role]
+            outer = max(radius for _, radius in profile)
+            inner = min(radius for _, radius in profile)
+            markup.append(f'<g data-wheel-part="{role}">')
+            if view == "side":
+                ring([x, 0, z], outer, color, 3)
+                ring([x, 0, z], inner, color, 1.5)
+            else:
+                stations = {}
+                for y, radius in profile:
+                    stations[y] = max(radius, stations.get(y, 0))
+                edge = sorted(stations.items())
+                outline = [(x + radius, -y) for y, radius in edge] + [
+                    (x - radius, -y) for y, radius in reversed(edge)]
+                coords = " ".join(f"{px:.3f},{py:.3f}" for px, py in outline)
+                markup.append(f'<polygon points="{coords}" fill="{color}" fill-opacity=".18" stroke="{color}"/>')
+            markup.append("</g>")
+        markup.append("</g>")
+
     if view == "side":
-        for axle, radius, bsd in ((rear, rear_radius, spec.rear_bsd), (front, front_radius, spec.front_bsd)):
-            ring(axle, radius, "#bccac1", 3)
-            ring(axle, bsd / 2, "#dce5de", 1.5)
-            ring(axle, 7, "#657568", 2, "#fff")
+        if wheels:
+            for wheel in wheels.values():
+                wheel_projection(wheel)
+        else:
+            for axle, radius, bsd in ((rear, rear_radius, spec.rear_bsd), (front, front_radius, spec.front_bsd)):
+                ring(axle, radius, "#bccac1", 3)
+                ring(axle, bsd / 2, "#dce5de", 1.5)
+                ring(axle, 7, "#657568", 2, "#fff")
         polyline([points["fork_crown"], front], "#8b9f92", 12)
         polyline([points["head_bottom"], points["head_top"]], "#24392d", spec.head_od)
         for tube in geometry["tubes"].values():
@@ -63,7 +96,9 @@ def draw_frame(spec, view="side", *, geometry=None):
         x0 = min(rear[0]-48, -100)
         x1 = max(80, tire_front + 25)
         tire_rear = rear[0] - rear_radius
-        if tire_front > x0:
+        if wheels:
+            wheel_projection(wheels["rear"])
+        elif tire_front > x0:
             markup.append(f'<rect x="{tire_rear:.3f}" y="{-width/2:.3f}" width="{2*rear_radius:.3f}" '
                           f'height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/>')
         polyline([[0, -spec.bb_width/2, 0], [0, spec.bb_width/2, 0]], "#24392d", spec.bb_od)

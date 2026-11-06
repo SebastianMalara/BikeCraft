@@ -16,6 +16,7 @@ La matrice restituita usa vettori colonna: `p_parent = R × p_local + t`. L’in
 | `head_top` | Estremo superiore tubo sterzo | Asse sterzo verso l’alto | Non è la sede del cuscinetto |
 | `head_bottom` | Estremo inferiore tubo sterzo | Asse sterzo verso l’alto | Non è la sede corona forcella |
 | `rear_axle` | Centro asse posteriore | Verso sinistra | Non individua attacchi foderi o facce dropout |
+| `front_axle` | Centro asse anteriore ricavato dalla forcella parametrica | Verso sinistra | Riferimento di posa, senza battute di montaggio o verifica del mozzo |
 | `seatpost_axis` | Sommità piantone | Tangente superiore | Deriva dalla piega provvisoria |
 
 Per il piantone curvo la vecchia `FrameSpec.seat_angle` governa la corda dal BB alla sommità. Non la rinominiamo silenziosamente: il risultato espone sia quell’angolo sia quello effettivo della tangente superiore. La futura migrazione dello schema è in BC-004/BC-012.

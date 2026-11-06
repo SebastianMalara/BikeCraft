@@ -8,11 +8,15 @@ from importlib.resources import files
 from pathlib import Path
 
 from .catalog import load_catalog
-from .drawing import draw_frame
+from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
+from .drawing import draw_assembly, draw_frame
 from .geometry import solve
 from .models import FrameSpec
-from .solidcraft import build_frame
-from .specifications import FieldEvidence, from_geometry, load_document
+from .solidcraft import build_assembly, build_frame
+from .specifications import FieldEvidence, from_geometry
+
+
+WHEEL_DRIVEN_FIELDS = {"front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"}
 
 
 ASSETS = {
@@ -33,12 +37,32 @@ def apply_changes(document, changes):
     return from_geometry(updated, origin_format=document.origin_format, evidence=evidence)
 
 
+def apply_project_changes(document, changes, wheel_changes):
+    if not isinstance(document, AssemblyDocument):
+        if wheel_changes:
+            raise ValueError("Wheel edits require an assembly")
+        return apply_changes(document, changes)
+    if WHEEL_DRIVEN_FIELDS.intersection(changes):
+        raise ValueError("Edit the mounted wheel to change tire dimensions")
+    wheels = document.wheels.model_dump(mode="json")
+    for position, edits in wheel_changes.items():
+        previous = wheels[position]
+        wheel = {**previous, **edits}
+        if any(previous[key] != wheel[key] for key in ("tire_bsd_mm", "tire_height_mm", "tire_width_mm")):
+            wheel.update(tire_basis="assumed", measurement_reference=None)
+        wheels[position] = wheel
+    return AssemblyDocument(frame=apply_changes(document.frame, changes), wheels=wheels)
+
+
 def preview(document, view="side"):
-    spec = document.geometry
-    geometry = solve(spec)
+    resolved = resolve_assembly(document) if isinstance(document, AssemblyDocument) else None
+    spec = effective_frame(document) if resolved else document.geometry
+    geometry = resolved["geometry"] if resolved else solve(spec)
     return {
         "document": document.model_dump(mode="json"),
-        "svg": draw_frame(spec, view, geometry=geometry),
+        "effective_geometry": spec.model_dump(mode="json"),
+        "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
+        "ground": resolved["ground"] if resolved else None,
         "metrics": {
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],
@@ -99,7 +123,10 @@ def make_server(document, port):
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
-                active = apply_changes(load_document(payload.get("document")), payload.get("changes", {}))
+                wheel_changes = payload.get("wheel_changes", {})
+                if not isinstance(wheel_changes, dict) or not all(isinstance(edits, dict) for edits in wheel_changes.values()):
+                    raise ValueError("Modifiche alle ruote non valide.")
+                active = apply_project_changes(load_project(payload.get("document")), payload.get("changes", {}), wheel_changes)
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
@@ -107,7 +134,8 @@ def make_server(document, port):
                     self.reply(409, {"error": "È già in corso una generazione SolidCraft."})
                     return
                 try:
-                    result = asyncio.run(build_frame(active.geometry, document=active))
+                    job = build_assembly(active) if isinstance(active, AssemblyDocument) else build_frame(active.geometry, document=active)
+                    result = asyncio.run(job)
                     prefix = f"/download/{secrets.token_urlsafe(18)}"
                     native, step = Path(result["native"]), Path(result["step"])
                     artifacts[f"{prefix}/native"] = native
