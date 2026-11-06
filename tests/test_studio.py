@@ -131,3 +131,80 @@ def test_preview_controls_preserve_assembly_and_apply_changed_seat_angle(studio)
     assert result['document']['wheels']['rear']['tire_height_mm'] == 48
     assert result['effective_geometry']['rear_tire_height'] == 48
     assert result['ground'] is not None
+
+
+def test_persistent_locks_reject_indirect_preview_edits(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    token = initial['token']
+    status, locked = request(studio, 'POST', '/api/preview', {
+        'document': initial['document'],
+        'constraints': {'locked_fields': ['reach'], 'mode': 'effective_top_tube_stack'},
+    }, token)
+    assert status == 200, locked
+    reopened = json.loads(json.dumps(locked['document']))
+    assert reopened['constraints']['locked_fields'] == ['reach']
+    status, failed = request(studio, 'POST', '/api/preview', {
+        'document': reopened, 'control_mode': 'effective_top_tube_stack',
+        'controls': {'effective_top_tube': locked['controls']['effective_top_tube'] + 20,
+                     'stack': locked['controls']['stack']},
+    }, token)
+    assert status == 422
+    assert 'reach' in failed['error']
+    status, unlocked = request(studio, 'POST', '/api/preview', {
+        'document': reopened, 'constraints': {'locked_fields': []},
+    }, token)
+    assert status == 200, unlocked
+    assert unlocked['document']['geometry'] == reopened['geometry']
+
+
+def test_assembly_ground_controls_use_mounted_tires_and_locks(studio):
+    from pathlib import Path
+    from bikecraft.assembly import load_project, resolve_assembly
+    document = json.loads(Path('examples/albarda-custom-assembly.json').read_text())
+    _, initial = request(studio, 'GET', '/api/project')
+    token = initial['token']
+    status, result = request(studio, 'POST', '/api/preview', {'document': document}, token)
+    assert status == 200, result
+    assert result['controls']['bb_height'] == pytest.approx(resolve_assembly(load_project(document))['ground']['bb_height_mm'])
+    status, locked = request(studio, 'POST', '/api/preview', {
+        'document': document, 'constraints': {'frame_locked': True},
+    }, token)
+    assert status == 200, locked
+    status, changed = request(studio, 'POST', '/api/preview', {
+        'document': locked['document'], 'wheel_changes': {'rear': {'tire_height_mm': 48}},
+    }, token)
+    assert status == 200, changed
+    assert changed['document']['frame']['geometry'] == document['frame']['geometry']
+    assert changed['controls']['bb_height'] != pytest.approx(locked['controls']['bb_height'])
+
+
+def test_csv_import_preview_with_mapping_and_provenance(studio):
+    from pathlib import Path
+    _, initial = request(studio, 'GET', '/api/project')
+    preset = json.loads(Path('examples/import-presets/geometry-table-v1.json').read_text())
+    payload = {'csv_text': 'Reach,Stack,HA,HT,SA,ST,CS,Drop\n385,555,73,140,73.5,500,410,70\n',
+               'preset': preset, 'row': 0}
+    status, result = request(studio, 'POST', '/api/import-csv', payload, initial['token'])
+    assert status == 200, result
+    assert result['document']['geometry']['reach'] == 385
+    assert result['document']['evidence']['reach']['basis'] == 'imported'
+    assert 'reach' in result['import_report']['imported_fields']
+    assert result['import_report']['row'] == 0
+    assert request(studio, 'POST', '/api/import-csv', payload)[0] == 403
+    payload['row'] = True
+    assert request(studio, 'POST', '/api/import-csv', payload, initial['token'])[0] == 422
+
+
+def test_real_bikecad_vertical_csv_through_studio(studio):
+    from pathlib import Path
+    root = Path('examples/import-presets')
+    _, initial = request(studio, 'GET', '/api/project')
+    status, result = request(studio, 'POST', '/api/import-csv', {
+        'csv_text': (root / 'bikecad-pro-20.1-it-numeric.csv').read_text(),
+        'preset': json.loads((root / 'bikecad-pro-20.1-it.json').read_text()), 'row': 0,
+    }, initial['token'])
+    assert status == 200, result
+    assert result['document']['geometry']['reach'] == 392
+    assert result['controls']['front_center'] > 0
+    assert result['document']['evidence']['seat_angle']['basis'] == 'imported'
+    assert result['svg'].startswith('<svg')

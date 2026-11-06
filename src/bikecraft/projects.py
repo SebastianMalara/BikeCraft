@@ -58,33 +58,185 @@ def create_project(preset='blank', name=None) -> SpecDocument:
     return from_geometry(geometry, evidence=evidence)
 
 
+# Fork and wheel dimensions can change while the frame itself is locked.
+_FRAME_FIELDS = set(FrameSpec.model_fields) - {
+    'name', 'source_id', 'fork_length', 'fork_offset', 'lower_headset_stack',
+    'front_bsd', 'front_tire_height', 'rear_bsd', 'rear_tire_height', 'rear_tire_width',
+}
+
+
+def _axle(spec):
+    h = math.radians(spec.head_angle)
+    axial = spec.head_length + spec.lower_headset_stack + math.sqrt(spec.fork_length**2 - spec.fork_offset**2)
+    return (spec.reach + axial*math.cos(h) + spec.fork_offset*math.sin(h),
+            spec.stack - axial*math.sin(h) + spec.fork_offset*math.cos(h))
+
+
+def _bb_height(spec):
+    x, z = _axle(spec)
+    rear_x = -math.sqrt(spec.chainstay**2 - spec.bb_drop**2)
+    rf = spec.front_bsd/2 + spec.front_tire_height
+    rr = spec.rear_bsd/2 + spec.rear_tire_height
+    dx, dz = x - rear_x, z - spec.bb_drop
+    theta = math.asin((rf - rr)/math.hypot(dx, dz)) - math.atan2(dz, dx)
+    return rr - (rear_x*math.sin(theta) + spec.bb_drop*math.cos(theta))
+
+
 def geometry_controls(document: SpecDocument):
+    """Front center is frame-horizontal; BB height is measured from the ground."""
     spec = document.geometry
+    sa, ha = math.radians(spec.seat_angle), math.radians(spec.head_angle)
+    sx, sz = -spec.seat_length*math.cos(sa), spec.seat_length*math.sin(sa)
+    jx = spec.reach + spec.top_joint_inset*math.cos(ha)
+    jz = spec.stack - spec.top_joint_inset*math.sin(ha)
     return {'reach': spec.reach, 'stack': spec.stack,
-            'effective_top_tube': spec.reach + spec.stack / math.tan(math.radians(spec.seat_angle))}
+            'effective_top_tube': spec.reach + spec.stack / math.tan(sa),
+            'top_tube_angle': math.degrees(math.atan2(jz-sz, jx-sx)),
+            'front_center': _axle(spec)[0], 'head_length': spec.head_length,
+            'chainstay': spec.chainstay,
+            'rear_horizontal': math.sqrt(spec.chainstay**2-spec.bb_drop**2),
+            'bb_drop': spec.bb_drop, 'bb_height': _bb_height(spec)}
 
 
-def apply_geometry_controls(document: SpecDocument, mode: str, values: dict) -> SpecDocument:
+def _inverse_bb_height(data, target, rear_horizontal):
+    """Invert the grounded wheel geometry, retaining exactly one valid solution.
+
+    The front contact constrains pitch to at most two angles. For each angle,
+    intersect the rear contact height with either the chainstay circle or the
+    fixed frame-horizontal rear distance. Check the forward solver's pitch
+    branch and FrameSpec bounds before accepting a candidate.
+    """
+    from types import SimpleNamespace
+    try:
+        spec = SimpleNamespace(**data)
+        x, z = _axle(spec)
+        front_radius = spec.front_bsd/2 + spec.front_tire_height
+        rear_radius = spec.rear_bsd/2 + spec.rear_tire_height
+        distance = math.hypot(x, z)
+        ratio = (front_radius-target)/distance
+        if abs(ratio) > 1 + 1e-12:
+            raise ValueError('BB height has no unique valid solution')
+        alpha = math.asin(max(-1, min(1, ratio)))
+        base = math.atan2(z, x)
+        angles = (alpha-base, math.pi-alpha-base)
+        rear_vertical = rear_radius-target
+        candidates = []
+        for angle in angles:
+            sn, cs = math.sin(angle), math.cos(angle)
+            if rear_horizontal is not None:
+                if abs(cs) < 1e-12:
+                    # At singular pitch the rear constraint admits no unique drop.
+                    if abs(rear_vertical + rear_horizontal*sn) < 1e-9:
+                        raise ValueError('BB height has no unique valid solution')
+                    continue
+                drops = [(rear_vertical + rear_horizontal*sn)/cs]
+            else:
+                squared = spec.chainstay**2 - rear_vertical**2
+                if squared < -1e-9:
+                    continue
+                ground_x = math.sqrt(max(0, squared))
+                drops = []
+                for gx in (ground_x, -ground_x):
+                    rear_x = gx*cs + rear_vertical*sn
+                    if rear_x < 0:
+                        drops.append(-gx*sn + rear_vertical*cs)
+            for drop in drops:
+                candidate = dict(data, bb_drop=drop)
+                if rear_horizontal is not None:
+                    candidate['chainstay'] = math.hypot(rear_horizontal, drop)
+                try:
+                    validated = FrameSpec.model_validate(candidate)
+                    # This also discards the alternate pitch branch.
+                    if not math.isclose(_bb_height(validated), target, rel_tol=0, abs_tol=1e-7):
+                        continue
+                except (ValueError, ArithmeticError):
+                    continue
+                if not any(abs(drop - existing) < 1e-7 for existing in candidates):
+                    candidates.append(drop)
+    except (ArithmeticError, TypeError) as exc:
+        raise ValueError('BB height has no unique valid solution') from exc
+    if len(candidates) != 1:
+        raise ValueError('BB height has no unique valid solution')
+    return candidates[0]
+
+
+def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=None, values=None, constraints=None) -> SpecDocument:
+    """Apply geometry and state changes atomically, enforcing the original locks."""
+    from types import SimpleNamespace
     expected = {'reach_stack': {'reach', 'stack'},
-                'effective_top_tube_stack': {'effective_top_tube', 'stack'}}
-    if mode not in expected:
-        raise ValueError(f'Unknown geometry control mode: {mode}')
-    if not isinstance(values, dict) or set(values) != expected[mode]:
-        raise ValueError(f'{mode} requires exactly {sorted(expected[mode])}')
-    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-           for value in values.values()):
-        raise ValueError('Geometry controls must be finite numbers')
-    stack = values['stack']
-    reach = (values['reach'] if mode == 'reach_stack' else
-             values['effective_top_tube'] - stack / math.tan(math.radians(document.geometry.seat_angle)))
-    # Avoid changing a value or its evidence solely due to floating-point roundoff.
-    if math.isclose(reach, document.geometry.reach, rel_tol=0, abs_tol=1e-10):
-        reach = document.geometry.reach
+                'effective_top_tube_stack': {'effective_top_tube', 'stack'},
+                'effective_top_tube_angle': {'effective_top_tube', 'top_tube_angle'},
+                'front_center_head_length': {'front_center', 'head_length'}}
+    if changes is None: changes = {}
+    if not isinstance(changes, dict) or set(changes)-set(FrameSpec.model_fields):
+        raise ValueError('Unknown geometry changes')
+    if (mode is None) != (values is None):
+        raise ValueError('Mode and values must be supplied together')
     data = document.model_dump()
-    data['geometry'].update(reach=reach, stack=stack)
-    for field in ('reach', 'stack'):
-        if data['geometry'][field] != getattr(document.geometry, field):
-            data['evidence'][field] = FieldEvidence(basis='declared', note=f'Updated using {mode} controls.').model_dump()
+    original = document.geometry.model_dump()
+    geometry = data['geometry']
+    geometry.update(changes)
+    if constraints is not None:
+        if not isinstance(constraints, dict): raise ValueError('Constraints must be an object')
+        data['constraints'].update(constraints)
+    if mode is not None:
+        if not isinstance(mode, str) or mode not in expected:
+            raise ValueError(f'Unknown geometry control mode: {mode}')
+        optional = {'chainstay', 'rear_horizontal', 'bb_drop', 'bb_height'}
+        if not isinstance(values, dict) or not expected[mode] <= set(values) or set(values)-expected[mode]-optional:
+            raise ValueError(f'{mode} requires {sorted(expected[mode])} and optional rear/BB controls')
+        if len(set(values)&{'chainstay','rear_horizontal'}) > 1 or len(set(values)&{'bb_drop','bb_height'}) > 1:
+            raise ValueError('Choose one control per rear/BB dimension')
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values.values()):
+            raise ValueError('Geometry controls must be finite numbers')
+        sa, ha = math.radians(geometry['seat_angle']), math.radians(geometry['head_angle'])
+        if mode == 'reach_stack':
+            geometry.update(reach=values['reach'], stack=values['stack'])
+        elif mode == 'effective_top_tube_stack':
+            geometry.update(stack=values['stack'], reach=values['effective_top_tube']-values['stack']/math.tan(sa))
+        elif mode == 'effective_top_tube_angle':
+            angle = values['top_tube_angle']
+            if not -89 < angle < 89: raise ValueError('Top tube angle must be between -89 and 89 degrees')
+            t = math.tan(math.radians(angle)); cot = 1/math.tan(sa)
+            denominator = 1+t*cot
+            if abs(denominator) < 1e-9: raise ValueError('Top tube angle has no unique solution')
+            length, inset = geometry['seat_length'], geometry['top_joint_inset']
+            stack = (inset*math.sin(ha) + length*math.sin(sa) + t*(values['effective_top_tube'] + inset*math.cos(ha) + length*math.cos(sa)))/denominator
+            geometry.update(stack=stack, reach=values['effective_top_tube']-stack*cot)
+        else:
+            geometry['head_length'] = values['head_length']
+            # Axle X is linear in reach; stack is held fixed.
+            geometry['reach'] += values['front_center'] - _axle(SimpleNamespace(**geometry))[0]
+        data['constraints']['mode'] = mode
+        for state_field, keys in (('rear_mode', ('chainstay', 'rear_horizontal')),
+                                  ('bb_mode', ('bb_drop', 'bb_height'))):
+            selected = next((key for key in keys if key in values), None)
+            if selected is not None:
+                if constraints is not None and state_field in constraints and constraints[state_field] != selected:
+                    raise ValueError(f'{state_field} conflicts with supplied {selected} control')
+                data['constraints'][state_field] = selected
+        rear = values.get('rear_horizontal')
+        if rear is not None and rear <= 0: raise ValueError('Rear horizontal distance must be positive')
+        if 'chainstay' in values: geometry['chainstay'] = values['chainstay']
+        if 'bb_drop' in values: geometry['bb_drop'] = values['bb_drop']
+        if 'bb_height' in values: geometry['bb_drop'] = _inverse_bb_height(geometry, values['bb_height'], rear)
+        if rear is not None: geometry['chainstay'] = math.hypot(rear, geometry['bb_drop'])
+    # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
+    for key, old in original.items():
+        new = geometry[key]
+        if isinstance(old, (int,float)) and not isinstance(old,bool) and isinstance(new,(int,float)) and not isinstance(new,bool) and math.isclose(old,new,rel_tol=0,abs_tol=1e-9):
+            geometry[key] = old
+    changed = {key for key in original if geometry[key] != original[key]}
+    locked = set(document.constraints.locked_fields)
+    if document.constraints.frame_locked: locked |= _FRAME_FIELDS
+    conflicts = changed & locked
+    if conflicts: raise ValueError(f'Locked geometry fields cannot change: {sorted(conflicts)}')
+    for field in changed:
+        data['evidence'][field] = FieldEvidence(basis='declared', note='Updated by geometry transaction.').model_dump()
     result = SpecDocument.model_validate(data)
     solve(result.geometry)
     return result
+
+
+def apply_geometry_controls(document: SpecDocument, mode: str, values: dict) -> SpecDocument:
+    return apply_geometry_transaction(document, mode=mode, values=values)

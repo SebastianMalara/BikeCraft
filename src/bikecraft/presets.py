@@ -24,6 +24,7 @@ MAX_BATCH_ROWS=100
 class ColumnBinding(StrictModel):
     field: str
     unit: Literal['mm','cm','m','in','deg','rad']
+    category: str | None = None
 
     @model_validator(mode='after')
     def valid_dimension(self):
@@ -47,6 +48,11 @@ class CSVImportPreset(StrictModel):
     seat_angle_reference: Literal['bb_to_seat_top_chord']
     columns: dict[str,ColumnBinding]
     name_column: str | None = None
+    layout: Literal['tabular', 'vertical'] = 'tabular'
+    label_column: str | None = None
+    value_column: str | None = None
+    unit_column: str | None = None
+    category_column: str | None = None
 
     @field_validator('schema_version', mode='before')
     @classmethod
@@ -57,6 +63,15 @@ class CSVImportPreset(StrictModel):
     @model_validator(mode='after')
     def valid_mapping(self):
         if not self.name.strip(): raise ValueError('Preset name must not be blank')
+        if self.layout == 'vertical':
+            cols = [self.label_column, self.value_column] + ([self.unit_column] if self.unit_column is not None else []) + ([self.category_column] if self.category_column is not None else [])
+            if any(not col or not col.strip() for col in cols) or len(set(cols)) != len(cols):
+                raise ValueError('Vertical layout requires distinct label and value columns; unit column is optional')
+            if self.name_column is not None: raise ValueError('Vertical layout does not support a name column')
+        elif any(x is not None for x in (self.label_column, self.value_column, self.unit_column, self.category_column)):
+            raise ValueError('Vertical columns require vertical layout')
+        if any(binding.category is not None for binding in self.columns.values()) and (self.layout != 'vertical' or not self.category_column):
+            raise ValueError('Binding categories require a vertical category column')
         if any(not col.strip() for col in self.columns): raise ValueError('Column names must not be blank')
         targets=[binding.field for binding in self.columns.values()]
         if len(set(targets))!=len(targets): raise ValueError('Multiple input columns target the same field')
@@ -68,7 +83,13 @@ class CSVImportPreset(StrictModel):
 
 
 def preset_json(preset: CSVImportPreset):
-    return json.dumps(preset.model_dump(mode='json'),sort_keys=True,separators=(',',':'),ensure_ascii=False)
+    data = preset.model_dump(mode='json')
+    for binding in data['columns'].values():
+        if binding['category'] is None: binding.pop('category')
+    # Preserve hashes of existing v1 tabular presets.
+    if preset.layout == 'tabular':
+        for key in ('layout', 'label_column', 'value_column', 'unit_column', 'category_column'): data.pop(key)
+    return json.dumps(data,sort_keys=True,separators=(',',':'),ensure_ascii=False)
 
 
 def preset_id(preset: CSVImportPreset):
@@ -141,6 +162,8 @@ def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowInd
         if not rows or len(rows)>MAX_BATCH_ROWS: raise ValueError('Select between 1 and 100 rows')
         if any(type(row) is not int or row<0 for row in rows): raise ValueError('Row indices must be nonnegative integers')
         if len(set(rows))!=len(rows): raise ValueError('Duplicate row selections are not supported')
+    if preset.layout == 'vertical':
+        return import_vertical(csv_text, preset, rows)
     text=csv_text.removeprefix('\ufeff')
     reader=csv.DictReader(io.StringIO(text),delimiter=preset.delimiter,strict=True)
     try:
@@ -188,5 +211,72 @@ def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowInd
     return {'preset_id':identifier,'csv_sha256':digest,'results':results,
             'ignored_columns':sorted(set(headers)-required),'units':{'length':'mm','angle':'deg'},
             'warnings':['Tabular import only; this is not a BCAD parser.',
+                        'Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.',
+                        'Assumed fields remain demonstration defaults and require review.']}
+
+
+def import_vertical(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex] | None):
+    """Import one model from a label/value CSV with explicit units and bindings."""
+    if rows is not None and rows != [0]:
+        raise ValueError('Vertical CSV contains only model row 0')
+    reader = csv.reader(io.StringIO(csv_text.removeprefix('\ufeff')), delimiter=preset.delimiter, strict=True)
+    try:
+        headers = [header.strip() for header in next(reader, [])]
+        if len(set(headers)) != len(headers): raise ValueError('Duplicate CSV column names')
+        required = {preset.label_column, preset.value_column}
+        if preset.unit_column: required.add(preset.unit_column)
+        if preset.category_column: required.add(preset.category_column)
+        if not required <= set(headers): raise ValueError(f'Mapped columns absent from CSV: {sorted(required-set(headers))}')
+        label_index, value_index = headers.index(preset.label_column), headers.index(preset.value_column)
+        unit_index = headers.index(preset.unit_column) if preset.unit_column else None
+        category_index = headers.index(preset.category_column) if preset.category_column else None
+        found = {}
+        for row, cells in enumerate(reader):
+            if not cells: continue
+            if len(cells) <= label_index: continue
+            label = cells[label_index].strip()
+            if label not in preset.columns: continue
+            category = preset.columns[label].category
+            if category is not None and (len(cells) <= category_index or cells[category_index].strip() != category): continue
+            if len(cells) != len(headers): raise ValueError(f'Row {row}: cell count does not match header')
+            value = cells[value_index].strip()
+            unit = cells[unit_index].strip() if unit_index is not None else None
+            expected = preset.columns[label].unit
+            if unit is not None and unit != ('°' if expected == 'deg' else expected):
+                raise ValueError(f'Row {row}, label {label}: unit does not match preset {expected}')
+            if label in found:
+                try:
+                    same_value = parse_number(value, preset.decimal_mark) == parse_number(found[label][0], preset.decimal_mark)
+                except ValueError as exc:
+                    raise ValueError(f'Row {row}, label {label}: {exc}') from exc
+                if not same_value or unit != found[label][1]: raise ValueError(f'Conflicting duplicate label: {label}')
+                found[label][2].append(row)
+                continue
+            found[label] = (value, unit, [row])
+    except csv.Error as exc:
+        raise ValueError(f'Malformed CSV: {exc}') from exc
+    missing = set(preset.columns) - set(found)
+    if missing: raise ValueError(f'Mapped labels absent from CSV: {sorted(missing)}')
+    digest = hashlib.sha256(csv_text.encode('utf-8')).hexdigest()
+    identifier = preset_id(preset)
+    values = {}; evidence = {}
+    for label, binding in preset.columns.items():
+        raw, _, source_rows = found[label]
+        row = source_rows[0]
+        try: number = parse_number(raw, preset.decimal_mark) * UNIT_FACTORS[binding.unit]
+        except ValueError as exc: raise ValueError(f'Row {row}, label {label}: {exc}') from exc
+        values[binding.field] = number
+        evidence[binding.field] = FieldEvidence(basis='imported',
+            reference=f'csv-sha256:{digest};rows={",".join(map(str, source_rows))};label={label};preset-sha256:{identifier}',
+            note=f'Input {raw!r} in {binding.unit}; normalized to {"deg" if binding.field in ANGLE_FIELDS else "mm"}.')
+    values.update(source_id='user-csv', name='Imported CSV geometry — row 0')
+    try: geometry = FrameSpec.model_validate(values)
+    except ValueError as exc: raise ValueError(f'Row 0: invalid frame geometry: {exc}') from exc
+    document = from_geometry(geometry, origin_format='tabular_csv', evidence=evidence)
+    duplicates = [label for label, (_, _, source_rows) in found.items() if len(source_rows) > 1]
+    return {'preset_id':identifier, 'csv_sha256':digest, 'results':[{'row':0, 'document':document.model_dump(),
+            'assumed_fields':sorted(k for k,v in document.evidence.items() if v.basis=='assumed')}],
+            'ignored_columns':sorted(set(headers)-required), 'units':{'length':'mm','angle':'deg'},
+            'warnings':([f'Identical duplicate labels retained: {sorted(duplicates)}'] if duplicates else []) + ['Vertical CSV import only; this is not a BCAD parser.',
                         'Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.',
                         'Assumed fields remain demonstration defaults and require review.']}

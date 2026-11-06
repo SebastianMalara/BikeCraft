@@ -1,5 +1,6 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
 import tempfile
+from typing import Any
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
@@ -29,9 +30,11 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
     return {"document": document.model_dump(mode="json"), "controls": geometry_controls(document)}
 
 @mcp.tool()
-def project_geometry(document: SpecDocument, mode: str, values: dict[str, float]) -> dict:
-    """Apply reach/stack or chord-based effective-top-tube/stack controls."""
-    updated = apply_geometry_controls(document, mode, values)
+def project_geometry(document: SpecDocument, mode: str | None = None, values: dict[str, Any] | None = None,
+                     changes: dict | None = None, constraints: dict | None = None) -> dict:
+    """Apply geometry edits and persistent dimension locks atomically."""
+    from .projects import apply_geometry_transaction
+    updated = apply_geometry_transaction(document, mode=mode, values=values, changes=changes, constraints=constraints)
     return {"document": updated.model_dump(mode="json"), "controls": geometry_controls(updated)}
 
 @mcp.tool()

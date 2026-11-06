@@ -25,8 +25,19 @@ La validazione attraversa tutte le tappe. Studio, CLI e MCP usano le stesse oper
 - Un equivalente è verificato quando consente lo stesso lavoro e supera una prova specifica. Per il passaggio del modello a un CAD 3D, verificare SolidCraft e STEP riaprendo i solidi. La generazione dello script FreeCAD è una voce distinta. Analogamente, verificare le varianti CSV supportate su export reali e tenere separata la compatibilità con il formato progetto nativo di BikeCAD. [Export FreeCAD](https://www.bikecad.ca/freecad_export) · [Varianti CSV](https://www.bikecad.ca/csv_versions)
 - Tenere distinta la copertura dei flussi dalla quantità di record vendor. Un attacco manubrio generico modificabile, montabile e riutilizzabile copre un’operazione di progetto. Un preset commerciale aggiunge una variante con quote documentate. [Specifica componenti](parametric-components.md) · [Fonti vendor](vendor-components.md)
 
-## Prossima consegna
+## Verifica della prima tappa
 
-Il primo incremento di #18 e #12 introduce creazione da preset generici, nome progetto, cambio fra reach/stack e orizzontale equivalente/stack e riapertura dei file. La modalità è una scelta della sessione, mentre il documento conserva le quote risolte. Il riferimento dell’orizzontale equivalente è la corda BB–sommità del piantone. Il completamento della tappa 1 richiede ancora le altre modalità, il blocco quote e la convalida di un CSV reale.
+Il flusso telaio della prima tappa include ora le prove seguenti. Le issue #12 e #18 restano epic trasversali, con capacità di cockpit, fit e viste 3D previste dalle tappe successive.
 
-Usare **#18 con #12** per una prima PR su «Nuovo progetto → quote → salva e riapri → esporta». Portare per prime due fixture con geometrie diverse e una scelta esplicita delle quote pilotanti, riutilizzando le viste e la build già disponibili. Questo incremento di #18 può precedere #10, che resta il prerequisito per le viste di analisi delle interferenze. La convalida del CSV reale (#4) e la riproducibilità degli export (#5) possono procedere in parallelo. La prima PR della tappa 2 dopo le ruote porta forcella, serie sterzo e attacco come famiglie generiche, usando #7 anche per progetti diversi dall’Albarda.
+| Operazione | Implementazione e prova |
+| --- | --- |
+| Creare e riaprire | Preset personalizzato, strada, gravel e MTB rigida, nome e provenienza delle quote. JSON riapribile con modalità e blocchi persistenti. |
+| Geometria anteriore | Reach/stack, orizzontale equivalente/stack, orizzontale equivalente/angolo e front center/lunghezza sterzo. Conversioni verificate sui riferimenti geometrici del modello. |
+| Carro e BB | Lunghezza carro diretta o orizzontale, BB drop o altezza da terra. Il calcolo include assetto e raggi differenti. Soluzioni impossibili o ambigue sono rifiutate. |
+| Bloccare quote | Blocchi per quote numeriche e blocco telaio. Gli edit diretti e indiretti passano dalla stessa transazione, usata da Studio, CLI e MCP. Un edit fallito conserva il documento precedente. |
+| Analizzare il modello | Viste laterale e in pianta, quote derivate nell’ispettore, trascinamento compatibile con modalità e blocchi. |
+| Importare quote | Anteprima CSV con preset esplicito, campi importati, valori assunti e avvisi prima dell’accettazione. Supporto delle tabelle e dell’export verticale del singolo modello. |
+| Confrontare BikeCAD | Fixture numerica esportata dalla copia 20.1 disponibile, con convenzione della corda sella e categorie esplicite. [Provenienza e limiti della verifica](../research/bikecad-csv-validation.md). |
+| Scambiare il progetto | Stesse quote e vincoli dopo salvataggio, apertura e chiamata MCP. Export SVG e build SolidCraft/STEP sulla revisione validata. |
+
+Il front center qui è la distanza orizzontale BB–asse anteriore nelle coordinate del telaio, con stack mantenuto nel modo front center/lunghezza sterzo. Le modalità guidate dai contatti sella, manubrio e mani richiedono le famiglie di componenti e il fit delle tappe 2 e 3. Il confronto CSV copre il layout italiano esportato dalla 20.1 e le quote selezionate, con la precisione del file. La 24.5 rimane un riferimento documentale per l’estensione della copertura.
