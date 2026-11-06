@@ -326,7 +326,12 @@ pub fn execute(request: &Value, resources: &Resources) -> Value {
 
 /// Also handles malformed JSON and non-finite JSON literals without unwinding.
 pub fn execute_json(input: &str, resources: &Resources) -> Value {
-    match serde_json::from_str(input) {
+    execute_json_bytes(input.as_bytes(), resources)
+}
+
+/// Decode UTF-8 JSON bytes; malformed encoding is a recoverable request error.
+pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
+    match serde_json::from_slice(input) {
         Ok(request) => execute(&request, resources),
         Err(error) => response(
             Value::Null,

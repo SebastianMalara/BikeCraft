@@ -1,5 +1,5 @@
 //! Native host only. The core library never reads these paths or stdin.
-use bikecraft_core::{execute_json, Resources};
+use bikecraft_core::{execute_json_bytes, Resources};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -43,11 +43,20 @@ fn run() -> Result<(), String> {
         Resources::from_catalog(&serde_json::from_str(&raw).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     let stdin = io::stdin();
+    let mut input = stdin.lock();
+    let mut line = Vec::new();
     let mut stdout = io::stdout().lock();
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| e.to_string())?;
+    loop {
+        line.clear();
+        if input
+            .read_until(b'\n', &mut line)
+            .map_err(|e| e.to_string())?
+            == 0
+        {
+            break;
+        }
         let mut result = if let Some(count) = benchmark {
-            let request: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+            let request: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
             let action = || bikecraft_core::execute(&request, &resources);
             let first_start = Instant::now();
             let first = action();
@@ -67,7 +76,7 @@ fn run() -> Result<(), String> {
                 .collect();
             json!({"result":first,"samples_ms":samples,"first_call_ms":first_call_ms,"warmups":10})
         } else {
-            execute_json(&line, &resources)
+            execute_json_bytes(&line, &resources)
         };
         let response = if benchmark.is_some() {
             &mut result["result"]

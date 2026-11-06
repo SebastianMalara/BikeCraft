@@ -199,3 +199,15 @@ def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
         for kind in ('python','rust'):
             assert len(fixture[kind]['samples_ms']) == 2
             assert fixture[kind]['p95_ms'] == max(fixture[kind]['samples_ms'])
+
+
+def test_native_stream_recovers_after_invalid_utf8_and_json():
+    valid = json.dumps(witnesses.request('project.presets',{},request_id='still-alive')).encode()
+    completed = subprocess.run([str(ROOT/'target/release/bikecraft-core-cli'),'--catalog',str(ROOT/'src/bikecraft/data/catalog.json')],
+                               input=b'\xff\n{not-json}\n'+valid+b'\n',capture_output=True,check=True)
+    responses = [json.loads(line) for line in completed.stdout.splitlines()]
+    assert len(responses) == 3
+    for failure in responses[:2]:
+        assert failure['ok'] is False and 'result' not in failure
+        assert failure['errors'][0]['code'] == 'invalid_request'
+    assert responses[2]['ok'] is True and responses[2]['request_id'] == 'still-alive'
