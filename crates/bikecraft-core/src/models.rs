@@ -84,6 +84,8 @@ pub struct FrameSpec {
     pub rear_tire_width: Option<f64>,
     pub top_tube: TubeAssignment,
     pub down_tube: TubeAssignment,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub tube_overrides: std::collections::BTreeMap<String, crate::tubing::TubeOverride>,
     pub source_id: String,
 }
 impl Default for FrameSpec {
@@ -129,12 +131,19 @@ impl Default for FrameSpec {
                 trim_start: 10.,
                 reverse: false,
             },
+            tube_overrides: Default::default(),
             source_id: "nordest-albarda3".into(),
         }
     }
 }
 impl FrameSpec {
     pub fn validate(&self) -> CoreResult<()> {
+        for (key, tube) in &self.tube_overrides {
+            if !["top_tube", "down_tube", "seat_tube"].contains(&key.as_str()) {
+                return Err(CoreError::validation("Unknown custom tube role"));
+            }
+            tube.validate()?;
+        }
         let ranges = [
             (self.reach, 100., 700.),
             (self.stack, 200., 1000.),

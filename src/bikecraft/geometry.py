@@ -2,6 +2,7 @@
 import math
 from .models import FrameSpec
 from .catalog import get_tube, trimmed_profile, tube_volume
+from .tubing import resolve_tube
 
 
 def add(a,b): return [x+y for x,y in zip(a,b)]
@@ -48,13 +49,27 @@ def solve(spec: FrameSpec):
             "top_head_joint":sub(ht,scale(u,spec.top_joint_inset)),
             "down_head_joint":add(hb,scale(u,spec.down_joint_inset))}
     tubes={}
+    tubing={}
     for name,start,end,assignment in [("top_tube",st,points["top_head_joint"],spec.top_tube),
                                        ("down_tube",points["bb"],points["down_head_joint"],spec.down_tube)]:
-        stock=get_tube(assignment.code); length=norm(sub(end,start))
-        profile=trimmed_profile(stock,length,assignment.trim_start,assignment.reverse)
-        tubes[name]={"start":start,"end":end,"length":length,"stock":stock.model_dump(),
-                     "profile":profile,"volume_mm3":tube_volume(stock,profile),
-                     "trim_start":assignment.trim_start,"trim_end":stock.length-length-assignment.trim_start}
+        length=norm(sub(end,start))
+        if name in spec.tube_overrides:
+            custom=resolve_tube(spec.tube_overrides[name],start,end)
+            tubing[name]=custom
+            profile=[[x['s_mm'],x['section']['wall_mm']] for x in custom['stations']]
+            volume=custom['volume_mm3']
+            stock_info={'code':'CUSTOM','family':'user-defined','od':custom['stations'][0]['section']['height_mm'],
+                        'length':spec.tube_overrides[name].stock_length_mm,'source_id':custom['source']}
+            trim_start,trim_end=custom['trim_start_mm'],custom['trim_end_mm']
+        else:
+            stock=get_tube(assignment.code)
+            profile=trimmed_profile(stock,length,assignment.trim_start,assignment.reverse)
+            volume=tube_volume(stock,profile)
+            stock_info=stock.model_dump()
+            trim_start,trim_end=assignment.trim_start,stock.length-length-assignment.trim_start
+        tubes[name]={"start":start,"end":end,"length":length,"stock":stock_info,
+                     "profile":profile,"volume_mm3":volume,
+                     "trim_start":trim_start,"trim_end":trim_end}
     # Pitch the whole rigid frame to seat the unequal tire envelopes on one ground plane.
     rf=spec.front_bsd/2+spec.front_tire_height; rr=spec.rear_bsd/2+spec.rear_tire_height
     d=sub(axle,rear); theta=math.asin((rf-rr)/math.hypot(d[0],d[2]))-math.atan2(d[2],d[0])
@@ -72,10 +87,22 @@ def solve(spec: FrameSpec):
     tube_dx, tube_dz = (end_ground[0]-start_ground[0], end_ground[1]-start_ground[1])
     tube_length = math.hypot(tube_dx,tube_dz)
     standover = (start_ground[1]+end_ground[1])/2-ground_z + tubes['top_tube']['stock']['od']/2*abs(tube_dx)/tube_length
+    if 'top_tube' in tubing:
+        custom=tubing['top_tube']; midpoint=custom['path']['length_mm']/2
+        section=min(custom['sections'],key=lambda p:abs(p['s_mm']-midpoint))
+        def vertical(p): return p[0]*sn+p[2]*cs
+        standover=vertical(section['origin_mm'])-ground_z+max(
+            x*vertical(section['axis_u'])+y*vertical(section['axis_v']) for x,y in section['section']['outer'])
     ground_metrics = {'bb_height_mm': -ground_z, 'standover_mm':standover,
                       'trail_mm':trail, 'effective_head_angle_deg':math.degrees(math.atan2(steering_z,-steering_x)),
                       'front_center_ground_mm':front_ground[0], 'rear_center_ground_mm':-rear_ground[0]}
     seat = rounded_path([points["bb"], bend, st], 80)
+    seat_path=[points['bb'],bend,st]
+    if 'seat_tube' in spec.tube_overrides:
+        custom=resolve_tube(spec.tube_overrides['seat_tube'],points['bb'],st)
+        tubing['seat_tube']=custom
+        seat_path=custom['path']['points']
+        seat={'points':seat_path,'samples':[section['origin_mm'] for section in custom['sections']],'radius':None}
     chainstays = {}
     for side, sign in [('Left', 1), ('Drive', -1)]:
         start = [-15, sign*(spec.bb_width/2-8), 0]
@@ -95,12 +122,14 @@ def solve(spec: FrameSpec):
                               for side, sign in [('Left', 1), ('Drive', -1)]},
                "chainstay": {"od": 19, "wall": .9}, "legacy_yoke": {"diameter": 18},
                "bb_default_wall": 2, "seat_straight_radius_parameter": 80}
-    return {"coordinates":"BB origin; X forward, Y left, Z up; millimetres", "points":points,
-            "steering_axis":u,"tubes":tubes,"seat_path":[points["bb"],bend,st],
+    result={"coordinates":"BB origin; X forward, Y left, Z up; millimetres", "points":points,
+            "steering_axis":u,"tubes":tubes,"seat_path":seat_path,
             "seat_curve":seat,"chainstay_paths":chainstays,"study_proxies":proxies,
             "wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":math.degrees(theta),"ground_metrics":ground_metrics,
-            "warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.",
+            "warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.",
                         "Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.",
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
+    if tubing: result['tubing']=tubing
+    return result

@@ -1,0 +1,166 @@
+"""CAD translation of resolved custom tube sections; no second geometry solver."""
+import math
+
+
+def body_name(role):
+    return 'seat_tube_CUSTOM' if role == 'seat_tube' else role
+
+
+def _local_placement(station):
+    """An orthonormal sketch frame, and its robust axis-angle placement."""
+    origin = station['origin_mm']
+    basis = [station[key] for key in ('axis_u', 'axis_v', 'tangent')]
+    matrix = [[basis[column][row] for column in range(3)] for row in range(3)]
+    # Extract the largest quaternion component; unlike dividing by sin(angle),
+    # this also works for identity and half-turn rotations.
+    trace = sum(matrix[i][i] for i in range(3))
+    if trace > 0:
+        scale = 2 * math.sqrt(1 + trace)
+        quaternion = [scale / 4,
+                      (matrix[2][1] - matrix[1][2]) / scale,
+                      (matrix[0][2] - matrix[2][0]) / scale,
+                      (matrix[1][0] - matrix[0][1]) / scale]
+    else:
+        i = max(range(3), key=lambda index: matrix[index][index])
+        j, k = (i + 1) % 3, (i + 2) % 3
+        scale = 2 * math.sqrt(max(0, 1 + matrix[i][i] - matrix[j][j] - matrix[k][k]))
+        quaternion = [(matrix[k][j] - matrix[j][k]) / scale, 0, 0, 0]
+        quaternion[i + 1] = scale / 4
+        quaternion[j + 1] = (matrix[j][i] + matrix[i][j]) / scale
+        quaternion[k + 1] = (matrix[k][i] + matrix[i][k]) / scale
+    if quaternion[0] < 0:
+        quaternion = [-value for value in quaternion]
+    sine = math.sqrt(sum(value * value for value in quaternion[1:]))
+    axis = [value / sine for value in quaternion[1:]] if sine > 1e-14 else [0, 0, 1]
+    angle = math.degrees(2 * math.atan2(sine, quaternion[0]))
+
+    def local(vector):
+        result = [sum(a * b for a, b in zip(vector, direction)) for direction in basis]
+        # Remove harmless projection roundoff, so a straight tube has exactly
+        # parallel local sketch planes even when its world orientation changes.
+        return [round(value) if abs(value - round(value)) < 1e-11 else value for value in result]
+
+    return origin, local, axis, angle
+
+
+def loft_commands(role, tube):
+    """Select only the annular profile: selecting both regions fills the bore."""
+    name = body_name(role)
+    sections = tube['sections']
+    if len(sections) < 2:
+        raise ValueError('Custom tube requires at least two resolved sections')
+    origin, local, axis, angle = _local_placement(sections[0])
+    commands = []
+    profiles = []
+    def emit(command, **params):
+        commands.append({'command': command, 'params': params})
+    for index, station in enumerate(sections):
+        sketch = f'{name}_section_{index}'
+        section = station['section']
+        emit('sketch.create', name=sketch, plane={
+            'origin': local([a-b for a,b in zip(station['origin_mm'], origin)]),
+            'x_dir': local(station['axis_u']), 'y_dir': local(station['axis_v'])})
+        if section['kind'] in ('circle', 'round', 'oval'):
+            width, height, wall = (section[k] for k in ('width_mm', 'height_mm', 'wall_mm'))
+            for a, b in ((width/2, height/2), (width/2-wall, height/2-wall)):
+                if min(a, b) <= 0:
+                    raise ValueError('Custom tube has a collapsed inner section')
+                emit('sketch.ellipse', center=[0, 0],
+                     major=[a, 0] if a >= b else [0, b], minor_radius=min(a, b))
+            entities = ['e1', 'e2']
+        elif section['kind'] == 'rectangular':
+            entities = []
+            width, height, wall, radius = (section[k] for k in ('width_mm','height_mm','wall_mm','corner_radius_mm'))
+            arcs = 0
+            for label, x, y, r in [('outer',width/2,height/2,radius),
+                                  ('inner',width/2-wall,height/2-wall,max(radius-wall,0))]:
+                if r >= min(x,y)-1e-8:
+                    raise ValueError('Rounded rectangle radius leaves a degenerate straight edge')
+                ids = [f'{label}_{i}' for i in range(4)]
+                emit('sketch.line', points=[[x,y],[-x,y],[-x,-y],[x,-y]], ids=ids, closed=True, infer=False)
+                entities.extend(ids)
+                if r > 1e-8:
+                    emit('sketch.fillet', points=[f'{entity}.end' for entity in ids], radius=r)
+                    entities.extend(f'a{i}' for i in range(arcs+1,arcs+5))
+                    arcs += 4
+        elif section['kind'] == 'aero':
+            entities = []
+            for arc_index, label in enumerate(('outer','inner'), start=1):
+                profile = section['analytic_profile'][label]
+                emit('sketch.arc.center_point', center=profile['center'], start=profile['start'],
+                     sweep=profile['sweep_deg'], connect=False)
+                ids = [f'{label}_side_0',f'{label}_side_1']
+                emit('sketch.line', points=[profile['end'],profile['tip'],profile['start']],
+                     ids=ids, infer=False, connect=True)
+                entities.extend([f'a{arc_index}',*ids])
+        else:
+            raise ValueError('Unsupported custom tube section')
+        emit('sketch.constraint.fix', entities=entities, fixed=True)
+        emit('sketch.finish')
+        profiles.append({'sketch': sketch, 'profiles': [0]})
+    # A single smooth loft overshoots a piecewise-linear thickness schedule.
+    # Keep its derivative breaks at separate loft features, joined into one body.
+    boundaries = {0, len(sections)-1}
+    material = [s['s_mm'] for s in tube.get('stations', [])]
+    material += [s[key] for s in tube.get('path', {}).get('segments', []) for key in ('s0_mm', 's1_mm')]
+    for position in material:
+        matches = [i for i, section in enumerate(sections) if abs(section['s_mm']-position) < 1e-7]
+        if not matches:
+            raise ValueError('Resolved loft omits a material or path boundary')
+        boundaries.add(matches[0])
+    # The backend limit is per loft, not per whole tube. Split at an existing
+    # resolved plane without moving material stations or changing the profile.
+    ordered = sorted(boundaries)
+    for first,last in zip(ordered,ordered[1:]):
+        boundaries.update(range(first+49,last,49))
+    boundaries = sorted(boundaries)
+    for interval, (first, last) in enumerate(zip(boundaries, boundaries[1:])):
+        if last-first+1 > 50:
+            raise ValueError('A custom tube interval exceeds 50 loft sections')
+        params = {'sections': profiles[first:last+1], 'operation': 'new' if interval == 0 else 'join',
+                  'name': f'{name}_loft_{interval}'}
+        params.update({'body_name': name} if interval == 0 else {'targets': [name]})
+        emit('solid.loft', **params)
+    # Build near the origin before applying one exact rigid placement. This
+    # avoids kernel cap failures on rolled profiles in arbitrary world planes.
+    emit('solid.move', bodies=[name], axis=axis, angle=angle,
+         translate=origin, name=f'{name}_move')
+    return commands
+
+
+def section_envelope(tube):
+    """Envelope at the shared resolved planes, including exact ellipse extrema."""
+    lower = [math.inf]*3
+    upper = [-math.inf]*3
+    for station in tube['sections']:
+        section = station['section']
+        origin, u, v = (station[key] for key in ('origin_mm', 'axis_u', 'axis_v'))
+        if section['kind'] in ('circle', 'round', 'oval'):
+            a, b = section['width_mm']/2, section['height_mm']/2
+            extent = [math.hypot(a*x, b*y) for x, y in zip(u, v)]
+            for axis in range(3):
+                lower[axis] = min(lower[axis], origin[axis]-extent[axis])
+                upper[axis] = max(upper[axis], origin[axis]+extent[axis])
+        elif section['kind'] == 'rectangular':
+            a,b,r = section['width_mm']/2,section['height_mm']/2,section['corner_radius_mm']
+            extent = [abs(x)*(a-r)+abs(y)*(b-r)+r*math.hypot(x,y) for x,y in zip(u,v)]
+            for axis in range(3):
+                lower[axis] = min(lower[axis],origin[axis]-extent[axis])
+                upper[axis] = max(upper[axis],origin[axis]+extent[axis])
+        elif section['kind'] == 'aero':
+            profile = section['analytic_profile']['outer']
+            center, tip = profile['center'],profile['tip']
+            radius = math.dist(center,profile['start'])
+            for axis in range(3):
+                c = origin[axis]+center[0]*u[axis]+center[1]*v[axis]
+                t = origin[axis]+tip[0]*u[axis]+tip[1]*v[axis]
+                extent = radius*math.hypot(u[axis],v[axis])
+                lower[axis] = min(lower[axis],c-extent,t)
+                upper[axis] = max(upper[axis],c+extent,t)
+        else:
+            for x, y in section['outer']:
+                for axis in range(3):
+                    value = origin[axis]+x*u[axis]+y*v[axis]
+                    lower[axis] = min(lower[axis], value)
+                    upper[axis] = max(upper[axis], value)
+    return {'min': lower, 'max': upper}

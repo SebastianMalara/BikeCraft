@@ -141,6 +141,45 @@ def main():
     loaded=apply_project_changes(mass_doc,{}, {},mass_properties_changes={'loads':[cargo]})
     documents['assembly_mass_load'] = loaded.model_dump(mode='json')
     add('mass-load', 'assembly.solve', {'document':loaded.model_dump(mode='json')})
+    def tubing_stock(kind, sizes, *, stock_length=1000, **extra):
+        stations = [
+            dict(s_mm=position, kind=kind, width_mm=width, height_mm=height,
+                 wall_mm=wall, corner_radius_mm=corner)
+            for position, width, height, wall, corner in sizes
+        ]
+        return {'stock_length_mm':stock_length, 'source':'Synthetic profile for engine parity', 'stations':stations, **extra}
+
+    tubes = {
+        'top_tube': tubing_stock('oval', [(0,40,28,1,0), (600,46,34,0.8,0), (1000,50,36,1.4,0)],
+                                 reverse=True, trim_start_mm=20, roll_deg=30),
+        'down_tube': tubing_stock('rectangular', [(0,44,34,1.2,4), (1000,51,40,1.6,5)]),
+        'seat_tube': tubing_stock('round', [(0,30,30,1.4,0), (1000,30,30,1.4,0)], bends=[
+            {'fraction':0.3, 'offset_mm':17, 'radius_mm':45},
+            {'fraction':0.7, 'offset_mm':-14, 'radius_mm':38},
+        ]),
+    }
+    tubing_document = copy.deepcopy(road)
+    tubing_document['geometry']['tube_overrides'] = tubes
+    documents['advanced_tubing'] = tubing_document
+    add('tubing-solve', 'frame.solve', {'document':tubing_document})
+    add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
+    aero = tubing_stock('aero', [(0,36,52,1.4,0), (1000,38,56,1.2,0)], trim_start_mm=10, roll_deg=-20)
+    aero_document = copy.deepcopy(road)
+    aero_document['geometry']['tube_overrides'] = {'down_tube':aero}
+    documents['aero_tubing'] = aero_document
+    add('tubing-aero', 'frame.solve', {'document':aero_document})
+    add('tubing-clear-last', 'project.geometry', {'document':aero_document, 'changes':{'tube_overrides':{}}})
+    shallow_aero = tubing_stock('aero', [(0,36,36.1,1.4,0), (1000,36,36.1,1.4,0)])
+    add('tubing-aero-chord', 'project.geometry', {'document':road, 'changes':{'tube_overrides':{'down_tube':shallow_aero}}})
+    short = tubing_stock('round', [(0,30,30,1,0), (100,30,30,1,0)], stock_length=100)
+    add('tubing-short-stock', 'project.geometry', {'document':road, 'changes':{'tube_overrides':{'top_tube':short}}})
+    small_bend = {**tubes['seat_tube'], 'bends':[{'fraction':0.5, 'offset_mm':17, 'radius_mm':1}]}
+    add('tubing-bend-radius', 'project.geometry', {'document':road, 'changes':{'tube_overrides':{'seat_tube':small_bend}}})
+    # The radial maximum of this rounded rectangle falls between displayed vertices.
+    rounded_bend = tubing_stock('rectangular', [(0,50,30,1,4), (1000,50,30,1,4)],
+                                bends=[{'fraction':0.5, 'offset_mm':50, 'radius_mm':27.7}])
+    add('tubing-exact-rounded-radius', 'project.geometry',
+        {'document':road, 'changes':{'tube_overrides':{'seat_tube':rounded_bend}}})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     add('place', 'component.place', {'request': {'source': {'name': 'source', 'origin_mm': [3,7,11], 'x_axis':[0,1,0], 'z_axis':[1,0,0], 'basis':'proxy'}, 'target': {'name':'target', 'origin_mm':[70,-5,32], 'x_axis':[1,0,0], 'z_axis':[0,1,0], 'basis':'derived'}, 'facing':'opposed', 'roll_deg':47, 'offset_mm':23}})
     target = copy.deepcopy(road)
@@ -189,6 +228,17 @@ def main():
         raise RuntimeError('Zero spacer stack incorrectly counted as a missing physical component')
     if by_label['mass-stale']['result']['mass_properties']['groups']['combined']['mass_g'] is not None or by_label['mass-proxy-rejected']['ok']:
         raise RuntimeError('Stale or proxy mass incorrectly treated as valid')
+    tubing = by_label['tubing-solve']['result']['tubing']
+    if (tubing['top_tube']['stations'][0]['stock_s_mm'] != 980 or
+            len([s for s in tubing['seat_tube']['path']['segments'] if s['kind'] == 'arc']) != 2 or
+            by_label['tubing-aero-chord']['ok'] or by_label['tubing-short-stock']['ok'] or by_label['tubing-bend-radius']['ok']):
+        raise RuntimeError('Reversed material, multi-bend, or rejection witness failed')
+    cleared = by_label['tubing-clear-last']
+    if not cleared['ok'] or 'tube_overrides' in cleared['result']['document']['geometry']:
+        raise RuntimeError('Clearing the last override must restore the legacy document representation')
+    radius = by_label['tubing-exact-rounded-radius']
+    if radius['ok'] or 'radius' not in radius['errors'][0]['message'].lower():
+        raise RuntimeError('A rounded section must reject a bend radius below its exact radial maximum')
     previews = []
     for name, document in documents.items():
         model = load_project(document)

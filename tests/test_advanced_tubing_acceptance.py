@@ -1,0 +1,309 @@
+"""Independent geometry and stock accounting witnesses for study tubing."""
+import math
+
+import pytest
+from pydantic import ValidationError
+
+from bikecraft.tubing import TubeOverride, resolve_tube
+
+
+def stock(*, reverse=False, trim=0, bends=(), stations=None, length=500):
+    if stations is None:
+        stations = [
+            dict(s_mm=0, kind='oval', width_mm=50, height_mm=30, wall_mm=2),
+            dict(s_mm=length, kind='oval', width_mm=40, height_mm=20, wall_mm=2),
+        ]
+    return TubeOverride(stock_length_mm=length, trim_start_mm=trim, reverse=reverse,
+                        source='Independent fixture', stations=stations, bends=list(bends))
+
+
+def test_tapered_oval_volume_has_independent_closed_form():
+    tube = resolve_tube(stock(length=100), [0, 0, 0], [100, 0, 0])
+    # pi * integral_0^100 [(25-.05s)(15-.05s)-(23-.05s)(13-.05s)] ds
+    expected = math.pi * 100 * ((25*15-23*13) + (20*10-18*8)) / 2
+    assert tube['volume_mm3'] == pytest.approx(expected, rel=1e-9)
+    assert tube['stations'][0]['section']['width_mm'] == 50
+    assert tube['stations'][-1]['section']['width_mm'] == 40
+    assert tube['source'] == 'Independent fixture'
+
+
+def test_stock_trim_and_reversal_do_not_scale_material_stations():
+    forward = resolve_tube(stock(trim=50), [0, 0, 0], [100, 0, 0])
+    reverse = resolve_tube(stock(trim=50, reverse=True), [0, 0, 0], [100, 0, 0])
+    assert [s['stock_s_mm'] for s in forward['stations']] == pytest.approx([50, 150])
+    assert [s['stock_s_mm'] for s in reverse['stations']] == pytest.approx([450, 350])
+    assert [s['section']['width_mm'] for s in forward['stations']] == pytest.approx([49, 47])
+    assert [s['section']['width_mm'] for s in reverse['stations']] == pytest.approx([41, 43])
+    assert forward['trim_end_mm'] == pytest.approx(350)
+    assert reverse['trim_end_mm'] == pytest.approx(350)
+
+
+def test_bend_length_and_material_cut_use_arc_not_chord():
+    tube = resolve_tube(stock(bends=[dict(fraction=.5, offset_mm=100, radius_mm=50)]),
+                        [0, 0, 0], [200, 0, 0])
+    # The two 100-by-100 right triangles meet at 90 degrees; the fillet
+    # removes 50 mm on each side and replaces those lengths with a quarter circle.
+    expected = 2 * (math.hypot(100, 100) - 50) + 25 * math.pi
+    assert tube['path']['length_mm'] == pytest.approx(expected)
+    assert tube['stations'][-1]['stock_s_mm'] == pytest.approx(expected)
+    assert tube['trim_end_mm'] == pytest.approx(500 - expected)
+    segments = tube['path']['segments']
+    assert [s['kind'] for s in segments] == ['line', 'arc', 'line']
+    assert segments[1]['angle_rad'] == pytest.approx(math.pi / 2)
+    assert segments[1]['radius_mm'] == 50
+    mid_s = segments[1]['s0_mm'] + 25 * math.pi / 2
+    middle = next(s for s in tube['sections'] if abs(s['s_mm'] - mid_s) < 1e-8)
+    assert middle['origin_mm'] == pytest.approx([100, 0, -100 + 50 * (math.sqrt(2) - 1)])
+    assert middle['tangent'] == pytest.approx([1, 0, 0], abs=1e-12)
+    for left, right in zip(segments, segments[1:]):
+        assert left['end_mm'] == pytest.approx(right['start_mm'])
+
+
+def test_impossible_stock_and_bend_fail_instead_of_changing_dimensions():
+    with pytest.raises(ValueError, match='stock|Stock'):
+        resolve_tube(stock(length=100), [0, 0, 0], [101, 0, 0])
+    with pytest.raises(ValueError, match='radius|Radius'):
+        resolve_tube(stock(bends=[dict(fraction=.5, offset_mm=40, radius_mm=5)]),
+                     [0, 0, 0], [200, 0, 0])
+    with pytest.raises(ValidationError):
+        stock(stations=[dict(s_mm=0, kind='oval', width_mm=20, height_mm=10, wall_mm=5),
+                        dict(s_mm=500, kind='oval', width_mm=20, height_mm=10, wall_mm=5)])
+
+
+def test_two_bends_keep_material_station_and_independent_total_length():
+    stations = [dict(s_mm=s, kind='round', width_mm=30, height_mm=30, wall_mm=w)
+                for s, w in [(0, .7), (200, 1.2), (600, .9)]]
+    bends = [dict(fraction=1/3, offset_mm=50, radius_mm=40),
+             dict(fraction=2/3, offset_mm=-50, radius_mm=40)]
+    tube = resolve_tube(stock(length=600, trim=50, bends=bends, stations=stations),
+                        [0, 0, 0], [300, 0, 0])
+    angle = math.atan(.5) + math.pi / 4
+    original_polyline = 2 * math.hypot(100, 50) + math.hypot(100, 100)
+    expected = original_polyline - 4 * 40 * math.tan(angle / 2) + 2 * 40 * angle
+    assert tube['path']['length_mm'] == pytest.approx(expected)
+    assert [x['kind'] for x in tube['path']['segments']] == ['line', 'arc', 'line', 'arc', 'line']
+    internal = next(s for s in tube['stations'] if abs(s['stock_s_mm'] - 200) < 1e-8)
+    assert internal['s_mm'] == pytest.approx(150)
+    assert internal['section']['wall_mm'] == pytest.approx(1.2)
+    assert tube['trim_start_mm'] + tube['path']['length_mm'] + tube['trim_end_mm'] == pytest.approx(600)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_piecewise_hollow_loft_revision_keeps_or_replaces_all_feature_ids(tmp_path):
+    """Check the actual backend's joined features and native reopen, not just a plan."""
+    import json
+    import shutil
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.cad_updates import apply_revision, collect_map
+    from bikecraft.solidcraft import decode_result
+    from bikecraft.tubing_cad import loft_commands
+
+    def make_plan(walls):
+        sections = [dict(origin_mm=[0, 0, 100*i/(len(walls)-1)], axis_u=[1, 0, 0], axis_v=[0, 1, 0], tangent=[0, 0, 1],
+                         section=dict(kind='round', width_mm=28.6, height_mm=28.6, wall_mm=w))
+                    for i, w in enumerate(walls)]
+        commands = [c for c in loft_commands('top_tube', {'sections': sections}) if c['command'] not in ('solid.loft', 'solid.move')]
+        for i in range(len(walls)-1):
+            params = dict(sections=[dict(sketch=f'top_tube_section_{j}', profiles=[0]) for j in (i, i+1)],
+                          operation='new' if i == 0 else 'join', name=f'top_tube_loft_{i}')
+            params.update({'body_name': 'top_tube'} if i == 0 else {'targets': ['top_tube']})
+            commands.append(dict(command='solid.loft', params=params))
+        commands.append(dict(command='solid.move', params=dict(name='top_tube_move', bodies=['top_tube'],
+                                                               translate=[1, 2, 3])))
+        return {'commands': commands}
+
+    server = StdioServerParameters(command=shutil.which('solidcraft-cli'),
+                                   args=['mcp', '--headless', '--allow-path', str(tmp_path)])
+    async with stdio_client(server) as (rx, tx):
+        async with ClientSession(rx, tx) as session:
+            await session.initialize()
+            async def call(tool, args):
+                return decode_result(await session.call_tool(tool, args))
+            await call('new_design', {'name': 'piecewise hollow revision'})
+            first = make_plan([.9, .9, .6, .9, .9])
+            first_path = tmp_path / 'plan.json'
+            first_path.write_text(json.dumps(first))
+            await call('batch', {'commands': first['commands'], 'verbose': False, 'rollback': True})
+            initial = await collect_map(call, first, first_path)
+            measured = await call('measure', {})
+            # Exact integration of pi*(R²-(R-t)²) for the four linear wall spans.
+            r = 14.3
+            walls = [.9, .9, .6, .9, .9]
+            expected = sum(math.pi*25*(r*(a+b) - (a*a+a*b+b*b)/3)
+                           for a, b in zip(walls, walls[1:]))
+            assert measured['body_count'] == 1
+            assert measured['bodies'][0]['closed']
+            assert measured['total']['volume_mm3'] == pytest.approx(expected, rel=5e-4)
+            source = dict(plan=first, path=tmp_path, map=initial,
+                          manifest={'document_sha256': 'fixture'}, manifest_sha256='fixture')
+            second = make_plan([.9, .9, .7, .9, .9])
+            second_path = tmp_path / 'plan2.json'
+            second_path.write_text(json.dumps(second))
+            report, updated = await apply_revision(call, source, second, second_path)
+            assert report['preserved'] == ['top_tube']
+            assert updated['bodies']['top_tube']['producer_id'] == initial['bodies']['top_tube']['producer_id']
+            assert updated['bodies']['top_tube']['joins'] == initial['bodies']['top_tube']['joins']
+            await call('save', {'path': str(tmp_path / 'updated.solidcraft')})
+            await call('open', {'path': str(tmp_path / 'updated.solidcraft')})
+            assert await collect_map(call, second, second_path) == updated
+            changed_walls = [.9, .9, .7, .9, .9]
+            changed_volume = sum(math.pi*25*(r*(a+b) - (a*a+a*b+b*b)/3)
+                                 for a, b in zip(changed_walls, changed_walls[1:]))
+            reopened = await call('measure', {})
+            assert reopened['total']['volume_mm3'] == pytest.approx(changed_volume, rel=5e-4)
+            assert reopened['bodies'][0]['kernel']['shells'] == 1
+            assert reopened['bodies'][0]['bbox']['min'] == pytest.approx([-13.3, -12.3, 3], abs=.01)
+            first_path.write_text(second_path.read_text())
+            source.update(plan=second, map=updated)
+            third = make_plan([.9, .7, .9])
+            third_path = tmp_path / 'plan3.json'
+            third_path.write_text(json.dumps(third))
+            report, replaced = await apply_revision(call, source, third, third_path)
+            assert report['replaced'] == ['top_tube']
+            assert replaced['bodies']['top_tube']['producer_id'] != initial['bodies']['top_tube']['producer_id']
+            assert [f['name'] for f in replaced['bodies']['top_tube']['joins']] == ['top_tube_loft_1', 'top_tube_move']
+
+
+def test_cad_validation_rejects_wrong_volume_envelope_and_open_tube():
+    from bikecraft.solidcraft import BuildValidationError, validate_custom_tubes
+    tube = resolve_tube(stock(length=100), [0, 0, 0], [100, 0, 0])
+    volume = math.pi * 100 * ((25*15-23*13) + (20*10-18*8)) / 2
+    body = {'name': 'top_tube', 'closed': True, 'kernel': {'shells': 1}, 'volume_mm3': volume,
+            'bbox': {'min': [0, -25, -15], 'max': [100, 25, 15]}}
+    geometry = {'tubing': {'top_tube': tube}}
+    assert validate_custom_tubes(geometry, {'bodies': [body]})[0]['passed']
+    for changed in [dict(body, volume_mm3=volume*1.002),
+                    dict(body, volume_mm3=float('nan')),
+                    dict(body, closed=False),
+                    dict(body, kernel={'shells': 2}),
+                    dict(body, bbox={'min': [0, -25.3, -15], 'max': [100, 25, 15]})]:
+        with pytest.raises(BuildValidationError):
+            validate_custom_tubes(geometry, {'bodies': [changed]})
+
+
+def test_oval_axis_reduction_is_not_a_normal_minimum_wall_guarantee():
+    tube = resolve_tube(stock(length=100), [0, 0, 0], [100, 0, 0])
+    section = tube['stations'][0]['section']
+    assert section['wall_mm'] == 2
+    # A point on the stated inner ellipse is less than 2 mm from an outer
+    # ellipse point, so the minimum separation cannot be 2 mm everywhere.
+    outer = [25*math.cos(math.radians(45)), 15*math.sin(math.radians(45))]
+    inner = [23*math.cos(math.radians(43)), 13*math.sin(math.radians(43))]
+    assert math.dist(outer, inner) < 1.95
+
+
+def test_native_frame_uses_unscaled_oval_stock_and_independent_area():
+    import json
+    from pathlib import Path
+    from bikecraft.native_runtime import run
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    tube_stock = stock(length=1200, trim=20).model_dump(mode='json')
+    # Keep a constant ellipse so volume is independent of frame orientation.
+    tube_stock['stations'][1].update(width_mm=50, height_mm=30)
+    document['geometry']['tube_overrides'] = {'top_tube': tube_stock}
+    result = run('frame.solve', {'document': document})
+    tube = result['tubing']['top_tube']
+    endpoints = result['tubes']['top_tube']
+    length = math.dist(endpoints['start'], endpoints['end'])
+    assert tube['path']['length_mm'] == pytest.approx(length, abs=1e-7)
+    assert tube['volume_mm3'] == pytest.approx(math.pi * (25*15 - 23*13) * length, rel=1e-8)
+    assert tube['stations'][0]['stock_s_mm'] == pytest.approx(20)
+    assert tube['stations'][-1]['stock_s_mm'] == pytest.approx(20 + length)
+    assert tube['trim_end_mm'] == pytest.approx(1200 - 20 - length)
+    assert tube['source'] == 'Independent fixture'
+
+
+def test_native_two_bends_preserve_unscaled_internal_butting_station():
+    import json
+    from pathlib import Path
+    from bikecraft.native_runtime import run
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    stations = [dict(s_mm=s, kind='round', width_mm=30, height_mm=30, wall_mm=w)
+                for s, w in [(0, .7), (200, 1.2), (1200, .9)]]
+    bends = [dict(fraction=1/3, offset_mm=50, radius_mm=40),
+             dict(fraction=2/3, offset_mm=-50, radius_mm=40)]
+    document['geometry']['tube_overrides'] = {'top_tube': stock(length=1200, trim=20,
+                                                                stations=stations, bends=bends).model_dump(mode='json')}
+    result = run('frame.solve', {'document': document})
+    tube, endpoints = result['tubing']['top_tube'], result['tubes']['top_tube']
+    d = math.dist(endpoints['start'], endpoints['end']) / 3
+    angle = math.atan(50/d) + math.atan(100/d)
+    expected = 2*math.hypot(d, 50) + math.hypot(d, 100) - 160*math.tan(angle/2) + 80*angle
+    assert tube['path']['length_mm'] == pytest.approx(expected, abs=1e-7)
+    assert [x['kind'] for x in tube['path']['segments']] == ['line', 'arc', 'line', 'arc', 'line']
+    station = next(x for x in tube['stations'] if abs(x['stock_s_mm'] - 200) < 1e-7)
+    assert station['s_mm'] == pytest.approx(180)
+    assert station['section']['wall_mm'] == pytest.approx(1.2)
+
+
+
+def test_analytic_rounded_rectangle_and_teardrop_areas():
+    rounded_stations = [dict(s_mm=s, kind='rectangular', width_mm=36, height_mm=44,
+                             wall_mm=1, corner_radius_mm=4) for s in (0, 100)]
+    rounded = resolve_tube(stock(length=100, stations=rounded_stations), [0, 0, 0], [100, 0, 0])
+    rounded_area = (36*44 - (4-math.pi)*4**2) - (34*42 - (4-math.pi)*3**2)
+    assert rounded['volume_mm3'] == pytest.approx(rounded_area*100, rel=1e-8)
+    aero_stations = [dict(s_mm=s, kind='aero', width_mm=30, height_mm=40,
+                          wall_mm=1) for s in (0, 100)]
+    aero = resolve_tube(stock(length=100, stations=aero_stations), [0, 0, 0], [100, 0, 0])
+    outer_area = 225*math.pi - 225*math.acos(3/5) + 300
+    assert aero['volume_mm3'] == pytest.approx(outer_area*(1-(14/15)**2)*100, rel=1e-8)
+
+
+@pytest.mark.parametrize('kind,width,height,corner,area', [
+    ('rectangular', 36, 44, 4, (36*44-(4-math.pi)*16)-(34*42-(4-math.pi)*9)),
+    ('aero', 30, 40, 0, (225*math.pi-225*math.acos(3/5)+300)*(1-(14/15)**2)),
+])
+def test_native_analytic_section_volume_matches_closed_form(kind, width, height, corner, area):
+    import json
+    from pathlib import Path
+    from bikecraft.native_runtime import run
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    stations = [dict(s_mm=s, kind=kind, width_mm=width, height_mm=height,
+                     wall_mm=1, corner_radius_mm=corner) for s in (0, 1200)]
+    document['geometry']['tube_overrides'] = {'top_tube': stock(length=1200, stations=stations).model_dump(mode='json')}
+    result = run('frame.solve', {'document': document})
+    endpoints = result['tubes']['top_tube']
+    length = math.dist(endpoints['start'], endpoints['end'])
+    assert result['tubing']['top_tube']['volume_mm3'] == pytest.approx(area*length, rel=1e-8)
+
+
+@pytest.mark.parametrize('axis,angle', [([0, 0, 1], 0), ([1, 0, 0], 180),
+                                       ([1/math.sqrt(3)]*3, 180),
+                                       ([1/math.sqrt(14), 2/math.sqrt(14), 3/math.sqrt(14)], 67)])
+def test_local_cad_placement_reconstructs_world_frame(axis, angle):
+    from bikecraft.tubing_cad import _local_placement
+    def rotate(vector, direction, degrees):
+        radians = math.radians(degrees)
+        c, s = math.cos(radians), math.sin(radians)
+        cross = [direction[1]*vector[2]-direction[2]*vector[1],
+                 direction[2]*vector[0]-direction[0]*vector[2],
+                 direction[0]*vector[1]-direction[1]*vector[0]]
+        dot = sum(a*b for a, b in zip(direction, vector))
+        return [c*x+s*y+(1-c)*dot*z for x, y, z in zip(vector, cross, direction)]
+    basis = [rotate(v, axis, angle) for v in ([1, 0, 0], [0, 1, 0], [0, 0, 1])]
+    station = dict(origin_mm=[23, -7, 51], axis_u=basis[0], axis_v=basis[1], tangent=basis[2])
+    origin, local, restored_axis, restored_angle = _local_placement(station)
+    for index, direction in enumerate(basis):
+        expected = [float(i == index) for i in range(3)]
+        assert local(direction) == pytest.approx(expected, abs=1e-10)
+        assert rotate(expected, restored_axis, restored_angle) == pytest.approx(direction, abs=1e-10)
+    vector = [3, -4, 8]
+    world = [sum(x*y for x, y in zip(row, vector)) for row in zip(*basis)]
+    assert rotate(local(world), restored_axis, restored_angle) == pytest.approx(world, abs=1e-10)
+    assert origin == [23, -7, 51]
+
+
+def test_reopened_custom_body_matches_by_geometry_and_requires_one_shell():
+    from bikecraft.solidcraft import BuildValidationError, validate_step_roundtrip
+    body = {'name': 'top_tube', 'closed': True, 'kernel': {'shells': 1}, 'volume_mm3': 12000,
+            'bbox': {'min': [0, -20, -15], 'max': [100, 20, 15]}}
+    source = {'bodies': [body]}
+    renamed = dict(body, name='Imported STEP body')
+    result = validate_step_roundtrip(source, {'bodies': [renamed]}, single_shell_bodies={'top_tube'})
+    assert result['body_checks'][0]['step_body'] == 'Imported STEP body'
+    with pytest.raises(BuildValidationError):
+        validate_step_roundtrip(source, {'bodies': [dict(renamed, kernel={'shells': 2})]},
+                                single_shell_bodies={'top_tube'})

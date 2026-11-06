@@ -23,6 +23,23 @@ def _radial_outline(profile):
     return outline
 
 
+def _convex_hull(vertices):
+    points = sorted(set(vertices))
+
+    def half(sequence):
+        hull = []
+        for x, y in sequence:
+            while len(hull) >= 2:
+                a, b = hull[-2:]
+                if (b[0]-a[0])*(y-a[1]) - (b[1]-a[1])*(x-a[0]) > 1e-9:
+                    break
+                hull.pop()
+            hull.append((x, y))
+        return hull
+
+    return half(points)[:-1] + half(reversed(points))[:-1]
+
+
 def _smooth_closed_path(points):
     """Interpolate the projected resolved sections with short cubic segments."""
     if len(points)<3: raise ValueError('Saddle requires at least three sections')
@@ -76,6 +93,26 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         (x1, y1), (x2, y2) = project(a), project(b)
         markup.append(f'<text x="{(x1+x2)/2:.2f}" y="{(y1+y2)/2+text_y:.2f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="26">{escape(label)}</text>')
+
+    def tube_projection(role, path, diameter):
+        markup.append(f'<g data-tube="{role}">')
+        resolved = geometry.get("tubing", {}).get(role)
+        points = []
+        if resolved:
+            rings = []
+            for sample in resolved["sections"]:
+                origin, axis_u, axis_v = (sample[key] for key in ("origin_mm", "axis_u", "axis_v"))
+                rings.append([project([origin[i] + u*axis_u[i] + v*axis_v[i] for i in range(3)])
+                              for u, v in sample["section"]["outer"]])
+            bands = [_convex_hull(a+b) for a, b in zip(rings, rings[1:])]
+            shape = " ".join("M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in band) + " Z"
+                             for band in bands)
+            markup.append(f'<path d="{shape}" fill="#24392d"/>')
+            points = list(itertools.chain.from_iterable(rings))
+        else:
+            polyline(path, "#24392d", diameter)
+        markup.append("</g>")
+        return points
 
     def wheel_projection(wheel):
         x, _, z = wheel["center_mm"]
@@ -174,15 +211,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 for signs in itertools.product((-1,1),repeat=3):
                     point=[center[i]+sum(signs[j]*half[j]*axes[j][i] for j in range(3)) for i in range(3)]
                     vertices.append(project(point))
-                points=sorted(set(vertices))
-                def turn(a,b,c): return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-                def hull_half(sequence):
-                    hull=[]
-                    for point in sequence:
-                        while len(hull)>=2 and turn(hull[-2],hull[-1],point)<=1e-9: hull.pop()
-                        hull.append(point)
-                    return hull
-                hull=hull_half(points)[:-1]+hull_half(reversed(points))[:-1]
+                hull = _convex_hull(vertices)
                 coords=' '.join(f'{x:.3f},{y:.3f}' for x,y in hull)
                 markup.append(f'<polygon points="{coords}" fill="#63766a" stroke="#44564b" stroke-width="1" stroke-linejoin="round"/>')
                 extents.extend(vertices)
@@ -220,9 +249,10 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         else:
             polyline([points["fork_crown"], front], "#8b9f92", 12)
         polyline([points["head_bottom"], points["head_top"]], "#24392d", spec.head_od)
-        for tube in geometry["tubes"].values():
-            polyline([tube["start"], tube["end"]], "#24392d", tube["stock"]["od"])
-        polyline(geometry["seat_curve"]["samples"], "#24392d", spec.seat_od)
+        tube_extents = []
+        for role, tube in geometry["tubes"].items():
+            tube_extents.extend(tube_projection(role, [tube["start"], tube["end"]], tube["stock"].get("od")))
+        tube_extents.extend(tube_projection("seat_tube", geometry["seat_curve"]["samples"], spec.seat_od))
         polyline([points["seat_top"], rear], "#54735e", 16)
         polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
         ring(points["bb"], spec.bb_od/2, "#24392d", 3, "#edf3ef")
@@ -244,7 +274,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in seating_projection() + drivetrain_projection():
+        for x, y in tube_extents + seating_projection() + drivetrain_projection():
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)

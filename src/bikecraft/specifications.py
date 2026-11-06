@@ -76,6 +76,8 @@ class SpecDocument(StrictModel):
         # Copy first: never mutate an evidence mapping owned by the caller.
         evidence=dict(self.evidence)
         for name in FrameSpec.model_fields:
+            if name == 'tube_overrides' and not self.geometry.tube_overrides and name not in evidence:
+                continue
             if name not in evidence:
                 explicit=name in self.geometry.model_fields_set
                 evidence[name]=FieldEvidence(
@@ -111,9 +113,9 @@ def normalize_document(payload: dict):
 def compare_documents(before: dict, after: dict):
     a,b=load_document(before),load_document(after)
     ga,gb=a.geometry.model_dump(),b.geometry.model_dump()
-    geometry_changes=[{'field':key,'before':ga[key],'after':gb[key]} for key in ga if ga[key]!=gb[key]]
-    evidence_changes=[{'field':key,'before':a.evidence[key].model_dump(),'after':b.evidence[key].model_dump()}
-                      for key in ga if a.evidence[key]!=b.evidence[key]]
+    geometry_changes=[{'field':key,'before':ga.get(key),'after':gb.get(key)} for key in FrameSpec.model_fields if ga.get(key)!=gb.get(key)]
+    evidence_changes=[{'field':key,'before':a.evidence[key].model_dump() if key in a.evidence else None,'after':b.evidence[key].model_dump() if key in b.evidence else None}
+                      for key in FrameSpec.model_fields if a.evidence.get(key)!=b.evidence.get(key)]
     ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
     constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
     return {'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,

@@ -1,0 +1,40 @@
+# Tubazioni avanzate: contratto e verifiche
+
+BC-003 / issue #3 è **parziale e aperta**. Il presente documento descrive il modello di studio e le prove disponibili; non dichiara la parità completa con BikeCAD. La matrice completa e lo stato di parità restano nel [rapporto BikeCAD](bikecad-parity-report.md) e nella [copertura](bikecad-coverage.md).
+
+Il percorso standard senza override taglia i profili di spessore dei tubi di catalogo senza scalarli e genera i tubi superiore e obliquo circolari; piantone e foderi usano geometrie di studio limitate. I profili di catalogo non attribuiscono automaticamente tubi Columbus a un telaio Nordest. [Catalogo](../../src/bikecraft/catalog.py) · [Compiler](../../src/bikecraft/solidcraft.py)
+
+## Confronto con le fonti
+
+- La guida BikeCAD descrive sezioni ellittiche con altezza e larghezza indipendenti alle due estremità, anche nel triangolo principale. La larghezza influisce sul profilo di sgolatura; la sola vista laterale non ne prova la forma. [Tubi ovalizzati](https://bikecad.ca/ovalized)
+- La guida distingue la curva definita dalla posizione e dalla deflessione dell'intersezione teorica, con un raggio, dal metodo che usa lunghezza diritta, angolo e raggio in successione. Cambiare il raggio non sposta il vertice teorico nel primo metodo; nel secondo sposta le pieghe successive. Una conversione va verificata, non presunta. [Curve](https://bikecad.ca/curved_tubes) · [Metodo alternativo](https://bikecad.ca/curved_tubes_new_method)
+- Il controllo delle curve BikeCAD evidenzia un raggio che non entra nelle lunghezze disponibili. Per BikeCraft occorre inoltre distinguere il controllo locale da intersezioni di tratti distanti. [Curve problematiche](https://bikecad.ca/problem_curves)
+- BikeCAD documenta profili sterzo costanti, variabili, aero e conici, e una libreria le cui scelte non impostano automaticamente la lunghezza totale. [Profili sterzo](https://www.bikecad.ca/headtube_profiles)
+- I tubi rettangolari compaiono nelle note della versione 24. La pagina specifica collegata dalla guida non era accessibile durante questa verifica; non si deducono dettagli dei controlli o dell'interpolazione dal solo titolo. [Note v24](https://www.bikecad.ca/version_24) · [Guida](https://www.bikecad.ca/user_guide)
+
+Le fonti indicano operazioni da confrontare, non una prova di equivalenza con ogni versione BikeCAD. L'audit dal vivo disponibile riguarda la 20.1; le aggiunte fino alla 24.5 restano documentali.
+
+## Modello di studio e limiti
+
+Gli override dei tubi superiore, obliquo e piantone dichiarano sezione, dimensioni, orientamento, stazioni di spessore, lunghezza e provenienza del grezzo, estremità iniziale e verso. Il taglio conserva le stazioni materiali senza riscalarle, inclusa l'inversione del verso; la coordinata materiale su una curva è misurata lungo la lunghezza del percorso, non lungo la corda. Dimensioni e spessori sono in millimetri e interpolati linearmente tra le stazioni. Una sezione ovale definita da ellissi interne ed esterne concentriche **non garantisce uno spessore costante misurato lungo la normale**: il metodo e la sua limitazione devono essere dichiarati. I profili non misurati o di fantasia restano identificati come geometria di studio.
+
+Le curve del modello sono raccordi circolari tra segmenti: le stazioni materiali seguono la lunghezza dei tratti rettilinei e degli archi, e le sezioni mantengono un orientamento coerente lungo il percorso. Il controllo del solo raggio locale non dimostra l'assenza di auto-intersezioni fra tratti distanti: validare separatamente tale caso oppure riportarlo come non verificato. Rifiutare profili interni non validi, pareti nulle o negative e raccordi che non entrano nei tratti disponibili senza pubblicare una revisione non valida. Le sezioni e la traiettoria usate per disegni, CAD e STEP devono riferirsi agli stessi dati del documento.
+
+I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Restano da realizzare sleeve, offset dedicati e ponticelli, la generalizzazione agli altri tubi e verifiche continue delle auto-intersezioni. Sgolature e dime rimangono prove di officina distinte.
+
+## Testimoni indipendenti e prove ancora aperte
+
+| Caso | Risultato indipendente |
+| --- | --- |
+| Ovale cavo diritto | Sezione esterna con semiassi 25 e 15 mm, interna 23 e 13 mm, lunghezza 100 mm: volume `π × (25×15 − 23×13) × 100 = 23876.104 mm³`. Le due ellissi definiscono un anello, non un offset normale costante. |
+| Ovale cavo rastremato | Su 100 mm, semiassi esterni 25×15 → 20×10 e interni 23×13 → 18×8, interpolati linearmente: integrare indipendentemente `π(a(s)b(s)−ai(s)bi(s))`, ottenendo 20734.512 mm³. Misurare anche le sezioni iniziale, intermedia e finale. |
+| Arco e stazione materiale | Segmento 100 mm lungo +X, arco planare di raggio 50 mm e 90°, poi segmento 80 mm: lunghezza `180 + 25π` mm e fine `[150,130]` nel piano. Alla stazione 120 mm il punto è `[100+50 sin(0.4), 50(1−cos(0.4))]` mm. Verificare tangenti e stazioni prima, dentro e dopo l'arco. |
+| Grezzo e verso | Usare un profilo di spessore **asimmetrico** con stazioni note, tagliarlo attraversando una transizione e confrontare in entrambe le direzioni gli estremi interpolati, tutte le stazioni interne e gli scarti. Verificare che la somma taglio + scarti dia il grezzo. |
+| Due pieghe | Usare due raccordi con raggi e deflessioni noti; confrontare punti, tangenti e somma delle lunghezze con un calcolo indipendente. Provare raggi impossibili, curve che si sovrappongono e due tratti lontani che si intersecano. |
+| Regressione | Aprire un documento senza override, risalvarlo e confrontare geometria e provenienza; non assegnare automaticamente una marca a un telaio. |
+
+Le sezioni arrotondate usano quattro linee e quattro archi esatti per ogni contorno. Il profilo aero generico usa un arco circolare posteriore e due lati tangenti; la sezione interna è l'offset omotetico dichiarato dal modello. I campioni in anteprima approssimano questi profili analitici. Il modello è geometria di studio, non un profilo di un produttore o una qualifica strutturale.
+
+Il loft conserva i cambi di pendenza dello spessore con intervalli uniti e seleziona esplicitamente la regione anulare. I profili vengono costruiti in coordinate locali e collocati con un unico movimento rigido; le revisioni a topologia invariata conservano e verificano gli identificativi delle feature, incluso il movimento. Le verifiche confrontano volumi e ingombri, richiedono corpo chiuso con una sola shell e riaprono i file nativi e STEP. Una sola shell è una condizione necessaria, non una prova completa della forma interna. Per esempio, un ovale cavo rastremato ha prodotto 20734,342 mm³ nativi e 20734,340 mm³ in STEP, contro 20734,512 mm³ analitici. Un rettangolo arrotondato diritto con spessore variabile ha prodotto 99303,949 mm³ contro 99309,702 mm³ analitici; un profilo aero rastremato ha prodotto 19339,904 mm³ contro 19344,772 mm³ integrati indipendentemente. Questi casi isolati non certificano tutte le curve o la fabbricabilità. Le verifiche automatiche sono in [test indipendenti](../../tests/test_advanced_tubing_acceptance.py) e [test CAD](../../tests/test_tubing_cad.py).
+
+L’esempio [advanced-tubing.json](../../examples/advanced-tubing.json) è riapribile nello Studio. La prova reale browser–HTTP–CAD ha generato e revisionato nove solidi, preservando le nove feature produttrici e i file della sorgente byte per byte; orientamento dell’orizzontale 30°→45° e dell’obliquo 0°→10°. I tre tubi custom hanno superato il controllo di volume entro lo 0,1%, insieme alle riaperture native e STEP.

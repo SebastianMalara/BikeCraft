@@ -115,6 +115,9 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
 #drawing [data-wheel] { cursor: pointer; }
 #drawing [data-component], #drawing [data-seating], #drawing [data-drivetrain] { cursor: pointer; }
+#drawing [data-tube] { cursor: pointer; }
+#drawing .selected-tube > polyline { stroke: #48764c; }
+#drawing .selected-tube > path { fill: #48764c; }
 #drawing .selected-component > polyline { stroke: #48764c; }
 #drawing .selected-seating, #drawing .selected-drivetrain { filter: drop-shadow(0 0 2px #48764c); }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }
@@ -122,6 +125,14 @@ dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; bo
 dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#tube-editor { width: min(520px, calc(100% - 24px)); }
+.tube-edit-grid { margin-top: 8px; }
+.tube-checkbox { display: block; margin: 8px 0; font-size: 13px; }
+.tube-checkbox input { width: auto; }
+.tube-row { margin: 10px 0; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.tube-row legend { padding: 0; font-weight: 650; font-size: 13px; }
+.tube-row button { margin-top: 6px; }
+#tube-section-diagram { display: block; width: 100%; height: 116px; margin-top: 8px; background: #f7faf6; border-radius: 6px; }
 #discard-notice, .discard-notice { padding: 8px 10px; border: 1px solid #e4d2ac; border-radius: 5px; background: #fff7e5; color: #674719; }
 #csv-dialog { width: min(530px, calc(100% - 24px)); }
 #csv-review { padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

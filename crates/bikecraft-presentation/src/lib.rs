@@ -77,6 +77,80 @@ fn dimension(m: &mut String, a: [f64; 3], b: [f64; 3], side: bool) {
 fn samples(v: &Value) -> Vec<[f64; 3]> {
     v.as_array().unwrap().iter().map(p).collect()
 }
+fn convex_hull(mut points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    points.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+    fn half<'a>(points: impl Iterator<Item = &'a (f64, f64)>) -> Vec<(f64, f64)> {
+        let mut hull: Vec<(f64, f64)> = Vec::new();
+        for &point in points {
+            while hull.len() >= 2 {
+                let (a, b) = (hull[hull.len() - 2], hull[hull.len() - 1]);
+                if (b.0 - a.0) * (point.1 - a.1) - (b.1 - a.1) * (point.0 - a.0) > 1e-9 {
+                    break;
+                }
+                hull.pop();
+            }
+            hull.push(point);
+        }
+        hull
+    }
+    let mut lower = half(points.iter());
+    let mut upper = half(points.iter().rev());
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    lower
+}
+
+fn tube_projection(
+    markup: &mut String,
+    role: &str,
+    resolved: &Value,
+    legacy_path: &[[f64; 3]],
+    diameter: f64,
+) -> Vec<(f64, f64)> {
+    write!(markup, "<g data-tube=\"{role}\">").unwrap();
+    let Some(sections) = resolved["sections"].as_array() else {
+        poly(markup, legacy_path, true, "#24392d", diameter);
+        markup.push_str("</g>");
+        return Vec::new();
+    };
+    let rings: Vec<Vec<(f64, f64)>> = sections
+        .iter()
+        .map(|station| {
+            let origin = p(&station["origin_mm"]);
+            let u = p(&station["axis_u"]);
+            let v = p(&station["axis_v"]);
+            station["section"]["outer"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| {
+                    project(
+                        [0, 1, 2].map(|i| origin[i] + n(&q[0]) * u[i] + n(&q[1]) * v[i]),
+                        true,
+                    )
+                })
+                .collect()
+        })
+        .collect();
+    let path = rings
+        .windows(2)
+        .map(|pair| {
+            let band = convex_hull(pair[0].iter().chain(&pair[1]).copied().collect());
+            let points = band
+                .iter()
+                .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                .collect::<Vec<_>>()
+                .join(" L ");
+            format!("M {points} Z")
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    write!(markup, "<path d=\"{path}\" fill=\"#24392d\"/></g>").unwrap();
+    rings.into_iter().flatten().collect()
+}
+
 fn wheel(m: &mut String, w: &Value, side: bool) {
     let [x, _, z] = p(&w["center_mm"]);
     write!(
@@ -343,28 +417,7 @@ fn drivetrain_projection(
                     }
                 }
                 extent.extend(points.iter().copied());
-                points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-                points.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
-                fn half<'a>(points: impl Iterator<Item = &'a (f64, f64)>) -> Vec<(f64, f64)> {
-                    let mut h: Vec<(f64, f64)> = Vec::new();
-                    for &p in points {
-                        while h.len() >= 2 {
-                            let (a, b) = (h[h.len() - 2], h[h.len() - 1]);
-                            if (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) > 1e-9 {
-                                break;
-                            }
-                            h.pop();
-                        }
-                        h.push(p);
-                    }
-                    h
-                }
-                let mut lo = half(points.iter());
-                let mut hi = half(points.iter().rev());
-                lo.pop();
-                hi.pop();
-                lo.extend(hi);
-                let coords = lo
+                let coords = convex_hull(points)
                     .iter()
                     .map(|(x, y)| format!("{x:.3},{y:.3}"))
                     .collect::<Vec<_>>()
@@ -474,22 +527,28 @@ fn render(
             "#24392d",
             spec.head_od,
         );
-        for t in g["tubes"].as_object().unwrap().values() {
-            poly(
+        let mut tube_extents = Vec::new();
+        for (role, t) in g["tubes"].as_object().unwrap() {
+            let resolved = &g["tubing"][role];
+            tube_extents.extend(tube_projection(
                 &mut m,
+                role,
+                resolved,
                 &[p(&t["start"]), p(&t["end"])],
-                true,
-                "#24392d",
-                n(&t["stock"]["od"]),
-            );
+                if resolved.is_null() {
+                    n(&t["stock"]["od"])
+                } else {
+                    0.
+                },
+            ));
         }
-        poly(
+        tube_extents.extend(tube_projection(
             &mut m,
+            "seat_tube",
+            &g["tubing"]["seat_tube"],
             &samples(&g["seat_curve"]["samples"]),
-            true,
-            "#24392d",
             spec.seat_od,
-        );
+        ));
         poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
         poly(
             &mut m,
@@ -552,8 +611,9 @@ fn render(
                 }
             }
         }
-        for (x, y) in seating_projection(&mut m, seating, true)?
+        for (x, y) in tube_extents
             .into_iter()
+            .chain(seating_projection(&mut m, seating, true)?)
             .chain(drivetrain_projection(&mut m, drivetrain, true)?)
         {
             x0 = x0.min(x - 25.);
@@ -751,9 +811,16 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         geometry["wheelbase_frame_coordinates"].clone(),
     );
     fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
-    fields.insert("seat_id".into(), json!(spec.seat_od - 2. * spec.seat_wall));
+    fields.insert(
+        "seat_id".into(),
+        if geometry["tubing"]["seat_tube"].is_null() {
+            json!(spec.seat_od - 2. * spec.seat_wall)
+        } else {
+            Value::Null
+        },
+    );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"tubing":geometry.get("tubing"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

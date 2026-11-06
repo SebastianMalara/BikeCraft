@@ -33,6 +33,9 @@ class TubeAssignment(StrictModel):
     reverse: bool = False
 
 
+from .tubing import TubeOverride
+
+
 class FrameSpec(StrictModel):
     name: str = "Albarda 3 M - reference"
     reach: float = Field(default=382, gt=100, lt=700)
@@ -66,6 +69,7 @@ class FrameSpec(StrictModel):
     rear_tire_width: float | None = Field(default=None, gt=10, lt=150)
     top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
     down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
+    tube_overrides: dict[Literal['top_tube', 'down_tube', 'seat_tube'], TubeOverride] = Field(default_factory=dict, exclude_if=lambda v: not v)
     source_id: str = "nordest-albarda3"
 
     @model_validator(mode="after")

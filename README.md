@@ -16,7 +16,8 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Catalogo curato con **23 tubi Columbus** circolari e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
 - Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
 - Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
-- Piantone piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi sono **proxy**, non disegni OEM.
+- [Profili e curve personalizzati](docs/specs/advanced-tubing.md) per orizzontale, obliquo e piantone: tondi, ovali, rettangolari anche arrotondati e a goccia generica; rastremazione, stazioni di spessore, taglio e inversione del grezzo, orientamento e fino a tre pieghe. Editor su richiesta e sezione ispezionabile; i controlli geometrici di studio non certificano fabbricazione o assenza continua di auto-intersezioni.
+- Piantone standard piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi standard sono **proxy**, non disegni OEM; il piantone personalizzato usa invece il profilo cavo dichiarato.
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build. [Aggiornamento da una revisione verificata](docs/specs/cad-revision-updates.md), con storia nativa conservata dove possibile e sostituzioni esplicite.
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
 - Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
@@ -42,6 +43,8 @@ In questo workspace l’ambiente `.venv` è già installato. Con `uv` si può us
 Ogni build salva anche `interfaces.json`, con i riferimenti geometrici e le relative assunzioni.
 
 Ogni build crea una nuova cartella in `build/bikecraft/`, restituita dal comando. Aprire `frame.solidcraft` in SolidCraft. `build/demo-result.json` indica il risultato dimostrativo generato durante lo sviluppo.
+
+L’esempio [Tubazioni avanzate](examples/advanced-tubing.json) si apre nello Studio e contiene un orizzontale ovale rastremato, un obliquo rettangolare arrotondato e un piantone a due pieghe; è stato verificato anche nel percorso browser–CAD–STEP. Le dimensioni sono illustrative.
 
 Per cambiare geometria modificare il progetto e scegliere «Aggiorna 3D» da una generazione verificata, oppure generare da zero. La CLI usa `job-start modificato.json --from-job JOB_SORGENTE`. I profili locali nel file nativo sono fissati geometricamente; il file non contiene ancora un telaio interamente associativo governabile da un unico parametro SolidCraft. `Seat_OD`, `Seat_wall` e `Seat_bend_radius` sono parametri nativi locali. Non cambiare il raggio dopo aver sbloccato/modificato il percorso senza controllarne gli estremi.
 

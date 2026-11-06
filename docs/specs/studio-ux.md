@@ -160,3 +160,13 @@ Il primo job usa «Genera 3D»; una generazione verificata associata al progetto
 La revisione completata mostra il conteggio delle parti conservate, aggiunte, rimosse e sostituite, con rapporto scaricabile e accesso agli artefatti precedenti. Lo stato della vista e le modifiche in corso restano separati dal documento del job. I vecchi job senza mappa continuano ad avere download ma richiedono una prima generazione aggiornata per entrare nel nuovo flusso. [Contratto](cad-revision-updates.md).
 
 Verifica di questo flusso: smoke desktop/390 px/reflow e quattro scenari di recupero Worker; prova browser→HTTP→CAD reale con 87 parti conservate e sorgente invariata. Zoom browser effettivo 200% verificato per apertura del dialogo, tastiera ed Escape in Chrome for Testing 149.0.7827.55 (viewport CSS 1440×913→720×456, DPR 1→2), senza overflow orizzontale. Non è una verifica a 200% di ogni funzione del prodotto; screen reader non verificato.
+
+## Profili e curve dei tubi
+
+Nel gruppo «Tubi e costruzione», «Profili e curve» seleziona orizzontale, obliquo o piantone. «Modifica profilo» apre una bozza separata: famiglia e dimensioni sono primarie, stazioni/taglio e curve sono dettagli richiudibili. La sezione ispezionabile mostra posizione sul tubo, riferimento nel grezzo, sagoma interna/esterna e scarti. I campi standard e i relativi blocchi spariscono quando sono sostituiti dal profilo personalizzato; ripristinare lo standard li rende nuovamente disponibili con i valori conservati.
+
+Applicare è una transazione annullabile; un errore conserva la bozza e apre il controllo interessato. Escape chiude senza applicare e restituisce il focus. Il cambio di famiglia non ridimensiona silenziosamente i dati: il profilo a goccia richiede una corda maggiore del diametro posteriore e spiega come correggerla. La selezione nel disegno ha un equivalente testuale.
+
+La prova del flusso comprende validazione, ripristino, annulla/ripeti, riapertura JSON, desktop, 390 px, reflow e tastiera. Zoom effettivo 200% verificato con Chrome for Testing 149.0.7827.55 (1440×913/DPR 1 → 720×456/DPR 2), senza overflow della pagina o del dialogo. Screen reader non verificato. [Contratto di dominio e limiti](advanced-tubing.md).
+
+Schermate dell’incremento: [Studio e sezione del tubo](../images/advanced-tubing-studio.png) · [Editor aero su mobile](../images/advanced-tubing-mobile.png).

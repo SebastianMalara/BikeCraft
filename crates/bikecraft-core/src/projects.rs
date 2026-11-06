@@ -313,6 +313,15 @@ pub fn apply_geometry(
             set(g, "chainstay", r.hypot(drop))?;
         }
     }
+    if d["geometry"]["tube_overrides"]
+        .as_object()
+        .is_some_and(|v| v.is_empty())
+    {
+        d["geometry"]
+            .as_object_mut()
+            .unwrap()
+            .remove("tube_overrides");
+    }
     let mut changed = Vec::new();
     for field in documents::FIELDS {
         let old = &original[*field];

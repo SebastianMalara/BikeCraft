@@ -95,3 +95,12 @@ Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi so
 Un job verificato può essere usato come sorgente di una nuova revisione, in una copia isolata. La mappa nativa lega parti e sketch alle feature effettive, verificandoli dopo salvataggio/riapertura; il rapporto distingue conservazione, aggiunta, rimozione e sostituzione. Modifiche dimensionali e cambi di struttura coprono tutte le famiglie attualmente generate, con sorgente immutabile, cancellazione/retry e due aggiornamenti concorrenti. [Contratto e prove](cad-revision-updates.md).
 
 Lo Studio offre «Aggiorna 3D» e l’alternativa esplicita da zero, mantiene accessibili i risultati precedenti e rifiuta una sorgente incompatibile. Questo completa il flusso di backend previsto da BC-005; non conclude l’intera tappa dell’assieme, che richiede ancora standard e componenti delle altre issue. La distribuzione degli eseguibili resta in CORE-05 e il confronto numerico con l’export BikeCAD non è dimostrato.
+
+
+### BC-003 · Profili, stazioni materiali e curve
+
+Orizzontale, obliquo e piantone accettano profili tondi, ovali, rettangolari anche arrotondati e a goccia generica. Le stazioni del grezzo definiscono dimensioni e spessori interpolati, conservati sul taglio anche invertito e misurati lungo gli archi. Fino a tre raccordi circolari e orientamento della sezione sono condivisi fra core nativo, browser, viste e CAD. L’editor si apre da «Tubi e costruzione», raccoglie grezzo e curve nei dettagli e consente di ispezionare le sezioni senza lasciare il progetto.
+
+Il CAD seleziona la regione cava, conserva le transizioni materiali, colloca il tubo con un movimento rigido e verifica volume, ingombro e una sola shell anche nelle riaperture. Le revisioni distinguono modifiche compatibili da sostituzioni della catena di feature. Le prove includono un piantone con due pieghe e profili arrotondati/aero ruotati e piegati. [Contratto e limiti](advanced-tubing.md) · [Regressioni CAD](../../tests/test_tubing_cad.py).
+
+L’issue #3 resta aperta: sleeve, offset dedicati, ponticelli, altri membri del telaio e una verifica continua delle auto-intersezioni non sono consegnati. L’integrazione numerica non dichiara un limite rigoroso dell’errore; le giunzioni non sono sgolate. È un incremento della seconda tappa, senza nuova equivalenza BikeCAD dimostrata.

@@ -270,9 +270,17 @@ pub fn frame(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let solved = geometry::solve(spec, resources)?;
     let points = &solved["points"];
     let steering = vector(&solved["steering_axis"])?;
+    let seat_path = solved["seat_path"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Invalid seat path"))?;
     let seat_axis = unit(sub(
         vector(&points["seat_top"])?,
-        vector(&points["seat_bend"])?,
+        vector(
+            &seat_path[seat_path
+                .len()
+                .checked_sub(2)
+                .ok_or_else(|| CoreError::geometry("Invalid seat path"))?],
+        )?,
     ))?;
     let steering_x = unit(cross(Y, steering))?;
     let seat_x = unit(cross(Y, seat_axis))?;

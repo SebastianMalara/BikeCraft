@@ -125,7 +125,15 @@ fn norm(v: Vector) -> f64 {
 pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<Value> {
     s.validate()?;
     let top = vector(&g["points"]["seat_top"])?;
-    let corner = vector(&g["seat_path"][1])?;
+    let path = g["seat_path"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Invalid seat path"))?;
+    let corner = vector(
+        &path[path
+            .len()
+            .checked_sub(2)
+            .ok_or_else(|| CoreError::geometry("Invalid seat path"))?],
+    )?;
     let leg = sub(top, corner);
     let length = norm(leg);
     if !length.is_finite() || length <= 1e-9 {
@@ -344,6 +352,6 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         _ => "exceeds",
     };
     Ok(
-        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":s.insertion_mm+s.exposed_length_mm,"available_insertion":status,"nominal_seat_bore_mm":frame.seat_od-2.*frame.seat_wall},"primitives":primitives,"warnings":["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.","Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."]}),
+        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":s.insertion_mm+s.exposed_length_mm,"available_insertion":status,"nominal_seat_bore_mm":if frame.tube_overrides.contains_key("seat_tube") {None} else {Some(frame.seat_od-2.*frame.seat_wall)}},"primitives":primitives,"warnings":["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.","Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."]}),
     )
 }

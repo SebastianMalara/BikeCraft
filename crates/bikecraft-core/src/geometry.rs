@@ -100,15 +100,30 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let top = sub(ht, scale(u, spec.top_joint_inset));
     let down = add(hb, scale(u, spec.down_joint_inset));
     let mut tubes = serde_json::Map::new();
+    let mut tubing = serde_json::Map::new();
     for (name, start, end, assignment) in [
         ("top_tube", st, top, &spec.top_tube),
         ("down_tube", bb, down, &spec.down_tube),
     ] {
-        let stock = resources.tube(&assignment.code)?;
         let length = norm(sub(end, start));
-        let profile = trimmed_profile(stock, length, assignment.trim_start, assignment.reverse)?;
-        let volume = tube_volume(stock, &profile)?;
-        tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":volume,"trim_start":assignment.trim_start,"trim_end":stock.length-length-assignment.trim_start}));
+        if let Some(override_tube) = spec.tube_overrides.get(name) {
+            let custom = crate::tubing::resolve(override_tube, start, end)?;
+            let profile: Vec<Value> = custom["stations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| json!([v["s_mm"], v["section"]["wall_mm"]]))
+                .collect();
+            let stock = json!({"code":"CUSTOM","family":"user-defined","od":custom["stations"][0]["section"]["height_mm"],"length":override_tube.stock_length_mm,"source_id":custom["source"]});
+            tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":custom["volume_mm3"],"trim_start":custom["trim_start_mm"],"trim_end":custom["trim_end_mm"]}));
+            tubing.insert(name.into(), custom);
+        } else {
+            let stock = resources.tube(&assignment.code)?;
+            let profile =
+                trimmed_profile(stock, length, assignment.trim_start, assignment.reverse)?;
+            let volume = tube_volume(stock, &profile)?;
+            tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":volume,"trim_start":assignment.trim_start,"trim_end":stock.length-length-assignment.trim_start}));
+        }
     }
     let rf = spec.front_bsd / 2. + spec.front_tire_height;
     let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
@@ -151,12 +166,55 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         end_ground[1] - start_ground[1],
     );
     let tube_length = tube_dx.hypot(tube_dz);
-    let standover = (start_ground[1] + end_ground[1]) / 2. - ground_z
-        + resources.tube(&spec.top_tube.code)?.od / 2. * tube_dx.abs() / tube_length;
+    let mut standover = (start_ground[1] + end_ground[1]) / 2. - ground_z
+        + tubes["top_tube"]["stock"]["od"].as_f64().unwrap() / 2. * tube_dx.abs() / tube_length;
+    if let Some(custom) = tubing.get("top_tube") {
+        let midpoint = custom["path"]["length_mm"].as_f64().unwrap() / 2.;
+        let section = custom["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .min_by(|a, b| {
+                (a["s_mm"].as_f64().unwrap() - midpoint)
+                    .abs()
+                    .total_cmp(&(b["s_mm"].as_f64().unwrap() - midpoint).abs())
+            })
+            .unwrap();
+        let vector = |v: &Value| -> [f64; 3] {
+            [
+                v[0].as_f64().unwrap(),
+                v[1].as_f64().unwrap(),
+                v[2].as_f64().unwrap(),
+            ]
+        };
+        let vertical = |p: P| p[0] * sin + p[2] * cos;
+        let u = vertical(vector(&section["axis_u"]));
+        let v = vertical(vector(&section["axis_v"]));
+        let support = section["section"]["outer"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p[0].as_f64().unwrap() * u + p[1].as_f64().unwrap() * v)
+            .fold(f64::NEG_INFINITY, f64::max);
+        standover = vertical(vector(&section["origin_mm"])) - ground_z + support;
+    }
     let ground_metrics = json!({"bb_height_mm":-ground_z,"standover_mm":standover,"trail_mm":trail,
         "effective_head_angle_deg":steering_z.atan2(-steering_x).to_degrees(),
         "front_center_ground_mm":front_ground[0],"rear_center_ground_mm":-rear_ground[0]});
-    let seat = rounded_path([bb, bend, st], 80.)?;
+    let mut seat = rounded_path([bb, bend, st], 80.)?;
+    let mut seat_path = json!([bb, bend, st]);
+    if let Some(custom_spec) = spec.tube_overrides.get("seat_tube") {
+        let custom = crate::tubing::resolve(custom_spec, bb, st)?;
+        seat_path = custom["path"]["points"].clone();
+        let samples: Vec<Value> = custom["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["origin_mm"].clone())
+            .collect();
+        seat = json!({"points":seat_path,"samples":samples,"radius":null});
+        tubing.insert("seat_tube".into(), custom);
+    }
     let mut stays = serde_json::Map::new();
     for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
         let start = [-15., sign * (spec.bb_width / 2. - 8.), 0.];
@@ -186,9 +244,11 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     }
     let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
         "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
-    Ok(
-        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
-    )
+    let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]});
+    if !tubing.is_empty() {
+        result["tubing"] = Value::Object(tubing);
+    }
+    Ok(result)
 }
 #[cfg(test)]
 mod tests {
