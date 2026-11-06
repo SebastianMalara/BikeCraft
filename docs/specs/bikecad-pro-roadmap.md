@@ -27,4 +27,6 @@ La validazione attraversa tutte le tappe. Studio, CLI e MCP usano le stesse oper
 
 ## Prossima consegna
 
+Il primo incremento di #18 e #12 introduce creazione da preset generici, nome progetto, cambio fra reach/stack e orizzontale equivalente/stack e riapertura dei file. La modalità è una scelta della sessione, mentre il documento conserva le quote risolte. Il riferimento dell’orizzontale equivalente è la corda BB–sommità del piantone. Il completamento della tappa 1 richiede ancora le altre modalità, il blocco quote e la convalida di un CSV reale.
+
 Usare **#18 con #12** per una prima PR su «Nuovo progetto → quote → salva e riapri → esporta». Portare per prime due fixture con geometrie diverse e una scelta esplicita delle quote pilotanti, riutilizzando le viste e la build già disponibili. Questo incremento di #18 può precedere #10, che resta il prerequisito per le viste di analisi delle interferenze. La convalida del CSV reale (#4) e la riproducibilità degli export (#5) possono procedere in parallelo. La prima PR della tappa 2 dopo le ruote porta forcella, serie sterzo e attacco come famiglie generiche, usando #7 anche per progetti diversi dall’Albarda.

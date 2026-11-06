@@ -18,7 +18,8 @@ body { margin: 0; }
 main { max-width: 1470px; padding: 25px 20px; margin: auto; }
 .project { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .eyebrow, dt { color: var(--muted); }
-h1 { font-size: clamp(27px, 3vw, 38px); letter-spacing: -.045em; margin: 4px 0 0; }
+h1 { font-size: clamp(27px, 3vw, 38px); letter-spacing: -.045em; margin: 4px 0 0; overflow-wrap: anywhere; }
+#project-state { color: var(--muted); font-size: 12px; margin-top: 3px; }
 h2 { font-size: 18px; margin: 0; }
 .actions, .tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button, #downloads a { border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; background: white; color: #1e3027; font: 600 13px system-ui; cursor: pointer; }
@@ -46,8 +47,12 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .input-grid label { font-size: 12px; display: grid; gap: 4px; min-width: 0; }
 .input-grid .wide { grid-column: 1 / -1; }
 input, select { font: inherit; color: inherit; padding: 7px 8px; border: 1px solid var(--line); background: #f7faf6; border-radius: 5px; width: 100%; }
+input[readonly] { background: #edf2ed; color: var(--muted); }
+.editor-label { display: block; margin: 12px 0 4px; font-size: 12px; }
+.control-mode { margin-bottom: 8px; }
+.control-mode p { margin: 6px 0; }
 #status { margin: 12px 0; overflow-wrap: anywhere; }
-#status.error { color: #9a2c17; }
+#status.error, #new-project-error { color: #9a2c17; }
 #downloads { padding: 14px; }
 #downloads a { display: inline-block; text-decoration: none; margin: 5px; }
 #downloads p { margin: 6px 0 0; }
@@ -58,3 +63,8 @@ input, select { font: inherit; color: inherit; padding: 7px 8px; border: 1px sol
 .wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
 #drawing [data-wheel] { cursor: pointer; }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }
+dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; border: 1px solid var(--line); border-radius: 12px; }
+dialog::backdrop { background: rgb(24 48 39 / 50%); }
+dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
+dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#discard-notice { padding: 8px 10px; border: 1px solid #e4d2ac; border-radius: 5px; background: #fff7e5; color: #674719; }

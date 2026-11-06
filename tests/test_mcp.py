@@ -16,6 +16,21 @@ async def test_real_stdio_domain_tools(tmp_path):
             await s.initialize()
             names={t.name for t in (await s.list_tools()).tools}
             assert {'catalog_search','tube_cut','frame_solve','frame_draw','frame_plan','frame_build','catalog_export_database'}<=names
+            assert {'project_presets','project_new','project_geometry'} <= names
+            presets=decode_result(await s.call_tool('project_presets',{}))['presets']
+            assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb'}
+            created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
+            assert created['document']['geometry']['name']=='Prova'
+            controls=created['controls']
+            moved=decode_result(await s.call_tool('project_geometry',{
+                'document':created['document'],'mode':'effective_top_tube_stack',
+                'values':{'effective_top_tube':controls['effective_top_tube'],'stack':controls['stack']+10}}))
+            assert moved['controls']['effective_top_tube']==pytest.approx(controls['effective_top_tube'])
+            restored=decode_result(await s.call_tool('project_geometry',{
+                'document':moved['document'],'mode':'reach_stack',
+                'values':{'reach':controls['reach'],'stack':controls['stack']}}))
+            assert restored['controls']==pytest.approx(controls)
+            assert (await s.call_tool('project_new',{'preset':'missing'})).isError
             result=decode_result(await s.call_tool('catalog_search',{'kind':'yoke'}))
             assert result['records'][0]['id']=='bfs-jbypm3019'
             filtered=decode_result(await s.call_tool('catalog_search',{'dimensions':[{'name':'clamp_diameter','unit':'mm','minimum':31.8,'maximum':31.8}]}))
