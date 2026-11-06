@@ -6,6 +6,10 @@ BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistic
 
 Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in `Albarda/produzione/`. Questo modulo Python è indipendente.
 
+## Direzione architetturale approvata
+
+È pianificata la migrazione progressiva a **bikecraft-core in Rust**, compilabile nativamente e in **WebAssembly**, con Studio sopra lo stesso nucleo e **SolidCraft come backend CAD** tramite adapter locale. L’implementazione attuale resta Python; questo piano non introduce ancora codice Rust/WASM. Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
+
 ## Studio 2D → SolidCraft
 
 L’ispettore raggruppa **Geometria telaio**, **Tubi e costruzione**, **Ruote**, **Forcella e cockpit** e **Progetto** in sezioni apribili. Le modalità alternative e le quote calcolate si espandono su richiesta; selezionare una ruota o un componente apre il relativo gruppo. La [UX-SOP](docs/specs/studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio) e il template delle PR guidano ogni nuova funzione.

@@ -6,6 +6,14 @@ L’obiettivo è progettare, verificare e documentare una bici nuova da un proge
 
 L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di BikeCAD Pro 20.1 con la guida pubblica e le note fino alla 24.5. Le operazioni aggiunte dall’audit fanno parte dei criteri di uscita delle rispettive issue. La corrispondenza fra indice e issue dimostra la tracciabilità delle famiglie. La parità richiede le prove per operazione.
 
+## Direzione architetturale: bikecraft-core
+
+Decisione approvata il 6 novembre 2026, **implementazione pianificata**: nucleo `bikecraft-core` in Rust compilabile nativamente e in WebAssembly; Studio sopra il nucleo condiviso, con calcoli browser in Worker; SolidCraft resta il backend CAD attraverso un adapter nativo. Proa è escluso dal piano attuale. Il codice Python rimane operativo durante una migrazione per incrementi verificati.
+
+L’[epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) e la [specifica architetturale](bikecraft-core.md) definiscono contratto e baseline ([#34](https://github.com/SebastianMalara/BikeCraft/issues/34)), core nativo ([#35](https://github.com/SebastianMalara/BikeCraft/issues/35)), WASM/Studio ([#36](https://github.com/SebastianMalara/BikeCraft/issues/36)), adapter CAD/CLI/MCP ([#37](https://github.com/SebastianMalara/BikeCraft/issues/37)) e adozione/distribuzione ([#38](https://github.com/SebastianMalara/BikeCraft/issues/38)). La preparazione del contratto accompagna la tappa 2; WASM e adapter avanzano dopo la parità del relativo sottoinsieme nativo. L’adozione predefinita richiede compatibilità dei documenti, prove Python/Rust/WASM, export CAD e UX-SOP.
+
+Questo percorso è trasversale alle tappe funzionali: il porting non aggiunge da solo copertura BikeCAD. Ogni nuova funzione dichiara il proprio contratto di dominio e applica la [UX-SOP](studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio); la scelta del motore non richiede una riscrittura della UI. Le prove di prestazione separano preview e CAD e non presumono guadagni dal solo uso di Rust.
+
 ## Tappe e prove di uscita
 
 | Tappa | Copertura da consegnare | Prova di uscita | Issue principali |
