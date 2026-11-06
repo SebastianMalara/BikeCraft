@@ -2,6 +2,7 @@
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 pub mod assembly;
 pub mod catalog;
+mod component_library;
 pub mod documents;
 mod drivetrain;
 pub mod frontend;
@@ -97,13 +98,19 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.drivetrain",
     "assembly.mass_properties",
     "component.place",
+    "component.library",
+    "component.validate",
+    "component.validate_library",
+    "component.extract",
+    "component.apply",
+    "component.inspect",
     "tube.cut",
 ];
 
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -167,6 +174,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         | "assembly.drivetrain"
         | "assembly.mass_properties" => &["document", "changes"],
         "component.place" => &["request"],
+        "component.library" => &[],
+        "component.validate" => &["preset"],
+        "component.validate_library" => &["library"],
+        "component.extract" => &["document", "slot", "id", "name", "revision"],
+        "component.apply" => &["document", "slot", "preset"],
+        "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         // CSV mapping is explicitly an I/O/compatibility adapter operation,
         // not a silent Python fallback from this pure library.
@@ -205,7 +218,24 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             Ok(json!({"document": projects::new(preset, name, resources)?}))
         }
-        "document.normalize" => documents::normalize(object_member(p, "document")?),
+        "document.normalize" => {
+            let document = object_member(p, "document")?;
+            if document.get("assembly_version").is_some() {
+                let doc = assembly::normalize(document)?;
+                let mut assumed: Vec<String> = doc["frame"]["evidence"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|(k, v)| (v["basis"] == "assumed").then_some(k.clone()))
+                    .collect();
+                assumed.sort();
+                Ok(
+                    json!({"document":doc,"migrated":false,"assumed_fields":assumed,"warnings":["Migration preserves the legacy BB-to-seat-top chord interpretation of seat_angle.","Evidence is a recorded claim; references are not independently verified by normalization."]}),
+                )
+            } else {
+                documents::normalize(document)
+            }
+        }
         "document.compare" => {
             documents::compare(object_member(p, "before")?, object_member(p, "after")?)
         }
@@ -269,6 +299,43 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )
         }
         "component.place" => interfaces::place(object_member(p, "request")?),
+        "component.library" => Ok(component_library::library()),
+        "component.validate" => {
+            Ok(json!({"preset":component_library::validate(object_member(p,"preset")?,false)?}))
+        }
+        "component.validate_library" => {
+            Ok(json!({"library":component_library::validate_library(object_member(p,"library")?)?}))
+        }
+        "component.inspect" => component_library::inspect(object_member(p, "document")?),
+        "component.extract" | "component.apply" => {
+            let string = |field: &str| -> CoreResult<&str> {
+                member(p, field)?.as_str().ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        format!("/payload/{field}"),
+                        "Expected string",
+                    )
+                })
+            };
+            let document = object_member(p, "document")?;
+            let slot = string("slot")?;
+            if operation == "component.apply" {
+                component_library::apply(document, slot, object_member(p, "preset")?, resources)
+            } else {
+                let revision = match p.get("revision") {
+                    None => 1,
+                    Some(v) if v.as_i64().is_some_and(|n| n < 0) => {
+                        return Err(CoreError::geometry("Invalid component version"))
+                    }
+                    Some(v) => v.as_u64().ok_or_else(|| {
+                        CoreError::new("validation_error", "/payload/revision", "Expected integer")
+                    })?,
+                };
+                Ok(
+                    json!({"preset":component_library::extract(document,slot,string("id")?,string("name")?,revision)?}),
+                )
+            }
+        }
         "tube.cut" => {
             let code = member(p, "code")?.as_str().ok_or_else(|| {
                 CoreError::new("validation_error", "/payload/code", "Expected string")
@@ -364,7 +431,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

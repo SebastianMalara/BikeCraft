@@ -1,0 +1,208 @@
+"""Independent portable component domain witnesses across both engines."""
+import copy
+import pytest
+from bikecraft.component_library import library
+from bikecraft.models import FrameSpec
+from bikecraft.specifications import from_geometry
+from bikecraft.reference_engine import execute as reference
+from bikecraft.native_runtime import execute as native
+
+
+def call(engine,operation,payload,ok=True):
+    result=engine({'contract_version':1,'operation':operation,'payload':payload})
+    assert result['ok']==ok, result
+    return result.get('result') if ok else result['errors']
+
+
+def preset(name): return copy.deepcopy(next(p for p in library()['presets'] if p['family']==name))
+
+def frame(): return from_geometry(FrameSpec()).model_dump(mode='json')
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_saddle_reuse_preserves_installation_and_tracks_evidence(engine):
+    source=call(engine,'assembly.seating',{'document':frame(),'changes':{'saddle_width_mm':160,'saddle_tilt_deg':-8,'saddle_fore_aft_mm':30}})['document']
+    item=call(engine,'component.extract',{'document':source,'slot':'saddle','id':'portable','name':'Sella','revision':2})['preset']
+    item['evidence']['/parameters/saddle_width_mm']={'basis':'measured','reference':'caliper','note':'rear width'}
+    target=call(engine,'assembly.seating',{'document':frame(),'changes':{'saddle_tilt_deg':12,'saddle_fore_aft_mm':-20,'exposed_length_mm':250}})['document']
+    unchanged=copy.deepcopy(target)
+    result=call(engine,'component.apply',{'document':target,'slot':'saddle','preset':item})
+    assert target==unchanged and result['changes']
+    doc=result['document']; assert doc['frame']==target['frame']
+    assert doc['seating']['saddle_width_mm']==160 and doc['seating']['saddle_tilt_deg']==12
+    assert doc['seating']['saddle_fore_aft_mm']==-20 and doc['seating']['exposed_length_mm']==250
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    copy_item=call(engine,'component.extract',{'document':doc,'slot':'saddle','id':'copy','name':'Copy'})['preset']
+    assert copy_item['evidence']['/parameters/saddle_width_mm']['reference']=='caliper'
+    changed=call(engine,'assembly.seating',{'document':doc,'changes':{'saddle_width_mm':161}})['document']
+    assert changed['component_presets']['saddle']==item
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':changed,'slot':'saddle','id':'changed','name':'Changed'})['preset']
+    assert extracted['evidence']['/parameters/saddle_width_mm']['basis']=='assumed'
+    assert extracted['evidence']['/parameters/saddle_width_mm']['reference'] is None
+    assert call(engine,'document.normalize',{'document':changed})['document']['component_presets']==changed['component_presets']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_independent_preset_validation_does_not_adapt_mating_parts(engine):
+    stem=preset('stem');stem['parameters']['stem_bar_clamp_diameter_mm']=35
+    assert call(engine,'component.validate',{'preset':stem})['preset']['parameters']['stem_bar_clamp_diameter_mm']==35
+    target=call(engine,'assembly.front_end',{'document':frame()})['document'];old=copy.deepcopy(target)
+    call(engine,'component.apply',{'document':target,'slot':'stem','preset':stem},ok=False)
+    assert target==old
+    fork=preset('fork');fork['parameters'].update(steerer_diameter_mm=35,fork_hub_old_mm=110,fork_axle_diameter_mm=15)
+    call(engine,'component.validate',{'preset':fork})
+    call(engine,'component.apply',{'document':target,'slot':'fork','preset':fork},ok=False)
+    post=preset('seatpost');post['parameters'].update(post_kind='dropper',minimum_insertion_mm=200,dropper_travel_mm=300)
+    call(engine,'component.validate',{'preset':post})
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_conflicts_unsupported_and_frame_lock(engine):
+    item=preset('fork');item['parameters']['fork_length']+=10
+    doc=frame();doc['constraints']['locked_fields']=['fork_length']
+    call(engine,'component.apply',{'document':doc,'slot':'fork','preset':item},ok=False)
+    broken=copy.deepcopy(item);broken['evidence']['/parameters/fork_length']={'basis':'measured','reference':'','note':''}
+    call(engine,'component.validate',{'preset':broken},ok=False)
+    duplicate={'library_version':1,'presets':[item,copy.deepcopy(item)]}
+    call(engine,'component.validate_library',{'library':duplicate},ok=False)
+    good=call(engine,'component.apply',{'document':frame(),'slot':'fork','preset':preset('fork')})['document']
+    good['component_presets']['fork']['generator_version']='front_end-9.9.9'
+    assert call(engine,'component.inspect',{'document':good})['bindings'][0]['status']=='unsupported_generator'
+    call(engine,'component.apply',{'document':frame(),'slot':'fork','preset':good['component_presets']['fork']},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_measured_tire_evidence_does_not_spread_to_hub(engine):
+    wheel=preset('wheel');wheel['parameters'].update(tire_basis='measured',measurement_reference='caliper')
+    call(engine,'component.validate',{'preset':wheel},ok=False)
+    for field in ('tire_bsd_mm','tire_height_mm','tire_width_mm'):
+        wheel['evidence']['/parameters/'+field]={'basis':'measured','reference':'caliper','note':''}
+    call(engine,'component.validate',{'preset':wheel})
+    doc=call(engine,'component.apply',{'document':frame(),'slot':'wheel_front','preset':wheel})['document']
+    # Explicitly remove the old binding to test extraction from project evidence.
+    doc['component_presets'].pop('wheel_front')
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'wheel_front','id':'measured','name':'Measured'})['preset']
+    assert extracted['evidence']['/parameters/tire_width_mm']['basis']=='measured'
+    assert extracted['evidence']['/parameters/tire_width_mm']['reference']=='caliper'
+    assert extracted['evidence']['/parameters/hub_old_mm']['basis']=='assumed'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_identity_revisions_are_immutable_and_family_stable(engine):
+    first=preset('saddle')
+    doc=call(engine,'component.apply',{'document':frame(),'slot':'saddle','preset':first})['document']
+    call(engine,'component.apply',{'document':doc,'slot':'saddle','preset':first})
+    different=copy.deepcopy(first);different['parameters']['saddle_width_mm']+=1
+    call(engine,'component.apply',{'document':doc,'slot':'saddle','preset':different},ok=False)
+    different['revision']+=1
+    updated=call(engine,'component.apply',{'document':doc,'slot':'saddle','preset':different})['document']
+    assert updated['component_presets']['saddle']['revision']==2
+    other=preset('stem');other['id']=first['id'];other['revision']=2
+    call(engine,'component.validate_library',{'library':{'library_version':1,'presets':[first,other]}},ok=False)
+    call(engine,'component.apply',{'document':doc,'slot':'stem','preset':other},ok=False)
+    malformed=copy.deepcopy(first);malformed['family']=[]
+    call(engine,'component.validate',{'preset':malformed},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('value',[True,'123'])
+def test_preset_dimensions_require_json_numbers(engine,value):
+    item=preset('saddle');item['parameters']['saddle_width_mm']=value
+    call(engine,'component.validate',{'preset':item},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_hub_fit_unknown_is_explicit_and_mismatch_rejected(engine):
+    wheel=preset('wheel')
+    without_fork=call(engine,'component.apply',{'document':frame(),'slot':'wheel_front','preset':wheel})
+    assert 'Front hub fit is not evaluated without a fork.' in without_fork['warnings']
+    doc=call(engine,'assembly.front_end',{'document':frame()})['document']
+    with_fork=call(engine,'component.apply',{'document':doc,'slot':'wheel_front','preset':wheel})
+    assert 'Front hub fit checks OLD only; fork axle diameter is unknown.' in with_fork['warnings']
+    mismatch=copy.deepcopy(wheel);mismatch['parameters']['hub_old_mm']=110
+    call(engine,'component.apply',{'document':doc,'slot':'wheel_front','preset':mismatch},ok=False)
+    rear=copy.deepcopy(wheel);rear['parameters']['hub_old_mm']=142;rear['id']='rear-wheel'
+    result=call(engine,'component.apply',{'document':frame(),'slot':'wheel_rear','preset':rear})
+    assert 'Rear hub fit checks OLD only; dropout and axle standards are not evaluated.' in result['warnings']
+
+
+def test_invalid_model_error_codes_match():
+    item=preset('saddle');item['parameters']['saddle_width_mm']=-1
+    payload={'preset':item}
+    assert call(reference,'component.validate',payload,ok=False)[0]['code']=='validation_error'
+    assert call(native,'component.validate',payload,ok=False)[0]['code']=='validation_error'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_chain_pitch_is_part_of_cassette_identity_and_never_silently_adapted(engine):
+    cassette=preset('cassette')
+    assert cassette['parameters']['chain_pitch_mm']==12.7
+    existing=call(engine,'assembly.drivetrain',{'document':frame()})['document']
+    custom=copy.deepcopy(cassette);custom['parameters']['chain_pitch_mm']=13
+    failure=call(engine,'component.apply',{'document':existing,'slot':'cassette','preset':custom},ok=False)
+    assert failure[0]['message']=='Component chain pitch differs from the existing drivetrain.'
+    crank=preset('crankset');crank['parameters']['chain_pitch_mm']=13
+    assert call(engine,'component.apply',{'document':existing,'slot':'crankset','preset':crank},ok=False)[0]['message']==failure[0]['message']
+    promoted=call(engine,'component.apply',{'document':frame(),'slot':'cassette','preset':custom})
+    assert promoted['document']['drivetrain']['chain_pitch_mm']==13
+    assert 'Added generic drivetrain assumptions.' in promoted['warnings']
+    assert 'Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.' in promoted['warnings']
+    changed=call(engine,'assembly.drivetrain',{'document':promoted['document'],'changes':{'chain_pitch_mm':12.7}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+
+
+def test_negative_extraction_revision_errors_match():
+    source=call(reference,'assembly.seating',{'document':frame()})['document']
+    payload={'document':source,'slot':'saddle','id':'x','name':'x','revision':-1}
+    assert call(reference,'component.extract',payload,ok=False)[0]['code']=='geometry_error'
+    assert call(native,'component.extract',payload,ok=False)[0]['code']=='geometry_error'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_extraction_ignores_binding_from_wrong_family(engine):
+    cassette=preset('cassette');crank=preset('crankset')
+    crank['evidence']['/parameters/chain_pitch_mm']={'basis':'measured','reference':'unrelated crank','note':''}
+    doc=call(engine,'component.apply',{'document':frame(),'slot':'cassette','preset':cassette})['document']
+    doc['component_presets']['cassette']=crank
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='unsupported_generator'
+    result=call(engine,'component.extract',{'document':doc,'slot':'cassette','id':'copy','name':'copy'})['preset']
+    assert result['evidence']['/parameters/chain_pitch_mm']['basis']=='assumed'
+    assert result['evidence']['/parameters/chain_pitch_mm']['reference'] is None
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_sprocket_reordering_invalidates_only_changed_item_evidence(engine):
+    item=preset('cassette')
+    for index in range(3): item['evidence'][f'/parameters/cassette/{index}/thickness_mm']={'basis':'measured','reference':f'cog {index}','note':''}
+    doc=call(engine,'component.apply',{'document':frame(),'slot':'cassette','preset':item})['document']
+    cogs=copy.deepcopy(doc['drivetrain']['cassette']);cogs[0],cogs[1]=cogs[1],cogs[0]
+    doc=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'cassette':cogs}})['document']
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'cassette','id':'copy','name':'copy'})['preset']
+    for index in (0,1):
+        assert extracted['evidence'][f'/parameters/cassette/{index}/thickness_mm']['basis']=='assumed'
+    assert extracted['evidence']['/parameters/cassette/2/thickness_mm']['reference']=='cog 2'
+    cogs.pop()
+    doc=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'cassette':cogs}})['document']
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'cassette','id':'copy','name':'copy'})['preset']
+    assert extracted['evidence']['/parameters/cassette/2/thickness_mm']['basis']=='assumed'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_extraction_uses_new_wheel_measurement_reference(engine):
+    wheel=preset('wheel');doc=call(engine,'component.apply',{'document':frame(),'slot':'wheel_front','preset':wheel})['document']
+    doc=call(engine,'project.geometry',{'document':doc,'wheel_changes':{'front':{'tire_basis':'measured','measurement_reference':'new measurement'}}})['document']
+    result=call(engine,'component.extract',{'document':doc,'slot':'wheel_front','id':'copy','name':'copy'})['preset']
+    for field in ('tire_bsd_mm','tire_height_mm','tire_width_mm'):
+        entry=result['evidence']['/parameters/'+field]
+        assert entry['basis']=='measured' and entry['reference']=='new measurement'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_extract_fork_keeps_referenced_frame_measurement(engine):
+    from bikecraft.specifications import FieldEvidence
+    source=from_geometry(FrameSpec(),evidence={'fork_length':FieldEvidence(basis='measured',reference='fork drawing',note='axle to crown')}).model_dump(mode='json')
+    doc=call(engine,'assembly.front_end',{'document':source})['document']
+    item=call(engine,'component.extract',{'document':doc,'slot':'fork','id':'fork','name':'Fork'})['preset']
+    assert item['evidence']['/parameters/fork_length']=={'basis':'measured','reference':'fork drawing','note':'axle to crown'}
+    assert item['evidence']['/parameters/fork_offset']['basis']=='assumed'

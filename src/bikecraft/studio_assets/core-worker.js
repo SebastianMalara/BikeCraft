@@ -1,5 +1,6 @@
-const operations = ["project.new", "project.geometry", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.mass_properties"];
-const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "mass_properties"];
+const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
+const operations = ["project.new", "project.geometry", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.mass_properties", ...libraryOperations];
+const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "mass_properties", "component_library"];
 const views = ["side", "top", "cockpit"];
 const contractVersion = 1;
 const engineId = "rust-wasm";
@@ -50,7 +51,7 @@ function unwrap(json, requestId) {
   return envelope.result;
 }
 
-function preview({operation, payload, documentJson, view}, id) {
+function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
   let {document} = payload;
   if (operation) {
@@ -58,6 +59,7 @@ function preview({operation, payload, documentJson, view}, id) {
     const result = unwrap(engine.execute(JSON.stringify({
       contract_version: contractVersion, operation, payload, request_id: requestId,
     })), requestId);
+    if (resultOnly && libraryOperations.includes(operation)) return result;
     document = result.document;
   }
   return unwrap(engine.preview(JSON.stringify(document), view));

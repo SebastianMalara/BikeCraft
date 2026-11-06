@@ -64,7 +64,7 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
             raise ValueError("Add drivetrain before editing it")
         drivetrain = {**drivetrain.model_dump(mode="json"), **drivetrain_changes}
     updated = AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating, drivetrain=drivetrain,
-                               mass_properties=document.mass_properties)
+                               mass_properties=document.mass_properties, component_presets=document.component_presets)
     if mass_properties_changes:
         from .mass_properties import apply_changes
         updated = updated.model_copy(update={'mass_properties':apply_changes(updated,mass_properties_changes)})

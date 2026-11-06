@@ -1,0 +1,960 @@
+{
+  "library_version": 1,
+  "families": [
+    {
+      "family": "wheel",
+      "label": "Ruota",
+      "slots": [
+        "wheel_front",
+        "wheel_rear"
+      ],
+      "parameter_fields": [
+        "tire_label",
+        "tire_bsd_mm",
+        "tire_height_mm",
+        "tire_width_mm",
+        "tire_basis",
+        "measurement_reference",
+        "rim_bsd_mm",
+        "rim_internal_width_mm",
+        "rim_width_mm",
+        "rim_depth_mm",
+        "hub_old_mm",
+        "hub_diameter_mm",
+        "axle_diameter_mm"
+      ],
+      "generator_version": "wheels-0.1.0"
+    },
+    {
+      "family": "fork",
+      "label": "Forcella",
+      "slots": [
+        "fork"
+      ],
+      "parameter_fields": [
+        "fork_length",
+        "fork_offset",
+        "steerer_diameter_mm",
+        "fork_blade_diameter_mm",
+        "fork_hub_old_mm",
+        "fork_axle_diameter_mm"
+      ],
+      "generator_version": "front_end-0.2.0"
+    },
+    {
+      "family": "headset",
+      "label": "Serie sterzo",
+      "slots": [
+        "headset"
+      ],
+      "parameter_fields": [
+        "lower_headset_stack",
+        "upper_headset_stack_mm"
+      ],
+      "generator_version": "front_end-0.2.0"
+    },
+    {
+      "family": "stem",
+      "label": "Attacco manubrio",
+      "slots": [
+        "stem"
+      ],
+      "parameter_fields": [
+        "stem_steerer_clamp_diameter_mm",
+        "stem_clamp_height_mm",
+        "stem_length_mm",
+        "stem_angle_deg",
+        "stem_bar_clamp_diameter_mm"
+      ],
+      "generator_version": "front_end-0.2.0"
+    },
+    {
+      "family": "handlebar",
+      "label": "Manubrio",
+      "slots": [
+        "handlebar"
+      ],
+      "parameter_fields": [
+        "handlebar_clamp_diameter_mm",
+        "handlebar_kind",
+        "drop_width_mm",
+        "drop_reach_mm",
+        "drop_depth_mm",
+        "drop_flare_deg",
+        "drop_tail_mm",
+        "handlebar_width_mm",
+        "handlebar_sweep_deg",
+        "handlebar_rise_mm"
+      ],
+      "generator_version": "front_end-0.2.0"
+    },
+    {
+      "family": "seatpost",
+      "label": "Reggisella",
+      "slots": [
+        "seatpost"
+      ],
+      "parameter_fields": [
+        "post_kind",
+        "post_diameter_mm",
+        "minimum_insertion_mm",
+        "dropper_travel_mm",
+        "post_setback_mm"
+      ],
+      "generator_version": "seating-0.3.0"
+    },
+    {
+      "family": "saddle",
+      "label": "Sella",
+      "slots": [
+        "saddle"
+      ],
+      "parameter_fields": [
+        "saddle_length_mm",
+        "saddle_width_mm",
+        "saddle_thickness_mm",
+        "rail_to_top_mm"
+      ],
+      "generator_version": "seating-0.3.0"
+    },
+    {
+      "family": "crankset",
+      "label": "Guarnitura",
+      "slots": [
+        "crankset"
+      ],
+      "parameter_fields": [
+        "crank_length_mm",
+        "q_factor_mm",
+        "crank_arm_width_mm",
+        "crank_arm_thickness_mm",
+        "spindle_diameter_mm",
+        "chain_pitch_mm",
+        "chainrings"
+      ],
+      "generator_version": "drivetrain-0.1.0"
+    },
+    {
+      "family": "cassette",
+      "label": "Cassetta",
+      "slots": [
+        "cassette"
+      ],
+      "parameter_fields": [
+        "chain_pitch_mm",
+        "cassette"
+      ],
+      "generator_version": "drivetrain-0.1.0"
+    },
+    {
+      "family": "pedals",
+      "label": "Pedali",
+      "slots": [
+        "pedals"
+      ],
+      "parameter_fields": [
+        "pedal_length_mm",
+        "pedal_width_mm",
+        "pedal_thickness_mm"
+      ],
+      "generator_version": "drivetrain-0.1.0"
+    }
+  ],
+  "presets": [
+    {
+      "library_version": 1,
+      "id": "generic-wheel",
+      "revision": 1,
+      "name": "Ruota anteriore generica",
+      "family": "wheel",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tire_label": "Generic assumed tire",
+        "tire_bsd_mm": 622.0,
+        "tire_height_mm": 55.88,
+        "tire_width_mm": 35.0,
+        "tire_basis": "assumed",
+        "measurement_reference": null,
+        "rim_bsd_mm": 622.0,
+        "rim_internal_width_mm": 19.0,
+        "rim_width_mm": 23.0,
+        "rim_depth_mm": 10.0,
+        "hub_old_mm": 100.0,
+        "hub_diameter_mm": 25.0,
+        "axle_diameter_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/tire_label": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_basis": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/measurement_reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_internal_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_depth_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/hub_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-wheel-rear",
+      "revision": 1,
+      "name": "Ruota posteriore generica",
+      "family": "wheel",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tire_label": "Generic assumed tire",
+        "tire_bsd_mm": 622.0,
+        "tire_height_mm": 55.88,
+        "tire_width_mm": 35.0,
+        "tire_basis": "assumed",
+        "measurement_reference": null,
+        "rim_bsd_mm": 622.0,
+        "rim_internal_width_mm": 19.0,
+        "rim_width_mm": 23.0,
+        "rim_depth_mm": 10.0,
+        "hub_old_mm": 142.0,
+        "hub_diameter_mm": 25.0,
+        "axle_diameter_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/tire_label": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_basis": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/measurement_reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_internal_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rim_depth_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/hub_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-fork",
+      "revision": 1,
+      "name": "Forcella generica",
+      "family": "fork",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "fork_length": 410.0,
+        "fork_offset": 53.0,
+        "steerer_diameter_mm": 28.6,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "evidence": {
+        "/parameters/fork_length": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_offset": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/steerer_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_blade_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-headset",
+      "revision": 1,
+      "name": "Serie sterzo generico",
+      "family": "headset",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "lower_headset_stack": 12.0,
+        "upper_headset_stack_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/lower_headset_stack": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/upper_headset_stack_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-stem",
+      "revision": 1,
+      "name": "Attacco manubrio generico",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-handlebar",
+      "revision": 1,
+      "name": "Manubrio generico",
+      "family": "handlebar",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "flat",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0
+      },
+      "evidence": {
+        "/parameters/handlebar_clamp_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/handlebar_kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/drop_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/drop_reach_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/drop_depth_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/drop_flare_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/drop_tail_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/handlebar_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/handlebar_sweep_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/handlebar_rise_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-seatpost",
+      "revision": 1,
+      "name": "Reggisella generico",
+      "family": "seatpost",
+      "generator_version": "seating-0.3.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "post_kind": "rigid",
+        "post_diameter_mm": 27.2,
+        "minimum_insertion_mm": 80.0,
+        "dropper_travel_mm": 0.0,
+        "post_setback_mm": 20.0
+      },
+      "evidence": {
+        "/parameters/post_kind": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/post_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/minimum_insertion_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/dropper_travel_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/post_setback_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-saddle",
+      "revision": 1,
+      "name": "Sella generica",
+      "family": "saddle",
+      "generator_version": "seating-0.3.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "saddle_length_mm": 270.0,
+        "saddle_width_mm": 145.0,
+        "saddle_thickness_mm": 24.0,
+        "rail_to_top_mm": 45.0
+      },
+      "evidence": {
+        "/parameters/saddle_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/saddle_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/saddle_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/rail_to_top_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-crankset",
+      "revision": 1,
+      "name": "Guarnitura generica",
+      "family": "crankset",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "crank_length_mm": 170.0,
+        "q_factor_mm": 150.0,
+        "crank_arm_width_mm": 25.0,
+        "crank_arm_thickness_mm": 15.0,
+        "spindle_diameter_mm": 24.0,
+        "chain_pitch_mm": 12.7,
+        "chainrings": [
+          {
+            "teeth": 40,
+            "chainline_mm": 47.5,
+            "thickness_mm": 3.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 42.5,
+            "thickness_mm": 3.0
+          }
+        ]
+      },
+      "evidence": {
+        "/parameters/crank_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/q_factor_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/crank_arm_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/crank_arm_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/spindle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chain_pitch_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/0/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/0/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/0/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/1/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/1/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chainrings/1/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-cassette",
+      "revision": 1,
+      "name": "Cassetta generica",
+      "family": "cassette",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "chain_pitch_mm": 12.7,
+        "cassette": [
+          {
+            "teeth": 11,
+            "chainline_mm": 58.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 13,
+            "chainline_mm": 54.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 15,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 17,
+            "chainline_mm": 46.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 19,
+            "chainline_mm": 42.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 21,
+            "chainline_mm": 38.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 34.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 28,
+            "chainline_mm": 30.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 32,
+            "chainline_mm": 26.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 36,
+            "chainline_mm": 22.0,
+            "thickness_mm": 2.0
+          }
+        ]
+      },
+      "evidence": {
+        "/parameters/cassette/0/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/0/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/0/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/1/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/1/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/1/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/2/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/2/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/2/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/3/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/3/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/3/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/4/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/4/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/4/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/5/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/5/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/5/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/6/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/6/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/6/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/7/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/7/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/7/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/8/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/8/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/8/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/9/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/9/chainline_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/cassette/9/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/chain_pitch_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-pedals",
+      "revision": 1,
+      "name": "Pedali generico",
+      "family": "pedals",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "pedal_length_mm": 90.0,
+        "pedal_width_mm": 90.0,
+        "pedal_thickness_mm": 18.0
+      },
+      "evidence": {
+        "/parameters/pedal_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/pedal_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/pedal_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    }
+  ]
+}

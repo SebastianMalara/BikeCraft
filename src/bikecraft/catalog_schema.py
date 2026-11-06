@@ -29,6 +29,43 @@ class Conflict(StrictModel):
     resolution: Name
 
 
+class AssetDatum(StrictModel):
+    """Declared local frame, millimetres; not proof of a physical interface."""
+    origin_mm: tuple[float, float, float]
+    x_axis: tuple[float, float, float]
+    y_axis: tuple[float, float, float]
+    z_axis: tuple[float, float, float]
+
+    @model_validator(mode='after')
+    def orthonormal(self):
+        axes = [self.x_axis, self.y_axis, self.z_axis]
+        dot = lambda a, b: sum(x*y for x, y in zip(a, b))
+        if any(abs(dot(a, a)-1) > 1e-6 for a in axes) or any(abs(dot(axes[i], axes[j])) > 1e-6 for i, j in ((0,1),(0,2),(1,2))):
+            raise ValueError('Asset datum axes must be orthonormal')
+        a, b = axes[:2]
+        cross = (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+        if dot(cross, axes[2]) < 1-1e-6:
+            raise ValueError('Asset datum must be right-handed')
+        return self
+
+
+class AssetProvenance(StrictModel):
+    """Metadata describes the file and stated rights, not a vendor accuracy claim."""
+    sha256: Annotated[str, Field(pattern=r'^[0-9a-f]{64}$')]
+    unit: Literal['mm']
+    license_id: Name
+    rights_source_id: Name
+    attribution: Name
+    datum: AssetDatum
+
+    @field_validator('license_id', 'rights_source_id', 'attribution')
+    @classmethod
+    def nonblank(cls, value):
+        if not value.strip():
+            raise ValueError('Asset provenance fields must not be blank')
+        return value
+
+
 class Component(StrictModel):
     id: Name
     kind: Literal['frame', 'fork', 'handlebar', 'yoke', 'dropout']
@@ -36,6 +73,11 @@ class Component(StrictModel):
     name: Name
     source_ids: list[Name] = Field(min_length=1)
     geometry_status: Literal['metadata_only', 'published_dimensions_only', 'published_geometry_only']
+    # Legacy labels are kept unchanged. None means the new quality is unreviewed.
+    geometry_quality: Literal['metadata', 'envelope', 'dimensioned', 'exact_asset'] | None = None
+    field_sources: dict[Name, list[Name]] = Field(default_factory=dict)
+    envelope_mm: tuple[float, float, float] | None = None
+    asset: AssetProvenance | None = None
     dimensions_mm: dict[Name, float] = Field(default_factory=dict)
     angles_deg: dict[Name, float] = Field(default_factory=dict)
     interfaces: dict[Name, Name] = Field(default_factory=dict)
@@ -48,6 +90,23 @@ class Component(StrictModel):
     compatibility_conditions: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     asset_license: str | None = None
+
+    @model_validator(mode='after')
+    def geometry_evidence(self):
+        if self.geometry_quality == 'envelope' and (self.envelope_mm is None or any(x <= 0 for x in self.envelope_mm)):
+            raise ValueError('Envelope quality requires positive envelope dimensions')
+        if self.geometry_quality == 'dimensioned' and not (self.dimensions_mm or self.angles_deg):
+            raise ValueError('Dimensioned quality requires declared dimensions')
+        if self.geometry_quality == 'dimensioned':
+            fields = {*(f'dimensions_mm.{name}' for name in self.dimensions_mm),
+                      *(f'angles_deg.{name}' for name in self.angles_deg)}
+            if not fields <= self.field_sources.keys():
+                raise ValueError('Every declared dimension requires field provenance')
+        if self.geometry_quality == 'envelope' and 'envelope_mm' not in self.field_sources:
+            raise ValueError('Envelope quality requires field provenance')
+        if (self.geometry_quality == 'exact_asset') != (self.asset is not None):
+            raise ValueError('Exact asset quality and asset provenance must be supplied together')
+        return self
 
 
 class CatalogUnits(StrictModel):
@@ -85,6 +144,11 @@ class Catalog(StrictModel):
             refs = component.source_ids
             if len(refs) != len(set(refs)) or not set(refs) <= known:
                 raise ValueError(f'Invalid sources for {component.id}')
+            for field, field_refs in component.field_sources.items():
+                if not field_refs or len(field_refs) != len(set(field_refs)) or not set(field_refs) <= set(refs):
+                    raise ValueError(f'Invalid field provenance for {component.id}: {field}')
+            if component.asset and component.asset.rights_source_id not in refs:
+                raise ValueError(f'Asset rights source not declared for {component.id}')
             for conflict in component.conflicts:
                 if any(v.source_id not in refs for v in conflict.values):
                     raise ValueError(f'Conflict source not declared for {component.id}')

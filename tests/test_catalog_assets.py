@@ -1,0 +1,182 @@
+"""Asset checks validate declarations and bytes, never vendor geometry or rights."""
+from copy import deepcopy
+import hashlib
+import math
+import os
+import shutil
+
+import pytest
+
+from bikecraft.asset_verification import verify_asset_bytes
+from bikecraft.catalog import catalog_manifest, load_catalog
+from bikecraft.catalog_schema import AssetProvenance, Catalog
+
+
+STEP = (b"ISO-10303-21;HEADER;FILE_SCHEMA(('AP242'));ENDSEC;DATA;"
+        b"#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));"
+        b"#2=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#1))"
+        b"REPRESENTATION_CONTEXT('',''));ENDSEC;END-ISO-10303-21;")
+
+
+def metadata(data=STEP):
+    return {'sha256': hashlib.sha256(data).hexdigest(), 'unit': 'mm', 'license_id': 'CC0-1.0',
+            'rights_source_id': 'fixture', 'attribution': 'BikeCraft generic test fixture',
+            'datum': {'origin_mm': [0, 0, 0], 'x_axis': [1, 0, 0],
+                      'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}}
+
+
+def test_legacy_catalog_is_not_promoted_or_mutated():
+    before = load_catalog()
+    parsed = Catalog.model_validate(before)
+    assert all(component.geometry_quality is None for component in parsed.components)
+    assert load_catalog() == before
+
+
+def test_quality_evidence_and_field_sources():
+    data = load_catalog()
+    item = data['components'][0]
+    item['geometry_quality'] = 'dimensioned'
+    with pytest.raises(ValueError): Catalog.model_validate(data)
+    item['field_sources'] = {f'dimensions_mm.{key}': [item['source_ids'][0]] for key in item['dimensions_mm']}
+    item['field_sources'].update({f'angles_deg.{key}': [item['source_ids'][0]] for key in item['angles_deg']})
+    assert Catalog.model_validate(data).components[0].geometry_quality == 'dimensioned'
+    item['field_sources'][next(iter(item['field_sources']))] = ['unknown-source']
+    with pytest.raises(ValueError): Catalog.model_validate(data)
+
+
+def test_declared_asset_integrity_and_limits():
+    result = verify_asset_bytes(STEP, metadata())
+    assert result['sha256'] == hashlib.sha256(STEP).hexdigest()
+    assert result['unit'] == 'mm' and result['geometry_verified'] is False and result['rights_verified'] is False
+    with pytest.raises(ValueError, match='SHA-256'): verify_asset_bytes(STEP + b'x', metadata())
+    with pytest.raises(ValueError): verify_asset_bytes(STEP, {**metadata(), 'unit': 'unknown'})
+    with pytest.raises(ValueError): verify_asset_bytes(STEP, {**metadata(), 'license_id': '  '})
+    assert verify_asset_bytes(STEP, {**metadata(), 'license_id': 'GPL-3.0-only'})['rights_verified'] is False
+    invalid = metadata(); invalid['datum']['x_axis'] = [2, 0, 0]
+    with pytest.raises(ValueError): AssetProvenance.model_validate(invalid)
+    invalid = metadata(); invalid['datum']['z_axis'] = [0, 0, -1]
+    with pytest.raises(ValueError): AssetProvenance.model_validate(invalid)
+
+
+@pytest.mark.parametrize('data', [
+    STEP.replace(b'.MILLI.', b'$'),
+    STEP.replace(b'#1))', b'#42))'),
+    STEP.replace(b"#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));", b"/* LENGTH_UNIT() SI_UNIT(.MILLI.,.METRE.) */"),
+    STEP.replace(b'#2=', b'#3=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));#2='),
+    STEP.replace(b'#2=', b'#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));#2='),
+])
+def test_unknown_or_ambiguous_step_units_rejected(data):
+    with pytest.raises(ValueError): verify_asset_bytes(data, metadata(data))
+
+
+def test_manifest_is_reproducible_and_detects_changes():
+    data = load_catalog()
+    manifest = catalog_manifest(data)
+    assert manifest == catalog_manifest(deepcopy(data))
+    assert manifest['source_hashes_verified'] is False
+    data['components'][0]['name'] += ' changed'
+    assert catalog_manifest(data)['catalog_sha256'] != manifest['catalog_sha256']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_generic_step_generated_reopened_and_measured(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.asset_verification import verify_asset
+    from bikecraft.solidcraft import decode_result
+    path = tmp_path / 'generic-cylinder.step'
+    server = StdioServerParameters(command=shutil.which('solidcraft-cli'),
+                                   args=['mcp', '--headless', '--allow-path', str(tmp_path)])
+    async with stdio_client(server) as (rx, tx):
+        async with ClientSession(rx, tx) as session:
+            await session.initialize()
+            async def call(tool, args): return decode_result(await session.call_tool(tool, args))
+            await call('new_design', {'name': 'Generic fixture; no vendor affiliation'})
+            await call('execute', {'command': 'solid.cylinder', 'params': {'name': 'fixture', 'body_name': 'fixture',
+                                                                           'radius': 5, 'height': 10, 'operation': 'new'}})
+            await call('export', {'path': str(path)})
+            raw = path.read_bytes()
+            result = verify_asset(path, metadata(raw))
+            assert result['geometry_verified'] is False and result['rights_verified'] is False
+            await call('open', {'path': str(path)})
+            measured = await call('measure', {})
+            assert measured['body_count'] == 1 and measured['bodies'][0]['closed']
+            assert measured['total']['volume_mm3'] == pytest.approx(math.pi * 5**2 * 10, rel=0.001)
+
+
+def test_sqlite_export_uses_deterministic_snapshot_and_manifest(tmp_path):
+    import json
+    import sqlite3
+    from bikecraft.catalog import export_sqlite
+    a, b = tmp_path / 'a.sqlite', tmp_path / 'b.sqlite'
+    first, second = export_sqlite(a), export_sqlite(b)
+    assert first['manifest'] == second['manifest'] == catalog_manifest()
+    assert a.read_bytes() == b.read_bytes()
+    with sqlite3.connect(a) as db:
+        stored = json.loads(db.execute("SELECT value FROM manifest WHERE key='catalog'").fetchone()[0])
+    assert stored == first['manifest']
+
+
+def test_source_byte_checks_require_recorded_digest_and_detect_changes():
+    from bikecraft.catalog import verify_source_bytes
+    data = load_catalog()
+    source = data['sources'][0]
+    source['sha256'] = hashlib.sha256(b'fixture').hexdigest()
+    assert verify_source_bytes(source['id'], b'fixture', data)['verified']
+    with pytest.raises(ValueError, match='SHA-256'): verify_source_bytes(source['id'], b'changed', data)
+    with pytest.raises(ValueError, match='no recorded digest'): verify_source_bytes(data['sources'][1]['id'], b'fixture', data)
+
+
+def test_step_lexing_ignores_comments_inside_strings_and_rejects_invalid_units():
+    label = STEP.replace(b"REPRESENTATION_CONTEXT('','')", b"REPRESENTATION_CONTEXT('literal /* not comment */','')")
+    assert verify_asset_bytes(label, metadata(label))['unit'] == 'mm'
+    bad = STEP.replace(b'SI_UNIT(.MILLI.,.METRE.)', b'SI_UNIT(.MILLI.,.METRE.)SI_UNIT($,.METRE.)')
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+    bad = STEP.replace(b'SI_UNIT(.MILLI.,.METRE.)', b'CONVERSION_BASED_UNIT()SI_UNIT(.MILLI.,.METRE.)')
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+    bad = STEP.replace(b'((#1))', b'((#1,#999))')
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+    for bad in (STEP + b"/*", STEP + b"'unterminated"):
+        with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+
+
+def test_quality_filter_is_explicit_and_legacy_is_not_promoted(monkeypatch):
+    import bikecraft.catalog as catalog
+    data = load_catalog()
+    data['components'][0]['geometry_quality'] = 'metadata'
+    monkeypatch.setattr(catalog, 'load_catalog', lambda: data)
+    assert [item['id'] for item in catalog.search(geometry_quality='metadata')] == [data['components'][0]['id']]
+    assert catalog.search(geometry_quality='exact_asset') == []
+
+
+def test_exact_asset_metadata_requires_source_and_never_asserts_file_verified():
+    data = load_catalog()
+    component = data['components'][0]
+    component['geometry_quality'] = 'exact_asset'
+    with pytest.raises(ValueError): Catalog.model_validate(data)
+    asset = metadata()
+    asset['rights_source_id'] = component['source_ids'][0]
+    component['asset'] = asset
+    parsed = Catalog.model_validate(data).components[0]
+    assert parsed.geometry_quality == 'exact_asset'
+    assert 'verified' not in parsed.asset.model_dump()
+    component['asset']['rights_source_id'] = 'not-in-sources'
+    with pytest.raises(ValueError): Catalog.model_validate(data)
+
+
+def test_context_cannot_reference_a_nonunit_or_hide_unit_inside_string():
+    bad = STEP.replace(b'#2=', b"#3=PRODUCT('fake','','',());#2=").replace(b'((#1))', b'((#1,#3))')
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+    bad = STEP.replace(b'#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));',
+                       b"#1=PRODUCT('LENGTH_UNIT() SI_UNIT(.MILLI.,.METRE.)','','',());")
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))
+
+
+def test_asset_verification_rejects_oversized_content_and_non_step_header():
+    from bikecraft.asset_verification import MAX_ASSET_BYTES
+    too_large = b'x' * (MAX_ASSET_BYTES + 1)
+    with pytest.raises(ValueError, match='16 MiB'):
+        verify_asset_bytes(too_large, metadata(too_large))
+    bad = STEP.replace(b'HEADER;', b'NO_HEADER;', 1)
+    with pytest.raises(ValueError): verify_asset_bytes(bad, metadata(bad))

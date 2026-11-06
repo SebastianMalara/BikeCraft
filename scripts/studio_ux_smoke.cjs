@@ -893,6 +893,209 @@ async function exerciseTubeProfiles(page) {
   await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-aero-mobile.png') });
 }
 
+async function exerciseComponentLibrary(page) {
+  const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
+  const open = page.locator('#open-component-library');
+  const family = dialog.locator('#library-family');
+  const slot = dialog.locator('#library-slot');
+  const search = dialog.locator('#library-search');
+  const choice = dialog.locator('#library-preset');
+  const verify = dialog.getByRole('button', { name: 'Verifica applicazione' });
+  const apply = dialog.getByRole('button', { name: 'Applica al progetto' });
+  const close = dialog.getByRole('button', { name: 'Chiudi' });
+  const save = dialog.getByRole('button', { name: 'Salva nella libreria' });
+  const status = dialog.locator('#library-status');
+  const error = dialog.locator('#library-error');
+  const exportButton = dialog.getByRole('button', { name: 'Esporta libreria JSON' });
+  const storedLibrary = () => page.evaluate(() => localStorage.getItem('bikecraft:component-library:v1'));
+  const openLibrary = async () => {
+    if (!await page.locator('#panel-project[open]').count()) await openPanel(page, 'panel-project', 'Enter');
+    await open.press('Enter');
+    await dialog.locator('#library-fields:enabled').waitFor();
+  };
+  const newProject = (name) => editAndReadPreview(page, async () => {
+    await page.locator('#new').press('Enter');
+    await page.locator('#new-name').fill(name);
+    await page.locator('#create-project').press('Enter');
+  });
+  const exported = async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.press('Enter')]);
+    return JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+  };
+  const importParts = (presets) => dialog.locator('#library-file').setInputFiles({
+    name: 'libreria.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({library_version: 1, presets})),
+  });
+
+  await newProject('Primo progetto libreria');
+  await openLibrary();
+  await family.selectOption('fork');
+  const originalFork = await page.evaluate(() => window.__lastPreview.document.geometry.fork_length);
+  await verify.press('Enter');
+  await apply.waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(), new RegExp('Asse-coronaDa ' + originalFork + ' mm a 410 mm'));
+  await family.selectOption('wheel');
+  assert.equal(await apply.isVisible(), false);
+  await slot.selectOption('wheel_front');
+  const builtin = choice.locator('optgroup[label="Incluse"] > option').first();
+  const builtinKey = await builtin.getAttribute('value');
+  await choice.selectOption(builtinKey);
+  await search.fill('nessuna parte con questo nome');
+  assert.equal(await verify.isDisabled(), true);
+  await search.fill('');
+  await choice.selectOption(builtinKey);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-library-mobile.png') });
+  const beforePreview = await page.evaluate(() => window.__previewSequence);
+  await verify.press('Enter');
+  await apply.waitFor();
+  assert.equal(await page.evaluate(() => window.__previewSequence), beforePreview);
+  assert.match(await dialog.locator('#library-review-target').textContent(), /Ruota anteriore/);
+  assert.match(await dialog.locator('#library-warnings').textContent(), /il telaio diventa un assieme/i);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await open.evaluate((button) => document.activeElement === button), true);
+  assert.equal(await page.evaluate(() => window.__lastPreview.document.wheels), undefined);
+  await openLibrary();
+  await verify.press('Enter');
+  await apply.waitFor();
+  // A modal normally prevents outside edits. Inject one to exercise the
+  // revision guard if the current project changes before confirmation.
+  await editAndReadPreview(page, () => page.evaluate(() => {
+    const reach = document.querySelector('#field-reach');
+    reach.valueAsNumber += 1;
+    reach.dispatchEvent(new Event('input', {bubbles: true}));
+  }));
+  await apply.press('Enter');
+  await error.filter({hasText: 'Il progetto è cambiato.'}).waitFor();
+  assert.equal(await apply.isVisible(), false);
+  await verify.press('Enter');
+  await apply.waitFor();
+  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.ok(mounted.document.component_presets.wheel_front);
+  await dialog.waitFor({state: 'hidden'});
+
+  await openLibrary();
+  assert.match(await dialog.locator('#library-binding').textContent(), /Corrisponde alla revisione applicata/);
+  await dialog.locator('#library-save-details summary').press('Enter');
+  await dialog.getByLabel('Nome della parte').fill('Ruota test personale');
+  assert.equal(await dialog.getByLabel('Codice parte').inputValue(), 'ruota-test-personale');
+  await save.press('Enter');
+  await status.filter({hasText: 'Parte salvata nella libreria personale.'}).waitFor();
+  await dialog.locator('#library-file-details summary').press('Enter');
+  const archive = await exported();
+  assert.equal(archive.library_version, 1);
+  assert.equal(archive.presets.length, 1);
+  const personal = archive.presets[0];
+  assert.equal(personal.revision, 1);
+  const beforeConflict = await storedLibrary();
+  const incoming = {...personal, id: 'seconda-ruota', name: 'Seconda <img src=x onerror=window.__libraryInjected=1>'};
+  await importParts([incoming, {...personal, name: 'Revisione in conflitto'}]);
+  await error.filter({hasText: 'ha già una revisione 1'}).waitFor();
+  assert.equal(await storedLibrary(), beforeConflict);
+  assert.equal(await choice.locator('optgroup[label="Personali"] > option').count(), 1);
+  const catalog = JSON.parse(await fs.readFile(path.join(__dirname, '../src/bikecraft/data/component_library.json'), 'utf8'));
+  const foreignFamily = catalog.presets.find(({family}) => family === 'fork');
+  const builtinId = JSON.parse(builtinKey)[0];
+  await importParts([{...foreignFamily, id: builtinId, revision: 99}]);
+  await error.filter({hasText: 'stessa famiglia in tutte le revisioni'}).waitFor();
+  assert.equal(await storedLibrary(), beforeConflict);
+  await importParts([incoming]);
+  await status.filter({hasText: 'Una parte aggiunta.'}).waitFor();
+  await choice.selectOption(JSON.stringify([incoming.id, incoming.revision]));
+  assert.ok((await dialog.locator('#library-selection').textContent()).includes(incoming.name));
+  assert.equal(await dialog.locator('img').count(), 0);
+  assert.equal(await page.evaluate(() => window.__libraryInjected), undefined);
+  assert.equal((await exported()).presets.length, 2);
+  await close.press('Enter');
+
+  await page.context().setOffline(true);
+  await newProject('Secondo progetto libreria');
+  await openLibrary();
+  await search.fill('Ruota test personale');
+  await choice.selectOption(JSON.stringify([personal.id, personal.revision]));
+  await verify.press('Enter');
+  await apply.waitFor();
+  await dialog.locator('#library-parameters-details summary').press('Space');
+  assert.match(await dialog.locator('#library-parameters').textContent(), /Larghezza pneumatico/);
+  assert.match(await dialog.locator('#library-parameters').textContent(), /Indicativa/);
+  await dialog.locator('#library-parameters-details summary').press('Space');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-library-preview-mobile.png') });
+  const reused = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(reused.document.component_presets.wheel_front, personal);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.document.wheels, undefined);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+
+  await openPanel(page, 'panel-wheels', 'Enter');
+  await page.locator('[data-select-wheel="front"]').press('Space');
+  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma');
+  const newWidth = Number(await width.inputValue()) + 1;
+  await editAndReadPreview(page, () => width.fill(String(newWidth)));
+  await openLibrary();
+  assert.match(await dialog.locator('#library-binding').textContent(), /Revisione 1 · Modificata nel progetto/);
+  if (!await dialog.locator('#library-save-details[open]').count()) await dialog.locator('#library-save-details summary').press('Enter');
+  await save.press('Enter');
+  await error.filter({hasText: 'ha già una revisione 1'}).waitFor();
+  assert.equal(await dialog.getByLabel('Nome della parte').inputValue(), personal.name);
+  const persisted = await storedLibrary();
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'bikecraft:component-library:v1') throw new DOMException('Quota di prova', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+  });
+  await dialog.getByLabel('Revisione', {exact: true}).fill('2');
+  await save.press('Enter');
+  await dialog.locator('#library-storage-note').filter({hasText: 'Esportale in JSON'}).waitFor();
+  assert.equal(await storedLibrary(), persisted);
+  assert.equal((await exported()).presets.find((entry) => entry.id === personal.id && entry.revision === 2).parameters.tire_width_mm, newWidth);
+  assert.match(await dialog.locator('#library-binding').textContent(), /Revisione 1 · Modificata nel progetto/);
+  await close.press('Enter');
+
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await saved.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name: saved.suggestedFilename(), mimeType: 'application/json', buffer}));
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document.component_presets.wheel_front), personal);
+  await page.context().setOffline(false);
+  await page.reload();
+  await waitUntilReady(page);
+  await openLibrary();
+  assert.equal(await choice.locator('optgroup[label="Personali"] > option').count(), 2);
+  const originalText = '{\n  "library_version": 99, "presets": []\n}\n';
+  await page.evaluate((text) => localStorage.setItem('bikecraft:component-library:v1', text), originalText);
+  await page.reload();
+  await waitUntilReady(page);
+  await openLibrary();
+  await dialog.locator('#library-storage-note').filter({hasText: 'Impossibile leggere'}).waitFor();
+  const [original] = await Promise.all([
+    page.waitForEvent('download'), dialog.getByRole('button', {name: 'Esporta copia originale'}).press('Enter'),
+  ]);
+  assert.equal(await fs.readFile(await original.path(), 'utf8'), originalText);
+  assert.equal(await storedLibrary(), originalText);
+  await importParts([incoming]);
+  await status.filter({hasText: 'Una parte aggiunta.'}).waitFor();
+  assert.equal(await storedLibrary(), originalText);
+  await close.press('Enter');
+
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  const drivetrain = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const cassette = catalog.presets.find(({family}) => family === 'cassette');
+  const differentPitch = {...cassette, id: 'cassetta-passo-diverso', name: 'Cassetta con passo diverso',
+    parameters: {...cassette.parameters, chain_pitch_mm: drivetrain.document.drivetrain.chain_pitch_mm + 1}};
+  await openLibrary();
+  await importParts([differentPitch]);
+  await status.filter({hasText: 'Una parte aggiunta.'}).waitFor();
+  await family.selectOption('cassette');
+  await choice.selectOption(JSON.stringify([differentPitch.id, differentPitch.revision]));
+  const beforePitchCheck = await page.evaluate(() => window.__previewSequence);
+  await verify.press('Enter');
+  await error.filter({hasText: 'diverso da quello della trasmissione montata'}).waitFor();
+  assert.equal(await apply.isVisible(), false);
+  assert.equal(await page.evaluate(() => window.__previewSequence), beforePitchCheck);
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -1145,6 +1348,12 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    const libraryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    libraryPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(libraryPage);
+    await libraryPage.goto(studioUrl.href);
+    await waitUntilReady(libraryPage);
+    await exerciseComponentLibrary(libraryPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

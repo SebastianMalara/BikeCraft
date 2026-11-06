@@ -71,15 +71,17 @@ def test_seating_rejects_invalid_numbers(value):
         SeatingSpec(post_setback_mm=value)
 
 
-def test_seating_roundtrip_and_frame_only_contract():
+def test_seating_roundtrip_normalization_and_frame_only_compare():
     from bikecraft.reference_engine import execute
     assembly = add_seating(bent())
     payload = assembly.model_dump(mode='json')
     assert load_project(payload).model_dump(mode='json') == payload
-    for operation, args in [('document.normalize', {'document':payload}),
-                            ('document.compare', {'before':payload,'after':payload})]:
-        response = execute({'contract_version':1,'operation':operation,'payload':args})
-        assert not response['ok'] and response['errors']
+    normalized = execute({'contract_version':1, 'operation':'document.normalize',
+                          'payload':{'document':payload}})
+    assert normalized['ok'] and normalized['result']['document'] == payload
+    response = execute({'contract_version':1, 'operation':'document.compare',
+                        'payload':{'before':payload,'after':payload}})
+    assert not response['ok'] and response['errors']
 
 
 @pytest.mark.parametrize('tilt', [-12, 12])

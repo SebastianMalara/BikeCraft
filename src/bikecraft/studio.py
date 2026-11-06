@@ -23,6 +23,7 @@ from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 
 
 ASSETS = {
+    "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),

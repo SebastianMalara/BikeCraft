@@ -126,6 +126,21 @@ dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #tube-editor { width: min(520px, calc(100% - 24px)); }
+.library-entry { margin-top: 12px; }
+#component-library { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#component-library .library-grid { margin: 8px 0; }
+#component-library .advanced-controls { margin-top: 12px; }
+#library-status:empty { display: none; }
+#library-binding { padding: 8px; background: #f1f6ef; border-radius: 6px; }
+#library-review { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; }
+#library-review h3 { margin: 0; font-size: 15px; }
+#library-review-title:focus-visible, #library-status:focus-visible, #library-error:focus-visible { outline: 2px solid #336e4b; outline-offset: 2px; }
+#library-warnings { padding-left: 18px; color: #674719; font-size: 13px; }
+#library-review dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 5px 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+#library-review dd { margin: 0; font-size: 13px; font-weight: 500; }
+#library-review dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+#library-confirm { margin-top: 8px; }
+#library-save-form button { margin-top: 5px; }
 .tube-edit-grid { margin-top: 8px; }
 .tube-checkbox { display: block; margin: 8px 0; font-size: 13px; }
 .tube-checkbox input { width: auto; }

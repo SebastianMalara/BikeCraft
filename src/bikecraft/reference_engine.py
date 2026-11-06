@@ -60,6 +60,26 @@ class ComponentPlace(ContractModel):
     request: dict[str, Any]
 
 
+class ComponentPresetPayload(ContractModel):
+    preset: dict[str, Any]
+
+
+class ComponentLibraryPayload(ContractModel):
+    library: dict[str, Any]
+
+
+class ComponentExtractPayload(DocumentPayload):
+    slot: StrictStr
+    id: StrictStr
+    name: StrictStr
+    revision: int = Field(default=1, strict=True)
+
+
+class ComponentApplyPayload(DocumentPayload):
+    slot: StrictStr
+    preset: dict[str, Any]
+
+
 class TubeCut(ContractModel):
     code: StrictStr
     length: float = Field(strict=True)
@@ -70,6 +90,9 @@ class TubeCut(ContractModel):
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
+             'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
+             'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
+             'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
              'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV}
@@ -101,6 +124,14 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation.startswith('component.') and operation != 'component.place':
+        from . import component_library as c
+        if operation == 'component.library': return c.library()
+        if operation == 'component.validate': return {'preset':c.validate_preset(payload.preset)}
+        if operation == 'component.validate_library': return {'library':c.validate_library(payload.library)}
+        if operation == 'component.extract': return {'preset':c.extract(payload.document,payload.slot,payload.id,payload.name,payload.revision)}
+        if operation == 'component.apply': return c.apply(payload.document,payload.slot,payload.preset)
+        if operation == 'component.inspect': return c.inspect(payload.document)
     if operation == 'project.presets':
         return {'presets': list_project_presets()}
     if operation == 'document.compare':
@@ -116,6 +147,12 @@ def _dispatch(operation, payload):
     if operation == 'project.new':
         return {'document': create_project(payload.preset, payload.name).model_dump(mode='json')}
     if operation == 'document.normalize':
+        if 'assembly_version' in payload.document:
+            doc=AssemblyDocument.model_validate(payload.document)
+            return {'document':doc.model_dump(mode='json'),'migrated':False,
+                    'assumed_fields':sorted(k for k,v in doc.frame.evidence.items() if v.basis=='assumed'),
+                    'warnings':['Migration preserves the legacy BB-to-seat-top chord interpretation of seat_angle.',
+                                'Evidence is a recorded claim; references are not independently verified by normalization.']}
         return normalize_document(payload.document)
     if operation == 'frame.solve':
         return solve(load_document(payload.document).geometry)
@@ -165,7 +202,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
                 'generator_versions': {'geometry': 'legacy-python-0.3.0', 'front_end': 'legacy-python-0.2.0',
-                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0'},
+                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):
         response = CoreResponse(**envelope, ok=not errors, result=_json_ready(result), errors=errors or [])

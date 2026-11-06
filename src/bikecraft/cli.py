@@ -26,6 +26,21 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    sub.add_parser('component-library', help='List reusable generic components and supported slots')
+    p=sub.add_parser('component-validate', help='Validate one reusable component preset')
+    p.add_argument('preset', type=Path)
+    p=sub.add_parser('library-validate', help='Validate a portable component library atomically')
+    p.add_argument('library', type=Path)
+    p=sub.add_parser('component-extract', help='Copy a mounted part into a reusable preset')
+    p.add_argument('spec', type=Path); p.add_argument('--slot', required=True)
+    p.add_argument('--id', required=True); p.add_argument('--name', required=True)
+    p.add_argument('--revision', type=int, default=1)
+    p=sub.add_parser('component-apply', help='Return a proposed document and changes without overwriting input')
+    p.add_argument('spec', type=Path); p.add_argument('preset', type=Path)
+    p.add_argument('--slot', required=True)
+    p.add_argument('--document', action='store_true', help='Emit only the resulting project JSON')
+    p=sub.add_parser('component-inspect', help='Inspect frozen preset revisions and modified parts')
+    p.add_argument('spec', type=Path)
     p=sub.add_parser('front-end',help='Add and configure a generic fork and cockpit assembly')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
@@ -56,6 +71,12 @@ def _main():
     sub.add_parser('schema')
     sub.add_parser('catalog-schema')
     p=sub.add_parser('catalog-validate'); p.add_argument('path',type=Path)
+    sub.add_parser('catalog-manifest', help='Print reproducible catalog and source fingerprints')
+    p=sub.add_parser('catalog-source-verify', help='Compare supplied source bytes with a recorded catalog hash')
+    p.add_argument('source_id'); p.add_argument('path', type=Path)
+    p.add_argument('--catalog-file', type=Path)
+    p=sub.add_parser('asset-verify', help='Verify local STEP bytes, declared units and provenance metadata')
+    p.add_argument('path', type=Path); p.add_argument('--metadata', type=Path, required=True)
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -64,6 +85,7 @@ def _main():
     p=sub.add_parser('compare'); p.add_argument('before',type=Path); p.add_argument('after',type=Path)
     p=sub.add_parser('catalog'); p.add_argument('query',nargs='?',default=''); p.add_argument('--kind')
     p.add_argument('--interface'); p.add_argument('--geometry-status')
+    p.add_argument('--geometry-quality', choices=['metadata','envelope','dimensioned','exact_asset'])
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
@@ -110,11 +132,39 @@ def _main():
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
     elif args.command=='project-presets':
         result=native_runtime.run('project.presets',{})['presets']
+    elif args.command=='component-library':
+        result=native_runtime.run('component.library',{})
+    elif args.command=='component-validate':
+        result=native_runtime.run('component.validate',{'preset':json.loads(args.preset.read_text())})['preset']
+    elif args.command=='library-validate':
+        result=native_runtime.run('component.validate_library',{'library':json.loads(args.library.read_text())})['library']
+    elif args.command=='component-extract':
+        result=native_runtime.run('component.extract',{'document':json.loads(args.spec.read_text()),
+            'slot':args.slot,'id':args.id,'name':args.name,'revision':args.revision})['preset']
+    elif args.command=='component-apply':
+        result=native_runtime.run('component.apply',{'document':json.loads(args.spec.read_text()),
+            'slot':args.slot,'preset':json.loads(args.preset.read_text())})
+        if args.document: result=result['document']
+    elif args.command=='component-inspect':
+        result=native_runtime.run('component.inspect',{'document':json.loads(args.spec.read_text())})
     elif args.command in ('assembly-solve','assembly-build'):
         payload=json.loads(args.spec.read_text())
         result=(native_runtime.run('assembly.solve',{'document':payload}) if args.command=='assembly-solve'
                 else asyncio.run(build_assembly(AssemblyDocument.model_validate(payload))))
     elif args.command=='catalog-schema': result=Catalog.model_json_schema()
+    elif args.command=='catalog-manifest':
+        from .catalog import catalog_manifest
+        result=catalog_manifest()
+    elif args.command=='catalog-source-verify':
+        from .catalog import verify_source_bytes
+        from .asset_verification import MAX_ASSET_BYTES
+        with args.path.open('rb') as stream: data=stream.read(MAX_ASSET_BYTES+1)
+        if len(data)>MAX_ASSET_BYTES: raise ValueError('Source exceeds the supported size limit')
+        supplied_catalog=json.loads(args.catalog_file.read_text()) if args.catalog_file else None
+        result=verify_source_bytes(args.source_id,data,supplied_catalog)
+    elif args.command=='asset-verify':
+        from .asset_verification import verify_asset
+        result=verify_asset(args.path,json.loads(args.metadata.read_text()))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}
@@ -130,7 +180,7 @@ def _main():
     elif args.command=='schema': result=SpecDocument.model_json_schema()
     elif args.command=='compare': result=native_runtime.run('document.compare',{'before':json.loads(args.before.read_text()),'after':json.loads(args.after.read_text())})
     elif args.command=='normalize': result=native_runtime.run('document.normalize',{'document':json.loads(args.spec.read_text())})['document']
-    elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status)
+    elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status,args.geometry_quality)
     elif args.command=='export-db': result=export_sqlite(args.path)
     else:
         payload=json.loads(args.spec.read_text())
@@ -154,6 +204,9 @@ def main():
         raise SystemExit(2) from None
     except ValueError as exc:
         print(f'Invalid input: {exc}', file=sys.stderr)
+        raise SystemExit(2) from None
+    except OSError as exc:
+        print(f'File access failed: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
 
 
