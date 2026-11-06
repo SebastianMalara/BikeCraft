@@ -34,6 +34,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "rear_tire_width",
     "top_tube",
     "down_tube",
+    "tube_overrides",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -229,6 +230,12 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         }
     }
     for field in FIELDS {
+        if *field == "tube_overrides"
+            && geometry.get("tube_overrides").is_none()
+            && !evidence.contains_key(*field)
+        {
+            continue;
+        }
         if !evidence.contains_key(*field) {
             let explicit = input.contains_key(*field);
             evidence.insert((*field).into(),json!({"basis":if explicit {"declared"} else {"assumed"},"reference":null,"note":if explicit {"Provided value; not independently verified."} else {"Demonstration default; not a measured dimension."}}));

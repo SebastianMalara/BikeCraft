@@ -45,12 +45,32 @@ def plan_index(plan):
             elif kind=='solid.loft': refs=[s['sketch'] for s in params['sections']]
             elif kind=='solid.cylinder': refs=[]
             else: raise CadUpdateError(f'Unsupported body producer {kind}')
-            bodies[body]={'producer_name':name,'command':copy.deepcopy(command),'sketches':refs}
+            bodies[body]={'producer_name':name,'command':copy.deepcopy(command),'sketches':refs,'joins':[]}
+        elif kind=='solid.loft' and params.get('operation')=='join':
+            targets=params.get('targets',[])
+            if len(targets)!=1 or targets[0] not in bodies or not params.get('name'):
+                raise CadUpdateError('Composite loft requires one previously declared body target and a name')
+            entry=bodies[targets[0]]
+            entry['joins'].append(copy.deepcopy(command))
+            for sketch in _feature_sketches(command):
+                if sketch not in entry['sketches']: entry['sketches'].append(sketch)
+        elif kind=='solid.move':
+            targets=params.get('bodies',[])
+            if len(targets)!=1 or targets[0] not in bodies or not params.get('name') or params.get('copy'):
+                raise CadUpdateError('Composite move requires one previously declared body and a name')
+            bodies[targets[0]]['joins'].append(copy.deepcopy(command))
         i+=1
     for body,entry in bodies.items():
         if any(name not in sketches for name in entry['sketches']): raise CadUpdateError(f'Missing sketch for {body}')
         entry['topology']=_body_topology(entry,sketches)
     return {'sketches':sketches,'bodies':bodies,'parameters':parameters}
+
+
+def _feature_sketches(command):
+    params=command['params']
+    if command['command']=='solid.loft': return [s['sketch'] for s in params['sections']]
+    if command['command']=='solid.move': return []
+    raise CadUpdateError('Unsupported composite feature')
 
 
 def _body_topology(body,sketches):
@@ -59,11 +79,13 @@ def _body_topology(body,sketches):
         for step in chunk:
             op=step['command'];p=step['params']
             if op=='sketch.line': result.append([op,len(p['points']),bool(p.get('closed')),bool(p.get('construction')),p.get('ids')])
-            elif op in ('sketch.ellipse','sketch.fillet'): result.append([op])
+            elif op=='sketch.fillet' and len(p.get('points',[]))>1: result.append([op,len(p['points'])])
+            elif op in ('sketch.ellipse','sketch.fillet','sketch.arc.three_point','sketch.arc.center_point'): result.append([op])
         return result
     p=body['command']['params']
     return {'producer':body['command']['command'],'sketches':[[name,structure(sketches[name])] for name in body['sketches']],
-            'path_count':len(p.get('path',[])),'section_count':len(p.get('sections',[]))}
+            'path_count':len(p.get('path',[])),'section_count':len(p.get('sections',[])),
+            **({'joins':[[j['params']['name'], _feature_sketches(j), *(['solid.move'] if j['command']=='solid.move' else [])] for j in body['joins']]} if body['joins'] else {})}
 
 
 def classify(old,new,old_plan,new_plan):
@@ -113,6 +135,10 @@ def verify_inspection(index,mapping,inspection):
     for name,entry in mapping['bodies'].items():
         feature=timeline.get(entry['producer_name'])
         if not feature or feature['id']!=entry['producer_id'] or bodies[name]['feature']!=entry['producer_id'] or feature.get('error'): raise CadUpdateError(f'Body producer identity mismatch: {name}')
+        for join in entry.get('joins',[]):
+            feature=timeline.get(join['name'])
+            if not feature or feature['id']!=join['id'] or feature.get('error') or feature.get('suppressed') or feature.get('rolled_back'):
+                raise CadUpdateError(f'Body join identity mismatch: {name}')
     for name,entry in mapping['sketches'].items():
         feature=timeline.get(name)
         if not feature or feature['id']!=entry['feature_id'] or feature.get('error'): raise CadUpdateError(f'Sketch identity mismatch: {name}')
@@ -138,6 +164,13 @@ async def collect_map(call, plan, plan_path):
         if not feature or actual['feature']!=feature['id']: raise CadUpdateError(f'Body producer mismatch: {name}')
         bodies[name]={'producer_name':body['producer_name'],'producer_id':feature['id'],'producer_type':feature['type'],
                       'sketches':body['sketches'],'topology':body['topology']}
+        if body['joins']:
+            joins=[]
+            for command in body['joins']:
+                join_name=command['params']['name']; join=features.get(join_name)
+                if not join or join.get('error'): raise CadUpdateError(f'Body join missing: {join_name}')
+                joins.append({'name':join_name,'id':join['id']})
+            bodies[name]['joins']=joins
     mapping={'schema_version':1,'plan_sha256':_sha(Path(plan_path)),
              'topology_sha256':_digest({key:value['topology'] for key,value in bodies.items()}),
              'bodies':bodies,'sketches':sketches}
@@ -188,10 +221,16 @@ async def _populate_sketch(call, chunk, existing):
             ellipse_count+=1
             if len(curves)!=1: raise CadUpdateError(f'Ellipse entity mapping failed: {name}')
             aliases[f'e{ellipse_count}']=curves[0]
-        elif op=='sketch.fillet':
+        elif op in ('sketch.arc.three_point','sketch.arc.center_point'):
+            if len(curves)!=1: raise CadUpdateError(f'Arc entity mapping failed: {name}')
             arc_count+=1
-            if len(curves)!=1: raise CadUpdateError(f'Fillet entity mapping failed: {name}')
             aliases[f'a{arc_count}']=curves[0]
+        elif op=='sketch.fillet':
+            count=len(step['params'].get('points',[])) or 1
+            if len(curves)!=count: raise CadUpdateError(f'Fillet entity mapping failed: {name}')
+            for curve in curves:
+                arc_count+=1
+                aliases[f'a{arc_count}']=curve
     return aliases
 
 
@@ -209,6 +248,12 @@ async def apply_revision(call,source,new_plan,new_plan_path):
             if old['parameters'][key]!=expression:
                 await _execute(call,'parameters.change',{'name':key,'expression':expression})
         remove=set(changes['removed'])|set(changes['replaced'])
+        # SolidCraft retains move features when their source sketches are
+        # deleted; remove them explicitly before replacing their body.
+        for body in sorted(remove):
+            for feature in reversed(old['bodies'][body]['joins']):
+                if feature['command']=='solid.move':
+                    await _execute(call,'timeline.delete',{'feature':feature['params']['name']})
         sketches_to_remove=set()
         for body in remove: sketches_to_remove.update(old['bodies'][body]['sketches'])
         for name in sorted(sketches_to_remove):
@@ -244,10 +289,23 @@ async def apply_revision(call,source,new_plan,new_plan_path):
                 params=_aliases(params,aliases)
             if kind in ('solid.cylinder','solid.extrude','solid.pipe') and (cmd!=old_body['command'] or aliases):
                 await _execute(call,'timeline.redefine',{'feature':old_body['producer_name'],'command':kind,'params':params})
+            if kind=='solid.loft':
+                # Recreated sketch entities invalidate SolidCraft's captured profile
+                # references, even when their profile indices remain unchanged.
+                for loft, prior in zip([cmd,*target['joins']], [old_body['command'],*old_body['joins']]):
+                    refs=_feature_sketches(loft)
+                    if loft!=prior or any(name in aliases_by_sketch for name in refs):
+                        try:
+                            await _execute(call,'timeline.redefine',{'feature':loft['params']['name'],
+                                'command':loft['command'],'params':copy.deepcopy(loft['params'])})
+                        except RuntimeError as exc:
+                            raise CadUpdateError(f"Cannot update {body} feature {loft['params']['name']}: {exc}") from exc
         for body in sorted(additions):
             target=new['bodies'][body];command=target['command'];params=copy.deepcopy(command['params'])
             if command['command']=='solid.pipe': params=_aliases(params,aliases_by_sketch.get(target['sketches'][0],{}))
             await _execute(call,command['command'],params)
+            for join in target['joins']:
+                await _execute(call,join['command'],copy.deepcopy(join['params']))
         # Reapply display state for all current bodies. These are presentation
         # commands, not identity-bearing producer features.
         for step in new_plan['commands']:
@@ -257,6 +315,8 @@ async def apply_revision(call,source,new_plan,new_plan_path):
         for body in changes['preserved']:
             if before['bodies'][body]['producer_id']!=after['bodies'][body]['producer_id']:
                 raise CadUpdateError(f'Preserved producer changed identity: {body}')
+            if before['bodies'][body].get('joins',[])!=after['bodies'][body].get('joins',[]):
+                raise CadUpdateError(f'Preserved join features changed identity: {body}')
         for body in changes['replaced']:
             if before['bodies'][body]['producer_id']==after['bodies'][body]['producer_id']:
                 raise CadUpdateError(f'Replaced producer unexpectedly retained identity: {body}')

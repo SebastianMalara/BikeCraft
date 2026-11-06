@@ -49,12 +49,13 @@ def reference_preview(document, view="side"):
         "front_hub_fit": resolved.get("front_hub_fit") if resolved else "not_evaluated",
         "seating": resolved.get("seating") if resolved else None,
         "drivetrain": resolved.get("drivetrain") if resolved else None,
+        "tubing": geometry.get("tubing"),
         "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],
-            "seat_id": spec.seat_od - 2 * spec.seat_wall,
+            "seat_id": None if "seat_tube" in geometry.get("tubing", {}) else spec.seat_od - 2 * spec.seat_wall,
         },
     }
 

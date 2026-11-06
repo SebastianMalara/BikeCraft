@@ -11,6 +11,7 @@ mod mass_properties;
 pub mod models;
 pub mod projects;
 mod seating;
+pub mod tubing;
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -102,7 +103,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -363,7 +364,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

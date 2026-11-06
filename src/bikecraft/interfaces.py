@@ -126,7 +126,7 @@ def frame_interfaces(spec: FrameSpec):
     p = g['points']
     steering = tuple(g['steering_axis'])
     # A bent seat tube's upper tangent is NOT its BB-to-top chord.
-    seat_axis = tuple(unit(sub(p['seat_top'], p['seat_bend'])))
+    seat_axis = tuple(unit(sub(p['seat_top'], g['seat_path'][-2])))
     def datum(name, origin, z, x, basis='derived', note=''):
         return Datum(name=name, origin_mm=tuple(origin), z_axis=tuple(z), x_axis=tuple(x),
                      basis=basis, source_ids=[spec.source_id], note=note).model_dump()

@@ -16,7 +16,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import sub, unit, cross, norm
 from . import native_runtime
-from . import cad_updates
+from . import cad_updates, tubing_cad
 
 
 class BuildValidationError(RuntimeError):
@@ -140,6 +140,7 @@ def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None):
 def _compile_frame(spec, geometry, response, binary_sha256):
     p=geometry['points']
     proxies = geometry['study_proxies']
+    custom_tubes = geometry.get('tubing') or {}
     cmds=[]
     # Master centreline sketch stays as a readable reference in the native document.
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
@@ -147,29 +148,39 @@ def _compile_frame(spec, geometry, response, binary_sha256):
            ('down',[p['bb'],p['down_head_joint']]),('seat',geometry['seat_path']),
            ('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])]
     for name,points in paths:
+        custom = custom_tubes.get({'top': 'top_tube', 'down': 'down_tube', 'seat': 'seat_tube'}.get(name))
+        if custom:
+            points = custom['path']['points']
         ids=[name+str(i) for i in range(len(points)-1)]
         cmds.append(command('sketch.line',points=[[v[0],v[2]] for v in points],ids=ids,construction=True,infer=False,connect=False))
         cmds.append(command('sketch.constraint.fix',entities=ids,fixed=True))
     cmds.append(command('sketch.finish'))
     for name,tube in geometry['tubes'].items():
+        if name in custom_tubes: continue
         cmds += round_tube(name, tube['start'],tube['end'],tube['stock']['od'],tube['profile'])
     cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
     # The shell bore represents an envelope. Threading is a separate operation.
     bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else proxies['bb_default_wall']
     cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,bb_wall),(spec.bb_width,bb_wall)])
-    seat_radius = geometry['seat_curve']['radius'] or proxies['seat_straight_radius_parameter']
+    seat_radius = geometry['seat_curve'].get('radius') or proxies['seat_straight_radius_parameter']
+    # Keep the legacy parameter names present even while a custom seat tube
+    # owns the geometry, so restoring the standard tube is a valid CAD revision.
     cmds += [command('parameters.add',name='Seat_bend_radius',expression=f'{seat_radius} mm',comment='Study radius; measure the original frame'),
              command('parameters.add',name='Seat_OD',expression=f'{spec.seat_od} mm'),
-             command('parameters.add',name='Seat_wall',expression=f'{spec.seat_wall} mm'),
-             command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Seat_path_PROXY'),
-             command('sketch.line',points=[[v[0],v[2]] for v in geometry['seat_path']],ids=['lower','upper'],infer=False)]
-    # A zero offset produces a straight centreline and needs no arc.
-    path=['lower','upper']
-    if geometry['seat_curve']['radius'] is not None:
-        cmds.append(command('sketch.fillet',a='lower',b='upper',radius='Seat_bend_radius'))
-        path=['lower','a1','upper']
-    cmds += [command('sketch.constraint.fix',entities=path,fixed=True),command('sketch.finish'),
-             command('solid.pipe',path_sketch='Seat_path_PROXY',path=path,diameter='Seat_OD',wall='Seat_wall',operation='new',body_name='Bent_seat_tube_PROXY',name='Seat_tube_sweep')]
+             command('parameters.add',name='Seat_wall',expression=f'{spec.seat_wall} mm')]
+    if 'seat_tube' not in custom_tubes:
+        cmds += [
+                 command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Seat_path_PROXY'),
+                 command('sketch.line',points=[[v[0],v[2]] for v in geometry['seat_path']],ids=['lower','upper'],infer=False)]
+        # A zero offset produces a straight centreline and needs no arc.
+        path=['lower','upper']
+        if geometry['seat_curve']['radius'] is not None:
+            cmds.append(command('sketch.fillet',a='lower',b='upper',radius='Seat_bend_radius'))
+            path=['lower','a1','upper']
+        cmds += [command('sketch.constraint.fix',entities=path,fixed=True),command('sketch.finish'),
+                 command('solid.pipe',path_sketch='Seat_path_PROXY',path=path,diameter='Seat_OD',wall='Seat_wall',operation='new',body_name='Bent_seat_tube_PROXY',name='Seat_tube_sweep')]
+    for role, tube in custom_tubes.items():
+        cmds += tubing_cad.loft_commands(role, tube)
     for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
         stay = geometry['chainstay_paths'][side]
         start, *middle, end = stay['points']
@@ -195,7 +206,7 @@ def _compile_frame(spec, geometry, response, binary_sha256):
              command('appearance.assign',bodies=['top_tube','down_tube'],color='#8cb65a')]
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
-                           'Only top and down tubes use catalogued butting. Remaining frame bodies are explicitly named proxies.',
+                           'Legacy top/down tube assignments use catalogued stock. Custom sections use user-declared stock and piecewise lofts; unmodeled remaining parts are proxies.',
                            'Frame geometry is parametric in BikeCraft JSON; CAD revisions edit the native study model. Native fixed profiles are not a fully associative CAD frame.',
                            ('Tubular rear triangle uses circular swept study sections; dropout solids, accessories and clearance checks remain to be designed.'
                             if spec.chainstay_layout == 'tubular' else
@@ -317,12 +328,40 @@ async def build_assembly(document, *, root=None, source_bundle: Path | None = No
     return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root, source_bundle=source_bundle)
 
 
+def validate_custom_tubes(geometry, measurements):
+    """Reject solid bores, incorrect thickness lofts and misplaced custom tubes."""
+    by_name = {body['name']: body for body in measurements['bodies']}
+    checks = []
+    for role, tube in (geometry.get('tubing') or {}).items():
+        name = tubing_cad.body_name(role)
+        body = by_name.get(name)
+        if body is None or not body.get('closed'):
+            raise BuildValidationError(f'{name}: missing or open custom tube')
+        if body.get('kernel', {}).get('shells') != 1:
+            raise BuildValidationError(f'{name}: custom tube must have exactly one connected shell')
+        expected, actual = tube['volume_mm3'], body['volume_mm3']
+        relative_error = abs(actual-expected)/expected
+        if not math.isfinite(actual) or relative_error > .001:
+            raise BuildValidationError(f'{name}: custom tube volume differs by {relative_error:g}')
+        expected_bbox = tubing_cad.section_envelope(tube)
+        error = max(abs(a-b) for edge in ('min', 'max')
+                    for a,b in zip(body['bbox'][edge], expected_bbox[edge]))
+        if not math.isfinite(error) or error > .25:
+            raise BuildValidationError(f'{name}: custom tube section envelope differs by {error:g} mm')
+        checks.append({'body': name, 'expected_volume_mm3': expected, 'cad_volume_mm3': actual,
+                       'relative_error': relative_error, 'tolerance': .001,
+                       'expected_bbox_mm': expected_bbox, 'max_error_mm': error,
+                       'bbox_tolerance_mm': .25, 'closed': True, 'passed': True,
+                       'method': tube['volume_method']})
+    return checks
+
+
 def validate_frame_bounds(spec, geometry, measurements):
     """Check straight tube envelopes against native-core frame datums, in mm."""
     points = geometry['points']
     bodies = {body['name']:body for body in measurements['bodies']}
     cylinders = [(name, tube['start'], tube['end'], tube['stock']['od'])
-                 for name, tube in geometry['tubes'].items()]
+                 for name, tube in geometry['tubes'].items() if name not in (geometry.get('tubing') or {})]
     cylinders.extend([('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od),
                       ('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od)])
     checks=[]
@@ -442,7 +481,7 @@ def validate_drivetrain_bounds(assembly, measurements):
     return checks
 
 
-def validate_step_roundtrip(original, reopened):
+def validate_step_roundtrip(original, reopened, *, single_shell_bodies=()):
     """Match reopened bodies geometrically; STEP import may rename bodies."""
     def valid_body(body):
         if (not isinstance(body, dict) or body.get('closed') is not True or
@@ -477,13 +516,16 @@ def validate_step_roundtrip(original, reopened):
         candidates = [(errors(candidate), index, candidate) for index, candidate in enumerate(remaining)
                       if candidate.get('closed') is True]
         matches = [(err, index, candidate) for err, index, candidate in candidates
-                   if all(math.isfinite(value) for value in err) and err[0] <= .1 and err[1] <= .001]
+                   if all(math.isfinite(value) for value in err) and err[0] <= .1 and err[1] <= .001
+                   and (body['name'] not in single_shell_bodies or candidate.get('kernel', {}).get('shells') == 1)]
         if not matches:
-            raise BuildValidationError(f"{body['name']}: no closed STEP body matches its bounds and volume")
+            raise BuildValidationError(f"{body['name']}: no closed STEP body matches its bounds, volume and required shell count")
         err, index, candidate = min(matches, key=lambda match: (match[0][0], match[0][1]))
         remaining.pop(index)
         checks.append({'body':body['name'], 'step_body':candidate['name'], 'max_bbox_error_mm':err[0],
                        'relative_volume_error':err[1], 'closed':True, 'passed':True})
+        if body['name'] in single_shell_bodies:
+            checks[-1]['shells'] = candidate['kernel']['shells']
     return {'units':'mm', 'body_checks':checks, 'bbox_tolerance_mm':.1,
             'relative_volume_tolerance':.001, 'datum_validation':
             'World-coordinate body bounds checked against the generated model; abstract frame datums are not STEP entities.'}
@@ -551,6 +593,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         raise BuildValidationError('One or more frame bodies are not closed')
                     checks=[]
                     for name,tube in plan['geometry']['tubes'].items():
+                        if name in (plan['geometry'].get('tubing') or {}): continue
                         measured=await call('measure',{'body':name})
                         write(name+'-measure.json',measured)
                         actual=measured['total']['volume_mm3']
@@ -561,6 +604,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             raise BuildValidationError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
+                    checks.extend(validate_custom_tubes(plan['geometry'], measurements))
                     frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
@@ -573,7 +617,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     await call('open', {'path':str(folder/'frame.solidcraft')})
                     native_reopened = await call('measure', {})
                     write('native-measurements.json', native_reopened)
-                    native_check = validate_step_roundtrip(measurements, native_reopened)
+                    single_shell_bodies = {tubing_cad.body_name(role) for role in plan['geometry'].get('tubing', {})}
+                    native_check = validate_step_roundtrip(measurements, native_reopened, single_shell_bodies=single_shell_bodies)
                     after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if before_map != after_map: raise BuildValidationError('Native semantic identity changed after reopening')
                     write('semantic-map.json',after_map)
@@ -584,7 +629,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     await call('open', {'path':str(step_path)})
                     reopened = await call('measure', {})
                     write('step-measurements.json', reopened)
-                    step_check = validate_step_roundtrip(measurements, reopened)
+                    step_check = validate_step_roundtrip(measurements, reopened, single_shell_bodies=single_shell_bodies)
                     validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
                     if wheel_checks:
                         validation['wheel_checks'] = wheel_checks

@@ -150,6 +150,25 @@
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name">Nome del progetto</label>
             <input id="field-name" type="text">
+            <section class="group" id="tube-profiles" aria-labelledby="tube-profiles-title">
+              <h3 id="tube-profiles-title">Profili e curve</h3>
+              <label class="editor-label" for="tube-member">Tubo del telaio</label>
+              <select id="tube-member">
+                <option value="top_tube">Tubo orizzontale</option>
+                <option value="down_tube">Tubo obliquo</option>
+                <option value="seat_tube">Piantone</option>
+              </select>
+              <p id="tube-profile-state"></p>
+              <button id="edit-tube" type="button" disabled>Modifica profilo</button>
+              <details id="tube-section-inspector" class="advanced-controls" hidden>
+                <summary>Sezione del tubo</summary>
+                <label class="editor-label" for="tube-section-station">Posizione lungo il tubo</label>
+                <select id="tube-section-station"></select>
+                <svg id="tube-section-diagram" role="img" aria-label="Sezione esterna e interna negli assi locali del tubo"></svg>
+                <p id="tube-section-size"></p>
+                <p id="tube-section-stock"></p>
+              </details>
+            </section>
             <section class="group front-end-panel" id="front-end-panel" aria-labelledby="front-end-title">
               <h3 id="front-end-title">Componenti montati</h3>
               <button id="attach-front-end" type="button" disabled>Aggiungi forcella e cockpit</button>
@@ -340,6 +359,47 @@
         <button id="preview-csv" type="submit">Verifica importazione</button>
         <button id="accept-csv" class="primary" type="button" hidden>Usa progetto importato</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="tube-editor" aria-labelledby="tube-editor-title">
+    <form id="tube-editor-form" novalidate>
+      <h2 id="tube-editor-title">Profilo del tubo</h2>
+      <p>Profilo di studio, con quote in millimetri. Gli estremi del tubo seguono le giunzioni del telaio.</p>
+      <fieldset id="tube-edit-controls">
+        <label class="editor-label" for="tube-kind">Forma della sezione</label>
+        <select id="tube-kind"></select>
+        <p id="tube-aero-note" hidden>Profilo generico a goccia. La corda dal naso alla coda deve superare il diametro posteriore di oltre 0,1 mm.</p>
+        <p id="tube-first-section-note" hidden>Dimensioni alla stazione iniziale del grezzo.</p>
+        <div id="tube-first-section" class="input-grid tube-edit-grid"></div>
+        <details id="tube-stock-details" class="advanced-controls">
+          <summary>Grezzo, stazioni e taglio</summary>
+          <p>Misure sul grezzo prima del taglio. Le sezioni iniziale e finale corrispondono a 0 e alla lunghezza del grezzo.</p>
+          <div class="input-grid tube-edit-grid">
+            <label>Lunghezza del grezzo (mm)<input id="tube-stock-length" type="number" min="0" max="5000" step="any" required></label>
+            <label>Taglio dal lato di partenza (mm)<input id="tube-trim-start" type="number" min="0" max="5000" step="any" required></label>
+            <label>Rotazione della sezione (°)<input id="tube-roll" type="number" min="-180" max="180" step="any" required></label>
+            <label>Fonte delle quote<input id="tube-source" type="text" required></label>
+          </div>
+          <label class="tube-checkbox"><input id="tube-reverse" type="checkbox"> Inverti il grezzo</label>
+          <label class="tube-checkbox"><input id="tube-uniform" type="checkbox"> Sezione e parete costanti</label>
+          <div id="tube-variable-stations">
+            <div id="tube-station-rows"></div>
+            <button id="add-tube-station" type="button">Aggiungi stazione</button>
+          </div>
+        </details>
+        <details id="tube-bend-details" class="advanced-controls">
+          <summary>Percorso e pieghe</summary>
+          <p id="tube-bend-reference"></p>
+          <div id="tube-bend-rows"></div>
+          <button id="add-tube-bend" type="button">Aggiungi piega</button>
+        </details>
+        <p id="tube-editor-error" class="dialog-error" role="alert" hidden></p>
+        <div class="actions">
+          <button id="reset-tube-profile" type="button" hidden>Usa profilo standard</button>
+          <button id="cancel-tube-edit" type="button">Annulla</button>
+          <button id="apply-tube-edit" class="primary" type="submit">Applica profilo</button>
+        </div>
+      </fieldset>
     </form>
   </dialog>
   <dialog id="mass-editor" aria-labelledby="mass-editor-title">

@@ -757,6 +757,142 @@ async function exerciseBuildUpdates(page) {
   await waitBuildLabel('Genera 3D');
 }
 
+async function exerciseTubeProfiles(page) {
+  await editAndReadPreview(page, async () => {
+    await page.locator('#new').press('Enter');
+    await page.locator('#create-project').press('Enter');
+  });
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const member = page.locator('#tube-member');
+  const edit = page.locator('#edit-tube');
+  const dialog = page.getByRole('dialog', { name: /^Profilo/ });
+  const apply = dialog.getByRole('button', { name: 'Applica profilo' });
+  const initial = dialog.locator('#tube-first-section');
+  const legacyTop = page.locator('#field-top_tube');
+  const legacySeat = page.locator('#field-seat_bend_offset');
+  const legacySeatLock = page.locator('[data-lock-field="seat_bend_offset"]');
+  assert.equal(await legacyTop.isVisible(), true);
+  assert.equal(await legacySeat.isVisible(), true);
+  const standardSeatOffset = await legacySeat.inputValue();
+  const beforeSelection = await page.evaluate(() => window.__previewSequence);
+  await member.selectOption('down_tube');
+  await member.selectOption('top_tube');
+  assert.equal(await member.inputValue(), 'top_tube');
+  assert.equal(await page.evaluate(() => window.__previewSequence), beforeSelection);
+  await member.press('Tab');
+  assert.equal(await edit.evaluate((button) => document.activeElement === button), true);
+  await page.keyboard.press('Enter');
+  await dialog.getByLabel('Forma della sezione').selectOption('oval');
+  await initial.getByLabel('Larghezza (mm)').fill('40');
+  await initial.getByLabel('Altezza (mm)').fill('30');
+  await initial.getByLabel('Parete (mm)').fill('1.2');
+  await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-editor-mobile.png') });
+  await dialog.locator('#tube-stock-details summary').press('Enter');
+  await dialog.getByLabel('Taglio dal lato di partenza (mm)').fill('20');
+  await dialog.getByLabel('Rotazione della sezione (°)').fill('30');
+  await dialog.getByLabel('Inverti il grezzo').check();
+  await dialog.getByLabel('Sezione e parete costanti').uncheck();
+  await dialog.getByRole('button', { name: 'Aggiungi stazione' }).press('Enter');
+  await dialog.getByLabel('Posizione sul grezzo (mm)').fill('600');
+  const end = dialog.getByRole('group', { name: 'Stazione finale' });
+  await end.getByLabel('Larghezza (mm)').fill('48');
+  await end.getByLabel('Altezza (mm)').fill('35');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-stations-mobile.png') });
+  await dialog.locator('#tube-bend-details summary').press('Enter');
+  assert.match(await dialog.locator('#tube-bend-reference').textContent(), /sommità del piantone al giunto alto/);
+  await dialog.getByRole('button', { name: 'Aggiungi piega' }).press('Enter');
+  const tapered = await editAndReadPreview(page, () => apply.press('Enter'));
+  const top = tapered.tubing.top_tube;
+  assert.equal(top.stations[0].stock_s_mm, 980);
+  assert.equal(top.stations.length, 3);
+  assert.equal(top.path.segments.filter(({ kind }) => kind === 'arc').length, 1);
+  assert.equal(tapered.document.geometry.tube_overrides.top_tube.roll_deg, 30);
+  assert.equal(await legacyTop.isVisible(), false);
+  assert.equal(await page.locator('#field-down_tube').isVisible(), true);
+  assert.equal(await page.locator('#drawing [data-tube="top_tube"] path').count(), 1);
+  await page.locator('#tube-section-inspector summary').press('Space');
+  await page.locator('#tube-section-station').selectOption('2');
+  assert.equal(await page.locator('#tube-section-diagram path').getAttribute('fill-rule'), 'evenodd');
+  assert.match(await page.locator('#tube-section-stock').textContent(), /Scarto iniziale 20 mm/);
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-section-mobile.png') });
+
+  await edit.press('Enter');
+  await dialog.getByLabel('Forma della sezione').selectOption('aero');
+  assert.equal(await initial.getByLabel('Diametro posteriore (mm)').inputValue(), '40');
+  assert.equal(await initial.getByLabel('Corda (mm)').inputValue(), '30');
+  assert.equal(await dialog.locator('#tube-aero-note').isVisible(), true);
+  const ovalDrawing = await page.locator('#drawing svg').innerHTML();
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({ hasText: 'la corda deve superare' }).waitFor();
+  assert.equal(await initial.getByLabel('Corda (mm)').inputValue(), '30');
+  assert.equal(await page.locator('#drawing svg').innerHTML(), ovalDrawing);
+  await page.keyboard.press('Escape');
+
+  await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline'), 'polyline');
+  assert.equal(await member.inputValue(), 'seat_tube');
+  await assertOpenPanel(page, 'panel-tubes');
+  await edit.press('Enter');
+  await dialog.locator('#tube-bend-details summary').press('Enter');
+  const addBend = dialog.getByRole('button', { name: 'Aggiungi piega' });
+  await addBend.press('Enter');
+  await addBend.press('Enter');
+  const first = dialog.getByRole('group', { name: 'Piega 1' });
+  const second = dialog.getByRole('group', { name: 'Piega 2' });
+  await first.getByLabel('Raggio (mm)').fill('1');
+  await first.getByLabel('Scostamento (mm)').fill('15');
+  await second.getByLabel('Scostamento (mm)').fill('-18');
+  const validBefore = await page.locator('#drawing svg').innerHTML();
+  await apply.press('Enter');
+  await dialog.locator('#tube-editor-error').waitFor();
+  assert.equal(await page.locator('#drawing svg').innerHTML(), validBefore);
+  assert.equal(await second.getByLabel('Scostamento (mm)').inputValue(), '-18');
+  await first.getByLabel('Raggio (mm)').fill('45');
+  const curved = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(curved.tubing.seat_tube.path.segments.filter(({ kind }) => kind === 'arc').length, 2);
+  assert.equal(curved.metrics.seat_id, null);
+  assert.equal(await legacySeat.isVisible(), false);
+  assert.equal(await legacySeatLock.isVisible(), false);
+  assert.equal(await page.getByRole('heading', { name: 'Piantone', exact: true }).isVisible(), false);
+  assert.equal(await page.locator('#drawing [data-tube="seat_tube"] path').count(), 1);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.tubing.seat_tube, undefined);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const saved = await fs.readFile(await download.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: download.suggestedFilename(), mimeType: 'application/json', buffer: saved,
+  }));
+  assert.equal(await page.locator('#drawing [data-tube="seat_tube"] path').count(), 1);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await member.selectOption('seat_tube');
+  await edit.press('Enter');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), false);
+  assert.equal(await edit.evaluate((button) => document.activeElement === button), true);
+  await edit.press('Enter');
+  const reset = await editAndReadPreview(page, () => dialog.getByRole('button', { name: 'Usa profilo standard' }).press('Enter'));
+  assert.equal(reset.tubing.seat_tube, undefined);
+  assert.equal(await legacySeat.isVisible(), true);
+  assert.equal(await legacySeat.isEditable(), true);
+  assert.equal(await legacySeat.inputValue(), standardSeatOffset);
+  assert.equal(await legacySeatLock.isVisible(), true);
+
+  await member.selectOption('down_tube');
+  await edit.press('Enter');
+  await dialog.getByLabel('Forma della sezione').selectOption('aero');
+  await initial.getByLabel('Diametro posteriore (mm)').fill('36');
+  await initial.getByLabel('Corda (mm)').fill('52');
+  const aero = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(aero.tubing.down_tube.stations[0].section.kind, 'aero');
+  assert.match(await page.locator('#tube-section-size').textContent(), /Diametro posteriore 36 mm · Corda 52 mm/);
+  await page.locator('#tube-section-inspector summary').press('Space');
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-aero-mobile.png') });
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -1003,6 +1139,12 @@ async function run() {
     updatePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(updatePage);
     await exerciseBuildUpdates(updatePage);
+    const tubesPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    tubesPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(tubesPage);
+    await tubesPage.goto(studioUrl.href);
+    await waitUntilReady(tubesPage);
+    await exerciseTubeProfiles(tubesPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

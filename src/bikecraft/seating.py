@@ -49,7 +49,7 @@ class SeatingSpec(StrictModel):
 
 def resolve_seating(spec, geometry, frame):
     seat_top = geometry['points']['seat_top']
-    axis = unit(sub(seat_top, geometry['seat_path'][1]))
+    axis = unit(sub(seat_top, geometry['seat_path'][-2]))
     along = lambda distance: add(seat_top, scale(axis, distance))
     post_top = along(spec.exposed_length_mm - spec.dropper_compression_mm)
     clamp = add(post_top, [-spec.post_setback_mm, 0, 0])
@@ -151,7 +151,7 @@ def resolve_seating(spec, geometry, frame):
             'metrics':{'saddle_height_mm':norm(reference), 'saddle_vertical_mm':reference[2],
                        'saddle_setback_mm':-reference[0], 'total_length_mm':spec.insertion_mm+spec.exposed_length_mm,
                        'available_insertion':'unknown' if depth is None else 'fits' if spec.insertion_mm <= depth else 'exceeds',
-                       'nominal_seat_bore_mm':frame.seat_od-2*frame.seat_wall},
+                       'nominal_seat_bore_mm':None if 'seat_tube' in frame.tube_overrides else frame.seat_od-2*frame.seat_wall},
             'primitives':primitives,
             'warnings':['Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.',
                         'Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied.']}

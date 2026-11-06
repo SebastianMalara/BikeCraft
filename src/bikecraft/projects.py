@@ -222,11 +222,13 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
         if 'bb_height' in values: geometry['bb_drop'] = _inverse_bb_height(geometry, values['bb_height'], rear)
         if rear is not None: geometry['chainstay'] = math.hypot(rear, geometry['bb_drop'])
     # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
+    if geometry.get('tube_overrides') == {}:
+        geometry.pop('tube_overrides', None)
     for key, old in original.items():
-        new = geometry[key]
+        new = geometry.get(key)
         if isinstance(old, (int,float)) and not isinstance(old,bool) and isinstance(new,(int,float)) and not isinstance(new,bool) and math.isclose(old,new,rel_tol=0,abs_tol=1e-9):
             geometry[key] = old
-    changed = {key for key in original if geometry[key] != original[key]}
+    changed = {key for key in set(original) | set(geometry) if geometry.get(key) != original.get(key)}
     locked = set(document.constraints.locked_fields)
     if document.constraints.frame_locked: locked |= _FRAME_FIELDS
     conflicts = changed & locked
