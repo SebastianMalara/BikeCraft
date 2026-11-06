@@ -1,6 +1,6 @@
 # Piano di copertura BikeCraft
 
-Proposta per l’implementazione, 6 novembre 2026. Il primo traguardo è aprire l’Albarda nello Studio, configurare una ruota generica e ritrovarla nella vista 2D, nel modello SolidCraft e nello STEP. Poi lo stesso percorso si estende a forcella, cockpit, trasmissione, freni e accessori.
+La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le consegne di prodotto e le relative prove. Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle ruote parametriche agli altri componenti e ai relativi attacchi. L’Albarda è la fixture del primo incremento.
 
 | Specifica | Decisione che prepara |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 Ricerca e pianificazione: 28 ottobre 2026. Ogni issue ha priorità, dipendenze, criteri di accettazione e fonti. BC-001/BC-002 sono integrate con PR #23. BC-004: schema, migrazione e provenienza integrati; preset, conversioni e import multi-riga implementati. Resta la verifica con una fixture BikeCAD reale.
 
-Il [piano di copertura del 6 novembre 2026](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi 2D/3D, collegando le consegne agli ID di questo backlog.
+La [roadmap di copertura di BikeCAD Pro](../specs/bikecad-pro-roadmap.md) raggruppa le issue per consegna di prodotto e definisce le prove di uscita. Il [piano per i componenti 2D/3D](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi.
 
 ## Sequenza
 
