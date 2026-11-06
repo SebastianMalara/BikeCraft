@@ -1,0 +1,11 @@
+{
+  "fixture_version": 1,
+  "documents": [
+    {"id": "road", "path": "road.json", "kind": "frame"},
+    {"id": "gravel", "path": "gravel.json", "kind": "frame"},
+    {"id": "rigid_mtb", "path": "rigid_mtb.json", "kind": "frame"},
+    {"id": "bent_seat", "path": "bent_seat.json", "kind": "frame"},
+    {"id": "assembly_flat", "path": "assembly_flat.json", "kind": "assembly"},
+    {"id": "assembly_drop", "path": "assembly_drop.json", "kind": "assembly"}
+  ]
+}

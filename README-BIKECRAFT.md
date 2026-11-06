@@ -169,3 +169,10 @@ Non è ancora un configuratore completo come BikeCAD. Genera ruote semplificate 
 Le giunzioni sono tubi sovrapposti non ancora sgolati; lo yoke è un ingombro cilindrico, e i forcellini a catalogo sono metadati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
 
 I prossimi incrementi utili sono: attacchi geometrici normalizzati dei componenti, sgolature, yoke/forcellini con geometria autorizzata, collegamento all’assieme precedente, quindi sterzo e verifica interferenze. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).
+
+
+## Contratto per il core condiviso
+
+Il riferimento Python espone un contratto JSON v1 per le operazioni già consegnate. `bikecraft core-schema` esporta gli schemi degli envelope e dei payload per operazione; `bikecraft core-run request.json` esegue una richiesta con errori strutturati. Le fixture, le prove indipendenti e il benchmark separato di solve, preview e CAD preparano il confronto con Rust e WebAssembly. [Contratto e comandi](docs/specs/core-contract-v1.md) · [Roadmap del core](docs/specs/bikecraft-core.md)
+
+Studio mantiene il motore Python durante questa fase. L’introduzione del contratto non attiva un motore Rust o WASM.

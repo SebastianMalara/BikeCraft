@@ -1,0 +1,43 @@
+{
+  "name": "Strada",
+  "reach": 385.0,
+  "stack": 555.0,
+  "head_angle": 73.0,
+  "head_length": 140.0,
+  "seat_angle": 73.5,
+  "seat_length": 500.0,
+  "chainstay": 410.0,
+  "bb_drop": 70.0,
+  "rear_old": 142.0,
+  "bb_width": 68.0,
+  "bb_od": 40.0,
+  "bb_bore": null,
+  "chainstay_layout": "tubular",
+  "head_od": 52.0,
+  "head_id": 44.0,
+  "seat_od": 28.6,
+  "seat_wall": 0.8,
+  "seat_bend_height": 130.0,
+  "seat_bend_offset": 0.0,
+  "top_joint_inset": 25.0,
+  "down_joint_inset": 35.0,
+  "fork_length": 370.0,
+  "fork_offset": 45.0,
+  "lower_headset_stack": 12.0,
+  "front_bsd": 622.0,
+  "front_tire_height": 28.0,
+  "rear_bsd": 622.0,
+  "rear_tire_height": 28.0,
+  "rear_tire_width": 28.0,
+  "top_tube": {
+    "code": "ZONL12670",
+    "trim_start": 15.0,
+    "reverse": false
+  },
+  "down_tube": {
+    "code": "ZONA12750",
+    "trim_start": 10.0,
+    "reverse": false
+  },
+  "source_id": "user-project"
+}

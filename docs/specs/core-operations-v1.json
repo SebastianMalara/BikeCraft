@@ -1,0 +1,148 @@
+{
+  "contract_version": 1,
+  "reference_adapter": "src/bikecraft/reference_engine.py",
+  "boundary_models": "src/bikecraft/core_contract.py",
+  "fixture_root": "tests/fixtures/core_contract/v1",
+  "fixture_manifest": "tests/fixtures/core_contract/v1/manifest.json",
+  "proof_suite": "tests/test_core_contract.py",
+  "comparison": {
+    "length_mm_absolute": 0.000001,
+    "angle_deg_absolute": 0.00000001,
+    "unit_vector_component_absolute": 0.000000001,
+    "theoretical_volume_mm3_absolute": 0.001,
+    "exact": ["contract and document versions", "IDs", "enums", "nullability", "provenance references", "error codes and applicable paths", "semantically ordered arrays"],
+    "informative": ["human-readable diagnostics", "floating-point serialization", "CAD and SVG byte serialization"]
+  },
+  "operations": [
+    {
+      "id": "project.presets",
+      "boundary": "core-target",
+      "result": "presets with ID, label and description",
+      "fixtures": [],
+      "independent_proof": "Enumerate the supported preset IDs and create a project from each discoverable preset.",
+      "tests": ["test_project_presets_are_explicit_and_discoverable"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "project.new",
+      "boundary": "core-target",
+      "optional_payload_fields": ["preset", "name"],
+      "result": "document",
+      "fixtures": ["road.json", "gravel.json", "rigid_mtb.json"],
+      "independent_proof": "Declared name and assumed evidence on preset dimensions.",
+      "tests": ["test_new_and_legacy_normalize_roundtrip", "test_project_presets_are_explicit_and_discoverable"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "document.normalize",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "document, migration flag, assumed fields and warnings",
+      "fixtures": ["legacy_road.json", "road.json"],
+      "independent_proof": "Legacy geometry survives migration to frame v1 and normalization of the migrated document is idempotent.",
+      "tests": ["test_new_and_legacy_normalize_roundtrip"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "document.compare",
+      "boundary": "core-target",
+      "required_payload_fields": ["before", "after"],
+      "result": "geometry, evidence and constraint differences, rebuild flag and origin change flag",
+      "fixtures": ["road.json"],
+      "independent_proof": "Edit geometry, evidence and locks independently and classify each change in its own list.",
+      "tests": ["test_document_compare_tracks_geometry_evidence_and_constraints_separately"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "frame.solve",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "frame datums, steering axis, stock/trim profiles, seat and stay paths, wheelbase, ground pitch and warnings",
+      "fixtures": ["road.json", "gravel.json", "rigid_mtb.json", "bent_seat.json"],
+      "independent_proof": "Trigonometric head and seat datums, rear and fork axle positions, frame wheelbase and analytical integration of the cut wall profile.",
+      "tests": ["test_frame_witnesses", "test_tube_volume_from_piecewise_linear_wall_profile"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute", "theoretical_volume_mm3_absolute"]
+    },
+    {
+      "id": "frame.interfaces",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "frame interface datums and evidence, seat chord and upper tangent angles",
+      "fixtures": ["bent_seat.json"],
+      "independent_proof": "Derive the upper seat tangent from the bend and seat-top coordinates and distinguish it from the declared BB chord.",
+      "tests": ["test_bent_seat_interface_tangent_independent_of_chord"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute"]
+    },
+    {
+      "id": "component.place",
+      "boundary": "core-target",
+      "required_payload_fields": ["request"],
+      "result": "rigid transform, homogeneous matrix, datums, origin residual and compatibility status",
+      "fixtures": [],
+      "other_inputs": ["Inline source and target datum vectors in the test"],
+      "independent_proof": "Apply the matrix to the source origin and axes and check roll, offset, preserved distances, orthonormality and determinant +1. Reject invalid axes.",
+      "tests": ["test_component_placement_maps_origins_axes_and_distances"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute"]
+    },
+    {
+      "id": "tube.cut",
+      "boundary": "core-target",
+      "required_payload_fields": ["code", "length"],
+      "optional_payload_fields": ["trim_start", "reverse"],
+      "result": "tube stock, cut wall profile, theoretical volume and remaining trim",
+      "fixtures": [],
+      "other_inputs": ["ZONL12670 in src/bikecraft/data/catalog.json"],
+      "independent_proof": "Check analytically integrated section volume, additivity across a split, reversed wall stations and rejection of an overlength cut.",
+      "tests": ["test_tube_cut_conserves_stock_and_reverse_station"],
+      "comparison": ["exact", "length_mm_absolute", "theoretical_volume_mm3_absolute"]
+    },
+    {
+      "id": "project.geometry",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["changes", "mode", "values", "constraints", "wheel_changes", "front_end_changes"],
+      "result": "updated frame or assembly document",
+      "fixtures": ["bent_seat.json", "gravel.json", "assembly_flat.json", "assembly_drop.json"],
+      "independent_proof": "Forward analytic targets for four front modes, direct/projected rear stay and BB height/drop. Reject direct and indirect lock violations atomically.",
+      "tests": ["test_geometry_modes_resolve_to_independent_target", "test_rear_and_bb_modes", "test_direct_indirect_lock_failure_is_atomic", "test_assembly_edits_roundtrip_preserve_geometry_wheels_and_constraints"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "assembly.solve",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "effective frame geometry, wheel profiles and poses, ground data, optional front-end datums and primitives",
+      "fixtures": ["assembly_flat.json", "assembly_drop.json"],
+      "independent_proof": "Wheel radii from bead seat and tire height, axle alignment, flat-bar width and sweep, drop-bar shoulder width, reach, depth and flare.",
+      "tests": ["test_assembly_wheels_and_handlebar_witnesses", "test_nonfinite_and_clamp_mismatch_are_errors", "test_assembly_edits_roundtrip_preserve_geometry_wheels_and_constraints"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute", "theoretical_volume_mm3_absolute"]
+    },
+    {
+      "id": "assembly.front_end",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["changes"],
+      "result": "assembly document with front end",
+      "fixtures": ["road.json", "assembly_flat.json", "assembly_drop.json"],
+      "independent_proof": "Attaching a front end preserves the frame and existing wheel dimensions. Reattaching to an existing front end without edits is idempotent.",
+      "tests": ["test_assembly_wheels_and_handlebar_witnesses", "test_assembly_front_end_promotes_frame_without_losing_geometry", "test_assembly_edits_roundtrip_preserve_geometry_wheels_and_constraints"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "import.csv",
+      "boundary": "host-compatibility",
+      "required_payload_fields": ["csv_text", "preset"],
+      "optional_payload_fields": ["rows"],
+      "result": "preset and CSV fingerprints, normalized documents, assumptions, ignored columns, units and warnings",
+      "fixtures": ["bikecad_numeric.csv", "bikecad_preset.json"],
+      "independent_proof": "Compare normalized values and chord evidence with the source cells in the BikeCAD Pro numeric export. Check the solved frame wheelbase against the rounded external observation.",
+      "external_wheelbase_check_mm_absolute": 1,
+      "tests": ["test_real_bikecad_csv_import_reference_values"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    }
+  ],
+  "failure_witnesses": {
+    "tests": ["test_contract_errors_are_structured_and_nonmutating", "test_nonfinite_and_clamp_mismatch_are_errors", "test_direct_indirect_lock_failure_is_atomic", "test_explicit_error_codes_paths_and_metadata"],
+    "assertions": ["request unchanged", "ok=false", "errors present", "result omitted", "request_id echoed when valid", "recognized error code and pointer"]
+  }
+}
