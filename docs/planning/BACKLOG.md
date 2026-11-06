@@ -44,9 +44,9 @@ Direzione approvata il 6 novembre 2026; tutte le attività seguenti sono **piani
 
 | Issue | Dipendenze | Stato |
 | --- | --- | --- |
-| [Epic #33 — bikecraft-core](https://github.com/SebastianMalara/BikeCraft/issues/33) | #34–#38 | Pianificata |
-| [CORE-01 / #34 — Contratto e baseline](https://github.com/SebastianMalara/BikeCraft/issues/34) | Capacità già integrate | Pianificata |
-| [CORE-02 / #35 — Rust nativo](https://github.com/SebastianMalara/BikeCraft/issues/35) | #34 | Pianificata |
+| [Epic #33 — bikecraft-core](https://github.com/SebastianMalara/BikeCraft/issues/33) | #34–#38 | In corso |
+| [CORE-01 / #34 — Contratto e baseline](https://github.com/SebastianMalara/BikeCraft/issues/34) | Capacità già integrate | Integrata con #40 |
+| [CORE-02 / #35 — Rust nativo](https://github.com/SebastianMalara/BikeCraft/issues/35) | #34 | Core nativo implementato e verificato; in revisione |
 | [CORE-03 / #36 — WASM, Worker e Studio](https://github.com/SebastianMalara/BikeCraft/issues/36) | #34, #35 | Pianificata |
 | [CORE-04 / #37 — SolidCraft, CLI e MCP](https://github.com/SebastianMalara/BikeCraft/issues/37) | #34, #35; integrazione con #36 | Pianificata |
 | [CORE-05 / #38 — Adozione e distribuzione](https://github.com/SebastianMalara/BikeCraft/issues/38) | #36, #37 | Pianificata |

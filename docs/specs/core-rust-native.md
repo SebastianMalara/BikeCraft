@@ -64,6 +64,21 @@ La CI compila anche la libreria per `wasm32-unknown-unknown`. Questo prova la co
 
 Misure: `PYTHONPATH=src python scripts/benchmark_rust.py --iterations 100 --output build/rust-baseline.json`, dopo la build release. Il rapporto registra compilatore, macchina, revisione, impronte di sorgenti/binario/catalogo/fixture e campioni p50/p95. Sono inclusi calcolo e costruzione della risposta in memoria; caricamento iniziale del catalogo, parsing/serializzazione host, trasporto, disegno e CAD sono esclusi. Python mantiene le proprie letture interne del catalogo: si confrontano le implementazioni attuali, non il solo costo aritmetico a parità di cache. Nessuna soglia prestazionale in CI; la memoria nativa non è misurata da questo runner.
 
+## Misure registrate — 6 novembre 2026
+
+[Rapporto completo e campioni](../research/core-rust-baseline.json), revisione pulita `2a9ed18c941c9552556e26684e9e1412c18b6f05`. Mac Apple M1 Pro, 8 CPU logiche, 16 GiB RAM, macOS 26.6.2 arm64; Python 3.12.13 e Rust 1.93.0 release. CPU/RAM verificati separatamente con `sysctl` durante CORE-01; il runner nei permessi limitati restituisce `arm` come fallback. Dieci warmup, cento campioni per fixture/engine, tempi in millisecondi.
+
+| Fixture | Python p50 | Python p95 | Rust p50 | Rust p95 |
+| --- | ---: | ---: | ---: | ---: |
+| road | 0.5921 | 0.5995 | 0.0606 | 0.0625 |
+| gravel | 0.6159 | 0.6249 | 0.0604 | 0.0607 |
+| rigid_mtb | 0.6146 | 0.6240 | 0.0604 | 0.0608 |
+| bent_seat | 0.6547 | 0.6832 | 0.0624 | 0.0628 |
+| assembly_flat | 0.7896 | 0.7997 | 0.1267 | 0.1290 |
+| assembly_drop | 0.9053 | 0.9180 | 0.1508 | 0.1517 |
+
+Le misure indicano il costo del solve con le strategie di catalogo descritte sopra. Non misurano il tempo percepito nello Studio, il costo WASM o il CAD. Il disegno è ancora generato dal percorso Python. Il rapporto mantiene i campioni grezzi e le impronte per futuri confronti.
+
 ## UX-SOP
 
 Compito: preservare il comportamento geometrico prima di cambiare il motore dell'editor. Ingresso: API e host di verifica. Completamento: risposta valida o errore strutturato con input invariato. Non vengono aggiunti controlli o passaggi allo Studio. Disclosure, focus, selezione, salvataggio e viewport mantengono il flusso esistente; la regressione browser resta in CI. CORE-03 verificherà nuovamente questi comportamenti insieme a caricamento, errori, recupero e risposte obsolete del Worker.
