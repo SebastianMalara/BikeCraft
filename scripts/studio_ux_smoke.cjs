@@ -611,7 +611,8 @@ async function exerciseBuildJobs(page) {
   assert.equal(await page.locator('#downloads').isVisible(), true);
   await page.waitForFunction(() => {
     const record = JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'));
-    return record?.lastComplete?.id === 'job-test' && Object.keys(record.lastComplete).length === 3;
+    return record?.lastComplete?.id === 'job-test' &&
+      Object.keys(record.lastComplete).sort().join(',') === 'fingerprint,id,name,projectFingerprint';
   });
   await page.reload();
   await waitUntilReady(page);
@@ -619,6 +620,141 @@ async function exerciseBuildJobs(page) {
   assert.match(await page.locator('#build-artifact-state').innerText(), /revisione precedente/);
   assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
   assert.equal(missingToken, false);
+}
+
+async function exerciseBuildUpdates(page) {
+  const starts = [];
+  const statusQueries = [];
+  const makeJob = (id, character, properties = {}) => ({
+    job_id: id, status: 'complete', input_sha256: character.repeat(64), attempt: 1, body_count: 12,
+    update_eligible: true,
+    download: { native: `/download/${id}/native`, step: `/download/${id}/step`, manifest: `/download/${id}/manifest` },
+    ...properties,
+  });
+  const original = makeJob('original', 'a');
+  const updated = makeJob('updated', 'b', {
+    source_job_id: original.job_id,
+    source: { job_id: original.job_id, attempt: 1, input_sha256: original.input_sha256, manifest_sha256: 'f'.repeat(64) },
+    update_summary: { preserved: ['wheel'], added: ['stem'], removed: [], replaced: ['frame', 'fork'] },
+  });
+  updated.download.update_report = '/download/updated/update-report';
+  updated.download.source_native = '/download/updated/source-native';
+  updated.download.source_step = '/download/updated/source-step';
+  updated.download.source_manifest = '/download/updated/source-manifest';
+  const fresh = makeJob('fresh', 'c', { update_eligible: false });
+  const statuses = { original, updated, fresh };
+  await page.route('**/api/build/**', async (route) => {
+    const request = route.request();
+    assert.ok(request.headers()['x-bikecraft-token']);
+    if (request.method() === 'GET') {
+      const id = new URL(request.url()).searchParams.get('id');
+      statusQueries.push(id);
+      return route.fulfill({ json: statuses[id] });
+    }
+    starts.push(request.postDataJSON());
+    switch (starts.length) {
+      case 1: return route.fulfill({ json: original });
+      case 2: return route.abort();
+      case 3: return route.fulfill({ json: updated });
+      case 4: return route.fulfill({ status: 409, json: { code: 'job_conflict', error: 'Richiesta in conflitto.' } });
+      case 5: return route.fulfill({ status: 409, json: { code: 'source_unavailable', error: 'Revisione di origine non disponibile.' } });
+      case 6: return route.fulfill({ json: fresh });
+      default: throw new Error('Unexpected build start');
+    }
+  });
+
+  await page.goto(studioUrl.href);
+  await waitUntilReady(page);
+  const build = page.locator('#build');
+  const revision = page.locator('#build-revision');
+  const angle = page.locator('#field-head_angle');
+  const baseline = Number(await angle.inputValue());
+  const waitBuildLabel = (label) => page.getByRole('button', { name: label, exact: true }).waitFor();
+  await waitBuildLabel('Genera 3D');
+  await build.press('Enter');
+  await revision.filter({ hasText: /aaaaaaaaaaaa/ }).waitFor();
+  assert.equal(starts[0].source_job_id, undefined);
+  const edited = await editAndReadPreview(page, () => angle.fill(String(baseline + 0.25)));
+  await waitBuildLabel('Aggiorna 3D');
+  await build.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Aggiorna modello 3D' });
+  await dialog.waitFor();
+  assert.match(await dialog.locator('#build-source-description').textContent(), /aaaaaaaaaaaa/);
+  assert.equal(await dialog.getByRole('button', { name: 'Genera da zero' }).isEnabled(), true);
+  assert.equal(await dialog.getByRole('button', { name: 'Aggiorna 3D' }).evaluate((button) => document.activeElement === button), true);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-options-mobile.png') });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(starts.length, 1);
+  assert.equal(await angle.inputValue(), String(baseline + 0.25));
+  assert.equal(await build.evaluate((button) => document.activeElement === button), true);
+
+  await build.press('Enter');
+  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
+  const retry = page.locator('#retry-build');
+  await retry.waitFor();
+  await retry.press('Enter');
+  await page.locator('#build-update-summary').waitFor();
+  assert.equal(await page.locator('#build-update-summary').textContent(), 'Parti CAD · 1 conservate · 1 aggiunte · 0 rimosse · 2 sostituite');
+  assert.equal(await page.locator('#build-update-report').getAttribute('href'), updated.download.update_report);
+  assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
+  assert.equal(starts[1].source_job_id, original.job_id);
+  assert.deepEqual(starts[1].document, edited.document);
+  assert.deepEqual(starts[2], starts[1], 'Update start retry keeps source, snapshot, and request key');
+  assert.notEqual(starts[0].idempotency_key, starts[1].idempotency_key);
+  await page.locator('#review-build').press('Enter');
+  await page.locator('#build-source-artifacts summary').press('Space');
+  assert.equal(await page.locator('#build-source-native').getAttribute('href'), updated.download.source_native);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-update-review-mobile.png') });
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'))?.lastComplete?.id === 'updated');
+
+  // The original job now points to a different attempt. Only the child's
+  // frozen source links describe the exact attempt used for the update.
+  statuses.original = makeJob('original', 'a', { attempt: 2, download: { native: '/download/original/attempt-2/native' } });
+  await page.reload();
+  await waitUntilReady(page);
+  await page.locator('#build-update-summary').waitFor();
+  await page.locator('#build-source-artifacts summary').press('Space');
+  assert.equal(await page.locator('#build-source-step').getAttribute('href'), updated.download.source_step);
+  assert.equal(await page.locator('#build-source-manifest').getAttribute('href'), updated.download.source_manifest);
+  assert.deepEqual(statusQueries, [updated.job_id], 'Reload does not query the mutable origin job');
+  await waitBuildLabel('Aggiorna 3D');
+  await page.locator('#new').press('Enter');
+  await page.locator('#new-name').fill(edited.effective_geometry.name);
+  await page.locator('#create-project').press('Enter');
+  await page.locator('#new-project').waitFor({ state: 'hidden' });
+  await waitUntilReady(page);
+  await waitBuildLabel('Genera 3D');
+  assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
+
+  await page.reload();
+  await waitUntilReady(page);
+  await waitBuildLabel('Aggiorna 3D');
+  await build.press('Enter');
+  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
+  await page.locator('#fresh-build-recovery').waitFor();
+  assert.match(await page.locator('#build-status').textContent(), /Richiesta in conflitto/);
+  assert.equal(starts.length, 4);
+  assert.equal(starts[3].source_job_id, updated.job_id);
+  assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
+  assert.equal(await page.locator('#retry-build').isVisible(), false);
+  await build.press('Enter');
+  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
+  await page.locator('#build-status').filter({ hasText: 'Revisione di origine non disponibile.' }).waitFor();
+  assert.equal(starts.length, 5, 'A rejected update does not launch a fresh build');
+  assert.equal(starts[4].source_job_id, updated.job_id);
+  assert.notEqual(starts[4].idempotency_key, starts[3].idempotency_key);
+  assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
+  assert.equal(await page.locator('#retry-build').isVisible(), false);
+  await page.locator('#fresh-build-recovery').press('Enter');
+  await revision.filter({ hasText: /cccccccccccc/ }).waitFor();
+  assert.equal(starts[5].source_job_id, undefined);
+  assert.notEqual(starts[5].idempotency_key, starts[4].idempotency_key);
+  await editAndReadPreview(page, () => angle.fill(String(baseline + 0.5)));
+  await waitBuildLabel('Genera 3D');
 }
 
 async function run() {
@@ -863,6 +999,10 @@ async function run() {
     await mobile.locator('#front-end-handlebar_kind').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mobile.png') });
     await exerciseBuildJobs(mobile);
+    const updatePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    updatePage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(updatePage);
+    await exerciseBuildUpdates(updatePage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

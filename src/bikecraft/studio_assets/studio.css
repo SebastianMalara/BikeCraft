@@ -75,6 +75,7 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 #downloads .actions { margin: 10px 0; }
 #downloads p { margin: 6px 0 0; overflow-wrap: anywhere; }
 #build-artifact-state[data-stale="true"] { color: #674719; }
+#build-source-description { overflow-wrap: anywhere; }
 @media(max-width: 760px) { .workspace { grid-template-columns: minmax(0,1fr); } #drawing { height: 330px; } }
 @media(max-width: 420px) { main { padding: 16px 10px; } .topbar { padding: 11px; } .version { display: none; } .tabs .with-icon { padding-inline: 6px; gap: 4px; overflow-wrap: anywhere; } .metrics div { padding: 9px; } .metrics dd { font-size: 17px; } }
 @media (min-width: 360px) and (max-width: 420px) {

@@ -73,7 +73,7 @@ Questo incremento copre una parte di BC-006 e BC-016. Restano aperti vincoli di 
 
 La consegna aggiunge trail, standover e quote rispetto al terreno con testimoni indipendenti e raggi diversi, più accoppiamento nominale mozzo/forcella con diametro sconosciuto esplicito. Lo Studio espone i dettagli su richiesta e offre annulla/ripristina. I job CAD persistenti isolano le generazioni, permettono annullamento e ripetizione e mantengono gli artefatti associati alla revisione inviata. Il [rapporto di parità](bikecad-parity-report.md) distingue queste capacità dalle equivalenze numeriche Pro ancora da dimostrare.
 
-BC-005 rimane aperta per aggiornamenti e identità delle feature CAD in situ; BC-018 rimane aperta per viste 3D, sezioni e altri flussi. Il successivo incremento funzionale resta l’assieme trasmissione/freni della seconda tappa.
+Alla consegna di questo incremento (#46), BC-005 rimaneva aperta per aggiornamenti e identità delle feature CAD in situ: il consolidamento successivo sotto completa quel flusso. BC-018 rimane aperta per viste 3D, sezioni e altri flussi. La trasmissione è descritta nell’incremento seguente; freni e ulteriori standard della seconda tappa restano da completare.
 
 
 ### R2 · Trasmissione generica e rapporti
@@ -88,3 +88,10 @@ L’incremento monta pedivelle, pedali, una–tre corone e una–quattordici ruo
 L’inventario distingue gruppi modellati e componenti/carichi inseriti esplicitamente. Ogni massa conserva fonte e base misurata, dichiarata o calcolata da volume fisico qualificato; quantità, variante, posizione e incertezza sono persistenti. Le variazioni del componente o del generatore invalidano i record precedenti finché aggiornati o riconfermati. Report JSON/CSV e analisi di baricentro/reazioni statiche sono legati alla revisione.
 
 Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi sovrapposti dei proxy. I limiti di massa e posizione si propagano, mentre geometria degli appoggi e raggi delle ruote restano fissi. Il [contratto](mass-bom.md) e il [parity report](bikecad-parity-report.md) separano queste prove da un’equivalenza BikeCAD non ancora misurata. Sgolature, dime e tavole complete restano aperte; la quarta tappa non è conclusa.
+
+
+### Consolidamento BC-005 · Revisioni CAD e identità native
+
+Un job verificato può essere usato come sorgente di una nuova revisione, in una copia isolata. La mappa nativa lega parti e sketch alle feature effettive, verificandoli dopo salvataggio/riapertura; il rapporto distingue conservazione, aggiunta, rimozione e sostituzione. Modifiche dimensionali e cambi di struttura coprono tutte le famiglie attualmente generate, con sorgente immutabile, cancellazione/retry e due aggiornamenti concorrenti. [Contratto e prove](cad-revision-updates.md).
+
+Lo Studio offre «Aggiorna 3D» e l’alternativa esplicita da zero, mantiene accessibili i risultati precedenti e rifiuta una sorgente incompatibile. Questo completa il flusso di backend previsto da BC-005; non conclude l’intera tappa dell’assieme, che richiede ancora standard e componenti delle altre issue. La distribuzione degli eseguibili resta in CORE-05 e il confronto numerico con l’export BikeCAD non è dimostrato.

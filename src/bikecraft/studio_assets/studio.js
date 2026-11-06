@@ -42,18 +42,22 @@ let timer;
 let replacing = false;
 let dirty = false;
 let lastValidDirty = false;
-let documentKey, savedDocumentKey;
+let documentKey, savedDocumentKey, projectKey;
 const undoHistory = [];
 const redoHistory = [];
 const historyLimit = 50;
 const undoEdit = $("#undo-edit");
 const redoEdit = $("#redo-edit");
 let buildJob, completedBuild, buildTimer, buildError;
+let unavailableUpdateSource;
 let buildRequestInFlight = false;
 let buildPollGeneration = 0;
-let documentFingerprint;
+let documentFingerprint, projectFingerprint;
+let projectGeneration = 0;
+let reuseLoadedProjectSource = true;
 let restoredBuilds = false;
 const buildStorageKey = "bikecraft:studio-builds:v1";
+const buildOptions = $("#build-options");
 let previewState = "loading";
 let coreState = "loading";
 const retryCore = $("#retry-core");
@@ -1261,13 +1265,14 @@ async function api(path, payload) {
   if (!response.ok) {
     const error = new Error(result.error || "La richiesta non è riuscita.");
     error.status = response.status;
+    error.code = result.code;
     throw error;
   }
   return result;
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, massEditor].find((candidate) => candidate.open);
+  const dialog = [newDialog, csvDialog, massEditor, buildOptions].find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
     const previousStatus = $("#status").textContent;
@@ -1458,7 +1463,11 @@ function setDocumentKey(key) {
 
 function resetHistory(document, unsaved) {
   undoHistory.length = redoHistory.length = 0;
-  setDocumentKey(JSON.stringify(document));
+  projectGeneration++;
+  reuseLoadedProjectSource = !unsaved;
+  projectKey = JSON.stringify(document);
+  projectFingerprint = undefined;
+  setDocumentKey(projectKey);
   savedDocumentKey = unsaved ? undefined : documentKey;
   syncDocumentDirty();
 }
@@ -1508,7 +1517,7 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.", undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.", redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || massEditor.open || event.defaultPrevented || event.isComposing || event.altKey ||
+  if (newDialog.open || csvDialog.open || massEditor.open || buildOptions.open || event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
   const action = event.shiftKey ? redoEdit : undoEdit;
@@ -2027,6 +2036,15 @@ const buildMessages = {
   cancelled: "Generazione annullata.",
   interrupted: "Generazione interrotta.",
 };
+const updateMessages = {
+  queued: "Aggiornamento in coda.",
+  running: "SolidCraft sta aggiornando il modello…",
+  cancelling: "Annullamento dell’aggiornamento…",
+  complete: "Aggiornamento completato.",
+  failed: "Aggiornamento non riuscito.",
+  cancelled: "Aggiornamento annullato.",
+  interrupted: "Aggiornamento interrotto.",
+};
 
 function buildIsActive(record) {
   return ["queued", "running", "cancelling"].includes(record?.status);
@@ -2039,15 +2057,32 @@ async function fingerprint(key) {
 
 async function updateDocumentFingerprint() {
   const key = documentKey;
-  const result = await fingerprint(key);
-  if (key === documentKey) {
-    documentFingerprint = result;
-    syncControls();
-  }
+  const origin = projectKey;
+  const [currentHash, originHash] = await Promise.all([
+    fingerprint(key), origin === key ? null : projectFingerprint ?? fingerprint(origin),
+  ]);
+  if (origin === projectKey) projectFingerprint = originHash ?? currentHash;
+  if (key === documentKey) documentFingerprint = currentHash;
+  syncControls();
 }
 
 function buildIsStale(build) {
   return build.key ? build.key !== documentKey : Boolean(documentFingerprint && build.fingerprint !== documentFingerprint);
+}
+
+function updateSource() {
+  const result = completedBuild?.record;
+  if (!result?.update_eligible || completedBuild.id === unavailableUpdateSource ||
+      !buildIsStale(completedBuild)) return null;
+  const sameProject = completedBuild.projectGeneration === projectGeneration ||
+    (reuseLoadedProjectSource && (completedBuild.projectKey
+      ? completedBuild.projectKey === projectKey || completedBuild.key === projectKey
+      : projectFingerprint && [completedBuild.projectFingerprint, completedBuild.fingerprint].includes(projectFingerprint)));
+  return sameProject ? completedBuild : null;
+}
+
+function buildOrigin(job) {
+  return job?.record?.source ?? job?.source;
 }
 
 async function persistBuilds() {
@@ -2055,6 +2090,7 @@ async function persistBuilds() {
   const completed = completedBuild;
   const reference = async (job) => job?.id ? {
     id: job.id, name: job.name, fingerprint: job.fingerprint ?? await fingerprint(job.key),
+    projectFingerprint: job.projectFingerprint ?? (job.projectKey ? await fingerprint(job.projectKey) : null),
   } : null;
   try {
     const [current, lastComplete] = await Promise.all([reference(active), reference(completed)]);
@@ -2069,25 +2105,37 @@ async function persistBuilds() {
 function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
-  $("#build").disabled = !ready || buildRequestInFlight || active || Boolean(buildJob && !record);
+  const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
+  $("#build").disabled = !canStart;
+  $("#build-action-label").textContent = updateSource() ? "Aggiorna 3D" : "Genera 3D";
   $("#build-feedback").hidden = !buildJob;
   if (!buildJob) return;
   const feedback = $("#build-status");
-  const headline = buildMessages[record?.status] ?? (buildJob.id
-    ? "Recupero dello stato della generazione…" : "Avvio della generazione 3D…");
+  const origin = buildOrigin(buildJob);
+  const unavailable = Boolean(origin && unavailableUpdateSource === origin.job_id);
+  const messages = origin ? updateMessages : buildMessages;
+  const headline = messages[record?.status] ?? (buildJob.id
+    ? "Recupero dello stato della generazione…" : origin ? "Avvio dell’aggiornamento 3D…" : "Avvio della generazione 3D…");
   const detail = record?.error?.message;
   const message = buildError ? "Stato della generazione non disponibile. " + buildError
     : [headline, detail !== headline && detail].filter(Boolean).join(" ");
-  const currentMessage = buildIsStale(buildJob) ? message + " Generazione riferita a una revisione precedente." : message;
+  const currentMessage = [
+    message,
+    origin?.input_sha256 ? "Revisione di origine " + origin.input_sha256.slice(0, 12) + "." : null,
+    buildIsStale(buildJob) ? "Operazione riferita a una revisione precedente." : null,
+  ].filter(Boolean).join(" ");
   if (feedback.textContent !== currentMessage) feedback.textContent = currentMessage;
   feedback.classList.toggle("error", Boolean(buildError || record?.status === "failed" || record?.status === "interrupted"));
   const cancel = $("#cancel-build");
   cancel.hidden = !active || record.status === "cancelling";
   cancel.disabled = buildRequestInFlight;
   const retry = $("#retry-build");
-  retry.hidden = !(buildJob.id || buildJob.payload) ||
+  retry.hidden = unavailable || !(buildJob.id || buildJob.payload) ||
     (!buildError && !["failed", "cancelled", "interrupted"].includes(record?.status));
   retry.disabled = buildRequestInFlight;
+  const freshRecovery = $("#fresh-build-recovery");
+  freshRecovery.hidden = !origin || !["failed", "interrupted"].includes(record?.status);
+  freshRecovery.disabled = !canStart;
   $("#review-build").hidden = !completedBuild;
   if (completedBuild) {
     const result = completedBuild.record;
@@ -2103,24 +2151,47 @@ function syncBuild(ready) {
   }
 }
 
+function updateArtifactLink(id, href) {
+  const link = $("#" + id);
+  link.hidden = !href;
+  if (href) link.href = href;
+  else link.removeAttribute("href");
+}
+
 function showBuildArtifacts(job, record) {
-  completedBuild = {id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint, record};
+  const origin = $("#build-source-artifacts");
+  if (record.job_id !== completedBuild?.id) origin.open = false;
+  origin.hidden = !record.download.source_native;
+  completedBuild = {
+    id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint,
+    projectKey: job.projectKey, projectFingerprint: job.projectFingerprint, projectGeneration: job.projectGeneration, record,
+  };
   for (const [id, key] of [
     ["native", "native"], ["step", "step"], ["build-report", "validation"], ["build-manifest", "manifest"],
-    ["build-mass-report", "mass_report"], ["build-bom", "bom"],
+    ["build-mass-report", "mass_report"], ["build-bom", "bom"], ["build-update-report", "update_report"],
+    ["build-source-native", "source_native"], ["build-source-step", "source_step"], ["build-source-manifest", "source_manifest"],
   ]) {
-    const link = $("#" + id);
-    const href = record.download[key];
-    link.hidden = !href;
-    if (href) link.href = href;
-    else link.removeAttribute("href");
+    updateArtifactLink(id, record.download[key]);
   }
+  const source = $("#build-update-source");
+  source.hidden = !record.source?.input_sha256;
+  source.textContent = source.hidden ? "" : "Revisione di origine · " + record.source.input_sha256.slice(0, 12);
+  const summary = $("#build-update-summary");
+  const changes = record.update_summary;
+  summary.hidden = !changes;
+  summary.textContent = changes ? [
+    "Parti CAD", changes.preserved.length + " conservate", changes.added.length + " aggiunte",
+    changes.removed.length + " rimosse", changes.replaced.length + " sostituite",
+  ].join(" · ") : "";
 }
 
 function acceptBuildRecord(record) {
   const newJob = !buildJob.id;
   buildJob.id = record.job_id;
   buildJob.record = record;
+  if (record.error?.code === "source_unavailable" && buildOrigin(buildJob)) {
+    unavailableUpdateSource = buildOrigin(buildJob).job_id;
+  }
   const complete = record.status === "complete" && record.download;
   if (complete) showBuildArtifacts(buildJob, record);
   if (newJob || complete) persistBuilds();
@@ -2131,6 +2202,13 @@ function buildStatusPath(id) {
 }
 
 function buildRequestFailed(error) {
+  const origin = buildOrigin(buildJob);
+  if ((error.code === "source_unavailable" && origin) || (error.code === "job_conflict" && !buildJob.id)) {
+    if (error.code === "source_unavailable") unavailableUpdateSource = origin.job_id;
+    buildJob.record = {status: "failed", source: origin, error: {code: error.code, message: error.message}};
+    buildJob.payload = undefined;
+    return;
+  }
   buildError = error.message;
   if (error.status === 404 && buildJob.id) {
     buildJob.id = undefined;
@@ -2208,13 +2286,41 @@ async function runBuildCommand(path, payload) {
   }
 }
 
-$("#build").addEventListener("click", () => {
+function startBuild(source = null) {
   buildJob = {
-    key: documentKey, name: lastResult.effective_geometry.name,
-    payload: {document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID()},
+    key: documentKey, projectKey, projectGeneration, name: lastResult.effective_geometry.name,
+    source: source ? {job_id: source.id, input_sha256: source.record.input_sha256} : null,
+    payload: {
+      document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID(),
+      ...(source && {source_job_id: source.id}),
+    },
   };
   runBuildCommand("/api/build/start", buildJob.payload);
+}
+
+$("#build").addEventListener("click", () => {
+  const source = updateSource();
+  if (!source) {
+    startBuild();
+    return;
+  }
+  $("#build-source-description").textContent = [
+    "Modello di origine", source.name, source.record.input_sha256?.slice(0, 12),
+  ].filter(Boolean).join(" · ");
+  buildOptions.showModal();
 });
+$("#close-build-options").addEventListener("click", () => buildOptions.close());
+$("#start-fresh-build").addEventListener("click", () => {
+  buildOptions.close();
+  startBuild();
+});
+$("#start-update-build").addEventListener("click", () => {
+  const source = updateSource();
+  if (!source) return;
+  buildOptions.close();
+  startBuild(source);
+});
+$("#fresh-build-recovery").addEventListener("click", () => startBuild());
 $("#cancel-build").addEventListener("click", () =>
   runBuildCommand("/api/build/cancel", {job_id: buildJob.record.job_id}));
 $("#retry-build").addEventListener("click", () => {

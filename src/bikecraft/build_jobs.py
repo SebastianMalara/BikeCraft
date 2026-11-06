@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -44,6 +45,7 @@ def _digest_json(value):
 
 class JobConflict(ValueError): pass
 class JobNotFound(ValueError): pass
+class SourceUnavailable(ValueError): pass
 
 
 class BuildJobs:
@@ -71,8 +73,25 @@ class BuildJobs:
         job['updated_at'] = time.time()
         _atomic(folder / 'job.json', job)
 
+    def _verified_source_bundle(self, job):
+        source = job.get('source')
+        if source is None: return True
+        try:
+            job_folder=(self.root/job['job_id']).resolve()
+            source_path=job_folder/'source'
+            if source_path.is_symlink(): return False
+            base=source_path.resolve()
+            if base.parent != job_folder: return False
+            expected=job['source_files']
+            if (not expected or set(p.name for p in base.iterdir()) != set(expected) or
+                expected.get('manifest.json') != source['manifest_sha256']): return False
+            return all((base/name).is_file() and not (base/name).is_symlink() and _sha256(base/name)==digest
+                       for name,digest in expected.items())
+        except (OSError,KeyError,TypeError): return False
+
     def _verified(self, job):
         try:
+            if not self._verified_source_bundle(job): return False
             folder = Path(job['result']['directory'])
             manifest_path = folder / 'manifest.json'
             if _sha256(manifest_path) != job.get('manifest_sha256'): return False
@@ -80,7 +99,7 @@ class BuildJobs:
             job_folder = (self.root / job['job_id']).resolve()
             if not folder.resolve().is_relative_to(job_folder): return False
             if any(Path(job['result'][kind]).resolve() != (folder / filename).resolve() for kind,filename in (('native','frame.solidcraft'),('step','frame.step'))): return False
-            if manifest.get('job_id') != job['job_id'] or manifest.get('input_sha256') != job['input_sha256'] or manifest.get('attempt') != job['attempt'] or manifest.get('runtime_identity') != job['runtime_identity']: return False
+            if manifest.get('job_id') != job['job_id'] or manifest.get('input_sha256') != job['input_sha256'] or manifest.get('attempt') != job['attempt'] or manifest.get('runtime_identity') != job['runtime_identity'] or manifest.get('source') != job.get('source'): return False
             if _digest_json(json.loads((job_folder/'input.json').read_text())) != job['input_sha256']: return False
             if _digest_json(json.loads((folder/'document.json').read_text())) != job['normalized_input_sha256']: return False
             identity=job['runtime_identity']
@@ -92,6 +111,22 @@ class BuildJobs:
                 manifest.get('solidcraft_backend') != identity['solidcraft_backend']): return False
             if _sha256(folder / 'document.json') != manifest['document_sha256']: return False
             required = {'frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json'}
+            map_version = manifest.get('cad_identity_version')
+            if map_version == 1 and type(map_version) is int:
+                required.add('semantic-map.json')
+            elif map_version is not None or 'semantic-map.json' in manifest['artifacts']:
+                return False
+            if job.get('source') is not None:
+                required.update(('semantic-map.json','update-report.json'))
+                if Path(job['result'].get('update_report','')).resolve() != (folder/'update-report.json').resolve(): return False
+                update_report=json.loads((folder/'update-report.json').read_text())
+                source_manifest=json.loads((job_folder/'source'/'manifest.json').read_text())
+                if (job['result'].get('update_summary') != update_report or
+                    update_report.get('schema_version') != 1 or
+                    update_report.get('source_manifest_sha256') != job['source']['manifest_sha256'] or
+                    update_report.get('source_document_sha256') != source_manifest.get('document_sha256') or
+                    any(not isinstance(update_report.get(k),list) or not all(isinstance(v,str) for v in update_report[k])
+                        for k in ('preserved','added','removed','replaced'))): return False
             plan = json.loads((folder/'plan.json').read_text())
             mass = plan.get('assembly', {}).get('mass_properties')
             if mass is not None:
@@ -175,7 +210,7 @@ class BuildJobs:
                 'generator_versions':native_runtime.GENERATOR_VERSIONS, 'binary_sha256':binary, 'catalog_sha256':catalog,
                 'solidcraft_backend':backend_identity()}
 
-    def start(self, document, idempotency_key=None):
+    def start(self, document, idempotency_key=None, source_job_id=None):
         if not isinstance(document, dict): raise ValueError('Documento non valido.')
         if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200):
             raise ValueError('Chiave di idempotenza non valida.')
@@ -187,22 +222,68 @@ class BuildJobs:
         job_id = hashlib.sha256(idempotency_key.encode()).hexdigest()[:32] if idempotency_key is not None else uuid.uuid4().hex
         with self._lock():
             folder = self.root / job_id
+            # An already admitted job owns a private snapshot. A retry of the
+            # same idempotent request must survive later loss of the original.
+            if folder.exists() and (folder/'job.json').exists():
+                job=self._status(folder)
+                prior=job.get('source')
+                if (job['input_sha256'] != digest or job['runtime_identity'] != identity or
+                    job['timeout_seconds'] != timeout or (prior['job_id'] if prior else None) != source_job_id):
+                    raise JobConflict('La chiave identifica un documento, sorgente o motore diverso.')
+                if prior:
+                    if not self._verified_source_bundle(job):
+                        raise SourceUnavailable('La copia del job sorgente è danneggiata.')
+                return job
+            source = None
+            source_files = None
+            source_dir = None
+            if source_job_id is not None:
+                try:
+                    source_folder=self._folder(source_job_id)
+                    source_job=self._status(source_folder)
+                    if source_job['status'] != 'complete' or source_job['runtime_identity'] != identity:
+                        raise SourceUnavailable('Il job sorgente non è completo, integro o compatibile.')
+                    source_dir=Path(source_job['result']['directory'])
+                    manifest=json.loads((source_dir/'manifest.json').read_text())
+                    if type(manifest.get('cad_identity_version')) is not int or manifest.get('cad_identity_version') != 1 or 'semantic-map.json' not in manifest['artifacts']:
+                        raise SourceUnavailable('Il job sorgente non dispone della mappa di identità richiesta.')
+                    source={'job_id':source_job_id,'attempt':source_job['attempt'],
+                            'manifest_sha256':source_job['manifest_sha256'],'input_sha256':source_job['input_sha256']}
+                    source_files={name:record['sha256'] for name,record in manifest['artifacts'].items()}
+                    source_files['document.json']=manifest['document_sha256']
+                    source_files['manifest.json']=source_job['manifest_sha256']
+                except (JobNotFound, OSError, KeyError, TypeError, ValueError) as exc:
+                    if isinstance(exc,SourceUnavailable): raise
+                    raise SourceUnavailable('Il job sorgente non è disponibile o non è integro.') from exc
+            folder = self.root / job_id
             if folder.exists() and not (folder/'job.json').exists():
                 # No worker can start until job.json is durable. Recover only
                 # the known partial initialization files while holding the lock.
                 for path in folder.iterdir():
                     if path.name == 'input.json' or path.name.endswith('.tmp'): path.unlink()
+                    elif path.name == 'source' and path.is_dir() and not path.is_symlink(): shutil.rmtree(path)
                     else: raise JobConflict('Inizializzazione del job incompleta; richiede verifica.')
                 folder.rmdir()
             if folder.exists():
                 job = self._status(folder)
-                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout: raise JobConflict('La chiave identifica un documento o motore diverso.')
+                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout or job.get('source') != source: raise JobConflict('La chiave identifica un documento o motore diverso.')
                 return job
             folder.mkdir()
             _atomic(folder / 'input.json', document)
+            if source is not None:
+                bundle=folder/'source'; bundle.mkdir()
+                try:
+                    for name,file_digest in source_files.items():
+                        if Path(name).name != name: raise SourceUnavailable('Nome artefatto sorgente non valido.')
+                        shutil.copyfile(source_dir/name,bundle/name)
+                        if _sha256(bundle/name) != file_digest: raise SourceUnavailable('Gli artefatti sorgente sono cambiati durante la copia.')
+                except (OSError,ValueError) as exc:
+                    shutil.rmtree(folder)
+                    if isinstance(exc,SourceUnavailable): raise
+                    raise SourceUnavailable('Impossibile copiare il job sorgente.') from exc
             job = {'schema_version':1,'job_id':job_id,'input_sha256':digest,'attempt':1,
                    'created_at':time.time(),'status':'queued','error':None,'result':None,'runtime_identity':identity,'timeout_seconds':timeout,
-                   'normalized_input_sha256':normalized_digest}
+                   'normalized_input_sha256':normalized_digest,'source':source,'source_files':source_files}
             return self._launch(folder, job)
 
     def cancel(self, job_id):
@@ -219,21 +300,33 @@ class BuildJobs:
             if job['status'] == 'complete': return job
             if job['status'] not in TERMINAL: raise JobConflict('Il job è già in corso.')
             if job['runtime_identity'] != self._identity(): raise JobConflict('Il motore o il catalogo sono cambiati; crea un nuovo job.')
+            if not self._verified_source_bundle(job): raise SourceUnavailable('La copia del job sorgente è danneggiata.')
             (folder / 'cancel').unlink(missing_ok=True)
             # Preserve diagnostics, but never leave a second downloadable artifact set.
             for attempt in folder.glob('attempt-*/frame-*'):
-                for name in ('frame.solidcraft','frame.step','manifest.json','mass-report.json','BOM.csv'):
+                for name in ('frame.solidcraft','frame.step','manifest.json','mass-report.json','BOM.csv','semantic-map.json','update-report.json','source-copy.solidcraft'):
                     (attempt/name).unlink(missing_ok=True)
             job['attempt'] += 1
             return self._launch(folder, job)
 
-    def artifact(self, job_id, kind):
+    def artifact(self, job_id, kind, attempt=None, manifest_sha256=None):
         job = self.status(job_id)
-        if job['status'] != 'complete' or kind not in ('native','step','manifest','validation','report','mass_report','bom'):
-            raise JobNotFound('Artefatto non disponibile.')
-        if kind in ('native','step','mass_report','bom'):
+        if (job['status'] != 'complete' or (attempt is not None and job['attempt'] != attempt) or
+                (manifest_sha256 is not None and job.get('manifest_sha256') != manifest_sha256)):
+            raise JobNotFound('Artefatto non disponibile per questa revisione.')
+        source_kinds={'source_native':'frame.solidcraft','source_step':'frame.step',
+                      'source_manifest':'manifest.json','source_report':'validation.json',
+                      'source_mass_report':'mass-report.json','source_bom':'BOM.csv',
+                      'source_update_report':'update-report.json'}
+        if kind in source_kinds:
+            filename=source_kinds[kind]
+            if not job.get('source') or filename not in job.get('source_files',{}):
+                raise JobNotFound('Artefatto sorgente non disponibile.')
+            return self.root/job_id/'source'/filename
+        if kind in ('native','step','mass_report','bom','update_report'):
             if kind not in job['result']: raise JobNotFound('Artefatto non disponibile.')
             return Path(job['result'][kind])
+        if kind not in ('manifest','validation','report'): raise JobNotFound('Artefatto non disponibile.')
         return Path(job['result']['directory']) / ('manifest.json' if kind == 'manifest' else 'validation.json')
 
     def run_worker(self, job_id):
@@ -243,18 +336,27 @@ class BuildJobs:
             folder = self._folder(job_id); job = self._load(folder)
             if job.get('worker_pid') != os.getpid(): return
             attempt = job['attempt']; job['status'] = 'running'; self._save(folder, job)
+        deadline=time.monotonic()+job['timeout_seconds']
+        def check_deadline():
+            if time.monotonic() >= deadline: raise TimeoutError('Tempo massimo di generazione superato.')
         async def work():
             async def run_build():
                 if job['runtime_identity'] != self._identity(): raise JobConflict('Il motore o il catalogo sono cambiati; crea un nuovo job.')
+                check_deadline()
                 snapshot = json.loads((folder/'input.json').read_text())
                 if _digest_json(snapshot) != job['input_sha256']: raise BuildValidationError('Il documento del job è stato modificato.')
+                if not self._verified_source_bundle(job): raise BuildValidationError('La copia del job sorgente è danneggiata.')
                 document = load_project(snapshot)
                 if _digest_json(document.model_dump(mode='json')) != job['normalized_input_sha256']:
                     raise BuildValidationError('Il documento normalizzato del job non corrisponde.')
+                check_deadline()
                 attempt_root = folder / f'attempt-{attempt:04d}'
                 attempt_root.mkdir(exist_ok=False)
-                if isinstance(document, AssemblyDocument): return await build_assembly(document, root=attempt_root)
-                return await build_frame(document.geometry, document=document, root=attempt_root)
+                source_bundle=folder/'source' if job.get('source') else None
+                if isinstance(document, AssemblyDocument): result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle)
+                else: result=await build_frame(document.geometry, document=document, root=attempt_root, source_bundle=source_bundle)
+                check_deadline()
+                return result
             task = asyncio.create_task(run_build())
             async def watch():
                 while not task.done():
@@ -274,14 +376,17 @@ class BuildJobs:
                 if (folder/'cancel').exists():
                     job.update(status='cancelled', result=None, error={'code':'cancelled','message':'Generazione annullata.'})
                 else:
+                    check_deadline()
                     if job['runtime_identity'] != self._identity(): raise BuildValidationError('Il motore o il catalogo sono cambiati durante la generazione.')
+                    check_deadline()
                     manifest_path=Path(result['directory'])/'manifest.json'
                     manifest=json.loads(manifest_path.read_text())
-                    manifest.update(job_id=job_id,input_sha256=job['input_sha256'],attempt=attempt,runtime_identity=job['runtime_identity'])
+                    manifest.update(job_id=job_id,input_sha256=job['input_sha256'],attempt=attempt,runtime_identity=job['runtime_identity'],source=job.get('source'))
                     _atomic(manifest_path,manifest)
                     job['manifest_sha256'] = _sha256(manifest_path)
                     job.update(status='complete', result=result, error=None)
                     if not self._verified(job): raise RuntimeError('Gli artefatti non superano la verifica di integrità.')
+                    check_deadline()
                 self._save(folder,job)
         except BaseException as exc:
             with self._lock():

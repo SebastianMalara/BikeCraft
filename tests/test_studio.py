@@ -422,3 +422,57 @@ def test_sync_build_mass_download_rejects_tampering(studio,tmp_path,monkeypatch)
     assert code==200 and data==files['BOM.csv']
     (tmp_path/'BOM.csv').write_bytes(b'tampered')
     assert request(studio,'GET',result['download']['bom'])[0]==404
+
+
+def test_revision_start_http_forwards_source_and_distinguishes_rejection(monkeypatch):
+    from bikecraft.build_jobs import SourceUnavailable
+    class Server:
+        def __init__(self,address,handler): self.server_port=8769; self.handler=handler
+    class Jobs:
+        def start(self,document,idempotency_key=None,source_job_id=None):
+            if source_job_id == 'bad': raise SourceUnavailable('Sorgente non valida.')
+            assert source_job_id == 'a'*32 and idempotency_key=='revised'
+            return {'job_id':'b'*32,'status':'queued','input_sha256':'input','attempt':1,'error':None,
+                    'source':{'job_id':source_job_id,'attempt':2,'manifest_sha256':'manifest','input_sha256':'source'}}
+    monkeypatch.setattr('bikecraft.studio.BuildJobs',Jobs)
+    monkeypatch.setattr('bikecraft.studio.ThreadingHTTPServer',Server)
+    server=make_server(from_geometry(FrameSpec()),0)
+    _,initial=request(server,'GET','/api/project'); token=initial['token']
+    payload={'document':initial['document'],'core':initial['core'],'idempotency_key':'revised','source_job_id':'a'*32}
+    code,job=request(server,'POST','/api/build/start',payload,token)
+    assert code==200 and job['source_job_id']=='a'*32 and job['source']['attempt']==2
+    payload['source_job_id']='bad'
+    code,error=request(server,'POST','/api/build/start',payload,token)
+    assert code==409 and error['code']=='source_unavailable'
+
+
+def test_revision_download_links_use_pinned_child_source_and_attempt(monkeypatch,tmp_path):
+    from bikecraft.build_jobs import JobNotFound
+    class Server:
+        def __init__(self,address,handler): self.server_port=8769; self.handler=handler
+    child='b'*32; native=tmp_path/'frame.solidcraft';native.write_bytes(b'child native')
+    source_native=tmp_path/'source.solidcraft';source_native.write_bytes(b'original A1')
+    source_step=tmp_path/'source.step';source_step.write_bytes(b'original STEP A1')
+    (tmp_path/'manifest.json').write_text(json.dumps({'cad_identity_version':1}))
+    state={'job_id':child,'status':'complete','attempt':1,'manifest_sha256':'first',
+           'input_sha256':'hash','error':None,'source':{'job_id':'a'*32,'attempt':1},
+           'source_files':{'frame.solidcraft':'x','frame.step':'x','manifest.json':'x','validation.json':'x'},
+           'result':{'directory':str(tmp_path),'body_count':1}}
+    class Jobs:
+        def status(self,job_id): return state
+        def artifact(self,job_id,kind,attempt=None,manifest_sha256=None):
+            if attempt!=state['attempt'] or manifest_sha256!=state['manifest_sha256']: raise JobNotFound('old revision')
+            return {'source_native':source_native,'source_step':source_step,'native':native}[kind]
+    monkeypatch.setattr('bikecraft.studio.BuildJobs',Jobs)
+    monkeypatch.setattr('bikecraft.studio.ThreadingHTTPServer',Server)
+    server=make_server(from_geometry(FrameSpec()),0)
+    _,initial=request(server,'GET','/api/project');token=initial['token']
+    _,job=request(server,'GET',f'/api/build/status?id={child}',token=token)
+    assert job['source']['attempt']==1
+    native_link=job['download']['source_native'];step_link=job['download']['source_step']
+    assert request(server,'GET',native_link,raw_response=True)[2]==b'original A1'
+    assert request(server,'GET',step_link,raw_response=True)[2]==b'original STEP A1'
+    state['attempt']=2;state['manifest_sha256']='second'
+    assert request(server,'GET',native_link)[0]==404
+    _,new_job=request(server,'GET',f'/api/build/status?id={child}',token=token)
+    assert new_job['download']['source_native']!=native_link
