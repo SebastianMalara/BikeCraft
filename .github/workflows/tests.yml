@@ -17,3 +17,38 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e '.[dev]'
       - run: python -m pytest -q
+  studio-ux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -e '.[dev]'
+      - name: Install browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bikecraft-browser" --no-package-lock --no-save playwright@1.62.1
+          "$RUNNER_TEMP/bikecraft-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify Studio UX in Chromium
+        env:
+          BIKECRAFT_STUDIO_URL: http://127.0.0.1:8773
+          BIKECRAFT_UX_ARTIFACTS: build/ux
+        run: |
+          mkdir -p build/ux
+          python -m bikecraft.cli studio --port 8773 > build/ux/studio.log 2>&1 &
+          studio_pid=$!
+          trap 'kill "$studio_pid"' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8773/ > /dev/null; then break; fi
+            sleep 1
+          done
+          NODE_PATH="$RUNNER_TEMP/bikecraft-browser/node_modules" node scripts/studio_ux_smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-ux
+          path: build/ux

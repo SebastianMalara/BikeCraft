@@ -8,6 +8,8 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Studio 2D → SolidCraft
 
+L’ispettore raggruppa **Geometria telaio**, **Tubi e costruzione**, **Ruote**, **Forcella e cockpit** e **Progetto** in sezioni apribili. Le modalità alternative e le quote calcolate si espandono su richiesta; selezionare una ruota o un componente apre il relativo gruppo. La [UX-SOP](docs/specs/studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio) e il template delle PR guidano ogni nuova funzione.
+
 Avvia `bikecraft studio` per un progetto personalizzato. Il comando **Nuovo progetto** offre basi modificabili Strada, Gravel e MTB rigida, con quote iniziali dichiarate come assunzioni. Puoi assegnare un nome, scegliere le quote pilotanti, bloccare singole quote o il telaio, salvare e riaprire il JSON ed esportare il disegno o il modello CAD.
 
 L’orizzontale equivalente è la distanza orizzontale, alla sommità dello sterzo, fino alla retta che unisce il movimento alla sommità del piantone. Su un piantone curvo segue quindi la convenzione della corda. Il cambio di modalità conserva la geometria. Il file salva quote risolte, modalità e blocchi. Sono disponibili anche orizzontale equivalente/angolo del tubo orizzontale e front center/lunghezza sterzo. Il front center è la distanza orizzontale nel riferimento del telaio e questa modalità mantiene lo stack. L’angolo dell’orizzontale segue la linea tra sommità del piantone e giunzione superiore sullo sterzo.
