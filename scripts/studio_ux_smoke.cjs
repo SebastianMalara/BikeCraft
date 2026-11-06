@@ -192,7 +192,7 @@ async function exerciseSeating(page) {
   await sideSaddle.click();
   await assertOpenPanel(page, 'panel-seating');
   assert.equal(await saddle.getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#drawing [data-seating="saddle"]').evaluate((element) => element.classList.contains('selected-seating')), true);
+  assert.equal(await sideSaddle.locator('..').evaluate((element) => element.classList.contains('selected-seating')), true);
   const originalSaddle = await sideSaddle.getAttribute('points');
   const tilted = await editAndReadPreview(page, () => page.getByLabel('Inclinazione (°)', { exact: true }).fill('-8'));
   assert.equal(tilted.document.seating.saddle_tilt_deg, -8);

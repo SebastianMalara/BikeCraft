@@ -24,8 +24,8 @@ MCP espone `assembly_seating` con documento, parti risolte e metriche; `core_exe
 - Il reggisella segue la tangente superiore del percorso del piantone. La lunghezza inserita parte dall’estremità superiore del tubo e va verso il basso lungo quella retta.
 - `exposed_length_mm` è la distanza lungo l’asse dal tubo al riferimento del morsetto prima del setback, a completa estensione. La compressione la riduce lungo lo stesso asse. `total_length_mm` somma inserimento ed esposizione: è una lunghezza geometrica di studio, senza attuatore o dettagli costruttivi.
 - `post_setback_mm` sposta il morsetto orizzontalmente verso il retro. `saddle_fore_aft_mm` sposta la sella lungo il proprio asse inclinato, positivo verso il naso. L’inclinazione positiva alza il naso.
-- Il riferimento sella è il centro della superficie superiore dell’ellissoide. `saddle_height_mm` è la distanza diretta BB–riferimento; `saddle_vertical_mm` è la coordinata Z; `saddle_setback_mm` è l’opposto della coordinata X. Non è un riferimento anatomico né un punto selezionabile del profilo reale.
-- `rail_to_top_mm` colloca la superficie superiore rispetto al datum del morsetto lungo la normale della sella. Rail e morsetto sono riferimenti semplificati; le loro superfici di accoppiamento non sono modellate.
+- Il riferimento sella è il punto superiore della sezione centrale della scocca. `saddle_height_mm` è la distanza diretta BB–riferimento; `saddle_vertical_mm` è la coordinata Z; `saddle_setback_mm` è l’opposto della coordinata X. Non è un riferimento anatomico né un punto selezionabile del profilo reale.
+- `rail_to_top_mm` colloca la superficie superiore rispetto al datum del morsetto lungo la normale della sella. Rail e collegamenti al morsetto sono aste schematiche; le loro superfici di accoppiamento non sono modellate.
 
 ## Validazione e limiti
 
@@ -33,7 +33,10 @@ Inserimento inferiore al minimo dichiarato, compressione oltre corsa e corsa che
 
 La profondità libera `free_insertion_depth_mm` è opzionale e deve essere misurata lungo la linea di inserimento. Il confronto restituisce `unknown`, `fits` o `exceeds`: `fits` significa soltanto che l’inserimento richiesto non supera il dato fornito. Non controlla curve, viti, cavi, attuatori, tolleranze o tenuta del morsetto. Il diametro interno nominale calcolato dalle pareti del tubo è informativo: non certifica il diametro di montaggio.
 
-Reggisella e connessione del setback sono cilindri; la sella è un ellissoide orientato. A completa compressione il tratto telescopico di lunghezza nulla non produce un solido degenere. Nel CAD la sella è approssimata con un loft di 33 sezioni ellittiche e piccoli tappi piani a 0,01 rad dai poli: l’ingombro viene verificato entro 0,1 mm, non l’errore su tutta la superficie. Queste forme sono ingombri per progettazione preliminare. Rail, collare dettagliato, geometria di contatto, interferenze, carichi, comfort e compatibilità meccanica restano fuori da questo incremento.
+Reggisella e connessione del setback sono cilindri. La scocca della sella usa 49 sezioni trasversali ellittiche: coda larga e leggermente rialzata, restringimento centrale e naso sottile. Lunghezza, massima larghezza e massimo spessore di sezione rispettano i parametri; l’altezza totale può includere anche il rialzo della coda. Il riferimento superiore della sezione centrale rimane invariato rispetto alla prima versione. Una coppia di rail e i collegamenti al morsetto sono rappresentati da aste cilindriche schematiche.
+
+Viste e CAD consumano le stesse sezioni risolte e gli stessi rail, senza una sagoma decorativa separata. Le sezioni sono interpolate con cubiche che preservano forma ed estremi. Il loft CAD ha estremità chiuse piane; il controllo dell’ingombro rispetto alle sezioni usa 0,5 mm per la scocca e 0,1 mm per le aste. Questo confronto non misura l’errore sull’intera superficie. Il modello rimane generico: collare dettagliato, superfici di contatto, interferenze, carichi, comfort e compatibilità meccanica restano fuori da questo incremento. A completa compressione il tratto telescopico di lunghezza nulla non produce un solido degenere. La forma aggiornata è identificata dalla versione generatrice `seating:rust-0.2.0` (`legacy-python-0.2.0` nel riferimento); i parametri dei documenti esistenti restano leggibili.
+
 
 ## Verifica
 
@@ -41,7 +44,7 @@ Le prove coprono asse del piantone piegato, movimento lungo la corsa, convenzion
 
 Per la GUI si applica la [UX-SOP](studio-ux.md): gruppo dedicato, dettagli progressivi, campi dropper condizionali, icona con testo, errori recuperabili, tastiera, layout stretto e persistenza. Risultati effettivamente eseguiti e limiti vengono registrati nella PR e nel [parity report](bikecad-parity-report.md).
 
-Prove finali locali: **355 test Python** con Rust nativo, MCP reale, SolidCraft e percorso HTTP editor–STEP; **21 test Rust**, formattazione e lint; **32 casi WASM e 20 anteprime** contro i riferimenti nativo/Python. Le prove CAD includono sella inclinata, dropper completamente compresso e un inviluppo estremo 499 × 31 × 149 mm a 44°. STEP riaperto e misurato; corpi chiusi e ingombri verificati entro 0,1 mm.
+Prove finali locali: **357 test Python** con Rust nativo, MCP reale, SolidCraft e percorso HTTP editor–STEP; **21 test Rust**, formattazione e lint; **32 casi WASM e 20 anteprime** contro i riferimenti nativo/Python. Le prove CAD includono sella inclinata, dropper completamente compresso e un inviluppo estremo 499 × 31 × 149 mm a 44°. STEP riaperto e misurato; corpi chiusi e ingombri verificati con le tolleranze dichiarate sopra.
 
 Chrome ha superato percorso sella, errori, ripristino, salvataggio/riapertura, tastiera, desktop, 390 px e reflow a 720 × 500. Lo scenario offline aggiunge e modifica la sella senza richieste HTTP dopo il caricamento. Il reflow è una prova equivalente di spazio disponibile: zoom browser reale al 200% e screen reader non sono stati verificati.
 

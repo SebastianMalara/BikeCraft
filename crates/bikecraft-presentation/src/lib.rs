@@ -151,17 +151,26 @@ fn seating_projection(
         return Ok(vec![]);
     };
     let mut extent = Vec::new();
-    for c in seating["primitives"]
+    let mut primitives: Vec<&Value> = seating["primitives"]
         .as_array()
         .ok_or_else(|| CoreError::validation("Invalid seating primitives"))?
-    {
+        .iter()
+        .collect();
+    primitives.sort_by_key(|c| c["kind"] == "saddle_shell");
+    for c in primitives {
         match c["kind"].as_str() {
             Some("cylinder") => {
                 let start = p(&c["start_mm"]);
                 let end = p(&c["end_mm"]);
                 let radius = n(&c["diameter_mm"]) / 2.;
-                m.push_str("<g data-seating=\"post\">");
-                poly(m, &[start, end], side, "#718b7b", radius * 2.);
+                let rail = c["id"].as_str().unwrap_or("").starts_with("saddle_rail_");
+                let (group, color) = if rail {
+                    ("saddle", "#8f9a92")
+                } else {
+                    ("post", "#718b7b")
+                };
+                write!(m, "<g data-seating=\"{group}\">").unwrap();
+                poly(m, &[start, end], side, color, radius * 2.);
                 m.push_str("</g>");
                 for point in [start, end] {
                     let y = if side { -point[2] } else { -point[1] };
@@ -172,30 +181,70 @@ fn seating_projection(
                     }
                 }
             }
-            Some("ellipsoid") => {
-                let center = p(&c["center_mm"]);
+            Some("saddle_shell") => {
+                let origin = p(&c["origin_mm"]);
                 let x = p(&c["x_axis"]);
                 let y = p(&c["y_axis"]);
                 let z = p(&c["z_axis"]);
-                let a = n(&c["length_mm"]) / 2.;
-                let b = n(&c["width_mm"]) / 2.;
-                let d = n(&c["thickness_mm"]) / 2.;
-                let rx = (a * x[0]).hypot(d * z[0]);
+                let sections = c["sections"]
+                    .as_array()
+                    .ok_or_else(|| CoreError::validation("Invalid saddle sections"))?;
                 let mut coords = Vec::new();
-                for i in 0..48 {
-                    let t = 2. * std::f64::consts::PI * (i as f64) / 48.;
-                    let (px, py) = if side {
-                        (
-                            center[0] + a * t.cos() * x[0] + d * t.sin() * z[0],
-                            -(center[2] + a * t.cos() * x[2] + d * t.sin() * z[2]),
-                        )
+                for (section, reverse) in sections
+                    .iter()
+                    .map(|v| (v, false))
+                    .chain(sections.iter().rev().map(|v| (v, true)))
+                {
+                    let height = if side {
+                        if reverse {
+                            n(&section["bottom_mm"])
+                        } else {
+                            n(&section["top_mm"])
+                        }
                     } else {
-                        (center[0] + rx * t.cos(), -(center[1] + b * t.sin() * y[1]))
+                        (n(&section["top_mm"]) + n(&section["bottom_mm"])) / 2.
                     };
+                    let lateral = if side {
+                        0.
+                    } else if reverse {
+                        -n(&section["half_width_mm"])
+                    } else {
+                        n(&section["half_width_mm"])
+                    };
+                    let pos = [0, 1, 2].map(|i| {
+                        origin[i] + n(&section["x_mm"]) * x[i] + lateral * y[i] + height * z[i]
+                    });
+                    let (px, py) = (pos[0], if side { -pos[2] } else { -pos[1] });
                     coords.push(format!("{px:.3},{py:.3}"));
                     extent.push((px, py));
                 }
-                write!(m,"<g data-seating=\"saddle\"><polygon points=\"{}\" fill=\"#718b7b\" stroke=\"#52695a\"/></g>",coords.join(" ")).unwrap();
+                m.push_str("<g data-seating=\"saddle\">");
+                if !side {
+                    for section in sections {
+                        let height = (n(&section["top_mm"]) + n(&section["bottom_mm"])) / 2.;
+                        let cx = origin[0] + n(&section["x_mm"]) * x[0] + height * z[0];
+                        let cy = -(origin[1] + n(&section["x_mm"]) * x[1] + height * z[1]);
+                        let rx =
+                            z[0].abs() * (n(&section["top_mm"]) - n(&section["bottom_mm"])) / 2.;
+                        let ry = y[1].abs() * n(&section["half_width_mm"]);
+                        if rx > 1e-9 {
+                            write!(m,"<ellipse cx=\"{cx:.3}\" cy=\"{cy:.3}\" rx=\"{rx:.3}\" ry=\"{ry:.3}\" fill=\"#333b37\"/>").unwrap();
+                        }
+                        extent.push((cx - rx, cy - ry));
+                        extent.push((cx + rx, cy + ry));
+                    }
+                }
+                let outline = if side {
+                    " stroke=\"#202823\" stroke-width=\"2\" stroke-linejoin=\"round\""
+                } else {
+                    ""
+                };
+                write!(
+                    m,
+                    "<polygon points=\"{}\" fill=\"#333b37\"{outline}/></g>",
+                    coords.join(" ")
+                )
+                .unwrap();
             }
             _ => return Err(CoreError::validation("Unsupported seating primitive")),
         }

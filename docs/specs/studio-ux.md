@@ -51,7 +51,7 @@ Nel gruppo **Forcella e cockpit**, selezionare **Manubrio** e scegliere Flat o D
 
 ### Contratto R2 · Sella e reggisella
 
-Il gruppo **Sella** aggiunge l’assieme generico e presenta selettori **Reggisella** e **Sella** equivalenti alla selezione nel disegno. Esposizione, arretramento e posizione/inclinazione sono primari; dimensioni e inserimento sono in dettagli chiusi. Corsa e compressione sono visibili solo per il telescopico. Le quote derivate dichiarano il riferimento al centro superiore dell’ingombro, nelle coordinate del telaio. Profondità non fornita significa **sconosciuta**.
+Il gruppo **Sella** aggiunge l’assieme generico e presenta selettori **Reggisella** e **Sella** equivalenti alla selezione nel disegno. Esposizione, arretramento e posizione/inclinazione sono primari; dimensioni e inserimento sono in dettagli chiusi. Corsa e compressione sono visibili solo per il telescopico. La scocca sagomata e i rail schematici rendono riconoscibile la sella senza introdurre altri controlli. Le quote derivate dichiarano il riferimento superiore della sezione centrale, nelle coordinate del telaio. Profondità non fornita significa **sconosciuta**.
 
 Il cambio a rigido salva corsa/compressione nulle; tornando al telescopico nella stessa sessione si recuperano gli ultimi valori validi. La spiegazione è visibile accanto al tipo. Questa memoria temporanea si azzera quando si apre un altro documento; non viene salvata nel JSON del rigido. Un errore in un dettaglio nascosto riapre il percorso per correggerlo e il comando di ripristino conserva l’ultima geometria valida.
 

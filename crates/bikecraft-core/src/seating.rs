@@ -142,7 +142,6 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         add(clamp, scale(forward, s.saddle_fore_aft_mm)),
         scale(normal, s.rail_to_top_mm),
     );
-    let center = sub(reference, scale(normal, s.saddle_thickness_mm / 2.));
     let mut primitives = Vec::new();
     let mut cylinder = |id: &str, start: Vector, end: Vector, diameter: f64| {
         if norm(sub(end, start)) > 1e-9 {
@@ -177,7 +176,119 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         clamp,
         s.post_diameter_mm.min(14.),
     );
-    primitives.push(json!({"id":"saddle","kind":"ellipsoid","center_mm":center,"x_axis":forward,"y_axis":[0,1,0],"z_axis":normal,"length_mm":s.saddle_length_mm,"width_mm":s.saddle_width_mm,"thickness_mm":s.saddle_thickness_mm}));
+    // Elliptical cross-sections use shape-preserving cubic interpolation,
+    // retaining control extrema without introducing flat plateaus.
+    let controls: [[f64; 4]; 9] = [
+        [-0.50, 0.12, 0.05, 0.30],
+        [-0.42, 0.68, 0.10, 0.70],
+        [-0.32, 1., 0.12, 1.],
+        [-0.18, 0.85, 0.045, 0.82],
+        [0., 0.40, 0., 0.60],
+        [0.22, 0.30, -0.015, 0.50],
+        [0.40, 0.26, 0.015, 0.35],
+        [0.48, 0.12, 0.02, 0.20],
+        [0.50, 0.04, 0.02, 0.12],
+    ];
+    let section = |v: [f64; 4]| {
+        [
+            v[0] * s.saddle_length_mm,
+            v[1] * s.saddle_width_mm / 2.,
+            v[2] * s.saddle_thickness_mm,
+            (v[2] - v[3]) * s.saddle_thickness_mm,
+        ]
+    };
+    let mut h = [0.; 8];
+    for i in 0..8 {
+        h[i] = controls[i + 1][0] - controls[i][0];
+    }
+    let endpoint = |h0: f64, h1: f64, d0: f64, d1: f64| {
+        let m = ((2. * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+        if m * d0 <= 0. {
+            0.
+        } else if d0 * d1 < 0. && m.abs() > 3. * d0.abs() {
+            3. * d0
+        } else {
+            m
+        }
+    };
+    let mut derivatives = [[0.; 9]; 4];
+    for col in 1..4 {
+        let mut d = [0.; 8];
+        for i in 0..8 {
+            d[i] = (controls[i + 1][col] - controls[i][col]) / h[i];
+        }
+        derivatives[col][0] = endpoint(h[0], h[1], d[0], d[1]);
+        for i in 1..8 {
+            if d[i - 1] * d[i] > 0. {
+                let w1 = 2. * h[i] + h[i - 1];
+                let w2 = h[i] + 2. * h[i - 1];
+                derivatives[col][i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+            }
+        }
+        derivatives[col][8] = endpoint(h[7], h[6], d[7], d[6]);
+    }
+    let mut sections = Vec::new();
+    for index in 0..8 {
+        let first = controls[index];
+        let last = controls[index + 1];
+        let width = h[index];
+        for i in 0..6 {
+            let t = f64::from(i) / 6.;
+            let t2 = t * t;
+            let t3 = t2 * t;
+            let h00 = 2. * t3 - 3. * t2 + 1.;
+            let h10 = t3 - 2. * t2 + t;
+            let h01 = -2. * t3 + 3. * t2;
+            let h11 = t3 - t2;
+            let mut v = [0.; 4];
+            v[0] = first[0] + width * t;
+            for col in 1..4 {
+                v[col] = h00 * first[col]
+                    + h10 * width * derivatives[col][index]
+                    + h01 * last[col]
+                    + h11 * width * derivatives[col][index + 1];
+            }
+            sections.push(section(v));
+        }
+    }
+    sections.push(section(controls[8]));
+    let at_station = |station: f64| {
+        *sections
+            .iter()
+            .min_by(|a, b| {
+                (a[0] / s.saddle_length_mm - station)
+                    .abs()
+                    .total_cmp(&(b[0] / s.saddle_length_mm - station).abs())
+            })
+            .expect("nonempty saddle sections")
+    };
+    let rear = at_station(-0.32);
+    let front = at_station(0.40);
+    let rail_y = 18_f64.min(rear[1] * 0.7).min(front[1] * 0.7);
+    let underside = |sec: [f64; 4]| {
+        (sec[2] + sec[3]) / 2.
+            - (sec[2] - sec[3]) / 2. * (1. - (rail_y / sec[1]).powi(2)).max(0.).sqrt()
+    };
+    let point = |x, y, z| {
+        add(
+            add(add(reference, scale(forward, x)), [0., y, 0.]),
+            scale(normal, z),
+        )
+    };
+    for (side, sign) in [("left", 1.), ("right", -1.)] {
+        let y = sign * rail_y;
+        let back = point(rear[0], y, underside(rear));
+        let nose = point(front[0], y, underside(front));
+        let middle = point(0., y, -(s.saddle_thickness_mm + 3.).max(s.rail_to_top_mm));
+        cylinder(&format!("saddle_rail_{side}_rear"), back, middle, 5.);
+        cylinder(&format!("saddle_rail_{side}_front"), middle, nose, 5.);
+        cylinder(&format!("saddle_rail_{side}_clamp"), clamp, middle, 5.);
+    }
+    let sections: Vec<Value> = sections
+        .into_iter()
+        .map(|sec| json!({"x_mm":sec[0],"half_width_mm":sec[1],"top_mm":sec[2],"bottom_mm":sec[3]}))
+        .collect();
+    primitives.push(json!({"id":"saddle","kind":"saddle_shell","origin_mm":reference,"x_axis":forward,"y_axis":[0,1,0],"z_axis":normal,"length_mm":s.saddle_length_mm,"width_mm":s.saddle_width_mm,"thickness_mm":s.saddle_thickness_mm,"sections":sections}));
     let status = match s.free_insertion_depth_mm {
         None => "unknown",
         Some(depth) if s.insertion_mm <= depth => "fits",

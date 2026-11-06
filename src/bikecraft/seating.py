@@ -57,7 +57,49 @@ def resolve_seating(spec, geometry, frame):
     forward = [math.cos(angle), 0, math.sin(angle)]
     normal = [-math.sin(angle), 0, math.cos(angle)]
     reference = add(add(clamp, scale(forward, spec.saddle_fore_aft_mm)), scale(normal, spec.rail_to_top_mm))
-    center = sub(reference, scale(normal, spec.saddle_thickness_mm/2))
+    # Generic shell: elliptical transverse sections, smooth transitions between
+    # broad rear, narrow waist and rounded nose. Reference is x=0, z=0.
+    controls = [(-.50,.12,.05,.30), (-.42,.68,.10,.70), (-.32,1.,.12,1.),
+                (-.18,.85,.045,.82), (0.,.40,0.,.60), (.22,.30,-.015,.50),
+                (.40,.26,.015,.35), (.48,.12,.02,.20), (.50,.04,.02,.12)]
+    def section(control):
+        x, width, top, thickness = control
+        return {'x_mm':x*spec.saddle_length_mm, 'half_width_mm':width*spec.saddle_width_mm/2,
+                'top_mm':top*spec.saddle_thickness_mm,
+                'bottom_mm':(top-thickness)*spec.saddle_thickness_mm}
+    # Shape-preserving cubic Hermite slopes avoid flat spots at every control
+    # while retaining each local extremum and keeping section widths positive.
+    h=[b[0]-a[0] for a,b in zip(controls,controls[1:])]
+    def slopes(column):
+        d=[(b[column]-a[column])/width for a,b,width in zip(controls,controls[1:],h)]
+        def endpoint(h0,h1,d0,d1):
+            m=((2*h0+h1)*d0-h0*d1)/(h0+h1)
+            if m*d0 <= 0: return 0.
+            if d0*d1 < 0 and abs(m)>3*abs(d0): return 3*d0
+            return m
+        result=[endpoint(h[0],h[1],d[0],d[1])]
+        for i in range(1,len(controls)-1):
+            if d[i-1]*d[i] <= 0: result.append(0.)
+            else:
+                w1=2*h[i]+h[i-1]; w2=h[i]+2*h[i-1]
+                result.append((w1+w2)/(w1/d[i-1]+w2/d[i]))
+        result.append(endpoint(h[-1],h[-2],d[-1],d[-2]))
+        return result
+    derivatives={col:slopes(col) for col in range(1,4)}
+    sections=[]
+    for index,(first,last) in enumerate(zip(controls,controls[1:])):
+        width=h[index]
+        for i in range(6):
+            t=i/6; t2=t*t; t3=t2*t
+            h00=2*t3-3*t2+1; h10=t3-2*t2+t; h01=-2*t3+3*t2; h11=t3-t2
+            values=[first[0]+width*t]
+            for col in range(1,4):
+                values.append(h00*first[col]+h10*width*derivatives[col][index]
+                              +h01*last[col]+h11*width*derivatives[col][index+1])
+            sections.append(section(values))
+    sections.append(section(controls[-1]))
+    def point(x, y, z):
+        return add(add(add(reference,scale(forward,x)),[0,y,0]),scale(normal,z))
     primitives = []
     def cylinder(name, start, end, diameter):
         if norm(sub(end,start)) > 1e-9:
@@ -69,9 +111,26 @@ def resolve_seating(spec, geometry, frame):
     else:
         cylinder('seatpost_body', along(-spec.insertion_mm), post_top, spec.post_diameter_mm)
     cylinder('seatpost_clamp_offset', post_top, clamp, min(spec.post_diameter_mm, 14))
-    primitives.append({'id':'saddle','kind':'ellipsoid','center_mm':center,'x_axis':forward,'y_axis':[0,1,0],
+    # Rail endpoints touch the lower elliptical surface, and clamp branches
+    # connect them to the post. They are round study proxies, not rail standards.
+    rear = min(sections, key=lambda sec: abs(sec['x_mm']/spec.saddle_length_mm - (-.32)))
+    front = min(sections, key=lambda sec: abs(sec['x_mm']/spec.saddle_length_mm - .40))
+    rail_y = min(18., rear['half_width_mm']*.7, front['half_width_mm']*.7)
+    def underside(sec):
+        middle=(sec['top_mm']+sec['bottom_mm'])/2
+        radius=(sec['top_mm']-sec['bottom_mm'])/2
+        return middle-radius*math.sqrt(max(0,1-(rail_y/sec['half_width_mm'])**2))
+    for side, sign in [('left',1),('right',-1)]:
+        y=sign*rail_y
+        back=point(rear['x_mm'],y,underside(rear))
+        nose=point(front['x_mm'],y,underside(front))
+        middle=point(0,y,-max(spec.saddle_thickness_mm+3,spec.rail_to_top_mm))
+        cylinder('saddle_rail_'+side+'_rear',back,middle,5.)
+        cylinder('saddle_rail_'+side+'_front',middle,nose,5.)
+        cylinder('saddle_rail_'+side+'_clamp',clamp,middle,5.)
+    primitives.append({'id':'saddle','kind':'saddle_shell','origin_mm':reference,'x_axis':forward,'y_axis':[0,1,0],
                        'z_axis':normal,'length_mm':spec.saddle_length_mm,'width_mm':spec.saddle_width_mm,
-                       'thickness_mm':spec.saddle_thickness_mm})
+                       'thickness_mm':spec.saddle_thickness_mm,'sections':sections})
     depth = spec.free_insertion_depth_mm
     return {'parameters':spec.model_dump(mode='json'),
             'datums':{'seat_axis_origin':seat_top,'seat_axis':axis,'post_top':post_top,'clamp':clamp,

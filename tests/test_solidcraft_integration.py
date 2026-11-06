@@ -71,7 +71,7 @@ async def test_wheel_assembly_exports_six_separate_bodies(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_seating_ellipsoid_and_post_export_and_reopen(tmp_path):
+async def test_seating_shell_and_post_export_and_reopen(tmp_path):
     from bikecraft.seating import SeatingSpec
     document = AssemblyDocument.model_validate_json(Path('examples/albarda-custom-assembly.json').read_text())
     document = document.model_copy(update={'seating':SeatingSpec(post_kind='dropper', dropper_travel_mm=80,
@@ -81,8 +81,9 @@ async def test_seating_ellipsoid_and_post_export_and_reopen(tmp_path):
     validation=json.loads((folder/'validation.json').read_text())
     checks=validation['seating_checks']
     assert {check['body'] for check in checks} == {'seating_seatpost_body','seating_seatpost_sliding',
-        'seating_seatpost_clamp_offset','seating_saddle'}
-    assert all(check['passed'] and check['max_error_mm'] <= .1 for check in checks)
+        'seating_seatpost_clamp_offset','seating_saddle',
+        *[f'seating_saddle_rail_{side}_{part}' for side in ('left','right') for part in ('rear','front','clamp')]}
+    assert all(check['passed'] and check['max_error_mm'] <= check['tolerance_mm'] for check in checks)
     assert all(check['closed'] and check['passed'] for check in validation['step_roundtrip']['body_checks'])
 
 
@@ -94,10 +95,11 @@ async def test_fully_compressed_dropper_omits_zero_length_sliding_solid(tmp_path
         dropper_compression_mm=80, saddle_tilt_deg=-12)})
     result = await build_assembly(document, root=tmp_path)
     validation = json.loads((Path(result['directory'])/'validation.json').read_text())
-    assert result['body_count'] == 18
+    assert result['body_count'] == 24
     assert {item['body'] for item in validation['seating_checks']} == {
-        'seating_seatpost_body', 'seating_seatpost_clamp_offset', 'seating_saddle'}
-    assert all(item['passed'] and item['max_error_mm'] <= .1 for item in validation['seating_checks'])
+        'seating_seatpost_body', 'seating_seatpost_clamp_offset', 'seating_saddle',
+        *[f'seating_saddle_rail_{side}_{part}' for side in ('left','right') for part in ('rear','front','clamp')]}
+    assert all(item['passed'] and item['max_error_mm'] <= item['tolerance_mm'] for item in validation['seating_checks'])
     assert all(item['closed'] and item['passed'] for item in validation['step_roundtrip']['body_checks'])
 
 
@@ -110,5 +112,5 @@ async def test_extreme_saddle_envelope_bounds_and_step(tmp_path):
     result = await build_assembly(document, root=tmp_path)
     validation = json.loads((Path(result['directory'])/'validation.json').read_text())
     saddle = next(item for item in validation['seating_checks'] if item['body'] == 'seating_saddle')
-    assert saddle['passed'] and saddle['max_error_mm'] <= .1
+    assert saddle['passed'] and saddle['max_error_mm'] <= saddle['tolerance_mm']
     assert all(item['closed'] and item['passed'] for item in validation['step_roundtrip']['body_checks'])

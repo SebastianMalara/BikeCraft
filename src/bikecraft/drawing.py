@@ -1,6 +1,5 @@
 """Scale-preserving SVG projections from the same geometry used for CAD."""
 from html import escape
-import math
 
 from .geometry import solve
 from .assembly import effective_frame, resolve_assembly
@@ -85,30 +84,47 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if not seating:
             return []
         extents = []
-        for component in seating["primitives"]:
+        # Draw structural cylinders before the shell so the shell stays in front.
+        for component in sorted(seating["primitives"], key=lambda c: c["kind"] == "saddle_shell"):
             if component["kind"] == "cylinder":
                 a, b = project(component["start_mm"]), project(component["end_mm"])
                 radius = component["diameter_mm"] / 2
-                markup.append('<g data-seating="post">')
-                polyline([component["start_mm"], component["end_mm"]], "#718b7b", component["diameter_mm"])
+                rail = component['id'].startswith('saddle_rail_')
+                group, color = ('saddle', '#8f9a92') if rail else ('post', '#718b7b')
+                markup.append(f'<g data-seating="{group}">')
+                polyline([component["start_mm"], component["end_mm"]], color, component["diameter_mm"])
                 markup.append('</g>')
                 extents.extend([(x + dx*radius, y + dy*radius) for x, y in (a, b) for dx in (-1, 1) for dy in (-1, 1)])
-            elif component["kind"] == "ellipsoid":
-                center = component["center_mm"]
-                a, b, c = (component[key]/2 for key in ("length_mm", "width_mm", "thickness_mm"))
-                xaxis, yaxis, zaxis = (component[key] for key in ("x_axis", "y_axis", "z_axis"))
-                # Orthographic projection of the ellipsoid onto the requested plane.
+            elif component["kind"] == "saddle_shell":
+                origin = component['origin_mm']
+                xaxis, yaxis, zaxis = (component[key] for key in ('x_axis','y_axis','z_axis'))
+                def world(section, y, z):
+                    return [origin[i]+section['x_mm']*xaxis[i]+y*yaxis[i]+z*zaxis[i] for i in range(3)]
                 points = []
-                for index in range(48):
-                    t = 2*math.pi*index/48
-                    if view == "side":
-                        q = [center[j] + a*math.cos(t)*xaxis[j] + c*math.sin(t)*zaxis[j] for j in range(3)]
-                    else:
-                        rx = math.hypot(a*xaxis[0], c*zaxis[0])
-                        q = [center[0] + rx*math.cos(t), center[1] + b*math.sin(t)*yaxis[1], center[2]]
-                    points.append(project(q))
+                for section in component['sections']:
+                    z = section['top_mm'] if view == 'side' else (section['top_mm']+section['bottom_mm'])/2
+                    y = 0 if view == 'side' else section['half_width_mm']
+                    points.append(project(world(section,y,z)))
+                for section in reversed(component['sections']):
+                    z = section['bottom_mm'] if view == 'side' else (section['top_mm']+section['bottom_mm'])/2
+                    y = 0 if view == 'side' else -section['half_width_mm']
+                    points.append(project(world(section,y,z)))
                 coords = " ".join(f"{x:.3f},{y:.3f}" for x,y in points)
-                markup.append(f'<g data-seating="saddle"><polygon points="{coords}" fill="#718b7b" stroke="#52695a"/></g>')
+                markup.append('<g data-seating="saddle">')
+                if view == 'top':
+                    # Each section projects to an ellipse in the horizontal plane.
+                    # Fill its projection as well as the longitudinal connecting
+                    # polygon so tilt and thickness contribute to the silhouette.
+                    for section in component['sections']:
+                        height=(section['top_mm']+section['bottom_mm'])/2
+                        center=project(world(section,0,height))
+                        rx=abs(zaxis[0])*(section['top_mm']-section['bottom_mm'])/2
+                        ry=abs(yaxis[1])*section['half_width_mm']
+                        if rx > 1e-9:
+                            markup.append(f'<ellipse cx="{center[0]:.3f}" cy="{center[1]:.3f}" rx="{rx:.3f}" ry="{ry:.3f}" fill="#333b37"/>')
+                        extents.extend([(center[0]-rx,center[1]-ry),(center[0]+rx,center[1]+ry)])
+                outline=' stroke="#202823" stroke-width="2" stroke-linejoin="round"' if view == 'side' else ''
+                markup.append(f'<polygon points="{coords}" fill="#333b37"{outline}/></g>')
                 extents.extend(points)
             else:
                 raise ValueError("Unsupported seating primitive")

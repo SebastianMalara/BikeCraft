@@ -62,11 +62,15 @@ Prove locali dell’incremento: **332 test Python**, incluse integrazioni Rust, 
 
 ## Incremento R2 · Sella e reggisella
 
-**Nuova capacità BikeCraft, equivalenza BikeCAD non verificata.** BC-016 passa da assente a parziale per la sola geometria sella/reggisella. Sono disponibili regolazioni parametriche, corsa/compressione dropper, asse sul tratto superiore del piantone e quote derivate del riferimento sella. Il volume della sella è un ellissoide di studio; rail, morsetti e superfici reali non sono modellati. Il controllo sulla profondità fornita confronta due lunghezze, non esegue una collisione interna del telaio.
+**Nuova capacità BikeCraft, equivalenza BikeCAD non verificata.** BC-016 passa da assente a parziale per la sola geometria sella/reggisella. Sono disponibili regolazioni parametriche, corsa/compressione dropper, asse sul tratto superiore del piantone e quote derivate del riferimento sella. La sella usa una scocca generica sagomata e rail schematici, condivisi fra SVG e CAD; superfici reali e accoppiamenti del morsetto non sono modellati. Il controllo sulla profondità fornita confronta due lunghezze, non esegue una collisione interna del telaio.
 
 La documentazione BikeCAD definisce l’altezza come distanza diretta BB–riferimento sella, permette di scegliere quel riferimento e di mantenere l’altezza durante le regolazioni. BikeCraft usa la stessa convenzione di distanza ma fissa il riferimento al centro superiore del proprio ingombro e ricava l’altezza dall’esposizione del reggisella. Non implementa ancora altezza pilotante, posizione XY vincolata o compensazione automatica. Fonti ufficiali consultate il 6 novembre 2026; nessuna nuova prova nell’app Pro. [Altezza sella](https://www.bikecad.ca/saddle_height) · [Riferimento sella](https://www.bikecad.ca/saddle_reference_point) · [Posizionamento](https://www.bikecad.ca/saddle_position).
 
-L’incremento ha superato **355 test Python**, **21 test Rust**, **32 casi WASM e 20 anteprime**, oltre alle prove browser desktop/mobile, recupero e uso offline. I test includono export e riapertura STEP con sella inclinata e dropper completamente compresso. Le prove interne e i relativi limiti sono riportati nel [contratto dell’incremento](seating-assembly.md). Il caso CSV 20.1 rimane l’unico confronto numerico diretto conservato con BikeCAD; la 24.5 rimane documentale.
+L’incremento ha superato **357 test Python**, **21 test Rust**, **32 casi WASM e 20 anteprime**, oltre alle prove browser desktop/mobile, recupero e uso offline. I test includono export e riapertura STEP con sella inclinata e dropper completamente compresso. Le prove interne e i relativi limiti sono riportati nel [contratto dell’incremento](seating-assembly.md). Il caso CSV 20.1 rimane l’unico confronto numerico diretto conservato con BikeCAD; la 24.5 rimane documentale.
+
+### Revisione della forma della sella
+
+La revisione 0.2 del generatore sostituisce l’ellissoide con una scocca a coda larga e naso rastremato e aggiunge rail schematici. Migliora la rappresentazione generica mantenendo i parametri e il riferimento delle quote. **Nessuna nuova equivalenza BikeCAD dichiarata**; BC-016 resta parziale. Le quote dei rail sono assunzioni del modello, non standard verificati.
 
 ## Aggiornamento a ogni PR
 
