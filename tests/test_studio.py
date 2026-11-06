@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import math
@@ -20,7 +21,7 @@ def studio(monkeypatch):
     return make_server(from_geometry(FrameSpec()), 0)
 
 
-def request(server, method, path, payload=None, token=None, host=None):
+def request(server, method, path, payload=None, token=None, host=None, raw_response=False):
     headers = {'Host': host or f'127.0.0.1:{server.server_port}'}
     if token is not None:
         headers['X-BikeCraft-Token'] = token
@@ -47,12 +48,18 @@ def request(server, method, path, payload=None, token=None, host=None):
     server.handler(connection, ('127.0.0.1', 12345), server)
     response = connection.output.getvalue()
     head, data = response.split(b'\r\n\r\n', 1)
+    if raw_response:
+        return int(head.split(b' ', 2)[1]), head, data
     return int(head.split(b' ', 2)[1]), json.loads(data)
 
 
 def test_new_projects_and_failed_creation_preserve_current_project(studio):
     status, initial = request(studio, 'GET', '/api/project')
     assert status == 200
+    assert initial['core']['contract_version'] == 1
+    assert initial['core']['engine_version'] == '0.1.0'
+    assert json.loads(initial['core_resources_json'])['tubes'] == initial['tubes']
+    assert hashlib.sha256(initial['core_resources_json'].encode()).hexdigest() == initial['core_resources_sha256']
     token = initial['token']
     assert {p['id'] for p in initial['presets']} >= {'blank', 'road', 'gravel', 'rigid_mtb'}
     assert {'reach', 'stack', 'effective_top_tube'} <= initial['controls'].keys()
@@ -308,3 +315,20 @@ def test_drop_handlebar_cockpit_preview_persistence_and_rejection(studio):
     assert status == 200, flat
     assert flat['document']['front_end']['drop_width_mm'] == 460
     assert flat['document']['front_end']['handlebar_width_mm'] == attached['document']['front_end']['handlebar_width_mm']
+
+
+def test_worker_assets_are_same_origin_and_missing_build_is_recoverable(studio, monkeypatch, tmp_path):
+    monkeypatch.setattr('bikecraft.studio.files', lambda _: tmp_path)
+    assert request(studio, 'GET', '/wasm/bikecraft_wasm_bg.wasm')[0] == 503
+    assets = tmp_path / 'studio_assets' / 'wasm'
+    assets.mkdir(parents=True)
+    wasm = b'\x00asm\x01\x00\x00\x00'
+    (assets / 'bikecraft_wasm_bg.wasm').write_bytes(wasm)
+    status, headers, body = request(studio, 'GET', '/wasm/bikecraft_wasm_bg.wasm', raw_response=True)
+    assert status == 200 and body == wasm
+    assert b'Content-Type: application/wasm' in headers
+    assert b"script-src 'self' 'wasm-unsafe-eval'" in headers
+    assert b"worker-src 'self'" in headers
+    assert b"'unsafe-eval'" not in headers
+    assert request(studio, 'GET', '/wasm/bikecraft_wasm_bg.wasm', host='attacker.example')[0] == 403
+    assert request(studio, 'GET', '/wasm/../../data/catalog.json')[0] == 404

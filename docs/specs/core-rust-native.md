@@ -1,6 +1,6 @@
 # CORE-02 — nucleo Rust nativo
 
-Implementazione del dominio corrente affiancata al [riferimento Python CORE-01](core-contract-v1.md). Studio, CLI Python, MCP e build SolidCraft continuano a usare Python in questa tappa. Il Worker nel browser appartiene a CORE-03; gli adapter nativi a CORE-04.
+Implementazione del dominio corrente affiancata al [riferimento Python CORE-01](core-contract-v1.md). In CORE-02 Studio, CLI Python, MCP e build SolidCraft usavano Python. La successiva modifica [CORE-03](core-wasm-studio.md), in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42), porta i calcoli di Studio nel Worker; gli adapter nativi restano CORE-04.
 
 ## Confini e uso
 
@@ -60,7 +60,7 @@ cargo build -p bikecraft-core --lib --target wasm32-unknown-unknown --locked
 
 Si riusano i testimoni analitici CORE-01 e si confrontano i risultati completi Python/Rust con tolleranze assolute per quantità. Sono inclusi documenti congelati, evidenze, modalità, blocchi, modifiche dei componenti, rotazioni dei datum e variazioni deterministiche di ruote/cockpit. I test Rust verificano geometria, volumi, inversioni, validazione e atomicità. I test nativi richiedono la variabile indicata e il binario release: altrimenti vengono esplicitamente saltati, non contati come riusciti.
 
-La CI compila anche la libreria per `wasm32-unknown-unknown`. Questo prova la compatibilità di compilazione; binding JavaScript, Worker, gestione delle revisioni e parità in esecuzione nel browser restano CORE-03.
+La CI compila anche la libreria per `wasm32-unknown-unknown`. Questa verifica prova la compatibilità di compilazione; binding JavaScript, Worker, gestione delle revisioni e parità nel browser sono verificati separatamente in CORE-03.
 
 Misure: `PYTHONPATH=src python scripts/benchmark_rust.py --iterations 100 --output build/rust-baseline.json`, dopo la build release. Il rapporto registra compilatore, macchina, revisione, impronte di sorgenti/binario/catalogo/fixture e campioni p50/p95. Sono inclusi calcolo e costruzione della risposta in memoria; caricamento iniziale del catalogo, parsing/serializzazione host, trasporto, disegno e CAD sono esclusi. Python mantiene le proprie letture interne del catalogo: si confrontano le implementazioni attuali, non il solo costo aritmetico a parità di cache. Nessuna soglia prestazionale in CI; la memoria nativa non è misurata da questo runner.
 
@@ -77,8 +77,8 @@ Misure: `PYTHONPATH=src python scripts/benchmark_rust.py --iterations 100 --outp
 | assembly_flat | 0.7896 | 0.7997 | 0.1267 | 0.1290 |
 | assembly_drop | 0.9053 | 0.9180 | 0.1508 | 0.1517 |
 
-Le misure indicano il costo del solve con le strategie di catalogo descritte sopra. Non misurano il tempo percepito nello Studio, il costo WASM o il CAD. Il disegno è ancora generato dal percorso Python. Il rapporto mantiene i campioni grezzi e le impronte per futuri confronti.
+Le misure indicano il costo del solve con le strategie di catalogo descritte sopra. Non misurano il tempo percepito nello Studio, il costo WASM o il CAD. Queste misure precedono il disegno WASM introdotto da CORE-03. Il rapporto mantiene i campioni grezzi e le impronte per futuri confronti.
 
 ## UX-SOP
 
-Compito: preservare il comportamento geometrico prima di cambiare il motore dell'editor. Ingresso: API e host di verifica. Completamento: risposta valida o errore strutturato con input invariato. Non vengono aggiunti controlli o passaggi allo Studio. Disclosure, focus, selezione, salvataggio e viewport mantengono il flusso esistente; la regressione browser resta in CI. CORE-03 verificherà nuovamente questi comportamenti insieme a caricamento, errori, recupero e risposte obsolete del Worker.
+Compito: preservare il comportamento geometrico prima di cambiare il motore dell'editor. Ingresso: API e host di verifica. Completamento: risposta valida o errore strutturato con input invariato. Non vengono aggiunti controlli o passaggi allo Studio. Disclosure, focus, selezione, salvataggio e viewport mantengono il flusso esistente; la regressione browser resta in CI. CORE-03 verifica nuovamente questi comportamenti insieme a caricamento, errori, recupero e risposte obsolete del Worker.

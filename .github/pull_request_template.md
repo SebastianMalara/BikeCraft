@@ -6,6 +6,10 @@
 
 <!-- Riportare test o passi eseguiti e risultati; allegare screenshot per modifiche al layout. -->
 
+## Delta di parità BikeCAD
+
+<!-- Indicare ID BC e operazione, stato prima/dopo, versione e fonte BikeCAD, prova eseguita, risultato e limiti. Se non cambia la parità funzionale, scrivere “nessun delta funzionale” e indicare la verifica tecnica. Aggiornare docs/specs/bikecad-parity-report.md e la matrice quando cambia lo stato. -->
+
 ## Studio UX
 
 <!-- Per modifiche a Studio applicare la SOP in docs/specs/studio-ux.md; motivare ogni voce non pertinente. -->

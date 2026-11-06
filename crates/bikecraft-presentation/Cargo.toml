@@ -1,0 +1,10 @@
+[package]
+name = "bikecraft-presentation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bikecraft-core = { path = "../bikecraft-core" }
+serde_json.workspace = true

@@ -1,6 +1,6 @@
 # Contratto del core v1
 
-CORE-01 fissa la baseline eseguibile del riferimento Python per le operazioni già supportate. Il confronto con Rust nativo e WebAssembly appartiene agli incrementi successivi. La matrice JSON documenta input, fixture, prove indipendenti e criteri di confronto. I modelli del riferimento definiscono il contratto eseguibile. [Roadmap del core](bikecraft-core.md) · [Matrice delle operazioni](core-operations-v1.json)
+CORE-01 fissa la baseline eseguibile del riferimento Python per le operazioni già supportate. Gli incrementi successivi confrontano Rust nativo e WebAssembly con questa baseline. La matrice JSON documenta input, fixture, prove indipendenti e criteri di confronto. I modelli del riferimento definiscono il contratto eseguibile. [Roadmap del core](bikecraft-core.md) · [Matrice delle operazioni](core-operations-v1.json)
 
 ## Confine del contratto
 

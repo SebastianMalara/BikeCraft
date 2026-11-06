@@ -16,7 +16,8 @@ body { margin: 0; }
 .local { color: #d7e6db; font-size: 13px; }
 .local span { color: #d3ff78; margin-right: 5px; }
 main { max-width: 1470px; padding: 25px 20px; margin: auto; }
-.project { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.project { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.project-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px; }
 .eyebrow, dt { color: var(--muted); }
 h1 { font-size: clamp(27px, 3vw, 38px); letter-spacing: -.045em; margin: 4px 0 0; overflow-wrap: anywhere; }
 #project-state { color: var(--muted); font-size: 12px; margin-top: 3px; }
@@ -41,7 +42,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 dt { font-size: 12px; }
 dd { margin: 3px 0 0; font-size: 19px; font-weight: 660; font-variant-numeric: tabular-nums; }
 .inspector { padding: 15px; }
-.inspector p, #status, #downloads p { font-size: 13px; color: var(--muted); margin: 6px 0 13px; }
+.inspector p, #downloads p { font-size: 13px; color: var(--muted); margin: 6px 0 13px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .group { margin: 0 0 14px; }
 .group h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 12px 0 7px; }
@@ -62,7 +63,6 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .editor-label { display: block; margin: 12px 0 4px; font-size: 12px; }
 .control-mode { margin-bottom: 8px; }
 .control-mode p { margin: 6px 0; }
-#status { margin: 12px 0; overflow-wrap: anywhere; }
 #status.error, #new-project-error, .dialog-error { color: #9a2c17; white-space: pre-line; }
 #downloads { padding: 14px; }
 #downloads a { display: inline-block; text-decoration: none; margin: 5px; }
@@ -105,7 +105,7 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .advanced-controls > summary { padding: 8px 0; cursor: pointer; color: var(--muted); }
 .advanced-controls[open] > summary { margin-bottom: 6px; }
 summary:focus-visible { outline: 2px solid #336e4b; outline-offset: 2px; border-radius: 3px; }
-#status { padding: 9px 10px; background: #f1f6ef; border-radius: 6px; overflow-wrap: anywhere; }
+#status { flex: 1 1 240px; min-width: 0; margin: 0; padding: 9px 10px; background: #f1f6ef; color: var(--muted); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
 #status.error { background: #fff1eb; }
 input[aria-invalid="true"] { border-color: #9a2c17; }
 .front-end-panel { border: 0; padding-bottom: 0; }

@@ -4,6 +4,8 @@ Revisione del 6 novembre 2026. BikeCraft deve permettere di costruire una bici a
 
 La guida pubblica BikeCAD Pro documenta modalità alternative per pilotare la geometria, componenti configurabili e salvabili in libreria, viste ausiliarie, quote per la dima e output di officina. La specifica traduce queste capacità in comportamenti BikeCraft con dati, formule e interfaccia propri. L’[inventario delle FAQ](../research/bikecad-inventory.json) conserva 271 collegamenti tematici. Il [backlog](../planning/BACKLOG.md) li raggruppa in 22 issue. Il numero di collegamenti misura l’ampiezza della ricerca. La copertura si misura sui criteri di accettazione. [Guida ufficiale](https://www.bikecad.ca/user_guide) · [BikeCAD Pro](https://www.bikecad.ca/bikecadpro)
 
+Il [rapporto di parità](bikecad-parity-report.md) distingue le prove dirette con BikeCAD dalle capacità interne e registra lo stato e i limiti correnti per famiglia. La matrice seguente rimane la specifica dei risultati da raggiungere.
+
 ## Baseline verificata nel workspace
 
 | Area | Disponibile | Gap che impedisce il flusso completo |

@@ -1,0 +1,26 @@
+# CORE-03 — Studio con Worker e WebAssembly
+
+La modifica per [#36](https://github.com/SebastianMalara/BikeCraft/issues/36) è implementata ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il [core Rust nativo](core-rust-native.md) è integrato con [#41](https://github.com/SebastianMalara/BikeCraft/pull/41). Il contratto e le tolleranze rimangono quelli di [CORE-01](core-contract-v1.md).
+
+Dopo il bootstrap dal server locale, Studio invia modifiche e richieste di anteprima a un Worker nel browser. Il Worker verifica impronta delle risorse e versioni, invoca il binding WebAssembly del core Rust e l'adapter di presentazione SVG, e restituisce il risultato associato alla revisione. Le risposte superate vengono scartate; un errore di avvio o un Worker non disponibile produce uno stato recuperabile. Non esiste un secondo solver JavaScript. Il server Python continua a fornire bootstrap, importazione CSV e generazione CAD tramite SolidCraft; CLI e MCP restano sul percorso Python. Il disegno e il modello usano lo stesso core Rust nel Worker.
+
+## Compilazione locale
+
+Occorrono Rust 1.93, il target `wasm32-unknown-unknown`, Python e la CLI `wasm-bindgen` **0.2.106**, versione identica a quella fissata nei binding. Dalla radice del repository:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.106 --locked --root build/tools
+python scripts/build_wasm.py
+bikecraft studio
+```
+
+Lo script compila in release con `--locked` e genera il modulo e il glue web in `src/bikecraft/studio_assets/wasm/`. Cerca la CLI prima nel percorso indicato da `BIKECRAFT_WASM_BINDGEN`, poi in `build/tools/bin` e infine nel `PATH`; rifiuta versioni differenti. Gli asset generati non sono sorgenti e vanno ricostruiti dopo un checkout o una modifica al core. L'assenza degli asset rende indisponibile il calcolo locale: il messaggio nello Studio offre il recupero dopo la compilazione e il riavvio.
+
+## Verifica e misure
+
+La CI costruisce gli asset, esegue le prove di interazione e recupero del Worker e confronta il WASM eseguito in Chromium con Python e Rust nativo. `scripts/wasm_parity.cjs` usa le fixture congelate e `scripts/wasm_cases.py`; copre le 11 operazioni di dominio, le modalità e gli errori di blocco, più le viste SVG laterale, dall'alto e cockpit. Il confronto usa le tolleranze CORE-01 e verifica struttura, attributi e testo SVG, senza richiedere formattazioni identiche dei numeri.
+
+Il [report registrato](../research/core-wasm-baseline.json), rigenerabile in `build/wasm/parity-report.json`, conserva versioni, revisione e stato del checkout, impronte degli asset e degli input, campioni e ambiente. Le misure comprendono inizializzazione del modulo e del motore, p95 di solve e preview a caldo, dimensione dei corpi scaricati e memoria lineare WASM. Non rappresentano memoria totale del browser, rendering o latenza percepita dell'interfaccia; non dimostrano un'accelerazione rispetto a Python.
+
+L'elaborazione locale dopo il bootstrap non garantisce un primo caricamento offline né la distribuzione di binari precompilati. Pacchettizzazione, disponibilità delle risorse e prove di installazione restano a [CORE-05 / #38](https://github.com/SebastianMalara/BikeCraft/issues/38).

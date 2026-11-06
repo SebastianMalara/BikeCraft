@@ -8,13 +8,13 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Direzione architetturale approvata
 
-È pianificata la migrazione progressiva a **bikecraft-core in Rust**, compilabile nativamente e in **WebAssembly**, con Studio sopra lo stesso nucleo e **SolidCraft come backend CAD** tramite adapter locale. Il core Rust nativo è implementato e verificato contro Python; Studio e gli adapter restano sul percorso Python durante la transizione. La compilazione per WebAssembly è verificata, mentre il Worker nel browser è la tappa successiva. [Uso e prove del core nativo](docs/specs/core-rust-native.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
+La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; la modifica CORE-03 porta calcoli e anteprima di Studio in un Worker locale ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il server Python resta responsabile di bootstrap, import CSV e CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
 
 ## Studio 2D → SolidCraft
 
 L’ispettore raggruppa **Geometria telaio**, **Tubi e costruzione**, **Ruote**, **Forcella e cockpit** e **Progetto** in sezioni apribili. Le modalità alternative e le quote calcolate si espandono su richiesta; selezionare una ruota o un componente apre il relativo gruppo. La [UX-SOP](docs/specs/studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio) e il template delle PR guidano ogni nuova funzione.
 
-Avvia `bikecraft studio` per un progetto personalizzato. Il comando **Nuovo progetto** offre basi modificabili Strada, Gravel e MTB rigida, con quote iniziali dichiarate come assunzioni. Puoi assegnare un nome, scegliere le quote pilotanti, bloccare singole quote o il telaio, salvare e riaprire il JSON ed esportare il disegno o il modello CAD.
+Prima del primo avvio da sorgente, [compila gli asset WASM](docs/specs/core-wasm-studio.md#compilazione-locale). Poi avvia `bikecraft studio` per un progetto personalizzato. Il comando **Nuovo progetto** offre basi modificabili Strada, Gravel e MTB rigida, con quote iniziali dichiarate come assunzioni. Puoi assegnare un nome, scegliere le quote pilotanti, bloccare singole quote o il telaio, salvare e riaprire il JSON ed esportare il disegno o il modello CAD.
 
 L’orizzontale equivalente è la distanza orizzontale, alla sommità dello sterzo, fino alla retta che unisce il movimento alla sommità del piantone. Su un piantone curvo segue quindi la convenzione della corda. Il cambio di modalità conserva la geometria. Il file salva quote risolte, modalità e blocchi. Sono disponibili anche orizzontale equivalente/angolo del tubo orizzontale e front center/lunghezza sterzo. Il front center è la distanza orizzontale nel riferimento del telaio e questa modalità mantiene lo stack. L’angolo dell’orizzontale segue la linea tra sommità del piantone e giunzione superiore sullo sterzo.
 
@@ -175,4 +175,4 @@ I prossimi incrementi utili sono: attacchi geometrici normalizzati dei component
 
 Il riferimento Python espone un contratto JSON v1 per le operazioni già consegnate. `bikecraft core-schema` esporta gli schemi degli envelope e dei payload per operazione; `bikecraft core-run request.json` esegue una richiesta con errori strutturati. Le fixture, le prove indipendenti e il benchmark separato di solve, preview e CAD preparano il confronto con Rust e WebAssembly. [Contratto e comandi](docs/specs/core-contract-v1.md) · [Roadmap del core](docs/specs/bikecraft-core.md)
 
-Studio mantiene il motore Python durante questa fase. L’introduzione del contratto non attiva un motore Rust o WASM.
+Studio usa il core WASM nel Worker dopo il bootstrap. Per compilare gli asset locali prima di avviare Studio, segui le [istruzioni CORE-03](docs/specs/core-wasm-studio.md); la distribuzione e il primo avvio offline restano nell’ambito CORE-05.

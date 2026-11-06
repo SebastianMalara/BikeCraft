@@ -1,0 +1,84 @@
+const operations = ["project.new", "project.geometry", "assembly.front_end"];
+const generators = ["geometry", "tubes", "wheels", "front_end"];
+const views = ["side", "top", "cockpit"];
+const contractVersion = 1;
+const engineId = "rust-wasm";
+let engine;
+let expected;
+
+class InputError extends Error {}
+class StartupError extends Error {}
+
+function matchesEngine(envelope) {
+  return envelope.contract_version === contractVersion &&
+    envelope.engine?.id === engineId && envelope.engine?.version === expected.engine_version;
+}
+
+async function initialize({core, core_resources_json, core_resources_sha256}) {
+  expected = core;
+  if (expected?.contract_version !== contractVersion) {
+    throw new StartupError("La versione del motore di calcolo è incompatibile.");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(core_resources_json));
+  const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (sha256 !== core_resources_sha256) throw new StartupError("Il catalogo dei tubi non corrisponde alla sua impronta.");
+  const {default: init, Engine} = await import("/wasm/bikecraft_wasm.js");
+  await init();
+  const candidate = new Engine(core_resources_json);
+  const capabilities = JSON.parse(candidate.capabilities());
+  if (!matchesEngine(capabilities) ||
+      !generators.every((key) => expected.generator_versions?.[key] &&
+        capabilities.generator_versions?.[key] === expected.generator_versions[key]) ||
+      !operations.every((operation) => capabilities.operations?.includes(operation)) ||
+      capabilities.preview?.version !== 1 ||
+      !views.every((view) => capabilities.preview.views?.includes(view))) {
+    candidate.free();
+    throw new StartupError("La versione del motore di calcolo è incompatibile.");
+  }
+  engine = candidate;
+}
+
+function unwrap(json, requestId) {
+  const envelope = JSON.parse(json);
+  if (!matchesEngine(envelope) || (requestId !== undefined && envelope.request_id !== requestId)) {
+    throw new Error("Unexpected response identity");
+  }
+  if (envelope.ok === false && envelope.errors?.[0]?.message) {
+    throw new InputError(envelope.errors.map(({message}) => message).join("\n"));
+  }
+  if (envelope.ok !== true || !envelope.result) throw new Error("Invalid response envelope");
+  return envelope.result;
+}
+
+function preview({operation, payload, documentJson, view}, id) {
+  if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
+  let {document} = payload;
+  if (operation) {
+    const requestId = String(id);
+    const result = unwrap(engine.execute(JSON.stringify({
+      contract_version: contractVersion, operation, payload, request_id: requestId,
+    })), requestId);
+    document = result.document;
+  }
+  return unwrap(engine.preview(JSON.stringify(document), view));
+}
+
+self.addEventListener("message", async ({data: {id, revision, type, payload}}) => {
+  let reply;
+  try {
+    if (type === "init") {
+      await initialize(payload);
+      reply = {type: "success"};
+    } else {
+      reply = {type: "success", result: preview(payload, id)};
+    }
+  } catch (error) {
+    if (error instanceof InputError) {
+      reply = {type: "input-error", message: error.message};
+    } else {
+      const message = type === "init" ? "Caricamento del motore di calcolo non riuscito." : "Calcolo dell’anteprima interrotto.";
+      reply = {type: "unavailable", message: error instanceof StartupError ? error.message : message};
+    }
+  }
+  self.postMessage({id, revision, ...reply});
+});

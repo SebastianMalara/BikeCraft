@@ -40,14 +40,14 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 
 ## Percorso architetturale Rust / WebAssembly
 
-Direzione approvata il 6 novembre 2026; tutte le attività seguenti sono **pianificate**. La [specifica bikecraft-core](../specs/bikecraft-core.md) definisce un nucleo condiviso per Studio, CLI e MCP, con SolidCraft come backend CAD. Proa è escluso. Queste attività accompagnano le tappe funzionali senza sostituirle o dichiarare nuova copertura.
+Direzione approvata il 6 novembre 2026; le attività seguenti avanzano per incrementi verificati. La [specifica bikecraft-core](../specs/bikecraft-core.md) definisce un nucleo condiviso per Studio, CLI e MCP, con SolidCraft come backend CAD. Proa è escluso. Queste attività accompagnano le tappe funzionali senza sostituirle o dichiarare nuova copertura.
 
 | Issue | Dipendenze | Stato |
 | --- | --- | --- |
 | [Epic #33 — bikecraft-core](https://github.com/SebastianMalara/BikeCraft/issues/33) | #34–#38 | In corso |
 | [CORE-01 / #34 — Contratto e baseline](https://github.com/SebastianMalara/BikeCraft/issues/34) | Capacità già integrate | Integrata con #40 |
-| [CORE-02 / #35 — Rust nativo](https://github.com/SebastianMalara/BikeCraft/issues/35) | #34 | Core nativo implementato e verificato; in revisione |
-| [CORE-03 / #36 — WASM, Worker e Studio](https://github.com/SebastianMalara/BikeCraft/issues/36) | #34, #35 | Pianificata |
+| [CORE-02 / #35 — Rust nativo](https://github.com/SebastianMalara/BikeCraft/issues/35) | #34 | Integrata con #41 |
+| [CORE-03 / #36 — WASM, Worker e Studio](https://github.com/SebastianMalara/BikeCraft/issues/36) | #34, #35 | Implementata; [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42) in revisione |
 | [CORE-04 / #37 — SolidCraft, CLI e MCP](https://github.com/SebastianMalara/BikeCraft/issues/37) | #34, #35; integrazione con #36 | Pianificata |
 | [CORE-05 / #38 — Adozione e distribuzione](https://github.com/SebastianMalara/BikeCraft/issues/38) | #36, #37 | Pianificata |
 

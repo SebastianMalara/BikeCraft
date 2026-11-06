@@ -319,6 +319,15 @@ pub fn normalize(document: &Value) -> CoreResult<Value> {
     Ok(json!(Assembly::parse(document)?))
 }
 
+/// Canonical mounted dimensions for presentation adapters; wheel geometry is
+/// resolved here, never independently reconstructed by a renderer.
+pub fn effective_geometry(document: &Value) -> CoreResult<Value> {
+    let assembly = Assembly::parse(document)?;
+    Ok(json!(assembly
+        .wheels
+        .mounted_spec(&assembly.frame["geometry"])?))
+}
+
 pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let assembly = Assembly::parse(document)?;
     let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;

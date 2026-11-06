@@ -44,6 +44,12 @@ Il runner verifica disclosure da tastiera, selezione contestuale, quote alternat
 
 Nel gruppo **Forcella e cockpit**, selezionare **Manubrio** e scegliere Flat o Drop. Le quote inattive sono nascoste e conservate, con unità e convenzioni di misura esplicite per le attive. Il cambio di tipo modifica la rappresentazione e mantiene la selezione. La pianta cockpit è disponibile con un avantreno montato, anche per il flat; aprire un progetto senza avantreno ripristina la vista laterale. Selezionare un elemento nella pianta rivela il relativo ispettore. La nuova funzione usa gli stessi stati di errore, recupero e salvataggio delle quote esistenti.
 
+### Contratto CORE-03 · Calcolo locale e recupero
+
+Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è annunciato nello stato del progetto; in caso di errore l’azione **Riprova** resta raggiungibile con tastiera e in una finestra stretta. L’ultima geometria valida e le modifiche inserite sono conservate. Il riavvio ripete la richiesta interrotta, mentre le risposte superate non cambiano il disegno. I file JSON non validi sono rifiutati senza sostituire il progetto aperto. Non c’è un ripiego silenzioso sul motore server.
+
+Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Import CSV e generazione CAD richiedono ancora il servizio locale. Verificati desktop, 390 CSS px, tastiera e reflow 720 × 500; zoom reale del browser al 200% e screen reader restano non verificati.
+
 ## Area di lavoro
 
 La testata conserva nome, revisione, stato delle modifiche e le azioni Apri, Salva ed Esporta. La vista principale occupa lo spazio disponibile. L'ispettore mostra le quote del telaio quando la selezione è vuota e i dati dell'istanza quando è selezionato un componente. L'elenco dell'assieme raggruppa telaio, ruote e, con i rilasci successivi, cockpit, sella e trasmissione. In una finestra stretta la vista e l'ispettore rimangono raggiungibili senza scorrimento orizzontale della pagina. I dettagli secondari si aprono su richiesta.

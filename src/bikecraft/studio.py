@@ -1,5 +1,6 @@
 """Loopback-only studio for editing BikeCraft documents and exporting CAD."""
 import asyncio
+import hashlib
 import json
 import secrets
 import threading
@@ -21,6 +22,10 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
+    "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
+    "/core-worker.js": ("core-worker.js", "text/javascript; charset=utf-8"),
+    "/wasm/bikecraft_wasm.js": ("wasm/bikecraft_wasm.js", "text/javascript; charset=utf-8"),
+    "/wasm/bikecraft_wasm_bg.wasm": ("wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
 }
 
 
@@ -48,6 +53,15 @@ def make_server(document, port):
     token = secrets.token_urlsafe(24)
     artifacts = {}
     build_lock = threading.Lock()
+    catalog = load_catalog()
+    resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
+    resource_metadata = {
+        "core": {"contract_version": 1, "engine_version": "0.1.0",
+                 "generator_versions": dict.fromkeys(("geometry", "tubes", "wheels", "front_end"), "rust-0.1.0")},
+        "core_resources_json": resources_json,
+        "core_resources_sha256": hashlib.sha256(resources_json.encode()).hexdigest(),
+        "catalog_sha256": hashlib.sha256(files("bikecraft").joinpath("data/catalog.json").read_bytes()).hexdigest(),
+    }
 
     class Handler(BaseHTTPRequestHandler):
         def send_data(self, status, data, media, *, filename=None):
@@ -56,7 +70,7 @@ def make_server(document, port):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'")
             if filename:
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.end_headers()
@@ -73,10 +87,14 @@ def make_server(document, port):
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
             elif self.path in ASSETS:
                 name, media = ASSETS[self.path]
-                self.send_data(200, files("bikecraft").joinpath("studio_assets", name).read_bytes(), media)
+                asset = files("bikecraft").joinpath("studio_assets", name)
+                if not asset.is_file():
+                    self.reply(503, {"error": "Risorsa dell’editor non disponibile."})
+                else:
+                    self.send_data(200, asset.read_bytes(), media)
             elif self.path == "/api/project":
-                self.reply(200, {"token": token, "tubes": load_catalog()["tubes"],
-                                 "presets": list_project_presets(), **preview(document)})
+                self.reply(200, {"token": token, "tubes": catalog["tubes"],
+                                 "presets": list_project_presets(), **preview(document), **resource_metadata})
             elif self.path in artifacts:
                 path = artifacts[self.path]
                 self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)

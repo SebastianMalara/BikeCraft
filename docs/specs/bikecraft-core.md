@@ -1,12 +1,12 @@
 # bikecraft-core: nucleo Rust, WebAssembly e backend CAD
 
-Decisione del 6 novembre 2026. **CORE-01 definisce il riferimento Python; CORE-02 implementa il nucleo Rust nativo e le prove di parità.** [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) · [Contratto del core v1](core-contract-v1.md).
+Decisione del 6 novembre 2026. **CORE-01 definisce il riferimento Python; CORE-02 è integrato; CORE-03 è implementato ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42).** [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) · [Contratto del core v1](core-contract-v1.md).
 
 ## Decisione e stato
 
 BikeCraft adotterà un nucleo di dominio `bikecraft-core` in Rust, compilabile per uso nativo e WebAssembly. Studio resterà una webapp sopra quel nucleo. SolidCraft resterà il backend CAD, invocato da un adapter nativo per generare file nativi e STEP. Proa è escluso dal piano attuale; non è prevista una sostituzione del framework UI per questa migrazione.
 
-Oggi geometria e coordinamento sono in Python, l’interfaccia è HTML/CSS/JavaScript e SolidCraft opera in un processo separato. CORE-01 aggiunge una frontiera JSON al riferimento Python e rende riproducibili i confronti. Il [crate Rust e il suo host nativo](core-rust-native.md) implementano ora le operazioni di dominio e si confrontano con Python. Il Worker WASM e la migrazione dei percorsi di produzione sono incrementi successivi.
+Il [crate Rust e il suo host nativo](core-rust-native.md) implementano le operazioni di dominio e si confrontano con il riferimento Python. Il [Worker WASM di Studio](core-wasm-studio.md) esegue calcoli e anteprime dopo il bootstrap; import CSV e CAD rimangono sul server Python. SolidCraft opera in un processo separato.
 
 La copertura funzionale di BikeCAD Pro rimane l’obiettivo di prodotto. Il porting non aumenta da solo quella copertura e non azzera le capacità già verificate. La migrazione procede per operazione o famiglia, mantenendo un percorso funzionante durante la transizione.
 
@@ -39,13 +39,13 @@ Il core restituisce geometria e riferimenti indipendenti dalla UI: primitive, cu
 
 ## Incrementi e prove di uscita
 
-CORE-01 definisce il riferimento attuale. CORE-02 consegna il core Rust nativo; da CORE-03 a CORE-05 le integrazioni sono pianificate.
+CORE-01 definisce il riferimento attuale. CORE-02 è integrato con #41; CORE-03 è implementato ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 e CORE-05 sono pianificati.
 
 | Ordine / issue | Consegna | Dipendenze | Prova di uscita |
 | --- | --- | --- | --- |
 | [CORE-01 · #34](https://github.com/SebastianMalara/BikeCraft/issues/34) | [Contratto e baseline Python](core-contract-v1.md) | Capacità già integrate | [Inventario operazioni e prove](core-operations-v1.json), fixture strada/gravel/MTB/piantone curvo, assiemi flat/drop, import CSV, errori, tolleranze e misure Python riproducibili. |
 | [CORE-02 · #35](https://github.com/SebastianMalara/BikeCraft/issues/35) | [Nucleo Rust nativo](core-rust-native.md) | #34 | Parità per operazione/famiglia, verifiche analitiche, casi degeneri ed errori; build nativa e compatibilità target WASM in CI. |
-| [CORE-03 · #36](https://github.com/SebastianMalara/BikeCraft/issues/36) | WASM in Worker e Studio | #34, #35 | Parità nativo/browser; nessun round-trip di solve dopo il caricamento; risposte obsolete, avvio fallito, recupero, JSON e UX-SOP verificati. |
+| [CORE-03 · #36](https://github.com/SebastianMalara/BikeCraft/issues/36) | [WASM in Worker e Studio](core-wasm-studio.md), [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42) in revisione | #34, #35 | Parità nativo/browser; nessun round-trip di solve dopo il caricamento; risposte obsolete, avvio fallito, recupero, JSON e UX-SOP verificati. |
 | [CORE-04 · #37](https://github.com/SebastianMalara/BikeCraft/issues/37) | Adapter CAD, CLI e MCP | #34, #35; integrazione Studio con #36 | Stessi input e datum; build isolata, STEP riaperto, corpi e dimensioni verificati, compatibilità delle interfacce documentata. |
 | [CORE-05 · #38](https://github.com/SebastianMalara/BikeCraft/issues/38) | Adozione e distribuzione | #36, #37 | Parità delle capacità consegnate, pacchetto locale verificato, versioni allineate, regressioni UX e piano di rollback; dismissione controllata del solver Python. |
 

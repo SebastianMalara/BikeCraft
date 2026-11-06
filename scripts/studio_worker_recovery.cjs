@@ -1,0 +1,315 @@
+#!/usr/bin/env node
+// Run against a local Studio server with Playwright available in NODE_PATH.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
+const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
+const forbiddenPosts = [];
+const pageErrors = [];
+
+async function newPage(browser, viewport) {
+  const page = await browser.newPage({ viewport });
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && /^\/api\/(preview|new|front-end)$/.test(pathname)) {
+      forbiddenPosts.push(pathname);
+    }
+  });
+  return page;
+}
+
+async function waitReady(page) {
+  await page.waitForFunction(() => !document.querySelector('#save').disabled);
+}
+
+async function waitFailure(page, message) {
+  await page.locator('#status.error').waitFor();
+  assert.match(await page.locator('#status').innerText(), message);
+  assert.equal(await page.getByRole('button', { name: 'Riprova' }).isEnabled(), true);
+  for (const action of ['new', 'open', 'open-csv', 'save', 'build', 'export-svg']) {
+    assert.equal(await page.locator('#' + action).isDisabled(), true, action + ' should wait for recovery');
+  }
+}
+
+async function keyboardRetry(page) {
+  const retry = page.getByRole('button', { name: 'Riprova' });
+  assert.equal(await retry.getAttribute('aria-describedby'), 'status');
+  for (let tab = 0; tab < 12; tab++) {
+    if (await retry.evaluate((button) => document.activeElement === button)) break;
+    await page.keyboard.press('Tab');
+  }
+  assert.equal(await retry.evaluate((button) => document.activeElement === button), true);
+  const box = await retry.boundingBox();
+  assert.ok(box && box.x >= 0 && box.y >= 0);
+  assert.ok(box.x + box.width <= page.viewportSize().width);
+  assert.ok(box.y + box.height <= page.viewportSize().height);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
+  await page.keyboard.press('Enter');
+  await waitReady(page);
+  assert.equal(await retry.isVisible(), false);
+}
+
+function drawing(page) {
+  return page.locator('#drawing svg').evaluate((svg) => {
+    const geometry = svg.cloneNode(true);
+    for (const handle of geometry.querySelectorAll('[data-drag]')) handle.removeAttribute('aria-disabled');
+    return geometry.outerHTML;
+  });
+}
+
+async function startup404(browser) {
+  const page = await newPage(browser, { width: 390, height: 844 });
+  let failedLoads = 0;
+  const wasm = '**/wasm/bikecraft_wasm_bg.wasm';
+  await page.route(wasm, (route) => {
+    failedLoads++;
+    return route.fulfill({ status: 404, body: 'Injected missing WASM asset' });
+  });
+  try {
+    await page.goto(studioUrl.href);
+    await waitFailure(page, /Caricamento del motore di calcolo non riuscito/);
+    assert.equal(failedLoads, 1);
+    assert.equal(await page.locator('#drawing svg').count(), 0);
+    await page.screenshot({ path: path.join(artifacts, 'studio-worker-startup-failure.png') });
+    await page.unroute(wasm);
+    await keyboardRetry(page);
+    assert.equal(await page.locator('#drawing svg').count(), 1);
+  } finally {
+    await page.close();
+  }
+}
+
+async function startupMismatch(browser) {
+  // 720 × 500 CSS px is the reflow space at 200% on a 1440 × 1000 window.
+  const page = await newPage(browser, { width: 720, height: 500 });
+  let attempts = 0;
+  await page.route('**/api/project', async (route) => {
+    attempts++;
+    if (attempts > 2) return route.continue();
+    const response = await route.fetch();
+    const bootstrap = await response.json();
+    if (attempts === 1) bootstrap.core.engine_version = '0.0.0-mismatch';
+    else bootstrap.core_resources_json += ' ';
+    return route.fulfill({ response, json: bootstrap });
+  });
+  try {
+    await page.goto(studioUrl.href);
+    await waitFailure(page, /La versione del motore di calcolo è incompatibile/);
+    const retry = page.getByRole('button', { name: 'Riprova' });
+    await retry.click();
+    await waitFailure(page, /Il catalogo dei tubi non corrisponde alla sua impronta/);
+    await keyboardRetry(page);
+    assert.equal(attempts, 3);
+  } finally {
+    await page.close();
+  }
+}
+
+async function installWorkerProbe(page) {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    const replies = [];
+    const probe = {
+      hold: false,
+      interruptNext: false,
+      interruptions: 0,
+      get held() { return replies.length; },
+      release(index) { replies.splice(index, 1)[0](); },
+      failIdleWorker() {
+        this.worker.terminate();
+        this.worker.dispatchEvent(new ErrorEvent('error', { cancelable: true }));
+      },
+    };
+    window.__studioWorkerProbe = probe;
+    window.__studioPreview = undefined;
+    document.addEventListener('bikecraft:preview', ({ detail }) => { window.__studioPreview = detail; });
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        probe.worker = this;
+      }
+
+      addEventListener(type, listener, options) {
+        if (type !== 'message') return super.addEventListener(type, listener, options);
+        super.addEventListener(type, (event) => {
+          const deliver = () => listener.call(this, event);
+          if (probe.hold) replies.push(deliver);
+          else deliver();
+        }, options);
+      }
+
+      postMessage(message) {
+        super.postMessage(message);
+        if (message.type === 'request' && probe.interruptNext) {
+          probe.interruptNext = false;
+          probe.interruptions++;
+          this.terminate();
+        }
+      }
+    };
+  });
+}
+
+async function revisionAndInterruption(browser) {
+  const page = await newPage(browser, { width: 1366, height: 768 });
+  try {
+    await installWorkerProbe(page);
+    await page.goto(studioUrl.href);
+    await waitReady(page);
+    const reach = page.locator('#field-reach');
+    const original = Number(await reach.inputValue());
+    const initialDrawing = await drawing(page);
+    await page.evaluate(() => { window.__studioWorkerProbe.hold = true; });
+    await reach.fill(String(original + 1));
+    await page.waitForFunction(() => window.__studioWorkerProbe.held === 1);
+    assert.equal(await page.locator('#save').isDisabled(), true);
+    assert.equal(await drawing(page), initialDrawing);
+    await reach.fill(String(original + 2));
+    await page.waitForFunction(() => window.__studioWorkerProbe.held === 2);
+    await page.evaluate(() => window.__studioWorkerProbe.release(1));
+    await waitReady(page);
+    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), original + 2);
+    const latestDrawing = await drawing(page);
+    assert.notEqual(latestDrawing, initialDrawing);
+    await page.evaluate(() => {
+      window.__studioWorkerProbe.release(0);
+      window.__studioWorkerProbe.hold = false;
+      window.__studioWorkerProbe.interruptNext = true;
+    });
+    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), original + 2);
+    assert.equal(await drawing(page), latestDrawing);
+
+    const draft = String(original + 3);
+    await reach.fill(draft);
+    await page.waitForFunction(() => window.__studioWorkerProbe.interruptions === 1);
+    await waitFailure(page, /Il processo di calcolo non risponde/);
+    assert.equal(await drawing(page), latestDrawing);
+    assert.equal(await reach.inputValue(), draft);
+    assert.equal(await reach.isDisabled(), true);
+    assert.equal(await page.locator('#project-state').isVisible(), true);
+    assert.match(await page.locator('#caption').innerText(), /ultima geometria valida/);
+    await page.screenshot({ path: path.join(artifacts, 'studio-worker-interrupted.png') });
+    await page.getByRole('button', { name: 'Riprova' }).press('Enter');
+    await waitReady(page);
+    assert.equal(await reach.inputValue(), draft);
+    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), Number(draft));
+    assert.notEqual(await drawing(page), latestDrawing);
+
+    // An error during an unfinished drag must cancel the transient handle move.
+    const afterRetry = await drawing(page);
+    const handle = page.locator('[data-drag="head"]');
+    const box = await handle.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    assert.equal(await reach.isDisabled(), true);
+    await page.mouse.move(x + 10, y);
+    assert.notEqual(await drawing(page), afterRetry);
+    await page.evaluate(() => window.__studioWorkerProbe.failIdleWorker());
+    await page.mouse.up();
+    await waitFailure(page, /Il processo di calcolo si è interrotto/);
+    assert.equal(await drawing(page), afterRetry);
+    assert.equal(await reach.inputValue(), draft);
+    await page.getByRole('button', { name: 'Riprova' }).press('Enter');
+    await waitReady(page);
+  } finally {
+    await page.close();
+  }
+}
+
+async function offlineEditing(browser) {
+  const page = await newPage(browser, { width: 1366, height: 768 });
+  try {
+    await page.goto(studioUrl.href);
+    await waitReady(page);
+    const attemptedRequests = [];
+    page.on('request', (request) => attemptedRequests.push(request.url()));
+    await page.context().setOffline(true);
+    await page.context().route('**/*', (route) => route.abort());
+
+    const reach = page.locator('#field-reach');
+    const editedReach = Number(await reach.inputValue()) + 4;
+    await reach.fill(String(editedReach));
+    await waitReady(page);
+    await page.locator('[data-view="top"]').press('Space');
+    await waitReady(page);
+    assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'), 'true');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#save').press('Enter'),
+    ]);
+    const buffer = await fs.readFile(await download.path());
+    const saved = JSON.parse(buffer);
+    assert.equal((saved.frame ?? saved).geometry.reach, editedReach);
+    await reach.fill(String(editedReach + 1));
+    await waitReady(page);
+    const currentDrawing = await drawing(page);
+    async function openJson(buffer) {
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.locator('#file').setInputFiles({ name: 'bikecraft.json', mimeType: 'application/json', buffer });
+    }
+    const overflow = buffer.toString().replace(/("rear_tire_width"\s*:\s*)(null|[\d.]+)/, (_, key) => key + '1e999');
+    const depth = 10_000;
+    const nested = '{"nested":' + '['.repeat(depth) + '0' + ']'.repeat(depth) + '}';
+    for (const [input, error] of [[overflow, /number out of range/], [nested, /recursion limit exceeded/]]) {
+      await openJson(Buffer.from(input));
+      await page.locator('#status.error').waitFor();
+      assert.match(await page.locator('#status').innerText(), error);
+      assert.equal(await page.getByRole('button', { name: 'Riprova' }).isVisible(), false);
+      assert.equal(await reach.inputValue(), String(editedReach + 1));
+      assert.equal(await drawing(page), currentDrawing);
+      assert.equal(await page.locator('#project-state').isVisible(), true);
+      await waitReady(page);
+    }
+    await openJson(buffer);
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Progetto aperto.');
+    assert.equal(await reach.inputValue(), String(editedReach));
+
+    await page.locator('#new').press('Enter');
+    await page.locator('#new-name').fill('Progetto senza rete');
+    await page.locator('#new-preset').selectOption('road');
+    await page.locator('#create-project').press('Enter');
+    await page.locator('#new-project').waitFor({ state: 'hidden' });
+    await waitReady(page);
+    assert.equal(await page.locator('#project-name').innerText(), 'Progetto senza rete');
+    await page.locator('#panel-cockpit > summary').press('Enter');
+    await page.locator('#attach-front-end').press('Enter');
+    await waitReady(page);
+    await page.locator('[data-view="cockpit"]').press('Space');
+    await waitReady(page);
+    assert.equal(await page.locator('#drawing svg').getAttribute('aria-label'), 'Cockpit in pianta');
+    assert.deepEqual(attemptedRequests, []);
+  } finally {
+    await page.close();
+  }
+}
+
+async function run() {
+  await fs.mkdir(artifacts, { recursive: true });
+  const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
+  const results = { browser: browser.version(), studio: studioUrl.origin, scenarios: [] };
+  try {
+    for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing]) {
+      await scenario(browser);
+      results.scenarios.push({ name: scenario.name, passed: true });
+      console.log('Passed ' + scenario.name);
+    }
+    assert.deepEqual(forbiddenPosts, []);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await browser.close();
+    await fs.writeFile(path.join(artifacts, 'studio-worker-recovery.json'),
+      JSON.stringify({ ...results, forbiddenPosts, pageErrors }, null, 2) + '\n');
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
