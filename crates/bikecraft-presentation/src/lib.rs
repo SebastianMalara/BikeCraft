@@ -251,12 +251,122 @@ fn seating_projection(
     }
     Ok(extent)
 }
+fn drivetrain_projection(
+    m: &mut String,
+    drivetrain: Option<&Value>,
+    side: bool,
+) -> CoreResult<Vec<(f64, f64)>> {
+    let Some(d) = drivetrain else {
+        return Ok(vec![]);
+    };
+    let mut extent = Vec::new();
+    for c in d["primitives"]
+        .as_array()
+        .ok_or_else(|| CoreError::validation("Invalid drivetrain primitives"))?
+    {
+        let id = c["id"].as_str().unwrap();
+        let group = if id.starts_with("cog_") {
+            "cassette"
+        } else {
+            "crankset"
+        };
+        write!(
+            m,
+            "<g data-drivetrain=\"{group}\" data-drivetrain-part=\"{}\">",
+            esc(id)
+        )
+        .unwrap();
+        match c["kind"].as_str() {
+            Some("annulus") => {
+                let center = p(&c["center_mm"]);
+                let (x, y) = project(center, side);
+                let outer = n(&c["outer_radius_mm"]);
+                let inner = n(&c["inner_radius_mm"]);
+                if side {
+                    ring(m, center, true, outer, "#55635c", 2., "none", "");
+                    ring(m, center, true, inner, "#84968b", 1.2, "none", "");
+                    extent.extend([(x - outer, y - outer), (x + outer, y + outer)]);
+                } else {
+                    let h = n(&c["thickness_mm"]) / 2.;
+                    write!(m,"<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" fill=\"#697970\"/>",x-outer,y-h,outer*2.,h*2.).unwrap();
+                    extent.extend([(x - outer, y - h), (x + outer, y + h)]);
+                }
+            }
+            Some("oriented_box") => {
+                let center = p(&c["center_mm"]);
+                let axes = [p(&c["x_axis"]), p(&c["y_axis"]), p(&c["z_axis"])];
+                let size = p(&c["dimensions_mm"]).map(|v| v / 2.);
+                let mut points = Vec::new();
+                for a in [-1., 1.] {
+                    for b in [-1., 1.] {
+                        for z in [-1., 1.] {
+                            let signs = [a, b, z];
+                            let pos = [0, 1, 2].map(|i| {
+                                center[i]
+                                    + (0..3).map(|j| signs[j] * size[j] * axes[j][i]).sum::<f64>()
+                            });
+                            points.push(project(pos, side));
+                        }
+                    }
+                }
+                extent.extend(points.iter().copied());
+                points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+                points.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+                fn half<'a>(points: impl Iterator<Item = &'a (f64, f64)>) -> Vec<(f64, f64)> {
+                    let mut h: Vec<(f64, f64)> = Vec::new();
+                    for &p in points {
+                        while h.len() >= 2 {
+                            let (a, b) = (h[h.len() - 2], h[h.len() - 1]);
+                            if (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) > 1e-9 {
+                                break;
+                            }
+                            h.pop();
+                        }
+                        h.push(p);
+                    }
+                    h
+                }
+                let mut lo = half(points.iter());
+                let mut hi = half(points.iter().rev());
+                lo.pop();
+                hi.pop();
+                lo.extend(hi);
+                let coords = lo
+                    .iter()
+                    .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                write!(m,"<polygon points=\"{coords}\" fill=\"#63766a\" stroke=\"#44564b\" stroke-width=\"1\" stroke-linejoin=\"round\"/>").unwrap();
+            }
+            Some("cylinder") => {
+                let a = p(&c["start_mm"]);
+                let b = p(&c["end_mm"]);
+                let radius = n(&c["diameter_mm"]) / 2.;
+                if side {
+                    ring(m, a, true, radius, "#52665a", 2., "#90a298", "");
+                    let (x, y) = project(a, true);
+                    extent.extend([(x - radius, y - radius), (x + radius, y + radius)]);
+                } else {
+                    poly(m, &[a, b], false, "#778a7f", radius * 2.);
+                    for point in [a, b] {
+                        let (x, y) = project(point, false);
+                        extent.extend([(x - radius, y - radius), (x + radius, y + radius)]);
+                    }
+                }
+            }
+            _ => return Err(CoreError::validation("Unsupported drivetrain primitive")),
+        }
+        m.push_str("</g>");
+    }
+    Ok(extent)
+}
 fn render(
     spec: &FrameSpec,
     g: &Value,
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
+    drivetrain: Option<&Value>,
     view: &str,
 ) -> CoreResult<String> {
     if view == "cockpit" {
@@ -409,7 +519,10 @@ fn render(
                 }
             }
         }
-        for (x, y) in seating_projection(&mut m, seating, true)? {
+        for (x, y) in seating_projection(&mut m, seating, true)?
+            .into_iter()
+            .chain(drivetrain_projection(&mut m, drivetrain, true)?)
+        {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
             z0 = z0.min(-y - 25.);
@@ -447,7 +560,10 @@ fn render(
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
             + 50.;
-        for (x, y) in seating_projection(&mut m, seating, false)? {
+        for (x, y) in seating_projection(&mut m, seating, false)?
+            .into_iter()
+            .chain(drivetrain_projection(&mut m, drivetrain, false)?)
+        {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
             half = half.max(y.abs() + 25.);
@@ -588,7 +704,13 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .map(|r| &r["seating"])
         .filter(|v| !v.is_null());
-    let svg = render(&spec, &geometry, wheels, front_end, seating, view)?;
+    let drivetrain = resolved
+        .as_ref()
+        .map(|r| &r["drivetrain"])
+        .filter(|v| !v.is_null());
+    let svg = render(
+        &spec, &geometry, wheels, front_end, seating, drivetrain, view,
+    )?;
     let mut metrics = geometry["ground_metrics"].clone();
     let fields = metrics.as_object_mut().expect("ground metrics object");
     fields.insert(
@@ -598,7 +720,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
     fields.insert("seat_id".into(), json!(spec.seat_od - 2. * spec.seat_wall));
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"metrics":metrics}),
     )
 }
 

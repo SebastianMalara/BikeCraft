@@ -96,3 +96,45 @@ def test_cli_nonfinite_json_is_rejected_without_traceback(tmp_path):
                             env=env, text=True, capture_output=True)
     assert result.returncode == 2
     assert 'Non-finite' in result.stderr and 'Traceback' not in result.stderr
+
+
+def test_drivetrain_cli_mcp_roundtrip_locked_frame(tmp_path, monkeypatch):
+    from bikecraft.reference_engine import execute as reference_execute
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Python solver was called')
+    monkeypatch.setattr(geometry, 'solve', forbidden)
+    monkeypatch.setattr(projects, 'solve', forbidden)
+    monkeypatch.setattr(assembly, 'resolve_assembly', forbidden)
+    frame = server.project_new('road')['document']
+    mounted = server.assembly_drivetrain(frame, {'crank_phase_deg':37})
+    assert mounted['drivetrain']['metrics']['selected']['ratio'] == pytest.approx(40/19)
+    assert server.assembly_solve(assembly.AssemblyDocument.model_validate(mounted['document']))['drivetrain'] == mounted['drivetrain']
+    path=tmp_path/'drivetrain.json'
+    path.write_text(json.dumps(mounted['document']))
+    env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    result=subprocess.run([sys.executable,'-m','bikecraft.cli','drivetrain',str(path),
+                           '--changes','{"selected_chainring":1,"selected_cog":8}'],
+                          env=env,text=True,capture_output=True)
+    assert result.returncode == 0, result.stderr
+    edited=json.loads(result.stdout)
+    assert edited['frame'] == mounted['document']['frame']
+    assert edited['drivetrain']['selected_chainring'] == 1 and edited['drivetrain']['selected_cog'] == 8
+    assert server.assembly_solve(assembly.AssemblyDocument.model_validate(edited))['drivetrain']['metrics']['selected']['ratio'] == pytest.approx(24/32)
+    # Restore the reference solver for the independently executed witness only.
+    monkeypatch.undo()
+    def request(payload):
+        return {'contract_version':1,'operation':'project.geometry','payload':payload,'request_id':'lock-test'}
+    locked=server.core_execute(request({'document':edited,'constraints':{'frame_locked':True}}))
+    assert locked['ok'] and locked['engine']['id']=='rust-native'
+    document=locked['result']['document']; original=json.loads(json.dumps(document))
+    allowed=request({'document':document,'drivetrain_changes':{'crank_phase_deg':52}})
+    accepted=server.core_execute(allowed); reference=reference_execute(allowed)
+    assert accepted['ok'] and reference['ok']
+    assert accepted['result']['document'] == reference['result']['document']
+    assert accepted['result']['document']['frame'] == document['frame']
+    blocked=request({'document':document,'changes':{'reach':document['frame']['geometry']['reach']+5},
+                     'drivetrain_changes':{'crank_phase_deg':52}})
+    failure=server.core_execute(blocked); expected=reference_execute(blocked)
+    assert not failure['ok'] and not expected['ok'] and 'result' not in failure
+    assert failure['errors'][0]['code'] == expected['errors'][0]['code']
+    assert document == original

@@ -75,6 +75,31 @@ def main():
         'seating_changes': {'insertion_mm': 10}})
     add('seating-dropper-invalid', 'assembly.seating', {'document': seated,
         'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150, 'dropper_compression_mm': 151}})
+    from bikecraft.assembly import add_drivetrain
+    driven = add_drivetrain(load_project(seated)).model_dump(mode='json')
+    documents['assembly_drivetrain'] = driven
+    add('drivetrain-add', 'assembly.drivetrain', {'document': road})
+    add('drivetrain-solve', 'assembly.solve', {'document': driven})
+    add('drivetrain-select', 'project.geometry', {'document': driven,
+        'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})
+    add('drivetrain-invalid-index', 'project.geometry', {'document': driven,
+        'drivetrain_changes': {'selected_cog': 10}})
+    add('drivetrain-invalid-teeth', 'assembly.drivetrain', {'document': driven,
+        'changes': {'chainrings': [{'teeth': True, 'chainline_mm': 45, 'thickness_mm': 3}]}})
+    single = copy.deepcopy(driven)
+    single['wheels']['rear'].update(tire_height_mm=48, tire_width_mm=48,
+        tire_basis='measured', measurement_reference='fixture: inflated radius 359 mm')
+    single['drivetrain'].update(chainrings=[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
+        cassette=[{'teeth':20,'chainline_mm':45,'thickness_mm':2}], selected_chainring=0, selected_cog=0)
+    documents['assembly_single_drive'] = single
+    add('drivetrain-single-coplanar', 'assembly.solve', {'document':single})
+    triple = copy.deepcopy(driven)
+    triple['drivetrain'].update(chainrings=[{'teeth':n,'chainline_mm':c,'thickness_mm':3}
+        for n,c in [(52,50),(39,45),(30,40)]],
+        cassette=[{'teeth':10+i,'chainline_mm':62-3*i,'thickness_mm':2} for i in range(14)],
+        selected_chainring=2, selected_cog=13, crank_phase_deg=-35)
+    documents['assembly_triple_drive'] = triple
+    add('drivetrain-triple-14-cogs', 'assembly.solve', {'document':triple})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     add('place', 'component.place', {'request': {'source': {'name': 'source', 'origin_mm': [3,7,11], 'x_axis':[0,1,0], 'z_axis':[1,0,0], 'basis':'proxy'}, 'target': {'name':'target', 'origin_mm':[70,-5,32], 'x_axis':[1,0,0], 'z_axis':[0,1,0], 'basis':'derived'}, 'facing':'opposed', 'roll_deg':47, 'offset_mm':23}})
     target = copy.deepcopy(road)
@@ -107,6 +132,11 @@ def main():
     tire = edited.get('wheels',{}).get('rear',{})
     if tire.get('tire_basis') != 'assumed' or tire.get('measurement_reference') is not None:
         raise RuntimeError('A dimension edit must invalidate measured tire provenance')
+    metrics = by_label['drivetrain-single-coplanar']['result']['drivetrain']['metrics']
+    if abs(metrics['selected']['rollout_mm'] - 4511.327050554943) > 1e-6 or metrics['selected']['ratio'] != 2:
+        raise RuntimeError('Single drivetrain independent 40/20, radius359 witness failed')
+    if metrics['ideal_loop_length_mm'] is None or by_label['drivetrain-invalid-index']['ok'] or by_label['drivetrain-invalid-teeth']['ok']:
+        raise RuntimeError('Drivetrain validity or coplanarity witnesses failed')
     previews = []
     for name, document in documents.items():
         model = load_project(document)

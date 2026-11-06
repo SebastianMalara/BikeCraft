@@ -60,6 +60,11 @@
     <symbol id="icon-saddle" viewBox="0 0 24 24">
       <path d="M3 7c4 0 6 3 10 3h7a1 1 0 0 1 0 2h-8C7 12 3 11 3 7zm6 5 2 3h4l3-3m-5 3-2 6"/>
     </symbol>
+    <symbol id="icon-drivetrain" viewBox="0 0 24 24">
+      <circle cx="8" cy="12" r="5"/>
+      <circle cx="19" cy="12" r="2.5"/>
+      <path d="m8 7 11 2.5M8 17l11-2.5M8 12l3 7m0 0h3"/>
+    </symbol>
   </svg>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
@@ -167,6 +172,54 @@
                 <p id="seating-insertion-status"></p>
               </div>
               <p id="seating-error" class="dialog-error" hidden></p>
+            </section>
+            <section class="group drivetrain-panel" id="drivetrain-panel" aria-label="Guarnitura e cassetta">
+              <button id="attach-drivetrain" type="button" disabled>Aggiungi trasmissione</button>
+              <div id="drivetrain-details" hidden>
+                <p>Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
+                <div class="actions" role="group" aria-label="Componenti della trasmissione">
+                  <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings">Guarnitura</button>
+                  <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette">Cassetta</button>
+                </div>
+                <div class="input-grid" id="drivetrain-primary"></div>
+                <dl class="drivetrain-metrics">
+                  <dt>Rapporto</dt><dd id="drivetrain-ratio">—</dd>
+                  <dt>Sviluppo per giro</dt><dd id="drivetrain-rollout">—</dd>
+                  <dt>Gear inches</dt><dd id="drivetrain-gear-inches">—</dd>
+                  <dt>Gain ratio</dt><dd id="drivetrain-gain">—</dd>
+                  <dt id="drivetrain-speed-label">Velocità</dt><dd id="drivetrain-speed">—</dd>
+                </dl>
+                <p id="drivetrain-chainline"></p>
+                <details id="drivetrain-chainrings" class="advanced-controls" name="drivetrain-parts">
+                  <summary>Corone della guarnitura</summary>
+                  <div class="drivetrain-rows"></div>
+                  <button type="button" data-add-drivetrain="chainrings">Aggiungi corona</button>
+                </details>
+                <details id="drivetrain-cassette" class="advanced-controls" name="drivetrain-parts">
+                  <summary>Pignoni della cassetta</summary>
+                  <div class="drivetrain-rows"></div>
+                  <button type="button" data-add-drivetrain="cassette">Aggiungi pignone</button>
+                </details>
+                <details id="drivetrain-advanced" class="advanced-controls">
+                  <summary>Dimensioni e linea catena</summary>
+                  <div class="input-grid" id="drivetrain-dimensions"></div>
+                  <p>Linea catena positiva verso il lato trasmissione, a destra del telaio. Lo scarto è la linea anteriore meno la posteriore.</p>
+                  <p id="drivetrain-chainline-mean"></p>
+                  <p id="drivetrain-loop"></p>
+                  <p>L’anello ideale usa le circonferenze primitive complanari. La scelta della catena richiede la verifica del percorso reale.</p>
+                </details>
+                <details id="drivetrain-gears" class="advanced-controls">
+                  <summary>Tabella rapporti e sviluppo</summary>
+                  <div class="drivetrain-table-scroll" tabindex="0" role="region" aria-label="Rapporti e sviluppo per combinazione">
+                    <table class="drivetrain-table">
+                      <caption>Rapporto e metri per giro di pedivella</caption>
+                      <thead></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </details>
+              </div>
+              <p id="drivetrain-error" class="dialog-error" hidden></p>
             </section>
           </fieldset>
         </form>

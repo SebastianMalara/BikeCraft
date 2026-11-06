@@ -34,6 +34,9 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
         changed = native_runtime.run('assembly.seating', {'document': changed,
             'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150,
                         'dropper_compression_mm': 150, 'saddle_tilt_deg': -8}})['document']
+        changed = native_runtime.run('assembly.drivetrain', {'document': changed,
+            'changes': {'crank_phase_deg': 37, 'selected_chainring': 1,
+                        'selected_cog': 8}})['document']
         connection.request('POST', '/api/build/start' if persistent else '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
                            headers={'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']})
         response = connection.getresponse()
@@ -66,6 +69,8 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
         assert all(check['passed'] for check in checks['step_roundtrip']['body_checks'])
         assert all(check['passed'] for check in checks['native_roundtrip']['body_checks'])
         assert checks['seating_checks']
+        assert checks['drivetrain_checks']
+        assert all(check['passed'] for check in checks['drivetrain_checks'])
         for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step')]:
             connection.request('GET', result['download'][kind])
             response = connection.getresponse()

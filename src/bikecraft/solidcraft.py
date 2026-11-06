@@ -246,6 +246,32 @@ def compile_assembly(document):
             else:
                 raise ValueError('Unsupported seating primitive')
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#333b37' if primitive['kind'] == 'saddle_shell' else '#718b7b'))
+    if assembly.get('drivetrain'):
+        plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
+        for primitive in assembly['drivetrain']['primitives']:
+            name='drivetrain_'+primitive['id']
+            if primitive['kind'] == 'annulus':
+                axis=primitive['axis']; center=primitive['center_mm']
+                if any(abs(a-b)>1e-8 for a,b in zip(axis,[0,1,0])): raise ValueError('Unsupported drivetrain annulus axis')
+                half=primitive['thickness_mm']/2
+                inner,outer=primitive['inner_radius_mm'],primitive['outer_radius_mm']
+                plan['commands'] += revolve_profile(name,center,axis,[1,0,0],
+                    [[-half,inner],[-half,outer],[half,outer],[half,inner]])
+            elif primitive['kind'] == 'cylinder':
+                start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start)
+                plan['commands'].append(command('solid.cylinder',diameter=primitive['diameter_mm'],
+                    height=norm(delta),base=start,axis=unit(delta),operation='new',body_name=name,name=name))
+            elif primitive['kind'] == 'oriented_box':
+                x,y,z=(primitive[key] for key in ('x_axis','y_axis','z_axis'))
+                if norm(sub(cross(x,y),z)) > 1e-7: raise ValueError('Invalid drivetrain box axes')
+                length,width,height=primitive['dimensions_mm']; sketch=name+'_profile'
+                plan['commands'] += [command('sketch.create',plane={'origin':primitive['center_mm'],'x_dir':x,'y_dir':y},name=sketch),
+                    command('sketch.line',points=[[-length/2,-width/2],[length/2,-width/2],[length/2,width/2],[-length/2,width/2]],closed=True,infer=False),
+                    command('sketch.constraint.fix',entities=['l1','l2','l3','l4'],fixed=True),
+                    command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
+                        operation='new',body_name=name,name=name)]
+            else: raise ValueError('Unsupported drivetrain primitive')
+            plan['commands'].append(command('appearance.assign',bodies=[name],color='#63766a'))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
 
@@ -347,6 +373,36 @@ def validate_seating_bounds(assembly, measurements):
         if not math.isfinite(error) or error > tolerance:
             raise BuildValidationError(f'{name}: seating dimensions differ by {error:g} mm (tolerance {tolerance:g} mm)')
         checks.append({'body':name,'expected_bbox_mm':expected,'max_error_mm':error,'tolerance_mm':tolerance,'passed':True})
+    return checks
+
+
+def validate_drivetrain_bounds(assembly, measurements):
+    """Check each study primitive's world envelope and analytical solid volume."""
+    bodies={body['name']:body for body in measurements['bodies']}; checks=[]
+    for primitive in (assembly.get('drivetrain') or {}).get('primitives',[]):
+        kind=primitive['kind']
+        if kind == 'annulus':
+            center=primitive['center_mm']; r=primitive['outer_radius_mm']; inner=primitive['inner_radius_mm']; t=primitive['thickness_mm']
+            ext=[r,t/2,r]; lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
+            expected_volume=math.pi*(r*r-inner*inner)*t
+        elif kind == 'cylinder':
+            start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start); axis=unit(delta); radius=primitive['diameter_mm']/2
+            ext=[radius*math.sqrt(max(0,1-a*a)) for a in axis]
+            lower=[min(a,b)-e for a,b,e in zip(start,end,ext)]; upper=[max(a,b)+e for a,b,e in zip(start,end,ext)]
+            expected_volume=math.pi*radius*radius*norm(delta)
+        elif kind == 'oriented_box':
+            center=primitive['center_mm']; axes=[primitive[key] for key in ('x_axis','y_axis','z_axis')]; dimensions=primitive['dimensions_mm']
+            ext=[sum(abs(axis[i])*length/2 for axis,length in zip(axes,dimensions)) for i in range(3)]
+            lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
+            expected_volume=math.prod(dimensions)
+        else: raise ValueError('Unsupported drivetrain primitive')
+        name='drivetrain_'+primitive['id']; body=bodies[name]; expected={'min':lower,'max':upper}
+        error=max(abs(a-b) for edge in ('min','max') for a,b in zip(body['bbox'][edge],expected[edge]))
+        relative=abs(body['volume_mm3']-expected_volume)/expected_volume
+        if not math.isfinite(error) or error>.1 or not math.isfinite(relative) or relative>.001 or not body['closed']:
+            raise BuildValidationError(f'{name}: drivetrain geometry differs (bounds {error:g} mm, volume {relative:g})')
+        checks.append({'body':name,'expected_bbox_mm':expected,'max_error_mm':error,'expected_volume_mm3':expected_volume,
+                       'relative_volume_error':relative,'closed':True,'passed':True})
     return checks
 
 
@@ -461,6 +517,7 @@ async def build_plan(spec, plan, document, *, root=None):
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
+                    drivetrain_checks = validate_drivetrain_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     await call('save',{'path':str(folder/'frame.solidcraft')})
                     await call('open', {'path':str(folder/'frame.solidcraft')})
                     native_reopened = await call('measure', {})
@@ -481,6 +538,8 @@ async def build_plan(spec, plan, document, *, root=None):
                         validation['front_end_checks'] = front_end_checks
                     if seating_checks:
                         validation['seating_checks'] = seating_checks
+                    if drivetrain_checks:
+                        validation['drivetrain_checks'] = drivetrain_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

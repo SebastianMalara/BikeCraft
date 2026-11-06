@@ -72,7 +72,7 @@ def test_explicit_error_codes_paths_and_metadata(native):
     assert malformed['errors'][0]['path'] == '/contract_version'
     response = native(witnesses.request('frame.solve',{'document':witnesses.fixture('road')}))
     assert response['engine']['id'] == 'rust-native'
-    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating'}
+    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating','drivetrain'}
     catalog = ROOT/'src/bikecraft/data/catalog.json'
     assert response['host_adapter']['catalog_sha256'] == hashlib.sha256(catalog.read_bytes()).hexdigest()
     assert response['host_adapter']['catalog_source']
@@ -261,3 +261,18 @@ def test_fork_axle_fit_native_reference_parity(native):
     matched=equivalent(native,'project.geometry',{'document':promoted,'wheel_changes':{'front':{'axle_diameter_mm':12}},'front_end_changes':{'fork_axle_diameter_mm':12}})['result']['document']
     assert equivalent(native,'assembly.solve',{'document':matched})['result']['front_hub_fit']=='matched_old_and_axle'
     equivalent(native,'project.geometry',{'document':matched,'front_end_changes':{'fork_axle_diameter_mm':15}})
+
+
+def test_drivetrain_native_reference_parity(native):
+    frame=witnesses.fixture('road')
+    doc=equivalent(native,'assembly.drivetrain',{'document':frame})['result']['document']
+    equivalent(native,'assembly.solve',{'document':doc})
+    edited=equivalent(native,'project.geometry',{'document':doc,'drivetrain_changes':{
+        'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
+        'cassette':[{'teeth':20,'chainline_mm':45,'thickness_mm':2}],
+        'selected_chainring':0,'selected_cog':0,'crank_phase_deg':37}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':edited})
+    for changes in ({'selected_cog':1},{'cadence_rpm':True},{'crank_phase_deg':'nan'},
+                    {'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3},
+                                   {'teeth':24,'chainline_mm':46,'thickness_mm':3}]}):
+        equivalent(native,'project.geometry',{'document':edited,'drivetrain_changes':changes})

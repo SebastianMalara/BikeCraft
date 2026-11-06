@@ -1,0 +1,119 @@
+"""Generic drivetrain envelopes and gearing; not manufacturer fit data."""
+import math
+from pydantic import Field, StrictInt, field_validator, model_validator
+from .models import StrictModel
+
+
+class SprocketSpec(StrictModel):
+    teeth: StrictInt = Field(ge=8, le=100)
+    chainline_mm: float = Field(ge=0, lt=150)
+    thickness_mm: float = Field(gt=0, lt=20)
+
+    @field_validator('chainline_mm', 'thickness_mm', mode='before')
+    @classmethod
+    def no_bool(cls, value):
+        if isinstance(value, bool): raise ValueError('Dimensions must not be boolean')
+        return value
+
+
+def _chainrings():
+    return [SprocketSpec(teeth=40,chainline_mm=47.5,thickness_mm=3), SprocketSpec(teeth=24,chainline_mm=42.5,thickness_mm=3)]
+
+
+def _cassette():
+    return [SprocketSpec(teeth=t,chainline_mm=c,thickness_mm=2)
+            for t,c in zip((11,13,15,17,19,21,24,28,32,36),(58,54,50,46,42,38,34,30,26,22))]
+
+
+class DrivetrainSpec(StrictModel):
+    crank_length_mm: float = Field(default=170, gt=50, lt=260)
+    q_factor_mm: float = Field(default=150, gt=40, lt=300)
+    crank_arm_width_mm: float = Field(default=25, gt=5, lt=80)
+    crank_arm_thickness_mm: float = Field(default=15, gt=2, lt=50)
+    spindle_diameter_mm: float = Field(default=24, gt=5, lt=50)
+    crank_phase_deg: float = Field(default=0, ge=-360, le=360)
+    chain_pitch_mm: float = Field(default=12.7, gt=5, lt=30)
+    chainrings: list[SprocketSpec] = Field(default_factory=_chainrings, min_length=1, max_length=3)
+    cassette: list[SprocketSpec] = Field(default_factory=_cassette, min_length=1, max_length=14)
+    selected_chainring: StrictInt = Field(default=0, ge=0)
+    selected_cog: StrictInt = Field(default=4, ge=0)
+    cadence_rpm: float = Field(default=90, ge=0, le=300)
+    pedal_length_mm: float = Field(default=90, gt=20, lt=200)
+    pedal_width_mm: float = Field(default=90, gt=20, lt=200)
+    pedal_thickness_mm: float = Field(default=18, gt=5, lt=80)
+
+    @field_validator('*', mode='before')
+    @classmethod
+    def no_boolean_numbers(cls, value):
+        if isinstance(value, bool): raise ValueError('Drivetrain numbers must not be boolean')
+        return value
+
+    @model_validator(mode='after')
+    def check_geometry(self):
+        if self.selected_chainring >= len(self.chainrings) or self.selected_cog >= len(self.cassette):
+            raise ValueError('Selected chainring or cog index is out of range')
+        for sprockets in (self.chainrings, self.cassette):
+            for i, a in enumerate(sprockets):
+                if any(abs(a.chainline_mm-b.chainline_mm) < (a.thickness_mm+b.thickness_mm)/2
+                       for b in sprockets[i+1:]):
+                    raise ValueError('Sprocket envelopes overlap axially')
+        if self.q_factor_mm <= 2*self.crank_arm_thickness_mm:
+            raise ValueError('Q factor is too small for the crank envelopes')
+        return self
+
+
+def resolve_drivetrain(spec, geometry, frame):
+    rear=geometry['points']['rear_axle']; radius=frame.rear_bsd/2+frame.rear_tire_height
+    def pitch_radius(teeth): return spec.chain_pitch_mm/(2*math.sin(math.pi/teeth))
+    ring_centers=[[0,-part.chainline_mm,0] for part in spec.chainrings]
+    cog_centers=[[rear[0],-part.chainline_mm,rear[2]] for part in spec.cassette]
+    primitives=[{'id':'spindle','kind':'cylinder','start_mm':[0,-(spec.q_factor_mm-spec.crank_arm_thickness_mm)/2,0],
+                 'end_mm':[0,(spec.q_factor_mm-spec.crank_arm_thickness_mm)/2,0],'diameter_mm':spec.spindle_diameter_mm}]
+    for prefix,parts,centers in [('chainring',spec.chainrings,ring_centers),('cog',spec.cassette,cog_centers)]:
+        for index,(part,center) in enumerate(zip(parts,centers)):
+            outer=pitch_radius(part.teeth)
+            primitives.append({'id':f'{prefix}_{index}','kind':'annulus','center_mm':center,'axis':[0,1,0],
+                               'outer_radius_mm':outer,'inner_radius_mm':.55*outer,'thickness_mm':part.thickness_mm})
+    phase=math.radians(spec.crank_phase_deg); base=[math.cos(phase),0,math.sin(phase)]; mounts={}
+    for side,sign in [('left',1),('right',-1)]:
+        direction=[-v for v in base] if side=='left' else base
+        normal=[-direction[2],0,direction[0]]
+        mount=[direction[0]*spec.crank_length_mm,sign*spec.q_factor_mm/2,direction[2]*spec.crank_length_mm]
+        mounts[side]=mount
+        primitives.append({'id':'crank_'+side,'kind':'oriented_box',
+          'center_mm':[mount[0]/2,sign*(spec.q_factor_mm/2-spec.crank_arm_thickness_mm/2),mount[2]/2],
+          'x_axis':direction,'y_axis':[0,1,0],'z_axis':normal,
+          'dimensions_mm':[spec.crank_length_mm,spec.crank_arm_thickness_mm,spec.crank_arm_width_mm]})
+        primitives.append({'id':'pedal_'+side,'kind':'oriented_box',
+          'center_mm':[mount[0],mount[1]+sign*spec.pedal_width_mm/2,mount[2]],
+          'x_axis':[1,0,0],'y_axis':[0,1,0],'z_axis':[0,0,1],
+          'dimensions_mm':[spec.pedal_length_mm,spec.pedal_width_mm,spec.pedal_thickness_mm]})
+    combinations=[]
+    for i,ring in enumerate(spec.chainrings):
+        for j,cog in enumerate(spec.cassette):
+            ratio=ring.teeth/cog.teeth; rollout=2*math.pi*radius*ratio
+            combinations.append({'chainring_index':i,'cog_index':j,'ratio':ratio,'rollout_mm':rollout,
+                                 'gear_inches':2*radius/25.4*ratio,'gain_ratio':radius/spec.crank_length_mm*ratio,
+                                 'speed_kph':rollout*spec.cadence_rpm*60/1e6})
+    ring=spec.chainrings[spec.selected_chainring]; cog=spec.cassette[spec.selected_cog]
+    selected=combinations[spec.selected_chainring*len(spec.cassette)+spec.selected_cog]
+    offset=ring.chainline_mm-cog.chainline_mm
+    distance=math.hypot(rear[0],rear[2]); r1=pitch_radius(ring.teeth); r2=pitch_radius(cog.teeth); diff=r1-r2
+    length=None
+    if abs(offset)<=1e-6 and distance>abs(diff):
+        length=2*math.sqrt(distance*distance-diff*diff)+math.pi*(r1+r2)+2*diff*math.asin(diff/distance)
+    return {'parameters':spec.model_dump(mode='json'),
+            'datums':{'bb_origin':[0,0,0],'spindle_axis':[0,1,0],'rear_axle':rear,
+                      'chainring_centers':ring_centers,'cog_centers':cog_centers,
+                      'pedal_mount_left':mounts['left'],'pedal_mount_right':mounts['right']},
+            'primitives':primitives,
+            'metrics':{'selected':selected,'combinations':combinations,
+                       'chainring_pitch_radii_mm':[pitch_radius(x.teeth) for x in spec.chainrings],
+                       'cog_pitch_radii_mm':[pitch_radius(x.teeth) for x in spec.cassette],
+                       'front_chainline_mean_mm':sum(x.chainline_mm for x in spec.chainrings)/len(spec.chainrings),
+                       'rear_chainline_mean_mm':sum(x.chainline_mm for x in spec.cassette)/len(spec.cassette),
+                       'front_chainline_selected_mm':ring.chainline_mm,'rear_chainline_selected_mm':cog.chainline_mm,
+                       'chainline_offset_mm':offset,'ideal_loop_length_mm':length},
+            'warnings':['Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.',
+                        'Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.',
+                        'Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown.']}

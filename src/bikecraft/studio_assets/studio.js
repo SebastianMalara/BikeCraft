@@ -109,6 +109,7 @@ const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, pi
 const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
 const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
+const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, cassetta e rapporti", "drivetrain");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput);
 
@@ -126,6 +127,8 @@ function revealControl(control, focus = false) {
   if (wheel) { selectedWheel = wheel.dataset.wheelDetails; applyWheelView(); }
   const seating = control.closest("[data-seating-details]");
   if (seating) selectSeatingComponent(seating.dataset.seatingDetails);
+  const part = control.closest("[data-drivetrain-part]");
+  if (part) selectDrivetrain(part.dataset.drivetrainPart);
   if (focus) control.focus();
 }
 function openInspector(id) {
@@ -141,6 +144,12 @@ const attachSeating = $("#attach-seating");
 const seatingInputs = new Map();
 let selectedSeating = "post";
 let lastDropperSettings;
+const drivetrainPanel = $("#drivetrain-panel");
+drivetrainInspector.append(drivetrainPanel);
+const drivetrainDetails = $("#drivetrain-details");
+const attachDrivetrain = $("#attach-drivetrain");
+const drivetrainInputs = new Map();
+let selectedDrivetrain = "crankset";
 const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
@@ -475,6 +484,248 @@ function syncSeating(resolved, resetInputs) {
   selectSeatingComponent(selectedSeating);
 }
 
+const drivetrainParts = {
+  chainrings: {component: "crankset", title: "Corona", selection: "selected_chainring", limit: 3, thickness: 3, rows: []},
+  cassette: {component: "cassette", title: "Pignone", selection: "selected_cog", limit: 14, thickness: 2, rows: []},
+};
+
+function drivetrainField(key, title, input) {
+  const label = document.createElement("label");
+  input.id = "drivetrain-" + key;
+  input.required = true;
+  if (input.type === "number") input.step = "any";
+  label.textContent = title;
+  label.append(input);
+  return label;
+}
+
+for (const [container, entries] of [
+  ["primary", [
+    ["selected_chainring", "Corona attiva"], ["selected_cog", "Pignone attivo"],
+    ["crank_length_mm", "Lunghezza pedivella (mm)"], ["q_factor_mm", "Fattore Q (mm)"],
+    ["cadence_rpm", "Cadenza (giri/min)"],
+  ]],
+  ["dimensions", [
+    ["crank_phase_deg", "Fase pedivella destra (°)"],
+    ["crank_arm_width_mm", "Larghezza braccio (mm)"], ["crank_arm_thickness_mm", "Spessore braccio (mm)"],
+    ["spindle_diameter_mm", "Ø perno (mm)"], ["chain_pitch_mm", "Passo catena (mm)"],
+    ["pedal_length_mm", "Lunghezza pedale (mm)"], ["pedal_width_mm", "Larghezza pedale (mm)"],
+    ["pedal_thickness_mm", "Spessore pedale (mm)"],
+  ]],
+]) {
+  for (const [key, title] of entries) {
+    const input = document.createElement(key.startsWith("selected_") ? "select" : "input");
+    if (input.tagName === "INPUT") input.type = "number";
+    input.disabled = true;
+    drivetrainInputs.set(key, input);
+    $("#drivetrain-" + container).append(drivetrainField(key, title, input));
+  }
+}
+
+function setDrivetrainError(message = "") {
+  const error = $("#drivetrain-error");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function selectDrivetrain(component, reveal = false) {
+  selectedDrivetrain = component;
+  for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.selectDrivetrain === component));
+  }
+  for (const element of drawing.querySelectorAll("[data-drivetrain]")) {
+    element.classList.toggle("selected-drivetrain", element.dataset.drivetrain === component);
+  }
+  if (reveal) {
+    openInspector("panel-drivetrain");
+    $("#drivetrain-" + (component === "crankset" ? "chainrings" : "cassette")).open = true;
+  }
+}
+
+for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
+  button.addEventListener("click", () => selectDrivetrain(button.dataset.selectDrivetrain, true));
+}
+
+function adjustDrivetrainRows(key, removed) {
+  const part = drivetrainParts[key];
+  const current = documentState.drivetrain;
+  const rows = [...current[key]];
+  let selected = current[part.selection];
+  if (removed === undefined) {
+    const last = rows.at(-1);
+    const thickness = part.thickness;
+    const candidates = [
+      last.chainline_mm - (last.thickness_mm + thickness) / 2 - 1,
+      0,
+      ...rows.map((row) => row.chainline_mm + (row.thickness_mm + thickness) / 2 + 0.001),
+    ];
+    const chainline = candidates.find((value) => value >= 0 && value < 150 && rows.every((row) =>
+      Math.abs(row.chainline_mm - value) >= (row.thickness_mm + thickness) / 2));
+    if (chainline === undefined) {
+      const message = "Serve spazio sulla linea catena per aggiungere un elemento. Regola posizione o spessore degli elementi esistenti.";
+      setDrivetrainError(message);
+      status(message, true);
+      return;
+    }
+    rows.push({teeth: last.teeth <= 98 ? last.teeth + 2 : last.teeth - 2, chainline_mm: chainline, thickness_mm: thickness});
+  } else {
+    rows.splice(removed, 1);
+    selected = Math.min(selected - Number(removed < selected), rows.length - 1);
+  }
+  const nextRow = removed === undefined ? rows.length - 1 : Math.min(removed, rows.length - 1);
+  const change = {[key]: rows, [part.selection]: selected};
+  commitProjectEdit("project.geometry", {drivetrain_changes: change}, "Trasmissione aggiornata.", () => {
+    selectDrivetrain(part.component, true);
+    part.rows[nextRow].teeth.focus();
+  });
+}
+
+for (const [key, part] of Object.entries(drivetrainParts)) {
+  const section = $("#drivetrain-" + key);
+  section.dataset.drivetrainPart = part.component;
+  section.addEventListener("toggle", () => {
+    if (section.open) selectDrivetrain(part.component);
+  });
+  section.querySelector("[data-add-drivetrain]").addEventListener("click", () => adjustDrivetrainRows(key));
+}
+
+function syncDrivetrainRows(key, items) {
+  const part = drivetrainParts[key];
+  const container = $("#drivetrain-" + key + " .drivetrain-rows");
+  if (part.rows.length !== items.length) {
+    container.replaceChildren();
+    part.rows = items.map((_, index) => {
+      const group = document.createElement("fieldset");
+      group.className = "drivetrain-row";
+      const legend = document.createElement("legend");
+      legend.textContent = part.title + " " + (index + 1);
+      const grid = document.createElement("div");
+      grid.className = "input-grid";
+      const controls = {};
+      for (const [field, title] of [["teeth", "Denti"], ["chainline_mm", "Linea catena (mm)"], ["thickness_mm", "Spessore (mm)"]]) {
+        const input = document.createElement("input");
+        input.type = "number";
+        grid.append(drivetrainField(key + "-" + index + "-" + field, title, input));
+        if (field === "teeth") {
+          input.min = "8";
+          input.max = "100";
+          input.step = "1";
+        }
+        controls[field] = input;
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Rimuovi";
+      remove.dataset.removeDrivetrain = key;
+      remove.setAttribute("aria-label", "Rimuovi " + legend.textContent.toLowerCase());
+      remove.addEventListener("click", () => adjustDrivetrainRows(key, index));
+      group.append(legend, grid, remove);
+      container.append(group);
+      return controls;
+    });
+  }
+  for (const [index, item] of items.entries()) {
+    for (const [key, input] of Object.entries(part.rows[index])) {
+      if (input.valueAsNumber !== item[key] || input.validity.badInput) input.value = item[key];
+    }
+  }
+}
+
+function showDrivetrainGears(drivetrain, metrics) {
+  const head = $("#drivetrain-gears thead");
+  const body = $("#drivetrain-gears tbody");
+  const labels = document.createElement("tr");
+  for (const text of ["Pignone", ...drivetrain.chainrings.map((ring) => ring.teeth + " d")]) {
+    const label = document.createElement("th");
+    label.scope = "col";
+    label.textContent = text;
+    labels.append(label);
+  }
+  head.replaceChildren(labels);
+  const ratios = new Map(metrics.combinations.map((gear) => [gear.chainring_index + ":" + gear.cog_index, gear]));
+  body.replaceChildren(...drivetrain.cassette.map((cog, cogIndex) => {
+    const row = document.createElement("tr");
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent = cog.teeth + " d";
+    row.append(label);
+    for (const ringIndex of drivetrain.chainrings.keys()) {
+      const gear = ratios.get(ringIndex + ":" + cogIndex);
+      const cell = document.createElement("td");
+      cell.textContent = gear.ratio.toFixed(2);
+      const rollout = document.createElement("small");
+      rollout.textContent = (gear.rollout_mm / 1000).toFixed(2) + " m";
+      cell.append(rollout);
+      if (ringIndex === drivetrain.selected_chainring && cogIndex === drivetrain.selected_cog) {
+        cell.dataset.selected = "true";
+        cell.setAttribute("aria-current", "true");
+      }
+      row.append(cell);
+    }
+    return row;
+  }));
+}
+
+function syncDrivetrain(resolved, resetInputs) {
+  const drivetrain = documentState.drivetrain;
+  attachDrivetrain.hidden = Boolean(drivetrain);
+  drivetrainDetails.hidden = !drivetrain;
+  if (resetInputs || !drivetrain) {
+    for (const details of drivetrainDetails.querySelectorAll("details")) details.open = false;
+  }
+  for (const [key, part] of Object.entries(drivetrainParts)) {
+    const items = drivetrain?.[key] ?? [];
+    const select = drivetrainInputs.get(part.selection);
+    const labels = items.map((item, index) => (index + 1) + " · " + item.teeth + " denti");
+    if (select.options.length !== labels.length || labels.some((label, index) => label !== select.options[index].text)) {
+      select.replaceChildren(...labels.map((label, index) => new Option(label, index)));
+    }
+    syncDrivetrainRows(key, items);
+  }
+  for (const [key, input] of drivetrainInputs) {
+    input.disabled = !drivetrain;
+    const value = drivetrain?.[key] ?? "";
+    if (input.value !== String(value) || input.validity.badInput) input.value = value;
+  }
+  if (resolved) {
+    const {metrics} = resolved;
+    const gear = metrics.selected;
+    $("#drivetrain-ratio").textContent = gear.ratio.toFixed(2);
+    $("#drivetrain-rollout").textContent = (gear.rollout_mm / 1000).toFixed(2) + " m";
+    $("#drivetrain-gear-inches").textContent = gear.gear_inches.toFixed(1) + "″";
+    $("#drivetrain-gain").textContent = gear.gain_ratio.toFixed(2);
+    $("#drivetrain-speed-label").textContent = "Velocità a " + drivetrain.cadence_rpm + " giri/min";
+    $("#drivetrain-speed").textContent = gear.speed_kph.toFixed(1) + " km/h";
+    $("#drivetrain-chainline").textContent = "Linea catena selezionata · ant. " +
+      metrics.front_chainline_selected_mm.toFixed(1) + " · post. " + metrics.rear_chainline_selected_mm.toFixed(1) +
+      " · scarto " + metrics.chainline_offset_mm.toFixed(1) + " mm";
+    $("#drivetrain-chainline-mean").textContent = "Linea media · ant. " +
+      metrics.front_chainline_mean_mm.toFixed(1) + " · post. " + metrics.rear_chainline_mean_mm.toFixed(1) + " mm";
+    $("#drivetrain-loop").textContent = metrics.ideal_loop_length_mm === null
+      ? "Anello ideale disponibile con linee selezionate coincidenti."
+      : "Anello ideale · " + metrics.ideal_loop_length_mm.toFixed(1) + " mm";
+    showDrivetrainGears(drivetrain, metrics);
+  }
+  setDrivetrainError();
+  selectDrivetrain(selectedDrivetrain);
+}
+
+function drivetrainChanges() {
+  const current = documentState.drivetrain;
+  if (!current) return {};
+  const changes = Object.fromEntries([...drivetrainInputs]
+    .map(([key, input]) => [key, Number(input.value)])
+    .filter(([key, value]) => value !== current[key]));
+  for (const [key, part] of Object.entries(drivetrainParts)) {
+    const rows = part.rows.map((controls) => Object.fromEntries(
+      Object.entries(controls).map(([name, input]) => [name, input.valueAsNumber])));
+    if (rows.some((row, index) => Object.keys(row).some((name) => row[name] !== current[key][index][name]))) {
+      changes[key] = rows;
+    }
+  }
+  return changes;
+}
+
 for (const [position, title] of [["front", "Ruota anteriore"], ["rear", "Ruota posteriore"]]) {
   const select = document.createElement("button");
   select.type = "button";
@@ -692,6 +943,14 @@ function syncControls() {
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
+  attachDrivetrain.disabled = !ready;
+  for (const [key, part] of Object.entries(drivetrainParts)) {
+    const count = documentState?.drivetrain?.[key]?.length ?? 0;
+    $("[data-add-drivetrain='" + key + "']").disabled = !ready || !count || count >= part.limit;
+    for (const button of drivetrainDetails.querySelectorAll("[data-remove-drivetrain='" + key + "']")) {
+      button.disabled = !ready || count <= 1;
+    }
+  }
   undoEdit.disabled = !ready || undoHistory.length === 0;
   redoEdit.disabled = !ready || redoHistory.length === 0;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
@@ -842,6 +1101,7 @@ function render(result, resetInputs) {
   applyWheelView();
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
+  syncDrivetrain(result.drivetrain, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
@@ -920,6 +1180,7 @@ function previewPayload() {
   if (seatingChanges.post_kind === "rigid") {
     Object.assign(seatingChanges, {dropper_travel_mm: 0, dropper_compression_mm: 0});
   }
+  const gearChanges = drivetrainChanges();
   return {
     document: documentState,
     changes,
@@ -929,6 +1190,7 @@ function previewPayload() {
       front_end_changes: inputChanges(frontEndInputs, documentState.front_end),
     }),
     ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
+    ...(Object.keys(gearChanges).length && {drivetrain_changes: gearChanges}),
     view,
   };
 }
@@ -1013,9 +1275,10 @@ function invalidPreview(error, editPanel, control) {
   view = renderedView;
   syncControls();
   status(error.message, true);
-  const panel = control?.closest("#front-end-panel, #seating-panel") ?? editPanel;
+  const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel") ?? editPanel;
   if (panel === frontEndPanel) setFrontEndError(error.message);
   if (panel === seatingPanel) setSeatingError(error.message);
+  if (panel === drivetrainPanel) setDrivetrainError(error.message);
 }
 
 async function update(ticket, payload, editPanel, control) {
@@ -1051,12 +1314,14 @@ function scheduleUpdate(changed, control = null) {
   }
   setFrontEndError();
   setSeatingError();
+  setDrivetrainError();
   for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
-  const editPanel = control?.closest("#front-end-panel, #seating-panel");
+  const editPanel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel");
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
-    const draftPanel = payload.seating_changes ? seatingPanel : hasFrontEndChanges ? frontEndPanel : null;
+    const draftPanel = payload.drivetrain_changes ? drivetrainPanel
+      : payload.seating_changes ? seatingPanel : hasFrontEndChanges ? frontEndPanel : null;
     previewState = "pending";
     syncControls();
     status("Aggiornamento delle quote…");
@@ -1084,6 +1349,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess) {
       status(error.message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
       if (operation === "assembly.seating") setSeatingError(error.message);
+      if (operation === "assembly.drivetrain" || changes.drivetrain_changes) setDrivetrainError(error.message);
     }
   } finally {
     replacing = false;
@@ -1108,6 +1374,14 @@ attachSeating.addEventListener("click", () => {
   commitProjectEdit("assembly.seating", {}, "Sella e reggisella aggiunti al progetto.", () => {
     openInspector("panel-seating");
     $("[data-select-seating='post']").focus();
+  });
+});
+attachDrivetrain.addEventListener("click", () => {
+  setDrivetrainError();
+  commitProjectEdit("assembly.drivetrain", {}, "Trasmissione aggiunta al progetto.", () => {
+    openInspector("panel-drivetrain");
+    selectDrivetrain("crankset");
+    $("[data-select-drivetrain='crankset']").focus();
   });
 });
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
@@ -1136,6 +1410,11 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  const drivetrain = event.target.closest("[data-drivetrain]");
+  if (drivetrain) {
+    selectDrivetrain(drivetrain.dataset.drivetrain, true);
+    return;
+  }
   const seating = event.target.closest("[data-seating]");
   if (seating) {
     selectSeatingComponent(seating.dataset.seating);
@@ -1176,6 +1455,7 @@ async function replaceProject(load, options) {
     selectedWheel = "rear";
     selectedComponent = "stem";
     selectedSeating = "post";
+    selectedDrivetrain = "crankset";
     openInspector("panel-geometry");
     resetHistory(result.document, unsaved);
     render(result, true);

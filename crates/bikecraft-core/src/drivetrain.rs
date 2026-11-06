@@ -1,0 +1,227 @@
+//! Generic crank, sprocket and pedal study envelopes and gearing metrics.
+use crate::{
+    interfaces::{vector, Vector},
+    models::{coerce_number, FrameSpec},
+    CoreError, CoreResult,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sprocket {
+    teeth: u32,
+    chainline_mm: f64,
+    thickness_mm: f64,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Drivetrain {
+    crank_length_mm: f64,
+    q_factor_mm: f64,
+    crank_arm_width_mm: f64,
+    crank_arm_thickness_mm: f64,
+    spindle_diameter_mm: f64,
+    crank_phase_deg: f64,
+    chain_pitch_mm: f64,
+    chainrings: Vec<Sprocket>,
+    cassette: Vec<Sprocket>,
+    selected_chainring: usize,
+    selected_cog: usize,
+    cadence_rpm: f64,
+    pedal_length_mm: f64,
+    pedal_width_mm: f64,
+    pedal_thickness_mm: f64,
+}
+impl Default for Drivetrain {
+    fn default() -> Self {
+        Self {
+            crank_length_mm: 170.,
+            q_factor_mm: 150.,
+            crank_arm_width_mm: 25.,
+            crank_arm_thickness_mm: 15.,
+            spindle_diameter_mm: 24.,
+            crank_phase_deg: 0.,
+            chain_pitch_mm: 12.7,
+            chainrings: vec![
+                Sprocket {
+                    teeth: 40,
+                    chainline_mm: 47.5,
+                    thickness_mm: 3.,
+                },
+                Sprocket {
+                    teeth: 24,
+                    chainline_mm: 42.5,
+                    thickness_mm: 3.,
+                },
+            ],
+            cassette: [11, 13, 15, 17, 19, 21, 24, 28, 32, 36]
+                .into_iter()
+                .zip([58., 54., 50., 46., 42., 38., 34., 30., 26., 22.])
+                .map(|(teeth, chainline_mm)| Sprocket {
+                    teeth,
+                    chainline_mm,
+                    thickness_mm: 2.,
+                })
+                .collect(),
+            selected_chainring: 0,
+            selected_cog: 4,
+            cadence_rpm: 90.,
+            pedal_length_mm: 90.,
+            pedal_width_mm: 90.,
+            pedal_thickness_mm: 18.,
+        }
+    }
+}
+pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
+    let fields = value
+        .as_object_mut()
+        .ok_or_else(|| CoreError::validation("Drivetrain must be an object or null"))?;
+    for (key, v) in fields {
+        if key == "chainrings" || key == "cassette" {
+            if let Some(items) = v.as_array_mut() {
+                for item in items {
+                    if let Some(fields) = item.as_object_mut() {
+                        for (name, number) in fields {
+                            if name != "teeth" {
+                                if number.is_boolean() {
+                                    return Err(CoreError::validation(
+                                        "Dimensions must not be boolean",
+                                    ));
+                                }
+                                coerce_number(number);
+                            }
+                        }
+                    }
+                }
+            }
+        } else if key != "selected_chainring" && key != "selected_cog" {
+            if v.is_boolean() {
+                return Err(CoreError::validation(
+                    "Drivetrain numbers must not be boolean",
+                ));
+            }
+            coerce_number(v);
+        }
+    }
+    Ok(())
+}
+impl Drivetrain {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
+        let exclusive = [
+            (self.crank_length_mm, 50., 260.),
+            (self.q_factor_mm, 40., 300.),
+            (self.crank_arm_width_mm, 5., 80.),
+            (self.crank_arm_thickness_mm, 2., 50.),
+            (self.spindle_diameter_mm, 5., 50.),
+            (self.chain_pitch_mm, 5., 30.),
+            (self.pedal_length_mm, 20., 200.),
+            (self.pedal_width_mm, 20., 200.),
+            (self.pedal_thickness_mm, 5., 80.),
+        ];
+        if exclusive.iter().any(|&(x, a, b)| !(a < x && x < b))
+            || !(-360. ..=360.).contains(&self.crank_phase_deg)
+            || !(0. ..=300.).contains(&self.cadence_rpm)
+            || !(1..=3).contains(&self.chainrings.len())
+            || !(1..=14).contains(&self.cassette.len())
+            || self.selected_chainring >= self.chainrings.len()
+            || self.selected_cog >= self.cassette.len()
+            || self.q_factor_mm <= 2. * self.crank_arm_thickness_mm
+        {
+            return Err(CoreError::validation(
+                "Drivetrain dimensions or selection are out of bounds",
+            ));
+        }
+        for list in [&self.chainrings, &self.cassette] {
+            for (i, a) in list.iter().enumerate() {
+                if !((8..=100).contains(&a.teeth)
+                    && (0. ..150.).contains(&a.chainline_mm)
+                    && 0. < a.thickness_mm
+                    && a.thickness_mm < 20.)
+                {
+                    return Err(CoreError::validation(
+                        "Sprocket dimensions are out of bounds",
+                    ));
+                }
+                if list.iter().skip(i + 1).any(|b| {
+                    (a.chainline_mm - b.chainline_mm).abs() < (a.thickness_mm + b.thickness_mm) / 2.
+                }) {
+                    return Err(CoreError::validation("Sprocket envelopes overlap axially"));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> CoreResult<Value> {
+    s.validate()?;
+    let rear = vector(&geometry["points"]["rear_axle"])?;
+    let radius = frame.rear_bsd / 2. + frame.rear_tire_height;
+    let pitch_radius =
+        |teeth: u32| s.chain_pitch_mm / (2. * (std::f64::consts::PI / f64::from(teeth)).sin());
+    let rings: Vec<Vector> = s
+        .chainrings
+        .iter()
+        .map(|part| [0., -part.chainline_mm, 0.])
+        .collect();
+    let cogs: Vec<Vector> = s
+        .cassette
+        .iter()
+        .map(|part| [rear[0], -part.chainline_mm, rear[2]])
+        .collect();
+    let mut primitives = vec![
+        json!({"id":"spindle","kind":"cylinder","start_mm":[0.,-(s.q_factor_mm-s.crank_arm_thickness_mm)/2.,0.],"end_mm":[0.,(s.q_factor_mm-s.crank_arm_thickness_mm)/2.,0.],"diameter_mm":s.spindle_diameter_mm}),
+    ];
+    for (prefix, list, centers) in [
+        ("chainring", &s.chainrings, &rings),
+        ("cog", &s.cassette, &cogs),
+    ] {
+        for (i, (part, center)) in list.iter().zip(centers).enumerate() {
+            let outer = pitch_radius(part.teeth);
+            primitives.push(json!({"id":format!("{prefix}_{i}"),"kind":"annulus","center_mm":center,"axis":[0,1,0],"outer_radius_mm":outer,"inner_radius_mm":0.55*outer,"thickness_mm":part.thickness_mm}));
+        }
+    }
+    let (sn, cs) = s.crank_phase_deg.to_radians().sin_cos();
+    let mut mounts = Vec::new();
+    for (side, sign, radial) in [("left", 1., [-cs, 0., -sn]), ("right", -1., [cs, 0., sn])] {
+        let mount = [
+            radial[0] * s.crank_length_mm,
+            sign * s.q_factor_mm / 2.,
+            radial[2] * s.crank_length_mm,
+        ];
+        mounts.push(mount);
+        primitives.push(json!({"id":format!("crank_{side}"),"kind":"oriented_box","center_mm":[mount[0]/2.,sign*(s.q_factor_mm/2.-s.crank_arm_thickness_mm/2.),mount[2]/2.],"x_axis":radial,"y_axis":[0,1,0],"z_axis":[-radial[2],0.,radial[0]],"dimensions_mm":[s.crank_length_mm,s.crank_arm_thickness_mm,s.crank_arm_width_mm]}));
+        primitives.push(json!({"id":format!("pedal_{side}"),"kind":"oriented_box","center_mm":[mount[0],mount[1]+sign*s.pedal_width_mm/2.,mount[2]],"x_axis":[1,0,0],"y_axis":[0,1,0],"z_axis":[0,0,1],"dimensions_mm":[s.pedal_length_mm,s.pedal_width_mm,s.pedal_thickness_mm]}));
+    }
+    let mut combinations = Vec::new();
+    for (i, ring) in s.chainrings.iter().enumerate() {
+        for (j, cog) in s.cassette.iter().enumerate() {
+            let ratio = f64::from(ring.teeth) / f64::from(cog.teeth);
+            let rollout = 2. * std::f64::consts::PI * radius * ratio;
+            combinations.push(json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":radius/s.crank_length_mm*ratio,"speed_kph":rollout*s.cadence_rpm*60./1e6}));
+        }
+    }
+    let ring = &s.chainrings[s.selected_chainring];
+    let cog = &s.cassette[s.selected_cog];
+    let offset = ring.chainline_mm - cog.chainline_mm;
+    let distance = rear[0].hypot(rear[2]);
+    let r1 = pitch_radius(ring.teeth);
+    let r2 = pitch_radius(cog.teeth);
+    let diff = r1 - r2;
+    let ideal = if offset.abs() <= 1e-6 && distance > diff.abs() {
+        Some(
+            2. * (distance * distance - diff * diff).sqrt()
+                + std::f64::consts::PI * (r1 + r2)
+                + 2. * diff * (diff / distance).asin(),
+        )
+    } else {
+        None
+    };
+    let mean =
+        |list: &Vec<Sprocket>| list.iter().map(|p| p.chainline_mm).sum::<f64>() / list.len() as f64;
+    Ok(
+        json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
+        "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal},
+        "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]}),
+    )
+}

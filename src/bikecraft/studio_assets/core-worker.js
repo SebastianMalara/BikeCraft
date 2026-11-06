@@ -1,5 +1,5 @@
-const operations = ["project.new", "project.geometry", "assembly.front_end", "assembly.seating"];
-const generators = ["geometry", "tubes", "wheels", "front_end", "seating"];
+const operations = ["project.new", "project.geometry", "assembly.front_end", "assembly.seating", "assembly.drivetrain"];
+const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain"];
 const views = ["side", "top", "cockpit"];
 const contractVersion = 1;
 const engineId = "rust-wasm";

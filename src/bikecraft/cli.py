@@ -32,6 +32,9 @@ def _main():
     p=sub.add_parser('seating',help='Add or edit a generic saddle and rigid/dropper seatpost')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
+    p=sub.add_parser('drivetrain',help='Add or edit a generic drivetrain')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('geometry',help='Edit geometry and persistent constraints atomically')
     p.add_argument('spec',type=Path)
     p.add_argument('--mode')
@@ -94,8 +97,8 @@ def _main():
         document=json.loads(args.spec.read_text())
         print(native_runtime.preview(document,args.view)['svg'])
         return
-    if args.command in ('front-end','seating'):
-        operation='assembly.front_end' if args.command=='front-end' else 'assembly.seating'
+    if args.command in ('front-end','seating','drivetrain'):
+        operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
     elif args.command=='geometry':
         result=native_runtime.run('project.geometry',{'document':json.loads(args.spec.read_text()),'changes':args.changes,

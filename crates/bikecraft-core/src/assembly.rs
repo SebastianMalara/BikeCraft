@@ -3,6 +3,7 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     documents,
+    drivetrain::{self, Drivetrain},
     frontend::{self, FrontEnd},
     geometry,
     interfaces::{vector, Vector},
@@ -240,6 +241,7 @@ struct Assembly {
     wheels: WheelPair,
     front_end: Option<FrontEnd>,
     seating: Option<Seating>,
+    drivetrain: Option<Drivetrain>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
@@ -273,6 +275,9 @@ impl Assembly {
         if !value["seating"].is_null() {
             seating::coerce_numbers(&mut value["seating"])?;
         }
+        if !value["drivetrain"].is_null() {
+            drivetrain::coerce_numbers(&mut value["drivetrain"])?;
+        }
         let mut assembly: Self = parse(value)?;
         assembly.frame = documents::load_document(&assembly.frame)?;
         assembly.validate()?;
@@ -291,6 +296,7 @@ impl Assembly {
             },
             front_end: None,
             seating: None,
+            drivetrain: None,
         };
         assembly.validate()?;
         Ok(assembly)
@@ -327,6 +333,9 @@ impl Assembly {
         }
         if let Some(seating) = &self.seating {
             seating.validate()?;
+        }
+        if let Some(drivetrain) = &self.drivetrain {
+            drivetrain.validate()?;
         }
         Ok(())
     }
@@ -403,6 +412,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     Ok(json!({
         "front_end": front_end,
         "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
+        "drivetrain": if let Some(d) = &assembly.drivetrain { drivetrain::resolve(d, &geometry, &spec)? } else { Value::Null },
         "geometry": geometry,
         "wheels": {
             "front": assembly.wheels.front.resolve("front", front_axle),
@@ -455,6 +465,29 @@ pub fn add_seating(document: &Value, changes: &Value, resources: &Resources) -> 
     apply_assembly_changes(assembly, &json!({"seating_changes": changes}), resources)
 }
 
+pub fn add_drivetrain(
+    document: &Value,
+    changes: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    if assembly.drivetrain.is_none() {
+        assembly.drivetrain = Some(Drivetrain::default());
+    }
+    let edits = changes
+        .as_object()
+        .ok_or_else(|| CoreError::validation("Drivetrain changes must be an object"))?;
+    if edits.is_empty() {
+        assembly.validate()?;
+        return Ok(json!(assembly));
+    }
+    apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
+}
+
 fn optional_edits(payload: &Value, field: &str) -> CoreResult<Map<String, Value>> {
     match payload.get(field) {
         None => Ok(Map::new()),
@@ -477,6 +510,7 @@ pub fn apply_geometry(
     if !optional_edits(payload, "wheel_changes")?.is_empty()
         || !optional_edits(payload, "front_end_changes")?.is_empty()
         || !optional_edits(payload, "seating_changes")?.is_empty()
+        || !optional_edits(payload, "drivetrain_changes")?.is_empty()
     {
         return Err(CoreError::geometry("Component edits require an assembly"));
     }
@@ -491,6 +525,7 @@ fn apply_assembly_changes(
     let wheel_changes = optional_edits(payload, "wheel_changes")?;
     let front_end_changes = optional_edits(payload, "front_end_changes")?;
     let seating_changes = optional_edits(payload, "seating_changes")?;
+    let drivetrain_changes = optional_edits(payload, "drivetrain_changes")?;
     let mut changes = match payload.get("changes") {
         None | Some(Value::Null) => Map::new(),
         Some(value) => value
@@ -552,6 +587,19 @@ fn apply_assembly_changes(
             .extend(seating_changes);
         seating::coerce_numbers(&mut revised)?;
         assembly.seating = Some(parse(revised)?);
+    }
+    if !drivetrain_changes.is_empty() {
+        let current = assembly
+            .drivetrain
+            .as_ref()
+            .ok_or_else(|| CoreError::geometry("Add drivetrain before editing it"))?;
+        let mut revised = json!(current);
+        revised
+            .as_object_mut()
+            .expect("serialized drivetrain object")
+            .extend(drivetrain_changes);
+        drivetrain::coerce_numbers(&mut revised)?;
+        assembly.drivetrain = Some(parse(revised)?);
     }
     assembly.validate()?;
     Ok(json!(assembly))

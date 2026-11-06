@@ -6,7 +6,7 @@ Obiettivo attivo richiesto dall’utente: «finisci questo prodotto cercando di 
 
 6 novembre 2026: PR #45 integrata in `main` (`9ce3937`), issue #44 chiusa. Sella e reggisella, inclusa scocca sagomata e rail schematici, sono integrati. Entrambe le esecuzioni CI della revisione `3ea4381` sono passate. Il repository di lavoro è un clone isolato: le modifiche preesistenti nel checkout principale non fanno parte di questo lavoro.
 
-La precedente attività ha prodotto codice, verifiche e una PR integrata: è progresso verificabile. L’obiettivo complessivo resta aperto.
+La precedente attività ha prodotto codice, verifiche e una PR integrata: è progresso verificabile. L’obiettivo complessivo resta aperto. PR #46 integrata (`c88df04`): quote a terra, annulla/ripristina e job CAD verificati; issue #9 chiusa, #5 e #18 ancora parziali.
 
 ## Mappa di completamento
 
@@ -19,12 +19,12 @@ Le issue GitHub e la [roadmap](../specs/bikecad-pro-roadmap.md) conservano i cri
 | #6 Libreria | Parti riutilizzabili per le famiglie, asset con permessi/provenienza/unità/datum, livelli geometrici e aggiornamento riproducibile. |
 | #7 Avantreno | Varianti e componenti documentati richiesti dall’issue, interfacce complete e quote mancanti esplicite. |
 | #8 Carro | Yoke/forcellini con datum, slider, varianti foderi e verifiche gomma/corona/pedivella. |
-| #9 Ruote e assetto | Trail, standover, riferimenti a terra e accoppiamento nominale asse/forcella implementati; prove indipendenti, native e WASM passate. In attesa della verifica finale e integrazione. |
+| #9 Ruote e assetto | Chiusa con PR #46: criteri BikeCraft verificati; parità numerica BikeCAD non estesa. |
 | #10 Interferenze | Sterzo campionato ±70°, distanza minima e posa, bici/mani/accessori; distinguere campionamento da verifica continua. |
 | #11 Accessori | Cage/rack/borse, guide e guaine con movimento, bulloneria e accessibilità. |
 | #12 Quote | Modi guidati dai contatti, sella XY/altezza e gap reale al piantone; preservare geometria nei cambi di modo. |
 | #13 Officina | Sgolature, dime in scala, profili interni/esterni e orientamento, quote fixture e distinta taglio. |
-| #14 Trasmissione/freni | Movimento/pedivelle/pedali/corone/cassetta, catena/cinghia/rapporti, freni e interfacce documentate, giochi. |
+| #14 Trasmissione/freni | Pedivelle/pedali/corone/cassetta generici e rapporti implementati e verificati. Restano movimento/interfacce reali, deragliatori, catena/cinghia, freni, giochi e slider. |
 | #15 Massa e distinta | Masse con provenienza e dati mancanti, BOM, baricentro e carichi sugli assi, aggiornamento dopo sostituzioni. |
 | #16 Rider/fit | Manichino e contatti, seatmast, riferimenti e vincoli sella, formule configurabili/versionate e postura. Sella/dropper integrati sono un sottoinsieme. |
 | #17 Tavole/confronti | Quote e annotazioni, formati richiesti, confronto/snapshot, animazioni, foto calibrate, cartigli e scala. |
@@ -46,5 +46,6 @@ Ogni funzione deve attraversare dominio, canali pertinenti, interfaccia, persist
 | Issue | Evidenza di chiusura |
 | --- | --- |
 | #44 | PR #45 integrata: core nativo/WASM, Studio, CLI/MCP, JSON, CAD/STEP; suite locale e CI passate. |
+| #9 | PR #46 integrata: ruote diverse, provenienza nominale/misurata, convenzione forcella, quote a terra e interfaccia asse; suite locale e otto controlli CI passati. |
 
 Le altre righe vengono chiuse solo dopo un audit criterio per criterio con riferimenti a test, artefatti e stato integrato. I risultati mancanti, falliti o indiretti rimangono espliciti.
