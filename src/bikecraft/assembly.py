@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .geometry import solve
+from .frontend import FrontEndSpec, resolve_front_end
 from .models import StrictModel
 from .specifications import SpecDocument, load_document
 
@@ -46,12 +47,40 @@ class AssemblyDocument(StrictModel):
     assembly_version: Literal[1] = 1
     frame: SpecDocument
     wheels: WheelPair
+    front_end: FrontEndSpec | None = None
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
         if self.wheels.rear.hub_old_mm != self.frame.geometry.rear_old:
             raise ValueError("Rear hub OLD differs from the frame rear OLD")
+        if self.front_end is not None and self.front_end.steerer_diameter_mm >= self.frame.geometry.head_id:
+            raise ValueError("Steerer diameter must be less than frame head bore")
+        if self.front_end is not None and not math.isclose(self.front_end.fork_hub_old_mm, self.wheels.front.hub_old_mm, rel_tol=0, abs_tol=1e-6):
+            raise ValueError("Front hub OLD differs from fork hub OLD")
         return self
+
+
+def add_front_end(document):
+    """Add generic parametric front-end proxies, promoting a frame if needed."""
+    if isinstance(document, SpecDocument):
+        frame = document.geometry
+        def wheel(bsd, height, width, old):
+            inner = min(19, width * .6)
+            return WheelSpec(tire_label='Generic assumed tire', tire_bsd_mm=bsd,
+                tire_height_mm=height, tire_width_mm=width, rim_bsd_mm=bsd,
+                rim_internal_width_mm=inner, rim_width_mm=inner+4, rim_depth_mm=10,
+                hub_old_mm=old, hub_diameter_mm=25, axle_diameter_mm=10)
+        width = frame.rear_tire_width or 35
+        wheels = WheelPair(front=wheel(frame.front_bsd, frame.front_tire_height, width, 100),
+                           rear=wheel(frame.rear_bsd, frame.rear_tire_height, width, frame.rear_old))
+        document = AssemblyDocument(frame=document, wheels=wheels)
+    if not isinstance(document, AssemblyDocument):
+        raise ValueError('Expected a frame or assembly document')
+    if document.front_end is not None:
+        return document
+    data = document.model_dump(mode='json')
+    data['front_end'] = FrontEndSpec(fork_hub_old_mm=document.wheels.front.hub_old_mm).model_dump(mode='json')
+    return AssemblyDocument.model_validate(data)
 
 
 def load_project(payload):
@@ -111,7 +140,11 @@ def resolve_assembly(document, *, geometry=None):
         contacts[position] = [x * math.cos(pitch) - z * math.sin(pitch),
                               x * math.sin(pitch) + z * math.cos(pitch) - radius]
     ground_z = contacts["rear"][1]
+    front_end = resolve_front_end(document.front_end, geometry) if document.front_end is not None else None
+    if front_end is not None:
+        front_end['warnings'].append('Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use.')
     return {
+        "front_end": front_end,
         "geometry": geometry,
         "wheels": wheels,
         "ground": {
@@ -120,5 +153,5 @@ def resolve_assembly(document, *, geometry=None):
             "wheelbase_mm": contacts["front"][0] - contacts["rear"][0],
             "contacts_xz_mm": {name: [x, z - ground_z] for name, (x, z) in contacts.items()},
         },
-        "front_hub_fit": "not_evaluated",
+        "front_hub_fit": "matched_old_only" if document.front_end is not None else "not_evaluated",
     }

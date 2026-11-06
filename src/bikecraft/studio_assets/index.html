@@ -57,6 +57,15 @@
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name">Nome del progetto</label>
             <input id="field-name" type="text">
+            <section class="group front-end-panel" id="front-end-panel" aria-labelledby="front-end-title">
+              <h3 id="front-end-title">Avantreno</h3>
+              <button id="attach-front-end" type="button" disabled>Aggiungi forcella e cockpit</button>
+              <div id="front-end-details" hidden>
+                <p>Componenti generici di studio. I riferimenti di posa sono espressi rispetto al movimento centrale.</p>
+                <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno"></div>
+              </div>
+              <p id="front-end-error" class="dialog-error" hidden></p>
+            </section>
           </fieldset>
         </form>
       </aside>

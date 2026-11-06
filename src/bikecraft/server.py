@@ -6,7 +6,7 @@ from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .geometry import solve
-from .assembly import AssemblyDocument, resolve_assembly
+from .assembly import AssemblyDocument, resolve_assembly, load_project, add_front_end
 from .drawing import draw_assembly, draw_frame
 from .importers import import_geometry_csv
 from .models import FrameSpec
@@ -22,6 +22,14 @@ mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read prove
 def project_presets() -> dict:
     """List generic editable starting geometries."""
     return {"presets": list_project_presets()}
+
+@mcp.tool()
+def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
+    """Add a generic fork, headset, stem and flat bar, or edit their dimensions."""
+    from .studio import apply_project_changes
+    assembly = add_front_end(load_project(document))
+    assembly = apply_project_changes(assembly, {}, {}, front_end_changes=changes)
+    return {"document": assembly.model_dump(mode="json"), "front_end": resolve_assembly(assembly)["front_end"]}
 
 @mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:

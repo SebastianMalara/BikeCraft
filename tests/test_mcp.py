@@ -39,6 +39,14 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':created['document'], 'mode':'reach_stack',
                 'values':{'reach':True, 'stack':580}})).isError
             assert (await s.call_tool('project_new',{'preset':'missing'})).isError
+            attached=decode_result(await s.call_tool('assembly_front_end', {
+                'document':locked['document'], 'changes':{'stem_length_mm':100}}))
+            assert attached['document']['frame'] == locked['document']
+            assert attached['document']['front_end']['stem_length_mm'] == 100
+            resolved=decode_result(await s.call_tool('assembly_solve', {'document':attached['document']}))
+            assert resolved['front_end'] == attached['front_end']
+            assert (await s.call_tool('assembly_front_end', {
+                'document':attached['document'], 'changes':{'stem_bar_clamp_diameter_mm':35}})).isError
             result=decode_result(await s.call_tool('catalog_search',{'kind':'yoke'}))
             assert result['records'][0]['id']=='bfs-jbypm3019'
             filtered=decode_result(await s.call_tool('catalog_search',{'dimensions':[{'name':'clamp_diameter','unit':'mm','minimum':31.8,'maximum':31.8}]}))

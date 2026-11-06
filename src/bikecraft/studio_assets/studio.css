@@ -71,8 +71,16 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 @media(max-width: 420px) { main { padding: 16px 10px; } .topbar { padding: 11px; } .version { display: none; } .metrics div { padding: 9px; } .metrics dd { font-size: 17px; } }
 .wheel-panel > button { margin: 0 4px 8px 0; }
 .wheel-panel > button[aria-pressed="true"] { background: #e3eee4; border-color: #607d68; }
+.front-end-panel { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.front-end-panel button[aria-pressed="true"] { background: #e3eee4; border-color: #607d68; }
+.front-end-panel .input-grid { margin-top: 10px; }
+.front-end-panel .input-grid label { align-content: end; }
+.front-end-panel p.front-end-datum { margin: 9px 0 0; font-size: 12px; }
+.front-end-panel .dialog-error { color: #9a2c17; margin: 9px 0 0; }
 .wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
 #drawing [data-wheel] { cursor: pointer; }
+#drawing [data-component] { cursor: pointer; }
+#drawing .selected-component { filter: drop-shadow(0 0 2px #48764c); }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }
 dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; border: 1px solid var(--line); border-radius: 12px; }
 dialog::backdrop { background: rgb(24 48 39 / 50%); }

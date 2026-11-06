@@ -8,7 +8,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from .catalog import load_catalog
-from .assembly import AssemblyDocument, WheelPair, effective_frame, load_project, resolve_assembly
+from .assembly import AssemblyDocument, WheelPair, effective_frame, load_project, resolve_assembly, add_front_end
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
 from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_transaction
@@ -26,10 +26,13 @@ ASSETS = {
 }
 
 
-def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None):
+def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None):
+    front_end_changes = {} if front_end_changes is None else front_end_changes
+    if not isinstance(front_end_changes, dict):
+        raise ValueError("Modifiche ai componenti anteriori non valide.")
     if not isinstance(document, AssemblyDocument):
-        if wheel_changes:
-            raise ValueError("Wheel edits require an assembly")
+        if wheel_changes or front_end_changes:
+            raise ValueError("Component edits require an assembly")
         return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
         raise ValueError("Edit the mounted wheel to change tire dimensions")
@@ -53,7 +56,12 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     for key in WHEEL_DRIVEN_FIELDS:
         data["geometry"][key] = getattr(document.frame.geometry, key)
         data["evidence"][key] = document.frame.evidence[key].model_dump(mode="json")
-    return AssemblyDocument(frame=data, wheels=pair)
+    front_end = document.front_end
+    if front_end_changes:
+        if front_end is None:
+            raise ValueError("Aggiungi prima forcella e cockpit.")
+        front_end = {**front_end.model_dump(mode="json"), **front_end_changes}
+    return AssemblyDocument(frame=data, wheels=pair, front_end=front_end)
 
 
 def preview(document, view="side"):
@@ -67,6 +75,7 @@ def preview(document, view="side"):
         "effective_geometry": spec.model_dump(mode="json"),
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
         "ground": resolved["ground"] if resolved else None,
+        "front_end": resolved.get("front_end") if resolved else None,
         "metrics": {
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],
@@ -118,7 +127,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build", "/api/new", "/api/import-csv"}:
+            if self.path not in {"/api/preview", "/api/build", "/api/new", "/api/import-csv", "/api/front-end"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -130,6 +139,10 @@ def make_server(document, port):
                     raise ValueError("Progetto o modifiche non validi.")
                 if self.path == "/api/new":
                     active = create_project(payload.get("preset", "blank"), payload.get("name"))
+                    self.reply(200, preview(active, payload.get("view", "side")))
+                    return
+                if self.path == "/api/front-end":
+                    active = add_front_end(load_project(payload.get("document")))
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
                 if self.path == "/api/import-csv":
@@ -151,6 +164,7 @@ def make_server(document, port):
                     load_project(payload.get("document")), payload.get("changes", {}), wheel_changes,
                     mode=payload.get("control_mode"), values=payload.get("controls"),
                     constraints=payload.get("constraints"),
+                    front_end_changes=payload.get("front_end_changes"),
                 )
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))

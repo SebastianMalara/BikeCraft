@@ -50,12 +50,116 @@ const modeSelectors = new Map();
 const tubeFields = new Set(["top_tube", "down_tube"]);
 const wheelDriven = new Set(["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"]);
 const frameLockExceptions = new Set([...wheelDriven, "fork_length", "fork_offset", "lower_headset_stack"]);
+const frontEndPanel = $("#front-end-panel");
+const frontEndDetails = $("#front-end-details");
+const attachFrontEnd = $("#attach-front-end");
+const frontEndError = $("#front-end-error");
+const frontEndInputs = new Map();
+let selectedComponent = "stem";
+const frontEndGroups = [
+  ["fork", "Forcella", [
+    ["steerer_diameter_mm", "Ø cannotto (mm)"], ["fork_blade_diameter_mm", "Ø steli (mm)"],
+    ["fork_hub_old_mm", "Battuta mozzo (mm)"],
+  ], "Asse-corona, offset e stack inferiore seguono le quote in Ruote e forcella."],
+  ["headset", "Serie sterzo", [
+    ["upper_headset_stack_mm", "Stack superiore (mm)"], ["spacer_stack_mm", "Distanziali (mm)"],
+  ], "Stack superiore e distanziali sono misurati lungo l’asse sterzo."],
+  ["stem", "Attacco", [
+    ["stem_length_mm", "Lunghezza centro-centro (mm)"], ["stem_angle_deg", "Angolo (°)"],
+    ["stem_clamp_height_mm", "Altezza morsetto cannotto (mm)"], ["stem_steerer_clamp_diameter_mm", "Ø morsetto cannotto (mm)"],
+    ["stem_bar_clamp_diameter_mm", "Ø morsetto manubrio (mm)"],
+  ], "L’angolo parte dalla perpendicolare al cannotto ed è positivo verso l’alto."],
+  ["handlebar", "Manubrio", [
+    ["handlebar_width_mm", "Larghezza (mm)"], ["handlebar_sweep_deg", "Inclinazione all’indietro (°)"],
+    ["handlebar_rise_mm", "Rialzo (mm)"], ["handlebar_clamp_diameter_mm", "Ø zona di serraggio (mm)"],
+  ], "Manubrio piatto simmetrico con punti di presa di studio."],
+];
 const wheelPanel = document.createElement("section");
 wheelPanel.className = "group wheel-panel";
 wheelPanel.hidden = true;
 const wheelInputs = {};
 const wheelVisibility = {};
 let selectedWheel = "rear";
+
+for (const [component, title, entries, helpText] of frontEndGroups) {
+  const select = document.createElement("button");
+  select.type = "button";
+  select.dataset.selectFrontEnd = component;
+  select.setAttribute("aria-controls", "front-end-" + component);
+  select.textContent = title;
+  select.addEventListener("click", () => selectComponent(component));
+  $("#front-end-components").append(select);
+
+  const details = document.createElement("div");
+  details.id = "front-end-" + component;
+  details.dataset.frontEndDetails = component;
+  details.hidden = true;
+  const grid = document.createElement("div");
+  grid.className = "input-grid";
+  for (const [key, title] of entries) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    const input = document.createElement("input");
+    input.id = "front-end-" + key;
+    input.type = "number";
+    input.step = "any";
+    input.required = true;
+    input.disabled = true;
+    frontEndInputs.set(key, input);
+    label.append(input);
+    grid.append(label);
+  }
+  const help = document.createElement("p");
+  help.className = "front-end-datum";
+  help.textContent = helpText;
+  const datum = document.createElement("p");
+  datum.className = "front-end-datum";
+  datum.dataset.frontEndDatum = component;
+  datum.hidden = true;
+  details.append(grid, help, datum);
+  frontEndDetails.append(details);
+}
+
+function selectComponent(component) {
+  selectedComponent = component;
+  for (const button of frontEndDetails.querySelectorAll("[data-select-front-end]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.selectFrontEnd === component));
+  }
+  for (const details of frontEndDetails.querySelectorAll("[data-front-end-details]")) {
+    details.hidden = details.dataset.frontEndDetails !== component;
+  }
+  for (const element of drawing.querySelectorAll("[data-component]")) {
+    element.classList.toggle("selected-component", element.dataset.component === component);
+  }
+}
+
+function setFrontEndError(message = "") {
+  frontEndError.textContent = message;
+  frontEndError.hidden = !message;
+}
+
+function syncFrontEnd(resolved) {
+  const frontEnd = documentState.front_end;
+  attachFrontEnd.hidden = Boolean(frontEnd);
+  frontEndDetails.hidden = !frontEnd;
+  for (const [key, input] of frontEndInputs) {
+    input.disabled = !frontEnd;
+    const value = frontEnd?.[key];
+    if (input.valueAsNumber !== value || input.validity.badInput) input.value = value ?? "";
+  }
+  const datums = {
+    fork: ["Sede corona", resolved?.datums.fork_crown],
+    stem: ["Centro morsetto manubrio", resolved?.datums.handlebar_center],
+    handlebar: ["Presa sinistra", resolved?.datums.handlebar_left],
+  };
+  for (const output of frontEndDetails.querySelectorAll("[data-front-end-datum]")) {
+    const [label, point] = datums[output.dataset.frontEndDatum] ?? [];
+    output.hidden = !point;
+    output.textContent = point ? `${label} · X ${point[0].toFixed(1)}, Y ${point[1].toFixed(1)}, Z ${point[2].toFixed(1)} mm` : "";
+  }
+  setFrontEndError();
+  selectComponent(selectedComponent);
+}
 
 for (const [position, title] of [["front", "Ruota anteriore"], ["rear", "Ruota posteriore"]]) {
   const select = document.createElement("button");
@@ -236,6 +340,7 @@ function syncControls() {
   const locked = busy || replacing || !documentState;
   const ready = !locked && !drag && previewState === "ready";
   fields.disabled = locked || Boolean(drag);
+  attachFrontEnd.disabled = !ready;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
   const frameLock = $("#lock-frame");
   frameLock.disabled = !ready;
@@ -337,6 +442,7 @@ function render(result, resetInputs) {
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   applyWheelView();
+  syncFrontEnd(result.front_end);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
@@ -345,6 +451,12 @@ function render(result, resetInputs) {
     $("#" + id).textContent = geometryControls[key].toFixed(1) + " mm";
   }
   syncGeometry(spec, wheels);
+}
+
+function numericChanges(controls, current) {
+  return Object.fromEntries([...controls]
+    .map(([key, input]) => [key, input.valueAsNumber])
+    .filter(([key, value]) => value !== current[key]));
 }
 
 function previewPayload() {
@@ -360,27 +472,35 @@ function previewPayload() {
   for (const [key, input] of inputs) {
     if (input.disabled || input.readOnly || active.has(key)) continue;
     if (tubeFields.has(key)) {
-      const current = frame[key];
-      changes[key] = input.value === current.code ? current : {code: input.value, trim_start: 0, reverse: false};
+      if (input.value !== frame[key].code) changes[key] = {code: input.value, trim_start: 0, reverse: false};
     } else {
-      changes[key] = input.type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value;
+      const value = input.type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value;
+      if (value !== frame[key]) changes[key] = value;
     }
   }
+  const controls = Object.fromEntries([...active].map((key) => {
+    const input = inputs.get(key);
+    return [key, input.readOnly ? geometryControls[key] : input.valueAsNumber];
+  }));
+  const wheelChanges = {};
+  if (documentState.wheels) {
+    for (const [position, inputs] of Object.entries(wheelInputs)) {
+      const edits = numericChanges(Object.entries(inputs), documentState.wheels[position]);
+      if (Object.keys(edits).length) wheelChanges[position] = edits;
+    }
+  }
+  const solveControls = !constraints.frame_locked && (
+    Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
+    Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
+  );
   return {
     document: documentState,
     changes,
-    ...(!constraints.frame_locked && {
-      control_mode: constraints.mode,
-      controls: Object.fromEntries([...active].map((key) => {
-        const input = inputs.get(key);
-        return [key, input.readOnly ? geometryControls[key] : input.valueAsNumber];
-      })),
+    ...(solveControls && {control_mode: constraints.mode, controls}),
+    wheel_changes: wheelChanges,
+    ...(documentState.front_end && {
+      front_end_changes: numericChanges(frontEndInputs, documentState.front_end),
     }),
-    wheel_changes: documentState.wheels ? Object.fromEntries(
-      Object.entries(wheelInputs).map(([position, controls]) => [
-        position, Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, input.valueAsNumber])),
-      ]),
-    ) : {},
     view,
   };
 }
@@ -391,14 +511,15 @@ function clearDownloads() {
   $("#step").removeAttribute("href");
 }
 
-function invalidPreview(error) {
+function invalidPreview(error, frontEndEdit) {
   previewState = "invalid";
   view = renderedView;
   syncControls();
   status(error.message, true);
+  if (frontEndEdit) setFrontEndError(error.message);
 }
 
-async function update(ticket, payload) {
+async function update(ticket, payload, frontEndEdit) {
   try {
     const result = await api("/api/preview", payload);
     if (ticket !== revision) return;
@@ -409,45 +530,59 @@ async function update(ticket, payload) {
     status("Progetto aggiornato.");
   } catch (error) {
     if (ticket !== revision) return;
-    invalidPreview(error);
+    invalidPreview(error, frontEndEdit);
   }
 }
 
-function scheduleUpdate(changed) {
+function scheduleUpdate(changed, frontEndEdit = false) {
   clearTimeout(timer);
   const ticket = ++revision;
   if (changed) {
     dirty = true;
     clearDownloads();
   }
+  setFrontEndError();
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
+    const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
     previewState = "pending";
     syncControls();
     status("Aggiornamento delle quote…");
-    timer = setTimeout(() => update(ticket, payload), 100);
+    timer = setTimeout(() => update(ticket, payload, frontEndEdit || hasFrontEndChanges), 100);
   } catch (error) {
-    invalidPreview(error);
+    invalidPreview(error, frontEndEdit);
   }
 }
 
-async function editConstraints(changes) {
+async function commitProjectEdit(path, changes, message) {
   replacing = true;
   syncControls();
   try {
-    const result = await api("/api/preview", {document: documentState, constraints: changes, view});
+    const result = await api(path, {document: documentState, ...changes, view});
     render(result, false);
     dirty = lastValidDirty = true;
     clearDownloads();
-    status("Vincoli geometrici aggiornati.");
+    status(message);
+    return true;
   } catch (error) {
     status(error.message, true);
+    if (path === "/api/front-end") setFrontEndError(error.message);
+    return false;
   } finally {
     replacing = false;
     syncControls();
   }
 }
 
+function editConstraints(changes) {
+  return commitProjectEdit("/api/preview", {constraints: changes}, "Vincoli geometrici aggiornati.");
+}
+
+attachFrontEnd.addEventListener("click", async () => {
+  setFrontEndError();
+  const mounted = await commitProjectEdit("/api/front-end", {}, "Forcella e cockpit aggiunti al progetto.");
+  if (mounted) $("[data-select-front-end='stem']").focus();
+});
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
   nameInput.value = lastResult.effective_geometry.name;
@@ -459,9 +594,16 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") scheduleUpdate(true);
+  if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") {
+    scheduleUpdate(true, frontEndPanel.contains(event.target));
+  }
 });
 drawing.addEventListener("click", event => {
+  const component = event.target.closest("[data-component]");
+  if (component) {
+    selectComponent(component.dataset.component);
+    return;
+  }
   const wheel = event.target.closest("[data-wheel]");
   if (!wheel) return;
   selectedWheel = wheel.dataset.wheel.split(".")[1];
@@ -483,6 +625,7 @@ async function replaceProject(load, unsaved, message, projectView = renderedView
     ++revision;
     view = projectView;
     selectedWheel = "rear";
+    selectedComponent = "stem";
     render(result, true);
     previewState = "ready";
     dirty = lastValidDirty = unsaved;
