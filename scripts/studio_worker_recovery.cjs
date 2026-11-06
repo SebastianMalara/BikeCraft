@@ -15,7 +15,7 @@ async function newPage(browser, viewport) {
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => {
     const pathname = new URL(request.url()).pathname;
-    if (request.method() === 'POST' && /^\/api\/(preview|new|front-end)$/.test(pathname)) {
+    if (request.method() === 'POST' && /^\/api\/(preview|new|front-end|seating)$/.test(pathname)) {
       forbiddenPosts.push(pathname);
     }
   });
@@ -284,6 +284,16 @@ async function offlineEditing(browser) {
     await page.locator('[data-view="cockpit"]').press('Space');
     await waitReady(page);
     assert.equal(await page.locator('#drawing svg').getAttribute('aria-label'), 'Cockpit in pianta');
+    await page.locator('#panel-seating > summary').press('Enter');
+    await page.locator('#attach-seating').press('Enter');
+    await waitReady(page);
+    await page.getByLabel('Tipo di reggisella').selectOption('dropper');
+    await waitReady(page);
+    await page.getByLabel('Compressione (mm)', { exact: true }).fill('60');
+    await waitReady(page);
+    await page.locator('[data-view="side"]').press('Space');
+    await waitReady(page);
+    assert.equal(await page.locator('#drawing [data-seating="saddle"] polygon').count(), 1);
     assert.deepEqual(attemptedRequests, []);
   } finally {
     await page.close();

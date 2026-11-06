@@ -44,6 +44,7 @@ def reference_preview(document, view="side"):
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
         "ground": resolved["ground"] if resolved else None,
         "front_end": resolved.get("front_end") if resolved else None,
+        "seating": resolved.get("seating") if resolved else None,
         "metrics": {
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],

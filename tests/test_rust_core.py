@@ -72,7 +72,7 @@ def test_explicit_error_codes_paths_and_metadata(native):
     assert malformed['errors'][0]['path'] == '/contract_version'
     response = native(witnesses.request('frame.solve',{'document':witnesses.fixture('road')}))
     assert response['engine']['id'] == 'rust-native'
-    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes'}
+    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating'}
     catalog = ROOT/'src/bikecraft/data/catalog.json'
     assert response['host_adapter']['catalog_sha256'] == hashlib.sha256(catalog.read_bytes()).hexdigest()
     assert response['host_adapter']['catalog_source']
@@ -211,3 +211,32 @@ def test_native_stream_recovers_after_invalid_utf8_and_json():
         assert failure['ok'] is False and 'result' not in failure
         assert failure['errors'][0]['code'] == 'invalid_request'
     assert responses[2]['ok'] is True and responses[2]['request_id'] == 'still-alive'
+
+
+def test_seating_native_reference_parity(native):
+    original = witnesses.fixture('bent_seat')
+    created = equivalent(native, 'assembly.seating', {'document':original})['result']['document']
+    equivalent(native, 'assembly.solve', {'document':created})
+    updated = equivalent(native, 'project.geometry', {'document':created, 'seating_changes':{
+        'post_kind':'dropper','dropper_travel_mm':100,'dropper_compression_mm':35,
+        'free_insertion_depth_mm':115,'saddle_tilt_deg':5,'saddle_fore_aft_mm':8}})['result']['document']
+    equivalent(native, 'assembly.solve', {'document':updated})
+    equivalent(native, 'project.geometry', {'document':updated, 'seating_changes':{'dropper_compression_mm':101}})
+
+
+def test_seating_locked_transactions_invalid_values_and_frame_only_operations(native):
+    document = equivalent(native, 'assembly.seating', {'document':witnesses.fixture('bent_seat')})['result']['document']
+    document['frame']['constraints']['frame_locked'] = True
+    equivalent(native, 'project.geometry', {'document':document, 'seating_changes':{'saddle_fore_aft_mm':15}})
+    equivalent(native, 'project.geometry', {'document':document, 'changes':{'reach':document['frame']['geometry']['reach']+5},
+                                            'seating_changes':{'saddle_fore_aft_mm':15}})
+    for value in [True, False, 'nan', 'inf', '-inf', 'not-a-number']:
+        equivalent(native, 'project.geometry', {'document':document, 'seating_changes':{'post_setback_mm':value}})
+    equivalent(native, 'project.geometry', {'document':document, 'seating_changes':{'post_setback_mm':'20'}})
+    for tilt in [-12, 12]:
+        edit = equivalent(native, 'project.geometry', {'document':document, 'seating_changes':{
+            'post_kind':'dropper', 'dropper_travel_mm':100, 'dropper_compression_mm':100,
+            'saddle_tilt_deg':tilt, 'saddle_fore_aft_mm':30, 'insertion_mm':80}})['result']['document']
+        equivalent(native, 'assembly.solve', {'document':edit})
+    equivalent(native, 'document.normalize', {'document':document})
+    equivalent(native, 'document.compare', {'before':document, 'after':document})

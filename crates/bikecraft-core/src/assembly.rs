@@ -7,7 +7,9 @@ use crate::{
     geometry,
     interfaces::{vector, Vector},
     models::{coerce_number, frame_spec, FrameSpec},
-    projects, CoreError, CoreResult, Resources,
+    projects,
+    seating::{self, Seating},
+    CoreError, CoreResult, Resources,
 };
 
 const WHEEL_DRIVEN: [&str; 5] = [
@@ -237,6 +239,7 @@ struct Assembly {
     frame: Value,
     wheels: WheelPair,
     front_end: Option<FrontEnd>,
+    seating: Option<Seating>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
@@ -267,6 +270,9 @@ impl Assembly {
         if !value["front_end"].is_null() {
             frontend::coerce_numbers(&mut value["front_end"])?;
         }
+        if !value["seating"].is_null() {
+            seating::coerce_numbers(&mut value["seating"])?;
+        }
         let mut assembly: Self = parse(value)?;
         assembly.frame = documents::load_document(&assembly.frame)?;
         assembly.validate()?;
@@ -284,6 +290,7 @@ impl Assembly {
                 rear: Wheel::assumed(spec.rear_bsd, spec.rear_tire_height, width, spec.rear_old),
             },
             front_end: None,
+            seating: None,
         };
         assembly.validate()?;
         Ok(assembly)
@@ -310,6 +317,9 @@ impl Assembly {
                     "Front hub OLD differs from fork hub OLD",
                 ));
             }
+        }
+        if let Some(seating) = &self.seating {
+            seating.validate()?;
         }
         Ok(())
     }
@@ -370,6 +380,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     };
     Ok(json!({
         "front_end": front_end,
+        "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
         "geometry": geometry,
         "wheels": {
             "front": assembly.wheels.front.resolve("front", front_axle),
@@ -411,6 +422,25 @@ pub fn add_front_end(
     apply_assembly_changes(assembly, &json!({"front_end_changes": changes}), resources)
 }
 
+pub fn add_seating(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    if assembly.seating.is_none() {
+        assembly.seating = Some(Seating::default());
+    }
+    let edits = changes
+        .as_object()
+        .ok_or_else(|| CoreError::validation("Seating changes must be an object"))?;
+    if edits.is_empty() {
+        assembly.validate()?;
+        return Ok(json!(assembly));
+    }
+    apply_assembly_changes(assembly, &json!({"seating_changes": changes}), resources)
+}
+
 fn optional_edits(payload: &Value, field: &str) -> CoreResult<Map<String, Value>> {
     match payload.get(field) {
         None => Ok(Map::new()),
@@ -432,6 +462,7 @@ pub fn apply_geometry(
     let frame = documents::load_document(document)?;
     if !optional_edits(payload, "wheel_changes")?.is_empty()
         || !optional_edits(payload, "front_end_changes")?.is_empty()
+        || !optional_edits(payload, "seating_changes")?.is_empty()
     {
         return Err(CoreError::geometry("Component edits require an assembly"));
     }
@@ -445,6 +476,7 @@ fn apply_assembly_changes(
 ) -> CoreResult<Value> {
     let wheel_changes = optional_edits(payload, "wheel_changes")?;
     let front_end_changes = optional_edits(payload, "front_end_changes")?;
+    let seating_changes = optional_edits(payload, "seating_changes")?;
     let mut changes = match payload.get("changes") {
         None | Some(Value::Null) => Map::new(),
         Some(value) => value
@@ -493,6 +525,19 @@ fn apply_assembly_changes(
         }
         frontend::coerce_numbers(&mut revised)?;
         assembly.front_end = Some(parse(revised)?);
+    }
+    if !seating_changes.is_empty() {
+        let current = assembly
+            .seating
+            .as_ref()
+            .ok_or_else(|| CoreError::geometry("Add seating before editing it"))?;
+        let mut revised = json!(current);
+        revised
+            .as_object_mut()
+            .expect("serialized seating object")
+            .extend(seating_changes);
+        seating::coerce_numbers(&mut revised)?;
+        assembly.seating = Some(parse(revised)?);
     }
     assembly.validate()?;
     Ok(json!(assembly))

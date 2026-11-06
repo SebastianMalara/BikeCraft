@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-project'];
+const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-project'];
 const selector = '.inspector-section[name="inspector"]';
 
 function waitUntilReady(page) {
@@ -36,7 +36,7 @@ async function observePreview(page) {
       };
     });
     page.on('request', (request) => {
-      if (/\/api\/(preview|new|front-end)$/.test(request.url())) serverCalculations.push(request.url());
+      if (/\/api\/(preview|new|front-end|seating)$/.test(request.url())) serverCalculations.push(request.url());
     });
 }
 
@@ -168,6 +168,106 @@ async function exerciseHandlebar(page) {
   assert.equal(await page.locator('[data-select-front-end="handlebar"]').getAttribute('aria-pressed'), 'true');
 }
 
+async function exerciseSeating(page) {
+  await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Space'));
+  await openPanel(page, 'panel-seating', 'Enter');
+  const attached = await editAndReadPreview(page, () => page.getByRole('button', { name: 'Aggiungi sella e reggisella' }).press('Enter'));
+  const post = page.getByRole('button', { name: 'Reggisella', exact: true });
+  const saddle = page.getByRole('button', { name: 'Sella', exact: true });
+  const kind = page.getByLabel('Tipo di reggisella');
+  const compression = page.getByLabel('Compressione (mm)', { exact: true });
+  const sideSaddle = page.locator('#drawing [data-seating="saddle"] polygon');
+  assert.equal(attached.document.seating.post_kind, 'rigid');
+  assert.equal(await post.evaluate((button) => document.activeElement === button), true);
+  assert.equal(await compression.isVisible(), false);
+  assert.match(await page.locator('#seating-insertion-status').innerText(), /sconosciuta/);
+  assert.equal(await page.locator('#panel-seating details[open]').count(), 0);
+  assert.ok(attached.seating.metrics.saddle_height_mm > attached.seating.metrics.saddle_vertical_mm);
+
+  const exposed = page.getByLabel('Lunghezza esposta (mm)', { exact: true });
+  const higher = await editAndReadPreview(page, () => exposed.fill('230'));
+  assert.ok(higher.seating.metrics.saddle_height_mm > attached.seating.metrics.saddle_height_mm);
+
+  await openPanel(page, 'panel-project');
+  await sideSaddle.click();
+  await assertOpenPanel(page, 'panel-seating');
+  assert.equal(await saddle.getAttribute('aria-pressed'), 'true');
+  assert.equal(await sideSaddle.locator('..').evaluate((element) => element.classList.contains('selected-seating')), true);
+  const originalSaddle = await sideSaddle.getAttribute('points');
+  const tilted = await editAndReadPreview(page, () => page.getByLabel('Inclinazione (°)', { exact: true }).fill('-8'));
+  assert.equal(tilted.document.seating.saddle_tilt_deg, -8);
+  assert.notEqual(await sideSaddle.getAttribute('points'), originalSaddle);
+
+  await post.press('Space');
+  const extended = await editAndReadPreview(page, () => kind.selectOption('dropper'));
+  assert.equal(extended.document.seating.dropper_travel_mm, 100);
+  assert.equal(await compression.isVisible(), true);
+  const compressed = await editAndReadPreview(page, () => compression.fill('100'));
+  assert.equal(compressed.document.seating.dropper_compression_mm, compressed.document.seating.dropper_travel_mm);
+  assert.ok(compressed.seating.metrics.saddle_height_mm < extended.seating.metrics.saddle_height_mm);
+  assert.equal(compressed.seating.metrics.total_length_mm, extended.seating.metrics.total_length_mm);
+
+  const insertion = page.getByLabel('Inserimento (mm)', { exact: true });
+  await page.locator('#seating-post summary').press('Enter');
+  await page.evaluate(() => { window.__holdCore = true; });
+  try {
+    await insertion.fill('60');
+    await openPanel(page, 'panel-project');
+    assert.equal(await insertion.isVisible(), false);
+  } finally {
+    await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  }
+  await page.locator('#seating-insertion_mm[aria-invalid="true"]').waitFor();
+  await assertOpenPanel(page, 'panel-seating');
+  assert.equal(await page.locator('#save').isDisabled(), true);
+  assert.equal(await page.locator('#build').isDisabled(), true);
+  assert.equal(await page.locator('#seating-error').isVisible(), true);
+  assert.match(await page.locator('#caption').innerText(), /ultima geometria valida/);
+  await page.getByRole('button', { name: 'Ripristina quote valide' }).press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await insertion.inputValue(), '120');
+  assert.equal(await page.locator('#seating-error').isVisible(), false);
+  assert.equal(await compression.inputValue(), '100');
+
+  const depth = page.getByLabel('Profondità libera (mm)', { exact: true });
+  await editAndReadPreview(page, () => depth.fill('90'));
+  assert.match(await page.locator('#seating-insertion-status').innerText(), /oltre/);
+  await editAndReadPreview(page, () => depth.fill('150'));
+  assert.match(await page.locator('#seating-insertion-status').innerText(), /entro/);
+  await editAndReadPreview(page, () => depth.fill(''));
+  assert.match(await page.locator('#seating-insertion-status').innerText(), /sconosciuta/);
+
+  const travel = page.getByLabel('Corsa (mm)', { exact: true });
+  await editAndReadPreview(page, () => travel.fill('150'));
+  await editAndReadPreview(page, () => compression.fill('80'));
+  const rigid = await editAndReadPreview(page, () => kind.selectOption('rigid'));
+  assert.equal(rigid.document.seating.dropper_travel_mm, 0);
+  assert.equal(rigid.document.seating.dropper_compression_mm, 0);
+  assert.equal(await compression.isVisible(), false);
+  const restored = await editAndReadPreview(page, () => kind.selectOption('dropper'));
+  assert.equal(restored.document.seating.dropper_travel_mm, 150);
+  assert.equal(restored.document.seating.dropper_compression_mm, 80);
+
+  await editAndReadPreview(page, () => kind.selectOption('rigid'));
+  const [rigidDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const rigidBytes = await fs.readFile(await rigidDownload.path());
+  const rigidSaved = JSON.parse(rigidBytes);
+  assert.equal(rigidSaved.seating.dropper_travel_mm, 0);
+  assert.equal(rigidSaved.seating.dropper_compression_mm, 0);
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: rigidDownload.suggestedFilename(), mimeType: 'application/json', buffer: rigidBytes,
+  }));
+  await openPanel(page, 'panel-seating', 'Enter');
+  assert.equal(await kind.inputValue(), 'rigid');
+  const freshDropper = await editAndReadPreview(page, () => kind.selectOption('dropper'));
+  assert.equal(freshDropper.document.seating.dropper_travel_mm, 100);
+  assert.equal(freshDropper.document.seating.dropper_compression_mm, 0);
+  await editAndReadPreview(page, () => compression.fill('100'));
+  await page.locator('#seating-post').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-seating-desktop.png') });
+  await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -294,6 +394,7 @@ async function run() {
     assert.equal(await stemLength.inputValue(), '95');
     assert.equal(await stemLength.getAttribute('aria-invalid'), null);
     await exerciseHandlebar(page);
+    await exerciseSeating(page);
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#save').click();
@@ -306,6 +407,10 @@ async function run() {
     assert.equal(saved.front_end.drop_width_mm, 430);
     assert.equal(saved.front_end.drop_flare_deg, 16);
     assert.equal(saved.front_end.handlebar_width_mm, 700);
+    assert.equal(saved.seating.post_kind, 'dropper');
+    assert.equal(saved.seating.dropper_compression_mm, 100);
+    assert.equal(saved.seating.saddle_tilt_deg, -8);
+    assert.equal(saved.seating.free_insertion_depth_mm, null);
     assert.equal(saved.frame.geometry.reach, pilot.controls.reach);
     assert.equal(saved.frame.geometry.stack, pilot.controls.stack);
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
@@ -316,6 +421,11 @@ async function run() {
     assert.equal(await ett.isVisible(), true);
     assert.equal(await ett.inputValue(), displayedEtt);
     await assertNoHorizontalOverflow(page);
+    await openPanel(page, 'panel-seating', 'Enter');
+    assert.equal(await page.getByLabel('Tipo di reggisella').inputValue(), 'dropper');
+    assert.equal(await page.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
+    await page.getByRole('button', { name: 'Sella', exact: true }).press('Space');
+    assert.equal(await page.getByLabel('Inclinazione (°)', { exact: true }).inputValue(), '-8');
     await openPanel(page, 'panel-cockpit');
     await page.locator('[data-select-front-end="handlebar"]').press('Enter');
     assert.equal(await page.locator('#front-end-handlebar_kind').inputValue(), 'drop');
@@ -342,6 +452,17 @@ async function run() {
     await mobile.locator('#file').setInputFiles(upload);
     await waitUntilReady(mobile);
     await assertOpenPanel(mobile, 'panel-geometry');
+    await openPanel(mobile, 'panel-seating', 'Enter');
+    const mobilePostKind = mobile.getByLabel('Tipo di reggisella');
+    const mobilePost = mobile.getByRole('button', { name: 'Reggisella', exact: true });
+    await mobilePost.press('Space');
+    await mobile.keyboard.press('Tab');
+    assert.equal(await mobile.getByRole('button', { name: 'Sella', exact: true }).evaluate((button) => button === document.activeElement), true);
+    await mobile.keyboard.press('Tab');
+    assert.equal(await mobilePostKind.evaluate((select) => select === document.activeElement), true);
+    assert.equal(await mobile.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
+    await assertNoHorizontalOverflow(mobile);
+    await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-seating-mobile.png') });
     await editAndReadPreview(mobile, () => mobile.locator('[data-view="cockpit"]').press('Space'));
     await openPanel(mobile, 'panel-cockpit', 'Enter');
     await mobile.locator('[data-select-front-end="handlebar"]').press('Enter');

@@ -269,7 +269,7 @@ def test_explicit_error_codes_paths_and_metadata():
     assert malformed['errors'][0]['path'] == '/contract_version'
     response = execute(request('frame.solve', {'document':fixture('road')}))
     assert response['engine']['id'] == 'python-reference'
-    assert set(response['generator_versions']) == {'geometry', 'front_end', 'wheels', 'tubes'}
+    assert set(response['generator_versions']) == {'geometry', 'front_end', 'wheels', 'tubes', 'seating'}
     assert len(response['host_adapter']['catalog_sha256']) == 64
     assert response['host_adapter']['catalog_source']
 

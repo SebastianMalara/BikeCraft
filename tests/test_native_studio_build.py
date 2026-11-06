@@ -28,6 +28,9 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch):
         initial = json.loads(response.read())
         changed = native_runtime.run('project.geometry', {'document': document,
             'changes': {'reach': document['frame']['geometry']['reach'] + 7}})['document']
+        changed = native_runtime.run('assembly.seating', {'document': changed,
+            'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150,
+                        'dropper_compression_mm': 150, 'saddle_tilt_deg': -8}})['document']
         connection.request('POST', '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
                            headers={'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']})
         response = connection.getresponse()
@@ -40,6 +43,7 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch):
         assert manifest['document_sha256'] == hashlib.sha256((folder / 'document.json').read_bytes()).hexdigest()
         checks = json.loads((folder / 'validation.json').read_text())
         assert all(check['passed'] for check in checks['step_roundtrip']['body_checks'])
+        assert checks['seating_checks']
         for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step')]:
             connection.request('GET', result['download'][kind])
             response = connection.getresponse()
@@ -47,7 +51,7 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch):
             assert response.status == 200
             assert hashlib.sha256(downloaded).hexdigest() == manifest['artifacts'][filename]['sha256']
         connection.request('GET', '/api/project')
-        assert json.loads(connection.getresponse().read())['document'] == document
+        assert json.loads(connection.getresponse().read())['document'] == initial['document']
     finally:
         connection.close()
         server.shutdown()

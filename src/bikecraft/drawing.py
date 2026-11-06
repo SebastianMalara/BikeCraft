@@ -24,10 +24,10 @@ def _radial_outline(profile):
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
-                      front_end=resolved.get("front_end"))
+                      front_end=resolved.get("front_end"), seating=resolved.get("seating"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -79,6 +79,57 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
             markup.append("</g>")
         markup.append("</g>")
 
+    def seating_projection():
+        """Draw generic envelope proxies; return conservative projected bounds."""
+        if not seating:
+            return []
+        extents = []
+        # Draw structural cylinders before the shell so the shell stays in front.
+        for component in sorted(seating["primitives"], key=lambda c: c["kind"] == "saddle_shell"):
+            if component["kind"] == "cylinder":
+                a, b = project(component["start_mm"]), project(component["end_mm"])
+                radius = component["diameter_mm"] / 2
+                rail = component['id'].startswith('saddle_rail_')
+                group, color = ('saddle', '#8f9a92') if rail else ('post', '#718b7b')
+                markup.append(f'<g data-seating="{group}">')
+                polyline([component["start_mm"], component["end_mm"]], color, component["diameter_mm"])
+                markup.append('</g>')
+                extents.extend([(x + dx*radius, y + dy*radius) for x, y in (a, b) for dx in (-1, 1) for dy in (-1, 1)])
+            elif component["kind"] == "saddle_shell":
+                origin = component['origin_mm']
+                xaxis, yaxis, zaxis = (component[key] for key in ('x_axis','y_axis','z_axis'))
+                def world(section, y, z):
+                    return [origin[i]+section['x_mm']*xaxis[i]+y*yaxis[i]+z*zaxis[i] for i in range(3)]
+                points = []
+                for section in component['sections']:
+                    z = section['top_mm'] if view == 'side' else (section['top_mm']+section['bottom_mm'])/2
+                    y = 0 if view == 'side' else section['half_width_mm']
+                    points.append(project(world(section,y,z)))
+                for section in reversed(component['sections']):
+                    z = section['bottom_mm'] if view == 'side' else (section['top_mm']+section['bottom_mm'])/2
+                    y = 0 if view == 'side' else -section['half_width_mm']
+                    points.append(project(world(section,y,z)))
+                coords = " ".join(f"{x:.3f},{y:.3f}" for x,y in points)
+                markup.append('<g data-seating="saddle">')
+                if view == 'top':
+                    # Each section projects to an ellipse in the horizontal plane.
+                    # Fill its projection as well as the longitudinal connecting
+                    # polygon so tilt and thickness contribute to the silhouette.
+                    for section in component['sections']:
+                        height=(section['top_mm']+section['bottom_mm'])/2
+                        center=project(world(section,0,height))
+                        rx=abs(zaxis[0])*(section['top_mm']-section['bottom_mm'])/2
+                        ry=abs(yaxis[1])*section['half_width_mm']
+                        if rx > 1e-9:
+                            markup.append(f'<ellipse cx="{center[0]:.3f}" cy="{center[1]:.3f}" rx="{rx:.3f}" ry="{ry:.3f}" fill="#333b37"/>')
+                        extents.extend([(center[0]-rx,center[1]-ry),(center[0]+rx,center[1]+ry)])
+                outline=' stroke="#202823" stroke-width="2" stroke-linejoin="round"' if view == 'side' else ''
+                markup.append(f'<polygon points="{coords}" fill="#333b37"{outline}/></g>')
+                extents.extend(points)
+            else:
+                raise ValueError("Unsupported seating primitive")
+        return extents
+
     if view == "side":
         if wheels:
             for wheel in wheels.values():
@@ -124,6 +175,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
+        for x, y in seating_projection():
+            x0, x1 = min(x0, x-25), max(x1, x+25)
+            z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
     else:
         width = spec.rear_tire_width or 50
@@ -145,6 +199,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
+        for x, y in seating_projection():
+            x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)
     title = "Profilo del telaio" if view == "side" else "Carro in pianta"

@@ -97,6 +97,7 @@ const geometryPanel = disclosure("panel-geometry", "Geometria telaio", "Posizion
 const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, piantone, giunzioni e movimento", "tubes");
 const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
+const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput);
 
@@ -112,6 +113,8 @@ function revealControl(control, focus = false) {
   if (component) selectComponent(component.dataset.frontEndDetails);
   const wheel = control.closest("[data-wheel-details]");
   if (wheel) { selectedWheel = wheel.dataset.wheelDetails; applyWheelView(); }
+  const seating = control.closest("[data-seating-details]");
+  if (seating) selectSeatingComponent(seating.dataset.seatingDetails);
   if (focus) control.focus();
 }
 function openInspector(id) {
@@ -120,6 +123,13 @@ function openInspector(id) {
 
 const frontEndPanel = $("#front-end-panel");
 cockpitPanel.append(frontEndPanel);
+const seatingPanel = $("#seating-panel");
+seatingInspector.append(seatingPanel);
+const seatingDetails = $("#seating-details");
+const attachSeating = $("#attach-seating");
+const seatingInputs = new Map();
+let selectedSeating = "post";
+let lastDropperSettings;
 const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
@@ -265,6 +275,162 @@ function syncFrontEnd(resolved) {
   }
   setFrontEndError();
   selectComponent(selectedComponent);
+}
+
+const seatingGroups = [
+  {
+    component: "post",
+    fields: [
+      ["post_kind", "Tipo di reggisella"], ["exposed_length_mm", "Lunghezza esposta (mm)"],
+      ["post_setback_mm", "Arretramento morsetto (mm)"], ["dropper_compression_mm", "Compressione (mm)"],
+    ],
+    help: "Misura la lunghezza esposta lungo l’asse, dalla sommità del piantone al livello delle rotaie a piena estensione. L’arretramento del morsetto è orizzontale.",
+    advancedTitle: "Inserimento e dimensioni del reggisella",
+    advanced: [
+      ["post_diameter_mm", "Ø reggisella (mm)"], ["dropper_travel_mm", "Corsa (mm)"],
+      ["insertion_mm", "Inserimento (mm)"], ["minimum_insertion_mm", "Inserimento minimo (mm)"],
+      ["free_insertion_depth_mm", "Profondità libera (mm)"],
+    ],
+  },
+  {
+    component: "saddle",
+    fields: [["saddle_fore_aft_mm", "Posizione longitudinale (mm)"], ["saddle_tilt_deg", "Inclinazione (°)"]],
+    help: "La posizione è positiva verso l’anteriore lungo l’asse della sella. L’inclinazione è positiva con la punta verso l’alto.",
+    advancedTitle: "Dimensioni e rotaie della sella",
+    advanced: [
+      ["saddle_length_mm", "Lunghezza sella (mm)"], ["saddle_width_mm", "Larghezza sella (mm)"],
+      ["saddle_thickness_mm", "Spessore sella (mm)"], ["rail_to_top_mm", "Distanza rotaie–sommità (mm)"],
+    ],
+  },
+];
+const dropperFields = ["dropper_travel_mm", "dropper_compression_mm"];
+
+function seatingInputGrid(entries) {
+  const grid = document.createElement("div");
+  grid.className = "input-grid";
+  for (const [key, title] of entries) {
+    const label = document.createElement("label");
+    label.textContent = title;
+    let input;
+    if (key === "post_kind") {
+      label.className = "wide";
+      input = document.createElement("select");
+      input.add(new Option("Rigido", "rigid"));
+      input.add(new Option("Telescopico (dropper)", "dropper"));
+      input.setAttribute("aria-describedby", "seating-kind-help");
+    } else {
+      input = document.createElement("input");
+      input.type = "number";
+      input.step = "any";
+      input.required = key !== "free_insertion_depth_mm";
+      if (!input.required) input.setAttribute("aria-describedby", "seating-depth-help");
+    }
+    input.id = "seating-" + key;
+    input.disabled = true;
+    seatingInputs.set(key, input);
+    label.append(input);
+    grid.append(label);
+  }
+  return grid;
+}
+
+for (const {component, fields: entries, help, advancedTitle, advanced: extra} of seatingGroups) {
+  const section = document.createElement("div");
+  section.id = "seating-" + component;
+  section.dataset.seatingDetails = component;
+  section.hidden = true;
+  const note = document.createElement("p");
+  note.textContent = help;
+  const advanced = document.createElement("details");
+  advanced.className = "advanced-controls";
+  const summary = document.createElement("summary");
+  summary.textContent = advancedTitle;
+  advanced.append(summary, seatingInputGrid(extra));
+  if (component === "post") {
+    const depthHelp = document.createElement("p");
+    depthHelp.id = "seating-depth-help";
+    depthHelp.textContent = "Lascia vuoto se la profondità libera è sconosciuta.";
+    const totalLength = document.createElement("p");
+    totalLength.id = "seating-total-length";
+    advanced.append(depthHelp, totalLength);
+  }
+  section.append(seatingInputGrid(entries), note);
+  if (component === "post") {
+    const kindHelp = document.createElement("p");
+    kindHelp.id = "seating-kind-help";
+    kindHelp.textContent = "Il progetto salva corsa e compressione a zero per il reggisella rigido. Tornando al telescopico in questa sessione ritrovi gli ultimi valori validi.";
+    section.append(kindHelp);
+  }
+  section.append(advanced);
+  seatingDetails.append(section);
+}
+
+function selectSeatingComponent(component) {
+  selectedSeating = component;
+  for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.selectSeating === component));
+  }
+  for (const section of seatingDetails.querySelectorAll("[data-seating-details]")) {
+    section.hidden = section.dataset.seatingDetails !== component;
+  }
+  for (const element of drawing.querySelectorAll("[data-seating]")) {
+    element.classList.toggle("selected-seating", element.dataset.seating === component);
+  }
+}
+for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
+  button.addEventListener("click", () => selectSeatingComponent(button.dataset.selectSeating));
+}
+
+function setSeatingError(message = "") {
+  const error = $("#seating-error");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function syncSeatingKind(mounted) {
+  const dropper = mounted && seatingInputs.get("post_kind").value === "dropper";
+  for (const key of dropperFields) {
+    const input = seatingInputs.get(key);
+    input.disabled = !dropper;
+    input.parentElement.hidden = !dropper;
+  }
+}
+
+function syncSeating(resolved, resetInputs) {
+  const seating = documentState.seating;
+  attachSeating.hidden = Boolean(seating);
+  seatingDetails.hidden = !seating;
+  if (resetInputs) {
+    lastDropperSettings = undefined;
+    for (const advanced of seatingDetails.querySelectorAll("details")) advanced.open = false;
+  }
+  if (seating?.post_kind === "dropper") {
+    lastDropperSettings = {travel: seating.dropper_travel_mm, compression: seating.dropper_compression_mm};
+  }
+  for (const [key, input] of seatingInputs) {
+    input.disabled = !seating;
+    const value = seating?.[key] ?? "";
+    const current = input.type === "number" && input.value !== "" ? input.valueAsNumber : input.value;
+    if (current !== value || input.validity.badInput) input.value = value;
+  }
+  syncSeatingKind(Boolean(seating));
+  if (resolved) {
+    const metrics = resolved.metrics;
+    for (const [id, key] of [["height", "saddle_height_mm"], ["vertical", "saddle_vertical_mm"], ["setback", "saddle_setback_mm"]]) {
+      $("#seating-" + id).textContent = metrics[key].toFixed(1) + " mm";
+    }
+    const insertionStatus = $("#seating-insertion-status");
+    insertionStatus.dataset.fit = metrics.available_insertion;
+    insertionStatus.textContent = {
+      unknown: "Profondità libera sconosciuta.",
+      fits: "Inserimento entro la profondità libera dichiarata.",
+      exceeds: "Inserimento oltre la profondità libera dichiarata.",
+    }[metrics.available_insertion];
+    $("#seating-total-length").textContent =
+      "Lunghezza assiale totale a piena estensione · " + metrics.total_length_mm.toFixed(1) + " mm";
+  }
+  setSeatingError();
+  selectSeatingComponent(selectedSeating);
 }
 
 for (const [position, title] of [["front", "Ruota anteriore"], ["rear", "Ruota posteriore"]]) {
@@ -483,6 +649,7 @@ function syncControls() {
   retryCore.hidden = !retryCoreAction;
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
+  attachSeating.disabled = !ready;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
   const frameLock = $("#lock-frame");
   frameLock.disabled = !ready;
@@ -624,6 +791,7 @@ function render(result, resetInputs) {
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   applyWheelView();
   syncFrontEnd(result.front_end);
+  syncSeating(result.seating, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
@@ -635,10 +803,15 @@ function render(result, resetInputs) {
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 
+function editValue(input) {
+  if (input.type !== "number") return input.value;
+  return input.value === "" ? null : input.valueAsNumber;
+}
+
 function inputChanges(controls, current) {
   return Object.fromEntries([...controls]
     .filter(([, input]) => !input.disabled)
-    .map(([key, input]) => [key, input.type === "number" ? input.valueAsNumber : input.value])
+    .map(([key, input]) => [key, editValue(input)])
     .filter(([key, value]) => value !== current[key]));
 }
 
@@ -664,7 +837,7 @@ function previewPayload() {
     if (tubeFields.has(key)) {
       if (input.value !== frame[key].code) changes[key] = {code: input.value, trim_start: 0, reverse: false};
     } else {
-      const value = input.type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value;
+      const value = editValue(input);
       if (value !== frame[key]) changes[key] = value;
     }
   }
@@ -684,6 +857,10 @@ function previewPayload() {
     Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
     Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
   );
+  const seatingChanges = documentState.seating ? inputChanges(seatingInputs, documentState.seating) : {};
+  if (seatingChanges.post_kind === "rigid") {
+    Object.assign(seatingChanges, {dropper_travel_mm: 0, dropper_compression_mm: 0});
+  }
   return {
     document: documentState,
     changes,
@@ -692,6 +869,7 @@ function previewPayload() {
     ...(documentState.front_end && {
       front_end_changes: inputChanges(frontEndInputs, documentState.front_end),
     }),
+    ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
     view,
   };
 }
@@ -702,7 +880,7 @@ function clearDownloads() {
   $("#step").removeAttribute("href");
 }
 
-function invalidPreview(error, frontEndEdit, control) {
+function invalidPreview(error, editPanel, control) {
   control = error.control ?? control;
   revealControl(control);
   if (control?.matches("input, select")) control.setAttribute("aria-invalid", "true");
@@ -710,10 +888,12 @@ function invalidPreview(error, frontEndEdit, control) {
   view = renderedView;
   syncControls();
   status(error.message, true);
-  if (frontEndEdit) setFrontEndError(error.message);
+  const panel = control?.closest("#front-end-panel, #seating-panel") ?? editPanel;
+  if (panel === frontEndPanel) setFrontEndError(error.message);
+  if (panel === seatingPanel) setSeatingError(error.message);
 }
 
-async function update(ticket, payload, frontEndEdit, control) {
+async function update(ticket, payload, editPanel, control) {
   try {
     const {view: projectView, ...edits} = payload;
     const operation = "changes" in edits ? "project.geometry" : undefined;
@@ -729,15 +909,15 @@ async function update(ticket, payload, frontEndEdit, control) {
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => {
         status("Aggiornamento delle quote…");
-        return update(++revision, payload, frontEndEdit, control);
+        return update(++revision, payload, editPanel, control);
       });
     } else {
-      invalidPreview(error, frontEndEdit, control);
+      invalidPreview(error, editPanel, control);
     }
   }
 }
 
-function scheduleUpdate(changed, frontEndEdit = false, control = null) {
+function scheduleUpdate(changed, control = null) {
   clearTimeout(timer);
   const ticket = ++revision;
   core.discardPending();
@@ -746,16 +926,19 @@ function scheduleUpdate(changed, frontEndEdit = false, control = null) {
     clearDownloads();
   }
   setFrontEndError();
+  setSeatingError();
   for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
+  const editPanel = control?.closest("#front-end-panel, #seating-panel");
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
+    const draftPanel = payload.seating_changes ? seatingPanel : hasFrontEndChanges ? frontEndPanel : null;
     previewState = "pending";
     syncControls();
     status("Aggiornamento delle quote…");
-    timer = setTimeout(() => update(ticket, payload, frontEndEdit || hasFrontEndChanges, control), 100);
+    timer = setTimeout(() => update(ticket, payload, editPanel ?? draftPanel, control), 100);
   } catch (error) {
-    invalidPreview(error, frontEndEdit, control);
+    invalidPreview(error, editPanel, control);
   }
 }
 
@@ -777,6 +960,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess) {
     } else {
       status(error.message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
+      if (operation === "assembly.seating") setSeatingError(error.message);
     }
   } finally {
     replacing = false;
@@ -796,6 +980,13 @@ attachFrontEnd.addEventListener("click", () => {
     $("[data-select-front-end='stem']").focus();
   });
 });
+attachSeating.addEventListener("click", () => {
+  setSeatingError();
+  commitProjectEdit("assembly.seating", {}, "Sella e reggisella aggiunti al progetto.", () => {
+    openInspector("panel-seating");
+    $("[data-select-seating='post']").focus();
+  });
+});
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
   nameInput.value = lastResult.effective_geometry.name;
@@ -808,11 +999,26 @@ $("#restore-geometry").addEventListener("click", () => {
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
   if (event.target === handlebarType) syncHandlebarKind(true);
+  if (event.target === seatingInputs.get("post_kind")) {
+    const travel = seatingInputs.get("dropper_travel_mm");
+    if (event.target.value === "dropper" && documentState.seating.post_kind === "rigid") {
+      const exposed = Number(seatingInputs.get("exposed_length_mm").value);
+      travel.value = lastDropperSettings?.travel ?? Math.max(0, Math.min(100, exposed - 10));
+      seatingInputs.get("dropper_compression_mm").value = lastDropperSettings?.compression ?? 0;
+    }
+    syncSeatingKind(true);
+  }
   if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") {
-    scheduleUpdate(true, frontEndPanel.contains(event.target), event.target);
+    scheduleUpdate(true, event.target);
   }
 });
 drawing.addEventListener("click", event => {
+  const seating = event.target.closest("[data-seating]");
+  if (seating) {
+    selectSeatingComponent(seating.dataset.seating);
+    openInspector("panel-seating");
+    return;
+  }
   const component = event.target.closest("[data-component]");
   if (component) {
     selectComponent(component.dataset.component);
@@ -846,6 +1052,7 @@ async function replaceProject(load, options) {
     view = viewForProject(projectView, result.document);
     selectedWheel = "rear";
     selectedComponent = "stem";
+    selectedSeating = "post";
     openInspector("panel-geometry");
     render(result, true);
     previewState = "ready";

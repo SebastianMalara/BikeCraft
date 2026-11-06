@@ -57,6 +57,9 @@
       <circle cx="12" cy="12" r="2"/>
       <path d="M12 3v7m9 2h-7m-2 9v-7m-9-2h7"/>
     </symbol>
+    <symbol id="icon-saddle" viewBox="0 0 24 24">
+      <path d="M3 7c4 0 6 3 10 3h7a1 1 0 0 1 0 2h-8C7 12 3 11 3 7zm6 5 2 3h4l3-3m-5 3-2 6"/>
+    </symbol>
   </svg>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
@@ -120,6 +123,24 @@
                 <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno"></div>
               </div>
               <p id="front-end-error" class="dialog-error" hidden></p>
+            </section>
+            <section class="group seating-panel" id="seating-panel" aria-label="Sella e reggisella">
+              <button id="attach-seating" type="button" disabled>Aggiungi sella e reggisella</button>
+              <div id="seating-details" hidden>
+                <p>Componenti generici per lo studio della posizione in sella.</p>
+                <div class="actions" role="group" aria-label="Componenti della seduta">
+                  <button type="button" data-select-seating="post" aria-controls="seating-post">Reggisella</button>
+                  <button type="button" data-select-seating="saddle" aria-controls="seating-saddle">Sella</button>
+                </div>
+                <p id="seating-fit-reference">Quote dal centro del movimento centrale (BB) al centro superiore della sella.</p>
+                <dl class="seating-metrics" aria-describedby="seating-fit-reference">
+                  <dt>Altezza radiale</dt><dd id="seating-height">—</dd>
+                  <dt>Quota verticale</dt><dd id="seating-vertical">—</dd>
+                  <dt>Arretramento orizzontale</dt><dd id="seating-setback">—</dd>
+                </dl>
+                <p id="seating-insertion-status"></p>
+              </div>
+              <p id="seating-error" class="dialog-error" hidden></p>
             </section>
           </fieldset>
         </form>

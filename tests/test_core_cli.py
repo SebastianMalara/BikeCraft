@@ -13,7 +13,8 @@ def invoke(*args):
 def test_contract_cli_schema_success_and_structured_failure(tmp_path):
     schema = json.loads(invoke('core-schema').stdout)
     assert schema['contract_version'] == 1
-    assert len(schema['operations']) == 12
+    assert len(schema['operations']) == 13
+    assert 'document' in schema['operations']['assembly.seating']['properties']
     assert 'document' in schema['operations']['frame.solve']['properties']
     path = tmp_path/'request.json'
     path.write_text(json.dumps({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}}))
@@ -58,9 +59,10 @@ def test_inventory_operations_fixtures_and_proofs_remain_linked():
     from bikecraft.reference_engine import operation_schemas
     matrix = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
     assert {row['id'] for row in matrix['operations']} == set(operation_schemas())
-    proofs = {node.name for node in ast.walk(ast.parse(Path(matrix['proof_suite']).read_text()))
-              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
     for row in matrix['operations']:
+        proof_file = row.get('proof_suite', matrix['proof_suite'])
+        proofs = {node.name for node in ast.walk(ast.parse(Path(proof_file).read_text()))
+                  if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
         assert row['tests'] and set(row['tests']) <= proofs
         for fixture in row['fixtures']:
             assert (Path(matrix['fixture_root']) / fixture).is_file(), fixture

@@ -15,7 +15,7 @@ BikeCAD documenta la visibilità per componente, una vista ausiliaria dei foderi
 Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel PR indicare la prova eseguita e il risultato; una voce non pertinente richiede una breve motivazione. Una funzione futura non va presentata come disponibile. Per le scelte di disclosure: [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/); per semantica e tastiera: [W3C Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) e [W3C Accordion](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/).
 
 1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
-2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare gruppi richiudibili per Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit e Progetto, con dettagli avanzati apribili su richiesta. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
+2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare gruppi richiudibili per Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella e Progetto, con dettagli avanzati apribili su richiesta. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
 3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi.
 4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
 5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
@@ -25,7 +25,7 @@ Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel 
 
 | Scenario | Prova e risultato atteso |
 |---|---|
-| Primo accesso | Identificare le cinque aree per compito; i controlli principali sono reperibili senza aprire dettagli avanzati. |
+| Primo accesso | Identificare le sei aree per compito; i controlli principali sono reperibili senza aprire dettagli avanzati. |
 | Apertura e chiusura | Espandere e richiudere un gruppo con mouse e con `Enter`/`Spazio`; nome e stato accessibile concordano e i valori immessi restano invariati. |
 | Selezione contestuale | Selezionare un componente dal disegno e dal controllo equivalente; il gruppo pertinente si apre e identifica la selezione senza perdere il contesto. |
 | Errore in un gruppo chiuso | Causare un errore di validazione, chiudere il gruppo e riprovare: stato ed errore restano visibili e il campo è raggiungibile per la correzione. |
@@ -41,13 +41,21 @@ Il runner verifica disclosure da tastiera, selezione contestuale, quote alternat
 
 ### Icone di orientamento
 
-Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei cinque gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
+Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
 
 Il runner verifica che le icone siano visibili e i pulsanti si trovino con le loro etichette. Registra schermate dei controlli a 1366 × 768 e 390 × 844 CSS px. Le prove di tastiera, stato, recupero e persistenza seguono la matrice sopra.
 
 ### Contratto R1B · Manubrio e pianta cockpit
 
 Nel gruppo **Forcella e cockpit**, selezionare **Manubrio** e scegliere Flat o Drop. Le quote inattive sono nascoste e conservate, con unità e convenzioni di misura esplicite per le attive. Il cambio di tipo modifica la rappresentazione e mantiene la selezione. La pianta cockpit è disponibile con un avantreno montato, anche per il flat; aprire un progetto senza avantreno ripristina la vista laterale. Selezionare un elemento nella pianta rivela il relativo ispettore. La nuova funzione usa gli stessi stati di errore, recupero e salvataggio delle quote esistenti.
+
+### Contratto R2 · Sella e reggisella
+
+Il gruppo **Sella** aggiunge l’assieme generico e presenta selettori **Reggisella** e **Sella** equivalenti alla selezione nel disegno. Esposizione, arretramento e posizione/inclinazione sono primari; dimensioni e inserimento sono in dettagli chiusi. Corsa e compressione sono visibili solo per il telescopico. La scocca sagomata e i rail schematici rendono riconoscibile la sella senza introdurre altri controlli. Le quote derivate dichiarano il riferimento superiore della sezione centrale, nelle coordinate del telaio. Profondità non fornita significa **sconosciuta**.
+
+Il cambio a rigido salva corsa/compressione nulle; tornando al telescopico nella stessa sessione si recuperano gli ultimi valori validi. La spiegazione è visibile accanto al tipo. Questa memoria temporanea si azzera quando si apre un altro documento; non viene salvata nel JSON del rigido. Un errore in un dettaglio nascosto riapre il percorso per correggerlo e il comando di ripristino conserva l’ultima geometria valida.
+
+Prove eseguite: inserimento, inclinazione negativa, compressione completa, cache del cambio tipo, JSON e riapertura, tastiera, desktop/390 px/reflow, errore e recupero, modifica offline senza richieste HTTP. Zoom reale al 200% e screen reader restano non verificati.
 
 ### Contratto CORE-03 · Calcolo locale e recupero
 

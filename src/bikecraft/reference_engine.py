@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import Field, StrictBool, StrictStr, ValidationError
 
 from . import __version__
-from .assembly import AssemblyDocument, add_front_end, load_project, resolve_assembly
+from .assembly import AssemblyDocument, add_front_end, add_seating, load_project, resolve_assembly
 from .core_contract import ContractModel, CoreRequest, CoreResponse
 from .catalog import get_tube, trimmed_profile, tube_volume
 from .geometry import solve
@@ -36,6 +36,7 @@ class ProjectGeometry(DocumentPayload):
     constraints: dict[str, Any] | None = None
     wheel_changes: dict[str, Any] = Field(default_factory=dict)
     front_end_changes: dict[str, Any] = Field(default_factory=dict)
+    seating_changes: dict[str, Any] = Field(default_factory=dict)
 
 
 class AssemblyFrontEnd(DocumentPayload):
@@ -68,7 +69,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'project.geometry': ProjectGeometry,
-             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd,
+             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd,
              'import.csv': ImportCSV}
 
 
@@ -123,7 +124,7 @@ def _dispatch(operation, payload):
         doc = load_project(payload.document)
         updated = apply_project_changes(doc, payload.changes or {}, payload.wheel_changes,
                                         mode=payload.mode, values=payload.values,
-                                        constraints=payload.constraints, front_end_changes=payload.front_end_changes)
+                                        constraints=payload.constraints, front_end_changes=payload.front_end_changes, seating_changes=payload.seating_changes)
         return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.solve':
         return resolve_assembly(AssemblyDocument.model_validate(payload.document))
@@ -133,6 +134,12 @@ def _dispatch(operation, payload):
         if payload.changes:
             doc = apply_project_changes(doc, {}, {}, front_end_changes=payload.changes)
         return {'document': doc.model_dump(mode='json')}
+    if operation == 'assembly.seating':
+        from .project_edits import apply_project_changes
+        doc = add_seating(load_project(payload.document))
+        if payload.changes:
+            doc = apply_project_changes(doc, {}, {}, seating_changes=payload.changes)
+        return {'document':doc.model_dump(mode='json')}
     if operation == 'import.csv':
         return import_with_preset(payload.csv_text, CSVImportPreset.model_validate(payload.preset), payload.rows)
     raise AssertionError('Operation was not validated')
@@ -144,7 +151,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
                 'generator_versions': {'geometry': 'legacy-python-0.1.0', 'front_end': 'legacy-python-0.1.0',
-                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0'},
+                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.2.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):
         response = CoreResponse(**envelope, ok=not errors, result=_json_ready(result), errors=errors or [])

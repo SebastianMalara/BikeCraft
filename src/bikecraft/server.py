@@ -40,6 +40,18 @@ def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
     return result
 
 @mcp.tool()
+def assembly_seating(document: dict, changes: dict | None = None) -> dict:
+    """Add or edit a generic saddle and rigid/dropper seatpost.
+
+    Dimensions are in mm, tilt in degrees (positive nose up). Seatpost follows
+    the upper seat-tube tangent. Unmeasured insertion clearance remains unknown;
+    saddle height is BB-to-center-top distance, not a rider-fit recommendation.
+    """
+    result = native_runtime.run("assembly.seating", {"document": document, "changes": changes or {}})
+    result["seating"] = native_runtime.run("assembly.solve", {"document": result["document"]})["seating"]
+    return result
+
+@mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:
     """Create a versioned project with explicit assumed provenance."""
     result = native_runtime.run("project.new", {"preset": preset, "name": name})

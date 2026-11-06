@@ -36,6 +36,23 @@ def main():
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
+    from bikecraft.assembly import add_seating
+    seated = add_seating(load_project(assembly)).model_dump(mode='json')
+    dropper = copy.deepcopy(seated)
+    dropper['seating'].update(post_kind='dropper', dropper_travel_mm=150,
+                              dropper_compression_mm=150, saddle_tilt_deg=-8,
+                              saddle_fore_aft_mm=25, free_insertion_depth_mm=100)
+    documents['assembly_seating'] = seated
+    documents['assembly_dropper'] = dropper
+    add('seating-add', 'assembly.seating', {'document': road})
+    add('seating-solve', 'assembly.solve', {'document': seated})
+    add('dropper-solve', 'assembly.solve', {'document': dropper})
+    add('seating-edit', 'project.geometry', {'document': seated,
+        'seating_changes': {'saddle_tilt_deg': 10, 'post_setback_mm': 0}})
+    add('seating-invalid', 'project.geometry', {'document': seated,
+        'seating_changes': {'insertion_mm': 10}})
+    add('seating-dropper-invalid', 'assembly.seating', {'document': seated,
+        'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150, 'dropper_compression_mm': 151}})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     add('place', 'component.place', {'request': {'source': {'name': 'source', 'origin_mm': [3,7,11], 'x_axis':[0,1,0], 'z_axis':[1,0,0], 'basis':'proxy'}, 'target': {'name':'target', 'origin_mm':[70,-5,32], 'x_axis':[1,0,0], 'z_axis':[0,1,0], 'basis':'derived'}, 'facing':'opposed', 'roll_deg':47, 'offset_mm':23}})
     target = copy.deepcopy(road)

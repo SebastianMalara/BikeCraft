@@ -4,12 +4,14 @@
 
 [Avvio dello Studio e assieme Albarda](README-BIKECRAFT.md) · [Piano di copertura e specifiche](docs/specs/README.md)
 
-BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistica e componenti documentati a un modello SolidCraft. Il caso iniziale è la **Nordest Albarda 3 M**, con una scelta **dimostrativa** di tubi Columbus: non è una ricostruzione dei tubi OEM Nordest.
+BikeCraft è un prototipo di progettazione ciclistica con Studio web, core geometrico Rust/WASM, CLI e server MCP. Genera modelli SolidCraft e STEP da geometria e componenti parametrici. Offre preset strada, gravel e MTB rigida; la Nordest Albarda rimane un caso di regressione, non l’unico progetto supportato.
 
 Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. Questo prototipo è indipendente.
 
 ## Cosa funziona
 
+- Studio con quote, blocchi, viste 2D e gruppi di controlli richiudibili. Ruote e avantreno generici con manubri flat/drop.
+- [Sella e reggisella rigido/dropper](docs/specs/seating-assembly.md) parametrici, corsa e posizione, quote dal BB e profondità d’inserimento esplicita. Modelli di studio, disponibili anche in CAD/STEP.
 - Catalogo curato con **23 tubi Columbus** circolari e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
 - Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
 - Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
@@ -22,11 +24,12 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 
 ## Avvio
 
-Richiede Python 3.11+ e `solidcraft-cli` installato per costruire il CAD. Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
+Richiede Python 3.11+ e il core Rust compilato; `solidcraft-cli` serve per costruire il CAD. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md). Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
+cargo build --release --locked -p bikecraft-core-cli
 .venv/bin/bikecraft catalog --kind tube
 .venv/bin/bikecraft solve examples/albarda-m.json
 .venv/bin/bikecraft interfaces examples/albarda-m.json

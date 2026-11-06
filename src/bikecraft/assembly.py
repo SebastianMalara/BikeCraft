@@ -6,6 +6,7 @@ from pydantic import Field, model_validator
 
 from .geometry import solve
 from .frontend import FrontEndSpec, resolve_front_end
+from .seating import SeatingSpec, resolve_seating
 from .models import StrictModel
 from .specifications import SpecDocument, load_document
 
@@ -48,6 +49,7 @@ class AssemblyDocument(StrictModel):
     frame: SpecDocument
     wheels: WheelPair
     front_end: FrontEndSpec | None = None
+    seating: SeatingSpec | None = None
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
@@ -60,8 +62,8 @@ class AssemblyDocument(StrictModel):
         return self
 
 
-def add_front_end(document):
-    """Add generic parametric front-end proxies, promoting a frame if needed."""
+def promote_assembly(document):
+    """Promote a frame using explicit generic wheel assumptions."""
     if isinstance(document, SpecDocument):
         frame = document.geometry
         def wheel(bsd, height, width, old):
@@ -76,6 +78,21 @@ def add_front_end(document):
         document = AssemblyDocument(frame=document, wheels=wheels)
     if not isinstance(document, AssemblyDocument):
         raise ValueError('Expected a frame or assembly document')
+    return document
+
+
+def add_seating(document):
+    document = promote_assembly(document)
+    if document.seating is not None:
+        return document
+    data = document.model_dump(mode='json')
+    data['seating'] = SeatingSpec().model_dump(mode='json')
+    return AssemblyDocument.model_validate(data)
+
+
+def add_front_end(document):
+    """Add generic parametric front-end proxies, promoting a frame if needed."""
+    document = promote_assembly(document)
     if document.front_end is not None:
         return document
     data = document.model_dump(mode='json')
@@ -145,6 +162,7 @@ def resolve_assembly(document, *, geometry=None):
         front_end['warnings'].append('Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use.')
     return {
         "front_end": front_end,
+        "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "geometry": geometry,
         "wheels": wheels,
         "ground": {
