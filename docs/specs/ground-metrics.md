@@ -20,12 +20,14 @@ La soluzione usa il ramo mostrato; inviluppi che non possono condividere un pian
 
 L'asse sterzo nel telaio è `u = (-cos h, sin h)` nel piano XZ, con `h` angolo sterzo dichiarato. Dopo la rotazione si ottiene `u'`. `effective_head_angle_deg = atan2(u'_z, -u'_x)` è riferito al suolo. L'avancorsa `trail_mm` è la coordinata X dell'intersezione tra asse sterzo e suolo meno la X del contatto anteriore: è positiva quando l'intersezione è davanti al contatto. Se l'asse è parallelo al suolo entro `|u'_z| < 1e-12`, l'intersezione non è definita e `trail_mm` è `null`. La lunghezza forcella resta la distanza rettilinea **crown-to-axle**, mentre l'offset è perpendicolare all'asse sterzo; non va confusa con la componente assiale della forcella. [BikeCAD: fork offset](https://www.bikecad.ca/fork_offset) · [BikeCAD: lock frame e ruote](https://www.bikecad.ca/lock_frame).
 
-BikeCAD descrive lo scavalco come distanza dal suolo alla parte superiore del tubo orizzontale a metà lunghezza ([fonte](https://www.bikecad.ca/standover_height)). Qui `standover_mm` usa una convenzione specifica e riproducibile: il punto più alto della **sezione circolare normale** al segmento rettilineo modellato tra `seat_top` e `top_head_joint`, nel suo punto medio assiale. Dopo aver ruotato gli estremi nel riferimento a terra, con `Δx` e `Δz` differenze degli estremi e `r` raggio esterno del tubo:
+BikeCAD descrive lo scavalco come distanza dal suolo alla parte superiore del tubo orizzontale a metà lunghezza ([fonte](https://www.bikecad.ca/standover_height)). Per il tubo standard senza override, `standover_mm` usa una convenzione specifica e riproducibile: il punto più alto della **sezione circolare normale** al segmento rettilineo modellato tra `seat_top` e `top_head_joint`, nel suo punto medio assiale. Dopo aver ruotato gli estremi nel riferimento a terra, con `Δx` e `Δz` differenze degli estremi e `r` raggio esterno del tubo:
 
 ```text
 standover = (z'_inizio + z'_fine)/2 - z_suolo
             + r |Δx| / hypot(Δx, Δz)
 ```
+
+Con un [orizzontale personalizzato](advanced-tubing.md), il riferimento è invece la sezione a metà della **lunghezza sviluppata** del percorso, includendo gli archi. Il risultato usa il più alto dei campioni del contorno esterno di quella sezione, trasformati nel riferimento a terra con l’orientamento impostato. È quindi una quota campionata, non l’estremo analitico continuo del profilo né il massimo lungo tutto il tubo; non certifica il confronto con ogni convenzione BikeCAD.
 
 Per un tubo inclinato l'apice della sezione è spostato anche in X: non è necessariamente l'intersezione della superficie con la verticale passante per la X del centro della sezione. Il segmento termina alla giunzione modellata con inset e può differire da una linea nominale tra assi dei tubi. Questa definizione non sostiene equivalenza numerica completa con BikeCAD, né verifica la luce per il ciclista.
 
