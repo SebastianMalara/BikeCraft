@@ -1,0 +1,201 @@
+"""Run the independent CORE-01 witnesses against the native engine too.
+
+Opt in with BIKECRAFT_RUST_INTEGRATION=1 after `cargo build --release`.
+The native host stays alive across requests; an invalid request must not kill it.
+CSV parsing remains a Python host responsibility and is explicitly tested as such.
+"""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+
+import pytest
+import test_core_contract as witnesses
+from test_core_contract import *  # noqa: F403 — same independent witnesses, new engine
+from bikecraft.reference_engine import execute as python_execute
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope='module')
+def native():
+    if os.environ.get('BIKECRAFT_RUST_INTEGRATION') != '1':
+        pytest.skip('Set BIKECRAFT_RUST_INTEGRATION=1 after building the Rust host')
+    binary = ROOT / 'target/release/bikecraft-core-cli'
+    assert binary.is_file(), 'cargo build --release --locked is required'
+    process = subprocess.Popen([str(binary), '--catalog', str(ROOT/'src/bikecraft/data/catalog.json')],
+                               text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def call(request):
+        process.stdin.write(json.dumps(request)+'\n')
+        process.stdin.flush()
+        line = process.stdout.readline()
+        assert line, f'Rust host exited: {process.poll()}'
+        return json.loads(line)
+    yield call
+    process.stdin.close()
+    process.wait(timeout=10)
+    stderr = process.stderr.read()
+    process.stdout.close(); process.stderr.close()
+    assert process.returncode == 0, stderr
+
+
+@pytest.fixture(autouse=True)
+def native_witness_engine(monkeypatch, native):
+    monkeypatch.setattr(witnesses, 'execute', native)
+
+
+def test_real_bikecad_csv_import_reference_values(native):
+    # CSV parsing is intentionally outside the pure core. Its normalized result
+    # enters Rust for solving, retaining imported evidence and units.
+    csv_text = (witnesses.FIXTURES/'bikecad_numeric.csv').read_text()
+    payload = {'csv_text':csv_text, 'preset':witnesses.fixture('bikecad_preset'), 'rows':[0]}
+    request = witnesses.request('import.csv', payload)
+    host_result = python_execute(request)
+    assert host_result['ok']
+    native_result = native(request)
+    assert not native_result['ok'] and native_result['errors'][0]['code'] == 'host_operation'
+    document = host_result['result']['results'][0]['document']
+    assert document['evidence']['seat_angle']['basis'] == 'imported'
+    solved = native(witnesses.request('frame.solve', {'document':document}))
+    assert solved['ok'], solved
+    assert solved['result']['wheelbase_frame_coordinates'] == pytest.approx(990, abs=1, rel=0)
+
+
+def test_explicit_error_codes_paths_and_metadata(native):
+    import hashlib
+    response = native(witnesses.request('project.new', {'preset':'road','unexpected':1}))
+    assert response['errors'][0]['code'] == 'validation_error'
+    assert response['errors'][0]['path'] == '/payload/unexpected'
+    malformed = native({'operation':'frame.solve','payload':{}})
+    assert malformed['errors'][0]['code'] == 'invalid_request'
+    assert malformed['errors'][0]['path'] == '/contract_version'
+    response = native(witnesses.request('frame.solve',{'document':witnesses.fixture('road')}))
+    assert response['engine']['id'] == 'rust-native'
+    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes'}
+    catalog = ROOT/'src/bikecraft/data/catalog.json'
+    assert response['host_adapter']['catalog_sha256'] == hashlib.sha256(catalog.read_bytes()).hexdigest()
+    assert response['host_adapter']['catalog_source']
+
+
+ANGLE_FIELDS = {'head_angle','seat_angle','top_tube_angle','ground_pitch_deg',
+                'declared_seat_chord_angle_deg','upper_seat_tangent_angle_deg'}
+
+
+def assert_parity(actual, expected, path=()):
+    """Absolute tolerances by physical quantity, never a broad relative epsilon."""
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict) and actual.keys() == expected.keys(), path
+        for key, value in expected.items(): assert_parity(actual[key], value, (*path,key))
+    elif isinstance(expected, list):
+        assert isinstance(actual,list) and len(actual) == len(expected), path
+        for index, value in enumerate(expected): assert_parity(actual[index],value,(*path,index))
+    elif type(expected) in (float,int):
+        assert type(actual) in (float,int), path
+        key = next((str(k) for k in reversed(path) if isinstance(k,str)), '')
+        tolerance = 1e-3 if 'volume' in key else 1e-8 if key in ANGLE_FIELDS or key.endswith('_deg') else 1e-9 if any(k in path for k in ('rotation','x_axis','z_axis','steering_axis')) else 1e-6
+        assert actual == pytest.approx(expected,abs=tolerance,rel=0), path
+    else:
+        assert actual == expected, path
+
+
+def equivalent(native, operation, payload):
+    request = witnesses.request(operation,payload,request_id='parity')
+    before = copy.deepcopy(request)
+    python = python_execute(request)
+    rust = native(request)
+    assert request == before
+    assert rust['ok'] == python['ok'], (operation, rust,python)
+    assert rust['request_id'] == python['request_id']
+    assert rust['contract_version'] == 1 and rust['engine']['id'] == 'rust-native'
+    if python['ok']:
+        assert rust['errors'] == []
+        assert_parity(rust['result'],python['result'])
+    else:
+        assert 'result' not in rust
+        assert rust['errors'][0]['code'] == python['errors'][0]['code'], (rust,python)
+        assert rust['errors'][0]['path'] == python['errors'][0]['path'], (rust,python)
+    return rust
+
+
+@pytest.mark.parametrize('name',['road','gravel','rigid_mtb','bent_seat','legacy_road','assembly_flat','assembly_drop'])
+def test_complete_resolved_model_matches_python(native,name):
+    document = witnesses.fixture(name)
+    if name.startswith('assembly'):
+        equivalent(native,'assembly.solve',{'document':document})
+        equivalent(native,'assembly.front_end',{'document':document})
+    else:
+        equivalent(native,'document.normalize',{'document':document})
+        equivalent(native,'frame.solve',{'document':document})
+        equivalent(native,'frame.interfaces',{'document':document})
+
+
+@pytest.mark.parametrize('preset',['blank','road','gravel','rigid_mtb'])
+def test_new_project_parity(native,preset):
+    equivalent(native,'project.new',{'preset':preset})
+    equivalent(native,'project.new',{'preset':preset,'name':'  Custom project  '})
+
+
+def test_document_comparison_and_partial_legacy_parity(native):
+    equivalent(native,'project.presets',{})
+    equivalent(native,'document.normalize',{'document':{'reach':390}})
+    a = witnesses.fixture('gravel'); b = copy.deepcopy(a)
+    b['geometry']['reach'] += 3
+    b['geometry']['stack'] += 2
+    b['constraints']['locked_fields'] = ['reach']
+    b['evidence']['reach'] = {'basis':'measured','reference':'fixture measurement','note':''}
+    equivalent(native,'document.compare',{'before':a,'after':b})
+
+
+@pytest.mark.parametrize('facing',['same','opposed'])
+@pytest.mark.parametrize('roll',[-180,0,47,180])
+def test_complete_rigid_transform_parity(native,facing,roll):
+    source = {'name':'source','origin_mm':[3,7,11],'x_axis':[0,1,0],'z_axis':[1,0,0],'basis':'proxy'}
+    target = {'name':'target','origin_mm':[70,-5,32],'x_axis':[1,0,0],'z_axis':[0,1,0],'basis':'derived'}
+    equivalent(native,'component.place',{'request':{'source':source,'target':target,'facing':facing,'roll_deg':roll,'offset_mm':23}})
+
+
+@pytest.mark.parametrize('reverse',[False,True])
+def test_full_tube_cut_parity(native,reverse):
+    equivalent(native,'tube.cut',{'code':'ZONL12670','length':500,'trim_start':23,'reverse':reverse})
+
+
+@pytest.mark.parametrize(('operation','payload'),[
+    ('frame.solve',{}),
+    ('frame.solve',{'document':None}),
+    ('project.new',{'preset':'unknown'}),
+    ('project.new',{'name':''}),
+    ('tube.cut',{'code':'unknown','length':100}),
+    ('tube.cut',{'code':'ZONL12670','length':-1}),
+    ('tube.cut',{'code':'ZONL12670','length':1000}),
+    ('tube.cut',{'code':'ZONL12670','length':True}),
+    ('project.geometry',{'document':{},'changes':[]}),
+    ('project.geometry',{'document':{},'wheel_changes':None}),
+    ('frame.solve',{'document':{'reach':100}}),
+    ('frame.solve',{'document':{'head_id':55,'head_od':52}}),
+    ('frame.solve',{'document':{'chainstay':210,'bb_drop':150,'top_joint_inset':90,'down_joint_inset':90}}),
+])
+def test_error_class_and_location_parity(native,operation,payload):
+    equivalent(native,operation,payload)
+    # A valid request after every failure must still succeed in the same host.
+    assert native(witnesses.request('project.presets',{}))['ok']
+
+
+def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
+    import sys
+    binary = ROOT/'target/release/bikecraft-core-cli'
+    capabilities = json.loads(subprocess.check_output([str(binary),'--capabilities'],text=True))
+    matrix = json.loads((ROOT/'docs/specs/core-operations-v1.json').read_text())
+    domain = {row['id'] for row in matrix['operations']} - {'import.csv'}
+    assert set(capabilities['operations']) == domain
+    assert capabilities['host_operations'] == ['import.csv']
+    output = tmp_path/'baseline.json'
+    subprocess.run([sys.executable,str(ROOT/'scripts/benchmark_rust.py'),'--iterations','2','--output',str(output)],
+                   cwd=ROOT,env={**os.environ,'PYTHONPATH':str(ROOT/'src')},capture_output=True,check=True)
+    report = json.loads(output.read_text())
+    assert len(report['fixtures']) == 6
+    assert report['catalog_sha256'] == python_execute(witnesses.request('project.presets',{}))['host_adapter']['catalog_sha256']
+    for fixture in report['fixtures']:
+        for kind in ('python','rust'):
+            assert len(fixture[kind]['samples_ms']) == 2
+            assert fixture[kind]['p95_ms'] == max(fixture[kind]['samples_ms'])

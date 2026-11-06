@@ -1,0 +1,351 @@
+//! Pure core: callers supply documents and validated catalog resources in memory.
+//! File access, transport, CSV import and CAD execution belong to host adapters.
+pub mod assembly;
+pub mod catalog;
+pub mod documents;
+pub mod frontend;
+pub mod geometry;
+pub mod interfaces;
+pub mod models;
+pub mod projects;
+
+use serde::Serialize;
+use serde_json::{json, Value};
+
+pub type CoreResult<T> = Result<T, CoreError>;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CoreError {
+    pub code: String,
+    pub path: String,
+    pub message: String,
+}
+
+impl CoreError {
+    pub fn new(
+        code: impl Into<String>,
+        path: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            code: code.into(),
+            path: path.into(),
+            message: message.into(),
+        }
+    }
+    pub fn validation(message: impl Into<String>) -> Self {
+        Self::new("validation_error", "/payload", message)
+    }
+    pub fn geometry(message: impl Into<String>) -> Self {
+        Self::new("geometry_error", "/payload", message)
+    }
+}
+impl std::fmt::Display for CoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}: {}", self.code, self.path, self.message)
+    }
+}
+impl std::error::Error for CoreError {}
+
+/// Only the records used by geometry cross the core boundary. The host owns
+/// the complete catalog and its provenance/fingerprint.
+#[derive(Debug, Clone)]
+pub struct Resources {
+    pub tubes: Vec<models::Tube>,
+}
+impl Resources {
+    pub fn from_catalog(catalog: &Value) -> CoreResult<Self> {
+        let tubes: Vec<models::Tube> = serde_json::from_value(
+            catalog
+                .get("tubes")
+                .cloned()
+                .ok_or_else(|| CoreError::validation("Catalog requires tubes"))?,
+        )
+        .map_err(|e| CoreError::validation(e.to_string()))?;
+        let mut codes = std::collections::HashSet::new();
+        for tube in &tubes {
+            tube.validate()?;
+            if !codes.insert(&tube.code) {
+                return Err(CoreError::validation("Duplicate tube code"));
+            }
+        }
+        Ok(Self { tubes })
+    }
+    pub fn tube(&self, code: &str) -> CoreResult<&models::Tube> {
+        self.tubes
+            .iter()
+            .find(|t| t.code == code)
+            .ok_or_else(|| CoreError::geometry(format!("Unknown tube code: {code}")))
+    }
+}
+
+pub const OPERATIONS: &[&str] = &[
+    "project.new",
+    "project.presets",
+    "document.normalize",
+    "document.compare",
+    "frame.solve",
+    "frame.interfaces",
+    "project.geometry",
+    "assembly.solve",
+    "assembly.front_end",
+    "component.place",
+    "tube.cut",
+];
+
+pub fn capabilities() -> Value {
+    json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
+           "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
+           "generator_versions":{"geometry":"rust-0.1.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.1.0"}})
+}
+
+fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
+    payload.get(name).ok_or_else(|| {
+        CoreError::new(
+            "validation_error",
+            format!("/payload/{name}"),
+            "Field required",
+        )
+    })
+}
+fn object_member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
+    let value = member(payload, name)?;
+    if !value.is_object() {
+        return Err(CoreError::new(
+            "validation_error",
+            format!("/payload/{name}"),
+            "Expected object",
+        ));
+    }
+    Ok(value)
+}
+fn check_payload(payload: &Value, fields: &[&str]) -> CoreResult<()> {
+    for key in payload.as_object().expect("validated payload").keys() {
+        if !fields.contains(&key.as_str()) {
+            return Err(CoreError::new(
+                "validation_error",
+                format!("/payload/{}", pointer(key)),
+                "Unknown field",
+            ));
+        }
+    }
+    Ok(())
+}
+fn pointer(s: &str) -> String {
+    s.replace('~', "~0").replace('/', "~1")
+}
+fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Value> {
+    let empty = json!({});
+    let fields: &[&str] = match operation {
+        "project.new" => &["preset", "name"],
+        "project.presets" => &[],
+        "document.normalize" | "frame.solve" | "frame.interfaces" | "assembly.solve" => {
+            &["document"]
+        }
+        "document.compare" => &["before", "after"],
+        "project.geometry" => &[
+            "document",
+            "changes",
+            "mode",
+            "values",
+            "constraints",
+            "wheel_changes",
+            "front_end_changes",
+        ],
+        "assembly.front_end" => &["document", "changes"],
+        "component.place" => &["request"],
+        "tube.cut" => &["code", "length", "trim_start", "reverse"],
+        // CSV mapping is explicitly an I/O/compatibility adapter operation,
+        // not a silent Python fallback from this pure library.
+        "import.csv" => {
+            return Err(CoreError::new(
+                "host_operation",
+                "/operation",
+                "CSV import is provided by the host adapter",
+            ))
+        }
+        _ => {
+            return Err(CoreError::new(
+                "unknown_operation",
+                "/operation",
+                "Unknown operation",
+            ))
+        }
+    };
+    check_payload(p, fields)?;
+    match operation {
+        "project.presets" => Ok(json!({"presets": projects::presets()})),
+        "project.new" => {
+            let preset = p.get("preset").unwrap_or(&Value::Null);
+            let preset = if p.get("preset").is_none() {
+                "blank"
+            } else {
+                preset.as_str().ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/preset", "Expected string")
+                })?
+            };
+            let name = match p.get("name") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_str().ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/name", "Expected string")
+                })?),
+            };
+            Ok(json!({"document": projects::new(preset, name, resources)?}))
+        }
+        "document.normalize" => documents::normalize(object_member(p, "document")?),
+        "document.compare" => {
+            documents::compare(object_member(p, "before")?, object_member(p, "after")?)
+        }
+        "frame.solve" | "frame.interfaces" => {
+            let doc = documents::load_document(object_member(p, "document")?)?;
+            let spec = models::frame_spec(&doc["geometry"])?;
+            if operation == "frame.solve" {
+                geometry::solve(&spec, resources)
+            } else {
+                interfaces::frame(&spec, resources)
+            }
+        }
+        "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.geometry" => {
+            for name in ["changes", "values", "constraints"] {
+                if let Some(v) = p.get(name) {
+                    if !v.is_null() && !v.is_object() {
+                        return Err(CoreError::new(
+                            "validation_error",
+                            format!("/payload/{name}"),
+                            "Expected object or null",
+                        ));
+                    }
+                }
+            }
+            for name in ["wheel_changes", "front_end_changes"] {
+                if p.get(name).is_some() {
+                    object_member(p, name)?;
+                }
+            }
+            if let Some(v) = p.get("mode") {
+                if !v.is_null() && !v.is_string() {
+                    return Err(CoreError::new(
+                        "validation_error",
+                        "/payload/mode",
+                        "Expected string or null",
+                    ));
+                }
+            }
+            Ok(
+                json!({"document": assembly::apply_geometry(object_member(p,"document")?, p, resources)?}),
+            )
+        }
+        "assembly.front_end" => {
+            let changes = if p.get("changes").is_some() {
+                object_member(p, "changes")?
+            } else {
+                &empty
+            };
+            Ok(
+                json!({"document": assembly::add_front_end(object_member(p,"document")?, changes, resources)?}),
+            )
+        }
+        "component.place" => interfaces::place(object_member(p, "request")?),
+        "tube.cut" => {
+            let code = member(p, "code")?.as_str().ok_or_else(|| {
+                CoreError::new("validation_error", "/payload/code", "Expected string")
+            })?;
+            let length = member(p, "length")?.as_f64().ok_or_else(|| {
+                CoreError::new("validation_error", "/payload/length", "Expected number")
+            })?;
+            let trim = p
+                .get("trim_start")
+                .unwrap_or(&Value::from(0))
+                .as_f64()
+                .ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/trim_start", "Expected number")
+                })?;
+            let reverse = p
+                .get("reverse")
+                .unwrap_or(&Value::Bool(false))
+                .as_bool()
+                .ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/reverse", "Expected boolean")
+                })?;
+            catalog::cut(code, length, trim, reverse, resources)
+        }
+        _ => unreachable!(),
+    }
+}
+
+fn validate_request(request: &Value) -> CoreResult<(&str, &Value)> {
+    let fail = |path, message| CoreError::new("invalid_request", path, message);
+    let r = request
+        .as_object()
+        .ok_or_else(|| fail("", "Expected object"))?;
+    match r.get("contract_version") {
+        Some(v) if v.is_u64() && v.as_u64() == Some(1) => (),
+        Some(_) => {
+            return Err(CoreError::new(
+                "unsupported_version",
+                "/contract_version",
+                "Expected integer 1",
+            ))
+        }
+        None => return Err(fail("/contract_version", "Field required")),
+    }
+    for key in r.keys() {
+        if !["contract_version", "operation", "payload", "request_id"].contains(&key.as_str()) {
+            return Err(fail(&format!("/{}", pointer(key)), "Unknown field"));
+        }
+    }
+    if let Some(id) = r.get("request_id") {
+        if !id.is_null() && !id.is_string() {
+            return Err(fail("/request_id", "Expected string or null"));
+        }
+    }
+    let operation = r
+        .get("operation")
+        .and_then(Value::as_str)
+        .ok_or_else(|| fail("/operation", "Expected string"))?;
+    let payload = r
+        .get("payload")
+        .filter(|v| v.is_object())
+        .ok_or_else(|| fail("/payload", "Expected object"))?;
+    Ok((operation, payload))
+}
+
+/// Run one immutable request. Resources are passed explicitly; no catalog I/O.
+pub fn execute(request: &Value, resources: &Resources) -> Value {
+    let outcome = validate_request(request).and_then(|(op, p)| dispatch(op, p, resources));
+    response(
+        request
+            .get("request_id")
+            .filter(|v| v.is_string())
+            .cloned()
+            .unwrap_or(Value::Null),
+        outcome,
+    )
+}
+
+/// Also handles malformed JSON and non-finite JSON literals without unwinding.
+pub fn execute_json(input: &str, resources: &Resources) -> Value {
+    match serde_json::from_str(input) {
+        Ok(request) => execute(&request, resources),
+        Err(error) => response(
+            Value::Null,
+            Err(CoreError::new("invalid_request", "", error.to_string())),
+        ),
+    }
+}
+
+fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
+    let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
+        "generator_versions":{"geometry":"rust-0.1.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.1.0"},
+        "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
+    match outcome {
+        Ok(value) => {
+            result["result"] = value;
+        }
+        Err(error) => {
+            result["errors"] = json!([error]);
+        }
+    }
+    result
+}

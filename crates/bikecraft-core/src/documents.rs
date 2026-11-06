@@ -1,0 +1,358 @@
+use crate::{models, CoreError, CoreResult};
+use serde_json::{json, Map, Value};
+
+pub(crate) const FIELDS: &[&str] = &[
+    "name",
+    "reach",
+    "stack",
+    "head_angle",
+    "head_length",
+    "seat_angle",
+    "seat_length",
+    "chainstay",
+    "bb_drop",
+    "rear_old",
+    "bb_width",
+    "bb_od",
+    "bb_bore",
+    "chainstay_layout",
+    "head_od",
+    "head_id",
+    "seat_od",
+    "seat_wall",
+    "seat_bend_height",
+    "seat_bend_offset",
+    "top_joint_inset",
+    "down_joint_inset",
+    "fork_length",
+    "fork_offset",
+    "lower_headset_stack",
+    "front_bsd",
+    "front_tire_height",
+    "rear_bsd",
+    "rear_tire_height",
+    "rear_tire_width",
+    "top_tube",
+    "down_tube",
+    "source_id",
+];
+pub(crate) const NUMERIC: &[&str] = &[
+    "reach",
+    "stack",
+    "head_angle",
+    "head_length",
+    "seat_angle",
+    "seat_length",
+    "chainstay",
+    "bb_drop",
+    "rear_old",
+    "bb_width",
+    "bb_od",
+    "bb_bore",
+    "head_od",
+    "head_id",
+    "seat_od",
+    "seat_wall",
+    "seat_bend_height",
+    "seat_bend_offset",
+    "top_joint_inset",
+    "down_joint_inset",
+    "fork_length",
+    "fork_offset",
+    "lower_headset_stack",
+    "front_bsd",
+    "front_tire_height",
+    "rear_bsd",
+    "rear_tire_height",
+    "rear_tire_width",
+];
+const CONSTRAINT_FIELDS: &[&str] = &[
+    "mode",
+    "locked_fields",
+    "frame_locked",
+    "rear_mode",
+    "bb_mode",
+];
+fn invalid(message: &str) -> CoreError {
+    CoreError::validation(message)
+}
+fn object<'a>(v: &'a Value, message: &str) -> CoreResult<&'a Map<String, Value>> {
+    v.as_object().ok_or_else(|| invalid(message))
+}
+fn only(m: &Map<String, Value>, keys: &[&str]) -> CoreResult<()> {
+    if m.keys().any(|k| !keys.contains(&k.as_str())) {
+        return Err(invalid("Unknown fields"));
+    }
+    Ok(())
+}
+fn exact_object(v: &Value, expected: Value) -> CoreResult<()> {
+    if v != &expected {
+        return Err(invalid("Invalid document units or conventions"));
+    }
+    Ok(())
+}
+fn constraints(value: Option<&Value>) -> CoreResult<Value> {
+    let defaults = json!({"mode":"reach_stack", "locked_fields":[], "frame_locked":false, "rear_mode":"chainstay", "bb_mode":"bb_drop"});
+    let mut result = defaults.as_object().unwrap().clone();
+    if let Some(v) = value {
+        let m = object(v, "Constraints must be an object")?;
+        only(m, CONSTRAINT_FIELDS)?;
+        result.extend(m.clone());
+    }
+    for (field, allowed) in [
+        (
+            "mode",
+            &[
+                "reach_stack",
+                "effective_top_tube_stack",
+                "effective_top_tube_angle",
+                "front_center_head_length",
+            ][..],
+        ),
+        ("rear_mode", &["chainstay", "rear_horizontal"]),
+        ("bb_mode", &["bb_drop", "bb_height"]),
+    ] {
+        if !result[field].as_str().is_some_and(|s| allowed.contains(&s)) {
+            return Err(invalid("Invalid geometry constraint"));
+        }
+    }
+    // Pydantic's ordinary bool accepts these legacy JSON representations.
+    let frame_locked = match &result["frame_locked"] {
+        Value::Bool(b) => Some(*b),
+        Value::Number(n) if n.as_f64() == Some(0.0) => Some(false),
+        Value::Number(n) if n.as_f64() == Some(1.0) => Some(true),
+        Value::String(s) => match s.to_ascii_lowercase().as_str() {
+            "0" | "off" | "f" | "false" | "n" | "no" => Some(false),
+            "1" | "on" | "t" | "true" | "y" | "yes" => Some(true),
+            _ => None,
+        },
+        _ => None,
+    }
+    .ok_or_else(|| invalid("Invalid frame lock"))?;
+    result.insert("frame_locked".into(), Value::Bool(frame_locked));
+    let locks = result["locked_fields"]
+        .as_array()
+        .ok_or_else(|| invalid("Invalid geometry locks"))?;
+    let mut seen = std::collections::HashSet::new();
+    for l in locks {
+        let s = l
+            .as_str()
+            .ok_or_else(|| invalid("Invalid geometry locks"))?;
+        if !NUMERIC.contains(&s) || !seen.insert(s) {
+            return Err(invalid("Locks must be unique numeric geometry field names"));
+        }
+    }
+    Ok(Value::Object(result))
+}
+pub fn load_document(payload: &Value) -> CoreResult<Value> {
+    let p = object(payload, "A specification must be a JSON object")?;
+    let native = p.contains_key("schema_version");
+    let (geometry_input, cons, evidence_input, origin) = if native {
+        only(
+            p,
+            &[
+                "schema_version",
+                "units",
+                "conventions",
+                "geometry",
+                "constraints",
+                "evidence",
+                "origin_format",
+            ],
+        )?;
+        if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
+            return Err(invalid("Unsupported schema_version; expected integer 1"));
+        }
+        exact_object(
+            p.get("units").ok_or_else(|| invalid("Missing units"))?,
+            json!({"length":"mm","angle":"deg"}),
+        )?;
+        exact_object(
+            p.get("conventions")
+                .ok_or_else(|| invalid("Missing conventions"))?,
+            json!({"coordinates":"bb_origin_x_forward_y_left_z_up","seat_angle_reference":"bb_to_seat_top_chord"}),
+        )?;
+        let origin = p
+            .get("origin_format")
+            .map(|v| v.as_str().unwrap_or(""))
+            .unwrap_or("native_v1");
+        if !["native_v1", "legacy_v0.1", "tabular_csv"].contains(&origin) {
+            return Err(invalid("Invalid origin format"));
+        }
+        (
+            p.get("geometry")
+                .ok_or_else(|| invalid("Missing geometry"))?,
+            constraints(p.get("constraints"))?,
+            p.get("evidence"),
+            origin,
+        )
+    } else {
+        (payload, constraints(None)?, None, "legacy_v0.1")
+    };
+    let input = object(geometry_input, "Geometry must be an object")?;
+    let geometry = serde_json::to_value(models::frame_spec(geometry_input)?)
+        .map_err(|_| invalid("Invalid geometry"))?;
+    let mut evidence = Map::new();
+    if let Some(e) = evidence_input {
+        for (field, entry) in object(e, "Evidence must be an object")? {
+            if !FIELDS.contains(&field.as_str()) {
+                return Err(invalid("Evidence references unknown fields"));
+            }
+            let m = object(entry, "Evidence entry must be an object")?;
+            only(m, &["basis", "reference", "note"])?;
+            let basis = m
+                .get("basis")
+                .and_then(Value::as_str)
+                .ok_or_else(|| invalid("Evidence basis is required"))?;
+            if !["declared", "assumed", "imported", "measured", "catalog"].contains(&basis) {
+                return Err(invalid("Invalid evidence basis"));
+            }
+            let reference = m.get("reference").cloned().unwrap_or(Value::Null);
+            if !reference.is_null() && !reference.is_string() {
+                return Err(invalid("Invalid evidence reference"));
+            }
+            if ["imported", "measured", "catalog"].contains(&basis)
+                && reference.as_str().unwrap_or("").trim().is_empty()
+            {
+                return Err(invalid(
+                    "Imported, measured and catalog evidence requires a reference",
+                ));
+            }
+            let note = m.get("note").cloned().unwrap_or(json!(""));
+            if !note.is_string() {
+                return Err(invalid("Invalid evidence note"));
+            }
+            evidence.insert(
+                field.clone(),
+                json!({"basis":basis,"reference":reference,"note":note}),
+            );
+        }
+    }
+    for field in FIELDS {
+        if !evidence.contains_key(*field) {
+            let explicit = input.contains_key(*field);
+            evidence.insert((*field).into(),json!({"basis":if explicit {"declared"} else {"assumed"},"reference":null,"note":if explicit {"Provided value; not independently verified."} else {"Demonstration default; not a measured dimension."}}));
+        }
+    }
+    Ok(
+        json!({"schema_version":1,"units":{"length":"mm","angle":"deg"},"conventions":{"coordinates":"bb_origin_x_forward_y_left_z_up","seat_angle_reference":"bb_to_seat_top_chord"},"geometry":geometry,"constraints":cons,"evidence":evidence,"origin_format":origin}),
+    )
+}
+pub fn normalize(payload: &Value) -> CoreResult<Value> {
+    let document = load_document(payload)?;
+    let mut assumed: Vec<&str> = document["evidence"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(k, v)| (v["basis"] == "assumed").then_some(k.as_str()))
+        .collect();
+    assumed.sort();
+    Ok(
+        json!({"migrated":!payload.as_object().unwrap().contains_key("schema_version"),"assumed_fields":assumed,"warnings":["Migration preserves the legacy BB-to-seat-top chord interpretation of seat_angle.","Evidence is a recorded claim; references are not independently verified by normalization."],"document":document}),
+    )
+}
+pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
+    let a = load_document(before)?;
+    let b = load_document(after)?;
+    let changes = |group: &str, fields: &[&str]| -> Vec<Value> {
+        fields
+            .iter()
+            .filter(|key| a[group][**key] != b[group][**key])
+            .map(|key| json!({"field":key,"before":a[group][*key],"after":b[group][*key]}))
+            .collect()
+    };
+    let geometry_changes = changes("geometry", FIELDS);
+    Ok(
+        json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn migration_preserves_explicit_evidence_and_defaults() {
+        let normalized = normalize(&json!({"reach":400})).unwrap();
+        assert_eq!(normalized["migrated"], true);
+        assert_eq!(
+            normalized["document"]["evidence"]["reach"]["basis"],
+            "declared"
+        );
+        assert_eq!(
+            normalized["document"]["evidence"]["stack"]["basis"],
+            "assumed"
+        );
+        assert!(normalized["assumed_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "stack"));
+        assert!(load_document(&json!({"schema_version":1.0})).is_err());
+        assert!(load_document(&json!({"unrecognized":4})).is_err());
+    }
+    #[test]
+    fn frame_lock_coerces_legacy_boolean_values() {
+        let doc = load_document(&json!({})).unwrap();
+        for (value, expected) in [
+            (json!(true), true),
+            (json!(1), true),
+            (json!(1.0), true),
+            (json!("YES"), true),
+            (json!("off"), false),
+            (json!(0), false),
+            (json!(false), false),
+        ] {
+            let mut input = doc.clone();
+            input["constraints"]["frame_locked"] = value;
+            assert_eq!(
+                load_document(&input).unwrap()["constraints"]["frame_locked"],
+                expected
+            );
+        }
+        for value in [json!(null), json!(2), json!(" true "), json!([])] {
+            let mut input = doc.clone();
+            input["constraints"]["frame_locked"] = value;
+            assert!(load_document(&input).is_err());
+        }
+    }
+    #[test]
+    fn invalid_document_nulls_and_versions_return_errors() {
+        let doc = load_document(&json!({})).unwrap();
+        for (key, value) in [
+            ("schema_version", json!(true)),
+            ("schema_version", json!(1.0)),
+            ("schema_version", json!(null)),
+            ("evidence", json!(null)),
+            ("constraints", json!(null)),
+            ("geometry", json!(null)),
+            ("origin_format", json!(null)),
+            ("units", json!(null)),
+        ] {
+            let mut input = doc.clone();
+            input[key] = value;
+            assert!(load_document(&input).is_err(), "{key}");
+        }
+        for entry in [
+            json!(null),
+            json!({}),
+            json!({"basis":"declared","note":null}),
+            json!({"basis":"catalog","reference":null}),
+        ] {
+            let mut input = doc.clone();
+            input["evidence"]["reach"] = entry;
+            assert!(load_document(&input).is_err());
+        }
+        let mut input = doc;
+        input["evidence"]["reach"] = json!({"basis":"declared","reference":null});
+        assert!(load_document(&input).is_ok());
+    }
+    #[test]
+    fn evidence_and_locks_are_validated() {
+        let mut doc = load_document(&json!({})).unwrap();
+        doc["evidence"]["reach"] = json!({"basis":"measured","reference":" "});
+        assert!(load_document(&doc).is_err());
+        doc["evidence"]["reach"] = json!({"basis":"measured","reference":"drawing"});
+        doc["constraints"]["locked_fields"] = json!(["reach", "reach"]);
+        assert!(load_document(&doc).is_err());
+    }
+}

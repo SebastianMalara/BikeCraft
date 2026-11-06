@@ -1,0 +1,548 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+use crate::{
+    documents,
+    frontend::{self, FrontEnd},
+    geometry,
+    interfaces::{vector, Vector},
+    models::{coerce_number, frame_spec, FrameSpec},
+    projects, CoreError, CoreResult, Resources,
+};
+
+const WHEEL_DRIVEN: [&str; 5] = [
+    "front_bsd",
+    "rear_bsd",
+    "front_tire_height",
+    "rear_tire_height",
+    "rear_tire_width",
+];
+const TIRE_DIMENSIONS: [&str; 3] = ["tire_bsd_mm", "tire_height_mm", "tire_width_mm"];
+const ASSEMBLY_VERSION: u8 = 1;
+
+#[derive(Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum TireBasis {
+    #[default]
+    Assumed,
+    Measured,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Wheel {
+    tire_label: String,
+    tire_bsd_mm: f64,
+    tire_height_mm: f64,
+    tire_width_mm: f64,
+    #[serde(default)]
+    tire_basis: TireBasis,
+    measurement_reference: Option<String>,
+    rim_bsd_mm: f64,
+    rim_internal_width_mm: f64,
+    rim_width_mm: f64,
+    rim_depth_mm: f64,
+    hub_old_mm: f64,
+    hub_diameter_mm: f64,
+    axle_diameter_mm: f64,
+}
+
+impl Wheel {
+    fn assumed(bsd: f64, height: f64, width: f64, old: f64) -> Self {
+        let internal = 19_f64.min(width * 0.6);
+        Self {
+            tire_label: "Generic assumed tire".into(),
+            tire_bsd_mm: bsd,
+            tire_height_mm: height,
+            tire_width_mm: width,
+            tire_basis: TireBasis::Assumed,
+            measurement_reference: None,
+            rim_bsd_mm: bsd,
+            rim_internal_width_mm: internal,
+            rim_width_mm: internal + 4.,
+            rim_depth_mm: 10.,
+            hub_old_mm: old,
+            hub_diameter_mm: 25.,
+            axle_diameter_mm: 10.,
+        }
+    }
+
+    fn validate(&self) -> CoreResult<()> {
+        let exclusive = [
+            (self.tire_bsd_mm, 100., 900.),
+            (self.rim_bsd_mm, 100., 900.),
+            (self.tire_height_mm, 10., 150.),
+            (self.tire_width_mm, 10., 150.),
+        ];
+        let positive = [
+            self.rim_internal_width_mm,
+            self.rim_width_mm,
+            self.rim_depth_mm,
+            self.hub_old_mm,
+            self.hub_diameter_mm,
+            self.axle_diameter_mm,
+        ];
+        if !(1..=80).contains(&self.tire_label.chars().count())
+            || exclusive
+                .iter()
+                .any(|&(value, min, max)| !(min < value && value < max))
+            || positive
+                .iter()
+                .any(|&value| !value.is_finite() || value <= 0.)
+        {
+            return Err(CoreError::validation(
+                "Wheel label or dimensions are out of bounds",
+            ));
+        }
+        if self.tire_bsd_mm != self.rim_bsd_mm {
+            return Err(CoreError::validation("Tire BSD differs from rim BSD"));
+        }
+        if self.rim_internal_width_mm >= self.rim_width_mm.min(self.tire_width_mm) {
+            return Err(CoreError::validation(
+                "Rim internal width must fit within the rim and tire widths",
+            ));
+        }
+        if self.axle_diameter_mm >= self.hub_diameter_mm
+            || self.hub_diameter_mm >= self.rim_bsd_mm - 2. * self.rim_depth_mm
+        {
+            return Err(CoreError::validation(
+                "Hub, axle and rim dimensions leave no valid radial section",
+            ));
+        }
+        if self.tire_basis == TireBasis::Measured
+            && self
+                .measurement_reference
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+        {
+            return Err(CoreError::validation(
+                "Measured tire dimensions require a measurement reference",
+            ));
+        }
+        Ok(())
+    }
+
+    fn radius(&self) -> f64 {
+        self.rim_bsd_mm / 2. + self.tire_height_mm
+    }
+
+    fn resolve(&self, position: &str, center_mm: Vector) -> Value {
+        let bead = self.rim_bsd_mm / 2.;
+        let seat = self.rim_internal_width_mm / 2.;
+        let width = self.tire_width_mm / 2.;
+        let height = self.tire_height_mm;
+        let rectangle = |half: f64, inner, outer| {
+            [[-half, inner], [-half, outer], [half, outer], [half, inner]]
+        };
+        json!({
+            "id": format!("wheel.{position}"),
+            "center_mm": center_mm,
+            "axis": [0, 1, 0],
+            "parameters": self,
+            "profiles": {
+                "tire": [
+                    [-seat, bead],
+                    [-width, bead + height * 0.5],
+                    [-width * 0.6, bead + height],
+                    [width * 0.6, bead + height],
+                    [width, bead + height * 0.5],
+                    [seat, bead],
+                ],
+                "rim": rectangle(self.rim_width_mm / 2., bead - self.rim_depth_mm, bead),
+                "hub": rectangle(self.hub_old_mm / 2., self.axle_diameter_mm / 2., self.hub_diameter_mm / 2.),
+            },
+        })
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct WheelPair {
+    front: Wheel,
+    rear: Wheel,
+}
+
+impl WheelPair {
+    fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
+        if !value.is_object() || !value["front"].is_object() || !value["rear"].is_object() {
+            return Err(CoreError::validation(
+                "Wheels require front and rear wheel objects",
+            ));
+        }
+        for position in ["front", "rear"] {
+            if let Some(wheel) = value[position].as_object_mut() {
+                for (field, parameter) in wheel {
+                    if !["tire_label", "tire_basis", "measurement_reference"]
+                        .contains(&field.as_str())
+                    {
+                        coerce_number(parameter);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(&self, changes: &Map<String, Value>) -> CoreResult<Self> {
+        let mut wheels = json!(self);
+        for (position, changes) in changes {
+            if !["front", "rear"].contains(&position.as_str()) {
+                return Err(CoreError::geometry(format!(
+                    "Unknown wheel position: {position}"
+                )));
+            }
+            let changes = changes
+                .as_object()
+                .ok_or_else(|| CoreError::geometry("Wheel edits must be an object"))?;
+            let wheel = wheels[position]
+                .as_object_mut()
+                .ok_or_else(|| CoreError::validation("Missing wheel parameters"))?;
+            let dimensions_changed = TIRE_DIMENSIONS.iter().any(|field| {
+                changes.get(*field).is_some_and(|value| {
+                    value != &wheel[*field]
+                        && (value.as_f64().is_none() || value.as_f64() != wheel[*field].as_f64())
+                })
+            });
+            wheel.extend(changes.clone());
+            if dimensions_changed {
+                wheel.insert("tire_basis".into(), json!("assumed"));
+                wheel.insert("measurement_reference".into(), Value::Null);
+            }
+        }
+        Self::coerce_numbers(&mut wheels)?;
+        let wheels: Self = parse(wheels)?;
+        wheels.front.validate()?;
+        wheels.rear.validate()?;
+        Ok(wheels)
+    }
+
+    fn mounted_spec(&self, geometry: &Value) -> CoreResult<FrameSpec> {
+        let mut spec = frame_spec(geometry)?;
+        spec.front_bsd = self.front.tire_bsd_mm;
+        spec.rear_bsd = self.rear.tire_bsd_mm;
+        spec.front_tire_height = self.front.tire_height_mm;
+        spec.rear_tire_height = self.rear.tire_height_mm;
+        spec.rear_tire_width = Some(self.rear.tire_width_mm);
+        spec.validate()?;
+        Ok(spec)
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Assembly {
+    assembly_version: u8,
+    frame: Value,
+    wheels: WheelPair,
+    front_end: Option<FrontEnd>,
+}
+
+fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
+    serde_json::from_value(value).map_err(|error| CoreError::validation(error.to_string()))
+}
+
+impl Assembly {
+    fn parse(value: &Value) -> CoreResult<Self> {
+        if !value.is_object() {
+            return Err(CoreError::validation("Assembly must be an object"));
+        }
+        // The Python Literal[1] accepts the JSON numbers 1 and 1.0 and true.
+        if value.get("assembly_version").is_some_and(|version| {
+            version.as_f64() != Some(f64::from(ASSEMBLY_VERSION)) && version.as_bool() != Some(true)
+        }) {
+            return Err(CoreError::validation(
+                "Unsupported assembly_version; expected version 1",
+            ));
+        }
+        if value["frame"].get("schema_version").is_none() {
+            return Err(CoreError::validation(
+                "Assembly requires a versioned frame document",
+            ));
+        }
+        let mut value = value.clone();
+        value["assembly_version"] = json!(ASSEMBLY_VERSION);
+        WheelPair::coerce_numbers(&mut value["wheels"])?;
+        if !value["front_end"].is_null() {
+            frontend::coerce_numbers(&mut value["front_end"])?;
+        }
+        let mut assembly: Self = parse(value)?;
+        assembly.frame = documents::load_document(&assembly.frame)?;
+        assembly.validate()?;
+        Ok(assembly)
+    }
+
+    fn promote(frame: Value) -> CoreResult<Self> {
+        let spec = frame_spec(&frame["geometry"])?;
+        let width = spec.rear_tire_width.unwrap_or(35.);
+        let assembly = Self {
+            assembly_version: ASSEMBLY_VERSION,
+            frame,
+            wheels: WheelPair {
+                front: Wheel::assumed(spec.front_bsd, spec.front_tire_height, width, 100.),
+                rear: Wheel::assumed(spec.rear_bsd, spec.rear_tire_height, width, spec.rear_old),
+            },
+            front_end: None,
+        };
+        assembly.validate()?;
+        Ok(assembly)
+    }
+
+    fn validate(&self) -> CoreResult<()> {
+        self.wheels.front.validate()?;
+        self.wheels.rear.validate()?;
+        let spec = frame_spec(&self.frame["geometry"])?;
+        if self.wheels.rear.hub_old_mm != spec.rear_old {
+            return Err(CoreError::validation(
+                "Rear hub OLD differs from the frame rear OLD",
+            ));
+        }
+        if let Some(front) = &self.front_end {
+            front.validate()?;
+            if front.steerer_diameter_mm >= spec.head_id {
+                return Err(CoreError::validation(
+                    "Steerer diameter must be less than frame head bore",
+                ));
+            }
+            if !frontend::matching_dimensions(front.fork_hub_old_mm, self.wheels.front.hub_old_mm) {
+                return Err(CoreError::validation(
+                    "Front hub OLD differs from fork hub OLD",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn normalize(document: &Value) -> CoreResult<Value> {
+    Ok(json!(Assembly::parse(document)?))
+}
+
+pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
+    let assembly = Assembly::parse(document)?;
+    let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
+    let geometry = geometry::solve(&spec, resources)?;
+    let front_axle = vector(&geometry["points"]["front_axle"])?;
+    let rear_axle = vector(&geometry["points"]["rear_axle"])?;
+    let pitch = geometry["ground_pitch_deg"]
+        .as_f64()
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| CoreError::geometry("Expected a finite ground pitch"))?;
+    let (sin, cos) = pitch.to_radians().sin_cos();
+    let contact = |[x, _, z]: Vector, radius| [x * cos - z * sin, x * sin + z * cos - radius];
+    let front_contact = contact(front_axle, assembly.wheels.front.radius());
+    let rear_contact = contact(rear_axle, assembly.wheels.rear.radius());
+    let ground_z = rear_contact[1];
+    let wheelbase = front_contact[0] - rear_contact[0];
+    let front_ground = front_contact[1] - ground_z;
+    if [
+        front_contact[0],
+        rear_contact[0],
+        ground_z,
+        wheelbase,
+        front_ground,
+    ]
+    .iter()
+    .any(|value| !value.is_finite())
+    {
+        return Err(CoreError::geometry(
+            "Assembly ground coordinates must be finite",
+        ));
+    }
+    let (front_end, front_hub_fit) = if let Some(front_end) = &assembly.front_end {
+        let mut resolved = frontend::resolve(front_end, &geometry)?;
+        if let Some(warnings) = resolved["warnings"].as_array_mut() {
+            warnings.push(json!("Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use."));
+        }
+        (resolved, "matched_old_only")
+    } else {
+        (Value::Null, "not_evaluated")
+    };
+    Ok(json!({
+        "front_end": front_end,
+        "geometry": geometry,
+        "wheels": {
+            "front": assembly.wheels.front.resolve("front", front_axle),
+            "rear": assembly.wheels.rear.resolve("rear", rear_axle),
+        },
+        "ground": {
+            "pitch_deg": pitch,
+            "bb_height_mm": -ground_z,
+            "wheelbase_mm": wheelbase,
+            "contacts_xz_mm": {
+                "front": [front_contact[0], front_ground],
+                "rear": [rear_contact[0], 0.],
+            },
+        },
+        "front_hub_fit": front_hub_fit,
+    }))
+}
+
+pub fn add_front_end(
+    document: &Value,
+    changes: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    if assembly.front_end.is_none() {
+        assembly.front_end = Some(FrontEnd::new(assembly.wheels.front.hub_old_mm));
+        assembly.validate()?;
+    }
+    let edits = changes
+        .as_object()
+        .ok_or_else(|| CoreError::validation("Front-end changes must be an object"))?;
+    if edits.is_empty() {
+        return Ok(json!(assembly));
+    }
+    apply_assembly_changes(assembly, &json!({"front_end_changes": changes}), resources)
+}
+
+fn optional_edits(payload: &Value, field: &str) -> CoreResult<Map<String, Value>> {
+    match payload.get(field) {
+        None => Ok(Map::new()),
+        Some(value) => value
+            .as_object()
+            .cloned()
+            .ok_or_else(|| CoreError::validation(format!("{field} must be an object"))),
+    }
+}
+
+pub fn apply_geometry(
+    document: &Value,
+    payload: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    if document.get("assembly_version").is_some() {
+        return apply_assembly_changes(Assembly::parse(document)?, payload, resources);
+    }
+    let frame = documents::load_document(document)?;
+    if !optional_edits(payload, "wheel_changes")?.is_empty()
+        || !optional_edits(payload, "front_end_changes")?.is_empty()
+    {
+        return Err(CoreError::geometry("Component edits require an assembly"));
+    }
+    projects::apply_geometry(&frame, payload, resources)
+}
+
+fn apply_assembly_changes(
+    mut assembly: Assembly,
+    payload: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let wheel_changes = optional_edits(payload, "wheel_changes")?;
+    let front_end_changes = optional_edits(payload, "front_end_changes")?;
+    let mut changes = match payload.get("changes") {
+        None | Some(Value::Null) => Map::new(),
+        Some(value) => value
+            .as_object()
+            .cloned()
+            .ok_or_else(|| CoreError::validation("Geometry changes must be an object"))?,
+    };
+    if WHEEL_DRIVEN
+        .iter()
+        .any(|field| changes.contains_key(*field))
+    {
+        return Err(CoreError::geometry(
+            "Edit the mounted wheel to change tire dimensions",
+        ));
+    }
+    let wheels = assembly.wheels.apply(&wheel_changes)?;
+    let original_geometry = &assembly.frame["geometry"];
+    let before = json!(assembly.wheels.mounted_spec(original_geometry)?);
+    let after = json!(wheels.mounted_spec(original_geometry)?);
+    for field in WHEEL_DRIVEN {
+        if before[field] != after[field] {
+            changes.insert(field.into(), after[field].clone());
+        }
+    }
+
+    let mut effective = assembly.frame.clone();
+    effective["geometry"] = before;
+    let mut transaction = payload.clone();
+    transaction["changes"] = Value::Object(changes);
+    let mut updated = projects::apply_geometry(&effective, &transaction, resources)?;
+    // Preserve the standalone frame values and evidence even when its mounted tires change.
+    for field in WHEEL_DRIVEN {
+        updated["geometry"][field] = assembly.frame["geometry"][field].clone();
+        updated["evidence"][field] = assembly.frame["evidence"][field].clone();
+    }
+    assembly.frame = updated;
+    assembly.wheels = wheels;
+    if !front_end_changes.is_empty() {
+        let front_end = assembly
+            .front_end
+            .as_ref()
+            .ok_or_else(|| CoreError::geometry("Aggiungi prima forcella e cockpit."))?;
+        let mut revised = json!(front_end);
+        if let Some(parameters) = revised.as_object_mut() {
+            parameters.extend(front_end_changes);
+        }
+        frontend::coerce_numbers(&mut revised)?;
+        assembly.front_end = Some(parse(revised)?);
+    }
+    assembly.validate()?;
+    Ok(json!(assembly))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn assembly_aliases_and_legacy_numeric_fields_normalize_canonically() {
+        let frame = documents::load_document(&json!({})).unwrap();
+        let resources = Resources { tubes: vec![] };
+        let original = add_front_end(&frame, &json!({}), &resources).unwrap();
+        assert_eq!(original["frame"], frame);
+        assert_eq!(
+            add_front_end(&original, &json!({}), &resources).unwrap(),
+            original
+        );
+
+        let mut legacy = original.clone();
+        legacy["assembly_version"] = json!(true);
+        legacy["front_end"]["stem_length_mm"] = json!("80");
+        legacy["wheels"]["front"]["tire_bsd_mm"] = json!("622");
+        assert_eq!(normalize(&legacy).unwrap(), original);
+        legacy["assembly_version"] = json!(1.);
+        assert_eq!(normalize(&legacy).unwrap(), original);
+        legacy["assembly_version"] = json!("1");
+        assert!(normalize(&legacy).is_err());
+    }
+
+    #[test]
+    fn tire_profile_tracks_bead_and_section_radius() {
+        let wheel = Wheel::assumed(622., 46., 42., 142.);
+        let resolved = wheel.resolve("rear", [-420., 0., 80.]);
+        let tire = resolved["profiles"]["tire"].as_array().unwrap();
+        assert_eq!(tire[0], json!([-9.5, 311.]));
+        assert_eq!(tire[2], json!([-12.6, 357.]));
+        assert_eq!(tire[3], json!([12.6, 357.]));
+        assert_eq!(wheel.radius(), 357.);
+        assert_eq!(resolved["id"], "wheel.rear");
+        assert_eq!(resolved["center_mm"], json!([-420., 0., 80.]));
+    }
+
+    #[test]
+    fn wheel_dimension_change_invalidates_measurements_but_equivalent_number_does_not() {
+        let mut rear = Wheel::assumed(622., 46., 42., 142.);
+        rear.tire_basis = TireBasis::Measured;
+        rear.measurement_reference = Some("test measurement".into());
+        let wheels = WheelPair {
+            front: Wheel::assumed(622., 46., 42., 100.),
+            rear,
+        };
+        let unchanged = wheels
+            .apply(json!({"rear": {"tire_height_mm": 46}}).as_object().unwrap())
+            .unwrap();
+        assert!(unchanged.rear.tire_basis == TireBasis::Measured);
+        let changed = wheels.apply(json!({"rear": {"tire_height_mm": 49, "tire_basis":"measured", "measurement_reference":"stale"}}).as_object().unwrap()).unwrap();
+        assert!(changed.rear.tire_basis == TireBasis::Assumed);
+        assert!(changed.rear.measurement_reference.is_none());
+    }
+}

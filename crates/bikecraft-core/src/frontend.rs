@@ -1,0 +1,362 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+use crate::{
+    interfaces::{add, distance, scale, vector, Vector},
+    models::coerce_number,
+    CoreError, CoreResult,
+};
+
+const MATCH_TOLERANCE_MM: f64 = 1e-6;
+
+pub(crate) fn matching_dimensions(a: f64, b: f64) -> bool {
+    (a - b).abs() <= MATCH_TOLERANCE_MM
+}
+
+pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
+    let parameters = value
+        .as_object_mut()
+        .ok_or_else(|| CoreError::validation("Front end must be an object or null"))?;
+    for (field, parameter) in parameters {
+        if field != "handlebar_kind" {
+            coerce_number(parameter);
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum BarKind {
+    Flat,
+    Drop,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct FrontEnd {
+    pub(crate) steerer_diameter_mm: f64,
+    stem_steerer_clamp_diameter_mm: f64,
+    upper_headset_stack_mm: f64,
+    spacer_stack_mm: f64,
+    stem_clamp_height_mm: f64,
+    stem_length_mm: f64,
+    stem_angle_deg: f64,
+    stem_bar_clamp_diameter_mm: f64,
+    handlebar_clamp_diameter_mm: f64,
+    handlebar_kind: BarKind,
+    drop_width_mm: f64,
+    drop_reach_mm: f64,
+    drop_depth_mm: f64,
+    drop_flare_deg: f64,
+    drop_tail_mm: f64,
+    handlebar_width_mm: f64,
+    handlebar_sweep_deg: f64,
+    handlebar_rise_mm: f64,
+    fork_blade_diameter_mm: f64,
+    pub(crate) fork_hub_old_mm: f64,
+}
+
+impl Default for FrontEnd {
+    fn default() -> Self {
+        Self {
+            steerer_diameter_mm: 28.6,
+            stem_steerer_clamp_diameter_mm: 28.6,
+            upper_headset_stack_mm: 10.,
+            spacer_stack_mm: 20.,
+            stem_clamp_height_mm: 40.,
+            stem_length_mm: 80.,
+            stem_angle_deg: 6.,
+            stem_bar_clamp_diameter_mm: 31.8,
+            handlebar_clamp_diameter_mm: 31.8,
+            handlebar_kind: BarKind::Flat,
+            drop_width_mm: 420.,
+            drop_reach_mm: 75.,
+            drop_depth_mm: 120.,
+            drop_flare_deg: 12.,
+            drop_tail_mm: 70.,
+            handlebar_width_mm: 720.,
+            handlebar_sweep_deg: 9.,
+            handlebar_rise_mm: 20.,
+            fork_blade_diameter_mm: 22.,
+            fork_hub_old_mm: 100.,
+        }
+    }
+}
+
+impl FrontEnd {
+    pub(crate) fn new(fork_hub_old_mm: f64) -> Self {
+        Self {
+            fork_hub_old_mm,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn validate(&self) -> CoreResult<()> {
+        let exclusive = [
+            (self.steerer_diameter_mm, 15., 60.),
+            (self.stem_steerer_clamp_diameter_mm, 15., 60.),
+            (self.stem_clamp_height_mm, 5., 100.),
+            (self.stem_length_mm, 10., 250.),
+            (self.stem_angle_deg, -60., 60.),
+            (self.stem_bar_clamp_diameter_mm, 15., 50.),
+            (self.handlebar_clamp_diameter_mm, 15., 50.),
+            (self.drop_width_mm, 200., 800.),
+            (self.drop_reach_mm, 10., 250.),
+            (self.drop_depth_mm, 20., 300.),
+            (self.drop_tail_mm, 10., 250.),
+            (self.handlebar_width_mm, 200., 1200.),
+            (self.fork_blade_diameter_mm, 5., 60.),
+            (self.fork_hub_old_mm, 50., 200.),
+        ];
+        let nonnegative = [
+            (self.upper_headset_stack_mm, 80.),
+            (self.spacer_stack_mm, 150.),
+            (self.drop_flare_deg, 45.),
+            (self.handlebar_sweep_deg, 60.),
+            (self.handlebar_rise_mm, 150.),
+        ];
+        if exclusive
+            .iter()
+            .any(|&(value, min, max)| !(min < value && value < max))
+            || nonnegative
+                .iter()
+                .any(|&(value, max)| !(0. ..max).contains(&value))
+        {
+            return Err(CoreError::validation(
+                "Front-end dimensions are out of bounds",
+            ));
+        }
+        if !matching_dimensions(
+            self.steerer_diameter_mm,
+            self.stem_steerer_clamp_diameter_mm,
+        ) {
+            return Err(CoreError::validation(
+                "Stem steerer clamp diameter must match steerer diameter",
+            ));
+        }
+        if !matching_dimensions(
+            self.stem_bar_clamp_diameter_mm,
+            self.handlebar_clamp_diameter_mm,
+        ) {
+            return Err(CoreError::validation(
+                "Stem bar clamp diameter must match handlebar clamp diameter",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Serialize)]
+struct Cylinder {
+    id: String,
+    kind: &'static str,
+    start_mm: Vector,
+    end_mm: Vector,
+    diameter_mm: f64,
+}
+
+pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
+    let points = &geometry["points"];
+    let steering = vector(&geometry["steering_axis"])?;
+    let head_top = vector(&points["head_top"])?;
+    let head_bottom = vector(&points["head_bottom"])?;
+    let crown = vector(&points["fork_crown"])?;
+    let axle = vector(&points["front_axle"])?;
+    let along = |origin, length| add(origin, scale(steering, length));
+    let lateral = |origin, length| add(origin, [0., length, 0.]);
+
+    let upper = along(head_top, front.upper_headset_stack_mm);
+    let stem_base = along(upper, front.spacer_stack_mm);
+    let steerer_top = along(stem_base, front.stem_clamp_height_mm);
+    let stem_center = along(stem_base, front.stem_clamp_height_mm / 2.);
+    let forward = [steering[2], 0., -steering[0]];
+    let (sin, cos) = front.stem_angle_deg.to_radians().sin_cos();
+    let direction = add(scale(forward, cos), scale(steering, sin));
+    let bar_center = add(stem_center, scale(direction, front.stem_length_mm));
+    let half_old = front.fork_hub_old_mm / 2.;
+    let steerer_diameter = front.steerer_diameter_mm;
+    let bar_diameter = front.handlebar_clamp_diameter_mm;
+    let blade_diameter = front.fork_blade_diameter_mm;
+    let sides = [("left", 1.), ("right", -1.)];
+
+    let mut primitives = Vec::new();
+    let mut cylinder = |id: &str, start, end, diameter| {
+        if distance(start, end) > 1e-9 {
+            primitives.push(Cylinder {
+                id: id.into(),
+                kind: "cylinder",
+                start_mm: start,
+                end_mm: end,
+                diameter_mm: diameter,
+            });
+        }
+    };
+    cylinder("fork_steerer", crown, steerer_top, steerer_diameter);
+    cylinder(
+        "fork_crown",
+        lateral(crown, -half_old),
+        lateral(crown, half_old),
+        blade_diameter * 1.4,
+    );
+    for (side, sign) in sides {
+        cylinder(
+            &format!("fork_blade_{side}"),
+            lateral(crown, sign * half_old),
+            lateral(axle, sign * half_old),
+            blade_diameter,
+        );
+    }
+    cylinder("headset_lower", crown, head_bottom, steerer_diameter + 8.);
+    cylinder("headset_upper", head_top, upper, steerer_diameter + 8.);
+    cylinder("spacers", upper, stem_base, steerer_diameter + 6.);
+    cylinder(
+        "stem_steerer_clamp",
+        stem_base,
+        steerer_top,
+        steerer_diameter + 10.,
+    );
+    cylinder("stem_extension", stem_center, bar_center, 24.);
+    cylinder(
+        "stem_bar_clamp",
+        lateral(bar_center, -15.),
+        lateral(bar_center, 15.),
+        bar_diameter + 8.,
+    );
+
+    let mut datums = BTreeMap::from([
+        ("fork_crown".to_owned(), crown),
+        ("front_axle".to_owned(), axle),
+        ("stem_center".to_owned(), stem_center),
+        ("handlebar_center".to_owned(), bar_center),
+        ("steerer_top".to_owned(), steerer_top),
+    ]);
+    let mut warnings = vec![
+        "Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.",
+        "Fork/tire clearance, steering and component compatibility have not been verified.",
+    ];
+    match front.handlebar_kind {
+        BarKind::Flat => {
+            let half = front.handlebar_width_mm / 2.;
+            let sweep = front.handlebar_sweep_deg.to_radians().tan();
+            for (side, sign) in sides {
+                let id = format!("handlebar_{side}");
+                let end = add(
+                    bar_center,
+                    [-half * sweep, sign * half, front.handlebar_rise_mm],
+                );
+                cylinder(&id, bar_center, end, bar_diameter);
+                datums.insert(id, end);
+            }
+        }
+        BarKind::Drop => {
+            let half = front.drop_width_mm / 2.;
+            let reach = front.drop_reach_mm;
+            let depth = front.drop_depth_mm;
+            let outward = depth * front.drop_flare_deg.to_radians().tan();
+            for (side, sign) in sides {
+                let point = |x, y, z| add(bar_center, [x, sign * y, z]);
+                let shoulder = point(0., half, 0.);
+                let hood = point(0.8 * reach, half, 0.);
+                // A half ellipse joins the horizontal hood and tail tangentially.
+                let curve: [Vector; 9] = std::array::from_fn(|i| {
+                    let (sin, cos) = (std::f64::consts::PI * i as f64 / 8.).sin_cos();
+                    point(
+                        reach * (0.8 + 0.2 * sin),
+                        half + outward * (1. - cos) / 2.,
+                        -depth * (1. - cos) / 2.,
+                    )
+                });
+                let tail = point(0.8 * reach - front.drop_tail_mm, half + outward, -depth);
+                let mut path = vec![bar_center, shoulder, hood];
+                path.extend_from_slice(&curve[1..]);
+                path.push(tail);
+                for (i, segment) in path.windows(2).enumerate() {
+                    cylinder(
+                        &format!("handlebar_{side}_{i:02}"),
+                        segment[0],
+                        segment[1],
+                        bar_diameter,
+                    );
+                }
+                datums.extend([
+                    (format!("handlebar_{side}"), tail),
+                    (format!("handlebar_{side}_shoulder"), shoulder),
+                    (format!("handlebar_{side}_hood"), hood),
+                    (format!("handlebar_{side}_nose"), curve[4]),
+                    (format!("handlebar_{side}_drop"), curve[8]),
+                ]);
+            }
+            warnings.push("Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.");
+        }
+    }
+    if datums
+        .values()
+        .flatten()
+        .any(|coordinate| !coordinate.is_finite())
+        || primitives.iter().any(|primitive| {
+            primitive
+                .start_mm
+                .iter()
+                .chain(&primitive.end_mm)
+                .any(|coordinate| !coordinate.is_finite())
+                || !primitive.diameter_mm.is_finite()
+        })
+    {
+        return Err(CoreError::geometry(
+            "Resolved front-end coordinates must be finite",
+        ));
+    }
+    Ok(json!({"datums": datums, "primitives": primitives, "warnings": warnings}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drop_bar_obeys_reach_depth_width_flare_and_segment_continuity() {
+        let front = FrontEnd {
+            handlebar_kind: BarKind::Drop,
+            drop_width_mm: 440.,
+            drop_reach_mm: 80.,
+            drop_depth_mm: 130.,
+            drop_flare_deg: 15.,
+            drop_tail_mm: 65.,
+            upper_headset_stack_mm: 0.,
+            spacer_stack_mm: 0.,
+            ..FrontEnd::default()
+        };
+        let result = resolve(&front, &json!({
+            "points": {"head_top":[0,0,100], "head_bottom":[0,0,60], "fork_crown":[0,0,50], "front_axle":[0,0,0]},
+            "steering_axis": [0,0,1],
+        })).unwrap();
+        let datums = &result["datums"];
+        let datum = |name| vector(&datums[name]).unwrap();
+        let center = datum("handlebar_center");
+        let left = datum("handlebar_left_shoulder");
+        let right = datum("handlebar_right_shoulder");
+        let drop = datum("handlebar_left_drop");
+        let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-10);
+        close(left[1] - right[1], 440.);
+        close(datum("handlebar_left_nose")[0] - center[0], 80.);
+        close(center[2] - drop[2], 130.);
+        close(drop[1] - left[1], 130. * 15_f64.to_radians().tan());
+        close(drop[0] - datum("handlebar_left")[0], 65.);
+        let primitives = result["primitives"].as_array().unwrap();
+        assert!(!primitives
+            .iter()
+            .any(|item| item["id"] == "spacers" || item["id"] == "headset_upper"));
+        let left_segments: Vec<_> = primitives
+            .iter()
+            .filter(|item| item["id"].as_str().unwrap().starts_with("handlebar_left_"))
+            .collect();
+        assert_eq!(left_segments.len(), 11);
+        assert_eq!(left_segments[0]["start_mm"], datums["handlebar_center"]);
+        assert_eq!(left_segments[10]["end_mm"], datums["handlebar_left"]);
+        assert!(left_segments
+            .windows(2)
+            .all(|pair| pair[0]["end_mm"] == pair[1]["start_mm"]));
+    }
+}

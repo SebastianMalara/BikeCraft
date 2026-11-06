@@ -1,0 +1,426 @@
+use crate::{documents, geometry, models, CoreError, CoreResult, Resources};
+use serde_json::{json, Value};
+
+fn err(s: &str) -> CoreError {
+    CoreError::geometry(s)
+}
+fn presets_data() -> Vec<(&'static str, &'static str, &'static str, Value)> {
+    vec![
+        (
+            "blank",
+            "Vuoto / personalizzato",
+            "Un punto di partenza neutro per un telaio personalizzato.",
+            json!({"reach":390,"stack":580,"head_angle":71,"head_length":140,"seat_angle":73,"seat_length":480,"chainstay":430,"bb_drop":70,"fork_length":400,"fork_offset":50,"front_tire_height":35,"rear_tire_height":35,"rear_tire_width":35}),
+        ),
+        (
+            "road",
+            "Strada",
+            "Geometria indicativa da strada con forcella rigida.",
+            json!({"reach":385,"stack":555,"head_angle":73,"head_length":140,"seat_angle":73.5,"seat_length":500,"chainstay":410,"bb_drop":70,"fork_length":370,"fork_offset":45,"front_tire_height":28,"rear_tire_height":28,"rear_tire_width":28}),
+        ),
+        (
+            "gravel",
+            "Gravel",
+            "Geometria indicativa per percorsi misti e pneumatici più larghi.",
+            json!({"reach":395,"stack":590,"head_angle":71,"head_length":150,"seat_angle":73,"seat_length":490,"chainstay":435,"bb_drop":75,"fork_length":400,"fork_offset":50,"front_tire_height":42,"rear_tire_height":42,"rear_tire_width":42}),
+        ),
+        (
+            "rigid_mtb",
+            "MTB rigida",
+            "Geometria indicativa da mountain bike con forcella rigida.",
+            json!({"reach":440,"stack":620,"head_angle":68,"head_length":120,"seat_angle":74,"seat_length":450,"chainstay":445,"bb_drop":60,"fork_length":470,"fork_offset":50,"front_tire_height":60,"rear_tire_height":60,"rear_tire_width":60,"rear_old":148,"bb_width":73}),
+        ),
+    ]
+}
+pub fn presets() -> Value {
+    Value::Array(presets_data().iter().map(|(id,label,description,_)|json!({"id":id,"label":label,"description":description})).collect())
+}
+pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResult<Value> {
+    let (_, label, _, mut g) = presets_data()
+        .into_iter()
+        .find(|x| x.0 == preset)
+        .ok_or_else(|| err("Unknown project preset"))?;
+    if name.is_some_and(|n| n.trim().is_empty()) {
+        return Err(err("Project name must be nonblank text"));
+    }
+    g["name"] = json!(name.map(str::trim).unwrap_or(label));
+    g["source_id"] = json!("user-project");
+    g["chainstay_layout"] = json!("tubular");
+    g["seat_bend_offset"] = json!(0);
+    let spec = models::frame_spec(&g)?;
+    geometry::solve(&spec, resources)?;
+    let mut d = documents::load_document(&g)?;
+    d["origin_format"] = json!("native_v1");
+    for f in documents::FIELDS {
+        d["evidence"][*f] = json!({"basis":"assumed","reference":null,"note":"Illustrative starting value; not a measured dimension."});
+    }
+    d["evidence"]["name"] =
+        json!({"basis":if name.is_some(){"declared"}else{"assumed"},"reference":null,"note":""});
+    d["evidence"]["source_id"] =
+        json!({"basis":"declared","reference":null,"note":"Created as a new project."});
+    Ok(d)
+}
+fn number(g: &Value, k: &str) -> CoreResult<f64> {
+    g.get(k)
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| err("Geometry controls must be finite numbers"))
+}
+fn set(g: &mut Value, k: &str, v: f64) -> CoreResult<()> {
+    if !v.is_finite() {
+        return Err(err("Geometry controls must be finite numbers"));
+    }
+    g[k] = json!(v);
+    Ok(())
+}
+fn axle(g: &Value) -> CoreResult<(f64, f64)> {
+    let h = number(g, "head_angle")?.to_radians();
+    let len = number(g, "fork_length")?;
+    let offset = number(g, "fork_offset")?;
+    let axial = number(g, "head_length")?
+        + number(g, "lower_headset_stack")?
+        + (len * len - offset * offset).sqrt();
+    Ok((
+        number(g, "reach")? + axial * h.cos() + offset * h.sin(),
+        number(g, "stack")? - axial * h.sin() + offset * h.cos(),
+    ))
+}
+fn bb_height(g: &Value) -> CoreResult<f64> {
+    let (x, z) = axle(g)?;
+    let chain = number(g, "chainstay")?;
+    let drop = number(g, "bb_drop")?;
+    let rx = -(chain * chain - drop * drop).sqrt();
+    let rf = number(g, "front_bsd")? / 2. + number(g, "front_tire_height")?;
+    let rr = number(g, "rear_bsd")? / 2. + number(g, "rear_tire_height")?;
+    let dx = x - rx;
+    let dz = z - drop;
+    let theta = ((rf - rr) / dx.hypot(dz)).asin() - dz.atan2(dx);
+    Ok(rr - (rx * theta.sin() + drop * theta.cos()))
+}
+fn inverse_bb(g: &Value, target: f64, rear: Option<f64>) -> CoreResult<f64> {
+    let fail = || err("BB height has no unique valid solution");
+    let (x, z) = axle(g)?;
+    let fr = number(g, "front_bsd")? / 2. + number(g, "front_tire_height")?;
+    let rr = number(g, "rear_bsd")? / 2. + number(g, "rear_tire_height")?;
+    let ratio = (fr - target) / x.hypot(z);
+    if !ratio.is_finite() || ratio.abs() > 1. + 1e-12 {
+        return Err(fail());
+    }
+    let alpha = ratio.clamp(-1., 1.).asin();
+    let base = z.atan2(x);
+    let rv = rr - target;
+    let mut candidates: Vec<f64> = Vec::new();
+    for angle in [alpha - base, std::f64::consts::PI - alpha - base] {
+        let (sn, cs) = angle.sin_cos();
+        let drops = if let Some(r) = rear {
+            if cs.abs() < 1e-12 {
+                if (rv + r * sn).abs() < 1e-9 {
+                    return Err(fail());
+                }
+                vec![]
+            } else {
+                vec![(rv + r * sn) / cs]
+            }
+        } else {
+            let chain = number(g, "chainstay")?;
+            let squared = chain * chain - rv * rv;
+            if squared < -1e-9 {
+                vec![]
+            } else {
+                let root = squared.max(0.).sqrt();
+                [root, -root]
+                    .iter()
+                    .filter_map(|gx| {
+                        if gx * cs + rv * sn < 0. {
+                            Some(-gx * sn + rv * cs)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect()
+            }
+        };
+        for drop in drops {
+            let mut candidate = g.clone();
+            if set(&mut candidate, "bb_drop", drop).is_err() {
+                continue;
+            }
+            if let Some(r) = rear {
+                set(&mut candidate, "chainstay", r.hypot(drop))?;
+            }
+            if models::frame_spec(&candidate).is_ok()
+                && bb_height(&candidate).is_ok_and(|v| (v - target).abs() < 1e-7)
+                && !candidates.iter().any(|v| (v - drop).abs() < 1e-7)
+            {
+                candidates.push(drop);
+            }
+        }
+    }
+    if candidates.len() != 1 {
+        return Err(fail());
+    }
+    Ok(candidates[0])
+}
+pub fn apply_geometry(
+    document: &Value,
+    payload: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let original_doc = documents::load_document(document)?;
+    let mut d = original_doc.clone();
+    let original = d["geometry"].clone();
+    let p = payload
+        .as_object()
+        .ok_or_else(|| err("Geometry transaction must be an object"))?;
+    let changes = p.get("changes").filter(|v| !v.is_null());
+    if let Some(changes) = changes {
+        let obj = changes
+            .as_object()
+            .ok_or_else(|| err("Unknown geometry changes"))?;
+        if obj.keys().any(|k| !documents::FIELDS.contains(&k.as_str())) {
+            return Err(err("Unknown geometry changes"));
+        }
+        for (k, v) in obj {
+            d["geometry"][k] = v.clone();
+        }
+    }
+    let constraints = p.get("constraints").filter(|v| !v.is_null());
+    if let Some(c) = constraints {
+        for (k, v) in c
+            .as_object()
+            .ok_or_else(|| err("Constraints must be an object"))?
+        {
+            d["constraints"][k] = v.clone();
+        }
+    }
+    let mode = p.get("mode").filter(|v| !v.is_null());
+    let values = p.get("values").filter(|v| !v.is_null());
+    if mode.is_some() != values.is_some() {
+        return Err(err("Mode and values must be supplied together"));
+    }
+    if let (Some(mode), Some(values)) = (mode, values) {
+        let mode = mode
+            .as_str()
+            .ok_or_else(|| err("Unknown geometry control mode"))?;
+        let expected: &[&str] = match mode {
+            "reach_stack" => &["reach", "stack"],
+            "effective_top_tube_stack" => &["effective_top_tube", "stack"],
+            "effective_top_tube_angle" => &["effective_top_tube", "top_tube_angle"],
+            "front_center_head_length" => &["front_center", "head_length"],
+            _ => return Err(err("Unknown geometry control mode")),
+        };
+        let v = values
+            .as_object()
+            .ok_or_else(|| err("Invalid geometry controls"))?;
+        let optional = ["chainstay", "rear_horizontal", "bb_drop", "bb_height"];
+        if expected.iter().any(|k| !v.contains_key(*k))
+            || v.keys()
+                .any(|k| !expected.contains(&k.as_str()) && !optional.contains(&k.as_str()))
+        {
+            return Err(err("Invalid geometry controls"));
+        }
+        if (v.contains_key("chainstay") && v.contains_key("rear_horizontal"))
+            || (v.contains_key("bb_drop") && v.contains_key("bb_height"))
+        {
+            return Err(err("Choose one control per rear/BB dimension"));
+        }
+        for k in v.keys() {
+            number(values, k)?;
+        }
+        let g = &mut d["geometry"];
+        let sa = number(g, "seat_angle")?.to_radians();
+        let ha = number(g, "head_angle")?.to_radians();
+        match mode {
+            "reach_stack" => {
+                set(g, "reach", number(values, "reach")?)?;
+                set(g, "stack", number(values, "stack")?)?;
+            }
+            "effective_top_tube_stack" => {
+                let s = number(values, "stack")?;
+                set(g, "stack", s)?;
+                set(
+                    g,
+                    "reach",
+                    number(values, "effective_top_tube")? - s / sa.tan(),
+                )?;
+            }
+            "effective_top_tube_angle" => {
+                let a = number(values, "top_tube_angle")?;
+                if !(-89.0 < a && a < 89.0) {
+                    return Err(err("Top tube angle must be between -89 and 89 degrees"));
+                }
+                let t = a.to_radians().tan();
+                let cot = 1. / sa.tan();
+                let denom = 1. + t * cot;
+                if denom.abs() < 1e-9 {
+                    return Err(err("Top tube angle has no unique solution"));
+                }
+                let length = number(g, "seat_length")?;
+                let inset = number(g, "top_joint_inset")?;
+                let ett = number(values, "effective_top_tube")?;
+                let stack = (inset * ha.sin()
+                    + length * sa.sin()
+                    + t * (ett + inset * ha.cos() + length * sa.cos()))
+                    / denom;
+                set(g, "stack", stack)?;
+                set(g, "reach", ett - stack * cot)?;
+            }
+            _ => {
+                set(g, "head_length", number(values, "head_length")?)?;
+                let reach = number(g, "reach")? + number(values, "front_center")? - axle(g)?.0;
+                set(g, "reach", reach)?;
+            }
+        }
+        d["constraints"]["mode"] = json!(mode);
+        for (state, keys) in [
+            ("rear_mode", ["chainstay", "rear_horizontal"]),
+            ("bb_mode", ["bb_drop", "bb_height"]),
+        ] {
+            if let Some(selected) = keys.iter().find(|k| v.contains_key(**k)) {
+                if constraints
+                    .and_then(|c| c.get(state))
+                    .is_some_and(|x| x != *selected)
+                {
+                    return Err(err(&format!(
+                        "{state} conflicts with supplied {selected} control"
+                    )));
+                }
+                d["constraints"][state] = json!(selected);
+            }
+        }
+        let rear = if v.contains_key("rear_horizontal") {
+            let r = number(values, "rear_horizontal")?;
+            if r <= 0. {
+                return Err(err("Rear horizontal distance must be positive"));
+            }
+            Some(r)
+        } else {
+            None
+        };
+        let g = &mut d["geometry"];
+        if v.contains_key("chainstay") {
+            set(g, "chainstay", number(values, "chainstay")?)?;
+        }
+        if v.contains_key("bb_drop") {
+            set(g, "bb_drop", number(values, "bb_drop")?)?;
+        }
+        if v.contains_key("bb_height") {
+            let drop = inverse_bb(g, number(values, "bb_height")?, rear)?;
+            set(g, "bb_drop", drop)?;
+        }
+        if let Some(r) = rear {
+            let drop = number(g, "bb_drop")?;
+            set(g, "chainstay", r.hypot(drop))?;
+        }
+    }
+    let mut changed = Vec::new();
+    for field in documents::FIELDS {
+        let old = &original[*field];
+        let current = &d["geometry"][*field];
+        if let (Some(a), Some(b)) = (old.as_f64(), current.as_f64()) {
+            if (a - b).abs() <= 1e-9 {
+                d["geometry"][*field] = old.clone();
+            }
+        }
+        if d["geometry"][*field] != *old {
+            changed.push(*field);
+        }
+    }
+    let locked = original_doc["constraints"]["locked_fields"]
+        .as_array()
+        .unwrap();
+    let frame_locked = original_doc["constraints"]["frame_locked"]
+        .as_bool()
+        .unwrap();
+    let excluded = [
+        "name",
+        "source_id",
+        "fork_length",
+        "fork_offset",
+        "lower_headset_stack",
+        "front_bsd",
+        "front_tire_height",
+        "rear_bsd",
+        "rear_tire_height",
+        "rear_tire_width",
+    ];
+    let mut conflicts: Vec<&str> = changed
+        .iter()
+        .copied()
+        .filter(|f| locked.iter().any(|x| x == *f) || (frame_locked && !excluded.contains(f)))
+        .collect();
+    if !conflicts.is_empty() {
+        conflicts.sort();
+        return Err(err(&format!(
+            "Locked geometry fields cannot change: {:?}",
+            conflicts
+        )));
+    }
+    for field in changed {
+        d["evidence"][field] =
+            json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
+    }
+    let result = documents::load_document(&d)?;
+    let spec = models::frame_spec(&result["geometry"])?;
+    geometry::solve(&spec, resources)?;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn original_lock_blocks_indirect_change_and_unlock_is_atomic() {
+        let mut doc = documents::load_document(&json!({})).unwrap();
+        doc["constraints"]["locked_fields"] = json!(["reach"]);
+        let saved = doc.clone();
+        let g = &doc["geometry"];
+        let stack = number(g, "stack").unwrap();
+        let ett = number(g, "reach").unwrap()
+            + stack / number(g, "seat_angle").unwrap().to_radians().tan();
+        let resources = Resources { tubes: vec![] };
+        let result = apply_geometry(
+            &doc,
+            &json!({"constraints":{"locked_fields":[]},"mode":"effective_top_tube_stack","values":{"effective_top_tube":ett,"stack":stack+5.}}),
+            &resources,
+        );
+        assert!(result.is_err());
+        assert_eq!(doc, saved);
+    }
+    #[test]
+    fn malformed_transactions_return_errors_without_mutating_document() {
+        let doc = documents::load_document(&json!({})).unwrap();
+        let saved = doc.clone();
+        let resources = Resources { tubes: vec![] };
+        for payload in [
+            json!({"changes": []}),
+            json!({"changes": {"unknown": 1}}),
+            json!({"changes": {"seat_angle": null}, "mode": "reach_stack", "values": {"reach": 390, "stack": 580}}),
+            json!({"constraints": []}),
+            json!({"mode": "reach_stack", "values": {"reach": null, "stack": 580}}),
+            json!({"mode": "reach_stack", "values": {"reach": 390, "stack": 580, "bb_height": 1e300}}),
+        ] {
+            assert!(apply_geometry(&doc, &payload, &resources).is_err());
+            assert_eq!(doc, saved);
+        }
+    }
+    #[test]
+    fn inverse_height_preserves_horizontal_distance() {
+        let mut g = documents::load_document(&json!({})).unwrap()["geometry"].clone();
+        g["front_tire_height"] = json!(52);
+        g["rear_tire_height"] = json!(32);
+        let old_drop = number(&g, "bb_drop").unwrap();
+        let chain = number(&g, "chainstay").unwrap();
+        let horizontal = (chain * chain - old_drop * old_drop).sqrt();
+        let target = bb_height(&g).unwrap() + 5.;
+        let drop = inverse_bb(&g, target, Some(horizontal)).unwrap();
+        set(&mut g, "bb_drop", drop).unwrap();
+        set(&mut g, "chainstay", horizontal.hypot(drop)).unwrap();
+        assert!((bb_height(&g).unwrap() - target).abs() < 1e-7);
+        assert!(
+            (number(&g, "chainstay").unwrap().powi(2) - drop.powi(2) - horizontal.powi(2)).abs()
+                < 1e-7
+        );
+        assert!(inverse_bb(&g, 10000., Some(horizontal)).is_err());
+    }
+}

@@ -1,0 +1,157 @@
+use crate::{
+    catalog::{trimmed_profile, tube_volume},
+    models::FrameSpec,
+    CoreError, CoreResult, Resources,
+};
+use serde_json::{json, Value};
+type P = [f64; 3];
+fn add(a: P, b: P) -> P {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+fn sub(a: P, b: P) -> P {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn scale(a: P, s: f64) -> P {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+fn dot(a: P, b: P) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn norm(a: P) -> f64 {
+    dot(a, a).sqrt()
+}
+fn unit(a: P) -> CoreResult<P> {
+    let n = norm(a);
+    if !n.is_finite() || n < 1e-12 {
+        return Err(CoreError::geometry("Degenerate path"));
+    }
+    Ok(scale(a, 1. / n))
+}
+fn cross(a: P, b: P) -> P {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn rounded_path(points: [P; 3], preferred: f64) -> CoreResult<Value> {
+    let [start, corner, end] = points;
+    let incoming = unit(sub(corner, start))?;
+    let outgoing = unit(sub(end, corner))?;
+    let normal = cross(incoming, outgoing);
+    if norm(normal) < 1e-8 {
+        return Ok(json!({"points":points,"samples":points,"radius":null}));
+    }
+    let normal = unit(normal)?;
+    let angle = norm(cross(incoming, outgoing)).atan2(dot(incoming, outgoing));
+    let half = (angle / 2.).tan();
+    let radius = preferred.min(0.45 * norm(sub(corner, start)).min(norm(sub(end, corner))) / half);
+    let tangent = radius * half;
+    let entry = sub(corner, scale(incoming, tangent));
+    let exit = add(corner, scale(outgoing, tangent));
+    let centre = add(entry, scale(cross(normal, incoming), radius));
+    let radial = sub(entry, centre);
+    let mut samples = vec![start, entry];
+    for i in 1..16 {
+        let a = angle * i as f64 / 16.;
+        samples.push(add(
+            centre,
+            add(scale(radial, a.cos()), scale(incoming, radius * a.sin())),
+        ));
+    }
+    samples.extend([exit, end]);
+    Ok(json!({"points":points,"samples":samples,"radius":radius}))
+}
+pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
+    spec.validate()?;
+    let ha = spec.head_angle.to_radians();
+    let sa = spec.seat_angle.to_radians();
+    let u = [-ha.cos(), 0., ha.sin()];
+    let f = [ha.sin(), 0., ha.cos()];
+    let ht = [spec.reach, 0., spec.stack];
+    let hb = sub(ht, scale(u, spec.head_length));
+    let st = [
+        -spec.seat_length * sa.cos(),
+        0.,
+        spec.seat_length * sa.sin(),
+    ];
+    let bend = [
+        -spec.seat_bend_height / sa.tan() + spec.seat_bend_offset,
+        0.,
+        spec.seat_bend_height,
+    ];
+    let bb = [0., 0., 0.];
+    let rear = [
+        -(spec.chainstay.powi(2) - spec.bb_drop.powi(2)).sqrt(),
+        0.,
+        spec.bb_drop,
+    ];
+    let crown = sub(hb, scale(u, spec.lower_headset_stack));
+    let axle = add(
+        sub(
+            crown,
+            scale(
+                u,
+                (spec.fork_length.powi(2) - spec.fork_offset.powi(2)).sqrt(),
+            ),
+        ),
+        scale(f, spec.fork_offset),
+    );
+    let top = sub(ht, scale(u, spec.top_joint_inset));
+    let down = add(hb, scale(u, spec.down_joint_inset));
+    let mut tubes = serde_json::Map::new();
+    for (name, start, end, assignment) in [
+        ("top_tube", st, top, &spec.top_tube),
+        ("down_tube", bb, down, &spec.down_tube),
+    ] {
+        let stock = resources.tube(&assignment.code)?;
+        let length = norm(sub(end, start));
+        let profile = trimmed_profile(stock, length, assignment.trim_start, assignment.reverse)?;
+        let volume = tube_volume(stock, &profile)?;
+        tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":volume,"trim_start":assignment.trim_start,"trim_end":stock.length-length-assignment.trim_start}));
+    }
+    let rf = spec.front_bsd / 2. + spec.front_tire_height;
+    let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
+    let d = sub(axle, rear);
+    let distance = d[0].hypot(d[2]);
+    let ratio = (rf - rr) / distance;
+    if !ratio.is_finite() || ratio.abs() > 1. {
+        return Err(CoreError::geometry(
+            "Wheel envelopes cannot share a ground plane",
+        ));
+    }
+    let theta = ratio.asin() - d[2].atan2(d[0]);
+    let seat = rounded_path([bb, bend, st], 80.)?;
+    let mut stays = serde_json::Map::new();
+    for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
+        let start = [-15., sign * (spec.bb_width / 2. - 8.), 0.];
+        let end = [rear[0], sign * spec.rear_old / 2., rear[2]];
+        let path = if spec.chainstay_layout == "tubular" {
+            let flare = (spec.rear_tire_width.unwrap_or(50.) / 2. + 16.).max(start[1].abs() + 8.);
+            let corner = [-0.27 * rear[0].abs(), sign * flare, rear[2] * 0.23];
+            rounded_path([start, corner, end], 100.)?
+        } else {
+            let p = if side == "Drive" {
+                vec![start, [-105., -48., 18.], end]
+            } else {
+                vec![start, end]
+            };
+            json!({"points":p,"samples":p,"radius":null})
+        };
+        stays.insert(side.into(), path);
+    }
+    Ok(
+        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
+    )
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn circular_blend_samples_and_degenerate_path() {
+        let v = rounded_path([[0., 0., 0.], [10., 0., 0.], [10., 10., 0.]], 2.).unwrap();
+        assert_eq!(v["samples"].as_array().unwrap().len(), 19);
+        assert_eq!(v["radius"], 2.);
+        assert!(rounded_path([[0., 0., 0.], [0., 0., 0.], [1., 0., 0.]], 2.).is_err());
+    }
+}
