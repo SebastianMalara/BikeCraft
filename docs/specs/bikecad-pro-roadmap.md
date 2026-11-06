@@ -4,6 +4,8 @@ L’obiettivo è progettare, verificare e documentare una bici nuova da un proge
 
 **Punto di partenza.** Il risolutore, l’import CSV, le viste 2D del telaio e la build SolidCraft/STEP danno una base parziale. La [PR #27](https://github.com/SebastianMalara/BikeCraft/pull/27), ancora in bozza alla stesura, estende questo percorso a due ruote generiche parametriche. È la prima famiglia utilizzabile dal documento alla geometria esportata. Le tappe qui sotto sono obiettivi di consegna, con prove che ne determinano la chiusura.
 
+L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di BikeCAD Pro 20.1 con la guida pubblica e le note fino alla 24.5. Le operazioni aggiunte dall’audit fanno parte dei criteri di uscita delle rispettive issue. La corrispondenza fra indice e issue dimostra la tracciabilità delle famiglie. La parità richiede le prove per operazione.
+
 ## Tappe e prove di uscita
 
 | Tappa | Copertura da consegnare | Prova di uscita | Issue principali |
