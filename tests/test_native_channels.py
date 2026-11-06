@@ -1,0 +1,76 @@
+"""CLI and MCP use the native contract rather than the reference solver."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from bikecraft import assembly, geometry, projects, server
+from bikecraft.models import FrameSpec
+from bikecraft.specifications import SpecDocument
+
+
+def test_mcp_native_geometry_modes_locks_and_draw_without_python_solver(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Python solver was called')
+
+    monkeypatch.setattr(geometry, 'solve', forbidden)
+    monkeypatch.setattr(projects, 'solve', forbidden)
+    monkeypatch.setattr(assembly, 'resolve_assembly', forbidden)
+    created = server.project_new('gravel', 'Native')
+    document, controls = created['document'], created['controls']
+    edited = server.project_geometry(SpecDocument.model_validate(document), mode='reach_stack',
+                                     values={'reach': controls['reach'] + 5, 'stack': controls['stack']})
+    assert edited['document']['geometry']['reach'] == controls['reach'] + 5
+    locked = server.project_geometry(SpecDocument.model_validate(edited['document']),
+                                      constraints={'locked_fields': ['reach']})
+    with pytest.raises(ValueError):
+        server.project_geometry(SpecDocument.model_validate(locked['document']), changes={'reach': 420})
+    assert server.frame_solve(FrameSpec(reach=402))['points']['head_top'][0] == 402
+    assert '<svg' in server.frame_draw(FrameSpec(), 'side')['svg']
+    mounted = server.assembly_front_end(document, {'handlebar_kind': 'drop'})
+    assert mounted['front_end'] == server.assembly_solve(assembly.AssemblyDocument.model_validate(mounted['document']))['front_end']
+    assert '<svg' in server.assembly_draw(assembly.AssemblyDocument.model_validate(mounted['document']), 'cockpit')['svg']
+
+
+def test_cli_native_roundtrip_and_rejected_lock(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    def invoke(*args):
+        return subprocess.run([sys.executable, '-m', 'bikecraft.cli', *args], env=env,
+                              text=True, capture_output=True)
+    created = invoke('new', '--preset', 'road')
+    assert created.returncode == 0, created.stderr
+    path = tmp_path / 'project.json'
+    path.write_text(created.stdout)
+    locked = invoke('geometry', str(path), '--constraints', '{"locked_fields":["reach"]}')
+    assert locked.returncode == 0, locked.stderr
+    path.write_text(locked.stdout)
+    failed = invoke('geometry', str(path), '--changes', '{"reach":450}')
+    assert failed.returncode == 2
+    assert json.loads(failed.stderr)['errors']
+    assert json.loads(path.read_text())['constraints']['locked_fields'] == ['reach']
+    solved = invoke('solve', str(path))
+    assert solved.returncode == 0, solved.stderr
+    assert json.loads(solved.stdout)['points']['head_top'][0] == json.loads(created.stdout)['geometry']['reach']
+
+
+def test_cli_missing_native_host_is_actionable(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve()),
+           'BIKECRAFT_CORE_BINARY': str(tmp_path / 'missing-core')}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'new'], env=env,
+                            text=True, capture_output=True)
+    assert result.returncode == 2
+    assert 'BIKECRAFT_CORE_BINARY' in result.stderr
+    assert 'Traceback' not in result.stderr
+
+
+def test_cli_nonfinite_json_is_rejected_without_traceback(tmp_path):
+    request = tmp_path / 'request.json'
+    request.write_text('{"contract_version":1,"operation":"project.new","payload":{"name":1e999}}')
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'core-run', str(request)],
+                            env=env, text=True, capture_output=True)
+    assert result.returncode == 2
+    assert 'Non-finite' in result.stderr and 'Traceback' not in result.stderr

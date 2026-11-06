@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from bikecraft.assembly import load_project
 from bikecraft.reference_engine import execute
-from bikecraft.studio import preview
+from bikecraft.studio import reference_preview as preview
 from bikecraft.projects import geometry_controls
 
 FIXTURES = ROOT / 'tests/fixtures/core_contract/v1'

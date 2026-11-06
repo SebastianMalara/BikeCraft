@@ -96,3 +96,27 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))
             assert result['components']==28
+
+
+@pytest.mark.asyncio
+async def test_versioned_core_envelope_over_real_stdio():
+    from bikecraft import native_runtime
+    env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):
+        async with ClientSession(r,w) as session:
+            await session.initialize()
+            create={'contract_version':1,'operation':'project.new','payload':{'preset':'road'},'request_id':'create'}
+            response=decode_result(await session.call_tool('core_execute',{'request':create}))
+            assert response == native_runtime.execute(create)
+            assert response['engine']['id']=='rust-native' and response['request_id']=='create'
+            document=response['result']['document']
+            lock={'contract_version':1,'operation':'project.geometry','request_id':'lock',
+                  'payload':{'document':document,'constraints':{'locked_fields':['reach']}}}
+            locked=decode_result(await session.call_tool('core_execute',{'request':lock}))
+            assert locked == native_runtime.execute(lock)
+            reject={'contract_version':1,'operation':'project.geometry','request_id':'reject',
+                    'payload':{'document':locked['result']['document'],'changes':{'reach':450}}}
+            failure=decode_result(await session.call_tool('core_execute',{'request':reject}))
+            assert failure == native_runtime.execute(reject)
+            assert not failure['ok'] and failure['errors'][0]['code'] and failure['errors'][0]['path']
+            assert failure['request_id']=='reject' and failure['generator_versions']==response['generator_versions']

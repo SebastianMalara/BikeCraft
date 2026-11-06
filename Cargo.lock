@@ -15,6 +15,7 @@ name = "bikecraft-core-cli"
 version = "0.1.0"
 dependencies = [
  "bikecraft-core",
+ "bikecraft-presentation",
  "serde_json",
  "sha2",
 ]

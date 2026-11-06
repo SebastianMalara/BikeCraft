@@ -3,47 +3,57 @@ import tempfile
 from typing import Any
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
-from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
+from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
-from .geometry import solve
-from .assembly import AssemblyDocument, resolve_assembly, load_project, add_front_end
-from .drawing import draw_assembly, draw_frame
+from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
-from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_controls
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
-from .specifications import SpecDocument, normalize_document, compare_documents
-from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
+from .specifications import SpecDocument
+from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, output_root
+from . import native_runtime
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 @mcp.tool()
+def core_execute(request: dict) -> dict:
+    """Run a versioned read-only native domain or presentation request.
+
+    Returns the full native envelope, including engine and generator versions,
+    request ID and structured errors. Existing convenience tools retain their
+    response shapes. This does not execute CAD builds or arbitrary commands.
+    """
+    return native_runtime.execute(request)
+
+
+@mcp.tool()
 def project_presets() -> dict:
     """List generic editable starting geometries."""
-    return {"presets": list_project_presets()}
+    return native_runtime.run("project.presets", {})
 
 @mcp.tool()
 def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
     """Add a generic fork, headset, stem and flat bar, or edit their dimensions."""
-    from .project_edits import apply_project_changes
-    assembly = add_front_end(load_project(document))
-    assembly = apply_project_changes(assembly, {}, {}, front_end_changes=changes)
-    return {"document": assembly.model_dump(mode="json"), "front_end": resolve_assembly(assembly)["front_end"]}
+    result = native_runtime.run("assembly.front_end", {"document": document, "changes": changes or {}})
+    result["front_end"] = native_runtime.run("assembly.solve", {"document": result["document"]})["front_end"]
+    return result
 
 @mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:
     """Create a versioned project with explicit assumed provenance."""
-    document = create_project(preset, name)
-    return {"document": document.model_dump(mode="json"), "controls": geometry_controls(document)}
+    result = native_runtime.run("project.new", {"preset": preset, "name": name})
+    result["controls"] = native_runtime.preview(result["document"])["controls"]
+    return result
 
 @mcp.tool()
 def project_geometry(document: SpecDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None) -> dict:
     """Apply geometry edits and persistent dimension locks atomically."""
-    from .projects import apply_geometry_transaction
-    updated = apply_geometry_transaction(document, mode=mode, values=values, changes=changes, constraints=constraints)
-    return {"document": updated.model_dump(mode="json"), "controls": geometry_controls(updated)}
+    result = native_runtime.run("project.geometry", {"document": document.model_dump(mode="json"),
+        "mode": mode, "values": values, "changes": changes, "constraints": constraints})
+    result["controls"] = native_runtime.preview(result["document"])["controls"]
+    return result
 
 @mcp.tool()
 def catalog_search(query: str = '', kind: str | None = None,
@@ -69,28 +79,27 @@ def catalog_sources() -> dict:
 @mcp.tool()
 def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = False) -> dict:
     """Clip a tube's real stock profile without scaling butting; zero is the painted end unless reversed."""
-    t=get_tube(code); profile=trimmed_profile(t,length,trim_start,reverse)
-    return {'tube':t.model_dump(),'profile_mm':profile,'volume_mm3':tube_volume(t,profile),'trim_end_mm':t.length-trim_start-length}
+    return native_runtime.run("tube.cut", {"code": code, "length": length, "trim_start": trim_start, "reverse": reverse})
 
 @mcp.tool()
 def frame_solve(spec: FrameSpec) -> dict:
     """Solve centreline points and tube cuts, without modifying SolidCraft."""
-    return solve(spec)
+    return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})
 
 @mcp.tool()
 def frame_draw(spec: FrameSpec, view: str = 'side') -> dict:
     """Render a scale-preserving SVG profile (side) or rear triangle (top), using the CAD geometry."""
-    return {'view':view,'svg':draw_frame(spec,view)}
+    return {'view':view,'svg':native_runtime.preview(spec.model_dump(mode='json'),view)['svg']}
 
 @mcp.tool()
 def assembly_solve(document: AssemblyDocument) -> dict:
     """Resolve wheel profiles, axle references and ground contacts for a saved assembly."""
-    return resolve_assembly(document)
+    return native_runtime.run("assembly.solve", {"document": document.model_dump(mode="json")})
 
 @mcp.tool()
 def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
     """Draw side, rear top, or cockpit XY plan (requires an attached front end)."""
-    return {'view':view,'svg':draw_assembly(document,view)}
+    return {'view':view,'svg':native_runtime.preview(document.model_dump(mode='json'),view)['svg']}
 
 @mcp.tool()
 async def assembly_build(document: AssemblyDocument) -> dict:
@@ -124,23 +133,23 @@ def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
 @mcp.tool()
 def frame_interfaces(spec: FrameSpec) -> dict:
     """Get named assembly datums, axes and explicit provenance limits for a frame."""
-    return solve_interfaces(spec)
+    return native_runtime.run("frame.interfaces", {"document": spec.model_dump(mode="json")})
 
 @mcp.tool()
 def component_place(request: PlacementRequest) -> dict:
     """Compute a rigid local-to-parent placement between two datums. Does not certify compatibility or modify CAD."""
-    return place_component(request)
+    return native_runtime.run("component.place", {"request": request.model_dump(mode="json")})
 
 
 @mcp.tool()
 def spec_normalize(payload: dict) -> dict:
     """Validate/migrate a legacy or v1 specification, making units, conventions and assumptions explicit."""
-    return normalize_document(payload)
+    return native_runtime.run("document.normalize", {"document": payload})
 
 @mcp.tool()
 def spec_compare(before: dict, after: dict) -> dict:
     """Compare geometry and evidence independently; refuses unsupported versions or units."""
-    return compare_documents(before,after)
+    return native_runtime.run("document.compare", {"before": before, "after": after})
 
 @mcp.tool()
 async def document_build(document: SpecDocument) -> dict:

@@ -1,0 +1,112 @@
+"""Version-checked native host adapter. Domain calculations stay in Rust.
+
+Each invocation is bounded and isolated; no shell, code from callers, automatic
+build, or silent Python fallback is used. Python remains the reference engine.
+"""
+import hashlib
+import json
+import os
+from importlib.resources import as_file, files
+from pathlib import Path
+import subprocess
+
+from .core_contract import validate_json
+
+CONTRACT_VERSION = 1
+ENGINE_VERSION = "0.1.0"
+GENERATOR_VERSIONS = dict.fromkeys(("geometry", "tubes", "wheels", "front_end"), "rust-0.1.0")
+TIMEOUT_SECONDS = 15
+
+
+class NativeCoreUnavailable(RuntimeError):
+    """The installed native host is missing, incompatible or unresponsive."""
+
+
+class NativeCoreError(ValueError):
+    """A valid core response rejects the caller's request."""
+
+    def __init__(self, response):
+        self.response = response
+        self.errors = response["errors"]
+        super().__init__("; ".join(error["message"] for error in self.errors))
+
+
+def binary_path():
+    configured = os.environ.get("BIKECRAFT_CORE_BINARY")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return Path(__file__).resolve().parents[2] / "target" / "release" / (
+        "bikecraft-core-cli.exe" if os.name == "nt" else "bikecraft-core-cli")
+
+
+def _verify(response, request, catalog_sha256):
+    if not isinstance(response, dict):
+        raise ValueError("Expected a response object")
+    if (type(response.get("contract_version")) is not int or
+            response["contract_version"] != CONTRACT_VERSION or
+            response.get("engine") != {"id": "rust-native", "version": ENGINE_VERSION} or
+            response.get("generator_versions") != GENERATOR_VERSIONS or
+            response.get("host_adapter", {}).get("catalog_sha256") != catalog_sha256):
+        raise ValueError("Native engine, generators or catalog identity mismatch")
+    expected_id = request.get("request_id") if isinstance(request, dict) else None
+    if not isinstance(expected_id, str):
+        expected_id = None
+    # JSON numbers may exceed serde_json's range even when Python can encode
+    # them. A decoding error cannot recover the ID: the v1 contract uses null.
+    first_error = next(iter(response.get("errors") or []), {})
+    decoding_error = (response.get("ok") is False and response.get("request_id") is None and
+                      isinstance(first_error, dict) and first_error.get("code") == "invalid_request" and
+                      first_error.get("path") == "")
+    if response.get("request_id") != expected_id and not decoding_error:
+        raise ValueError("Native response does not belong to the request")
+    errors = response.get("errors")
+    if type(response.get("ok")) is not bool or not isinstance(errors, list):
+        raise ValueError("Invalid native response status")
+    if response["ok"]:
+        if errors or response.get("result") is None:
+            raise ValueError("Invalid successful native response")
+    elif (not errors or "result" in response or
+          not all(isinstance(error, dict) and
+                  all(isinstance(error.get(key), str) for key in ("code", "path", "message"))
+                  for error in errors)):
+        raise ValueError("Invalid native error response")
+    validate_json(response)
+
+
+def execute(request):
+    """Return the native v1 envelope, including structured domain errors."""
+    # Validate JSON representability only; Rust validates the request and domain.
+    validate_json(request)
+    raw = json.dumps(request, ensure_ascii=True, allow_nan=False, separators=(",", ":")) + "\n"
+    binary = binary_path()
+    try:
+        with as_file(files("bikecraft").joinpath("data/catalog.json")) as catalog:
+            catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
+            completed = subprocess.run(
+                [str(binary), "--catalog", str(catalog)], input=raw, text=True,
+                encoding="utf-8", capture_output=True, timeout=TIMEOUT_SECONDS, check=False,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise NativeCoreUnavailable(
+            "Motore locale non disponibile. Compila bikecraft-core-cli con "
+            "cargo build --release --locked -p bikecraft-core-cli oppure configura BIKECRAFT_CORE_BINARY."
+        ) from exc
+    if completed.returncode:
+        raise NativeCoreUnavailable("Il motore locale si è interrotto senza un risultato valido.")
+    try:
+        response = json.loads(completed.stdout)
+        _verify(response, request, catalog_sha256)
+    except (ValueError, TypeError, AttributeError, RecursionError) as exc:
+        raise NativeCoreUnavailable("Risposta del motore locale incompatibile o non valida.") from exc
+    return response
+
+
+def run(operation, payload):
+    response = execute({"contract_version": CONTRACT_VERSION, "operation": operation, "payload": payload})
+    if not response["ok"]:
+        raise NativeCoreError(response)
+    return response["result"]
+
+
+def preview(document, view="side"):
+    return run("studio.preview", {"document": document, "view": view})

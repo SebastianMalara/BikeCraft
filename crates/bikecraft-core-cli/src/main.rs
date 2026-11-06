@@ -1,11 +1,57 @@
 //! Native host only. The core library never reads these paths or stdin.
-use bikecraft_core::{execute_json_bytes, Resources};
+use bikecraft_core::{execute_json_bytes, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     io::{self, BufRead, Write},
     time::Instant,
 };
+
+fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    for key in payload
+        .as_object()
+        .expect("validated request payload")
+        .keys()
+    {
+        if !["document", "view"].contains(&key.as_str()) {
+            return Err(CoreError::new(
+                "validation_error",
+                format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
+                "Unknown field",
+            ));
+        }
+    }
+    let document = payload
+        .get("document")
+        .ok_or_else(|| CoreError::new("validation_error", "/payload/document", "Field required"))?;
+    let view = payload
+        .get("view")
+        .map_or(Some("side"), Value::as_str)
+        .ok_or_else(|| CoreError::new("validation_error", "/payload/view", "Expected string"))?;
+    bikecraft_presentation::preview(document, view, resources)
+}
+
+// Host presentation extension, separate from the pure domain operation list.
+fn execute_host(input: &[u8], resources: &Resources) -> Value {
+    let mut response = execute_json_bytes(input, resources);
+    let Ok(request) = serde_json::from_slice::<Value>(input) else {
+        return response;
+    };
+    if request["operation"] != "studio.preview"
+        || response["errors"][0]["code"] != "unknown_operation"
+    {
+        return response;
+    }
+    match preview_payload(&request["payload"], resources) {
+        Ok(result) => {
+            response["ok"] = json!(true);
+            response["errors"] = json!([]);
+            response["result"] = result;
+        }
+        Err(error) => response["errors"] = json!([error]),
+    }
+    response
+}
 
 fn run() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
@@ -14,7 +60,9 @@ fn run() -> Result<(), String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--capabilities" => {
-                println!("{}", bikecraft_core::capabilities());
+                let mut capabilities = bikecraft_core::capabilities();
+                capabilities["presentation"] = json!({"operation":"studio.preview","version":1,"views":["side","top","cockpit"]});
+                println!("{capabilities}");
                 return Ok(());
             }
             "--catalog" => catalog = args.next(),
@@ -76,7 +124,7 @@ fn run() -> Result<(), String> {
                 .collect();
             json!({"result":first,"samples_ms":samples,"first_call_ms":first_call_ms,"warmups":10})
         } else {
-            execute_json_bytes(&line, &resources)
+            execute_host(&line, &resources)
         };
         let response = if benchmark.is_some() {
             &mut result["result"]

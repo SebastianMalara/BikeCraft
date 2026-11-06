@@ -1,0 +1,55 @@
+"""Actual HTTP bridge → native solve → isolated CAD → verified STEP download."""
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import threading
+
+import pytest
+
+from bikecraft import native_runtime
+from bikecraft.studio import make_server
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
+def test_native_studio_build_and_download(tmp_path, monkeypatch):
+    import bikecraft.solidcraft as cad
+    monkeypatch.setattr(cad, 'output_root', lambda: tmp_path)
+    document = json.loads(Path('tests/fixtures/core_contract/v1/assembly_drop.json').read_text())
+    server = make_server(document, 0)
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=120)
+    try:
+        connection.request('GET', '/api/project')
+        response = connection.getresponse()
+        assert response.status == 200
+        initial = json.loads(response.read())
+        changed = native_runtime.run('project.geometry', {'document': document,
+            'changes': {'reach': document['frame']['geometry']['reach'] + 7}})['document']
+        connection.request('POST', '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
+                           headers={'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']})
+        response = connection.getresponse()
+        result = json.loads(response.read())
+        assert response.status == 200, result
+        folder = Path(result['directory'])
+        manifest = json.loads((folder / 'manifest.json').read_text())
+        assert manifest['engine']['id'] == 'rust-native'
+        assert json.loads((folder / 'document.json').read_text()) == changed
+        assert manifest['document_sha256'] == hashlib.sha256((folder / 'document.json').read_bytes()).hexdigest()
+        checks = json.loads((folder / 'validation.json').read_text())
+        assert all(check['passed'] for check in checks['step_roundtrip']['body_checks'])
+        for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step')]:
+            connection.request('GET', result['download'][kind])
+            response = connection.getresponse()
+            downloaded = response.read()
+            assert response.status == 200
+            assert hashlib.sha256(downloaded).hexdigest() == manifest['artifacts'][filename]['sha256']
+        connection.request('GET', '/api/project')
+        assert json.loads(connection.getresponse().read())['document'] == document
+    finally:
+        connection.close()
+        server.shutdown()
+        worker.join(timeout=5)
+        server.server_close()
