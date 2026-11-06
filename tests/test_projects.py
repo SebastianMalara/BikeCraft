@@ -49,7 +49,9 @@ def test_effective_top_tube_follows_bb_seat_chord_and_round_trips():
     assert moved.origin_format == doc.origin_format
     assert doc.geometry.stack == spec.stack
     direct = apply_geometry_controls(moved, 'reach_stack', {'reach': spec.reach, 'stack': spec.stack})
-    assert geometry_controls(direct) == pytest.approx(controls)
+    direct_controls = geometry_controls(direct)
+    assert direct_controls.pop('rear_wheel_gap_detail') == controls.pop('rear_wheel_gap_detail')
+    assert direct_controls == pytest.approx(controls)
 
 
 @pytest.mark.parametrize('mode,values', [

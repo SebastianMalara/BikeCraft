@@ -1218,6 +1218,121 @@ async function exerciseRearTriangle(page) {
   assert.equal(reopened.constraints.frame_locked, true);
 }
 
+async function exerciseRearWheelGap(page) {
+  const input = page.locator('#field-rear_wheel_gap');
+  const hint = page.locator('#rear-wheel-gap-hint');
+  const mode = page.getByLabel('Quota di riferimento del carro');
+  const bbMode = page.getByLabel('Quota di riferimento del BB');
+  const details = mode.locator('xpath=ancestor::details[1]');
+  const restore = page.getByRole('button', {name: 'Ripristina quote valide'});
+  const preview = () => page.evaluate(() => window.__lastPreview);
+  const edit = (action) => editAndReadPreview(page, action);
+  const axle = page.locator('#drawing [data-drag="rear"]');
+  const gapKey = 'rear_wheel_gap';
+
+  await assertOpenPanel(page, 'panel-geometry');
+  assert.equal(await input.isVisible(), false);
+  await details.locator('summary').press('Space');
+  assert.equal(await input.isVisible(), true);
+  assert.equal(await input.isEditable(), false);
+  assert.match(await hint.textContent(), /vista laterale.*scatola del movimento centrale/);
+  const baseline = await preview();
+  const initialGap = baseline.controls[gapKey];
+  assert.ok(Number.isFinite(initialGap));
+  assert.ok(Math.abs(Number(await input.inputValue()) - initialGap) < .001);
+
+  const grounded = await edit(() => bbMode.selectOption('bb_height'));
+  assert.equal(await mode.locator('option[value="rear_wheel_gap"]').isDisabled(), true);
+  assert.match(await hint.textContent(), /scegli BB drop/);
+  // Bypass the disabled option to verify that the core still rejects the incompatible request.
+  await mode.evaluate((select, key) => {
+    select.value = key;
+    select.dispatchEvent(new Event('change', {bubbles: true}));
+  }, gapKey);
+  await page.locator('#status.error').filter({hasText: 'scegli BB drop'}).waitFor();
+  assert.equal(await mode.inputValue(), 'chainstay');
+  assert.equal(await bbMode.inputValue(), 'bb_height');
+  assert.deepEqual((await preview()).document, grounded.document);
+  await edit(() => bbMode.selectOption('bb_drop'));
+
+  const selected = await edit(() => mode.selectOption(gapKey));
+  assert.equal(selected.constraints.rear_mode, gapKey);
+  assert.deepEqual(selected.document.geometry, baseline.document.geometry);
+  assert.equal(await input.isEditable(), true);
+  assert.equal(await bbMode.locator('option[value="bb_height"]').isDisabled(), true);
+  assert.equal(await axle.getAttribute('aria-disabled'), 'true');
+  assert.match(await hint.textContent(), /trascinare l’asse posteriore, scegli Carro diretto/);
+  await details.locator('summary').press('Enter');
+  assert.equal(await input.isVisible(), true);
+
+  const target = Math.round(initialGap + 8);
+  const changed = await edit(() => input.fill(String(target)));
+  assert.ok(Math.abs(changed.controls[gapKey] - target) < 1e-5);
+  assert.ok(changed.controls.chainstay > baseline.controls.chainstay);
+  assert.equal(changed.controls.bb_drop, baseline.controls.bb_drop);
+  await assertNoHorizontalOverflow(page);
+  await input.locator('xpath=ancestor::section[1]').screenshot({
+    path: path.join(artifacts, 'bikecraft-ux-rear-wheel-gap-mobile.png'),
+  });
+  assert.equal((await edit(() => page.locator('#undo-edit').press('Enter'))).controls.chainstay, baseline.controls.chainstay);
+  assert.equal((await edit(() => page.locator('#redo-edit').press('Enter'))).controls.chainstay, changed.controls.chainstay);
+  const changedDrop = await edit(() => page.locator('#field-bb_drop').fill(String(baseline.controls.bb_drop + 2)));
+  assert.ok(Math.abs(changedDrop.controls[gapKey] - target) < 1e-5);
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+
+  await input.fill('-10000');
+  await page.locator('#field-rear_wheel_gap[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').textContent(), /fuori dal campo calcolabile/);
+  assert.equal((await preview()).controls.chainstay, changed.controls.chainstay);
+  assert.equal(await page.locator('#save').isDisabled(), true);
+  await restore.press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await input.inputValue()), target);
+
+  await details.locator('summary').press('Space');
+  const lock = page.locator('[data-lock-field="chainstay"]');
+  await edit(() => lock.press('Enter'));
+  await input.fill(String(target + 5));
+  await page.locator('#field-rear_wheel_gap[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').textContent(), /carro diretto è bloccato/);
+  assert.equal((await preview()).controls.chainstay, changed.controls.chainstay);
+  await restore.press('Enter');
+  await waitUntilReady(page);
+  await edit(() => lock.press('Enter'));
+
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const savedBytes = await fs.readFile(await saved.path());
+  const reopened = await edit(() => page.locator('#file').setInputFiles({
+    name: saved.suggestedFilename(), mimeType: 'application/json', buffer: savedBytes,
+  }));
+  assert.equal(reopened.constraints.rear_mode, gapKey);
+  assert.equal(reopened.controls.chainstay, changed.controls.chainstay);
+  await assertOpenPanel(page, 'panel-geometry');
+  if (await details.getAttribute('open') === null) await details.locator('summary').press('Enter');
+  const direct = await edit(() => mode.selectOption('chainstay'));
+  assert.deepEqual(direct.document.geometry, reopened.document.geometry);
+  assert.equal(await axle.getAttribute('aria-disabled'), 'false');
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  assert.equal(await page.locator('#project-state').isVisible(), false);
+
+  const tapered = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/advanced-tubing.json'), 'utf8'));
+  const end = tapered.geometry.tube_overrides.seat_tube.stations.at(-1);
+  end.width_mm = end.height_mm = 32;
+  tapered.constraints.rear_mode = gapKey;
+  const unsupported = await edit(() => page.locator('#file').setInputFiles({
+    name: 'piantone-variabile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tapered)),
+  }));
+  assert.equal(unsupported.controls[gapKey], null);
+  assert.equal(unsupported.constraints.rear_mode, gapKey);
+  assert.equal(await input.isVisible(), false);
+  assert.match(await hint.textContent(), /diametro costante.*scegli Carro diretto/);
+  if (await details.getAttribute('open') === null) await details.locator('summary').press('Enter');
+  const fallback = await edit(() => mode.selectOption('chainstay'));
+  assert.deepEqual(fallback.document.geometry, unsupported.document.geometry);
+  assert.equal(await mode.locator('option[value="rear_wheel_gap"]').isDisabled(), true);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -1482,6 +1597,13 @@ async function run() {
     await rearPage.goto(studioUrl.href);
     await waitUntilReady(rearPage);
     await exerciseRearTriangle(rearPage);
+
+    const gapPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    gapPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(gapPage);
+    await gapPage.goto(studioUrl.href);
+    await waitUntilReady(gapPage);
+    await exerciseRearWheelGap(gapPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

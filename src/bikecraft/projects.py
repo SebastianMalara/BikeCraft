@@ -85,6 +85,8 @@ def _bb_height(spec):
 def geometry_controls(document: SpecDocument):
     """Front center is frame-horizontal; BB height is measured from the ground."""
     spec = document.geometry
+    from .rear_gap import measure
+    gap = measure(spec)
     sa, ha = math.radians(spec.seat_angle), math.radians(spec.head_angle)
     sx, sz = -spec.seat_length*math.cos(sa), spec.seat_length*math.sin(sa)
     jx = spec.reach + spec.top_joint_inset*math.cos(ha)
@@ -95,7 +97,8 @@ def geometry_controls(document: SpecDocument):
             'front_center': _axle(spec)[0], 'head_length': spec.head_length,
             'chainstay': spec.chainstay,
             'rear_horizontal': math.sqrt(spec.chainstay**2-spec.bb_drop**2),
-            'bb_drop': spec.bb_drop, 'bb_height': _bb_height(spec)}
+            'bb_drop': spec.bb_drop, 'bb_height': _bb_height(spec),
+            'rear_wheel_gap': gap['rear_wheel_gap_mm'], 'rear_wheel_gap_detail': gap}
 
 
 def _inverse_bb_height(data, target, rear_horizontal):
@@ -198,11 +201,13 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     if mode is not None:
         if not isinstance(mode, str) or mode not in expected:
             raise ValueError(f'Unknown geometry control mode: {mode}')
-        optional = {'chainstay', 'rear_horizontal', 'bb_drop', 'bb_height'}
+        optional = {'chainstay', 'rear_horizontal', 'rear_wheel_gap', 'bb_drop', 'bb_height'}
         if not isinstance(values, dict) or not expected[mode] <= set(values) or set(values)-expected[mode]-optional:
             raise ValueError(f'{mode} requires {sorted(expected[mode])} and optional rear/BB controls')
-        if len(set(values)&{'chainstay','rear_horizontal'}) > 1 or len(set(values)&{'bb_drop','bb_height'}) > 1:
+        if len(set(values)&{'chainstay','rear_horizontal','rear_wheel_gap'}) > 1 or len(set(values)&{'bb_drop','bb_height'}) > 1:
             raise ValueError('Choose one control per rear/BB dimension')
+        if 'rear_wheel_gap' in values and 'bb_height' in values:
+            raise ValueError('Rear wheel gap and BB height cannot be controlled together')
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values.values()):
             raise ValueError('Geometry controls must be finite numbers')
         sa, ha = math.radians(geometry['seat_angle']), math.radians(geometry['head_angle'])
@@ -224,7 +229,7 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             # Axle X is linear in reach; stack is held fixed.
             geometry['reach'] += values['front_center'] - _axle(SimpleNamespace(**geometry))[0]
         data['constraints']['mode'] = mode
-        for state_field, keys in (('rear_mode', ('chainstay', 'rear_horizontal')),
+        for state_field, keys in (('rear_mode', ('chainstay', 'rear_horizontal', 'rear_wheel_gap')),
                                   ('bb_mode', ('bb_drop', 'bb_height'))):
             selected = next((key for key in keys if key in values), None)
             if selected is not None:
@@ -237,6 +242,11 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
         if 'bb_drop' in values: geometry['bb_drop'] = values['bb_drop']
         if 'bb_height' in values: geometry['bb_drop'] = _inverse_bb_height(geometry, values['bb_height'], rear)
         if rear is not None: geometry['chainstay'] = math.hypot(rear, geometry['bb_drop'])
+        if 'rear_wheel_gap' in values:
+            from .rear_gap import inverse
+            geometry['chainstay'] = inverse(FrameSpec.model_validate(geometry), values['rear_wheel_gap'])
+    if data['constraints']['rear_mode'] == 'rear_wheel_gap' and data['constraints']['bb_mode'] == 'bb_height':
+        raise ValueError('Rear wheel gap and BB height cannot be controlled together')
     # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
     if geometry.get('tube_overrides') == {}:
         geometry.pop('tube_overrides', None)

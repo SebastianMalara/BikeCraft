@@ -18,7 +18,7 @@ const presetCopy = {
 };
 const groups = [
   ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
-  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
+  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
   ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"]]],
@@ -26,7 +26,9 @@ const groups = [
 ];
 const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
 const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle"]);
-const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", "bb_height"]);
+const rearGapKey = "rear_wheel_gap";
+const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height"]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height"]);
 const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
@@ -1121,6 +1123,29 @@ function addModeSelector(section, key, id, labelText, choices, helpText) {
   section.append(container);
 }
 
+const rearGapHint = document.createElement("p");
+rearGapHint.id = "rear-wheel-gap-hint";
+rearGapHint.className = "dimension-hint";
+const rearGapStudy = "Distanza minima in vista laterale tra la gomma circolare di studio e il piantone o la scatola del movimento centrale.";
+const rearGapBodies = new Map([["seat_tube", "piantone"], ["bb_shell", "scatola del movimento centrale"]]);
+const rearGapReasons = new Map([
+  ["Seat tube profile must be circular and constant diameter", "La misura richiede un piantone circolare di diametro costante."],
+  ["Seat tube bend radius must exceed its radius", "Il raggio di piega del piantone deve superare il raggio della sua sezione."],
+  ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
+  ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
+  ["Rear wheel gap and BB height cannot be controlled together", "Per impostare la distanza ruota–piantone, scegli BB drop come riferimento del movimento centrale."],
+  ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
+  ["Rear wheel gap is outside the supported branch", "Distanza fuori dal campo calcolabile. Inserisci un valore più vicino alla quota precedente."],
+  ["Rear wheel gap has no solution on the supported branch", "Nessuna posizione dell’asse calcolabile per questa distanza. Prova un altro valore."],
+]);
+
+function geometryErrorMessage(error) {
+  const message = error.message;
+  if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
+    return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
+  }
+  return rearGapReasons.get(message) ?? message;
+}
 const geometrySections = new Map();
 const legacyTubeSections = [];
 for (const [title, entries] of groups) {
@@ -1136,11 +1161,16 @@ for (const [title, entries] of groups) {
   }
   if (title === "Carro e movimento") {
     addModeSelector(section, "rear_mode", "rear-mode", "Quota di riferimento del carro",
-      [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"]],
-      () => "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
+      [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], [rearGapKey, "Distanza ruota–piantone"]],
+      (value) => value === rearGapKey
+        ? "La distanza impostata governa la posizione dell’asse posteriore."
+        : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
+    modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
       [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"]],
-      () => "Il drop è riferito all’asse posteriore. L’altezza da terra considera i raggi delle ruote e l’assetto.");
+      () => constraints.rear_mode === rearGapKey
+        ? "Con la distanza ruota–piantone il riferimento del BB è il drop rispetto all’asse posteriore."
+        : "Il drop è riferito all’asse posteriore. L’altezza da terra considera i raggi delle ruote e l’assetto.");
   }
   const advanced = document.createElement("details");
   advanced.className = "advanced-controls";
@@ -1200,6 +1230,11 @@ for (const [title, entries] of groups) {
       field.append(row);
     } else {
       field.append(control);
+    }
+    if (key === rearGapKey) {
+      field.classList.add("wide");
+      control.setAttribute("aria-describedby", rearGapHint.id);
+      field.append(rearGapHint);
     }
     grid.append(field);
   }
@@ -1596,7 +1631,7 @@ function canDrag(handle) {
   const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop"];
   const supported = handle === "head"
     ? ["reach_stack", "effective_top_tube_stack"].includes(constraints.mode)
-    : constraints.bb_mode === "bb_drop";
+    : constraints.bb_mode === "bb_drop" && constraints.rear_mode !== rearGapKey;
   return supported && !keys.some((key) => frameFieldLocked(key) || constraints.locked_fields.includes(key));
 }
 
@@ -1718,10 +1753,27 @@ function activeControls() {
 
 function syncGeometry(spec, wheels) {
   const active = activeControls();
+  const gapAvailable = Number.isFinite(geometryControls[rearGapKey]);
+  const gapDrives = constraints.rear_mode === rearGapKey;
   for (const [key, {select, help, helpText}] of modeSelectors) {
     select.value = constraints[key];
     help.textContent = helpText(constraints[key]);
   }
+  modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
+    !gapDrives && (!gapAvailable || constraints.bb_mode !== "bb_drop");
+  modeSelectors.get("bb_mode").select.querySelector('option[value="bb_height"]').disabled = gapDrives;
+  const gapDetail = geometryControls.rear_wheel_gap_detail;
+  const gapBody = rearGapBodies.get(gapDetail?.limiting_body);
+  const gapReason = rearGapReasons.get(gapDetail?.reason) ?? "Misura non disponibile per questa geometria.";
+  rearGapHint.textContent = [
+    rearGapStudy,
+    gapAvailable && gapBody ? "Profilo più vicino: " + gapBody + "." : null,
+    gapAvailable && geometryControls[rearGapKey] < 0 ? "Il valore negativo indica sovrapposizione nel modello." : null,
+    !gapAvailable ? gapReason : null,
+    !gapDrives && gapAvailable && constraints.bb_mode === "bb_height" ? "Per impostare la distanza, scegli BB drop." : null,
+    gapDrives && gapAvailable ? "Per trascinare l’asse posteriore, scegli Carro diretto." : null,
+    gapDrives && !gapAvailable ? "Per modificare il carro, scegli Carro diretto o Carro orizzontale." : null,
+  ].filter(Boolean).join(" ");
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key);
@@ -1733,16 +1785,19 @@ function syncGeometry(spec, wheels) {
       input.disabled = locked || customized;
       continue;
     }
-    input.disabled = customized;
+    const unavailable = key === rearGapKey && !gapAvailable;
+    input.disabled = customized || unavailable;
+    input.hidden = unavailable;
     const derived = pairedFields.has(key) && !active.has(key);
     if (pairedFields.has(key)) {
-      const target = geometrySections.get(["chainstay", "rear_horizontal", "bb_drop", "bb_height"].includes(key) ? "Carro e movimento" : "Posizione");
+      const target = geometrySections.get(rearControlFields.has(key) ? "Carro e movimento" : "Posizione");
       const parent = derived ? target.derivedGrid : target.grid;
       if (field.parentElement !== parent) parent.append(field);
     }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
     const unit = angleFields.has(key) ? "°" : "mm";
-    const indicator = locked ? " · bloccato" : mountedWheel ? " · ruota" : fixedStack ? " · fisso" : derived ? " · calcolato" : "";
+    const indicator = unavailable ? " · non disponibile" : locked ? " · bloccato" : mountedWheel ? " · ruota"
+      : fixedStack ? " · fisso" : derived ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
     $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
     input.readOnly = locked || derived || mountedWheel;
     const value = geometryControls[key] ?? spec[key];
@@ -1964,7 +2019,7 @@ function invalidPreview(error, editPanel, control) {
   previewState = "invalid";
   view = renderedView;
   syncControls();
-  status(error.message, true);
+  status(geometryErrorMessage(error), true);
   const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel") ?? editPanel;
   if (panel === frontEndPanel) setFrontEndError(error.message);
   if (panel === seatingPanel) setSeatingError(error.message);
@@ -2036,7 +2091,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError));
     } else {
-      status(error.message, true);
+      status(operation === "project.geometry" ? geometryErrorMessage(error) : error.message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
       if (operation === "assembly.seating") setSeatingError(error.message);
       if (operation === "assembly.drivetrain" || changes.drivetrain_changes) setDrivetrainError(error.message);

@@ -63,6 +63,12 @@ Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è
 
 Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Import CSV e generazione CAD richiedono ancora il servizio locale. Verificati desktop, 390 CSS px, tastiera e reflow 720 × 500; zoom reale del browser al 200% e screen reader restano non verificati.
 
+### Contratto BC-012 · Distanza ruota–piantone
+
+Nel gruppo **Geometria telaio → Carro e movimento**, la scelta avanzata **Quota di riferimento del carro** aggiunge **Distanza ruota–piantone**. Se attiva, la quota compare nel gruppo principale e le lunghezze del carro diventano calcolate. Il cambio di modalità conserva la geometria. La spiegazione indica vista laterale, gomma di studio e profilo limitante; un valore negativo significa sovrapposizione. Un risultato non disponibile conserva il motivo e non mostra un falso zero. La modalità gap richiede BB drop; le opzioni incompatibili sono disabilitate e anche il core rifiuta la combinazione. La maniglia dell'asse posteriore è disabilitata nel modo gap; per trascinare si sceglie esplicitamente Carro diretto.
+
+Verificati edit, mantenimento del target variando il drop, errore e recupero, blocchi, cambio modalità, annullamento/ripetizione, salvataggio e riapertura, profilo non supportato, desktop/390 px/reflow. Zoom browser reale al 200% e percorso con tastiera verificati; screen reader non verificato. [Contratto e limiti](rear-wheel-gap.md) · [Desktop](../images/rear-gap-editor.png) · [Mobile](../images/rear-gap-mobile.png).
+
 ## Area di lavoro
 
 La testata conserva nome, revisione, stato delle modifiche e le azioni Apri, Salva ed Esporta. La vista principale occupa lo spazio disponibile. L'ispettore mostra le quote del telaio quando la selezione è vuota e i dati dell'istanza quando è selezionato un componente. L'elenco dell'assieme raggruppa telaio, ruote e, con i rilasci successivi, cockpit, sella e trasmissione. In una finestra stretta la vista e l'ispettore rimangono raggiungibili senza scorrimento orizzontale della pagina. I dettagli secondari si aprono su richiesta.

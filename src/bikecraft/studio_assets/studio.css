@@ -57,6 +57,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .input-grid label { font-size: 12px; display: grid; gap: 4px; min-width: 0; }
 .input-grid .wide { grid-column: 1 / -1; }
 .geometry-field { min-width: 0; display: flex; flex-direction: column; justify-content: end; gap: 4px; }
+.geometry-field .dimension-hint { margin: 0 0 4px; font-size: 12px; }
 .dimension-control { display: flex; align-items: stretch; gap: 3px; }
 .dimension-control input { min-width: 0; }
 .dimension-lock { display: grid; place-items: center; flex: 0 0 30px; padding: 0; }

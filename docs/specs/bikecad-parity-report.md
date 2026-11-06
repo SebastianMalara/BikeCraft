@@ -27,7 +27,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 
 | ID | Famiglia | Stato e limite principale | Evidenza BikeCraft |
 | --- | --- | --- | --- |
-| BC-001, 012 | Geometria, quote e modalità | **Parziale**: solver, modalità anteriori e posteriori e blocchi; modalità basate sui contatti rider e confronto Pro per ciascuna modalità non verificati. | [Contratto e prove](../../tests/test_core_contract.py) |
+| BC-001, 012 | Geometria, quote e modalità | **Parziale**: solver, modalità anteriori/posteriori, gap al piantone curvo circolare e blocchi; contatti rider, combinazioni complete e confronto Pro per ciascuna modalità restano aperti. | [Contratto e prove](../../tests/test_core_contract.py) · [Gap ruota–piantone](rear-wheel-gap.md) |
 | BC-002 | Interfacce e posizionamento | **Parziale**: trasformazioni e riferimenti; montaggio completo e compatibilità degli standard restano aperti. | [Test posizionamento](../../tests/test_core_contract.py) |
 | BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**: tubi principali e carro generico opzionale con riferimenti indipendenti; yoke, sleeve/ponticelli e verifiche globali restano aperti. | [Tubazioni](advanced-tubing.md) · [Geometria](../../src/bikecraft/geometry.py) · [matrice](bikecad-coverage.md#matrice-di-copertura) |
 | BC-004 | Import e scambio | **Parziale**: caso CSV 20.1 verificato sopra; varianti, altre lingue e BCAD nativo non verificati. | [Test CSV](../../tests/test_bikecad_export.py) |
@@ -153,6 +153,16 @@ Le distanze sono intervalli conservativi riferiti a gomma di studio, anelli al r
 Verifiche finali locali: nella prima esecuzione Python con integrazioni, **428 test passati, 118 saltati e 2 falliti per permesso socket**. I 118 casi Rust/reference saltati sono stati poi coperti da un'esecuzione di 132 test passati, comprendente 14 duplicati; i due test HTTP–CAD bloccati dal permesso sono passati separatamente con accesso autorizzato. Nel complesso risultano coperti 548 casi distinti: non è un'unica esecuzione con 548 passati. Sono passati anche **23 test Rust**, formattazione e Clippy, **110 casi WASM e 58 anteprime**, verifica wheel e prova browser reale al 200% per il carro. Queste prove riguardano BikeCraft.
 
 BC-008 resta **parziale e aperta**: yoke mono/bilaterali, dimples, altre varianti e standard reali, denti, moto completo e clearance di parti misurate non sono verificati. I preset di riferimento BikeCAD per DS/OLD non diventano una regola universale o prova di equivalenza con Pro.
+
+## Incremento BC-012 · Distanza ruota–piantone
+
+**Operazione prima assente, ora implementata nel perimetro descritto; nessuna nuova equivalenza numerica BikeCAD dichiarata.** Il carro può essere pilotato dalla distanza minima laterale fra gomma circolare e piantone/BB, inclusi i raccordi del piantone. Il contorno usa rette, archi concentrici e tappi piani, con testimoni della distanza; il solver conserva un ramo posteriore monotono. La quota è disponibile in Studio, CLI e MCP. [Contratto, fonti e limiti](rear-wheel-gap.md).
+
+Le prove indipendenti coprono piantone rettilineo, BB limitante, minimo interno a un arco, tappi piani, porzione tagliata/invertita, parete variabile, due curve, sovrapposizione, ramo non supportato, target irraggiungibile e blocchi. Il percorso MCP reale verifica scoperta, modifica, errore e recupero, ruota montata e riapertura. [Dominio](../../tests/test_rear_gap_domain.py) · [CLI/MCP](../../tests/test_rear_gap_channels.py).
+
+Verifiche locali: **533 test Python passati, 28 saltati e una vecchia aspettativa da adeguare** nella suite completa con integrazione Rust. L'aspettativa assumeva che tutti i valori di `controls` fossero scalari: il nuovo dettaglio contiene anche i testimoni. Dopo aver confrontato separatamente numeri e dettaglio strutturato, i moduli MCP e gap passano **19 test**. Nessun codice del prodotto è stato modificato per correggere questa aspettativa. Passano inoltre **24 test Rust core e 2 di presentazione**, formattazione e Clippy, **121 casi WASM e 64 anteprime**, smoke Studio desktop/390 px/reflow e zoom browser reale 200% con tastiera (1440×913 → 720×456, DPR 1 → 2). Screen reader e nuova build CAD non sono stati verificati in questo incremento; il compilatore CAD non cambia. La revisione ha uniformato il controllo di diametro costante fra Python e Rust con una regressione sul limite numerico.
+
+BC-012 resta **parziale e aperta**. Sono esclusi profili ovali/rastremati nella porzione usata, combinazione gap–altezza BB da terra, geometrie fuori dal ramo posteriore e vincoli associativi generali. La scelta della modalità si salva, ma un client MCP deve inviare nuovamente il target per mantenerlo in altre transazioni. Le modalità sella/manubrio/mani e asse pedale restano da completare. Il confronto numerico diretto con Pro rimane quello CSV 20.1, non aumenta con queste prove interne.
 
 ## Aggiornamento a ogni PR
 

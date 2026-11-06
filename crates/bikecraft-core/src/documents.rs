@@ -111,7 +111,10 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
                 "front_center_head_length",
             ][..],
         ),
-        ("rear_mode", &["chainstay", "rear_horizontal"]),
+        (
+            "rear_mode",
+            &["chainstay", "rear_horizontal", "rear_wheel_gap"],
+        ),
         ("bb_mode", &["bb_drop", "bb_height"]),
     ] {
         if !result[field].as_str().is_some_and(|s| allowed.contains(&s)) {
