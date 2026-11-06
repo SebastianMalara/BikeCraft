@@ -1218,6 +1218,124 @@ async function exerciseRearTriangle(page) {
   assert.equal(reopened.constraints.frame_locked, true);
 }
 
+async function exerciseSeatingPosition(page) {
+  const edit = (action) => editAndReadPreview(page, action);
+  const mode = page.locator('#seating-position-mode');
+  const details = page.locator('#seating-position-details');
+  const height = page.locator('#seating-position-height');
+  const x = page.locator('#seating-position-x');
+  const z = page.locator('#seating-position-z');
+  const exposure = page.locator('#seating-exposed_length_mm');
+  const compression = page.getByLabel('Compressione (mm)', {exact: true});
+  const lockFrame = page.locator('#lock-frame');
+  const restore = page.getByRole('button', {name: 'Ripristina quote valide'});
+  const save = page.locator('#save');
+  const undo = page.locator('#undo-edit');
+  const redo = page.locator('#redo-edit');
+  const preview = () => page.evaluate(() => window.__lastPreview);
+  const closeEnough = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-6, `${value} ≠ ${expected}`);
+  const samePose = (before, after) => {
+    for (const key of ['clamp', 'saddle_reference', 'extended_clamp', 'extended_saddle_reference']) {
+      before.seating.datums[key].forEach((value, index) => closeEnough(value, after.seating.datums[key][index]));
+    }
+    closeEnough(before.effective_geometry.seat_angle, after.effective_geometry.seat_angle);
+    closeEnough(before.document.seating.exposed_length_mm, after.document.seating.exposed_length_mm);
+  };
+
+  await openPanel(page, 'panel-seating', 'Enter');
+  await edit(() => page.locator('#attach-seating').press('Enter'));
+  assert.equal(await height.isVisible(), false);
+  assert.equal(await exposure.isEditable(), true);
+  await details.locator(':scope > summary').press('Space');
+  await page.locator('#seating-reference-details > summary').press('Enter');
+  const offset = await edit(() => page.getByLabel('Offset X locale (mm)').fill('12.5'));
+  assert.equal(offset.document.seating.saddle_reference_offset_x_mm, 12.5);
+  assert.notDeepEqual(offset.seating.datums.saddle_reference, offset.seating.datums.saddle_top);
+  await page.locator('#seating-reference-details > summary').press('Enter');
+
+  await edit(() => page.getByLabel('Tipo di reggisella').selectOption('dropper'));
+  const compressed = await edit(() => compression.fill('40'));
+  const initialHeight = Math.hypot(...compressed.seating.datums.extended_saddle_reference);
+  assert.ok(compressed.seating.metrics.saddle_height_mm < initialHeight);
+
+  const radial = await edit(() => mode.selectOption('height'));
+  closeEnough(radial.document.seating.position_control.height_mm, initialHeight);
+  samePose(compressed, radial);
+  assert.equal(await exposure.isEditable(), false);
+  assert.equal(await height.isEditable(), true);
+  assert.equal(await x.isVisible(), false);
+  await details.locator(':scope > summary').press('Enter');
+  assert.equal(await height.isVisible(), true);
+
+  const target = Math.round(initialHeight + 8);
+  const higher = await edit(() => height.fill(String(target)));
+  assert.equal(higher.document.seating.position_control.height_mm, target);
+  closeEnough(Math.hypot(...higher.seating.datums.extended_saddle_reference), target);
+  closeEnough(higher.effective_geometry.seat_angle, radial.effective_geometry.seat_angle);
+  await height.fill('1');
+  await page.locator('#seating-position-height[aria-invalid="true"]').waitFor();
+  assert.equal((await preview()).document.seating.position_control.height_mm, target);
+  assert.equal(await save.isDisabled(), true);
+  await restore.press('Enter');
+  await waitUntilReady(page);
+
+  const lowered = await edit(() => compression.fill('60'));
+  assert.deepEqual(lowered.document.seating.position_control, higher.document.seating.position_control);
+  closeEnough(Math.hypot(...lowered.seating.datums.extended_saddle_reference), target);
+  assert.ok(lowered.seating.metrics.saddle_height_mm < higher.seating.metrics.saddle_height_mm);
+
+  await details.locator(':scope > summary').press('Enter');
+  const saddleXY = await edit(() => mode.selectOption('saddle_xy'));
+  samePose(lowered, saddleXY);
+  const [initialX, , initialZ] = lowered.seating.datums.extended_saddle_reference;
+  closeEnough(saddleXY.document.seating.position_control.x_mm, initialX);
+  closeEnough(saddleXY.document.seating.position_control.z_mm, initialZ);
+  assert.equal(await x.isEditable(), true);
+  assert.equal(await z.isEditable(), true);
+  await openPanel(page, 'panel-geometry', 'Enter');
+  assert.equal(await page.locator('#field-seat_angle').isEditable(), false);
+  await openPanel(page, 'panel-seating', 'Enter');
+
+  await edit(() => lockFrame.press('Enter'));
+  const targetX = Math.round(initialX + 5);
+  await x.fill(String(targetX));
+  await page.locator('#seating-position-x[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#seating-error').textContent(), /bloccat/i);
+  assert.equal((await preview()).document.seating.position_control.x_mm, saddleXY.document.seating.position_control.x_mm);
+  await restore.press('Enter');
+  await waitUntilReady(page);
+  await edit(() => lockFrame.press('Enter'));
+
+  const shifted = await edit(() => x.fill(String(targetX)));
+  closeEnough(shifted.seating.datums.extended_saddle_reference[0], targetX);
+  assert.equal(shifted.document.seating.position_control.z_mm, saddleXY.document.seating.position_control.z_mm);
+  assert.ok(Math.abs(shifted.effective_geometry.seat_angle - saddleXY.effective_geometry.seat_angle) > .01);
+  const clampXY = await edit(() => mode.selectOption('clamp_xy'));
+  samePose(shifted, clampXY);
+  closeEnough(clampXY.document.seating.position_control.x_mm, shifted.seating.datums.extended_clamp[0]);
+  closeEnough(clampXY.document.seating.position_control.z_mm, shifted.seating.datums.extended_clamp[2]);
+
+  const manual = await edit(() => mode.selectOption('manual'));
+  assert.equal(manual.document.seating.position_control ?? null, null);
+  samePose(clampXY, manual);
+  assert.equal(await exposure.isEditable(), true);
+  assert.equal((await edit(() => undo.press('Enter'))).document.seating.position_control.mode, 'clamp_xy');
+  assert.equal((await edit(() => redo.press('Enter'))).document.seating.position_control ?? null, null);
+  await edit(() => undo.press('Enter'));
+
+  await assertNoHorizontalOverflow(page);
+  await details.locator(':scope > summary').press('Enter');
+  await page.locator('#seating-position').screenshot({path: path.join(artifacts, 'bikecraft-ux-seating-position-mobile.png')});
+  const [saved] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  const buffer = await fs.readFile(await saved.path());
+  const reopened = await edit(() => page.locator('#file').setInputFiles({
+    name: saved.suggestedFilename(), mimeType: 'application/json', buffer,
+  }));
+  assert.deepEqual(reopened.document.seating.position_control, clampXY.document.seating.position_control);
+  assert.equal(reopened.document.seating.saddle_reference_offset_x_mm, 12.5);
+  samePose(clampXY, reopened);
+}
+
 async function exerciseRearWheelGap(page) {
   const input = page.locator('#field-rear_wheel_gap');
   const hint = page.locator('#rear-wheel-gap-hint');
@@ -1604,6 +1722,13 @@ async function run() {
     await gapPage.goto(studioUrl.href);
     await waitUntilReady(gapPage);
     await exerciseRearWheelGap(gapPage);
+
+    const seatingPositionPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    seatingPositionPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(seatingPositionPage);
+    await seatingPositionPage.goto(studioUrl.href);
+    await waitUntilReady(seatingPositionPage);
+    await exerciseSeatingPosition(seatingPositionPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

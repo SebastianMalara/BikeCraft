@@ -24,7 +24,7 @@ MCP espone `assembly_seating` con documento, parti risolte e metriche; `core_exe
 - Il reggisella segue la tangente superiore del percorso del piantone. La lunghezza inserita parte dall’estremità superiore del tubo e va verso il basso lungo quella retta.
 - `exposed_length_mm` è la distanza lungo l’asse dal tubo al riferimento del morsetto prima del setback, a completa estensione. La compressione la riduce lungo lo stesso asse. `total_length_mm` somma inserimento ed esposizione: è una lunghezza geometrica di studio, senza attuatore o dettagli costruttivi.
 - `post_setback_mm` sposta il morsetto orizzontalmente verso il retro. `saddle_fore_aft_mm` sposta la sella lungo il proprio asse inclinato, positivo verso il naso. L’inclinazione positiva alza il naso.
-- Il riferimento sella è il punto superiore della sezione centrale della scocca. `saddle_height_mm` è la distanza diretta BB–riferimento; `saddle_vertical_mm` è la coordinata Z; `saddle_setback_mm` è l’opposto della coordinata X. Non è un riferimento anatomico né un punto selezionabile del profilo reale.
+- Il riferimento sella parte dal punto superiore della sezione centrale della scocca. Gli offset locali `saddle_reference_offset_x_mm` e `saddle_reference_offset_z_mm` lo spostano lungo punta e normale alla sella senza muovere la scocca. `saddle_height_mm` è la distanza diretta BB–riferimento; `saddle_vertical_mm` è la coordinata Z; `saddle_setback_mm` è l’opposto della coordinata X. Sono misure della posa corrente.
 - `rail_to_top_mm` colloca la superficie superiore rispetto al datum del morsetto lungo la normale della sella. Rail e collegamenti al morsetto sono aste schematiche; le loro superfici di accoppiamento non sono modellate.
 
 ## Validazione e limiti
@@ -50,8 +50,22 @@ Chrome ha superato percorso sella, errori, ripristino, salvataggio/riapertura, t
 
 La fixture [gravel-seating.json](../../examples/gravel-seating.json) apre l’assieme generico completo delle famiglie disponibili. `document.normalize` e `document.compare` restano operazioni per documenti telaio; non confrontano assiemi. La lettura/scrittura degli assiemi usa `load_project` e le operazioni `assembly.*`.
 
+## Quote pilotanti persistenti
+
+In **Sella → Quote pilotanti e riferimento**, scegliere come impostare la posizione. Il cambio di modalità parte dalla posa corrente a piena estensione; è poi possibile cambiare il target. Assenza di `position_control` mantiene la modalità manuale dei documenti esistenti. Gli obiettivi, espressi in mm dal BB, si salvano con il progetto:
+
+| `position_control` | Quote impostate e risolte |
+|---|---|
+| `{"mode":"height","height_mm":740}` | Mantiene la distanza diretta BB–riferimento regolando l’esposizione; l’angolo corda resta un controllo del telaio. |
+| `{"mode":"saddle_xy","x_mm":-230,"z_mm":720}` | Mantiene il riferimento sella, derivando angolo corda del piantone ed esposizione. X avanti, Z alto. |
+| `{"mode":"clamp_xy","x_mm":-215,"z_mm":680}` | Mantiene il morsetto, derivando angolo corda ed esposizione. Lo scorrimento sulle guide muove la sella senza spostare il morsetto. |
+
+Tutti i target sono riferiti al reggisella esteso. Le coordinate `extended_saddle_reference` e `extended_clamp` permettono di leggerli anche a reggisella compresso. Blocchi già attivi, quote concorrenti, corsa incompatibile e soluzioni impossibili sono rifiutati nella stessa transazione. I target persistenti vengono verificati alla risoluzione dell’assieme. La tangente superiore governa la posa; la quota angolare salvata dal telaio è la corda BB–sommità.
+
+In MCP chiamare `assembly_seating` con il documento e `changes.position_control`, oppure `project_geometry` con `seating_changes` per modifiche di sella e telaio insieme. In CLI usare `seating --changes` con lo stesso oggetto. Il valore `null` in una modifica cancella il target e conserva la posa, salvo altri cambi richiesti esplicitamente.
+
 ## Gap rispetto a BikeCAD
 
-BikeCAD permette riferimento sella configurabile, altezza pilotante e posizione XY. Qui altezza e posizione sono derivate e il riferimento è fisso. Manichino, contatti mani/piedi, formule fit, seatmast, preset commerciali e geometria dettagliata restano aperti. Nessuna nuova equivalenza Pro è dichiarata. [Altezza](https://www.bikecad.ca/saddle_height) · [Riferimento](https://www.bikecad.ca/saddle_reference_point) · [Posizionamento](https://www.bikecad.ca/saddle_position).
+Nella 20.1 sono state osservate le tre voci di selezione nel pannello **Dimensioni primarie**. La documentazione Pro descrive altezza e angolo del reggisella e modi XY sella/morsetto. BikeCraft usa X/Z del telaio, misura di default dal centro superiore della propria scocca, e nel modo altezza conserva la corda del piantone. L’angolo di corda non coincide necessariamente con la tangente del reggisella su un tubo curvo. Non è stato eseguito un confronto numerico con input equivalenti per questi modi. Manichino, contatti mani/piedi, formule fit, seatmast, preset commerciali e geometria dettagliata restano aperti. [Altezza](https://www.bikecad.ca/saddle_height) · [Riferimento](https://www.bikecad.ca/saddle_reference_point) · [Posizionamento](https://www.bikecad.ca/saddle_position).
 
 La revisione del generatore 0.3.0 è inclusa nella suite finale di 413 test Python con CAD/HTTP/MCP, 22 Rust e 52 casi WASM/47 anteprime. Il controllo visivo usa il disegno effettivo dello Studio, in laterale e dall’alto; la riapertura nativa/STEP comprende anche il profilo finale. I limiti rispetto a componenti commerciali e fit rimangono invariati.

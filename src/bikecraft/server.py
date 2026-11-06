@@ -151,7 +151,12 @@ def assembly_seating(document: dict, changes: dict | None = None) -> dict:
 
     Dimensions are in mm, tilt in degrees (positive nose up). Seatpost follows
     the upper seat-tube tangent. Unmeasured insertion clearance remains unknown;
-    saddle height is BB-to-center-top distance, not a rider-fit recommendation.
+    saddle height is the direct distance from BB to the saddle reference.
+    To drive position, set changes.position_control to one of:
+    {"mode":"height","height_mm":720}, {"mode":"saddle_xy","x_mm":-200,"z_mm":690},
+    or {"mode":"clamp_xy","x_mm":-190,"z_mm":650}. Use null to return to manual exposure.
+    X is forward and Z is up from BB. Targets refer to full dropper extension.
+    XY modes derive the seat tube chord angle and respect frame and angle locks.
     """
     result = native_runtime.run("assembly.seating", {"document": document, "changes": changes or {}})
     result["seating"] = native_runtime.run("assembly.solve", {"document": result["document"]})["seating"]
@@ -188,7 +193,8 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
 
 @mcp.tool()
 def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
-                     changes: dict | None = None, constraints: dict | None = None) -> dict:
+                     changes: dict | None = None, constraints: dict | None = None,
+                     seating_changes: dict | None = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -198,9 +204,14 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     to a supported round seat tube and BB shell. Supply the target again when
     changing other dimensions; rear_mode alone records the selected control.
     A simultaneous bb_height target is not supported; use bb_drop instead.
+    For an assembly with seating, use seating_changes to edit the position_control
+    described by assembly_seating in the same transaction as frame dimensions.
     """
-    result = native_runtime.run("project.geometry", {"document": document.model_dump(mode="json"),
-        "mode": mode, "values": values, "changes": changes, "constraints": constraints})
+    payload = {"document": document.model_dump(mode="json"), "mode": mode,
+               "values": values, "changes": changes, "constraints": constraints}
+    if seating_changes is not None:
+        payload["seating_changes"] = seating_changes
+    result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result
 

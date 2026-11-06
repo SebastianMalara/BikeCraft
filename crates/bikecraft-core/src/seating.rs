@@ -8,6 +8,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum PositionControl {
+    Height { height_mm: f64 },
+    SaddleXy { x_mm: f64, z_mm: f64 },
+    ClampXy { x_mm: f64, z_mm: f64 },
+}
+fn is_zero(v: &f64) -> bool {
+    *v == 0.
+}
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Seating {
     post_kind: String,
@@ -25,6 +35,12 @@ pub(crate) struct Seating {
     rail_to_top_mm: f64,
     saddle_tilt_deg: f64,
     saddle_fore_aft_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) position_control: Option<PositionControl>,
+    #[serde(skip_serializing_if = "is_zero")]
+    saddle_reference_offset_x_mm: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    saddle_reference_offset_z_mm: f64,
 }
 impl Default for Seating {
     fn default() -> Self {
@@ -44,6 +60,9 @@ impl Default for Seating {
             rail_to_top_mm: 45.,
             saddle_tilt_deg: 0.,
             saddle_fore_aft_mm: 0.,
+            position_control: None,
+            saddle_reference_offset_x_mm: 0.,
+            saddle_reference_offset_z_mm: 0.,
         }
     }
 }
@@ -52,7 +71,7 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
         .as_object_mut()
         .ok_or_else(|| CoreError::validation("Seating must be an object or null"))?;
     for (key, v) in fields {
-        if key != "post_kind" && !v.is_null() {
+        if key != "post_kind" && key != "position_control" && !v.is_null() {
             if v.is_boolean() {
                 return Err(CoreError::validation(
                     "Seating dimensions must be numeric, not boolean",
@@ -65,6 +84,25 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 }
 impl Seating {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if !self.saddle_reference_offset_x_mm.is_finite()
+            || !self.saddle_reference_offset_z_mm.is_finite()
+            || self.saddle_reference_offset_x_mm.abs() > 500.
+            || self.saddle_reference_offset_z_mm.abs() > 500.
+        {
+            return Err(CoreError::validation(
+                "Saddle reference offset is out of bounds",
+            ));
+        }
+        if let Some(ref control) = self.position_control {
+            let valid = match control {
+                PositionControl::Height { height_mm } => height_mm.is_finite() && *height_mm > 0.,
+                PositionControl::SaddleXy { x_mm, z_mm }
+                | PositionControl::ClampXy { x_mm, z_mm } => x_mm.is_finite() && z_mm.is_finite(),
+            };
+            if !valid {
+                return Err(CoreError::validation("Invalid saddle position control"));
+            }
+        }
         let exclusive = [
             (self.post_diameter_mm, 10., 60.),
             (self.insertion_mm, 0., 1000.),
@@ -116,6 +154,178 @@ impl Seating {
         Ok(())
     }
 }
+/// Solve the stored installation target. Compression affects the rendered pose,
+/// but these targets always refer to the fully extended post.
+pub(crate) fn drive(
+    s: &mut Seating,
+    frame: &FrameSpec,
+    geometry: &Value,
+) -> CoreResult<Option<f64>> {
+    let Some(control) = s.position_control.clone() else {
+        return Ok(None);
+    };
+    let top = vector(&geometry["points"]["seat_top"])?;
+    let path = geometry["seat_path"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Invalid seat path"))?;
+    let corner = vector(
+        &path[path
+            .len()
+            .checked_sub(2)
+            .ok_or_else(|| CoreError::geometry("Invalid seat path"))?],
+    )?;
+    let leg = sub(top, corner);
+    let length = norm(leg);
+    if !length.is_finite() || length <= 1e-9 {
+        return Err(CoreError::geometry("Invalid upper seat-tube tangent"));
+    }
+    let axis = scale(leg, 1. / length);
+    let angle = s.saddle_tilt_deg.to_radians();
+    let forward = [angle.cos(), 0., angle.sin()];
+    let normal = [-angle.sin(), 0., angle.cos()];
+    let offset = add(
+        [-s.post_setback_mm, 0., 0.],
+        add(
+            scale(
+                forward,
+                s.saddle_fore_aft_mm + s.saddle_reference_offset_x_mm,
+            ),
+            scale(normal, s.rail_to_top_mm + s.saddle_reference_offset_z_mm),
+        ),
+    );
+    let invalid = || CoreError::geometry("Saddle position has no unique valid solution");
+    let (seat_angle, exposure) = match control {
+        PositionControl::Height { height_mm } => {
+            let c = add(top, offset);
+            let q = c[0] * axis[0] + c[2] * axis[2];
+            let disc = q * q + height_mm * height_mm - c[0] * c[0] - c[2] * c[2];
+            if disc < 0. {
+                return Err(invalid());
+            }
+            let mut roots = vec![];
+            for e in [-q - disc.sqrt(), -q + disc.sqrt()] {
+                if e > 10.
+                    && e < 1000.
+                    && e - s.dropper_travel_mm >= 10.
+                    && !roots.iter().any(|r: &f64| (r - e).abs() < 1e-8)
+                {
+                    roots.push(e);
+                }
+            }
+            if roots.len() != 1 {
+                return Err(invalid());
+            }
+            (None, roots[0])
+        }
+        PositionControl::SaddleXy { x_mm, z_mm } | PositionControl::ClampXy { x_mm, z_mm } => {
+            let is_saddle = matches!(control, PositionControl::SaddleXy { .. });
+            let off = if is_saddle {
+                offset
+            } else {
+                [-s.post_setback_mm, 0., 0.]
+            };
+            let w = [x_mm - off[0], z_mm - off[2]];
+            let l = frame.seat_length;
+            if frame.tube_overrides.contains_key("seat_tube") {
+                let a = frame.seat_angle.to_radians();
+                let chord = [-a.cos(), a.sin()];
+                let delta = (chord[0] * axis[2] - chord[1] * axis[0])
+                    .atan2(chord[0] * axis[0] + chord[1] * axis[2]);
+                let disc = w[0] * w[0] + w[1] * w[1] - l * l * delta.sin().powi(2);
+                if disc < 0. {
+                    return Err(invalid());
+                }
+                let mut candidates = vec![];
+                for e in [
+                    -l * delta.cos() - disc.sqrt(),
+                    -l * delta.cos() + disc.sqrt(),
+                ] {
+                    let base = add(top, scale(axis, e));
+                    let turn = (w[1].atan2(w[0]) - base[2].atan2(base[0]) + std::f64::consts::PI)
+                        .rem_euclid(std::f64::consts::TAU)
+                        - std::f64::consts::PI;
+                    let a = frame.seat_angle - turn.to_degrees();
+                    if a > 45.
+                        && a < 90.
+                        && e > 10.
+                        && e < 1000.
+                        && e - s.dropper_travel_mm >= 10.
+                        && !candidates
+                            .iter()
+                            .any(|(x, _): &(f64, f64)| (x - a).abs() < 1e-8)
+                    {
+                        candidates.push((a, e));
+                    }
+                }
+                if candidates.len() != 1 {
+                    return Err(invalid());
+                }
+                (Some(candidates[0].0), candidates[0].1)
+            } else {
+                let h = frame.seat_bend_height;
+                if w[1] <= h {
+                    return Err(invalid());
+                }
+                let x_at = |a: f64| {
+                    let z = l * a.sin();
+                    -w[1] / a.tan() - frame.seat_bend_offset * (w[1] - z) / (z - h)
+                };
+                let mut lo = 45_f64.to_radians().max((h / l).asin()) + 1e-10;
+                let mut hi = 90_f64.to_radians() - 1e-10;
+                if x_at(lo) > w[0] || x_at(hi) < w[0] {
+                    return Err(invalid());
+                }
+                for _ in 0..80 {
+                    let m = (lo + hi) / 2.;
+                    if x_at(m) < w[0] {
+                        lo = m
+                    } else {
+                        hi = m
+                    }
+                }
+                let a = (lo + hi) / 2.;
+                let top = [-l * a.cos(), l * a.sin()];
+                let corner = [-h / a.tan() + frame.seat_bend_offset, h];
+                let leg = [top[0] - corner[0], top[1] - corner[1]];
+                let n = leg[0].hypot(leg[1]);
+                let e = (w[1] - top[1]) * n / leg[1];
+                if !(e > 10. && e < 1000. && e - s.dropper_travel_mm >= 10.) {
+                    return Err(invalid());
+                }
+                (Some(a.to_degrees()), e)
+            }
+        }
+    };
+    s.exposed_length_mm = exposure;
+    s.validate()?;
+    Ok(seat_angle)
+}
+
+pub(crate) fn verify_control(s: &Seating, resolved: &Value) -> CoreResult<()> {
+    if let Some(control) = &s.position_control {
+        let datum = |name: &str| vector(&resolved["datums"][name]);
+        let error = match control {
+            PositionControl::Height { height_mm } => {
+                (norm(datum("extended_saddle_reference")?) - height_mm).abs()
+            }
+            PositionControl::SaddleXy { x_mm, z_mm } => {
+                let p = datum("extended_saddle_reference")?;
+                (p[0] - x_mm).abs().max((p[2] - z_mm).abs())
+            }
+            PositionControl::ClampXy { x_mm, z_mm } => {
+                let p = datum("extended_clamp")?;
+                (p[0] - x_mm).abs().max((p[2] - z_mm).abs())
+            }
+        };
+        if error > 1e-6 {
+            return Err(CoreError::geometry(
+                "Saddle position control does not match resolved geometry",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn sub(a: Vector, b: Vector) -> Vector {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
@@ -146,10 +356,19 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
     let angle = s.saddle_tilt_deg.to_radians();
     let forward = [angle.cos(), 0., angle.sin()];
     let normal = [-angle.sin(), 0., angle.cos()];
-    let reference = add(
+    let top_reference = add(
         add(clamp, scale(forward, s.saddle_fore_aft_mm)),
         scale(normal, s.rail_to_top_mm),
     );
+    let reference = add(
+        add(
+            top_reference,
+            scale(forward, s.saddle_reference_offset_x_mm),
+        ),
+        scale(normal, s.saddle_reference_offset_z_mm),
+    );
+    let extended_clamp = add(clamp, scale(axis, s.dropper_compression_mm));
+    let extended_reference = add(reference, scale(axis, s.dropper_compression_mm));
     let mut primitives = Vec::new();
     let mut cylinder = |id: &str, start: Vector, end: Vector, diameter: f64| {
         if norm(sub(end, start)) > 1e-9 {
@@ -279,7 +498,7 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
     };
     let point = |x, y, z| {
         add(
-            add(add(reference, scale(forward, x)), [0., y, 0.]),
+            add(add(top_reference, scale(forward, x)), [0., y, 0.]),
             scale(normal, z),
         )
     };
@@ -345,13 +564,13 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         .into_iter()
         .map(|sec| json!({"x_mm":sec[0],"half_width_mm":sec[1],"top_mm":sec[2],"bottom_mm":sec[3]}))
         .collect();
-    primitives.push(json!({"id":"saddle","kind":"saddle_shell","origin_mm":reference,"x_axis":forward,"y_axis":[0,1,0],"z_axis":normal,"length_mm":s.saddle_length_mm,"width_mm":s.saddle_width_mm,"thickness_mm":s.saddle_thickness_mm,"sections":sections}));
+    primitives.push(json!({"id":"saddle","kind":"saddle_shell","origin_mm":top_reference,"x_axis":forward,"y_axis":[0,1,0],"z_axis":normal,"length_mm":s.saddle_length_mm,"width_mm":s.saddle_width_mm,"thickness_mm":s.saddle_thickness_mm,"sections":sections}));
     let status = match s.free_insertion_depth_mm {
         None => "unknown",
         Some(depth) if s.insertion_mm <= depth => "fits",
         _ => "exceeds",
     };
     Ok(
-        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":s.insertion_mm+s.exposed_length_mm,"available_insertion":status,"nominal_seat_bore_mm":if frame.tube_overrides.contains_key("seat_tube") {None} else {Some(frame.seat_od-2.*frame.seat_wall)}},"primitives":primitives,"warnings":["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.","Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."]}),
+        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":top_reference,"extended_clamp":extended_clamp,"extended_saddle_reference":extended_reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":s.insertion_mm+s.exposed_length_mm,"available_insertion":status,"nominal_seat_bore_mm":if frame.tube_overrides.contains_key("seat_tube") {None} else {Some(frame.seat_od-2.*frame.seat_wall)}},"primitives":primitives,"warnings":["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.","Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."]}),
     )
 }

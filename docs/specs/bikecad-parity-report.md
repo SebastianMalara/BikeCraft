@@ -11,7 +11,7 @@ Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42
 
 Le righe raggruppano famiglie della [matrice BC-001–022](bikecad-coverage.md#matrice-di-copertura), non operazioni atomiche. Una famiglia parziale può contenere operazioni assenti o non verificate. Non si riporta una percentuale globale: il numero di link FAQ o di famiglie non è un denominatore di funzionalità confrontabili. L'[inventario](../research/bikecad-inventory.json) è un indice di fonti, non una misura di parità.
 
-La [scheda di avanzamento](progress-scorecard.md) distingue stato delle issue, un campione dichiarato di capacità per canale e confronto Pro; non introduce una percentuale globale di parità.
+La [scheda di avanzamento](progress-scorecard.md) distingue stato delle issue e capacità per canale. Il [registro di parità v1](bikecad-parity-ledger-v1.md) rende misurabile il traguardo del 30% su un perimetro fisso: **1 confronto verificato su 90; soglia 27**. È una misura circoscritta al registro, non una percentuale globale di parità.
 
 ## Confronto diretto disponibile
 
@@ -39,7 +39,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta e rapporti configurabili; freni, deragliatori e catena/cinghia reale assenti; distanze di studio disponibili solo per inviluppi, non per denti o parti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
-| BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper e quote del riferimento; manichino, formule fit, vincoli altezza/XY e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
+| BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
@@ -163,6 +163,14 @@ Le prove indipendenti coprono piantone rettilineo, BB limitante, minimo interno 
 Verifiche locali: **533 test Python passati, 28 saltati e una vecchia aspettativa da adeguare** nella suite completa con integrazione Rust. L'aspettativa assumeva che tutti i valori di `controls` fossero scalari: il nuovo dettaglio contiene anche i testimoni. Dopo aver confrontato separatamente numeri e dettaglio strutturato, i moduli MCP e gap passano **19 test**. Nessun codice del prodotto è stato modificato per correggere questa aspettativa. Passano inoltre **24 test Rust core e 2 di presentazione**, formattazione e Clippy, **121 casi WASM e 64 anteprime**, smoke Studio desktop/390 px/reflow e zoom browser reale 200% con tastiera (1440×913 → 720×456, DPR 1 → 2). Screen reader e nuova build CAD non sono stati verificati in questo incremento; il compilatore CAD non cambia. La revisione ha uniformato il controllo di diametro costante fra Python e Rust con una regressione sul limite numerico.
 
 BC-012 resta **parziale e aperta**. Sono esclusi profili ovali/rastremati nella porzione usata, combinazione gap–altezza BB da terra, geometrie fuori dal ramo posteriore e vincoli associativi generali. La scelta della modalità si salva, ma un client MCP deve inviare nuovamente il target per mantenerlo in altre transazioni. Le modalità sella/manubrio/mani e asse pedale restano da completare. Il confronto numerico diretto con Pro rimane quello CSV 20.1, non aumenta con queste prove interne.
+
+## Incremento BC-012/016 · Posizione sella pilotante
+
+Prima i riferimenti sella e morsetto erano solo risultati. Ora altezza, coordinate sella o coordinate morsetto possono essere obiettivi persistenti; il riferimento sella può essere spostato in coordinate locali. I target a piena estensione, l'angolo di corda derivato nei modi a coordinate e i blocchi sono condivisi da Studio, CLI e MCP. [Contratto](seating-assembly.md#quote-pilotanti-persistenti) · [Test dominio](../../tests/test_saddle_controls.py) · [CLI/MCP](../../tests/test_saddle_control_channels.py).
+
+Sono state viste le tre opzioni in BikeCAD Pro 20.1 (modello mostrato: 718,0 mm in modo altezza, angolo indicato 74°). L'ispezione non ha prodotto una variazione confermata delle quote né una fixture equivalente per confrontare le pose. Le fonti ufficiali descrivono la semantica, con convenzioni del riferimento predefinito e dell'angolo diverse da BikeCraft. [Posizionamento](https://www.bikecad.ca/saddle_position) · [Altezza](https://www.bikecad.ca/saddle_height) · [Riferimento](https://www.bikecad.ca/saddle_reference_point). **Nessuna nuova equivalenza verificata nel registro P45–P48; il 30% resta da raggiungere.**
+
+Verifica interna: **545 test Python passati**, 28 integrazioni opzionali saltate, **25 test core Rust e 2 di presentazione**, formattazione e Clippy, **130 casi WASM e 76 anteprime**. Include tubo custom con due pieghe, altezza persistente, compressione separata, scorrimento su guide, cambio di modalità, blocchi e richieste incompatibili. Smoke desktop/mobile e tastiera con zoom reale 200% passati; screen reader e nuova build CAD non provati in questo incremento. [Prove UX](studio-ux.md#contratto-bc-012--posizione-sella-pilotante). I test numerici interni non sono confronti Pro.
 
 ## Aggiornamento a ogni PR
 

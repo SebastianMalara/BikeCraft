@@ -10,6 +10,29 @@ from .models import StrictModel
 from .geometry import add, scale, sub, unit, norm
 
 
+class HeightControl(StrictModel):
+    mode: Literal['height']
+    height_mm: float = Field(gt=0)
+
+    @field_validator('height_mm', mode='before')
+    @classmethod
+    def numeric(cls, value):
+        if isinstance(value, (bool, str)): raise ValueError('Saddle control values must be numbers')
+        return value
+
+
+class XYControl(StrictModel):
+    mode: Literal['saddle_xy', 'clamp_xy']
+    x_mm: float
+    z_mm: float
+
+    @field_validator('x_mm', 'z_mm', mode='before')
+    @classmethod
+    def numeric(cls, value):
+        if isinstance(value, (bool, str)): raise ValueError('Saddle control values must be numbers')
+        return value
+
+
 class SeatingSpec(StrictModel):
     post_kind: Literal['rigid', 'dropper'] = 'rigid'
     post_diameter_mm: float = Field(default=27.2, gt=10, lt=60)
@@ -26,6 +49,9 @@ class SeatingSpec(StrictModel):
     rail_to_top_mm: float = Field(default=45, gt=1, lt=200)
     saddle_tilt_deg: float = Field(default=0, gt=-45, lt=45)
     saddle_fore_aft_mm: float = Field(default=0, gt=-150, lt=150)
+    saddle_reference_offset_x_mm: float = Field(default=0, ge=-500, le=500, exclude_if=lambda v: v == 0)
+    saddle_reference_offset_z_mm: float = Field(default=0, ge=-500, le=500, exclude_if=lambda v: v == 0)
+    position_control: HeightControl | XYControl | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator('*', mode='before')
     @classmethod
@@ -56,7 +82,17 @@ def resolve_seating(spec, geometry, frame):
     angle = math.radians(spec.saddle_tilt_deg)
     forward = [math.cos(angle), 0, math.sin(angle)]
     normal = [-math.sin(angle), 0, math.cos(angle)]
-    reference = add(add(clamp, scale(forward, spec.saddle_fore_aft_mm)), scale(normal, spec.rail_to_top_mm))
+    shell_origin = add(add(clamp, scale(forward, spec.saddle_fore_aft_mm)), scale(normal, spec.rail_to_top_mm))
+    reference = add(add(shell_origin, scale(forward, spec.saddle_reference_offset_x_mm)), scale(normal, spec.saddle_reference_offset_z_mm))
+    extended_clamp = add(clamp, scale(axis, spec.dropper_compression_mm))
+    extended_reference = add(reference, scale(axis, spec.dropper_compression_mm))
+    control = spec.position_control
+    if control is not None:
+        if control.mode == 'height': valid = abs(norm(extended_reference)-control.height_mm) <= 1e-6
+        else:
+            point = extended_reference if control.mode == 'saddle_xy' else extended_clamp
+            valid = abs(point[0]-control.x_mm) <= 1e-6 and abs(point[2]-control.z_mm) <= 1e-6
+        if not valid: raise ValueError('Saddle position control does not match resolved geometry')
     # Generic shell: elliptical transverse sections, smooth transitions between
     # broad rear, narrow waist and rounded nose. Reference is x=0, z=0.
     controls = [(-.50,.12,.20,.35), (-.42,.80,.38,.72), (-.32,1.,.24,1.),
@@ -99,7 +135,7 @@ def resolve_seating(spec, geometry, frame):
             sections.append(section(values))
     sections.append(section(controls[-1]))
     def point(x, y, z):
-        return add(add(add(reference,scale(forward,x)),[0,y,0]),scale(normal,z))
+        return add(add(add(shell_origin,scale(forward,x)),[0,y,0]),scale(normal,z))
     primitives = []
     def cylinder(name, start, end, diameter):
         if norm(sub(end,start)) > 1e-9:
@@ -141,13 +177,14 @@ def resolve_seating(spec, geometry, frame):
             current=curve(level_front,front_control,nose,i/4)
             cylinder(f'saddle_rail_{side}_front_{i-1}',previous,current,5.); previous=current
         cylinder('saddle_rail_'+side+'_clamp',clamp,rail_center,5.)
-    primitives.append({'id':'saddle','kind':'saddle_shell','origin_mm':reference,'x_axis':forward,'y_axis':[0,1,0],
+    primitives.append({'id':'saddle','kind':'saddle_shell','origin_mm':shell_origin,'x_axis':forward,'y_axis':[0,1,0],
                        'z_axis':normal,'length_mm':spec.saddle_length_mm,'width_mm':spec.saddle_width_mm,
                        'thickness_mm':spec.saddle_thickness_mm,'sections':sections})
     depth = spec.free_insertion_depth_mm
     return {'parameters':spec.model_dump(mode='json'),
             'datums':{'seat_axis_origin':seat_top,'seat_axis':axis,'post_top':post_top,'clamp':clamp,
-                      'saddle_reference':reference,'saddle_top':reference},
+                      'saddle_reference':reference,'saddle_top':shell_origin,
+                      'extended_clamp':extended_clamp,'extended_saddle_reference':extended_reference},
             'metrics':{'saddle_height_mm':norm(reference), 'saddle_vertical_mm':reference[2],
                        'saddle_setback_mm':-reference[0], 'total_length_mm':spec.insertion_mm+spec.exposed_length_mm,
                        'available_insertion':'unknown' if depth is None else 'fits' if spec.insertion_mm <= depth else 'exceeds',
@@ -155,3 +192,69 @@ def resolve_seating(spec, geometry, frame):
             'primitives':primitives,
             'warnings':['Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.',
                         'Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied.']}
+
+
+def solve_position_control(spec, frame):
+    """Return (chord angle, exposure) for a full-extension saddle target."""
+    from .geometry import solve
+    control=spec.position_control
+    if control is None: return frame.seat_angle, spec.exposed_length_mm
+    geometry=solve(frame)
+    top=geometry['points']['seat_top']
+    axis=unit(sub(top,geometry['seat_path'][-2]))
+    tilt=math.radians(spec.saddle_tilt_deg)
+    forward=[math.cos(tilt),0,math.sin(tilt)]; normal=[-math.sin(tilt),0,math.cos(tilt)]
+    offset=[-spec.post_setback_mm,0,0]
+    if control.mode != 'clamp_xy':
+        offset=add(add(offset,scale(forward,spec.saddle_fore_aft_mm+spec.saddle_reference_offset_x_mm)),
+                   scale(normal,spec.rail_to_top_mm+spec.saddle_reference_offset_z_mm))
+    failure='Saddle position has no unique valid solution'
+    def roots(base, direction, target_norm):
+        b=sum(base[i]*direction[i] for i in (0,2))
+        c=sum(base[i]**2 for i in (0,2))-target_norm**2
+        disc=b*b-c
+        if disc < 0: return []
+        delta=math.sqrt(max(0,disc))
+        first=-b-delta; second=-b+delta
+        return [first] if abs(second-first)<1e-8 else [first,second]
+    def allowed(e): return 10 < e < 1000 and e-spec.dropper_travel_mm >= 10
+    if control.mode == 'height':
+        base=add(top,offset)
+        candidates=[e for e in roots(base,axis,control.height_mm) if allowed(e)]
+        if len(candidates)!=1: raise ValueError(failure)
+        return frame.seat_angle,candidates[0]
+    wx,wz=control.x_mm-offset[0],control.z_mm-offset[2]
+    if 'seat_tube' in frame.tube_overrides:
+        candidates=[]
+        for e in roots(top,axis,math.hypot(wx,wz)):
+            if not allowed(e): continue
+            base=add(top,scale(axis,e))
+            turn=math.atan2(wz,wx)-math.atan2(base[2],base[0])
+            turn=(turn+math.pi)%(2*math.pi)-math.pi
+            angle=frame.seat_angle-math.degrees(turn)
+            if 45 < angle < 90: candidates.append((angle,e))
+        if len(candidates)!=1: raise ValueError(failure)
+        return candidates[0]
+    length=frame.seat_length; height=frame.seat_bend_height; bend=frame.seat_bend_offset
+    def at(angle):
+        a=math.radians(angle); top_z=length*math.sin(a)
+        if top_z<=height or wz<=height: raise ValueError(failure)
+        return -wz/math.tan(a)-bend*(wz-top_z)/(top_z-height)
+    if height>=length: raise ValueError(failure)
+    lo=max(45.,math.degrees(math.asin(height/length)))+1e-9
+    hi=90-1e-9
+    try: left,right=at(lo),at(hi)
+    except ValueError: raise ValueError(failure) from None
+    if not left <= wx <= right: raise ValueError(failure)
+    for _ in range(80):
+        mid=(lo+hi)/2
+        if at(mid)<wx: lo=mid
+        else: hi=mid
+    angle=(lo+hi)/2; a=math.radians(angle)
+    top_x=-length*math.cos(a);top_z=length*math.sin(a)
+    corner_x=-height/math.tan(a)+bend
+    dx,dz=top_x-corner_x,top_z-height
+    axis_z=dz/math.hypot(dx,dz)
+    e=(wz-top_z)/axis_z
+    if not allowed(e): raise ValueError(failure)
+    return angle,e

@@ -194,6 +194,14 @@ seatingInspector.append(seatingPanel);
 const seatingDetails = $("#seating-details");
 const attachSeating = $("#attach-seating");
 const seatingInputs = new Map();
+const seatingPosition = $("#seating-position");
+const seatingPositionMode = $("#seating-position-mode");
+const seatingPositionTargets = {
+  height_mm: $("#seating-position-height"),
+  x_mm: $("#seating-position-x"),
+  z_mm: $("#seating-position-z"),
+};
+const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
 const drivetrainPanel = $("#drivetrain-panel");
@@ -456,6 +464,14 @@ function seatingInputGrid(entries) {
   return grid;
 }
 
+$("#seating-reference-details").append(seatingInputGrid([
+  ["saddle_reference_offset_x_mm", "Offset X locale (mm)"],
+  ["saddle_reference_offset_z_mm", "Offset Z locale (mm)"],
+]));
+for (const key of Object.keys(seatingReferenceDefaults)) {
+  seatingInputs.get(key).setAttribute("aria-describedby", "seating-reference-help");
+}
+
 for (const {component, fields: entries, help, advancedTitle, advanced: extra} of seatingGroups) {
   const section = document.createElement("div");
   section.id = "seating-" + component;
@@ -484,7 +500,7 @@ for (const {component, fields: entries, help, advancedTitle, advanced: extra} of
     section.append(kindHelp);
   }
   section.append(advanced);
-  seatingDetails.append(section);
+  seatingDetails.insertBefore(section, seatingPosition);
 }
 
 function selectSeatingComponent(component) {
@@ -503,6 +519,21 @@ for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
   button.addEventListener("click", () => selectSeatingComponent(button.dataset.selectSeating));
 }
 
+const seatingPositionErrors = new Map([
+  ["Saddle position has no unique valid solution", "Le quote richieste non individuano una posizione valida univoca. Prova un valore più vicino all’ultimo valido."],
+  ["Saddle position control does not match resolved geometry", "La quota impostata è incompatibile con la geometria risolta."],
+  ["Cannot edit exposed length while saddle position control is active", "La lunghezza esposta è calcolata. Scegli Lunghezza esposta per modificarla direttamente."],
+  ["Cannot edit seat angle while saddle XY control is active", "L’angolo del piantone è calcolato dalla posizione X/Z. Cambia il riferimento per modificarlo direttamente."],
+]);
+
+function seatingErrorMessage(error) {
+  if (/Locked geometry fields cannot change: .*seat_angle/.test(error.message)) {
+    return constraints.frame_locked ? "Il telaio è bloccato. Sbloccalo per cambiare l’angolo del piantone con la posizione X/Z."
+      : "L’angolo del piantone è bloccato. Sblocca la quota in Geometria telaio per cambiare la posizione X/Z.";
+  }
+  return seatingPositionErrors.get(error.message) ?? error.message;
+}
+
 function setSeatingError(message = "") {
   const error = $("#seating-error");
   error.textContent = message;
@@ -518,6 +549,51 @@ function syncSeatingKind(mounted) {
   }
 }
 
+function seatingControlsSeatAngle() {
+  const mode = documentState?.seating?.position_control?.mode;
+  return mode === "saddle_xy" || mode === "clamp_xy";
+}
+
+function seatingTargetValue(value) {
+  return Number(value.toFixed(3));
+}
+
+function syncSeatingPosition(seating) {
+  const control = seating?.position_control;
+  const before = control ? $("#seating-post") : null;
+  if (seatingPosition.nextElementSibling !== before) seatingDetails.insertBefore(seatingPosition, before);
+  seatingPositionMode.value = control?.mode ?? "manual";
+  $("#seating-position-target").hidden = !control;
+  for (const [key, input] of Object.entries(seatingPositionTargets)) {
+    const active = control && Object.hasOwn(control, key);
+    input.disabled = !active;
+    input.parentElement.hidden = !active;
+    const value = active ? seatingTargetValue(control[key]) : "";
+    if (input.valueAsNumber !== value || input.validity.badInput) input.value = value;
+  }
+  $("#seating-position-help").textContent = {
+    height: "Distanza radiale dal movimento centrale al riferimento sulla sella. La lunghezza esposta è calcolata.",
+    saddle_xy: "Coordinate del riferimento sulla sella. X è positivo in avanti, Z verso l’alto. Lunghezza esposta e angolo del piantone sono calcolati.",
+    clamp_xy: "Coordinate del centro del morsetto. X è positivo in avanti, Z verso l’alto. Lunghezza esposta e angolo del piantone sono calcolati.",
+  }[control?.mode] ?? "";
+  const exposure = seatingInputs.get("exposed_length_mm");
+  exposure.readOnly = Boolean(control);
+  exposure.parentElement.firstChild.textContent = control ? "Lunghezza esposta (mm) · calcolata" : "Lunghezza esposta (mm)";
+}
+
+seatingPositionMode.addEventListener("change", () => {
+  const mode = seatingPositionMode.value;
+  seatingPositionMode.value = documentState.seating.position_control?.mode ?? "manual";
+  const {extended_saddle_reference, extended_clamp} = lastResult.seating.datums;
+  const [x, , z] = mode === "clamp_xy" ? extended_clamp : extended_saddle_reference;
+  const position_control = mode === "manual" ? null
+    : mode === "height" ? {mode, height_mm: Math.hypot(...extended_saddle_reference)}
+    : {mode, x_mm: x, z_mm: z};
+  setSeatingError();
+  commitProjectEdit("project.geometry", {seating_changes: {position_control}}, "Riferimento della sella aggiornato.",
+    () => seatingPositionMode.focus());
+});
+
 function syncSeating(resolved, resetInputs) {
   const seating = documentState.seating;
   attachSeating.hidden = Boolean(seating);
@@ -531,11 +607,15 @@ function syncSeating(resolved, resetInputs) {
   }
   for (const [key, input] of seatingInputs) {
     input.disabled = !seating;
-    const value = seating?.[key] ?? "";
+    const value = seating?.[key] ?? seatingReferenceDefaults[key] ?? "";
+    const derivedExposure = key === "exposed_length_mm" && seating?.position_control;
+    const displayed = derivedExposure ? seatingTargetValue(value) : value;
+    if (key === "exposed_length_mm") input.title = displayed !== value ? `Valore completo: ${value}` : "";
     const current = input.type === "number" && input.value !== "" ? input.valueAsNumber : input.value;
-    if (current !== value || input.validity.badInput) input.value = value;
+    if (current !== displayed || input.validity.badInput) input.value = displayed;
   }
   syncSeatingKind(Boolean(seating));
+  syncSeatingPosition(seating);
   if (resolved) {
     const metrics = resolved.metrics;
     for (const [id, key] of [["height", "saddle_height_mm"], ["vertical", "saddle_vertical_mm"], ["setback", "saddle_setback_mm"]]) {
@@ -1144,7 +1224,7 @@ function geometryErrorMessage(error) {
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
     return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
   }
-  return rearGapReasons.get(message) ?? message;
+  return rearGapReasons.get(message) ?? seatingPositionErrors.get(message) ?? message;
 }
 const geometrySections = new Map();
 const legacyTubeSections = [];
@@ -1644,6 +1724,7 @@ function syncControls() {
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
+  seatingPositionMode.disabled = !ready || !documentState.seating;
   attachDrivetrain.disabled = !ready;
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
@@ -1795,11 +1876,12 @@ function syncGeometry(spec, wheels) {
       if (field.parentElement !== parent) parent.append(field);
     }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
+    const seatDriven = key === "seat_angle" && seatingControlsSeatAngle();
     const unit = angleFields.has(key) ? "°" : "mm";
     const indicator = unavailable ? " · non disponibile" : locked ? " · bloccato" : mountedWheel ? " · ruota"
-      : fixedStack ? " · fisso" : derived ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
+      : fixedStack ? " · fisso" : derived || seatDriven ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
     $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
-    input.readOnly = locked || derived || mountedWheel;
+    input.readOnly = locked || derived || mountedWheel || seatDriven;
     const value = geometryControls[key] ?? spec[key];
     const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
     displayedGeometryValues.set(key, displayed);
@@ -1916,7 +1998,17 @@ function previewPayload() {
     Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
     Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
   );
-  const seatingChanges = documentState.seating ? inputChanges(seatingInputs, documentState.seating) : {};
+  const seating = documentState.seating;
+  const seatingChanges = seating ? inputChanges(seatingInputs, {...seatingReferenceDefaults, ...seating}) : {};
+  if (seating?.position_control) {
+    delete seatingChanges.exposed_length_mm;
+    const control = seating.position_control;
+    const target = {...control};
+    for (const [key, input] of Object.entries(seatingPositionTargets)) {
+      if (!input.disabled && input.valueAsNumber !== seatingTargetValue(control[key])) target[key] = input.valueAsNumber;
+    }
+    if (Object.keys(target).some((key) => target[key] !== control[key])) seatingChanges.position_control = target;
+  }
   if (seatingChanges.post_kind === "rigid") {
     Object.assign(seatingChanges, {dropper_travel_mm: 0, dropper_compression_mm: 0});
   }
@@ -2019,11 +2111,12 @@ function invalidPreview(error, editPanel, control) {
   previewState = "invalid";
   view = renderedView;
   syncControls();
-  status(geometryErrorMessage(error), true);
   const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel") ?? editPanel;
-  if (panel === frontEndPanel) setFrontEndError(error.message);
-  if (panel === seatingPanel) setSeatingError(error.message);
-  if (panel === drivetrainPanel) setDrivetrainError(error.message);
+  const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
+  status(message, true);
+  if (panel === frontEndPanel) setFrontEndError(message);
+  if (panel === seatingPanel) setSeatingError(message);
+  if (panel === drivetrainPanel) setDrivetrainError(message);
 }
 
 async function update(ticket, payload, editPanel, control) {
@@ -2091,9 +2184,12 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError));
     } else {
-      status(operation === "project.geometry" ? geometryErrorMessage(error) : error.message, true);
+      const seatingEdit = operation === "assembly.seating" || changes.seating_changes;
+      const message = seatingEdit ? seatingErrorMessage(error)
+        : operation === "project.geometry" ? geometryErrorMessage(error) : error.message;
+      status(message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
-      if (operation === "assembly.seating") setSeatingError(error.message);
+      if (seatingEdit) setSeatingError(message);
       if (operation === "assembly.drivetrain" || changes.drivetrain_changes) setDrivetrainError(error.message);
       if (operation === "assembly.mass_properties" || changes.mass_properties_changes) setMassError(error.message);
       onError?.(error);
@@ -2218,12 +2314,13 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === seatingInputs.get("post_kind")) {
     const travel = seatingInputs.get("dropper_travel_mm");
     if (event.target.value === "dropper" && documentState.seating.post_kind === "rigid") {
-      const exposed = Number(seatingInputs.get("exposed_length_mm").value);
+      const exposed = documentState.seating.position_control
+        ? documentState.seating.exposed_length_mm : Number(seatingInputs.get("exposed_length_mm").value);
       travel.value = lastDropperSettings?.travel ?? Math.max(0, Math.min(100, exposed - 10));
       seatingInputs.get("dropper_compression_mm").value = lastDropperSettings?.compression ?? 0;
     }

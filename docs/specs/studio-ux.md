@@ -69,6 +69,12 @@ Nel gruppo **Geometria telaio → Carro e movimento**, la scelta avanzata **Quot
 
 Verificati edit, mantenimento del target variando il drop, errore e recupero, blocchi, cambio modalità, annullamento/ripetizione, salvataggio e riapertura, profilo non supportato, desktop/390 px/reflow. Zoom browser reale al 200% e percorso con tastiera verificati; screen reader non verificato. [Contratto e limiti](rear-wheel-gap.md) · [Desktop](../images/rear-gap-editor.png) · [Mobile](../images/rear-gap-mobile.png).
 
+### Contratto BC-012 · Posizione sella pilotante
+
+Il gruppo **Sella** conserva selezione e controlli per componente. In **Quote pilotanti e riferimento** si sceglie fra esposizione, altezza radiale, coordinate sella e coordinate morsetto. Il target attivo è visibile anche a dettagli chiusi; gli offset locali restano in un secondo dettaglio. Il cambio modalità parte dai riferimenti estesi non arrotondati. Quote derivate di esposizione e angolo corda sono riconoscibili e non modificabili quando pilotate; i blocchi esistenti restano raggiungibili. Le metriche della posa corrente sono separate dal target a piena estensione. Errori e recupero usano lo stato dell’ispettore.
+
+Smoke desktop, 390 px e reflow 720 px passati: altezza persistente, X/Z, offset, compressione, modi senza spostamento, blocchi, valori impossibili, undo/redo e riapertura. Tastiera e zoom reale 200% verificati in Chrome (1440×913/DPR 1 → 720×456/DPR 2), inclusi focus e modifica target. Screen reader non provato. [Desktop](../images/saddle-position-desktop.png) · [Mobile](../images/saddle-position-mobile.png).
+
 ## Area di lavoro
 
 La testata conserva nome, revisione, stato delle modifiche e le azioni Apri, Salva ed Esporta. La vista principale occupa lo spazio disponibile. L'ispettore mostra le quote del telaio quando la selezione è vuota e i dati dell'istanza quando è selezionato un componente. L'elenco dell'assieme raggruppa telaio, ruote e, con i rilasci successivi, cockpit, sella e trasmissione. In una finestra stretta la vista e l'ispettore rimangono raggiungibili senza scorrimento orizzontale della pagina. I dettagli secondari si aprono su richiesta.
