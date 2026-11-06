@@ -1,6 +1,6 @@
 # CORE-02 — nucleo Rust nativo
 
-Implementazione del dominio corrente affiancata al [riferimento Python CORE-01](core-contract-v1.md). In CORE-02 Studio, CLI Python, MCP e build SolidCraft usavano Python. La successiva modifica [CORE-03](core-wasm-studio.md), in attesa di PR, porta i calcoli di Studio nel Worker; gli adapter nativi restano CORE-04.
+Implementazione del dominio corrente affiancata al [riferimento Python CORE-01](core-contract-v1.md). In CORE-02 Studio, CLI Python, MCP e build SolidCraft usavano Python. La successiva modifica [CORE-03](core-wasm-studio.md), in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42), porta i calcoli di Studio nel Worker; gli adapter nativi restano CORE-04.
 
 ## Confini e uso
 

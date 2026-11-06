@@ -8,7 +8,7 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Direzione architetturale approvata
 
-La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; la modifica CORE-03 porta calcoli e anteprima di Studio in un Worker locale e è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il server Python resta responsabile di bootstrap, import CSV e CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
+La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; la modifica CORE-03 porta calcoli e anteprima di Studio in un Worker locale ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il server Python resta responsabile di bootstrap, import CSV e CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
 
 ## Studio 2D → SolidCraft
 

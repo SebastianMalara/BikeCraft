@@ -1,6 +1,6 @@
 # bikecraft-core: nucleo Rust, WebAssembly e backend CAD
 
-Decisione del 6 novembre 2026. **CORE-01 definisce il riferimento Python; CORE-02 è integrato; CORE-03 è implementato e è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42).** [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) · [Contratto del core v1](core-contract-v1.md).
+Decisione del 6 novembre 2026. **CORE-01 definisce il riferimento Python; CORE-02 è integrato; CORE-03 è implementato ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42).** [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) · [Contratto del core v1](core-contract-v1.md).
 
 ## Decisione e stato
 
@@ -39,7 +39,7 @@ Il core restituisce geometria e riferimenti indipendenti dalla UI: primitive, cu
 
 ## Incrementi e prove di uscita
 
-CORE-01 definisce il riferimento attuale. CORE-02 è integrato con #41; CORE-03 è implementato e è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 e CORE-05 sono pianificati.
+CORE-01 definisce il riferimento attuale. CORE-02 è integrato con #41; CORE-03 è implementato ed è in revisione nella [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 e CORE-05 sono pianificati.
 
 | Ordine / issue | Consegna | Dipendenze | Prova di uscita |
 | --- | --- | --- | --- |
