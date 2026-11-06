@@ -9,12 +9,30 @@ from .assembly import AssemblyDocument, resolve_assembly
 from .drawing import draw_assembly, draw_frame
 from .importers import import_geometry_csv
 from .models import FrameSpec
+from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_controls
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument, normalize_document, compare_documents
 from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
 from .solidcraft import compile_frame, build_frame, build_assembly, output_root
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
+
+@mcp.tool()
+def project_presets() -> dict:
+    """List generic editable starting geometries."""
+    return {"presets": list_project_presets()}
+
+@mcp.tool()
+def project_new(preset: str = "blank", name: str | None = None) -> dict:
+    """Create a versioned project with explicit assumed provenance."""
+    document = create_project(preset, name)
+    return {"document": document.model_dump(mode="json"), "controls": geometry_controls(document)}
+
+@mcp.tool()
+def project_geometry(document: SpecDocument, mode: str, values: dict[str, float]) -> dict:
+    """Apply reach/stack or chord-based effective-top-tube/stack controls."""
+    updated = apply_geometry_controls(document, mode, values)
+    return {"document": updated.model_dump(mode="json"), "controls": geometry_controls(updated)}
 
 @mcp.tool()
 def catalog_search(query: str = '', kind: str | None = None,

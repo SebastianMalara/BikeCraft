@@ -14,9 +14,14 @@
   </header>
   <main>
     <div class="project">
-      <div><div class="eyebrow">PROGETTAZIONE TELAIO</div><h1 id="project-name">BikeCraft</h1></div>
+      <div>
+        <div class="eyebrow">PROGETTAZIONE TELAIO</div>
+        <h1 id="project-name">BikeCraft</h1>
+        <div id="project-state" hidden>Modifiche da salvare</div>
+      </div>
       <div class="actions">
-        <button id="open" type="button">Apri JSON</button>
+        <button id="new" type="button" disabled>Nuovo</button>
+        <button id="open" type="button" disabled>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
         <button id="save" type="button" disabled>Salva JSON</button>
         <button id="build" class="primary" type="button" disabled>Genera 3D</button>
@@ -42,7 +47,12 @@
       <aside class="inspector" aria-labelledby="geometry-title">
         <h2 id="geometry-title">Geometria</h2>
         <p>Quote in millimetri e gradi</p>
-        <form id="geometry"><fieldset id="fields"></fieldset></form>
+        <form id="geometry">
+          <fieldset id="fields" disabled>
+            <label class="editor-label" for="field-name">Nome del progetto</label>
+            <input id="field-name" type="text">
+          </fieldset>
+        </form>
       </aside>
     </div>
     <p id="status" role="status" aria-live="polite">Caricamento del progetto…</p>
@@ -53,5 +63,21 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="new-project" aria-labelledby="new-project-title">
+    <form id="new-project-form">
+      <h2 id="new-project-title">Nuovo progetto</h2>
+      <label class="editor-label" for="new-name">Nome del progetto</label>
+      <input id="new-name" name="name" type="text" value="Nuovo telaio" required autofocus>
+      <label class="editor-label" for="new-preset">Geometria iniziale</label>
+      <select id="new-preset" name="preset" aria-describedby="preset-description"></select>
+      <p id="preset-description"></p>
+      <p id="discard-notice" hidden>Le modifiche al progetto attuale verranno scartate.</p>
+      <p id="new-project-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="cancel-new" type="button">Annulla</button>
+        <button id="create-project" class="primary" type="submit">Crea progetto</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

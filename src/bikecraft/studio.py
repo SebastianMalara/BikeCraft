@@ -12,6 +12,7 @@ from .assembly import AssemblyDocument, effective_frame, load_project, resolve_a
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
 from .models import FrameSpec
+from .projects import create_project, list_project_presets, geometry_controls, apply_geometry_controls
 from .solidcraft import build_assembly, build_frame
 from .specifications import FieldEvidence, from_geometry
 
@@ -60,6 +61,7 @@ def preview(document, view="side"):
     geometry = resolved["geometry"] if resolved else solve(spec)
     return {
         "document": document.model_dump(mode="json"),
+        "controls": geometry_controls(document.frame if resolved else document),
         "effective_geometry": spec.model_dump(mode="json"),
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
         "ground": resolved["ground"] if resolved else None,
@@ -102,7 +104,8 @@ def make_server(document, port):
                 name, media = ASSETS[self.path]
                 self.send_data(200, files("bikecraft").joinpath("studio_assets", name).read_bytes(), media)
             elif self.path == "/api/project":
-                self.reply(200, {"token": token, "tubes": load_catalog()["tubes"], **preview(document)})
+                self.reply(200, {"token": token, "tubes": load_catalog()["tubes"],
+                                 "presets": list_project_presets(), **preview(document)})
             elif self.path in artifacts:
                 path = artifacts[self.path]
                 self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)
@@ -113,7 +116,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build"}:
+            if self.path not in {"/api/preview", "/api/build", "/api/new"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -123,10 +126,18 @@ def make_server(document, port):
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
+                if self.path == "/api/new":
+                    active = create_project(payload.get("preset", "blank"), payload.get("name"))
+                    self.reply(200, preview(active, payload.get("view", "side")))
+                    return
                 wheel_changes = payload.get("wheel_changes", {})
                 if not isinstance(wheel_changes, dict) or not all(isinstance(edits, dict) for edits in wheel_changes.values()):
                     raise ValueError("Modifiche alle ruote non valide.")
                 active = apply_project_changes(load_project(payload.get("document")), payload.get("changes", {}), wheel_changes)
+                if "control_mode" in payload or "controls" in payload:
+                    frame = active.frame if isinstance(active, AssemblyDocument) else active
+                    updated = apply_geometry_controls(frame, payload.get("control_mode"), payload.get("controls"))
+                    active = AssemblyDocument(frame=updated, wheels=active.wheels) if isinstance(active, AssemblyDocument) else updated
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
