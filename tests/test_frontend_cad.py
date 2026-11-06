@@ -69,7 +69,11 @@ def test_bounds_validation_rejects_wrong_solid_size(assembly):
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
-async def test_front_end_solidcraft_build_and_step(assembly, tmp_path):
+@pytest.mark.parametrize('kind', ['flat', 'drop'])
+async def test_front_end_solidcraft_build_and_step(assembly, tmp_path, kind):
+    data = assembly.model_dump(mode='json')
+    data['front_end']['handlebar_kind'] = kind
+    assembly = AssemblyDocument.model_validate(data)
     expected = len(resolve_assembly(assembly)['front_end']['primitives'])
     result = await build_assembly(assembly, root=tmp_path)
     folder = Path(result['directory'])
@@ -86,3 +90,34 @@ async def test_front_end_solidcraft_build_and_step(assembly, tmp_path):
     assert len(imported['bodies']) == 15 + expected
     assert all(body['closed'] for body in imported['bodies'])
     assert len(validate_front_end_bounds(resolve_assembly(assembly), imported)) == expected
+
+
+@pytest.mark.parametrize('kind', ['flat', 'drop'])
+def test_cockpit_plan_projects_shared_primitive_centerlines(assembly, kind):
+    data = assembly.model_dump(mode='json')
+    data['front_end']['handlebar_kind'] = kind
+    project = AssemblyDocument.model_validate(data)
+    resolved = resolve_assembly(project)
+    primitives = [p for p in resolved['front_end']['primitives'] if p['id'].startswith(('stem_', 'handlebar_', 'headset_')) or p['id'] == 'spacers']
+    svg = ElementTree.fromstring(draw_assembly(project, 'cockpit', resolved=resolved))
+    groups = {node.attrib['data-front-end']: node for node in svg.findall('.//*[@data-front-end]')}
+    assert set(groups) == {p['id'] for p in primitives}
+    bounds = list(map(float, svg.attrib['viewBox'].split()))
+    for primitive in primitives:
+        group = groups[primitive['id']]
+        assert group.attrib['data-component'] in {'stem', 'headset', 'handlebar'}
+        expected = ' '.join(f'{p[0]:.3f},{-p[1]:.3f}' for p in (primitive['start_mm'], primitive['end_mm']))
+        assert group[0].attrib['points'] == expected
+        assert float(group[0].attrib['stroke-width']) == primitive['diameter_mm']
+        for point in (primitive['start_mm'], primitive['end_mm']):
+            radius = primitive['diameter_mm']/2
+            assert bounds[0] <= point[0]-radius and point[0]+radius <= bounds[0]+bounds[2]
+            assert bounds[1] <= -point[1]-radius and -point[1]+radius <= bounds[1]+bounds[3]
+    assert len(svg.findall('.//*[@data-component="handlebar"]')) >= 2
+    assert any('Larghezza' in (node.text or '') for node in svg.findall('.//{*}text'))
+
+
+def test_cockpit_view_requires_components():
+    old = AssemblyDocument.model_validate_json(Path('examples/albarda-custom-assembly.json').read_text())
+    with pytest.raises(ValueError, match='requires a mounted front end'):
+        draw_assembly(old, 'cockpit')

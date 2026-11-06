@@ -5,6 +5,7 @@ positive angles rotate toward steering-up. Cylinders are solid visualization
 proxies, not manufacturing-ready hollow parts or clearance verification.
 """
 import math
+from typing import Literal
 from pydantic import Field, model_validator
 
 from .models import StrictModel
@@ -21,6 +22,12 @@ class FrontEndSpec(StrictModel):
     stem_angle_deg: float = Field(default=6, gt=-60, lt=60)
     stem_bar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
     handlebar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
+    handlebar_kind: Literal['flat', 'drop'] = 'flat'
+    drop_width_mm: float = Field(default=420, gt=200, lt=800)
+    drop_reach_mm: float = Field(default=75, gt=10, lt=250)
+    drop_depth_mm: float = Field(default=120, gt=20, lt=300)
+    drop_flare_deg: float = Field(default=12, ge=0, lt=45)
+    drop_tail_mm: float = Field(default=70, gt=10, lt=250)
     handlebar_width_mm: float = Field(default=720, gt=200, lt=1200)
     handlebar_sweep_deg: float = Field(default=9, ge=0, lt=60)
     handlebar_rise_mm: float = Field(default=20, ge=0, lt=150)
@@ -54,10 +61,6 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     angle = math.radians(front_end.stem_angle_deg)
     direction = add(scale(f, math.cos(angle)), scale(u, math.sin(angle)))
     bar_center = add(stem_center, scale(direction, front_end.stem_length_mm))
-    half = front_end.handlebar_width_mm/2
-    sweep = math.radians(front_end.handlebar_sweep_deg)
-    left = add(bar_center, [-half*math.tan(sweep), half, front_end.handlebar_rise_mm])
-    right = add(bar_center, [-half*math.tan(sweep), -half, front_end.handlebar_rise_mm])
     crown = p['fork_crown']; axle = p['front_axle']; half_old = front_end.fork_hub_old_mm/2
     cylinder('fork_steerer', crown, steerer_top, front_end.steerer_diameter_mm)
     cylinder('fork_crown', add(crown,[0,-half_old,0]), add(crown,[0,half_old,0]), front_end.fork_blade_diameter_mm*1.4)
@@ -69,10 +72,42 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     cylinder('stem_steerer_clamp', stem_base, steerer_top, front_end.steerer_diameter_mm+10)
     cylinder('stem_extension', stem_center, bar_center, 24)
     cylinder('stem_bar_clamp', add(bar_center,[0,-15,0]), add(bar_center,[0,15,0]), front_end.handlebar_clamp_diameter_mm+8)
-    cylinder('handlebar_left', bar_center, left, front_end.handlebar_clamp_diameter_mm)
-    cylinder('handlebar_right', bar_center, right, front_end.handlebar_clamp_diameter_mm)
-    return {'datums': {'fork_crown': crown, 'front_axle': axle, 'stem_center': stem_center,
-                       'handlebar_center': bar_center, 'handlebar_left': left, 'handlebar_right': right,
-                       'steerer_top': steerer_top}, 'primitives': primitives,
-            'warnings': ['Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.',
-                         'Fork/tire clearance, steering and component compatibility have not been verified.']}
+    datums = {'fork_crown': crown, 'front_axle': axle, 'stem_center': stem_center,
+              'handlebar_center': bar_center, 'steerer_top': steerer_top}
+    warnings = ['Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.',
+                'Fork/tire clearance, steering and component compatibility have not been verified.']
+    if front_end.handlebar_kind == 'flat':
+        half = front_end.handlebar_width_mm/2
+        sweep = math.radians(front_end.handlebar_sweep_deg)
+        left = add(bar_center, [-half*math.tan(sweep), half, front_end.handlebar_rise_mm])
+        right = add(bar_center, [-half*math.tan(sweep), -half, front_end.handlebar_rise_mm])
+        for side, end in [('left', left), ('right', right)]:
+            cylinder('handlebar_'+side, bar_center, end, front_end.handlebar_clamp_diameter_mm)
+            datums['handlebar_'+side] = end
+    else:
+        # Frame axes relative to clamp: X forward, Y rider-left, Z up. Width
+        # is between upper shoulders, reach is maximum +X, depth maximum -Z,
+        # and flare is the outward angle per unit of vertical drop. The tail
+        # goes rearward from the lower front bend, measured along X.
+        half = front_end.drop_width_mm/2
+        reach = front_end.drop_reach_mm
+        depth = front_end.drop_depth_mm
+        outward = depth*math.tan(math.radians(front_end.drop_flare_deg))
+        for side, sign in [('left', 1), ('right', -1)]:
+            def point(x, y, z): return add(bar_center, [x, sign*y, z])
+            shoulder = point(0, half, 0)
+            hood = point(.8*reach, half, 0)
+            # A half ellipse joins the horizontal hood and tail tangentially
+            # in the X/Z plane; flare grows with the vertical drop.
+            curve = [point(reach*(.8 + .2*math.sin(math.pi*i/8)),
+                           half + outward*(1-math.cos(math.pi*i/8))/2,
+                           -depth*(1-math.cos(math.pi*i/8))/2) for i in range(9)]
+            tail = point(.8*reach-front_end.drop_tail_mm, half+outward, -depth)
+            path = [bar_center, shoulder, hood, *curve[1:], tail]
+            for i, (a, b) in enumerate(zip(path, path[1:])):
+                cylinder(f'handlebar_{side}_{i:02d}', a, b, front_end.handlebar_clamp_diameter_mm)
+            datums.update({f'handlebar_{side}': tail, f'handlebar_{side}_shoulder': shoulder,
+                           f'handlebar_{side}_hood': hood, f'handlebar_{side}_nose': curve[4],
+                           f'handlebar_{side}_drop': curve[-1]})
+        warnings.append('Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.')
+    return {'datums': datums, 'primitives': primitives, 'warnings': warnings}

@@ -90,3 +90,57 @@ def test_steerer_must_fit_nominal_frame_head_bore():
     data['frame']['geometry']['head_id'] = data['front_end']['steerer_diameter_mm']
     with pytest.raises(ValueError, match='Steerer diameter'):
         AssemblyDocument.model_validate(data)
+
+
+def test_drop_bar_geometry_dimensions_symmetry_and_continuity():
+    assembly = add_front_end(create_project())
+    data = assembly.model_dump()
+    data['front_end'].update(handlebar_kind='drop', drop_width_mm=440,
+        drop_reach_mm=80, drop_depth_mm=130, drop_flare_deg=15, drop_tail_mm=65)
+    front = resolve_assembly(AssemblyDocument.model_validate(data))['front_end']
+    d = front['datums']; center = d['handlebar_center']
+    left, right = d['handlebar_left_shoulder'], d['handlebar_right_shoulder']
+    assert left[1]-right[1] == pytest.approx(440)
+    assert left[2] == pytest.approx(center[2])
+    assert d['handlebar_left_nose'][0]-center[0] == pytest.approx(80)
+    assert center[2]-d['handlebar_left_drop'][2] == pytest.approx(130)
+    assert d['handlebar_left_drop'][1]-left[1] == pytest.approx(130*math.tan(math.radians(15)))
+    assert d['handlebar_left_drop'][0]-d['handlebar_left'][0] == pytest.approx(65)
+    for name in ('shoulder','hood','nose','drop'):
+        a,b=d['handlebar_left_'+name],d['handlebar_right_'+name]
+        assert a[0] == pytest.approx(b[0])
+        assert a[2] == pytest.approx(b[2])
+        assert a[1]-center[1] == pytest.approx(-(b[1]-center[1]))
+    for side in ('left','right'):
+        segments=[p for p in front['primitives'] if p['id'].startswith('handlebar_'+side+'_')]
+        assert segments[0]['start_mm'] == center
+        assert segments[-1]['end_mm'] == d['handlebar_'+side]
+        assert all(a['end_mm'] == b['start_mm'] for a,b in zip(segments,segments[1:]))
+        assert all(math.dist(p['start_mm'],p['end_mm']) > 0 for p in segments)
+        sign = 1 if side == 'left' else -1
+        for segment in segments[2:-1]:
+            for point in (segment['start_mm'], segment['end_mm']):
+                lateral = sign*(point[1]-center[1])-220
+                assert lateral == pytest.approx((center[2]-point[2])*math.tan(math.radians(15)))
+    assert any('segmented' in warning for warning in front['warnings'])
+
+
+def test_bar_kind_switch_preserves_both_sets_and_old_defaults():
+    old=FrontEndSpec.model_validate({'handlebar_width_mm':680, 'handlebar_sweep_deg':13})
+    assert old.handlebar_kind == 'flat'
+    data=old.model_dump()
+    data.update(handlebar_kind='drop', drop_width_mm=460, drop_depth_mm=145)
+    drop=FrontEndSpec.model_validate(data)
+    data=drop.model_dump(); data['handlebar_kind']='flat'
+    back=FrontEndSpec.model_validate(data)
+    assert back.handlebar_width_mm == 680 and back.handlebar_sweep_deg == 13
+    assert back.drop_width_mm == 460 and back.drop_depth_mm == 145
+
+
+@pytest.mark.parametrize('changes', [
+    {'handlebar_kind':'aero'}, {'drop_width_mm':0}, {'drop_reach_mm':float('inf')},
+    {'drop_depth_mm':0}, {'drop_flare_deg':45}, {'drop_tail_mm':0},
+])
+def test_invalid_drop_parameters_rejected(changes):
+    with pytest.raises(ValueError):
+        FrontEndSpec.model_validate({**FrontEndSpec().model_dump(), **changes})

@@ -105,12 +105,23 @@ const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
 const frontEndInputs = new Map();
+const handlebarType = document.createElement("select");
+handlebarType.id = "front-end-handlebar_kind";
+handlebarType.add(new Option("Piatto", "flat"));
+handlebarType.add(new Option("Drop (da corsa)", "drop"));
+const handlebarHelp = document.createElement("p");
+handlebarHelp.className = "front-end-datum";
+const handlebarKinds = new Map([
+  ["handlebar_width_mm", "flat"], ["handlebar_sweep_deg", "flat"], ["handlebar_rise_mm", "flat"],
+  ["drop_width_mm", "drop"], ["drop_reach_mm", "drop"], ["drop_depth_mm", "drop"],
+  ["drop_flare_deg", "drop"], ["drop_tail_mm", "drop"],
+]);
 let selectedComponent = "stem";
 const frontEndGroups = [
   ["fork", "Forcella", [
     ["steerer_diameter_mm", "Ø cannotto (mm)"], ["fork_blade_diameter_mm", "Ø steli (mm)"],
     ["fork_hub_old_mm", "Battuta mozzo (mm)"],
-  ], "Asse-corona, offset e stack inferiore seguono le quote in Ruote e forcella."],
+  ], "Asse-corona, offset e stack inferiore seguono le quote in Dimensioni forcella."],
   ["headset", "Serie sterzo", [
     ["upper_headset_stack_mm", "Stack superiore (mm)"], ["spacer_stack_mm", "Distanziali (mm)"],
   ], "Stack superiore e distanziali sono misurati lungo l’asse sterzo."],
@@ -121,8 +132,11 @@ const frontEndGroups = [
   ], "L’angolo parte dalla perpendicolare al cannotto ed è positivo verso l’alto."],
   ["handlebar", "Manubrio", [
     ["handlebar_width_mm", "Larghezza (mm)"], ["handlebar_sweep_deg", "Inclinazione all’indietro (°)"],
-    ["handlebar_rise_mm", "Rialzo (mm)"], ["handlebar_clamp_diameter_mm", "Ø zona di serraggio (mm)"],
-  ], "Manubrio piatto simmetrico con punti di presa di studio."],
+    ["handlebar_rise_mm", "Rialzo (mm)"], ["drop_width_mm", "Larghezza superiore (mm)"],
+    ["drop_reach_mm", "Reach dal morsetto (mm)"], ["drop_depth_mm", "Drop dal morsetto (mm)"],
+    ["drop_flare_deg", "Flare delle prese basse (°)"], ["drop_tail_mm", "Estensione posteriore (mm)"],
+    ["handlebar_clamp_diameter_mm", "Ø zona di serraggio (mm)"],
+  ]],
 ];
 const wheelPanel = document.createElement("section");
 wheelPanel.className = "group wheel-panel";
@@ -146,6 +160,14 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
   details.hidden = true;
   const grid = document.createElement("div");
   grid.className = "input-grid";
+  if (component === "handlebar") {
+    const label = document.createElement("label");
+    label.className = "wide";
+    label.textContent = "Tipo di manubrio";
+    label.append(handlebarType);
+    grid.append(label);
+    frontEndInputs.set("handlebar_kind", handlebarType);
+  }
   for (const [key, title] of entries) {
     const label = document.createElement("label");
     label.textContent = title;
@@ -159,9 +181,9 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     label.append(input);
     grid.append(label);
   }
-  const help = document.createElement("p");
+  const help = component === "handlebar" ? handlebarHelp : document.createElement("p");
   help.className = "front-end-datum";
-  help.textContent = helpText;
+  if (helpText) help.textContent = helpText;
   const datum = document.createElement("p");
   datum.className = "front-end-datum";
   datum.dataset.frontEndDatum = component;
@@ -188,15 +210,30 @@ function setFrontEndError(message = "") {
   frontEndError.hidden = !message;
 }
 
+function syncHandlebarKind(mounted) {
+  const kind = handlebarType.value;
+  for (const [key, activeKind] of handlebarKinds) {
+    const input = frontEndInputs.get(key);
+    const active = mounted && kind === activeKind;
+    input.disabled = !active;
+    input.parentElement.hidden = !active;
+  }
+  handlebarHelp.textContent = kind === "drop"
+    ? "Larghezza tra le spalle superiori. Reach e drop seguono gli assi del telaio, dal centro del morsetto."
+    : "Manubrio piatto simmetrico con punti di presa di studio.";
+}
+
 function syncFrontEnd(resolved) {
   const frontEnd = documentState.front_end;
   attachFrontEnd.hidden = Boolean(frontEnd);
   frontEndDetails.hidden = !frontEnd;
   for (const [key, input] of frontEndInputs) {
     input.disabled = !frontEnd;
-    const value = frontEnd?.[key];
-    if (input.valueAsNumber !== value || input.validity.badInput) input.value = value ?? "";
+    const value = key === "handlebar_kind" ? frontEnd?.[key] ?? "flat" : frontEnd?.[key];
+    const current = input.type === "number" ? input.valueAsNumber : input.value;
+    if (current !== value || input.validity.badInput) input.value = value ?? "";
   }
+  syncHandlebarKind(Boolean(frontEnd));
   const datums = {
     fork: ["Sede corona", resolved?.datums.fork_crown],
     stem: ["Centro morsetto manubrio", resolved?.datums.handlebar_center],
@@ -382,7 +419,7 @@ for (const [title, entries] of groups) {
     geometryPanel.append(section);
   } else if (title === "Ruote e forcella") {
     heading.textContent = "Dimensioni forcella";
-    cockpitPanel.prepend(section);
+    cockpitPanel.append(section);
   } else tubesPanel.append(section);
 }
 // Construction and wheel dimensions have one canonical home in the inspector.
@@ -445,7 +482,7 @@ function syncControls() {
     $("#" + id).disabled = !ready;
   }
   for (const tab of document.querySelectorAll("[data-view]")) {
-    tab.disabled = locked || Boolean(drag);
+    tab.disabled = locked || Boolean(drag) || (tab.dataset.view === "cockpit" && !documentState?.front_end);
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
@@ -457,8 +494,11 @@ function syncControls() {
   $("#caption").textContent = {
     pending: "Aggiornamento in corso. Il disegno mostra l’ultima geometria valida.",
     invalid: "Il disegno mostra l’ultima geometria valida. Correggi le quote per aggiornare la vista.",
-  }[previewState] ?? (renderedView === "side" ? sideCaption
-    : "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.");
+  }[previewState] ?? {
+    side: sideCaption,
+    top: "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.",
+    cockpit: "Pianta nominale del cockpit nelle coordinate del telaio. X verso l’anteriore, Y verso sinistra.",
+  }[renderedView];
 }
 
 async function api(path, payload) {
@@ -548,9 +588,10 @@ function render(result, resetInputs) {
   syncGeometry(spec, wheels);
 }
 
-function numericChanges(controls, current) {
+function inputChanges(controls, current) {
   return Object.fromEntries([...controls]
-    .map(([key, input]) => [key, input.valueAsNumber])
+    .filter(([, input]) => !input.disabled)
+    .map(([key, input]) => [key, input.type === "number" ? input.valueAsNumber : input.value])
     .filter(([key, value]) => value !== current[key]));
 }
 
@@ -588,7 +629,7 @@ function previewPayload() {
   const wheelChanges = {};
   if (documentState.wheels) {
     for (const [position, inputs] of Object.entries(wheelInputs)) {
-      const edits = numericChanges(Object.entries(inputs), documentState.wheels[position]);
+      const edits = inputChanges(Object.entries(inputs), documentState.wheels[position]);
       if (Object.keys(edits).length) wheelChanges[position] = edits;
     }
   }
@@ -602,7 +643,7 @@ function previewPayload() {
     ...(solveControls && {control_mode: constraints.mode, controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
-      front_end_changes: numericChanges(frontEndInputs, documentState.front_end),
+      front_end_changes: inputChanges(frontEndInputs, documentState.front_end),
     }),
     view,
   };
@@ -701,6 +742,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
+  if (event.target === handlebarType) syncHandlebarKind(true);
   if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") {
     scheduleUpdate(true, frontEndPanel.contains(event.target), event.target);
   }
@@ -725,6 +767,10 @@ for (const button of document.querySelectorAll("[data-view]")) {
   });
 }
 
+function viewForProject(requestedView, document) {
+  return requestedView === "cockpit" && !document?.front_end ? "side" : requestedView;
+}
+
 async function replaceProject(load, unsaved, message, projectView = renderedView) {
   replacing = true;
   syncControls();
@@ -732,7 +778,7 @@ async function replaceProject(load, unsaved, message, projectView = renderedView
     const result = await load(projectView);
     clearTimeout(timer);
     ++revision;
-    view = projectView;
+    view = viewForProject(projectView, result.document);
     selectedWheel = "rear";
     selectedComponent = "stem";
     openInspector("panel-geometry");
@@ -787,7 +833,7 @@ newForm.addEventListener("submit", async (event) => {
   newProjectError();
   try {
     await replaceProject(
-      (view) => api("/api/new", {preset, name, view}), true, "Nuovo progetto creato.",
+      (view) => api("/api/new", {preset, name, view: viewForProject(view)}), true, "Nuovo progetto creato.",
     );
     newDialog.close();
   } catch (error) {
@@ -812,7 +858,7 @@ $("#file").addEventListener("change", async (event) => {
       if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
         throw new Error("Il progetto deve essere un oggetto JSON.");
       }
-      return api("/api/preview", {document: imported, view});
+      return api("/api/preview", {document: imported, view: viewForProject(view, imported)});
     }, false, "Progetto aperto.");
   } catch (error) {
     status(error.message, true);
@@ -894,7 +940,7 @@ csvForm.addEventListener("submit", async (event) => {
   const file = csvFile.files[0];
   const mapping = csvPreset.files[0];
   const row = csvRow.valueAsNumber - 1;
-  const projectView = renderedView;
+  const projectView = viewForProject(renderedView);
   const controls = [csvFile, csvPreset, csvRow, $("#preview-csv"), $("#cancel-csv")];
   csvLoading = true;
   for (const control of controls) control.disabled = true;

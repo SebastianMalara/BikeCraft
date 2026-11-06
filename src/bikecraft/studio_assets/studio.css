@@ -80,7 +80,7 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
 #drawing [data-wheel] { cursor: pointer; }
 #drawing [data-component] { cursor: pointer; }
-#drawing .selected-component { filter: drop-shadow(0 0 2px #48764c); }
+#drawing .selected-component > polyline { stroke: #48764c; }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }
 dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; border: 1px solid var(--line); border-radius: 12px; }
 dialog::backdrop { background: rgb(24 48 39 / 50%); }

@@ -47,3 +47,10 @@ Il front center qui è la distanza orizzontale BB–asse anteriore nelle coordin
 Primo incremento BC-007: assieme opzionale con forcella rigida, serie sterzo, distanziali, attacco e manubrio flat generici. Lo Studio aggiunge e modifica le parti; CLI e MCP applicano lo stesso modello. Riferimenti e ingombri condivisi alimentano SVG laterale, SolidCraft e STEP. I test verificano convenzioni angolari, ingombri, compatibilità nominale dei morsetti e battuta, conservazione del telaio bloccato, JSON, API e protocollo MCP. La build di integrazione riapre lo STEP e confronta i 12 solidi anteriori con i riferimenti calcolati entro 0,1 mm. La prova Chrome comprende modifica, recupero da valori incompatibili, salvataggio/riapertura e layout a 390 px.
 
 Le parti anteriori sono ingombri cilindrici pieni. Restano aperti modelli drop, tapered e sospesi, standard completi headset/assi/freni, preset vendor, librerie riutilizzabili e navigazione 3D. BC-007 e la seconda tappa restano aperte fino alle rispettive prove di uscita.
+
+
+### R1B · Varianti manubrio e pianta cockpit
+
+Le PR #30 e #31 sono integrate in main: avantreno generico e ispettore per compiti con UX-SOP. Il successivo incremento aggiunge flat/drop con quote indipendenti persistenti e una pianta XY del cockpit. Larghezza superiore, reach, profondità, flare e coda del drop governano le stesse primitive nelle viste e nell’export. La forma resta un ingombro segmentato; profili vendor, comandi, dettagli costruttivi e verifica del fit meccanico restano aperti nella #7.
+
+Applicazione SOP: punto di ingresso nel gruppo Forcella e cockpit, sottogruppo Manubrio; Flat resta il default dei file esistenti. Solo i campi della variante attiva sono visibili. La pianta è disabilitata senza avantreno; aprire un telaio semplice mentre è attiva riporta alla laterale. Le prove comprendono cambio variante, quote conservate, errori e recupero, JSON, tastiera, layout mobile e precisione CAD/STEP.

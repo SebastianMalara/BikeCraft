@@ -33,7 +33,7 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici; documento e riferimenti risolti |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
-| `assembly_draw` | document, view: `side` o `top` | Disegno SVG dell'assieme |
+| `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
