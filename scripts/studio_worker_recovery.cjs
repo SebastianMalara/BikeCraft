@@ -293,7 +293,7 @@ async function offlineEditing(browser) {
     await waitReady(page);
     await page.locator('[data-view="side"]').press('Space');
     await waitReady(page);
-    assert.equal(await page.locator('#drawing [data-seating="saddle"] polygon').count(), 1);
+    assert.equal(await page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]').count(), 1);
     assert.deepEqual(attemptedRequests, []);
   } finally {
     await page.close();

@@ -144,3 +144,10 @@ La prova browser verifica stati e recupero dei job con trasporto simulato; i tes
 Il punto di ingresso è «Trasmissione» nell’ispettore: si aggiunge l’assieme generico, poi si scelgono corona/pignone e si regolano pedivelle, Q-factor e cadenza. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Liste di corone e cassetta, dimensioni di studio e tabella completa partono chiuse. Le voci conservano il proprio ordine; una rimozione adegua atomicamente la selezione e il focus. La selezione dal disegno ha un equivalente testuale.
 
 Campi, stato e recupero seguono la SOP; input non validi non sostituiscono il documento valido. Il modello dichiara raggio primitivo, denti e interfacce non modellati. Il loop ideale è separato dalla lunghezza di una catena reale. Lo smoke verifica desktop, 390 px, reflow 720×500, tastiera, modifica delle liste, cadenza/rapporti, salvataggio/riapertura e annulla/ripristina. Zoom reale 200% e screen reader restano non verificati. [Contratto](drivetrain-assembly.md).
+
+
+## Incremento distinta e masse
+
+Il gruppo «Distinta e masse» parte chiuso. Mostra completezza e subtotali; la selezione di una riga apre un dialogo con massa e fonte in primo piano. Quantità, variante, incertezza, baricentro e volume/materiale si aprono quando servono. L’utente può aggiungere ciclista, carico e altri componenti; un record reso obsoleto da una modifica richiede una riconferma esplicita per quella riga. Non viene ricalcolata silenziosamente una massa da un ingombro di studio.
+
+Gli errori conservano la bozza del dialogo e il focus; annulla/ripristina e JSON conservano i dati. Il report distingue totale completo, subtotale noto e incertezza sconosciuta. Il CSV protegge i testi che un foglio di calcolo potrebbe interpretare come formule. I download diretti conservano documento e analisi della stessa preview; quelli CAD appartengono alla revisione del job. La prova automatica include dati misurati/dichiarati/calcolati, volume qualificato, invalidazione, riconferma, carichi e quantità, riapertura, tastiera e mobile. Screen reader e zoom browser reale al 200% restano non verificati. [Contratto](mass-bom.md).

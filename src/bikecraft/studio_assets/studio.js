@@ -110,6 +110,7 @@ const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mo
 const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
 const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, cassetta e rapporti", "drivetrain");
+const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput);
 
@@ -150,6 +151,13 @@ const drivetrainDetails = $("#drivetrain-details");
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
 let selectedDrivetrain = "crankset";
+const massPanel = $("#mass-panel");
+massInspector.append(massPanel);
+const massEditor = $("#mass-editor");
+const massItem = $("#mass-item");
+const attachMass = $("#attach-mass");
+let massReport, massEdit;
+let massRows = new Map();
 const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
@@ -726,6 +734,247 @@ function drivetrainChanges() {
   return changes;
 }
 
+const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da rivedere", orphan: "Elemento assente"};
+const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
+const massLabels = {
+  frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
+  fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
+  seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
+  pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
+};
+
+function massRowLabel(row) {
+  return row.type === "load" ? row.label : massLabels[row.id] ?? row.label;
+}
+
+function massDisplayStatus(row) {
+  return row.status === "current" && row.unit_mass_g === null ? "missing" : row.status;
+}
+
+function kg(grams) {
+  return (grams / 1000).toFixed(3) + " kg";
+}
+
+function massDefinitionList(container, rows) {
+  container.replaceChildren();
+  for (const [title, text] of rows) {
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = title;
+    description.textContent = text;
+    container.append(term, description);
+  }
+}
+
+function setMassError(message = "", dialog = false) {
+  const error = $(dialog ? "#mass-editor-error" : "#mass-error");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function selectMassItem(key = massItem.value) {
+  massItem.value = massRows.has(key) ? key : massRows.keys().next().value ?? "";
+  const row = massRows.get(massItem.value);
+  const selected = $("#mass-item-status");
+  selected.dataset.status = row ? massDisplayStatus(row) : "";
+  const basis = {measured: "Misurata", declared: "Dichiarata", calculated: "Calcolata"}[row?.record?.basis];
+  const grams = row?.unit_mass_g ?? row?.record?.mass_g;
+  selected.textContent = row ? [
+    massStates[massDisplayStatus(row)], basis, Number.isFinite(grams) ? grams.toFixed(1) + " g per unità" : null,
+    row.quantity > 1 ? "Quantità " + row.quantity : null, row.variant,
+    row.record?.source ? "Fonte " + row.record.source : null,
+  ].filter(Boolean).join(" · ") : "Distinta vuota.";
+  $("#reconfirm-mass").hidden = row?.status !== "stale" || row.type !== "inventory";
+  $("#remove-mass-item").hidden = row?.type !== "load";
+}
+
+function syncMassReport(report, resetInputs) {
+  massReport = report;
+  attachMass.hidden = Boolean(report);
+  $("#mass-details").hidden = !report;
+  setMassError();
+  if (resetInputs || !report) {
+    massRows = new Map();
+    massItem.replaceChildren();
+    for (const details of massPanel.querySelectorAll("details")) details.open = false;
+  }
+  if (!report) return;
+  const previous = massItem.value;
+  massRows = new Map();
+  massItem.replaceChildren();
+  for (const [type, title, rows] of [
+    ["inventory", "Componenti modellati", report.inventory],
+    ["orphan", "Componenti assenti", report.orphan_components],
+    ["load", "Componenti extra, ciclista e carico", report.loads],
+  ]) {
+    if (!rows.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = title;
+    for (const row of rows) {
+      const key = type + ":" + row.id;
+      const item = {...row, type};
+      massRows.set(key, item);
+      group.append(new Option(massRowLabel(item) + " · " + massStates[massDisplayStatus(row)], key));
+    }
+    massItem.append(group);
+  }
+  selectMassItem(previous);
+  const hasEntries = (key) => key === "bike" || key === "combined" || report.loads.some((row) => row.category === key);
+  massDefinitionList($("#mass-summary"), Object.entries(massGroups).map(([key, label]) => {
+    if (!hasEntries(key)) return [label, "Nessuna voce"];
+    const group = report.groups[key];
+    if (group.mass_g !== null) return [label, kg(group.mass_g)];
+    const missingCount = group.missing_count - group.stale_count;
+    const missing = missingCount ? missingCount + " mancanti" : "";
+    const stale = group.stale_count ? group.stale_count + " da rivedere" : "";
+    return [label, [kg(group.known_mass_g) + " noti", "totale sconosciuto", missing, stale].filter(Boolean).join(" · ")];
+  }));
+  const center = (group) => group.center_of_mass_mm
+    ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + value.toFixed(1)).join(" · ") + " mm"
+    : "Dati insufficienti";
+  const loads = report.ground_loads;
+  massDefinitionList($("#mass-load-results"), [
+    ...Object.entries(massGroups).map(([key, label]) => [label, hasEntries(key) ? center(report.groups[key]) : "Nessuna voce"]),
+    ["Reazione anteriore", loads ? loads.front_load_N.toFixed(1) + " N" : "Dati insufficienti"],
+    ["Reazione posteriore", loads ? loads.rear_load_N.toFixed(1) + " N" : "Dati insufficienti"],
+  ]);
+  const warning = $("#mass-load-warning");
+  warning.hidden = !loads?.outside_support;
+  warning.textContent = loads?.outside_support
+    ? "Baricentro fuori dal tratto tra i contatti. Una reazione negativa indica perdita dell’equilibrio a due appoggi."
+    : "";
+}
+
+function syncMassControls(ready) {
+  const item = massRows.get(massItem.value);
+  attachMass.disabled = !ready;
+  massItem.disabled = !massReport;
+  $("#edit-mass").disabled = !ready || !item || item.type === "orphan";
+  $("#reconfirm-mass").disabled = !ready;
+  $("#remove-mass-item").disabled = !ready;
+  for (const id of ["add-mass-item", "mass-report-json", "mass-report-csv"]) $("#" + id).disabled = !ready || !massReport;
+  for (const id of ["mass-edit-controls", "cancel-mass-edit", "apply-mass-edit"]) $("#" + id).disabled = replacing;
+}
+
+function syncMassEditorFields() {
+  const calculated = $("#mass-basis").value === "calculated";
+  $("#mass-measured-field").hidden = calculated;
+  $("#mass-uncertainty-field").hidden = calculated;
+  $("#mass-calculated-details").hidden = !calculated;
+  $("#mass-center-fields").hidden = !$("#mass-center-basis").value;
+}
+
+function openMassEditor(row = null) {
+  massEdit = {key: massItem.value, row};
+  const record = row?.record;
+  const load = !row || row.type === "load";
+  $("#mass-editor-title").textContent = row ? "Dati di massa · " + massRowLabel(row) : "Aggiungi elemento";
+  $("#mass-extra-fields").hidden = !load;
+  $("#mass-quantity-field").hidden = !load;
+  for (const [id, value] of Object.entries({
+    label: load ? row?.label : null, category: load ? row?.category ?? "extra_component" : null,
+    basis: record?.basis ?? "declared", value: record?.mass_g, source: record?.source,
+    quantity: record?.quantity ?? 1, variant: record?.variant, uncertainty: record?.mass_uncertainty_g,
+    "center-basis": record?.center_basis, "center-source": record?.center_source,
+    "center-x": record?.center_mm?.[0], "center-y": record?.center_mm?.[1], "center-z": record?.center_mm?.[2],
+    "center-uncertainty-x": record?.center_uncertainty_mm?.[0],
+    "center-uncertainty-y": record?.center_uncertainty_mm?.[1],
+    "center-uncertainty-z": record?.center_uncertainty_mm?.[2],
+    material: record?.material?.name, density: record?.material?.density_g_cm3,
+    "density-uncertainty": record?.material?.density_uncertainty_g_cm3, "material-source": record?.material?.source,
+    volume: record?.volume_mm3, "volume-uncertainty": record?.volume_uncertainty_mm3, "volume-source": record?.volume_source,
+  })) $("#mass-" + id).value = value ?? "";
+  $("#mass-physical-volume").checked = record?.volume_basis === "qualified_physical";
+  for (const details of massEditor.querySelectorAll("details")) details.open = false;
+  syncMassEditorFields();
+  setMassError("", true);
+  massEditor.showModal();
+  $(load ? "#mass-label" : "#mass-basis").focus();
+}
+
+function massValue(id, required = false) {
+  const input = $("#mass-" + id);
+  input.removeAttribute("aria-invalid");
+  const raw = input.value.trim();
+  if (!input.validity.valid || (required && !raw)) {
+    input.setAttribute("aria-invalid", "true");
+    revealControl(input, true);
+    throw new Error("Compila il campo evidenziato con un valore valido.");
+  }
+  if (!raw) return null;
+  return input.type === "number" ? input.valueAsNumber : raw;
+}
+
+function massRecordFromEditor() {
+  const basis = massValue("basis", true);
+  const calculated = basis === "calculated";
+  const mass = calculated ? null : massValue("value");
+  const centerBasis = massValue("center-basis");
+  const record = {
+    basis, source: massValue("source", calculated || mass !== null) ?? "Da rilevare",
+    quantity: massValue("quantity", true), variant: massValue("variant"),
+    mass_g: mass, mass_uncertainty_g: calculated ? null : massValue("uncertainty"),
+    center_basis: centerBasis,
+  };
+  if (centerBasis) {
+    record.center_mm = ["x", "y", "z"].map((axis) => massValue("center-" + axis, true));
+    record.center_source = massValue("center-source", true);
+    const uncertainty = ["x", "y", "z"].map((axis) => "center-uncertainty-" + axis);
+    if (uncertainty.some((id) => $("#mass-" + id).value || $("#mass-" + id).validity.badInput)) {
+      record.center_uncertainty_mm = uncertainty.map((id) => massValue(id, true));
+    }
+  }
+  if (calculated) {
+    const qualified = $("#mass-physical-volume");
+    if (!qualified.checked) {
+      qualified.setAttribute("aria-invalid", "true");
+      revealControl(qualified, true);
+      throw new Error("Conferma che il volume è un dato fisico qualificato.");
+    }
+    record.volume_basis = "qualified_physical";
+    record.volume_mm3 = massValue("volume", true);
+    record.volume_source = massValue("volume-source", true);
+    record.volume_uncertainty_mm3 = massValue("volume-uncertainty");
+    record.material = {
+      name: massValue("material", true), density_g_cm3: massValue("density", true),
+      density_uncertainty_g_cm3: massValue("density-uncertainty"), source: massValue("material-source", true),
+    };
+  }
+  return record;
+}
+
+function commitMassChanges(changes, message, onSuccess, onError) {
+  setMassError();
+  if (documentState.mass_properties) {
+    return commitProjectEdit("project.geometry", {mass_properties_changes: changes}, message, onSuccess, onError);
+  }
+  return commitProjectEdit("assembly.mass_properties", {changes}, message, onSuccess, onError);
+}
+
+function massCsv(report) {
+  const columns = [
+    "row_type", "id", "label", "category", "variant", "quantity", "status", "unit_mass_g", "known_mass_g",
+    "mass_min_g", "mass_max_g", "center_x_mm", "center_y_mm", "center_z_mm", "record_json",
+  ];
+  const quote = (value) => {
+    let text = value == null ? "" : String(value);
+    if (typeof value === "string" && (/[\t\r\n]/.test(text.match(/^\s*/u)[0]) || /^[=+\-@−]/u.test(text.trimStart()))) {
+      text = "'" + text;
+    }
+    return '"' + text.replaceAll('"', '""') + '"';
+  };
+  const lines = [columns.map(quote).join(",")];
+  for (const [type, rows] of [["inventory", report.inventory], ["orphan", report.orphan_components], ["load", report.loads]]) {
+    for (const row of rows) {
+      lines.push([
+        type, row.id, row.label, row.category, row.variant, row.quantity, row.status, row.unit_mass_g, row.known_mass_g,
+        ...(row.mass_interval_g ?? [null, null]), ...(row.center_mm ?? [null, null, null]), row.record && JSON.stringify(row.record),
+      ].map(quote).join(","));
+    }
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
 for (const [position, title] of [["front", "Ruota anteriore"], ["rear", "Ruota posteriore"]]) {
   const select = document.createElement("button");
   select.type = "button";
@@ -944,6 +1193,7 @@ function syncControls() {
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
   attachDrivetrain.disabled = !ready;
+  syncMassControls(ready);
   for (const [key, part] of Object.entries(drivetrainParts)) {
     const count = documentState?.drivetrain?.[key]?.length ?? 0;
     $("[data-add-drivetrain='" + key + "']").disabled = !ready || !count || count >= part.limit;
@@ -1017,7 +1267,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog].find((candidate) => candidate.open);
+  const dialog = [newDialog, csvDialog, massEditor].find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
     const previousStatus = $("#status").textContent;
@@ -1102,6 +1352,7 @@ function render(result, resetInputs) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
+  syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
@@ -1257,7 +1508,7 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.", undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.", redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || event.defaultPrevented || event.isComposing || event.altKey ||
+  if (newDialog.open || csvDialog.open || massEditor.open || event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
   const action = event.shiftKey ? redoEdit : undoEdit;
@@ -1331,7 +1582,7 @@ function scheduleUpdate(changed, control = null) {
   }
 }
 
-async function commitProjectEdit(operation, changes, message, onSuccess) {
+async function commitProjectEdit(operation, changes, message, onSuccess, onError) {
   replacing = true;
   syncControls();
   status("Aggiornamento del progetto…");
@@ -1344,12 +1595,14 @@ async function commitProjectEdit(operation, changes, message, onSuccess) {
     succeeded = true;
   } catch (error) {
     if (error instanceof CoreUnavailableError) {
-      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess));
+      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError));
     } else {
       status(error.message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
       if (operation === "assembly.seating") setSeatingError(error.message);
       if (operation === "assembly.drivetrain" || changes.drivetrain_changes) setDrivetrainError(error.message);
+      if (operation === "assembly.mass_properties" || changes.mass_properties_changes) setMassError(error.message);
+      onError?.(error);
     }
   } finally {
     replacing = false;
@@ -1384,6 +1637,82 @@ attachDrivetrain.addEventListener("click", () => {
     $("[data-select-drivetrain='crankset']").focus();
   });
 });
+attachMass.addEventListener("click", () => {
+  commitMassChanges({}, "Distinta delle masse attivata.", () => {
+    openInspector("panel-mass");
+    massItem.focus();
+  });
+});
+massItem.addEventListener("change", () => {
+  selectMassItem();
+  setMassError();
+  syncControls();
+});
+$("#edit-mass").addEventListener("click", () => openMassEditor(massRows.get(massItem.value)));
+$("#add-mass-item").addEventListener("click", () => openMassEditor());
+$("#reconfirm-mass").addEventListener("click", () => {
+  const row = massRows.get(massItem.value);
+  commitMassChanges({reconfirm_components: [row.id]}, "Dati di massa riconfermati per questa revisione.", () => massItem.focus());
+});
+$("#remove-mass-item").addEventListener("click", () => {
+  const row = massRows.get(massItem.value);
+  const loads = documentState.mass_properties.loads.filter(({id}) => id !== row.id);
+  commitMassChanges({loads}, "Elemento rimosso dalla distinta.", () => massItem.focus());
+});
+$("#mass-basis").addEventListener("change", () => {
+  syncMassEditorFields();
+  if ($("#mass-basis").value === "calculated") $("#mass-calculated-details").open = true;
+});
+$("#mass-center-basis").addEventListener("change", syncMassEditorFields);
+$("#cancel-mass-edit").addEventListener("click", () => massEditor.close());
+massEditor.addEventListener("cancel", (event) => {
+  if (replacing) event.preventDefault();
+});
+$("#mass-editor-form").addEventListener("input", (event) => {
+  event.target.removeAttribute("aria-invalid");
+  setMassError("", true);
+});
+$("#mass-editor-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (replacing) return;
+  const {row, key} = massEdit;
+  let changes;
+  let selection = key;
+  try {
+    const record = massRecordFromEditor();
+    if (row?.type === "inventory") {
+      changes = {components: {[row.id]: record}};
+    } else {
+      const load = {
+        id: row?.id ?? "load_" + crypto.randomUUID(), label: massValue("label", true),
+        category: massValue("category", true), record,
+      };
+      const existing = documentState.mass_properties?.loads ?? [];
+      changes = {loads: row ? existing.map((item) => item.id === row.id ? load : item) : [...existing, load]};
+      selection = "load:" + load.id;
+    }
+  } catch (error) {
+    setMassError(error.message, true);
+    return;
+  }
+  setMassError("", true);
+  commitMassChanges(changes, row ? "Dati di massa applicati." : "Elemento aggiunto alla distinta.", () => {
+    if (massEditor.open) massEditor.close();
+    selectMassItem(selection);
+    syncControls();
+    massItem.focus();
+  }, (error) => {
+    if (!massEditor.open) massEditor.showModal();
+    setMassError(error.message, true);
+  });
+});
+$("#mass-report-json").addEventListener("click", () => {
+  const report = {schema_version: 1, document: documentState, core: coreResources.core, mass_properties: massReport};
+  download(JSON.stringify(report, null, 2) + "\n", "application/json", "bikecraft-masse.json");
+});
+$("#mass-report-csv").addEventListener("click", () => {
+  download(massCsv(massReport), "text/csv;charset=utf-8", "bikecraft-distinta.csv");
+});
 $("#lock-frame").addEventListener("click", () => editConstraints({frame_locked: !constraints.frame_locked}));
 $("#restore-geometry").addEventListener("click", () => {
   nameInput.value = lastResult.effective_geometry.name;
@@ -1395,6 +1724,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
+  if (event.target.closest("#mass-panel")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === seatingInputs.get("post_kind")) {
     const travel = seatingInputs.get("dropper_travel_mm");
@@ -1775,7 +2105,10 @@ function syncBuild(ready) {
 
 function showBuildArtifacts(job, record) {
   completedBuild = {id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint, record};
-  for (const [id, key] of [["native", "native"], ["step", "step"], ["build-report", "validation"], ["build-manifest", "manifest"]]) {
+  for (const [id, key] of [
+    ["native", "native"], ["step", "step"], ["build-report", "validation"], ["build-manifest", "manifest"],
+    ["build-mass-report", "mass_report"], ["build-bom", "bom"],
+  ]) {
     const link = $("#" + id);
     const href = record.download[key];
     link.hidden = !href;

@@ -100,6 +100,47 @@ def main():
         selected_chainring=2, selected_cog=13, crank_phase_deg=-35)
     documents['assembly_triple_drive'] = triple
     add('drivetrain-triple-14-cogs', 'assembly.solve', {'document':triple})
+    from bikecraft.assembly import add_mass_properties, resolve_assembly
+    from bikecraft.project_edits import apply_project_changes
+    mass_seed = add_mass_properties(load_project(driven))
+    mass_ids = [row['id'] for row in resolve_assembly(mass_seed)['mass_properties']['inventory']]
+    mass_records = {identifier:{'basis':'declared','source':'Synthetic WASM fixture',
+        'mass_g':1000,'mass_uncertainty_g':10,'center_mm':[10,20,30],
+        'center_basis':'assumed','center_source':'Synthetic coordinates','center_uncertainty_mm':[1,2,3]}
+        for identifier in mass_ids}
+    mass_records['frame'].update(basis='calculated',mass_g=None,mass_uncertainty_g=None,
+        volume_mm3=1000000,volume_uncertainty_mm3=1000,volume_source='Synthetic qualified volume',
+        volume_basis='qualified_physical',material={'name':'Synthetic material','density_g_cm3':1,
+        'density_uncertainty_g_cm3':.01,'source':'Synthetic density, not manufacturer data'})
+    mass_doc = apply_project_changes(mass_seed,{}, {},mass_properties_changes={'components':mass_records})
+    mass_raw = mass_doc.model_dump(mode='json')
+    documents['assembly_mass'] = mass_raw
+    add('mass-add', 'assembly.mass_properties', {'document':road})
+    add('mass-complete', 'assembly.solve', {'document':mass_raw})
+    no_spacers = apply_project_changes(mass_doc,{}, {},front_end_changes={'spacer_stack_mm':0})
+    no_spacers_ids = [row['id'] for row in resolve_assembly(no_spacers)['mass_properties']['inventory']]
+    no_spacers = apply_project_changes(no_spacers,{}, {},mass_properties_changes={'reconfirm_components':no_spacers_ids})
+    documents['assembly_mass_no_spacers'] = no_spacers.model_dump(mode='json')
+    add('mass-no-spacers', 'assembly.solve', {'document':no_spacers.model_dump(mode='json')})
+    add('mass-missing', 'project.geometry', {'document':mass_raw,
+        'mass_properties_changes':{'components':{'frame':None}}})
+    stale = apply_project_changes(mass_doc,{'reach':mass_doc.frame.geometry.reach+5},{})
+    stale_raw = stale.model_dump(mode='json')
+    documents['assembly_mass_stale'] = stale_raw
+    add('mass-stale', 'assembly.solve', {'document':stale_raw})
+    add('mass-no-silent-reconfirm', 'assembly.mass_properties', {'document':stale_raw,
+        'changes':{'components':{'frame':mass_raw['mass_properties']['components']['frame']}}})
+    add('mass-reconfirm', 'assembly.mass_properties', {'document':stale_raw,
+        'changes':{'reconfirm_components':mass_ids}})
+    add('mass-proxy-rejected', 'assembly.mass_properties', {'document':mass_raw,
+        'changes':{'components':{'frame':{**mass_records['frame'],'volume_basis':'proxy'}}}})
+    cargo={'id':'bags','label':'Synthetic bags','category':'cargo','record':{
+        'basis':'declared','source':'Synthetic baggage example','quantity':2,'variant':'pair',
+        'mass_g':5000,'mass_uncertainty_g':100,'center_mm':[-200,0,500],
+        'center_basis':'assumed','center_source':'Synthetic placement','center_uncertainty_mm':[10,10,10]}}
+    loaded=apply_project_changes(mass_doc,{}, {},mass_properties_changes={'loads':[cargo]})
+    documents['assembly_mass_load'] = loaded.model_dump(mode='json')
+    add('mass-load', 'assembly.solve', {'document':loaded.model_dump(mode='json')})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
     add('place', 'component.place', {'request': {'source': {'name': 'source', 'origin_mm': [3,7,11], 'x_axis':[0,1,0], 'z_axis':[1,0,0], 'basis':'proxy'}, 'target': {'name':'target', 'origin_mm':[70,-5,32], 'x_axis':[1,0,0], 'z_axis':[0,1,0], 'basis':'derived'}, 'facing':'opposed', 'roll_deg':47, 'offset_mm':23}})
     target = copy.deepcopy(road)
@@ -137,6 +178,17 @@ def main():
         raise RuntimeError('Single drivetrain independent 40/20, radius359 witness failed')
     if metrics['ideal_loop_length_mm'] is None or by_label['drivetrain-invalid-index']['ok'] or by_label['drivetrain-invalid-teeth']['ok']:
         raise RuntimeError('Drivetrain validity or coplanarity witnesses failed')
+    report=by_label['mass-complete']['result']['mass_properties']
+    group=report['groups']['combined']
+    if len(report['inventory']) != 14 or group['mass_g'] != 14000 or group['center_of_mass_mm'] != [10,20,30]:
+        raise RuntimeError('Mass inventory arithmetic witness failed')
+    no_spacers_report = by_label['mass-no-spacers']['result']['mass_properties']
+    if (len(no_spacers_report['inventory']) != 13 or
+            no_spacers_report['groups']['bike']['mass_g'] != 13000 or
+            [row['id'] for row in no_spacers_report['orphan_components']] != ['spacers']):
+        raise RuntimeError('Zero spacer stack incorrectly counted as a missing physical component')
+    if by_label['mass-stale']['result']['mass_properties']['groups']['combined']['mass_g'] is not None or by_label['mass-proxy-rejected']['ok']:
+        raise RuntimeError('Stale or proxy mass incorrectly treated as valid')
     previews = []
     for name, document in documents.items():
         model = load_project(document)

@@ -135,3 +135,32 @@ def test_partial_initialization_is_recovered(tmp_path):
     assert job['job_id']==folder.name and job['attempt']==1
     jobs.cancel(job['job_id'])
     wait_for(jobs,job['job_id'],{'cancelled','failed','interrupted'})
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='requires installed SolidCraft')
+def test_mass_reports_bind_stale_data_to_built_revision_and_manifest(tmp_path):
+    import csv, io
+    from bikecraft import native_runtime
+    original=json.loads(Path('examples/albarda-custom-assembly.json').read_text())
+    record={'basis':'measured','source':'scale fixture','mass_g':1200,'center_mm':[0,0,0],
+            'center_basis':'declared','center_source':'fixture'}
+    doc=native_runtime.run('assembly.mass_properties',{'document':original,'changes':{'components':{'frame':record}}})['document']
+    doc=native_runtime.run('project.geometry',{'document':doc,'changes':{'reach':doc['frame']['geometry']['reach']+2}})['document']
+    expected=native_runtime.run('assembly.solve',{'document':doc})['mass_properties']
+    assert expected['inventory'][0]['status']=='stale'
+    jobs=BuildJobs(tmp_path/'jobs'); started=jobs.start(doc,'mass-revision')
+    result=wait_for(jobs,started['job_id'],{'complete','failed','interrupted'},timeout=120)
+    assert result['status']=='complete',result
+    directory=Path(result['result']['directory']); manifest=json.loads((directory/'manifest.json').read_text())
+    report_path=jobs.artifact(started['job_id'],'mass_report'); bom_path=jobs.artifact(started['job_id'],'bom')
+    report=json.loads(report_path.read_text()); assert report['mass_properties']==expected
+    assert report['document_sha256']==manifest['document_sha256']
+    for name,path in [('mass-report.json',report_path),('BOM.csv',bom_path)]:
+        import hashlib
+        assert manifest['artifacts'][name]['sha256']==hashlib.sha256(path.read_bytes()).hexdigest()
+    rows=list(csv.DictReader(io.StringIO(bom_path.read_text())))
+    frame=next(row for row in rows if row['id']=='frame')
+    assert frame['status']=='stale' and frame['known_mass_g']=='0.0'
+    assert json.loads(frame['record_json'])['source']=='scale fixture'
+    bom_path.write_text('damaged')
+    assert jobs.status(started['job_id'])['error']['code']=='artifact_corrupt'

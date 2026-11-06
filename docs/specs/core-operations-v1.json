@@ -130,6 +130,18 @@
       "proof_suite": "tests/test_seating.py"
     },
     {
+      "id": "assembly.mass_properties",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["changes"],
+      "result": "assembly document with explicit mass, material, source, center and uncertainty records",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Mass and quantity sums, weighted centers, conservative intervals, static axle reactions, stale records and proxy exclusion.",
+      "tests": ["test_mass_center_and_static_ground_witness", "test_missing_stale_reconfirm_and_orphan", "test_calculated_mass_provenance_uncertainty_and_proxy_rejection"],
+      "comparison": ["exact", "length_mm_absolute"],
+      "proof_suite": "tests/test_mass_properties.py"
+    },
+    {
       "id": "assembly.drivetrain",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

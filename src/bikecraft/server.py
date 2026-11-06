@@ -85,6 +85,17 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     return result
 
 @mcp.tool()
+def assembly_mass_properties(document: dict, changes: dict | None = None) -> dict:
+    """Add or edit explicit mass evidence and return the resulting analysis.
+
+    Mass and centers must be sourced; generic CAD proxies are not physical mass.
+    The report covers only its listed inventory, not an automatically complete bike.
+    """
+    result = native_runtime.run("assembly.mass_properties", {"document": document, "changes": changes or {}})
+    result["mass_properties"] = native_runtime.run("assembly.solve", {"document": result["document"]})["mass_properties"]
+    return result
+
+@mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:
     """Create a versioned project with explicit assumed provenance."""
     result = native_runtime.run("project.new", {"preset": preset, "name": name})

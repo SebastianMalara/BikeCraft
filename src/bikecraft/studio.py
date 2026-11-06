@@ -49,6 +49,7 @@ def reference_preview(document, view="side"):
         "front_hub_fit": resolved.get("front_hub_fit") if resolved else "not_evaluated",
         "seating": resolved.get("seating") if resolved else None,
         "drivetrain": resolved.get("drivetrain") if resolved else None,
+        "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],
             "wheelbase": geometry["wheelbase_frame_coordinates"],
@@ -85,7 +86,9 @@ def make_server(document, port):
         if job['status'] == 'complete':
             if job['job_id'] not in job_downloads:
                 prefix = f"/download/{secrets.token_urlsafe(18)}"
-                job_downloads[job['job_id']] = {kind: f'{prefix}/{kind}' for kind in ('native','step','manifest','validation','report')}
+                kinds = ['native','step','manifest','validation','report']
+                if 'mass_report' in job['result'] and 'bom' in job['result']: kinds += ['mass_report','bom']
+                job_downloads[job['job_id']] = {kind: f'{prefix}/{kind}' for kind in kinds}
                 for kind, url in job_downloads[job['job_id']].items(): artifacts[url] = (job['job_id'], kind)
             data['download'] = job_downloads[job['job_id']]
             data['body_count'] = job['result']['body_count']
@@ -141,8 +144,16 @@ def make_server(document, port):
             elif self.path in artifacts:
                 try:
                     target = artifacts[self.path]
-                    path = jobs.artifact(*target) if isinstance(target, tuple) else target
-                    self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)
+                    if isinstance(target, tuple):
+                        path = jobs.artifact(*target)
+                        data = path.read_bytes()
+                    else:
+                        path = target['path']; data = path.read_bytes()
+                        manifest_bytes=target['manifest'].read_bytes()
+                        if (hashlib.sha256(manifest_bytes).hexdigest()!=target['manifest_sha256'] or
+                                hashlib.sha256(data).hexdigest()!=target['artifact_sha256']):
+                            raise JobNotFound('Artefatto non disponibile.')
+                    self.send_data(200, data, "application/octet-stream", filename=path.name)
                 except (JobNotFound, OSError):
                     self.reply(404, {"error":"Artefatto non disponibile."})
             else:
@@ -224,10 +235,23 @@ def make_server(document, port):
                     job = build_assembly(active) if isinstance(active, AssemblyDocument) else build_frame(active.geometry, document=active)
                     result = asyncio.run(job)
                     prefix = f"/download/{secrets.token_urlsafe(18)}"
-                    native, step = Path(result["native"]), Path(result["step"])
-                    artifacts[f"{prefix}/native"] = native
-                    artifacts[f"{prefix}/step"] = step
-                    self.reply(200, {**result, "download": {"native": f"{prefix}/native", "step": f"{prefix}/step"}})
+                    folder=Path(result['directory']); manifest_path=folder/'manifest.json'
+                    manifest_bytes=manifest_path.read_bytes(); manifest=json.loads(manifest_bytes)
+                    manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest()
+                    downloads={}
+                    for kind, filename in (('native','frame.solidcraft'),('step','frame.step'),
+                                           ('mass_report','mass-report.json'),('bom','BOM.csv')):
+                        if kind not in result: continue
+                        path=Path(result[kind])
+                        if path.resolve() != (folder/filename).resolve() or filename not in manifest['artifacts']:
+                            raise ValueError('Artefatto non valido nel manifest.')
+                        data=path.read_bytes()
+                        if hashlib.sha256(data).hexdigest() != manifest['artifacts'][filename]['sha256']:
+                            raise ValueError('Artefatto non valido nel manifest.')
+                        downloads[kind]=f"{prefix}/{kind}"
+                        artifacts[downloads[kind]]={'path':path,'artifact_sha256':manifest['artifacts'][filename]['sha256'],
+                                                   'manifest':manifest_path,'manifest_sha256':manifest_sha256}
+                    self.reply(200, {**result, "download": downloads})
                 finally:
                     build_lock.release()
             except JobConflict as exc:

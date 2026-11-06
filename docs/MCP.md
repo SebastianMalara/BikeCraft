@@ -31,6 +31,7 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
+| `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
 | `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici; documento e riferimenti risolti |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |

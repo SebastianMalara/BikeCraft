@@ -72,7 +72,7 @@ def test_explicit_error_codes_paths_and_metadata(native):
     assert malformed['errors'][0]['path'] == '/contract_version'
     response = native(witnesses.request('frame.solve',{'document':witnesses.fixture('road')}))
     assert response['engine']['id'] == 'rust-native'
-    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating','drivetrain'}
+    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating','drivetrain','mass_properties'}
     catalog = ROOT/'src/bikecraft/data/catalog.json'
     assert response['host_adapter']['catalog_sha256'] == hashlib.sha256(catalog.read_bytes()).hexdigest()
     assert response['host_adapter']['catalog_source']
@@ -276,3 +276,66 @@ def test_drivetrain_native_reference_parity(native):
                     {'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3},
                                    {'teeth':24,'chainline_mm':46,'thickness_mm':3}]}):
         equivalent(native,'project.geometry',{'document':edited,'drivetrain_changes':changes})
+
+
+def test_mass_properties_native_reference_parity(native):
+    from test_mass_properties import direct
+    frame=witnesses.fixture('road')
+    doc=equivalent(native,'assembly.mass_properties',{'document':frame})['result']['document']
+    equivalent(native,'assembly.solve',{'document':doc})
+    values={'frame':direct(2000,[0,0,0]), 'front_wheel':direct(1000,[100,0,0]), 'rear_wheel':direct(1000,[100,0,0])}
+    doc=equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':{'components':values}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':doc})
+    # Browser JSON.stringify turns integral floats in persisted snapshots into
+    # integers. This must not mark an unchanged modeled component as stale.
+    def javascript_numbers(value):
+        if isinstance(value,dict): return {k:javascript_numbers(v) for k,v in value.items()}
+        if isinstance(value,list): return [javascript_numbers(v) for v in value]
+        if isinstance(value,float) and value.is_integer(): return int(value)
+        return value
+    reopened=javascript_numbers(doc)
+    roundtrip=equivalent(native,'assembly.solve',{'document':reopened})['result']['mass_properties']
+    assert all(row['status']=='current' for row in roundtrip['inventory'])
+    assert roundtrip['groups']['bike']['known_mass_g']==4000
+    loads=[{'id':'rider','label':'Rider','category':'rider','record':{**direct(1000,[2000,0,0],basis='declared',uncertainty=None,center_uncertainty=None),'quantity':2}}]
+    loaded=equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':{'loads':loads}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':loaded})
+    changed=equivalent(native,'project.geometry',{'document':doc,'changes':{'reach':doc['frame']['geometry']['reach']+3}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':changed})
+    rebind=equivalent(native,'project.geometry',{'document':changed,'mass_properties_changes':{'reconfirm_components':['frame']}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':rebind})
+    bad={'basis':'calculated','source':'source','volume_mm3':1000,'volume_source':'drawing','volume_basis':'proxy','material':{'name':'steel','density_g_cm3':8,'source':'source'}}
+    equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':{'components':{'frame':bad}}})
+    qualified={**bad,'volume_basis':'qualified_physical','volume_uncertainty_mm3':100,
+               'material':{'name':'steel','density_g_cm3':8,'density_uncertainty_g_cm3':.1,'source':'source'},
+               'center_mm':[0,0,0],'center_basis':'assumed','center_source':'drawing','center_uncertainty_mm':[5,5,5]}
+    calculated=equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':{'components':{'frame':qualified}}})['result']['document']
+    equivalent(native,'assembly.solve',{'document':calculated})
+    zero={key:direct(mass,[0,0,0],uncertainty=mass) for key,mass in [('frame',2000),('front_wheel',1000),('rear_wheel',1000)]}
+    zeroed=equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':{'components':zero}})['result']['document']
+    result=equivalent(native,'assembly.solve',{'document':zeroed})['result']['mass_properties']
+    assert result['groups']['combined']['mass_interval_g'][0] == 0
+    assert result['groups']['combined']['center_of_mass_interval_mm'] is None
+    for changes in ({'components':{'unknown':direct(1000,[0,0,0])}},
+                    {'components':{'frame':{'basis':'measured','source':'x','mass_g':True}}},
+                    {'components':{'frame':{'basis':'measured','source':'x','mass_g':1e-320}}},
+                    {'reconfirm_components':['fork']},
+                    {'loads':[{'id':'rider','label':'x','category':'rider','record':{'basis':'declared','source':'x','quantity':True}}]}):
+        equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':changes})
+
+
+def test_zero_spacers_inventory_and_restore_native_reference_parity(native):
+    from test_mass_properties import direct
+    doc=equivalent(native,'assembly.front_end',{'document':witnesses.fixture('road')})['result']['document']
+    original_stack=doc['front_end']['spacer_stack_mm']
+    doc=equivalent(native,'project.geometry',{'document':doc,'mass_properties_changes':
+        {'components':{'spacers':direct(15,[0,0,500])}}})['result']['document']
+    removed=equivalent(native,'project.geometry',{'document':doc,'front_end_changes':{'spacer_stack_mm':0}})['result']['document']
+    report=equivalent(native,'assembly.solve',{'document':removed})['result']['mass_properties']
+    assert not any(row['id']=='spacers' for row in report['inventory'])
+    assert next(row for row in report['orphan_components'] if row['id']=='spacers')['known_mass_g']==0
+    equivalent(native,'project.geometry',{'document':removed,'mass_properties_changes':{'components':{'spacers':direct(20,[0,0,500])}}})
+    for stack,expected in [(original_stack,'current'),(original_stack+1,'stale')]:
+        restored=equivalent(native,'project.geometry',{'document':removed,'front_end_changes':{'spacer_stack_mm':stack}})['result']['document']
+        result=equivalent(native,'assembly.solve',{'document':restored})['result']['mass_properties']
+        assert next(row for row in result['inventory'] if row['id']=='spacers')['status']==expected

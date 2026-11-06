@@ -402,3 +402,23 @@ def test_persistent_build_http_auth_idempotency_and_cancel(monkeypatch,tmp_path)
         if job['status'] in {'cancelled','failed','interrupted'}: break
         time.sleep(.1)
     assert job['status']=='cancelled',job
+
+
+def test_sync_build_mass_download_rejects_tampering(studio,tmp_path,monkeypatch):
+    from pathlib import Path
+    files={'frame.solidcraft':b'native','frame.step':b'step','mass-report.json':b'{"schema_version":1}',
+           'BOM.csv':b'"id"\n"frame"\n'}
+    for name,data in files.items(): (tmp_path/name).write_bytes(data)
+    manifest={'artifacts':{name:{'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)} for name,data in files.items()}}
+    (tmp_path/'manifest.json').write_text(json.dumps(manifest))
+    async def build(*args,**kwargs):
+        return {'directory':str(tmp_path),'native':str(tmp_path/'frame.solidcraft'),'step':str(tmp_path/'frame.step'),
+                'mass_report':str(tmp_path/'mass-report.json'),'bom':str(tmp_path/'BOM.csv')}
+    monkeypatch.setattr('bikecraft.studio.build_frame',build)
+    _,initial=request(studio,'GET','/api/project')
+    code,result=request(studio,'POST','/api/build',{'document':initial['document'],'core':initial['core']},initial['token'])
+    assert code==200 and {'mass_report','bom'} <= result['download'].keys()
+    code,_,data=request(studio,'GET',result['download']['bom'],raw_response=True)
+    assert code==200 and data==files['BOM.csv']
+    (tmp_path/'BOM.csv').write_bytes(b'tampered')
+    assert request(studio,'GET',result['download']['bom'])[0]==404

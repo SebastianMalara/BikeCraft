@@ -1,5 +1,7 @@
 """Deterministic CAD compiler. Each build runs its own headless SolidCraft MCP."""
 import asyncio
+import csv
+import io
 import json
 import hashlib
 import math
@@ -18,6 +20,39 @@ from . import native_runtime
 
 class BuildValidationError(RuntimeError):
     """CAD output failed an independent geometric or artifact check."""
+
+
+MASS_CSV_COLUMNS = ('row_type','id','label','category','variant','quantity','status',
+                    'unit_mass_g','known_mass_g','mass_min_g','mass_max_g',
+                    'center_x_mm','center_y_mm','center_z_mm','record_json')
+
+
+def _safe_csv_cell(value):
+    """Preserve values while preventing spreadsheet formula execution in text."""
+    if value is None: return ''
+    if isinstance(value, (dict,list)):
+        value=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+    if isinstance(value,str):
+        stripped=value.lstrip()
+        leading=value[:len(value)-len(stripped)]
+        if any(character in '\t\r\n' for character in leading) or stripped.startswith(('=','+','-','@','−')):
+            return "'"+value
+    return value
+
+
+def mass_bom_csv(properties):
+    """Export the returned inventory and loads, retaining records and unknowns."""
+    stream=io.StringIO(newline=''); writer=csv.writer(stream,quoting=csv.QUOTE_ALL,lineterminator='\n')
+    writer.writerow(MASS_CSV_COLUMNS)
+    for key,row_type in (('inventory','inventory'),('orphan_components','orphan'),('loads','load')):
+        for row in properties[key]:
+            interval=row.get('mass_interval_g') or [None,None]
+            center=row.get('center_mm') or [None,None,None]
+            record=row.get('record')
+            cells=[row_type,*(row.get(k) for k in ('id','label','category','variant','quantity','status',
+                    'unit_mass_g','known_mass_g')), *interval, *center,record]
+            writer.writerow([_safe_csv_cell(cell) for cell in cells])
+    return stream.getvalue()
 
 
 def command(command_id, **params):
@@ -544,14 +579,23 @@ async def build_plan(spec, plan, document, *, root=None):
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:
                 raise BuildValidationError(f'Missing/empty artifact {name}')
+        artifact_names=['frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json']
+        mass = plan.get('assembly',{}).get('mass_properties')
+        if mass is not None:
+            write('mass-report.json',{'schema_version':1,'document_sha256':_sha256(folder/'document.json'),
+                                      'engine_metadata':plan['engine_metadata'],'mass_properties':mass})
+            (folder/'BOM.csv').write_text(mass_bom_csv(mass),encoding='utf-8',newline='')
+            artifact_names += ['mass-report.json','BOM.csv']
         manifest = {'schema_version':1, 'document_sha256':_sha256(folder/'document.json'),
                     'revision':_revision(), 'solidcraft_backend':backend_identity(), **plan['engine_metadata'],
                     'artifacts':{name:{'sha256':_sha256(folder/name), 'bytes':(folder/name).stat().st_size}
-                                 for name in ('frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json')},
+                                 for name in artifact_names},
                     'scope':'Study proxies and envelopes; not manufacturing-qualified.'}
         write('manifest.json',manifest)
         report={'status':'complete','directory':str(folder),'native':str(folder/'frame.solidcraft'),'step':str(folder/'frame.step'),
                 'body_count':len(design.get('bodies',[])),'limitations':plan['limitations'],'warnings':plan['geometry']['warnings']}
+        if mass is not None:
+            report.update(mass_report=str(folder/'mass-report.json'), bom=str(folder/'BOM.csv'))
         write('status.json',report)
         return report
     except BaseException as exc:

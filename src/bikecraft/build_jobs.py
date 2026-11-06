@@ -91,7 +91,17 @@ class BuildJobs:
                 manifest.get('host_adapter',{}).get('catalog_sha256') != identity['catalog_sha256'] or
                 manifest.get('solidcraft_backend') != identity['solidcraft_backend']): return False
             if _sha256(folder / 'document.json') != manifest['document_sha256']: return False
-            if set(manifest['artifacts']) != {'frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json'}: return False
+            required = {'frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json'}
+            plan = json.loads((folder/'plan.json').read_text())
+            mass = plan.get('assembly', {}).get('mass_properties')
+            if mass is not None:
+                required |= {'mass-report.json','BOM.csv'}
+                if (Path(job['result'].get('mass_report','')).resolve() != (folder/'mass-report.json').resolve() or
+                    Path(job['result'].get('bom','')).resolve() != (folder/'BOM.csv').resolve()): return False
+                report=json.loads((folder/'mass-report.json').read_text())
+                if (report.get('schema_version') != 1 or report.get('document_sha256') != manifest['document_sha256'] or
+                    report.get('engine_metadata') != plan['engine_metadata'] or report.get('mass_properties') != mass): return False
+            if set(manifest['artifacts']) != required: return False
             for name, record in manifest['artifacts'].items():
                 path = folder / name
                 if not path.is_file() or path.stat().st_size != record['bytes'] or _sha256(path) != record['sha256']: return False
@@ -212,16 +222,18 @@ class BuildJobs:
             (folder / 'cancel').unlink(missing_ok=True)
             # Preserve diagnostics, but never leave a second downloadable artifact set.
             for attempt in folder.glob('attempt-*/frame-*'):
-                for name in ('frame.solidcraft','frame.step','manifest.json'):
+                for name in ('frame.solidcraft','frame.step','manifest.json','mass-report.json','BOM.csv'):
                     (attempt/name).unlink(missing_ok=True)
             job['attempt'] += 1
             return self._launch(folder, job)
 
     def artifact(self, job_id, kind):
         job = self.status(job_id)
-        if job['status'] != 'complete' or kind not in ('native','step','manifest','validation','report'):
+        if job['status'] != 'complete' or kind not in ('native','step','manifest','validation','report','mass_report','bom'):
             raise JobNotFound('Artefatto non disponibile.')
-        if kind in ('native','step'): return Path(job['result'][kind])
+        if kind in ('native','step','mass_report','bom'):
+            if kind not in job['result']: raise JobNotFound('Artefatto non disponibile.')
+            return Path(job['result'][kind])
         return Path(job['result']['directory']) / ('manifest.json' if kind == 'manifest' else 'validation.json')
 
     def run_worker(self, job_id):

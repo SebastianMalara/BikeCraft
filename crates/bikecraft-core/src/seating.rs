@@ -40,7 +40,7 @@ impl Default for Seating {
             post_setback_mm: 20.,
             saddle_length_mm: 270.,
             saddle_width_mm: 145.,
-            saddle_thickness_mm: 40.,
+            saddle_thickness_mm: 24.,
             rail_to_top_mm: 45.,
             saddle_tilt_deg: 0.,
             saddle_fore_aft_mm: 0.,
@@ -179,15 +179,15 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
     // Elliptical cross-sections use shape-preserving cubic interpolation,
     // retaining control extrema without introducing flat plateaus.
     let controls: [[f64; 4]; 9] = [
-        [-0.50, 0.12, 0.05, 0.30],
-        [-0.42, 0.68, 0.10, 0.70],
-        [-0.32, 1., 0.12, 1.],
-        [-0.18, 0.85, 0.045, 0.82],
-        [0., 0.40, 0., 0.60],
-        [0.22, 0.30, -0.015, 0.50],
-        [0.40, 0.26, 0.015, 0.35],
-        [0.48, 0.12, 0.02, 0.20],
-        [0.50, 0.04, 0.02, 0.12],
+        [-0.50, 0.12, 0.20, 0.35],
+        [-0.42, 0.80, 0.38, 0.72],
+        [-0.32, 1., 0.24, 1.],
+        [-0.18, 0.92, 0.08, 0.84],
+        [0., 0.58, 0., 0.64],
+        [0.22, 0.35, -0.02, 0.48],
+        [0.40, 0.27, 0.035, 0.32],
+        [0.48, 0.20, 0.04, 0.19],
+        [0.50, 0.12, -0.04, 0.12],
     ];
     let section = |v: [f64; 4]| {
         [
@@ -279,10 +279,59 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         let y = sign * rail_y;
         let back = point(rear[0], y, underside(rear));
         let nose = point(front[0], y, underside(front));
-        let middle = point(0., y, -(s.saddle_thickness_mm + 3.).max(s.rail_to_top_mm));
-        cylinder(&format!("saddle_rail_{side}_rear"), back, middle, 5.);
-        cylinder(&format!("saddle_rail_{side}_front"), middle, nose, 5.);
-        cylinder(&format!("saddle_rail_{side}_clamp"), clamp, middle, 5.);
+        let rail_center = add(clamp, [0., y, 0.]);
+        let half = 15_f64.min(s.saddle_length_mm * 0.08);
+        let level_rear = add(rail_center, scale(forward, -half));
+        let level_front = add(rail_center, scale(forward, half));
+        let rear_control = add(
+            level_rear,
+            scale(
+                forward,
+                -(-s.saddle_fore_aft_mm - half - rear[0]).abs() * 0.3,
+            ),
+        );
+        let front_control = add(
+            level_front,
+            scale(
+                forward,
+                (front[0] + s.saddle_fore_aft_mm - half).abs() * 0.3,
+            ),
+        );
+        let curve = |a: Vector, b: Vector, c: Vector, t: f64| {
+            add(
+                add(scale(a, (1. - t) * (1. - t)), scale(b, 2. * (1. - t) * t)),
+                scale(c, t * t),
+            )
+        };
+        let mut previous = back;
+        for i in 1..=4 {
+            let current = curve(back, rear_control, level_rear, f64::from(i) / 4.);
+            cylinder(
+                &format!("saddle_rail_{side}_rear_{}", i - 1),
+                previous,
+                current,
+                5.,
+            );
+            previous = current;
+        }
+        cylinder(
+            &format!("saddle_rail_{side}_level"),
+            level_rear,
+            level_front,
+            5.,
+        );
+        previous = level_front;
+        for i in 1..=4 {
+            let current = curve(level_front, front_control, nose, f64::from(i) / 4.);
+            cylinder(
+                &format!("saddle_rail_{side}_front_{}", i - 1),
+                previous,
+                current,
+                5.,
+            );
+            previous = current;
+        }
+        cylinder(&format!("saddle_rail_{side}_clamp"), clamp, rail_center, 5.);
     }
     let sections: Vec<Value> = sections
         .into_iter()

@@ -118,15 +118,21 @@ def test_saddle_shell_dimensions_taper_and_rail_symmetry():
     assert front['top_mm']-front['bottom_mm'] < rear['top_mm']-rear['bottom_mm']
     assert all(0 < s['half_width_mm'] <= spec.saddle_width_mm/2 for s in sections)
     assert all(0 < s['top_mm']-s['bottom_mm'] <= spec.saddle_thickness_mm+1e-9 for s in sections)
-    for segment in ('rear','front','clamp'):
+    for segment in (*(f'rear_{i}' for i in range(4)), 'level', *(f'front_{i}' for i in range(4)), 'clamp'):
         left=by_id['saddle_rail_left_'+segment];right=by_id['saddle_rail_right_'+segment]
         for endpoint in ('start_mm','end_mm'):
             assert left[endpoint][0] == pytest.approx(right[endpoint][0])
             assert left[endpoint][1] == pytest.approx(-right[endpoint][1])
             assert left[endpoint][2] == pytest.approx(right[endpoint][2])
         if segment=='clamp': assert left['start_mm'] == pytest.approx(seating['datums']['clamp'])
+    for side in ('left','right'):
+        level=by_id['saddle_rail_'+side+'_level']
+        axis=shell['x_axis']; delta=[b-a for a,b in zip(level['start_mm'],level['end_mm'])]
+        assert math.dist(delta,[v*sum(a*b for a,b in zip(delta,axis)) for v in axis]) < 1e-9
+        assert by_id['saddle_rail_'+side+'_rear_3']['end_mm'] == pytest.approx(level['start_mm'])
+        assert by_id['saddle_rail_'+side+'_front_0']['start_mm'] == pytest.approx(level['end_mm'])
     # Rail end points lie on the shell's elliptical lower surface.
-    for segment, fraction, endpoint in [('rear',-.32,'start_mm'),('front',.40,'end_mm')]:
+    for segment, fraction, endpoint in [('rear_0',-.32,'start_mm'),('front_3',.40,'end_mm')]:
         p=by_id['saddle_rail_left_'+segment][endpoint]; sec=at(fraction)
         dx=[p[i]-shell['origin_mm'][i] for i in range(3)]
         x=sum(a*b for a,b in zip(dx,shell['x_axis']))
@@ -136,3 +142,19 @@ def test_saddle_shell_dimensions_taper_and_rail_symmetry():
         assert x == pytest.approx(sec['x_mm'])
         assert (y/sec['half_width_mm'])**2 + ((z-mid)/radius)**2 == pytest.approx(1.)
         assert z < mid
+
+
+@pytest.mark.parametrize('thickness', [24,40])
+def test_saddle_profile_has_raised_rear_shallow_dip_and_rounded_nose(thickness):
+    doc=apply_project_changes(add_seating(bent()),{}, {},seating_changes={'saddle_thickness_mm':thickness})
+    result=resolve_assembly(doc)['seating']
+    shell=next(item for item in result['primitives'] if item['id']=='saddle')
+    sections=shell['sections']; length=shell['length_mm']
+    at=lambda x:min(sections,key=lambda section:abs(section['x_mm']/length-x))
+    assert at(-.42)['top_mm'] > at(-.50)['top_mm']
+    assert at(-.42)['top_mm'] >= .35*thickness
+    assert at(-.32)['top_mm'] > at(0)['top_mm'] == 0
+    assert at(.22)['top_mm'] < at(0)['top_mm']
+    assert at(.48)['top_mm'] > at(.50)['top_mm']
+    assert max(x['top_mm']-x['bottom_mm'] for x in sections)==pytest.approx(thickness)
+    assert shell['origin_mm'] == pytest.approx(result['datums']['saddle_reference'])

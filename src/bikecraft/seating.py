@@ -22,7 +22,7 @@ class SeatingSpec(StrictModel):
     post_setback_mm: float = Field(default=20, ge=0, lt=100)
     saddle_length_mm: float = Field(default=270, gt=50, lt=500)
     saddle_width_mm: float = Field(default=145, gt=30, lt=400)
-    saddle_thickness_mm: float = Field(default=40, gt=1, lt=150)
+    saddle_thickness_mm: float = Field(default=24, gt=1, lt=150)
     rail_to_top_mm: float = Field(default=45, gt=1, lt=200)
     saddle_tilt_deg: float = Field(default=0, gt=-45, lt=45)
     saddle_fore_aft_mm: float = Field(default=0, gt=-150, lt=150)
@@ -59,9 +59,9 @@ def resolve_seating(spec, geometry, frame):
     reference = add(add(clamp, scale(forward, spec.saddle_fore_aft_mm)), scale(normal, spec.rail_to_top_mm))
     # Generic shell: elliptical transverse sections, smooth transitions between
     # broad rear, narrow waist and rounded nose. Reference is x=0, z=0.
-    controls = [(-.50,.12,.05,.30), (-.42,.68,.10,.70), (-.32,1.,.12,1.),
-                (-.18,.85,.045,.82), (0.,.40,0.,.60), (.22,.30,-.015,.50),
-                (.40,.26,.015,.35), (.48,.12,.02,.20), (.50,.04,.02,.12)]
+    controls = [(-.50,.12,.20,.35), (-.42,.80,.38,.72), (-.32,1.,.24,1.),
+                (-.18,.92,.08,.84), (0.,.58,0.,.64), (.22,.35,-.02,.48),
+                (.40,.27,.035,.32), (.48,.20,.04,.19), (.50,.12,-.04,.12)]
     def section(control):
         x, width, top, thickness = control
         return {'x_mm':x*spec.saddle_length_mm, 'half_width_mm':width*spec.saddle_width_mm/2,
@@ -124,10 +124,23 @@ def resolve_seating(spec, geometry, frame):
         y=sign*rail_y
         back=point(rear['x_mm'],y,underside(rear))
         nose=point(front['x_mm'],y,underside(front))
-        middle=point(0,y,-max(spec.saddle_thickness_mm+3,spec.rail_to_top_mm))
-        cylinder('saddle_rail_'+side+'_rear',back,middle,5.)
-        cylinder('saddle_rail_'+side+'_front',middle,nose,5.)
-        cylinder('saddle_rail_'+side+'_clamp',clamp,middle,5.)
+        rail_center=add(clamp,[0,y,0])
+        half=min(15.,spec.saddle_length_mm*.08)
+        level_rear=add(rail_center,scale(forward,-half))
+        level_front=add(rail_center,scale(forward,half))
+        rear_control=add(level_rear,scale(forward,-abs(-spec.saddle_fore_aft_mm-half-rear['x_mm'])*.3))
+        front_control=add(level_front,scale(forward,abs(front['x_mm']+spec.saddle_fore_aft_mm-half)*.3))
+        def curve(a,b,c,t): return add(add(scale(a,(1-t)**2),scale(b,2*(1-t)*t)),scale(c,t*t))
+        previous=back
+        for i in range(1,5):
+            current=curve(back,rear_control,level_rear,i/4)
+            cylinder(f'saddle_rail_{side}_rear_{i-1}',previous,current,5.); previous=current
+        cylinder('saddle_rail_'+side+'_level',level_rear,level_front,5.)
+        previous=level_front
+        for i in range(1,5):
+            current=curve(level_front,front_control,nose,i/4)
+            cylinder(f'saddle_rail_{side}_front_{i-1}',previous,current,5.); previous=current
+        cylinder('saddle_rail_'+side+'_clamp',clamp,rail_center,5.)
     primitives.append({'id':'saddle','kind':'saddle_shell','origin_mm':reference,'x_axis':forward,'y_axis':[0,1,0],
                        'z_axis':normal,'length_mm':spec.saddle_length_mm,'width_mm':spec.saddle_width_mm,
                        'thickness_mm':spec.saddle_thickness_mm,'sections':sections})

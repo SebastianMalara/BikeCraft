@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-project'];
+const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-project'];
 const selector = '.inspector-section[name="inspector"]';
 
 function waitUntilReady(page) {
@@ -36,7 +36,7 @@ async function observePreview(page) {
       };
     });
     page.on('request', (request) => {
-      if (/\/api\/(preview|new|front-end|seating|drivetrain)$/.test(request.url())) serverCalculations.push(request.url());
+      if (/\/api\/(preview|new|front-end|seating|drivetrain|mass-properties)$/.test(request.url())) serverCalculations.push(request.url());
     });
 }
 
@@ -176,7 +176,7 @@ async function exerciseSeating(page) {
   const saddle = page.getByRole('button', { name: 'Sella', exact: true });
   const kind = page.getByLabel('Tipo di reggisella');
   const compression = page.getByLabel('Compressione (mm)', { exact: true });
-  const sideSaddle = page.locator('#drawing [data-seating="saddle"] polygon');
+  const sideSaddle = page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]');
   assert.equal(attached.document.seating.post_kind, 'rigid');
   assert.equal(await post.evaluate((button) => document.activeElement === button), true);
   assert.equal(await compression.isVisible(), false);
@@ -193,10 +193,10 @@ async function exerciseSeating(page) {
   await assertOpenPanel(page, 'panel-seating');
   assert.equal(await saddle.getAttribute('aria-pressed'), 'true');
   assert.equal(await sideSaddle.locator('..').evaluate((element) => element.classList.contains('selected-seating')), true);
-  const originalSaddle = await sideSaddle.getAttribute('points');
+  const originalSaddle = await sideSaddle.getAttribute('d');
   const tilted = await editAndReadPreview(page, () => page.getByLabel('Inclinazione (°)', { exact: true }).fill('-8'));
   assert.equal(tilted.document.seating.saddle_tilt_deg, -8);
-  assert.notEqual(await sideSaddle.getAttribute('points'), originalSaddle);
+  assert.notEqual(await sideSaddle.getAttribute('d'), originalSaddle);
 
   await post.press('Space');
   const extended = await editAndReadPreview(page, () => kind.selectOption('dropper'));
@@ -341,6 +341,116 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exerciseMass(page) {
+  const item = page.getByLabel('Elemento della distinta');
+  const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
+  const edit = page.getByRole('button', { name: 'Modifica dati' });
+  const apply = page.getByRole('button', { name: 'Applica dati' });
+  const itemStatus = page.locator('#mass-item-status');
+  const reconfirm = page.getByRole('button', { name: 'Riconferma per questa revisione' });
+  const fill = async (values) => {
+    for (const [id, value] of Object.entries(values)) await editor.locator('#mass-' + id).fill(String(value));
+  };
+  await openPanel(page, 'panel-mass', 'Enter');
+  assert.match(await page.locator('#mass-summary').innerText(), /totale sconosciuto/);
+  assert.ok(await item.locator('option').count() >= 14);
+  await item.selectOption('inventory:frame');
+  await edit.press('Enter');
+  await editor.getByLabel('Base della massa').selectOption('measured');
+  await fill({value: 2200});
+  await apply.press('Enter');
+  await editor.locator('#mass-source[aria-invalid="true"]').waitFor();
+  assert.equal(await editor.locator('#mass-value').inputValue(), '2200');
+  await fill({source: 'Bilancia telaio'});
+  await editor.locator('#mass-center-details summary').press('Space');
+  await editor.getByLabel('Base del baricentro').selectOption('measured');
+  await fill({'center-x': 0, 'center-y': 0, 'center-z': 250, 'center-source': 'Misura sul telaio',
+    'center-uncertainty-x': 2, 'center-uncertainty-y': 3, 'center-uncertainty-z': 4});
+  const frame = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(frame.mass_properties.groups.bike.known_mass_g, 2200);
+  assert.equal(frame.mass_properties.groups.bike.mass_g, null);
+  assert.equal(frame.mass_properties.ground_loads, null);
+  assert.deepEqual(frame.document.mass_properties.components.frame.center_uncertainty_mm, [2, 3, 4]);
+
+  await item.selectOption('inventory:front_wheel');
+  await edit.press('Enter');
+  await fill({value: 810, source: 'Scheda ruota'});
+  const withWheel = await editAndReadPreview(page, () => apply.press('Enter'));
+  const frontSnapshot = withWheel.document.mass_properties.components.front_wheel.component_snapshot;
+  const frameSnapshot = withWheel.document.mass_properties.components.frame.component_snapshot;
+  assert.ok(frontSnapshot);
+  await item.selectOption('inventory:rear_wheel');
+  await edit.press('Enter');
+  await editor.getByLabel('Base della massa').selectOption('calculated');
+  await fill({source: 'Calcolo dal volume dichiarato', material: 'Alluminio', density: 2.7,
+    'material-source': 'Scheda lega', volume: 100000, 'volume-source': 'Misura di volume'});
+  await apply.press('Enter');
+  await editor.locator('#mass-physical-volume[aria-invalid="true"]').waitFor();
+  await editor.getByLabel('Il volume è un dato fisico qualificato').check();
+  const calculated = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(calculated.mass_properties.inventory.find(({id}) => id === 'rear_wheel').unit_mass_g, 270);
+  const rearSnapshot = calculated.document.mass_properties.components.rear_wheel.component_snapshot;
+
+  await openPanel(page, 'panel-wheels', 'Enter');
+  await page.locator('[data-select-wheel="front"]').press('Space');
+  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma');
+  const editedWidth = Number(await width.inputValue()) + 1;
+  const changed = await editAndReadPreview(page, () => width.fill(String(editedWidth)));
+  assert.equal(changed.mass_properties.inventory.find(({id}) => id === 'front_wheel').status, 'stale');
+  assert.deepEqual(changed.document.mass_properties.components.front_wheel.component_snapshot, frontSnapshot);
+  await openPanel(page, 'panel-mass', 'Enter');
+  await item.selectOption('inventory:front_wheel');
+  assert.match(await itemStatus.innerText(), /Da rivedere/);
+  await page.locator('#mass-extra summary').press('Space');
+  const add = page.getByRole('button', { name: 'Aggiungi elemento' });
+  await add.press('Enter');
+  await editor.getByLabel('Categoria').selectOption('rider');
+  await fill({label: 'Ciclista di prova'});
+  const rider = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(rider.mass_properties.groups.rider.mass_g, null);
+  assert.equal(rider.mass_properties.loads[0].unit_mass_g, null);
+  assert.match(await itemStatus.innerText(), /Sconosciuta/);
+  await edit.press('Enter');
+  await fill({value: 72500, source: 'Bilancia ciclista'});
+  await editAndReadPreview(page, () => apply.press('Enter'));
+
+  await add.press('Enter');
+  await editor.getByLabel('Categoria').selectOption('cargo');
+  await fill({label: '=Borsa, "test"', value: 1500, source: 'Bilancia bagaglio'});
+  await editor.locator('#mass-quantity-details summary').press('Space');
+  await fill({quantity: 2, variant: 'Borsa piccola'});
+  const cargo = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(cargo.mass_properties.groups.cargo.mass_g, 3000);
+  assert.deepEqual(cargo.document.mass_properties.components.front_wheel.component_snapshot, frontSnapshot);
+  assert.equal(cargo.mass_properties.inventory.find(({id}) => id === 'front_wheel').status, 'stale');
+  await editAndReadPreview(page, () => page.getByRole('button', { name: 'Rimuovi elemento' }).press('Enter'));
+  assert.equal((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).mass_properties.groups.cargo.mass_g, 3000);
+  await item.selectOption('inventory:front_wheel');
+  const reviewed = await editAndReadPreview(page, () => reconfirm.press('Enter'));
+  assert.equal(reviewed.mass_properties.inventory.find(({id}) => id === 'front_wheel').status, 'current');
+  assert.notDeepEqual(reviewed.document.mass_properties.components.front_wheel.component_snapshot, frontSnapshot);
+  assert.deepEqual(reviewed.document.mass_properties.components.frame.component_snapshot, frameSnapshot);
+  assert.deepEqual(reviewed.document.mass_properties.components.rear_wheel.component_snapshot, rearSnapshot);
+
+  await page.locator('#mass-load-analysis summary').press('Space');
+  assert.match(await page.locator('#mass-load-results').innerText(), /Reazione anteriore\s+Dati insufficienti/);
+  await page.locator('#mass-reports summary').press('Space');
+  const readDownload = async (name) => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).press('Enter')]);
+    return fs.readFile(await download.path(), 'utf8');
+  };
+  const json = JSON.parse(await readDownload('Scarica rapporto JSON'));
+  assert.equal(json.schema_version, 1);
+  assert.deepEqual(json.document, reviewed.document);
+  assert.deepEqual(json.mass_properties, JSON.parse(JSON.stringify(reviewed.mass_properties)));
+  assert.ok(json.core.generator_versions.mass_properties);
+  const csv = await readDownload('Scarica CSV');
+  assert.match(csv, /^"row_type","id","label","category"/);
+  assert.ok(csv.includes('"\'=Borsa, ""test"""'));
+  await page.locator('#mass-summary').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mass-desktop.png') });
+}
+
 async function exerciseHistoryAndGround(page) {
   await page.locator('#new').press('Enter');
   await editAndReadPreview(page, () => page.locator('#create-project').press('Enter'));
@@ -396,7 +506,7 @@ async function exerciseHistoryAndGround(page) {
   await editAndReadPreview(page, () => page.keyboard.type('X'));
   await editAndReadPreview(page, () => page.keyboard.press(shortcut + '+z'));
   assert.equal(await name.inputValue(), originalName);
-  assert.equal(await page.locator('#drawing [data-seating="saddle"] polygon').count(), 1);
+  assert.equal(await page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]').count(), 1);
 
   const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
   await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
@@ -415,6 +525,7 @@ async function exerciseBuildJobs(page) {
   const links = {
     native: '/download/test/native', step: '/download/test/step',
     manifest: '/download/test/manifest', validation: '/download/test/validation',
+    mass_report: '/download/test/mass-report', bom: '/download/test/bom',
   };
   const mockBuild = async (route) => {
     const request = route.request();
@@ -489,6 +600,8 @@ async function exerciseBuildJobs(page) {
   assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
   assert.equal(await page.getByRole('link', { name: 'Rapporto di verifica' }).getAttribute('href'), links.validation);
   assert.equal(await page.getByRole('link', { name: 'Manifest' }).getAttribute('href'), links.manifest);
+  assert.equal(await page.getByRole('link', { name: 'Rapporto masse' }).getAttribute('href'), links.mass_report);
+  assert.equal(await page.getByRole('link', { name: 'Distinta CSV' }).getAttribute('href'), links.bom);
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-review-mobile.png') });
   assert.deepEqual(cancels, [{ job_id: 'job-test' }]);
   assert.deepEqual(retries, [{ job_id: 'job-test' }, { job_id: 'job-test' }]);
@@ -650,6 +763,7 @@ async function run() {
     await exerciseHandlebar(page);
     await exerciseSeating(page);
     await exerciseDrivetrain(page);
+    await exerciseMass(page);
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#save').click();
@@ -669,6 +783,8 @@ async function run() {
     assert.equal(saved.drivetrain.crank_length_mm, 172.5);
     assert.equal(saved.drivetrain.selected_cog, 10);
     assert.equal(saved.drivetrain.cassette[10].teeth, 42);
+    assert.equal(saved.mass_properties.components.frame.mass_g, 2200);
+    assert.equal(saved.mass_properties.loads[1].record.quantity, 2);
     assert.equal(saved.frame.geometry.reach, pilot.controls.reach);
     assert.equal(saved.frame.geometry.stack, pilot.controls.stack);
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
@@ -682,6 +798,9 @@ async function run() {
     await openPanel(page, 'panel-drivetrain', 'Enter');
     assert.equal(await page.getByLabel('Pignone attivo').inputValue(), '10');
     assert.equal(await page.getByLabel('Cadenza (giri/min)').inputValue(), '100');
+    await openPanel(page, 'panel-mass', 'Enter');
+    await page.getByLabel('Elemento della distinta').selectOption('inventory:rear_wheel');
+    assert.match(await page.locator('#mass-item-status').innerText(), /Calcolata/);
     await openPanel(page, 'panel-seating', 'Enter');
     assert.equal(await page.getByLabel('Tipo di reggisella').inputValue(), 'dropper');
     assert.equal(await page.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
@@ -732,6 +851,11 @@ async function run() {
     await assertNoHorizontalOverflow(mobile);
     await mobile.locator('#drivetrain-gears summary').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-mobile.png') });
+    await openPanel(mobile, 'panel-mass', 'Enter');
+    await mobile.getByRole('button', { name: 'Modifica dati' }).press('Enter');
+    await assertNoHorizontalOverflow(mobile);
+    await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mass-mobile.png') });
+    await mobile.getByRole('dialog').getByRole('button', { name: 'Annulla' }).press('Space');
     await editAndReadPreview(mobile, () => mobile.locator('[data-view="cockpit"]').press('Space'));
     await openPanel(mobile, 'panel-cockpit', 'Enter');
     await mobile.locator('[data-select-front-end="handlebar"]').press('Enter');
