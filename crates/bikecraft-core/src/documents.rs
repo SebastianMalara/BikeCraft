@@ -35,6 +35,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "top_tube",
     "down_tube",
     "tube_overrides",
+    "rear_triangle",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -230,8 +231,8 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         }
     }
     for field in FIELDS {
-        if *field == "tube_overrides"
-            && geometry.get("tube_overrides").is_none()
+        if ["tube_overrides", "rear_triangle"].contains(field)
+            && geometry.get(*field).is_none()
             && !evidence.contains_key(*field)
         {
             continue;

@@ -1,0 +1,82 @@
+"""Conservative sampled stay-centerline clearance to explicit study solids.
+
+Bounds apply to the modeled solids and a capsule around each stay centerline;
+they do not certify manufactured parts, tooth envelopes or dynamic motion.
+"""
+import math
+
+
+def _polygon_distance(point, polygon):
+    x, y = point
+    inside = False
+    best = math.inf
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        denominator = dx*dx + dy*dy
+        if denominator == 0:
+            continue
+        t = max(0, min(1, ((x-a[0])*dx+(y-a[1])*dy)/denominator))
+        best = min(best, math.hypot(x-a[0]-t*dx, y-a[1]-t*dy))
+        if (a[1] > y) != (b[1] > y) and x < a[0] + (y-a[1])*dx/dy:
+            inside = not inside
+    return -best if inside else best
+
+
+def _distance(point, target):
+    center = target['center_mm']
+    delta = [a-b for a,b in zip(point, center)]
+    if target['kind'] == 'tire':
+        return _polygon_distance((delta[1], math.hypot(delta[0], delta[2])), target['profile'])
+    if target['kind'] == 'annulus':
+        h = target['thickness_mm']/2
+        inner, outer = target['inner_radius_mm'], target['outer_radius_mm']
+        return _polygon_distance((delta[1], math.hypot(delta[0], delta[2])),
+                                 [(-h,inner),(-h,outer),(h,outer),(h,inner)])
+    axes = [target['x_axis'], target['y_axis'], target['z_axis']]
+    q = [abs(sum(x*y for x,y in zip(delta, axis)))-size/2
+         for axis,size in zip(axes,target['dimensions_mm'])]
+    return math.sqrt(sum(max(x,0)**2 for x in q)) + min(max(q),0)
+
+
+def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_resolved_or_none):
+    stays = rear_triangle_resolved['stays']
+    rows = []
+    def row(stay_id, target_id, kind, target, basis, pose):
+        base = {'stay_id':stay_id, 'target_id':target_id, 'target_kind':kind,
+                'basis':basis, 'pose':pose}
+        if target is None:
+            rows.append({**base,'status':'unknown','lower_mm':None,'upper_mm':None,
+                         'witness_center_mm':None,'sample_max_interval_mm':None})
+            return
+        stay = stays[stay_id]
+        samples = stay['sections']
+        distances = [_distance(s['origin_mm'], target)-stay['diameter_mm']/2 for s in samples]
+        index = min(range(len(distances)), key=distances.__getitem__)
+        interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
+        upper = distances[index]
+        lower = upper-interval/2
+        status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
+        rows.append({**base,'status':status,'lower_mm':lower,'upper_mm':upper,
+                     'witness_center_mm':samples[index]['origin_mm'], 'sample_max_interval_mm':interval})
+    wheel = rear_wheel_resolved_or_none
+    tire = None if wheel is None else {'kind':'tire','center_mm':wheel['center_mm'],
+                                        'profile':[list(v) for v in wheel['profiles']['tire']]}
+    tire_basis = 'Tire revolved study profile; not a measured or dynamic envelope.'
+    for name in ('chain_left','chain_drive','seat_left','seat_drive'):
+        row(name,'rear_tire','tire',tire,tire_basis,'current rear wheel pose')
+    drive = drivetrain_resolved_or_none
+    rings = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='annulus' and p['id'].startswith('chainring_')]
+    cranks = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='oriented_box' and p['id'] in ('crank_left','crank_right')]
+    for name in ('chain_left','chain_drive'):
+        if not rings:
+            row(name,'chainrings','chainring_pitch_proxy',None,'Pitch-circle proxy; actual tooth envelope unknown.','current drivetrain pose')
+        for target in rings:
+            row(name,target['id'],'chainring_pitch_proxy',target,'Pitch-circle proxy; actual tooth envelope unknown.','current drivetrain pose')
+        if not cranks:
+            row(name,'cranks','crank_proxy',None,'Generic box, not a certified crank profile.','current crank phase only')
+        for target in cranks:
+            row(name,target['id'],'crank_proxy',target,'Generic box, not a certified crank profile.','current crank phase only')
+    return {'metric':'stay_centerline_to_modeled_solid_minus_stay_radius',
+            'method':'Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.',
+            'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Tooth shape and motion are not evaluated.',
+            'rows':rows}

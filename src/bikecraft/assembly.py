@@ -184,10 +184,17 @@ def resolve_assembly(document, *, geometry=None):
     front_end = resolve_front_end(document.front_end, geometry) if document.front_end is not None else None
     if front_end is not None:
         front_end['warnings'].append('Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use.')
+    drivetrain=resolve_drivetrain(document.drivetrain, geometry, spec) if document.drivetrain is not None else None
+    if 'rear_triangle' in geometry:
+        from .rear_clearance import analyze
+        from .rear_triangle import interface_check
+        geometry['rear_triangle']['clearance']=analyze(geometry['rear_triangle'],wheels['rear'],drivetrain)
+        d=geometry['rear_triangle']['dropouts']
+        d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
     return {
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
-        "drivetrain": resolve_drivetrain(document.drivetrain, geometry, spec) if document.drivetrain is not None else None,
+        "drivetrain": drivetrain,
         "mass_properties": resolve_mass_properties(document, geometry),
         "geometry": geometry,
         "wheels": wheels,

@@ -1,0 +1,214 @@
+//! Bounds for stay centerlines against modeled study solids, not real-part certification.
+use serde_json::{json, Value};
+
+fn vec3(v: &Value) -> [f64; 3] {
+    [
+        v[0].as_f64().unwrap(),
+        v[1].as_f64().unwrap(),
+        v[2].as_f64().unwrap(),
+    ]
+}
+fn polygon_distance((x, y): (f64, f64), p: &[(f64, f64)]) -> f64 {
+    let mut inside = false;
+    let mut best = f64::INFINITY;
+    for (a, b) in p.iter().zip(p.iter().cycle().skip(1)).take(p.len()) {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let denominator = dx * dx + dy * dy;
+        if denominator == 0. {
+            continue;
+        }
+        let t = (((x - a.0) * dx + (y - a.1) * dy) / denominator).clamp(0., 1.);
+        best = best.min((x - a.0 - t * dx).hypot(y - a.1 - t * dy));
+        if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) * dx / dy {
+            inside = !inside;
+        }
+    }
+    if inside {
+        -best
+    } else {
+        best
+    }
+}
+fn distance(point: [f64; 3], target: &Value) -> f64 {
+    let center = vec3(&target["center_mm"]);
+    let d = [
+        point[0] - center[0],
+        point[1] - center[1],
+        point[2] - center[2],
+    ];
+    match target["kind"].as_str().unwrap() {
+        "tire" => {
+            let polygon: Vec<_> = target["profile"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap()))
+                .collect();
+            polygon_distance((d[1], d[0].hypot(d[2])), &polygon)
+        }
+        "annulus" => {
+            let h = target["thickness_mm"].as_f64().unwrap() / 2.;
+            let inner = target["inner_radius_mm"].as_f64().unwrap();
+            let outer = target["outer_radius_mm"].as_f64().unwrap();
+            polygon_distance(
+                (d[1], d[0].hypot(d[2])),
+                &[(-h, inner), (-h, outer), (h, outer), (h, inner)],
+            )
+        }
+        _ => {
+            let axes = [
+                vec3(&target["x_axis"]),
+                vec3(&target["y_axis"]),
+                vec3(&target["z_axis"]),
+            ];
+            let sizes = vec3(&target["dimensions_mm"]);
+            let q = axes.map(|axis| d.iter().zip(axis).map(|(x, y)| x * y).sum::<f64>().abs());
+            let q = [
+                q[0] - sizes[0] / 2.,
+                q[1] - sizes[1] / 2.,
+                q[2] - sizes[2] / 2.,
+            ];
+            q.iter().map(|v| v.max(0.).powi(2)).sum::<f64>().sqrt()
+                + q[0].max(q[1]).max(q[2]).min(0.)
+        }
+    }
+}
+fn row(
+    stays: &Value,
+    name: &str,
+    id: &str,
+    kind: &str,
+    target: Option<&Value>,
+    basis: &str,
+    pose: &str,
+) -> Value {
+    let Some(target) = target else {
+        return json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":"unknown","lower_mm":null,"upper_mm":null,"witness_center_mm":null,"sample_max_interval_mm":null});
+    };
+    let stay = &stays[name];
+    let sections = stay["sections"].as_array().unwrap();
+    let radius = stay["diameter_mm"].as_f64().unwrap() / 2.;
+    let mut best = f64::INFINITY;
+    let mut index = 0;
+    for (i, section) in sections.iter().enumerate() {
+        let value = distance(vec3(&section["origin_mm"]), target) - radius;
+        if value < best {
+            best = value;
+            index = i;
+        }
+    }
+    let gap = sections
+        .windows(2)
+        .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())
+        .fold(0., f64::max);
+    let lower = best - gap / 2.;
+    let status = if lower > 1e-9 {
+        "clear"
+    } else if best < -1e-9 {
+        "overlap"
+    } else {
+        "inconclusive"
+    };
+    json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":best,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
+}
+pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
+    let stays = &rear["stays"];
+    let tire = wheel
+        .map(|w| json!({"kind":"tire","center_mm":w["center_mm"],"profile":w["profiles"]["tire"]}));
+    let mut rows = Vec::new();
+    for name in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+        rows.push(row(
+            stays,
+            name,
+            "rear_tire",
+            "tire",
+            tire.as_ref(),
+            "Tire revolved study profile; not a measured or dynamic envelope.",
+            "current rear wheel pose",
+        ));
+    }
+    let primitives = drive.and_then(|d| d["primitives"].as_array());
+    let rings: Vec<&Value> = primitives
+        .into_iter()
+        .flatten()
+        .filter(|p| {
+            p["kind"] == "annulus"
+                && p["id"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("chainring_"))
+        })
+        .collect();
+    let cranks: Vec<&Value> = primitives
+        .into_iter()
+        .flatten()
+        .filter(|p| {
+            p["kind"] == "oriented_box"
+                && ["crank_left", "crank_right"].contains(&p["id"].as_str().unwrap_or(""))
+        })
+        .collect();
+    for name in ["chain_left", "chain_drive"] {
+        if rings.is_empty() {
+            rows.push(row(
+                stays,
+                name,
+                "chainrings",
+                "chainring_pitch_proxy",
+                None,
+                "Pitch-circle proxy; actual tooth envelope unknown.",
+                "current drivetrain pose",
+            ));
+        }
+        for target in &rings {
+            rows.push(row(
+                stays,
+                name,
+                target["id"].as_str().unwrap(),
+                "chainring_pitch_proxy",
+                Some(target),
+                "Pitch-circle proxy; actual tooth envelope unknown.",
+                "current drivetrain pose",
+            ));
+        }
+        if cranks.is_empty() {
+            rows.push(row(
+                stays,
+                name,
+                "cranks",
+                "crank_proxy",
+                None,
+                "Generic box, not a certified crank profile.",
+                "current crank phase only",
+            ));
+        }
+        for target in &cranks {
+            rows.push(row(
+                stays,
+                name,
+                target["id"].as_str().unwrap(),
+                "crank_proxy",
+                Some(target),
+                "Generic box, not a certified crank profile.",
+                "current crank phase only",
+            ));
+        }
+    }
+    json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Tooth shape and motion are not evaluated.","rows":rows})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_distance_witnesses() {
+        let tire =
+            json!({"kind":"tire","center_mm":[0,0,0],"profile":[[-2,10],[-2,12],[2,12],[2,10]]});
+        assert!((distance([15., 0., 0.], &tire) - 3.).abs() < 1e-12);
+        assert!((distance([11., 0., 0.], &tire) + 1.).abs() < 1e-12);
+        let ring = json!({"kind":"annulus","center_mm":[0,0,0],"inner_radius_mm":5,"outer_radius_mm":10,"thickness_mm":2});
+        assert!((distance([0., 0., 0.], &ring) - 5.).abs() < 1e-12);
+        assert!((distance([7., 0., 0.], &ring) + 1.).abs() < 1e-12);
+        let crank = json!({"kind":"oriented_box","center_mm":[0,0,0],"x_axis":[1,0,0],"y_axis":[0,1,0],"z_axis":[0,0,1],"dimensions_mm":[4,4,4]});
+        assert!((distance([4., 5., 0.], &crank) - 13_f64.sqrt()).abs() < 1e-12);
+    }
+}

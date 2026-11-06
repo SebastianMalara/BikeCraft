@@ -1,0 +1,44 @@
+# Carro posteriore: riferimenti e verifiche
+
+BC-008 / issue #8 è aperta. Questo documento descrive l’incremento in corso e le sue fonti; non dichiara la chiusura dell’issue né equivalenza numerica con BikeCAD. Le prove circoscritte CAD, MCP e Studio descritte sotto sono passate; la suite complessiva è stata verificata con le esecuzioni distinte riportate nel rapporto di parità. L'audit dal vivo riguarda la 20.1; le funzioni documentate nelle versioni successive non sono state riprovate nell'app.
+
+Il telaio usa BB all'origine, X avanti, Y a sinistra e Z in alto; il lato trasmissione è Y negativo. Il percorso legacy usa `rear_old` anche come distanza tra gli estremi dei foderi e mantiene il cilindro di ingombro dello yoke. Il nuovo carro opzionale distingue i piani di riferimento dei due forcellini dall’OLD e modella quattro foderi circolari e due piastre generiche; non attribuisce un pezzo a catalogo né certifica uno standard. [Geometria](../../src/bikecraft/geometry.py) · [Compiler](../../src/bikecraft/solidcraft.py)
+
+La nuova operazione `project.rear_triangle` abilita o configura il carro opzionale; CLI `rear-triangle` e MCP `project_rear_triangle` usano lo stesso dominio. Il contratto elenca 22 operazioni: 21 del core, inclusa questa, più `import.csv` gestita dall’host. Senza `geometry.rear_triangle`, i documenti mantengono i percorsi `legacy_yoke` o `tubular` precedenti.
+
+## Riferimenti distinti
+
+- **OLD** è la quota tra le battute del mozzo; **DS** indica qui la distanza fra le superfici interne dei forcellini adottate come riferimento telaio. I riferimenti per l'attacco dei foderi alti e bassi devono dichiarare separatamente i propri offset e lati. La guida BikeCAD riporta per i suoi preset QR/track DS uguale a OLD, e per i preset perno passante 142/148/157 mm DS minore di 7 mm; quest'ultima relazione descrive quei preset, non una legge universale. [Dropout spacing](https://www.bikecad.ca/dropout_spacing_new)
+- Una distanza sconosciuta o un'interfaccia non verificata deve restare tale; non dedurre automaticamente DS, filetti o standard dal solo OLD. L'apertura di un vecchio progetto conserva il percorso precedente; attivando il carro generico, i piani iniziali a ±OLD/2 sono ipotesi modificabili, non misure né regole universali.
+- Un forcellino generico parametrico può rappresentare ingombro, foro e datum noti, con una qualità dichiarata. Geometria generica e dimensioni di studio non certificano un montaggio reale. Disegni pubblici non sono automaticamente ridistribuibili: il [disegno Paragon DR0044](https://paragonmachineworks.com/files/public-docs/DR0044.PDF) vieta la riproduzione senza permesso scritto.
+
+## Yoke e regolazione
+
+La guida BikeCAD definisce F come distanza tra centro BB e fronte **non lavorato** dello yoke; X e Z collocano gli attacchi dei foderi rispetto a quel fronte. Per alcuni pezzi premachinati descrive invece F=0: non trattare F come generico gioco dal movimento. Il nuovo carro di questa tranche non modella ancora uno yoke mono o bilaterale; la scelta descritta rimane aperta. [Yokes](https://www.bikecad.ca/yokes) · [F e pezzi premachinati](https://bikecad.ca/yoke_f_dim) · [Un lato o due](https://www.bikecad.ca/yokes_single_sided)
+
+Nella guida BikeCAD la regolazione di un forcellino track o scorrevole ha due comportamenti: senza blocco del telaio può mantenere la distanza BB–asse e spostare il forcellino; con telaio bloccato mantiene fissi i foderi e sposta asse e ruota. Nel modello BikeCraft, aumentando la posizione slider si muove il carrier verso +X se la lunghezza carro resta pilotante; con telaio bloccato il carrier resta fermo e asse, ruota e cassetta si spostano verso −X. Un blocco esplicito della quota carro impedisce quella variazione. La lunghezza di catena o cinghia non è implicita in questo movimento. [Track e sliding](https://www.bikecad.ca/track_and_sliding_dropouts)
+
+Un dimple della guida BikeCAD ha lato, posizione, larghezza o diametro e profondità; la misura longitudinale usa riferimenti diversi secondo la superficie interna o esterna. Non equivale a una sagoma produttiva o a parete residua verificata. [Cutout e dimples](https://www.bikecad.ca/chainstay_dimples)
+
+## Standard e compatibilità
+
+La presenza del cambio e quella di una piastrina non sono sinonimi: BikeCAD distingue il cambio montato all'asse dalla presenza di un hanger. SRAM distingue la piastrina UDH dal montaggio Full Mount sulla specifica interfaccia del telaio attorno all'asse. Un foro generico non dimostra conformità UDH, T-Type o di un prodotto; occorrono dati applicabili, versione della specifica, geometria e verifiche pertinenti. I modelli senza tali dati devono riportare compatibilità `unknown` o `not_evaluated`. [BikeCAD: cambio](https://www.bikecad.ca/derailleur_mounting) · [SRAM: UDH e Full Mount](https://www.sram.com/en/learn/understanding-udh-and-full-mount) · [SRAM: frame fit](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf)
+
+## Distanze di studio
+
+Il report confronta ciascun fodero con il profilo di studio della gomma e i due foderi bassi con le corone primitive e i box delle pedivelle alla fase corrente. La distanza è valutata sul centro del fodero, meno il suo raggio esterno: costituisce un inviluppo conservativo, non la distanza esatta fra pareti lavorate. Campioni distanti al massimo 2 mm lungo l’arco forniscono un limite superiore campionato; il limite inferiore sottrae metà dell’intervallo massimo, usando la proprietà 1-Lipschitz della distanza firmata. `clear` richiede limite inferiore maggiore di 1e−9 mm; `overlap` richiede limite superiore minore di −1e−9 mm; in mezzo è `inconclusive`. Un componente assente dà `unknown`. Ogni riga conserva coppia, posa, ipotesi, intervallo e punto campionato.
+
+Una sovrapposizione riguarda gli **inviluppi di studio**, non dimostra collisione di una parete reale; un valore positivo vale solo per le primitive indicate. I denti non sono modellati dall’anello al raggio primitivo, le pedivelle sono box e la prova usa una sola fase; pneumatico reale, tallone, tolleranze e movimento completo restano non verificati. [Calcolo](../../src/bikecraft/rear_clearance.py) · [Test indipendenti](../../tests/test_rear_clearance.py).
+
+## Testimoni di accettazione
+
+- OLD 142 mm e DS esplicitamente 135 mm con telaio simmetrico: superfici di riferimento Y=±67,5 mm e battute mozzo Y=±71 mm; applicare e verificare offset dei foderi alti e bassi indipendentemente su ciascun lato. Con OLD=DS=135 mm, le due coppie sono ±67,5 mm. Nessuno dei due esempi autorizza a inferire la quota assente.
+- Per una corsa consentita di 10 mm, verificare il vettore di traslazione secondo la convenzione effettivamente scelta: nel modo telaio fisso ruota e cassetta si spostano insieme, foderi e riferimenti telaio rimangono fermi e le quote derivate cambiano coerentemente. Fuori corsa o input non valido devono fallire senza modifiche parziali; documentare separatamente un eventuale modo con asse fisso.
+- Se un modello fornisce misure di distanza, usare geometrie dichiarate e casi indipendenti di separazione positiva, contatto e sovrapposizione; senza dati sufficienti restituire `unknown`, non un gioco di sicurezza. La corona attuale è un anello al raggio primitivo: non prova l'ingombro dei denti. La pedivella è un box generico; un risultato vale solo per quella forma e posa, non per tutte le rotazioni o il tallone.
+- Applicare verifiche a viste e datum condivisi, persistenza JSON, vincoli e transazioni, apertura legacy, nativo/STEP riaperti, e revisioni CAD senza alterare la sorgente. Una singola fixture non completa BC-008: rimangono standard, altri tipi di forcellini, yoke, varianti foderi e controlli per moto e componenti reali finché non provati.
+
+## Prove circoscritte dell’incremento
+
+I [due test CAD dedicati](../../tests/test_rear_triangle_cad.py) comprendono il confronto di sei corpi di carro e otto controlli degli assi delle aperture e sedi, la riapertura dei file nativi e STEP, una revisione di curve/slider con ID produttori conservati, il passaggio da asola a foro fisso con sostituzione esplicita e il ritorno al legacy. Il controllo negativo rifiuta un asse spostato e una sede mancante. I [due test CLI/MCP](../../tests/test_rear_triangle_channels.py) coprono scoperta via stdio, editing di un assieme con `project_geometry`, blocco, slider e recupero da errore. Queste sono prove sul modello generico, non misure di parti reali.
+
+Il confronto interno browser passa 110 casi WASM e 58 anteprime; lo zoom browser reale al 200% è stato verificato sul flusso del carro. Il confronto fra implementazioni BikeCraft non prova equivalenza con Pro. La suite complessiva è stata completata con esecuzioni separate; [risultati e limiti](bikecad-parity-report.md#incremento-bc-008--carro-generico-e-verifiche-di-studio).

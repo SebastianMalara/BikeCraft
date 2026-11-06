@@ -381,7 +381,7 @@ pub fn effective_geometry(document: &Value) -> CoreResult<Value> {
 pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let assembly = Assembly::parse(document)?;
     let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
-    let geometry = geometry::solve(&spec, resources)?;
+    let mut geometry = geometry::solve(&spec, resources)?;
     let front_axle = vector(&geometry["points"]["front_axle"])?;
     let rear_axle = vector(&geometry["points"]["rear_axle"])?;
     let pitch = geometry["ground_pitch_deg"]
@@ -433,15 +433,40 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         "contacts_xz_mm".into(),
         json!({"front": [front_contact[0], front_ground], "rear": [rear_contact[0], 0.]}),
     );
+    let rear_wheel = assembly.wheels.rear.resolve("rear", rear_axle);
+    let drivetrain = if let Some(d) = &assembly.drivetrain {
+        drivetrain::resolve(d, &geometry, &spec)?
+    } else {
+        Value::Null
+    };
+    if !geometry["rear_triangle"].is_null() {
+        geometry["rear_triangle"]["clearance"] = crate::rear_clearance::analyze(
+            &geometry["rear_triangle"],
+            Some(&rear_wheel),
+            if drivetrain.is_null() {
+                None
+            } else {
+                Some(&drivetrain)
+            },
+        );
+        let hole = geometry["rear_triangle"]["dropouts"]["axle_diameter_mm"]
+            .as_f64()
+            .unwrap();
+        let axle = rear_wheel["parameters"]["axle_diameter_mm"]
+            .as_f64()
+            .unwrap();
+        geometry["rear_triangle"]["dropouts"]["interface_check"] =
+            crate::rear_triangle::interface_check(hole, Some(axle));
+    }
     Ok(json!({
         "front_end": front_end,
         "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
-        "drivetrain": if let Some(d) = &assembly.drivetrain { drivetrain::resolve(d, &geometry, &spec)? } else { Value::Null },
+        "drivetrain": drivetrain,
         "mass_properties": mass_properties::resolve(&json!(assembly), &geometry)?,
         "geometry": geometry,
         "wheels": {
             "front": assembly.wheels.front.resolve("front", front_axle),
-            "rear": assembly.wheels.rear.resolve("rear", rear_axle),
+            "rear": rear_wheel,
         },
         "ground": ground,
         "front_hub_fit": front_hub_fit,

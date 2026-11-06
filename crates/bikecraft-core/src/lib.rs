@@ -11,6 +11,8 @@ pub mod interfaces;
 mod mass_properties;
 pub mod models;
 pub mod projects;
+pub mod rear_clearance;
+pub mod rear_triangle;
 mod seating;
 pub mod tubing;
 
@@ -92,6 +94,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.solve",
     "frame.interfaces",
     "project.geometry",
+    "project.rear_triangle",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -110,7 +113,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -169,6 +172,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "drivetrain_changes",
             "mass_properties_changes",
         ],
+        "project.rear_triangle" => &["document", "configuration"],
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
@@ -249,6 +253,29 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             }
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.rear_triangle" => {
+            let document = object_member(p, "document")?;
+            let geometry = if document.get("assembly_version").is_some() {
+                assembly::effective_geometry(document)?
+            } else {
+                documents::load_document(document)?["geometry"].clone()
+            };
+            let spec = models::frame_spec(&geometry)?;
+            let configuration = match p.get("configuration") {
+                None | Some(Value::Null) => json!(rear_triangle::defaults(&spec)),
+                Some(v) if v.is_object() => v.clone(),
+                _ => {
+                    return Err(CoreError::new(
+                        "validation_error",
+                        "/payload/configuration",
+                        "Expected object or null",
+                    ))
+                }
+            };
+            Ok(
+                json!({"document":assembly::apply_geometry(document,&json!({"changes":{"rear_triangle":configuration}}),resources)?}),
+            )
+        }
         "project.geometry" => {
             for name in ["changes", "values", "constraints"] {
                 if let Some(v) = p.get(name) {
@@ -431,7 +458,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.3.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

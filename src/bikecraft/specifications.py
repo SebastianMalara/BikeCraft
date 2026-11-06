@@ -76,7 +76,7 @@ class SpecDocument(StrictModel):
         # Copy first: never mutate an evidence mapping owned by the caller.
         evidence=dict(self.evidence)
         for name in FrameSpec.model_fields:
-            if name == 'tube_overrides' and not self.geometry.tube_overrides and name not in evidence:
+            if ((name == 'tube_overrides' and not self.geometry.tube_overrides) or (name == 'rear_triangle' and self.geometry.rear_triangle is None)) and name not in evidence:
                 continue
             if name not in evidence:
                 explicit=name in self.geometry.model_fields_set

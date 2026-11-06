@@ -1096,6 +1096,128 @@ async function exerciseComponentLibrary(page) {
   assert.equal(await page.evaluate(() => window.__previewSequence), beforePitchCheck);
 }
 
+async function exerciseRearTriangle(page) {
+  const dialog = page.getByRole('dialog', {name: 'Configurazione del carro'});
+  const edit = page.locator('#configure-rear-triangle');
+  const apply = dialog.getByRole('button', {name: 'Applica al progetto'});
+  const position = dialog.getByLabel('Posizione slider (mm)');
+  const member = page.locator('#rear-member');
+  const stayMember = dialog.locator('#rear-stay-member');
+  const preview = () => page.evaluate(() => window.__lastPreview);
+  const openEditor = async () => {
+    await edit.press('Enter');
+    await apply.waitFor();
+    await dialog.locator('#rear-apply:enabled').waitFor();
+  };
+  const openDetails = async (id) => {
+    if (!await dialog.locator('#' + id + '[open]').count()) await dialog.locator('#' + id + ' > summary').press('Enter');
+  };
+
+  await editAndReadPreview(page, async () => {
+    await page.locator('#new').press('Enter');
+    await page.locator('#new-name').fill('Carro di prova');
+    await page.locator('#create-project').press('Enter');
+  });
+  await openPanel(page, 'panel-tubes', 'Enter');
+  assert.equal(await page.locator('#field-chainstay_layout').isVisible(), true);
+  const initialSequence = await page.evaluate(() => window.__previewSequence);
+  await openEditor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await page.evaluate(() => window.__previewSequence), initialSequence);
+  assert.equal((await preview()).rear_triangle, null);
+  assert.equal(await edit.evaluate((button) => document.activeElement === button), true);
+
+  await openEditor();
+  await dialog.locator('#rear-dropout-mode').selectOption('slider');
+  await openDetails('rear-dropout-details');
+  await dialog.getByLabel('Riferimento sinistro Y (mm)').fill('67.5');
+  await dialog.getByLabel('Riferimento trasmissione Y (mm)').fill('-67.5');
+  await openDetails('rear-stay-details');
+  await stayMember.selectOption('chain_left');
+  await dialog.getByLabel('Diametro (mm)').fill('20');
+  await stayMember.selectOption('chain_drive');
+  await openDetails('rear-stay-bends');
+  await dialog.getByRole('button', {name: 'Aggiungi piega'}).press('Enter');
+  const bend = dialog.getByRole('group', {name: 'Piega 1'});
+  await bend.getByLabel('Scostamento Z (mm)').fill('-4');
+  await bend.getByLabel('Raggio (mm)').fill('1');
+  await apply.press('Enter');
+  const error = dialog.locator('#rear-editor-error');
+  await error.filter({hasText: /fodero basso lato trasmissione.*raggio/i}).waitFor();
+  assert.equal((await preview()).rear_triangle, null);
+  assert.equal(await bend.getByLabel('Scostamento Z (mm)').inputValue(), '-4');
+  await bend.getByLabel('Raggio (mm)').fill('65');
+  await stayMember.selectOption('chain_left');
+  assert.equal(await dialog.getByLabel('Diametro (mm)').inputValue(), '20');
+  await stayMember.selectOption('chain_drive');
+  assert.equal(await bend.getByLabel('Raggio (mm)').inputValue(), '65');
+  await assertNoHorizontalOverflow(page);
+  const configured = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(configured.rear_triangle.stays.chain_drive.segments.filter(({kind}) => kind === 'arc').length, 1);
+  assert.equal(configured.rear_triangle.stays.chain_left.diameter_mm, 20);
+  assert.equal(configured.rear_triangle.dropouts.old_mm, 142);
+  assert.equal(configured.rear_triangle.dropouts.reference_spacing_mm, 135);
+  assert.equal(await page.locator('#field-chainstay_layout').isVisible(), false);
+  assert.equal(await page.locator('#field-rear_old').isVisible(), true);
+  assert.equal(await page.locator('#drawing [data-rear-part]').count(), 6);
+
+  await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Enter'));
+  assert.equal(await page.getByLabel('Mostra sella e trasmissione in pianta').isVisible(), false);
+  assert.match(await page.locator('#drawing [data-rear-measure="old"]').textContent(), /OLD 142 mm/);
+  assert.match(await page.locator('#drawing [data-rear-measure="references"]').textContent(), /DS 135 mm/);
+  await page.locator('#drawing [data-rear-part="dropout_left"] rect').click();
+  assert.equal(await member.inputValue(), 'dropout_left');
+  await member.selectOption('chain_drive');
+  assert.equal(await page.locator('#drawing [data-rear-part="chain_drive"].selected-rear').count(), 1);
+  await page.locator('#rear-clearance-details > summary').press('Enter');
+  assert.match(await page.locator('#rear-clearance-rows').textContent(), /Non valutabile/);
+  await page.locator('#rear-triangle-panel').screenshot({path: path.join(artifacts, 'bikecraft-ux-rear-clearance-mobile.png')});
+
+  const hubWarning = page.locator('#rear-hub-warning');
+  assert.match(await hubWarning.textContent(), /Profondità della sede mozzo da verificare/);
+  await openEditor();
+  await openDetails('rear-dropout-details');
+  await dialog.getByLabel('Riferimento sinistro Y (mm)').fill('75');
+  await dialog.getByLabel('Riferimento trasmissione Y (mm)').fill('-75');
+  await dialog.getByLabel('Diametro sede mozzo (mm, se noto)').fill('20');
+  await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(await hubWarning.isVisible(), true);
+  assert.match(await hubWarning.textContent(), /Distacco sinistro dal piano 4 mm.*Distacco lato trasmissione dal piano 4 mm.*Accoppiamento del mozzo da verificare/);
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+
+  const base = configured.rear_triangle.dropouts;
+  await openEditor();
+  await position.fill('5');
+  const unlocked = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(unlocked.rear_triangle.dropouts.rear_axle_mm, base.rear_axle_mm);
+  assert.equal(unlocked.rear_triangle.dropouts.carrier_origin_mm[0], base.carrier_origin_mm[0] + 5);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.rear_triangle.dropouts.slider_position_mm, 0);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.equal(redone.rear_triangle.dropouts.slider_position_mm, 5);
+
+  await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
+  assert.equal(await edit.textContent(), 'Regola slider');
+  await openEditor();
+  assert.equal(await dialog.locator('#rear-construction-fields').isVisible(), false);
+  assert.match(await dialog.locator('#rear-slider-help').textContent(), /foderi restano fermi/);
+  await position.fill('9');
+  const locked = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(locked.rear_triangle.dropouts.carrier_origin_mm, unlocked.rear_triangle.dropouts.carrier_origin_mm);
+  assert.ok(Math.abs(locked.rear_triangle.dropouts.rear_axle_mm[0] - (base.rear_axle_mm[0] - 4)) < 1e-7);
+  assert.ok(Math.abs(locked.metrics.wheelbase - (unlocked.metrics.wheelbase + 4)) < 1e-7);
+  await assertNoHorizontalOverflow(page);
+
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await saved.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: saved.suggestedFilename(), mimeType: 'application/json', buffer,
+  }));
+  assert.deepEqual(reopened.document.geometry.rear_triangle, locked.document.geometry.rear_triangle);
+  assert.equal(reopened.constraints.frame_locked, true);
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -1354,6 +1476,12 @@ async function run() {
     await libraryPage.goto(studioUrl.href);
     await waitUntilReady(libraryPage);
     await exerciseComponentLibrary(libraryPage);
+    const rearPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    rearPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(rearPage);
+    await rearPage.goto(studioUrl.href);
+    await waitUntilReady(rearPage);
+    await exerciseRearTriangle(rearPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

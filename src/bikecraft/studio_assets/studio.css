@@ -126,6 +126,21 @@ dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #tube-editor { width: min(520px, calc(100% - 24px)); }
+#rear-triangle-editor { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
+.rear-grid { margin-top: 8px; }
+#rear-ds-label, #rear-plan-overlay-row { font-size: 12px; }
+#rear-ds { padding: 7px 8px; min-height: 34px; border: 1px solid var(--line); border-radius: 5px; background: #f1f6ef; }
+#rear-plan-overlay-row { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
+#rear-plan-overlay { width: auto; }
+#rear-hub-warning { color: #674719; }
+#drawing[data-rear-clear-plan="true"] :is([data-seating], [data-drivetrain]) { display: none; }
+#rear-editor-status:empty { display: none; }
+#rear-clearance-rows > div { padding: 6px 0; border-top: 1px solid var(--line); }
+#rear-clearance-rows dd { margin: 0; font-size: 13px; font-weight: 500; }
+#rear-clearance-rows dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+#rear-clearance-rows [data-status="overlap"] dd, #rear-clearance-rows [data-status="inconclusive"] dd { color: #674719; }
+#drawing [data-rear-part] { cursor: pointer; }
+#drawing .selected-rear > path, #drawing .selected-rear > rect { fill: #48764c; }
 .library-entry { margin-top: 12px; }
 #component-library { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 #component-library .library-grid { margin: 8px 0; }

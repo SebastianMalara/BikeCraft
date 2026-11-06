@@ -16,7 +16,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import sub, unit, cross, norm
 from . import native_runtime
-from . import cad_updates, tubing_cad
+from . import cad_updates, tubing_cad, rear_triangle_cad
 
 
 class BuildValidationError(RuntimeError):
@@ -181,24 +181,27 @@ def _compile_frame(spec, geometry, response, binary_sha256):
                  command('solid.pipe',path_sketch='Seat_path_PROXY',path=path,diameter='Seat_OD',wall='Seat_wall',operation='new',body_name='Bent_seat_tube_PROXY',name='Seat_tube_sweep')]
     for role, tube in custom_tubes.items():
         cmds += tubing_cad.loft_commands(role, tube)
-    for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
-        stay = geometry['chainstay_paths'][side]
-        start, *middle, end = stay['points']
-        if spec.chainstay_layout == 'tubular':
-            cmds += bent_tube(side+'_chainstay_PROXY', stay, proxies['chainstay']['od'], proxies['chainstay']['wall'])
-        elif side == 'Drive':
-            # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
-            yoke_end=middle[0]
-            delta=sub(yoke_end,start)
-            cmds.append(command('solid.cylinder',diameter=proxies['legacy_yoke']['diameter'],height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
-            start=yoke_end
-        if spec.chainstay_layout == 'legacy_yoke':
-            length=norm(sub(end,start))
-            cmds+=round_tube(side+'_chainstay_PROXY',start,end,proxies['chainstay']['od'],[(0,proxies['chainstay']['wall']),(length,proxies['chainstay']['wall'])])
-        seatstay = proxies['seatstays'][side]
-        upper, end = seatstay['start'], seatstay['end']
-        length=norm(sub(end,upper))
-        cmds+=round_tube(side+'_seatstay_PROXY',upper,end,seatstay['od'],[(0,seatstay['wall']),(length,seatstay['wall'])])
+    if geometry.get('rear_triangle'):
+        cmds += rear_triangle_cad.compile_rear(geometry['rear_triangle'])
+    else:
+        for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
+            stay = geometry['chainstay_paths'][side]
+            start, *middle, end = stay['points']
+            if spec.chainstay_layout == 'tubular':
+                cmds += bent_tube(side+'_chainstay_PROXY', stay, proxies['chainstay']['od'], proxies['chainstay']['wall'])
+            elif side == 'Drive':
+                # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
+                yoke_end=middle[0]
+                delta=sub(yoke_end,start)
+                cmds.append(command('solid.cylinder',diameter=proxies['legacy_yoke']['diameter'],height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
+                start=yoke_end
+            if spec.chainstay_layout == 'legacy_yoke':
+                length=norm(sub(end,start))
+                cmds+=round_tube(side+'_chainstay_PROXY',start,end,proxies['chainstay']['od'],[(0,proxies['chainstay']['wall']),(length,proxies['chainstay']['wall'])])
+            seatstay = proxies['seatstays'][side]
+            upper, end = seatstay['start'], seatstay['end']
+            length=norm(sub(end,upper))
+            cmds+=round_tube(side+'_seatstay_PROXY',upper,end,seatstay['od'],[(0,seatstay['wall']),(length,seatstay['wall'])])
     bodies=[c['params']['body_name'] for c in cmds if c['command'].startswith('solid.') and 'body_name' in c['params']]
     cmds += [command('browser.visibility',folder='sketches',visible=False),
              command('material.assign',bodies=bodies,material='Steel'),
@@ -208,7 +211,9 @@ def _compile_frame(spec, geometry, response, binary_sha256):
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Legacy top/down tube assignments use catalogued stock. Custom sections use user-declared stock and piecewise lofts; unmodeled remaining parts are proxies.',
                            'Frame geometry is parametric in BikeCraft JSON; CAD revisions edit the native study model. Native fixed profiles are not a fully associative CAD frame.',
-                           ('Tubular rear triangle uses circular swept study sections; dropout solids, accessories and clearance checks remain to be designed.'
+                           ('Explicit rear triangle uses exact circular line/arc pipes and generic slotted plates; seats are modeled only when declared. No UDH, brake interface or structural qualification.'
+                            if geometry.get('rear_triangle') else
+                            'Tubular rear triangle uses circular swept study sections; dropout solids, accessories and clearance checks remain to be designed.'
                             if spec.chainstay_layout == 'tubular' else
                             'Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted.'),
                            'Cockpit, wheels, fork and existing cage assembly are not generated by this first compiler.']}
@@ -353,6 +358,67 @@ def validate_custom_tubes(geometry, measurements):
                        'expected_bbox_mm': expected_bbox, 'max_error_mm': error,
                        'bbox_tolerance_mm': .25, 'closed': True, 'passed': True,
                        'method': tube['volume_method']})
+    return checks
+
+
+def validate_rear_triangle(geometry, measurements):
+    """Check exact pipe volumes, plate cut volumes and analytical sweep bounds."""
+    rear = geometry.get('rear_triangle')
+    if rear is None:
+        return []
+    bodies = {body['name']: body for body in measurements['bodies']}
+    checks = []
+    for name, expected in rear_triangle_cad.expected_bodies(rear).items():
+        body = bodies.get(name)
+        if body is None or not body.get('closed') or body.get('kernel', {}).get('shells') != 1:
+            raise BuildValidationError(f'{name}: rear component must be one closed connected shell')
+        volume = body['volume_mm3']
+        relative = abs(volume-expected['volume_mm3'])/expected['volume_mm3']
+        error = max(abs(a-b) for edge in ('min', 'max')
+                    for a,b in zip(body['bbox'][edge], expected['bbox'][edge]))
+        if not math.isfinite(relative) or relative > .001 or not math.isfinite(error) or error > .1:
+            raise BuildValidationError(f'{name}: rear volume or analytical bounds validation failed ({relative=}, {error=})')
+        checks.append({'body': name, 'expected_volume_mm3': expected['volume_mm3'],
+                       'cad_volume_mm3': volume, 'relative_error': relative, 'volume_tolerance': .001,
+                       'expected_bbox_mm': expected['bbox'], 'max_error_mm': error,
+                       'bbox_tolerance_mm': .1, 'closed': True, 'passed': True})
+    return checks
+
+
+def validate_dropout_openings(rear, topologies):
+    """Verify bore/slot endpoint axes and recess depth in the actual B-rep."""
+    d = rear['dropouts']
+    carrier = d['carrier_origin_mm']
+    checks = []
+    for side, sign in (('left', 1), ('drive', -1)):
+        name = 'rear_dropout_' + side
+        reference = d[side + '_reference_y_mm']
+        depth = d['hub_seat_recess_depth_mm'][side]
+        seat = d['hub_seat_diameter_mm']
+        recess = depth if seat is not None and seat > d['axle_diameter_mm'] else 0
+        regions = [('axle', d['axle_diameter_mm']/2, recess, d['plate_thickness_mm'])]
+        if recess:
+            regions.append(('hub_seat', seat/2, 0, recess))
+        cylinders = topologies[side]['cylinders']
+        for feature, radius, begin, end in regions:
+            ys = sorted((reference+sign*begin, reference+sign*end))
+            for position in sorted(set((d['slider_min_mm'], d['slider_max_mm']))):
+                x, z = carrier[0]-position, carrier[2]
+                matches = []
+                for cylinder in cylinders:
+                    axis, origin = cylinder['axis'], cylinder['origin']
+                    if max(abs(axis[0]), abs(axis[2]), abs(abs(axis[1])-1)) > 1e-6:
+                        continue
+                    actual_ys = sorted(origin[1]+axis[1]*t for t in cylinder['extent'])
+                    error = max(abs(cylinder['radius']-radius), abs(origin[0]-x), abs(origin[2]-z),
+                                *(abs(a-b) for a,b in zip(actual_ys, ys)))
+                    if math.isfinite(error) and error <= .01:
+                        matches.append(error)
+                if not matches:
+                    raise BuildValidationError(f'{name}: {feature} opening axis, radius or depth differs from declared interface')
+                checks.append({'body': name, 'feature': feature, 'axis_xz_mm': [x,z],
+                               'radius_mm': radius, 'y_extent_mm': ys, 'tolerance_mm': .01,
+                               'max_error_mm': min(matches), 'passed': True})
     return checks
 
 
@@ -605,6 +671,11 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
                     checks.extend(validate_custom_tubes(plan['geometry'], measurements))
+                    rear_checks = validate_rear_triangle(plan['geometry'], measurements)
+                    if rear_checks:
+                        topologies = {side: await call('body_topology', {'body':'rear_dropout_'+side, 'faces':'cylinders'})
+                                      for side in ('left', 'drive')}
+                        rear_checks.extend(validate_dropout_openings(plan['geometry']['rear_triangle'], topologies))
                     frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
@@ -618,6 +689,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     native_reopened = await call('measure', {})
                     write('native-measurements.json', native_reopened)
                     single_shell_bodies = {tubing_cad.body_name(role) for role in plan['geometry'].get('tubing', {})}
+                    if plan['geometry'].get('rear_triangle'):
+                        single_shell_bodies.update(rear_triangle_cad.expected_bodies(plan['geometry']['rear_triangle']))
                     native_check = validate_step_roundtrip(measurements, native_reopened, single_shell_bodies=single_shell_bodies)
                     after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if before_map != after_map: raise BuildValidationError('Native semantic identity changed after reopening')
@@ -631,6 +704,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     write('step-measurements.json', reopened)
                     step_check = validate_step_roundtrip(measurements, reopened, single_shell_bodies=single_shell_bodies)
                     validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
+                    if rear_checks:
+                        validation['rear_triangle_checks'] = rear_checks
                     if wheel_checks:
                         validation['wheel_checks'] = wheel_checks
                     if front_end_checks:

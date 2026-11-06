@@ -1,0 +1,482 @@
+//! Generic rear-triangle envelopes and frame-relative dropout datums.
+use crate::{models::FrameSpec, CoreError, CoreResult};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+type P = [f64; 3];
+fn add(a: P, b: P) -> P {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+fn sub(a: P, b: P) -> P {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn mul(a: P, k: f64) -> P {
+    [a[0] * k, a[1] * k, a[2] * k]
+}
+fn dot(a: P, b: P) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn cross(a: P, b: P) -> P {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn norm(a: P) -> f64 {
+    dot(a, a).sqrt()
+}
+fn unit(a: P) -> CoreResult<P> {
+    let n = norm(a);
+    if n < 1e-8 {
+        Err(CoreError::geometry("Degenerate stay path"))
+    } else {
+        Ok(mul(a, 1. / n))
+    }
+}
+fn invalid<T>(msg: &str) -> CoreResult<T> {
+    Err(CoreError::validation(msg))
+}
+fn geometry<T>(msg: &str) -> CoreResult<T> {
+    Err(CoreError::geometry(msg))
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Dropouts {
+    pub mode: String,
+    pub left_reference_y_mm: f64,
+    pub drive_reference_y_mm: f64,
+    pub plate_length_mm: f64,
+    pub plate_height_mm: f64,
+    pub plate_thickness_mm: f64,
+    pub axle_diameter_mm: f64,
+    pub hub_seat_diameter_mm: Option<f64>,
+    pub slider_min_mm: f64,
+    pub slider_max_mm: f64,
+    pub slider_position_mm: f64,
+}
+impl Default for Dropouts {
+    fn default() -> Self {
+        Self {
+            mode: "fixed".into(),
+            left_reference_y_mm: 67.5,
+            drive_reference_y_mm: -67.5,
+            plate_length_mm: 45.,
+            plate_height_mm: 30.,
+            plate_thickness_mm: 8.,
+            axle_diameter_mm: 12.,
+            hub_seat_diameter_mm: None,
+            slider_min_mm: 0.,
+            slider_max_mm: 0.,
+            slider_position_mm: 0.,
+        }
+    }
+}
+impl Dropouts {
+    fn validate(&self) -> CoreResult<()> {
+        let in_open = |x: f64, lo: f64, hi: f64| x.is_finite() && x > lo && x < hi;
+        if !["fixed", "slider"].contains(&self.mode.as_str())
+            || !in_open(self.left_reference_y_mm, 0., 200.)
+            || !in_open(self.drive_reference_y_mm, -200., 0.)
+            || !in_open(self.plate_length_mm, 5., 200.)
+            || !in_open(self.plate_height_mm, 5., 200.)
+            || !in_open(self.plate_thickness_mm, 0., 40.)
+            || !in_open(self.axle_diameter_mm, 1., 40.)
+            || self
+                .hub_seat_diameter_mm
+                .is_some_and(|x| !in_open(x, 1., 100.))
+            || [
+                self.slider_min_mm,
+                self.slider_max_mm,
+                self.slider_position_mm,
+            ]
+            .iter()
+            .any(|x| !x.is_finite() || x.abs() > 100.)
+        {
+            return invalid("Invalid dropout dimensions");
+        }
+        if self.slider_min_mm > self.slider_max_mm
+            || self.slider_position_mm < self.slider_min_mm
+            || self.slider_position_mm > self.slider_max_mm
+        {
+            return invalid("Slider position must lie within its travel");
+        }
+        if self.mode == "fixed"
+            && (self.slider_min_mm != 0.
+                || self.slider_max_mm != 0.
+                || self.slider_position_mm != 0.)
+        {
+            return invalid("Fixed dropout cannot have slider travel");
+        }
+        if self
+            .hub_seat_diameter_mm
+            .is_some_and(|x| x <= self.axle_diameter_mm + 1e-8)
+        {
+            return invalid("Hub seat diameter must exceed axle diameter");
+        }
+        let d = self
+            .axle_diameter_mm
+            .max(self.hub_seat_diameter_mm.unwrap_or(0.));
+        if d >= self.plate_height_mm
+            || 2. * self.slider_min_mm.abs().max(self.slider_max_mm.abs()) + d
+                >= self.plate_length_mm
+        {
+            return invalid("Axle slot must remain inside the plate");
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bend {
+    pub fraction: f64,
+    #[serde(default)]
+    pub offset_y_mm: f64,
+    #[serde(default)]
+    pub offset_z_mm: f64,
+    pub radius_mm: f64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stay {
+    pub diameter_mm: f64,
+    pub wall_mm: f64,
+    pub start_offset_mm: P,
+    pub end_offset_mm: P,
+    #[serde(default)]
+    pub bends: Vec<Bend>,
+}
+impl Stay {
+    fn validate(&self) -> CoreResult<()> {
+        if !self.diameter_mm.is_finite()
+            || self.diameter_mm <= 2.
+            || self.diameter_mm >= 80.
+            || !self.wall_mm.is_finite()
+            || self.wall_mm <= 0.
+            || self.wall_mm >= 20.
+            || 2. * self.wall_mm >= self.diameter_mm
+            || self
+                .start_offset_mm
+                .iter()
+                .chain(self.end_offset_mm.iter())
+                .any(|x| !x.is_finite() || x.abs() > 500.)
+            || self.bends.len() > 3
+        {
+            return invalid("Invalid stay dimensions");
+        }
+        if self.bends.iter().any(|b| {
+            !b.fraction.is_finite()
+                || b.fraction <= 0.
+                || b.fraction >= 1.
+                || !b.offset_y_mm.is_finite()
+                || b.offset_y_mm.abs() > 200.
+                || !b.offset_z_mm.is_finite()
+                || b.offset_z_mm.abs() > 200.
+                || !b.radius_mm.is_finite()
+                || b.radius_mm <= 0.
+                || b.radius_mm > 2000.
+        }) || self
+            .bends
+            .windows(2)
+            .any(|v| v[0].fraction >= v[1].fraction)
+        {
+            return invalid("Invalid or unordered stay bends");
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RearTriangle {
+    pub dropouts: Dropouts,
+    pub stays: BTreeMap<String, Stay>,
+}
+impl RearTriangle {
+    pub fn validate(&self) -> CoreResult<()> {
+        self.dropouts.validate()?;
+        if self.stays.len() != 4
+            || ["chain_left", "chain_drive", "seat_left", "seat_drive"]
+                .iter()
+                .any(|s| !self.stays.contains_key(*s))
+        {
+            return invalid("Four stays are required");
+        }
+        let d = &self.dropouts;
+        for (role, s) in &self.stays {
+            s.validate()?;
+            let [x, y, z] = s.end_offset_mm;
+            if x.abs() >= d.plate_length_mm / 2. || z.abs() >= d.plate_height_mm / 2. {
+                return invalid(&format!(
+                    "{role}: Stay endpoint must lie on the dropout plate"
+                ));
+            }
+            let inside = if role.ends_with("_left") {
+                y >= 0. && y <= d.plate_thickness_mm
+            } else {
+                y <= 0. && y >= -d.plate_thickness_mm
+            };
+            if !inside {
+                return invalid(&format!(
+                    "{role}: Stay endpoint must lie within the dropout thickness"
+                ));
+            }
+            let nearest = x.clamp(-d.slider_max_mm, -d.slider_min_mm);
+            if (x - nearest).hypot(z) <= d.axle_diameter_mm / 2. + 1e-8 {
+                return invalid(&format!(
+                    "{role}: Stay endpoint must not lie in the axle slot"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+pub fn defaults(spec: &FrameSpec) -> RearTriangle {
+    let refy = spec.rear_old / 2.;
+    let d = Dropouts {
+        left_reference_y_mm: refy,
+        drive_reference_y_mm: -refy,
+        ..Default::default()
+    };
+    let mut stays = BTreeMap::new();
+    for (role, start, diameter, wall) in [
+        ("chain_left", [-15., spec.bb_width / 2. - 8., 0.], 19., 0.9),
+        (
+            "chain_drive",
+            [-15., -(spec.bb_width / 2. - 8.), 0.],
+            19.,
+            0.9,
+        ),
+        ("seat_left", [5., spec.seat_od / 2., -20.], 16., 0.8),
+        ("seat_drive", [5., -spec.seat_od / 2., -20.], 16., 0.8),
+    ] {
+        stays.insert(
+            role.into(),
+            Stay {
+                diameter_mm: diameter,
+                wall_mm: wall,
+                start_offset_mm: start,
+                end_offset_mm: [18., 0., 0.],
+                bends: vec![],
+            },
+        );
+    }
+    RearTriangle { dropouts: d, stays }
+}
+
+#[derive(Clone)]
+struct Segment {
+    start: P,
+    end: P,
+    s0: f64,
+    s1: f64,
+    center: Option<P>,
+    normal: P,
+    radius: f64,
+    angle: f64,
+}
+fn section(point: P, tangent: P, s: f64) -> CoreResult<Value> {
+    let reference = if tangent[1].abs() < 0.9 {
+        [0., 1., 0.]
+    } else {
+        [0., 0., 1.]
+    };
+    let u = unit(cross(reference, tangent))?;
+    let v = cross(tangent, u);
+    Ok(json!({"s_mm":s,"origin_mm":point,"tangent":tangent,"axis_u":u,"axis_v":v}))
+}
+fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<Value> {
+    let chord = sub(end, start);
+    let mut points = vec![start];
+    for b in &spec.bends {
+        points.push(add(
+            add(start, mul(chord, b.fraction)),
+            [0., b.offset_y_mm, b.offset_z_mm],
+        ));
+    }
+    points.push(end);
+    let directions: Vec<P> = points
+        .windows(2)
+        .map(|v| unit(sub(v[1], v[0])))
+        .collect::<CoreResult<_>>()?;
+    let mut fillets = vec![];
+    for (i, b) in spec.bends.iter().enumerate() {
+        if b.radius_mm <= spec.diameter_mm / 2. + 1e-8 {
+            return geometry("Stay bend radius is too small for its section");
+        }
+        let a = directions[i];
+        let c = directions[i + 1];
+        let axis = cross(a, c);
+        let sine = norm(axis);
+        if sine < 1e-8 {
+            return geometry("Stay bend has no definable angle");
+        }
+        let normal = mul(axis, 1. / sine);
+        let angle = sine.atan2(dot(a, c));
+        let distance = b.radius_mm * (angle / 2.).tan();
+        if !distance.is_finite() {
+            return geometry("Invalid stay bend angle");
+        }
+        let entry = sub(points[i + 1], mul(a, distance));
+        let exit = add(points[i + 1], mul(c, distance));
+        let center = add(entry, mul(cross(normal, a), b.radius_mm));
+        fillets.push((entry, exit, center, normal, angle, distance));
+    }
+    for (i, w) in points.windows(2).enumerate() {
+        let before = if i > 0 { fillets[i - 1].5 } else { 0. };
+        let after = if i < fillets.len() { fillets[i].5 } else { 0. };
+        if before + after >= norm(sub(w[1], w[0])) - 1e-7 {
+            return geometry("Stay bends overlap or leave no tangent length");
+        }
+    }
+    let mut segments = vec![];
+    let mut current = start;
+    let mut s = 0.;
+    for (i, (entry, exit, center, normal, angle, _)) in fillets.iter().enumerate() {
+        let l = norm(sub(*entry, current));
+        segments.push(Segment {
+            start: current,
+            end: *entry,
+            s0: s,
+            s1: s + l,
+            center: None,
+            normal: [0.; 3],
+            radius: 0.,
+            angle: 0.,
+        });
+        s += l;
+        let l = spec.bends[i].radius_mm * angle;
+        segments.push(Segment {
+            start: *entry,
+            end: *exit,
+            s0: s,
+            s1: s + l,
+            center: Some(*center),
+            normal: *normal,
+            radius: spec.bends[i].radius_mm,
+            angle: *angle,
+        });
+        s += l;
+        current = *exit;
+    }
+    let l = norm(sub(end, current));
+    segments.push(Segment {
+        start: current,
+        end,
+        s0: s,
+        s1: s + l,
+        center: None,
+        normal: [0.; 3],
+        radius: 0.,
+        angle: 0.,
+    });
+    s += l;
+    let mut sections: Vec<Value> = vec![];
+    for seg in &segments {
+        let length = seg.s1 - seg.s0;
+        let count = ((length / 2.).ceil() as usize).max(1);
+        if sections.is_empty() {
+            sections.push(section(seg.start, unit(sub(seg.end, seg.start))?, seg.s0)?);
+        }
+        if let Some(center) = seg.center {
+            let radial = sub(seg.start, center);
+            for i in 1..=count {
+                let a = seg.angle * i as f64 / count as f64;
+                let r = add(
+                    mul(radial, a.cos()),
+                    mul(cross(seg.normal, radial), a.sin()),
+                );
+                sections.push(section(
+                    add(center, r),
+                    unit(cross(seg.normal, r))?,
+                    seg.s0 + length * i as f64 / count as f64,
+                )?);
+            }
+        } else {
+            let t = unit(sub(seg.end, seg.start))?;
+            for i in 1..=count {
+                sections.push(section(
+                    add(
+                        seg.start,
+                        mul(sub(seg.end, seg.start), i as f64 / count as f64),
+                    ),
+                    t,
+                    seg.s0 + length * i as f64 / count as f64,
+                )?);
+            }
+        }
+    }
+    if sections.len() > 5000 {
+        return geometry("Stay needs too many section planes");
+    }
+    let interval = sections
+        .windows(2)
+        .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())
+        .fold(0., f64::max);
+    let samples: Vec<Value> = sections.iter().map(|x| x["origin_mm"].clone()).collect();
+    let segs:Vec<Value>=segments.iter().map(|v|if let Some(c)=v.center{json!({"kind":"arc","start_mm":v.start,"end_mm":v.end,"center_mm":c,"normal":v.normal,"radius_mm":v.radius,"angle_rad":v.angle,"s0_mm":v.s0,"s1_mm":v.s1})}else{json!({"kind":"line","start_mm":v.start,"end_mm":v.end,"s0_mm":v.s0,"s1_mm":v.s1})}).collect();
+    Ok(
+        json!({"start_mm":start,"end_mm":end,"points":points,"diameter_mm":spec.diameter_mm,"wall_mm":spec.wall_mm,"segments":segs,"samples":samples,"sections":sections,"length_mm":s,"sample_max_interval_mm":interval,"self_intersection_status":"not_certified"}),
+    )
+}
+pub fn interface_check(hole: f64, wheel_axle: Option<f64>) -> Value {
+    json!({"axle_hole_diameter_mm":hole,"wheel_axle_diameter_mm":wheel_axle,
+        "axle_status":match wheel_axle {None=>"unknown",Some(x) if x>hole+1e-6=>"diameter_mismatch",Some(_)=>"diameter_only"},
+        "hub_seat_fit":"unknown","note":"Diameter comparison only; axle standard, threads and hub endcap fit are not certified."})
+}
+pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> CoreResult<Value> {
+    spec.validate()?;
+    let d = &spec.dropouts;
+    let carrier = [rear[0] + d.slider_position_mm, 0., rear[2]];
+    let left = old / 2. - d.left_reference_y_mm;
+    let drive = old / 2. + d.drive_reference_y_mm;
+    if d.hub_seat_diameter_mm.is_some()
+        && (left >= d.plate_thickness_mm - 1e-8 || drive >= d.plate_thickness_mm - 1e-8)
+    {
+        return geometry("Hub seat recess exceeds dropout thickness");
+    }
+    let mut stays = serde_json::Map::new();
+    for (role, stay) in &spec.stays {
+        let is_left = role.ends_with("_left");
+        if let Some(diameter) = d.hub_seat_diameter_mm {
+            let depth = if is_left { left } else { drive };
+            let [x, y, z] = stay.end_offset_mm;
+            let outward = if is_left { y } else { -y };
+            let nearest = x.clamp(-d.slider_max_mm, -d.slider_min_mm);
+            if depth > 0.
+                && outward <= depth + 1e-8
+                && (x - nearest).hypot(z) <= diameter / 2. + 1e-8
+            {
+                return geometry(&format!(
+                    "{role}: Stay endpoint falls within the declared hub seat recess"
+                ));
+            }
+        }
+        let ref_y = if is_left {
+            d.left_reference_y_mm
+        } else {
+            d.drive_reference_y_mm
+        };
+        let base = if role.starts_with("chain_") {
+            bb
+        } else {
+            seat_top
+        };
+        let reference = [carrier[0], ref_y, carrier[2]];
+        stays.insert(
+            role.clone(),
+            resolve_stay(
+                stay,
+                add(base, stay.start_offset_mm),
+                add(reference, stay.end_offset_mm),
+            )
+            .map_err(|mut e| {
+                e.message = format!("{role}: {}", e.message);
+                e
+            })?,
+        );
+    }
+    let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","Stay self-intersection and complete component clearance are not certified."]});
+    result["dropouts"]["interface_check"] = interface_check(d.axle_diameter_mm, None);
+    Ok(result)
+}

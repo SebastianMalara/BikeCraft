@@ -176,6 +176,22 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     original = document.geometry.model_dump()
     geometry = data['geometry']
     geometry.update(changes)
+    slider_only_locked=False
+    if document.constraints.frame_locked and original.get('rear_triangle') is not None and changes.get('rear_triangle') is not None:
+        from .rear_triangle import RearTriangle
+        before=RearTriangle.model_validate(original['rear_triangle']).model_dump(mode='json')
+        after=RearTriangle.model_validate(changes['rear_triangle']).model_dump(mode='json')
+        old_position=before['dropouts'].pop('slider_position_mm')
+        new_position=after['dropouts'].pop('slider_position_mm')
+        if old_position != new_position:
+            if before != after or set(changes)!={'rear_triangle'} or mode is not None:
+                raise ValueError('Locked slider adjustment cannot include other geometry edits')
+            if 'chainstay' in document.constraints.locked_fields:
+                raise ValueError('Locked chainstay cannot change during slider adjustment')
+            horizontal=math.sqrt(original['chainstay']**2-original['bb_drop']**2)+new_position-old_position
+            if horizontal<=0: raise ValueError('Slider would move the axle past the bottom bracket')
+            geometry['chainstay']=math.hypot(horizontal,original['bb_drop'])
+            slider_only_locked=True
     if constraints is not None:
         if not isinstance(constraints, dict): raise ValueError('Constraints must be an object')
         data['constraints'].update(constraints)
@@ -231,6 +247,7 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     changed = {key for key in set(original) | set(geometry) if geometry.get(key) != original.get(key)}
     locked = set(document.constraints.locked_fields)
     if document.constraints.frame_locked: locked |= _FRAME_FIELDS
+    if slider_only_locked: locked -= {'rear_triangle','chainstay'}
     conflicts = changed & locked
     if conflicts: raise ValueError(f'Locked geometry fields cannot change: {sorted(conflicts)}')
     for field in changed:

@@ -102,6 +102,22 @@ fn convex_hull(mut points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     lower
 }
 
+fn swept_outline(rings: &[Vec<(f64, f64)>]) -> String {
+    rings
+        .windows(2)
+        .map(|pair| {
+            let band = convex_hull(pair[0].iter().chain(&pair[1]).copied().collect());
+            let points = band
+                .iter()
+                .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                .collect::<Vec<_>>()
+                .join(" L ");
+            format!("M {points} Z")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn tube_projection(
     markup: &mut String,
     role: &str,
@@ -134,21 +150,154 @@ fn tube_projection(
                 .collect()
         })
         .collect();
-    let path = rings
-        .windows(2)
-        .map(|pair| {
-            let band = convex_hull(pair[0].iter().chain(&pair[1]).copied().collect());
-            let points = band
-                .iter()
-                .map(|(x, y)| format!("{x:.3},{y:.3}"))
-                .collect::<Vec<_>>()
-                .join(" L ");
-            format!("M {points} Z")
-        })
-        .collect::<Vec<_>>()
-        .join(" ");
+    let path = swept_outline(&rings);
     write!(markup, "<path d=\"{path}\" fill=\"#24392d\"/></g>").unwrap();
     rings.into_iter().flatten().collect()
+}
+
+fn plan_rear_dimension(
+    markup: &mut String,
+    id: &str,
+    label: &str,
+    x: f64,
+    drive: f64,
+    left: f64,
+    color: &str,
+) {
+    write!(markup, "<g data-rear-measure=\"{id}\">").unwrap();
+    poly(markup, &[[x, drive, 0.], [x, left, 0.]], false, color, 1.5);
+    for y in [drive, left] {
+        ring(markup, [x, y, 0.], false, 3., "none", 0., color, "");
+    }
+    write!(markup,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"{color}\" font-family=\"system-ui\" font-size=\"13\">{label}</text></g>",
+        x+8.,-left-10.).unwrap();
+}
+
+fn rear_projection(markup: &mut String, rear: &Value, side: bool) -> Vec<(f64, f64)> {
+    let mut extents = Vec::new();
+    for (role, color) in [
+        ("seat_left", "#829789"),
+        ("seat_drive", "#698571"),
+        ("chain_left", "#66836d"),
+        ("chain_drive", "#496956"),
+    ] {
+        let stay = &rear["stays"][role];
+        let radius = n(&stay["diameter_mm"]) / 2.;
+        let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|station| {
+                let origin = p(&station["origin_mm"]);
+                let u = p(&station["axis_u"]);
+                let v = p(&station["axis_v"]);
+                (0..32)
+                    .map(|index| {
+                        let angle = std::f64::consts::TAU * f64::from(index) / 32.;
+                        project(
+                            [0, 1, 2].map(|i| {
+                                origin[i]
+                                    + radius * angle.cos() * u[i]
+                                    + radius * angle.sin() * v[i]
+                            }),
+                            side,
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        let path = swept_outline(&rings);
+        write!(
+            markup,
+            "<g data-rear-part=\"{role}\"><path d=\"{path}\" fill=\"{color}\"/></g>"
+        )
+        .unwrap();
+        extents.extend(rings.into_iter().flatten());
+    }
+    let d = &rear["dropouts"];
+    let [carrier_x, _, carrier_z] = p(&d["carrier_origin_mm"]);
+    let [axle_x, _, axle_z] = p(&d["rear_axle_mm"]);
+    let length = n(&d["plate_length_mm"]);
+    let height = n(&d["plate_height_mm"]);
+    let thickness = n(&d["plate_thickness_mm"]);
+    let radius = n(&d["axle_diameter_mm"]) / 2.;
+    let left = n(&d["left_reference_y_mm"]);
+    let drive = n(&d["drive_reference_y_mm"]);
+    let xmin = carrier_x - length / 2.;
+    let xmax = carrier_x + length / 2.;
+    let old = n(&d["old_mm"]);
+    for (role, reference, sign, color) in [
+        ("dropout_left", left, 1., "#869e90"),
+        ("dropout_drive", drive, -1., "#506c5e"),
+    ] {
+        write!(markup, "<g data-rear-part=\"{role}\">").unwrap();
+        if side {
+            let y = -carrier_z;
+            let top = y - height / 2.;
+            let bottom = y + height / 2.;
+            let slot_left = carrier_x - n(&d["slider_max_mm"]);
+            let slot_right = carrier_x - n(&d["slider_min_mm"]);
+            write!(markup,"<path d=\"M {xmin:.3} {top:.3} H {xmax:.3} V {bottom:.3} H {xmin:.3} Z M {slot_left:.3} {:.3} H {slot_right:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_right:.3} {:.3} H {slot_left:.3} A {radius:.3} {radius:.3} 0 0 1 {slot_left:.3} {:.3} Z\" fill=\"{color}\" fill-rule=\"evenodd\"/>",
+                y-radius,y+radius,y-radius).unwrap();
+            extents.extend([(xmin, top), (xmax, bottom)]);
+        } else {
+            let y = (-reference).min(-(reference + sign * thickness));
+            write!(markup,"<rect x=\"{xmin:.3}\" y=\"{y:.3}\" width=\"{length:.3}\" height=\"{thickness:.3}\" fill=\"{color}\"/>").unwrap();
+            extents.extend([(xmin, y), (xmax, y + thickness)]);
+        }
+        markup.push_str("</g>");
+    }
+    if !side {
+        let old_x = axle_x.min(xmin) - 22.;
+        let ds_x = xmax + 24.;
+        plan_rear_dimension(
+            markup,
+            "old",
+            &format!("OLD {} mm", num(old)),
+            old_x,
+            -old / 2.,
+            old / 2.,
+            "#48665a",
+        );
+        plan_rear_dimension(
+            markup,
+            "references",
+            &format!("DS {} mm", num(n(&d["reference_spacing_mm"]))),
+            ds_x,
+            drive,
+            left,
+            "#825c3c",
+        );
+        write!(markup,"<line x1=\"{axle_x:.3}\" y1=\"{:.3}\" x2=\"{axle_x:.3}\" y2=\"{:.3}\" stroke=\"#48665a\" stroke-dasharray=\"5 4\" data-rear-datum=\"axle\"/>", -old / 2., old / 2.).unwrap();
+        ring(
+            markup,
+            [carrier_x, 0., carrier_z],
+            false,
+            4.,
+            "#825c3c",
+            1.5,
+            "none",
+            "data-rear-datum=\"carrier\"",
+        );
+        extents.extend([
+            (old_x, -old / 2. - 12.),
+            (ds_x + 85., -left - 12.),
+            (ds_x, -drive),
+            (old_x, old / 2.),
+        ]);
+    } else if d["mode"] == "slider" {
+        ring(
+            markup,
+            [axle_x, 0., axle_z],
+            true,
+            3.5,
+            "none",
+            0.,
+            "#d3ff78",
+            "data-rear-datum=\"axle\"",
+        );
+    }
+    extents
 }
 
 fn wheel(m: &mut String, w: &Value, side: bool) {
@@ -468,6 +617,7 @@ fn render(
     }
     let side = view == "side";
     let pts = &g["points"];
+    let rear_triangle = &g["rear_triangle"];
     let rear = p(&pts["rear_axle"]);
     let front_ax = p(&pts["front_axle"]);
     let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
@@ -549,14 +699,18 @@ fn render(
             &samples(&g["seat_curve"]["samples"]),
             spec.seat_od,
         ));
-        poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
-        poly(
-            &mut m,
-            &samples(&g["chainstay_paths"]["Drive"]["samples"]),
-            true,
-            "#54735e",
-            19.,
-        );
+        if rear_triangle.is_null() {
+            poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
+            poly(
+                &mut m,
+                &samples(&g["chainstay_paths"]["Drive"]["samples"]),
+                true,
+                "#54735e",
+                19.,
+            );
+        } else {
+            tube_extents.extend(rear_projection(&mut m, rear_triangle, true));
+        }
         ring(
             &mut m,
             p(&pts["bb"]),
@@ -584,7 +738,7 @@ fn render(
             &mut m,
             rear,
             true,
-            13.,
+            if rear_triangle.is_null() { 13. } else { 7. },
             "#253e32",
             2.,
             "#d3ff78",
@@ -639,22 +793,29 @@ fn render(
             "#24392d",
             spec.bb_od,
         );
-        for stay in g["chainstay_paths"].as_object().unwrap().values() {
-            poly(&mut m, &samples(&stay["samples"]), false, "#54735e", 19.);
-        }
-        dimension(
-            &mut m,
-            [rear[0], -spec.rear_old / 2., 0.],
-            [rear[0], spec.rear_old / 2., 0.],
-            false,
-        );
-        write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">OLD {} mm</text><text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">BB {} mm</text>",rear[0]+10.,-(spec.rear_old/2.+15.),num(spec.rear_old),spec.bb_width/2.+25.,num(spec.bb_width)).unwrap();
+        let rear_extents = if rear_triangle.is_null() {
+            for stay in g["chainstay_paths"].as_object().unwrap().values() {
+                poly(&mut m, &samples(&stay["samples"]), false, "#54735e", 19.);
+            }
+            dimension(
+                &mut m,
+                [rear[0], -spec.rear_old / 2., 0.],
+                [rear[0], spec.rear_old / 2., 0.],
+                false,
+            );
+            write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">OLD {} mm</text>",rear[0]+10.,-(spec.rear_old/2.+15.),num(spec.rear_old)).unwrap();
+            Vec::new()
+        } else {
+            rear_projection(&mut m, rear_triangle, false)
+        };
+        write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">BB {} mm</text>",spec.bb_width/2.+25.,num(spec.bb_width)).unwrap();
         let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
             + 50.;
-        for (x, y) in seating_projection(&mut m, seating, false)?
+        for (x, y) in rear_extents
             .into_iter()
+            .chain(seating_projection(&mut m, seating, false)?)
             .chain(drivetrain_projection(&mut m, drivetrain, false)?)
         {
             x0 = x0.min(x - 25.);
@@ -820,7 +981,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"tubing":geometry.get("tubing"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 
