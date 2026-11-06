@@ -1,0 +1,78 @@
+"""Preliminary parametric fork and cockpit envelopes in frame coordinates.
+
+The stem angle is relative to the forward perpendicular to the steering axis;
+positive angles rotate toward steering-up. Cylinders are solid visualization
+proxies, not manufacturing-ready hollow parts or clearance verification.
+"""
+import math
+from pydantic import Field, model_validator
+
+from .models import StrictModel
+from .geometry import add, scale
+
+
+class FrontEndSpec(StrictModel):
+    steerer_diameter_mm: float = Field(default=28.6, gt=15, lt=60)
+    stem_steerer_clamp_diameter_mm: float = Field(default=28.6, gt=15, lt=60)
+    upper_headset_stack_mm: float = Field(default=10, ge=0, lt=80)
+    spacer_stack_mm: float = Field(default=20, ge=0, lt=150)
+    stem_clamp_height_mm: float = Field(default=40, gt=5, lt=100)
+    stem_length_mm: float = Field(default=80, gt=10, lt=250)
+    stem_angle_deg: float = Field(default=6, gt=-60, lt=60)
+    stem_bar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
+    handlebar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
+    handlebar_width_mm: float = Field(default=720, gt=200, lt=1200)
+    handlebar_sweep_deg: float = Field(default=9, ge=0, lt=60)
+    handlebar_rise_mm: float = Field(default=20, ge=0, lt=150)
+    fork_blade_diameter_mm: float = Field(default=22, gt=5, lt=60)
+    fork_hub_old_mm: float = Field(default=100, gt=50, lt=200)
+
+    @model_validator(mode='after')
+    def compatible_clamps(self):
+        if not math.isclose(self.steerer_diameter_mm, self.stem_steerer_clamp_diameter_mm, rel_tol=0, abs_tol=1e-6):
+            raise ValueError('Stem steerer clamp diameter must match steerer diameter')
+        if not math.isclose(self.stem_bar_clamp_diameter_mm, self.handlebar_clamp_diameter_mm, rel_tol=0, abs_tol=1e-6):
+            raise ValueError('Stem bar clamp diameter must match handlebar clamp diameter')
+        return self
+
+
+def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
+    """Resolve all proxies once for both drawings and CAD compilers."""
+    p = geometry['points']; u = geometry['steering_axis']
+    def along(origin, distance): return add(origin, scale(u, distance))
+    primitives = []
+    def cylinder(name, start, end, diameter):
+        if math.dist(start, end) > 1e-9:
+            primitives.append({'id':name, 'kind':'cylinder', 'start_mm':start,
+                               'end_mm':end, 'diameter_mm':diameter})
+    upper = along(p['head_top'], front_end.upper_headset_stack_mm)
+    stem_base = along(upper, front_end.spacer_stack_mm)
+    steerer_top = along(stem_base, front_end.stem_clamp_height_mm)
+    stem_center = along(stem_base, front_end.stem_clamp_height_mm/2)
+    # f is the forward unit perpendicular to the steering axis in the frame plane.
+    f = [u[2], 0, -u[0]]
+    angle = math.radians(front_end.stem_angle_deg)
+    direction = add(scale(f, math.cos(angle)), scale(u, math.sin(angle)))
+    bar_center = add(stem_center, scale(direction, front_end.stem_length_mm))
+    half = front_end.handlebar_width_mm/2
+    sweep = math.radians(front_end.handlebar_sweep_deg)
+    left = add(bar_center, [-half*math.tan(sweep), half, front_end.handlebar_rise_mm])
+    right = add(bar_center, [-half*math.tan(sweep), -half, front_end.handlebar_rise_mm])
+    crown = p['fork_crown']; axle = p['front_axle']; half_old = front_end.fork_hub_old_mm/2
+    cylinder('fork_steerer', crown, steerer_top, front_end.steerer_diameter_mm)
+    cylinder('fork_crown', add(crown,[0,-half_old,0]), add(crown,[0,half_old,0]), front_end.fork_blade_diameter_mm*1.4)
+    for side, sign in [('left', 1), ('right', -1)]:
+        cylinder('fork_blade_'+side, add(crown,[0,sign*half_old,0]), add(axle,[0,sign*half_old,0]), front_end.fork_blade_diameter_mm)
+    cylinder('headset_lower', crown, p['head_bottom'], front_end.steerer_diameter_mm+8)
+    cylinder('headset_upper', p['head_top'], upper, front_end.steerer_diameter_mm+8)
+    cylinder('spacers', upper, stem_base, front_end.steerer_diameter_mm+6)
+    cylinder('stem_steerer_clamp', stem_base, steerer_top, front_end.steerer_diameter_mm+10)
+    cylinder('stem_extension', stem_center, bar_center, 24)
+    cylinder('stem_bar_clamp', add(bar_center,[0,-15,0]), add(bar_center,[0,15,0]), front_end.handlebar_clamp_diameter_mm+8)
+    cylinder('handlebar_left', bar_center, left, front_end.handlebar_clamp_diameter_mm)
+    cylinder('handlebar_right', bar_center, right, front_end.handlebar_clamp_diameter_mm)
+    return {'datums': {'fork_crown': crown, 'front_axle': axle, 'stem_center': stem_center,
+                       'handlebar_center': bar_center, 'handlebar_left': left, 'handlebar_right': right,
+                       'steerer_top': steerer_top}, 'primitives': primitives,
+            'warnings': ['Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.',
+                         'Fork/tire clearance, steering and component compatibility have not been verified.']}

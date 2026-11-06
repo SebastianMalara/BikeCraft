@@ -24,6 +24,17 @@ bikecraft studio strada.json
 
 Gli strumenti MCP `project_presets`, `project_new` e `project_geometry` usano gli stessi preset e la stessa conversione dello Studio.
 
+**Aggiungi forcella e cockpit** monta una forcella rigida generica, serie sterzo, distanziali, attacco e manubrio flat. L’ispettore modifica lunghezza e angolo dell’attacco, diametri di serraggio, stack, larghezza, arretramento e rialzo del manubrio. I riferimenti di corona, asse e manubrio alimentano sia la vista laterale sia i solidi esportati. La pianta resta dedicata al carro.
+
+```sh
+bikecraft front-end strada.json --changes '{"stem_length_mm":90,"handlebar_width_mm":680}' > strada-assieme.json
+bikecraft studio strada-assieme.json
+bikecraft assembly-build strada-assieme.json
+```
+
+Il campo opzionale `front_end` conserva i parametri nell’assieme. Il comando MCP `assembly_front_end` offre la stessa operazione. Su un telaio senza ruote, l’aggiunta crea due ruote generiche conservando diametro e altezza gomma: le altre quote sono assunte ed elencate negli avvisi. Diametri di serraggio, passaggio del cannotto nel tubo sterzo e battuta del mozzo sono verificati nominalmente. I componenti anteriori sono ingombri cilindrici pieni; profili costruttivi, interferenze, standard dei cuscinetti e rotazione dello sterzo restano da implementare. L’angolo attacco parte dalla perpendicolare all’asse sterzo; il rialzo del manubrio segue Z del telaio, la larghezza è la distanza trasversale tra estremità.
+
+
 L'assieme Albarda include ruota anteriore e posteriore, ognuna con gomma, cerchio e mozzo. Nello Studio puoi selezionare una ruota, modificare le sue quote e salvarle con il progetto. La vista laterale, la pianta del carro e l'export SolidCraft/STEP derivano dagli stessi profili di rivoluzione.
 
 ```sh
@@ -33,7 +44,7 @@ bikecraft draw examples/albarda-custom-assembly.json --view top
 bikecraft assembly-build examples/albarda-custom-assembly.json
 ```
 
-Il documento di assieme usa `assembly_version: 1` e contiene una specifica telaio e le due istanze. Le quote delle gomme montate alimentano il solver senza riscrivere la specifica telaio. Il preset usa due gomme 29×2.2 con quote di studio e un mozzo anteriore da 100 mm assunto. Per quote gonfiate rilevate, registra il riferimento della misura. Il rapporto include punti di contatto, interasse e altezza BB a terra. I solidi semplificati coprono gomma, cerchio e mozzo e il rapporto CAD ne verifica dimensioni e posa. Raggi, freni e compatibilità con la forcella sono incrementi successivi. [Piano di copertura](docs/specs/README.md) · [Issue #9](https://github.com/SebastianMalara/BikeCraft/issues/9)
+Il documento di assieme usa `assembly_version: 1` e contiene una specifica telaio e le due istanze. Le quote delle gomme montate alimentano il solver senza riscrivere la specifica telaio. Il preset usa due gomme 29×2.2 con quote di studio e un mozzo anteriore da 100 mm assunto. Per quote gonfiate rilevate, registra il riferimento della misura. Il rapporto include punti di contatto, interasse e altezza BB a terra. I solidi semplificati coprono gomma, cerchio e mozzo e il rapporto CAD ne verifica dimensioni e posa. Raggi, freni e verifica completa delle interfacce della forcella sono incrementi successivi. [Piano di copertura](docs/specs/README.md) · [Issue #9](https://github.com/SebastianMalara/BikeCraft/issues/9)
 
 Dalla radice del repository, nell’ambiente Python già configurato:
 
@@ -143,7 +154,7 @@ I test controllano tagli e inversione del butting, volumi con un’integrazione 
 
 ## Confini del prototipo
 
-Non è ancora un configuratore completo come BikeCAD. Non genera cockpit, forcella, ruote o il CAD MOOSE, che è un progetto separato. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
+Non è ancora un configuratore completo come BikeCAD. Genera ruote semplificate e ingombri parametrici di forcella rigida, serie sterzo e cockpit flat. Il CAD MOOSE è un progetto separato. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
 
 Le giunzioni sono tubi sovrapposti non ancora sgolati; lo yoke è un ingombro cilindrico, e i forcellini a catalogo sono metadati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
 

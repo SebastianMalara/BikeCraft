@@ -9,7 +9,7 @@ from .presets import CSVImportPreset, save_preset, list_presets, import_with_pre
 from .geometry import solve
 from .interfaces import frame_interfaces
 from .solidcraft import compile_frame, build_frame, build_assembly
-from .assembly import AssemblyDocument, load_project, resolve_assembly
+from .assembly import AssemblyDocument, load_project, resolve_assembly, add_front_end
 from .projects import create_project, list_project_presets
 
 
@@ -26,6 +26,9 @@ def main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    p=sub.add_parser('front-end',help='Add and configure a generic fork and cockpit assembly')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('geometry',help='Edit geometry and persistent constraints atomically')
     p.add_argument('spec',type=Path)
     p.add_argument('--mode')
@@ -58,7 +61,11 @@ def main():
         document=load_project(json.loads(args.spec.read_text()))
         print(draw_assembly(document,args.view) if isinstance(document,AssemblyDocument) else draw_frame(document.geometry,args.view))
         return
-    if args.command=='geometry':
+    if args.command=='front-end':
+        from .studio import apply_project_changes
+        document=add_front_end(load_project(json.loads(args.spec.read_text())))
+        result=apply_project_changes(document,{}, {},front_end_changes=args.changes).model_dump(mode='json')
+    elif args.command=='geometry':
         from .projects import apply_geometry_transaction
         document=load_document(json.loads(args.spec.read_text()))
         result=apply_geometry_transaction(document,changes=args.changes,mode=args.mode,

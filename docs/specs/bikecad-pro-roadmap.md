@@ -2,7 +2,7 @@
 
 L’obiettivo è progettare, verificare e documentare una bici nuova da un progetto vuoto o da un preset. Il riferimento include sia i flussi di progettazione della guida BikeCAD sia le capacità aggiuntive di BikeCAD Pro, dalle quote libere alle dime e al CNC. BikeCraft usa la propria interfaccia e il proprio modello dati. La matrice tecnica conserva le fonti per singola funzione. [BikeCAD Pro](https://www.bikecad.ca/bikecadpro) · [Guida BikeCAD](https://www.bikecad.ca/user_guide) · [Matrice tecnica](bikecad-coverage.md)
 
-**Punto di partenza.** Il risolutore, l’import CSV, le viste 2D del telaio e la build SolidCraft/STEP danno una base parziale. La [PR #27](https://github.com/SebastianMalara/BikeCraft/pull/27), ancora in bozza alla stesura, estende questo percorso a due ruote generiche parametriche. È la prima famiglia utilizzabile dal documento alla geometria esportata. Le tappe qui sotto sono obiettivi di consegna, con prove che ne determinano la chiusura.
+**Punto di partenza.** Il risolutore, l’import CSV, le viste 2D del telaio e la build SolidCraft/STEP danno una base parziale. La [PR #27](https://github.com/SebastianMalara/BikeCraft/pull/27), integrata insieme alle PR #28 e #29, estende questo percorso a due ruote generiche parametriche. È la prima famiglia utilizzabile dal documento alla geometria esportata. Le tappe qui sotto sono obiettivi di consegna, con prove che ne determinano la chiusura.
 
 L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di BikeCAD Pro 20.1 con la guida pubblica e le note fino alla 24.5. Le operazioni aggiunte dall’audit fanno parte dei criteri di uscita delle rispettive issue. La corrispondenza fra indice e issue dimostra la tracciabilità delle famiglie. La parità richiede le prove per operazione.
 
@@ -41,3 +41,9 @@ Il flusso telaio della prima tappa include ora le prove seguenti. Le issue #12 e
 | Scambiare il progetto | Stesse quote e vincoli dopo salvataggio, apertura e chiamata MCP. Export SVG e build SolidCraft/STEP sulla revisione validata. |
 
 Il front center qui è la distanza orizzontale BB–asse anteriore nelle coordinate del telaio, con stack mantenuto nel modo front center/lunghezza sterzo. Le modalità guidate dai contatti sella, manubrio e mani richiedono le famiglie di componenti e il fit delle tappe 2 e 3. Il confronto CSV copre il layout italiano esportato dalla 20.1 e le quote selezionate, con la precisione del file. La 24.5 rimane un riferimento documentale per l’estensione della copertura.
+
+## Avanzamento della seconda tappa
+
+Primo incremento BC-007: assieme opzionale con forcella rigida, serie sterzo, distanziali, attacco e manubrio flat generici. Lo Studio aggiunge e modifica le parti; CLI e MCP applicano lo stesso modello. Riferimenti e ingombri condivisi alimentano SVG laterale, SolidCraft e STEP. I test verificano convenzioni angolari, ingombri, compatibilità nominale dei morsetti e battuta, conservazione del telaio bloccato, JSON, API e protocollo MCP. La build di integrazione riapre lo STEP e confronta i 12 solidi anteriori con i riferimenti calcolati entro 0,1 mm. La prova Chrome comprende modifica, recupero da valori incompatibili, salvataggio/riapertura e layout a 390 px.
+
+Le parti anteriori sono ingombri cilindrici pieni. Restano aperti modelli drop, tapered e sospesi, standard completi headset/assi/freni, preset vendor, librerie riutilizzabili e navigazione 3D. BC-007 e la seconda tappa restano aperte fino alle rispettive prove di uscita.

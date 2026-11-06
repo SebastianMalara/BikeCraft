@@ -31,6 +31,7 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
+| `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici; documento e riferimenti risolti |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
 | `assembly_draw` | document, view: `side` o `top` | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
@@ -56,7 +57,7 @@ Il server non espone shell, codice Python libero o comandi CAD arbitrari. I coma
 
 BikeCAD permette di configurare le colonne esportate: [documentazione ufficiale CSV](https://www.bikecad.ca/tabulate). Ha anche un [export Python per FreeCAD](https://www.bikecad.ca/freecad_export); questo prototipo non lo esegue né lo converte.
 
-L’importatore BikeCraft accetta **una tabella con intestazioni e una bici per riga**. La struttura è verificata su una fixture sintetica; occorrerà una prova con un export reale dell’utente per confermare il suo preset BikeCAD. Numeri senza suffissi, millimetri e gradi, punto decimale; separatore virgola, punto e virgola o tab.
+L’importatore BikeCraft accetta **una tabella con intestazioni e una bici per riga**. Il percorso con preset supporta anche l’export verticale italiano BikeCAD Pro 20.1, verificato su una fixture reale: [prova CSV](research/bikecad-csv-validation.md). Numeri senza suffissi, millimetri e gradi, punto decimale; separatore virgola, punto e virgola o tab.
 
 Mappa di esempio per `examples/geometry-table.csv`:
 
@@ -66,7 +67,7 @@ Mappa di esempio per `examples/geometry-table.csv`:
 
 Il risultato elenca i campi completati con default. Non accettarli come quote rilevate dal file.
 
-Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md](INTERFACES.md). Sono ora disponibili sedici strumenti MCP.
+Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md](INTERFACES.md). L’elenco aggiornato è disponibile attraverso `tools/list` del server.
 
 Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.
 

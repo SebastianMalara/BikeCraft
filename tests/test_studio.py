@@ -208,3 +208,58 @@ def test_real_bikecad_vertical_csv_through_studio(studio):
     assert result['controls']['front_center'] > 0
     assert result['document']['evidence']['seat_angle']['basis'] == 'imported'
     assert result['svg'].startswith('<svg')
+
+
+def test_front_end_attach_edit_roundtrip_and_atomic_rejection(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    token = initial['token']
+    assert request(studio, 'POST', '/api/front-end', {'document': initial['document']})[0] == 403
+    status, attached = request(studio, 'POST', '/api/front-end', {'document': initial['document']}, token)
+    assert status == 200, attached
+    assert attached['document']['frame'] == initial['document']
+    assert attached['front_end']['datums']['handlebar_center']
+    status, edited = request(studio, 'POST', '/api/preview', {
+        'document': attached['document'], 'front_end_changes': {'stem_length_mm': 110},
+        'constraints': {'frame_locked': True},
+    }, token)
+    assert status == 200, edited
+    assert edited['document']['front_end']['stem_length_mm'] == 110
+    assert edited['document']['frame']['geometry'] == initial['document']['geometry']
+    assert edited['front_end']['datums']['handlebar_center'] != attached['front_end']['datums']['handlebar_center']
+    status, reopened = request(studio, 'POST', '/api/preview', {
+        'document': json.loads(json.dumps(edited['document'])),
+    }, token)
+    assert status == 200, reopened
+    assert reopened['front_end'] == edited['front_end']
+    assert reopened['document'] == edited['document']
+    for changes in ({'stem_length_mm': -1}, {'handlebar_clamp_diameter_mm': 35}, {'unknown': 42}, []):
+        status, failed = request(studio, 'POST', '/api/preview', {
+            'document': reopened['document'], 'front_end_changes': changes,
+        }, token)
+        assert status == 422, failed
+    status, unlocked = request(studio, 'POST', '/api/preview', {
+        'document': reopened['document'], 'constraints': {'frame_locked': False},
+    }, token)
+    assert status == 200, unlocked
+    status, changed_frame = request(studio, 'POST', '/api/preview', {
+        'document': unlocked['document'], 'changes': {'reach': 400},
+    }, token)
+    assert status == 200, changed_frame
+    assert changed_frame['document']['front_end'] == edited['document']['front_end']
+    assert changed_frame['front_end']['datums']['handlebar_center'] != edited['front_end']['datums']['handlebar_center']
+
+
+def test_front_end_cli_roundtrip(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    from bikecraft.assembly import load_project, resolve_assembly
+    source = tmp_path / 'frame.json'
+    source.write_text(from_geometry(FrameSpec()).model_dump_json())
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'front-end', str(source),
+                             '--changes', '{"stem_length_mm":105}'], env=env, check=True, capture_output=True, text=True)
+    assembly = load_project(json.loads(result.stdout))
+    assert assembly.front_end.stem_length_mm == 105
+    assert resolve_assembly(assembly)['front_end']['datums']['handlebar_center']

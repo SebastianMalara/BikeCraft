@@ -23,10 +23,11 @@ def _radial_outline(profile):
 
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
-    return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"])
+    return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
+                      front_end=resolved.get("front_end"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None):
     if view not in {"side", "top"}:
         raise ValueError("View must be side or top")
     geometry = geometry if geometry is not None else solve(spec)
@@ -84,7 +85,17 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None):
                 ring(axle, radius, "#bccac1", 3)
                 ring(axle, bsd / 2, "#dce5de", 1.5)
                 ring(axle, 7, "#657568", 2, "#fff")
-        polyline([points["fork_crown"], front], "#8b9f92", 12)
+        if front_end:
+            for component in front_end["primitives"]:
+                if component["kind"] != "cylinder": raise ValueError("Unsupported front-end primitive")
+                component_id = escape(component['id'], quote=True)
+                group = component['id'].split('_', 1)[0]
+                if group == 'spacers': group = 'headset'
+                markup.append(f'<g data-front-end="{component_id}" data-component="{escape(group, quote=True)}">')
+                polyline([component["start_mm"], component["end_mm"]], "#718b7b", component["diameter_mm"])
+                markup.append('</g>')
+        else:
+            polyline([points["fork_crown"], front], "#8b9f92", 12)
         polyline([points["head_bottom"], points["head_top"]], "#24392d", spec.head_od)
         for tube in geometry["tubes"].values():
             polyline([tube["start"], tube["end"]], "#24392d", tube["stock"]["od"])
@@ -102,6 +113,14 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None):
         x1 = max(front[0]+front_radius, points["head_top"][0]) + 65
         z0 = min(rear[2]-rear_radius, front[2]-front_radius) - 55
         z1 = max(rear[2]+rear_radius, front[2]+front_radius, spec.stack, points["seat_top"][2]) + 65
+        if front_end:
+            for component in front_end["primitives"]:
+                radius = component["diameter_mm"] / 2
+                for point in (component["start_mm"], component["end_mm"]):
+                    x0 = min(x0, point[0] - radius - 25)
+                    x1 = max(x1, point[0] + radius + 25)
+                    z0 = min(z0, point[2] - radius - 25)
+                    z1 = max(z1, point[2] + radius + 25)
         bounds = (x0, -z1, x1-x0, z1-z0)
     else:
         width = spec.rear_tire_width or 50
