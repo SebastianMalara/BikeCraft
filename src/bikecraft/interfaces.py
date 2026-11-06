@@ -137,6 +137,7 @@ def frame_interfaces(spec: FrameSpec):
         'head_top': datum('head_top', p['head_top'], steering, steering_x),
         'head_bottom': datum('head_bottom', p['head_bottom'], steering, steering_x),
         'rear_axle': datum('rear_axle', p['rear_axle'], [0, 1, 0], [1, 0, 0]),
+        'front_axle': datum('front_axle', p['front_axle'], [0, 1, 0], [1, 0, 0]),
         'seatpost_axis': datum('seatpost_axis', p['seat_top'], seat_axis, seat_x, 'proxy',
                                'Upper tangent of the provisional bent seat tube, not an OEM seat-angle claim.'),
     }
@@ -151,6 +152,7 @@ def frame_interfaces(spec: FrameSpec):
             'Datums are derived from input geometry, not independently verified manufacturer interfaces.',
             'head_top/head_bottom are tube ends, not headset bearing or crown-race seating surfaces.',
             'rear_axle is an axis reference: OLD does not locate stay sockets or dropout plate faces.',
+            'front_axle locates the resolved fork axle, without specifying fork or hub mounting faces.',
             'Legacy FrameSpec.seat_angle describes the BB-to-top chord; its upper tangent differs when bent.',
         ],
     }

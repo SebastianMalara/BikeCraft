@@ -51,7 +51,8 @@ def test_inverse_composition_round_trip_many_points():
 def test_frame_datums_use_actual_bent_seat_tangent_and_stable_names():
     bent=frame_interfaces(FrameSpec())
     straight=frame_interfaces(FrameSpec(seat_bend_offset=0))
-    assert set(bent['datums'])=={'bb_axis','head_top','head_bottom','rear_axle','seatpost_axis'}
+    assert set(bent['datums'])=={'bb_axis','head_top','head_bottom','rear_axle','front_axle','seatpost_axis'}
+    assert bent['datums']['front_axle']['z_axis'] == (0, 1, 0)
     assert bent['upper_seat_tangent_angle_deg'] != pytest.approx(74)
     assert straight['upper_seat_tangent_angle_deg']==pytest.approx(74)
     assert bent['datums']['seatpost_axis']['basis']=='proxy'

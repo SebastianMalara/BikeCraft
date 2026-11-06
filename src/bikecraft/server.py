@@ -5,12 +5,14 @@ from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .geometry import solve
+from .assembly import AssemblyDocument, resolve_assembly
+from .drawing import draw_assembly, draw_frame
 from .importers import import_geometry_csv
 from .models import FrameSpec
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument, normalize_document, compare_documents
 from .interfaces import PlacementRequest, frame_interfaces as solve_interfaces, place_component
-from .solidcraft import compile_frame, build_frame, output_root
+from .solidcraft import compile_frame, build_frame, build_assembly, output_root
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
@@ -45,6 +47,26 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 def frame_solve(spec: FrameSpec) -> dict:
     """Solve centreline points and tube cuts, without modifying SolidCraft."""
     return solve(spec)
+
+@mcp.tool()
+def frame_draw(spec: FrameSpec, view: str = 'side') -> dict:
+    """Render a scale-preserving SVG profile (side) or rear triangle (top), using the CAD geometry."""
+    return {'view':view,'svg':draw_frame(spec,view)}
+
+@mcp.tool()
+def assembly_solve(document: AssemblyDocument) -> dict:
+    """Resolve wheel profiles, axle references and ground contacts for a saved assembly."""
+    return resolve_assembly(document)
+
+@mcp.tool()
+def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
+    """Draw the assembly profiles in side or rear top view."""
+    return {'view':view,'svg':draw_assembly(document,view)}
+
+@mcp.tool()
+async def assembly_build(document: AssemblyDocument) -> dict:
+    """Export a new SolidCraft and STEP assembly with dimensional checks."""
+    return await build_assembly(document)
 
 @mcp.tool()
 def frame_plan(spec: FrameSpec) -> dict:

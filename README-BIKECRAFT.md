@@ -1,0 +1,134 @@
+# BikeCraft — prototipo 0.1
+
+[Repository](https://github.com/SebastianMalara/BikeCraft) · [Backlog e milestone](docs/planning/BACKLOG.md) · [Analisi BikeCAD](docs/research/BIKECAD.md)
+
+BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistica e componenti documentati a un modello SolidCraft. Il caso iniziale è la **Nordest Albarda 3 M**, con una scelta **dimostrativa** di tubi Columbus: non è una ricostruzione dei tubi OEM Nordest.
+
+Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in `Albarda/produzione/`. Questo modulo Python è indipendente.
+
+## Studio 2D → SolidCraft
+
+L'assieme Albarda include ruota anteriore e posteriore, ognuna con gomma, cerchio e mozzo. Nello Studio puoi selezionare una ruota, modificare le sue quote e salvarle con il progetto. La vista laterale, la pianta del carro e l'export SolidCraft/STEP derivano dagli stessi profili di rivoluzione.
+
+```sh
+bikecraft studio examples/albarda-custom-assembly.json
+bikecraft assembly-solve examples/albarda-custom-assembly.json
+bikecraft draw examples/albarda-custom-assembly.json --view top
+bikecraft assembly-build examples/albarda-custom-assembly.json
+```
+
+Il documento di assieme usa `assembly_version: 1` e contiene una specifica telaio e le due istanze. Le quote delle gomme montate alimentano il solver senza riscrivere la specifica telaio. Il preset usa due gomme 29×2.2 con quote di studio e un mozzo anteriore da 100 mm assunto. Per quote gonfiate rilevate, registra il riferimento della misura. Il rapporto include punti di contatto, interasse e altezza BB a terra. I solidi semplificati coprono gomma, cerchio e mozzo e il rapporto CAD ne verifica dimensioni e posa. Raggi, freni e compatibilità con la forcella sono incrementi successivi. [Piano di copertura](docs/specs/README.md) · [Issue #9](https://github.com/SebastianMalara/BikeCraft/issues/9)
+
+Dalla radice del repository, nell’ambiente Python già configurato:
+
+```sh
+.venv/bin/bikecraft studio examples/albarda-custom-m.json
+```
+
+Apri **http://127.0.0.1:8769**. Trascina sterzo e asse posteriore nella vista laterale o immetti le quote. La pianta mostra il carro e l’inviluppo nominale della gomma. Puoi scegliere tubi a catalogo, salvare e riaprire un progetto JSON, esportare SVG e generare un file SolidCraft e uno STEP. Il cambio di codice tubo nell’editor riparte da taglio iniziale zero. Per intervenire su taglio e orientamento modifica le assegnazioni nel JSON.
+
+```sh
+.venv/bin/bikecraft draw examples/albarda-custom-m.json --view top > carro.svg
+.venv/bin/bikecraft build examples/albarda-custom-m.json
+.venv/bin/bikecraft-mcp
+```
+
+Studio, CLI e MCP condividono lo schema e il calcolo geometrico. L’editor usa HTML, SVG e JavaScript senza dipendenze web o connessioni esterne. La generazione richiede SolidCraft CLI e scrive i file in una sessione CAD isolata. Gli strumenti MCP `frame_draw`, `frame_plan`, `frame_build` e `document_build` permettono lo stesso flusso da un agente.
+
+Il preset Albarda Custom M usa 88 mm di BB drop, 426 mm di carro, due foderi curvi senza yoke, piantone curvo con foro di studio da 31,6 mm, scatola con inviluppo T47-68 e due tubi Spirit HSS da catalogo. Il modello geometrico serve per iterare sulla disposizione dei tubi. Forcellini, sgolature, filettatura, ovalizzazioni, guide, attacchi e interferenze con i componenti reali richiedono un incremento di modellazione.
+
+L’interfaccia è un’implementazione indipendente. Il flusso di riferimento è stato ricavato dalla guida pubblica di BikeCAD e dall’osservazione della sua finestra. Le quote dei tubi provengono dal catalogo Columbus, con riferimenti di pagina. Per una distribuzione open source occorre definire la licenza del codice BikeCraft e separare gli asset MOOSE e le fonti di terzi.
+
+## Cosa funziona
+
+- Catalogo curato con **23 tubi Columbus** circolari (Spirit HSS, Zona, 29’r, Cromor) e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
+- Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
+- Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
+- Piantone piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi sono **proxy**, non disegni OEM.
+- Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build.
+- Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
+- Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
+- Server MCP per agenti e CLI per l’uso manuale.
+- Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
+
+## Avvio
+
+Richiede Python 3.11+ e `solidcraft-cli` installato per costruire il CAD. Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/bikecraft catalog --kind tube
+.venv/bin/bikecraft solve examples/albarda-m.json
+.venv/bin/bikecraft interfaces examples/albarda-m.json
+.venv/bin/bikecraft build examples/albarda-m.json
+```
+
+In questo workspace l’ambiente `.venv` è già installato. Con `uv` si può usare `uv pip install --python .venv/bin/python -e '.[dev]'` al posto di pip.
+
+Ogni build salva anche `interfaces.json`, con i riferimenti geometrici e le relative assunzioni.
+
+Ogni build crea una nuova cartella in `build/bikecraft/`, restituita dal comando. Aprire `frame.solidcraft` in SolidCraft. `build/demo-result.json` indica il risultato dimostrativo generato durante lo sviluppo.
+
+Per cambiare geometria modificare il JSON e rigenerare. I profili locali nel file nativo sono fissati geometricamente; il file non contiene ancora un telaio interamente associativo governabile da un unico parametro SolidCraft. `Seat_OD`, `Seat_wall` e `Seat_bend_radius` sono parametri nativi locali. Non cambiare il raggio dopo aver sbloccato/modificato il percorso senza controllarne gli estremi.
+
+Variabili opzionali:
+
+- `BIKECRAFT_SOLIDCRAFT_CLI`: percorso dell’eseguibile, se non è nel PATH.
+- `BIKECRAFT_OUTPUT_DIR`: cartella di output. La directory è configurata dall’host, non scelta attraverso un parametro MCP arbitrario.
+
+## MCP
+
+Avvio: `.venv/bin/bikecraft-mcp` (trasporto stdio). Vedere [configurazione e strumenti](docs/MCP.md).
+
+Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`, `spec_normalize`, `spec_compare`, `document_build`, `import_preset_save`, `import_preset_list`, `geometry_import_preset`.
+
+Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
+
+```text
+Agente / CSV BikeCAD
+        ↓
+BikeCraft MCP → catalogo e provenienza → geometria e taglio tubi
+        ↓
+Piano CAD deterministico
+        ↓
+SolidCraft MCP headless → file nativo + STEP + verifica
+```
+
+## Catalogo e database
+
+Fonte modificabile: `src/bikecraft/data/catalog.json`. Snapshot SQLite già pronto: `data/components-v0.1.sqlite`.
+
+```sh
+.venv/bin/bikecraft export-db build/components.sqlite
+```
+
+Tabelle: `components`, `sources`, `component_sources`, `dimensions`. Le dimensioni hanno unità esplicite; dettagli, condizioni e conflitti restano nei record JSON. Un export non sovrascrive un database esistente.
+
+Esempio SQL:
+
+```sql
+SELECT c.id, d.value, d.unit
+FROM components c JOIN dimensions d ON d.component_id=c.id
+WHERE c.kind='tube' AND d.name='od' AND d.value>=35;
+```
+
+Per aggiungere componenti seguire [la procedura di cura del catalogo](docs/CATALOGO.md). Il catalogo Columbus originale non è redistribuito: è identificato da nome, pagina e SHA-256. Le schede web conservano URL e data di revisione.
+
+## Verifiche
+
+```sh
+.venv/bin/python -m pytest -q
+BIKECRAFT_INTEGRATION=1 .venv/bin/python -m pytest -q
+.venv/bin/python scripts/mcp_smoke.py
+```
+
+I test controllano tagli e inversione del butting, volumi con un’integrazione indipendente, geometria e assetto, import CSV, protocollo MCP reale e — con l’opzione — due build SolidCraft, una delle quali con reach diverso, tubo invertito e piantone diritto. Il backend confronta i volumi CAD dei due tubi Columbus con quelli analitici, con tolleranza relativa dello 0,1%, e verifica che i corpi siano chiusi.
+
+## Confini del prototipo
+
+Non è ancora un configuratore completo come BikeCAD. Non genera cockpit, forcella, ruote o il CAD MOOSE, che è un progetto separato. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
+
+Le giunzioni sono tubi sovrapposti non ancora sgolati; lo yoke è un ingombro cilindrico, e i forcellini a catalogo sono metadati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
+
+I prossimi incrementi utili sono: attacchi geometrici normalizzati dei componenti, sgolature, yoke/forcellini con geometria autorizzata, collegamento all’assieme precedente, quindi sterzo e verifica interferenze. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).

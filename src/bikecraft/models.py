@@ -46,6 +46,8 @@ class FrameSpec(StrictModel):
     rear_old: float = Field(default=142, gt=50, lt=250)
     bb_width: float = Field(default=68, gt=30, lt=150)
     bb_od: float = Field(default=40, gt=20, lt=80)
+    bb_bore: float | None = Field(default=None, gt=0, description="Unthreaded CAD bore in mm; default is OD minus 4 mm")
+    chainstay_layout: Literal["legacy_yoke", "tubular"] = "legacy_yoke"
     head_od: float = Field(default=52, gt=30, lt=90)
     head_id: float = Field(default=44, gt=20, lt=80)
     seat_od: float = Field(default=28.6, gt=20, lt=50)
@@ -61,12 +63,15 @@ class FrameSpec(StrictModel):
     front_tire_height: float = Field(default=55.88, gt=10, lt=150)
     rear_bsd: float = Field(default=622, gt=100, lt=900)
     rear_tire_height: float = Field(default=48, gt=10, lt=150)
+    rear_tire_width: float | None = Field(default=None, gt=10, lt=150)
     top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
     down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
     source_id: str = "nordest-albarda3"
 
     @model_validator(mode="after")
     def physical(self):
+        if self.bb_bore is not None and self.bb_bore >= self.bb_od:
+            raise ValueError("BB bore must be below shell OD")
         if self.head_id >= self.head_od: raise ValueError("Head tube ID must be below OD")
         if self.seat_wall*2 >= self.seat_od: raise ValueError("Invalid seat wall")
         if self.chainstay <= abs(self.bb_drop): raise ValueError("Chainstay cannot reach axle height")

@@ -26,7 +26,7 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=5,tubes=21,sources=7)
+    assert catalog_validate(data)==dict(valid=True,components=5,tubes=23,sources=7)
     data['components'].clear()
     assert len(load_catalog()['components'])==5
 

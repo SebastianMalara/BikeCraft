@@ -2,13 +2,15 @@
 
 [Repository](https://github.com/SebastianMalara/BikeCraft) · [Backlog e milestone](docs/planning/BACKLOG.md) · [Analisi BikeCAD](docs/research/BIKECAD.md)
 
+[Avvio dello Studio e assieme Albarda](README-BIKECRAFT.md) · [Piano di copertura e specifiche](docs/specs/README.md)
+
 BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistica e componenti documentati a un modello SolidCraft. Il caso iniziale è la **Nordest Albarda 3 M**, con una scelta **dimostrativa** di tubi Columbus: non è una ricostruzione dei tubi OEM Nordest.
 
 Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. Questo prototipo è indipendente.
 
 ## Cosa funziona
 
-- Catalogo curato: **21 tubi Columbus** circolari (Zona, 29’r, Cromor), più **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
+- Catalogo curato con **23 tubi Columbus** circolari e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
 - Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
 - Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
 - Piantone piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi sono **proxy**, non disegni OEM.

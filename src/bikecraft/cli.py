@@ -8,13 +8,20 @@ from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
 from .geometry import solve
 from .interfaces import frame_interfaces
-from .solidcraft import compile_frame, build_frame
+from .solidcraft import compile_frame, build_frame, build_assembly
+from .assembly import AssemblyDocument, load_project, resolve_assembly
 
 
 def main():
     parser=argparse.ArgumentParser(prog='bikecraft')
     sub=parser.add_subparsers(dest='command',required=True)
     for name in ['solve','plan','build','interfaces','normalize']:
+        p=sub.add_parser(name); p.add_argument('spec',type=Path)
+    p=sub.add_parser('draw',help='Render the project to SVG')
+    p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top'],default='side')
+    p=sub.add_parser('studio',help='Run the local 2D editor')
+    p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
+    for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     sub.add_parser('schema')
     sub.add_parser('catalog-schema')
@@ -30,7 +37,22 @@ def main():
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
-    if args.command=='catalog-schema': result=Catalog.model_json_schema()
+    if args.command=='studio':
+        from .models import FrameSpec
+        from .specifications import from_geometry
+        from .studio import serve
+        document=load_project(json.loads(args.spec.read_text())) if args.spec else from_geometry(FrameSpec())
+        serve(document,args.port)
+        return
+    if args.command=='draw':
+        from .drawing import draw_assembly, draw_frame
+        document=load_project(json.loads(args.spec.read_text()))
+        print(draw_assembly(document,args.view) if isinstance(document,AssemblyDocument) else draw_frame(document.geometry,args.view))
+        return
+    if args.command in ('assembly-solve','assembly-build'):
+        document=AssemblyDocument.model_validate_json(args.spec.read_text())
+        result=resolve_assembly(document) if args.command=='assembly-solve' else asyncio.run(build_assembly(document))
+    elif args.command=='catalog-schema': result=Catalog.model_json_schema()
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}

@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "units": {
+    "length": "mm",
+    "angle": "deg"
+  },
+  "conventions": {
+    "coordinates": "bb_origin_x_forward_y_left_z_up",
+    "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+    "name": "Albarda Custom M",
+    "reach": 382.0,
+    "stack": 600.0,
+    "head_angle": 69.5,
+    "head_length": 155.0,
+    "seat_angle": 74.0,
+    "seat_length": 500.0,
+    "chainstay": 426.0,
+    "bb_drop": 88.0,
+    "rear_old": 142.0,
+    "bb_width": 68.0,
+    "bb_od": 52.0,
+    "bb_bore": 47.0,
+    "chainstay_layout": "tubular",
+    "head_od": 52.0,
+    "head_id": 44.0,
+    "seat_od": 33.2,
+    "seat_wall": 0.8,
+    "seat_bend_height": 130.0,
+    "seat_bend_offset": 18.0,
+    "top_joint_inset": 25.0,
+    "down_joint_inset": 35.0,
+    "fork_length": 410.0,
+    "fork_offset": 53.0,
+    "lower_headset_stack": 12.0,
+    "front_bsd": 622.0,
+    "front_tire_height": 55.88,
+    "rear_bsd": 622.0,
+    "rear_tire_height": 55.88,
+    "rear_tire_width": 55.88,
+    "top_tube": {
+      "code": "SLFG11600",
+      "trim_start": 20.0,
+      "reverse": false
+    },
+    "down_tube": {
+      "code": "SLFG12670",
+      "trim_start": 10.0,
+      "reverse": false
+    },
+    "source_id": "nordest-albarda3"
+  },
+  "evidence": {
+    "bb_drop": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Vincolo del progetto Albarda Custom M."
+    },
+    "chainstay_layout": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Foderi tubolari senza yoke."
+    },
+    "bb_width": {
+      "basis": "declared",
+      "reference": null,
+      "note": "T47-68 come base di progetto."
+    },
+    "chainstay": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "bb_od": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "bb_bore": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "seat_od": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "seat_wall": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "seat_bend_height": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "seat_bend_offset": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "front_tire_height": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "rear_tire_height": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "rear_tire_width": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "fork_length": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "fork_offset": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "lower_headset_stack": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "top_tube": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "down_tube": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+    },
+    "name": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "reach": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "stack": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_angle": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_length": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_angle": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_length": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "rear_old": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_od": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_id": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "top_joint_inset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "down_joint_inset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "front_bsd": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "rear_bsd": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "source_id": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    }
+  },
+  "origin_format": "native_v1"
+}

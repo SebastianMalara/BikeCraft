@@ -12,6 +12,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .interfaces import frame_interfaces
 from .geometry import solve, sub, unit, cross, norm
+from .assembly import effective_frame, resolve_assembly
 
 
 def command(command_id, **params):
@@ -25,11 +26,36 @@ def round_tube(name, start, end, od, profile):
     radius = od / 2
     length = norm(sub(end, start))
     poly = [[0, radius], [length, radius]] + [[x, radius-t] for x,t in reversed(profile)]
-    return [command('sketch.create', plane={'origin': start, 'x_dir': axis, 'y_dir': radial}, name=name+'_wall_profile'),
+    return revolve_profile(name, start, axis, radial, poly)
+
+
+def revolve_profile(name, origin, axis, radial, poly):
+    return [command('sketch.create', plane={'origin': origin, 'x_dir': axis, 'y_dir': radial}, name=name+'_wall_profile'),
             command('sketch.line', points=poly, closed=True, infer=False),
             command('sketch.constraint.fix', entities=['l'+str(i+1) for i in range(len(poly))], fixed=True),
             command('sketch.finish'),
             command('solid.revolve', sketch=name+'_wall_profile', axis='x', angle='360 deg', operation='new', body_name=name, name=name+'_revolve')]
+
+
+def bent_tube(name, curve, od, wall):
+    start, corner, end = curve['points']
+    radius = curve['radius']
+    if radius is None:
+        return round_tube(name, start, end, od, [(0, wall), (norm(sub(end, start)), wall)])
+    x_axis = unit(sub(corner, start))
+    y_axis = unit(cross(unit(cross(x_axis, sub(end, corner))), x_axis))
+    local = [[sum(a*b for a,b in zip(sub(point, start), axis)) for axis in (x_axis, y_axis)]
+             for point in curve['points']]
+    path = name + '_path'
+    return [
+        command('sketch.create', plane={'origin':start,'x_dir':x_axis,'y_dir':y_axis}, name=path),
+        command('sketch.line', points=local, ids=['leg1','leg2'], infer=False),
+        command('sketch.fillet', a='leg1', b='leg2', radius=f'{radius} mm'),
+        command('sketch.constraint.fix', entities=['leg1','a1','leg2'], fixed=True),
+        command('sketch.finish'),
+        command('solid.pipe', path_sketch=path, path=['leg1','a1','leg2'], diameter=od, wall=wall,
+                operation='new', body_name=name, name=name+'_sweep'),
+    ]
 
 
 def compile_frame(spec: FrameSpec):
@@ -49,44 +75,51 @@ def compile_frame(spec: FrameSpec):
     for name,tube in geometry['tubes'].items():
         cmds += round_tube(name, tube['start'],tube['end'],tube['stock']['od'],tube['profile'])
     cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
-    # BSA thread not modelled. A nominal bore is only a visual clearance proxy.
-    cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,2),(spec.bb_width,2)])
-    cmds += [command('parameters.add',name='Seat_bend_radius',expression='80 mm',comment='Visual proxy; not a Nordest drawing dimension'),
+    # The shell bore represents an envelope. Threading is a separate operation.
+    bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else 2
+    cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,bb_wall),(spec.bb_width,bb_wall)])
+    seat_radius = geometry['seat_curve']['radius'] or 80
+    cmds += [command('parameters.add',name='Seat_bend_radius',expression=f'{seat_radius} mm',comment='Study radius; measure the original frame'),
              command('parameters.add',name='Seat_OD',expression=f'{spec.seat_od} mm'),
              command('parameters.add',name='Seat_wall',expression=f'{spec.seat_wall} mm'),
              command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Seat_path_PROXY'),
              command('sketch.line',points=[[v[0],v[2]] for v in geometry['seat_path']],ids=['lower','upper'],infer=False)]
     # A zero offset produces a straight centreline and needs no arc.
     path=['lower','upper']
-    if spec.seat_bend_offset > 1e-6:
+    if geometry['seat_curve']['radius'] is not None:
         cmds.append(command('sketch.fillet',a='lower',b='upper',radius='Seat_bend_radius'))
         path=['lower','a1','upper']
     cmds += [command('sketch.constraint.fix',entities=path,fixed=True),command('sketch.finish'),
              command('solid.pipe',path_sketch='Seat_path_PROXY',path=path,diameter='Seat_OD',wall='Seat_wall',operation='new',body_name='Bent_seat_tube_PROXY',name='Seat_tube_sweep')]
-    rear=p['rear_axle']
     for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
-        end=[rear[0],y,rear[2]]
-        start=[-15,(spec.bb_width/2-8)*(1 if y>0 else -1),0]
-        if side=='Drive':
+        stay = geometry['chainstay_paths'][side]
+        start, *middle, end = stay['points']
+        if spec.chainstay_layout == 'tubular':
+            cmds += bent_tube(side+'_chainstay_PROXY', stay, 19, .9)
+        elif side == 'Drive':
             # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
-            yoke_end=[-105,-48,18]
+            yoke_end=middle[0]
             delta=sub(yoke_end,start)
             cmds.append(command('solid.cylinder',diameter=18,height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
             start=yoke_end
-        length=norm(sub(end,start))
-        cmds+=round_tube(side+'_chainstay_PROXY',start,end,19,[(0,.9),(length,.9)])
+        if spec.chainstay_layout == 'legacy_yoke':
+            length=norm(sub(end,start))
+            cmds+=round_tube(side+'_chainstay_PROXY',start,end,19,[(0,.9),(length,.9)])
         upper=[p['seat_top'][0]+5,(spec.seat_od/2)*(1 if y>0 else -1),p['seat_top'][2]-20]
         length=norm(sub(end,upper))
         cmds+=round_tube(side+'_seatstay_PROXY',upper,end,16,[(0,.8),(length,.8)])
     bodies=[c['params']['body_name'] for c in cmds if c['command'].startswith('solid.') and 'body_name' in c['params']]
-    cmds += [command('material.assign',bodies=bodies,material='Steel'),
+    cmds += [command('browser.visibility',folder='sketches',visible=False),
+             command('material.assign',bodies=bodies,material='Steel'),
              command('appearance.assign',bodies=bodies,color='#b9c98e'),
              command('appearance.assign',bodies=['top_tube','down_tube'],color='#8cb65a')]
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Only top and down tubes use catalogued butting. Remaining frame bodies are explicitly named proxies.',
                            'Frame geometry is parametric in BikeCraft JSON: regenerate after changing reach/stack. Native fixed profiles are not a fully associative CAD frame.',
-                           'Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted.',
+                           ('Tubular rear triangle uses circular swept study sections; dropout solids, accessories and clearance checks remain to be designed.'
+                            if spec.chainstay_layout == 'tubular' else
+                            'Yoke is a cylindrical envelope only; catalog yokes/dropouts are not automatically fitted.'),
                            'Cockpit, wheels, fork and existing cage assembly are not generated by this first compiler.']}
 
 
@@ -108,7 +141,49 @@ def output_root():
 async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None):
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
-    plan=compile_frame(spec)  # Validation before creating artifacts or subprocesses.
+    return await build_plan(spec, compile_frame(spec), document, root=root)
+
+
+async def build_assembly(document, *, root=None):
+    spec = effective_frame(document)
+    plan = compile_frame(spec)
+    assembly = resolve_assembly(document, geometry=plan['geometry'])
+    plan['assembly'] = assembly
+    plan['limitations'][-1:] = [
+        'Wheels use simplified, axisymmetric tire, rim and hub solids. Spokes, bearings and drive/brake interfaces are omitted.',
+        'Front hub fit is not evaluated. Wheels are placed on axle references in frame coordinates.',
+        'Cockpit, fork and existing cage assembly are not generated by this compiler.',
+    ]
+    for wheel in assembly['wheels'].values():
+        for role, profile in wheel['profiles'].items():
+            name = f"{wheel['id'].replace('.', '_')}_{role}"
+            plan['commands'] += revolve_profile(name, wheel['center_mm'], wheel['axis'], [1, 0, 0], profile)
+            color = '#343a36' if role == 'tire' else '#82948b'
+            plan['commands'].append(command('appearance.assign', bodies=[name], color=color))
+    plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
+    return await build_plan(spec, plan, document, root=root)
+
+
+def validate_wheel_bounds(assembly, measurements):
+    by_name = {body['name']: body for body in measurements['bodies']}
+    checks = []
+    for wheel in assembly['wheels'].values():
+        x, y, z = wheel['center_mm']
+        for role, profile in wheel['profiles'].items():
+            name = f"{wheel['id'].replace('.', '_')}_{role}"
+            radius = max(radial for _, radial in profile)
+            positions = [axial for axial, _ in profile]
+            expected = {'min': [x-radius, y+min(positions), z-radius], 'max': [x+radius, y+max(positions), z+radius]}
+            actual = by_name[name]['bbox']
+            error = max(abs(value-target) for edge in ('min', 'max')
+                        for value, target in zip(actual[edge], expected[edge]))
+            if not math.isfinite(error) or error > .1:
+                raise RuntimeError(f'{name}: wheel dimensions differ by {error:g} mm')
+            checks.append({'body': name, 'expected_bbox_mm': expected, 'max_error_mm': error, 'passed': True})
+    return checks
+
+
+async def build_plan(spec, plan, document, *, root=None):
     root=(root or output_root()).resolve()
     root.mkdir(parents=True,exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix='frame-',dir=root))
@@ -152,9 +227,13 @@ async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: Sp
                             raise RuntimeError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
+                    wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     await call('save',{'path':str(folder/'frame.solidcraft')})
                     await call('export',{'path':str(folder/'frame.step')})
-                    write('validation.json',{'tube_checks':checks,'limitations':plan['limitations']})
+                    validation = {'tube_checks':checks,'limitations':plan['limitations']}
+                    if wheel_checks:
+                        validation['wheel_checks'] = wheel_checks
+                    write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:
                 raise RuntimeError(f'Missing/empty artifact {name}')

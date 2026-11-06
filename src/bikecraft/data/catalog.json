@@ -56,6 +56,28 @@
   ],
   "tubes": [
     {
+      "code": "SLFG11600",
+      "family": "Spirit HSS",
+      "od": 35.0,
+      "length": 600.0,
+      "thickness": [0.65, 0.45, 0.65],
+      "lengths": [60.0, 40.0, 385.0, 40.0, 75.0],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFG12670",
+      "family": "Spirit HSS",
+      "od": 44.0,
+      "length": 670.0,
+      "thickness": [0.6, 0.45, 0.6],
+      "lengths": [90.0, 40.0, 380.0, 40.0, 120.0],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
       "code": "ZONM12650",
       "family": "29'r",
       "od": 31.7,
