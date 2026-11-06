@@ -119,3 +119,8 @@ CORE-02 implementa le 11 operazioni di dominio in Rust e lascia `import.csv` all
 L’incremento R2 aggiunge `assembly.seating` alle operazioni di dominio e `seating_changes` alla transazione `project.geometry`. Le capabilities correnti contano 12 operazioni di dominio; `import.csv` rimane host. `seating` è una famiglia generatrice esplicita. Il documento di assieme conserva la versione 1: il nuovo campo è opzionale e i file precedenti si normalizzano con `seating:null`. Vedere [contratto sella/reggisella](seating-assembly.md).
 
 La revisione della sagoma sella usa `seating:rust-0.2.0` e `seating:legacy-python-0.2.0`; le altre famiglie restano alla versione 0.1.0. La forma risolta include scocca per sezioni e rail schematici. Il documento mantiene gli stessi parametri e la versione 1.
+
+
+## Incremento trasmissione
+
+`assembly.drivetrain` aggiunge la tredicesima operazione di dominio; `project.geometry` accetta `drivetrain_changes`. Il campo assieme opzionale `drivetrain` conserva la versione documento 1; i file precedenti rimangono leggibili. La nuova famiglia usa `drivetrain:rust-0.1.0` / `drivetrain:legacy-python-0.1.0`. Quote, primitivi e risultati dei rapporti seguono il [contratto trasmissione](drivetrain-assembly.md). Le capabilities correnti sono la fonte delle revisioni dei generatori: geometria, avantreno e sella sono alla revisione 0.2; tubi e ruote alla 0.1.

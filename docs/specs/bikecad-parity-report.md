@@ -1,6 +1,6 @@
 # Rapporto di parità BikeCAD Pro
 
-Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella integrato con PR #45; quote a terra, cronologia e job CAD verificati localmente. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella integrato con PR #45; quote a terra, cronologia e job CAD integrati con #46; trasmissione generica verificata localmente. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
 ## Come leggere il rapporto
 
@@ -35,7 +35,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
-| BC-014 | Trasmissione e freni | **Assente** come assieme e analisi configurabili. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta e rapporti configurabili; freni, deragliatori, catena/cinghia reale e verifiche di distanza dal carro assenti. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Assente** per distinta, massa e baricentro della bici: i volumi di singoli tubi sono solo un prerequisito e non costituiscono una stima della massa complessiva. | [Test volume](../../tests/test_core_contract.py) |
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper e quote del riferimento; manichino, formule fit, vincoli altezza/XY e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
@@ -81,6 +81,16 @@ Lo Studio aggiunge 50 passi annullabili, separati dalla cronologia nativa dei ca
 Prove locali: suite completa di **372 test Python** passata, più **2 percorsi HTTP–CAD–download** (sincrono e persistente, il secondo aggiunto dopo la suite); **21 test Rust**, **36 casi WASM e 26 anteprime**, smoke desktop/mobile/reflow e quattro scenari di recupero Worker passati. Il primo giro aveva individuato l’importazione del checkout errato nel worker: corretta e verificata senza `PYTHONPATH` esterno.
 
 **Nessuna nuova equivalenza numerica BikeCAD dimostrata.** Il confronto CSV 20.1 resta l’unico caso diretto conservato. BC-005 e BC-018 restano parziali: aggiornamenti CAD in situ, vista 3D navigabile e altri criteri delle issue non sono consegnati da questo incremento.
+
+## Incremento R2 · Trasmissione e rapporti
+
+BC-014 passa da **assente a parziale**: assieme generico da una a tre corone e da uno a quattordici pignoni, pedivelle/pedali, Q-factor, fase e linee catena modificabili. Studio, CLI, MCP, viste laterale/pianta e CAD usano le medesime primitive. La marcia selezionata e la matrice completa restituiscono rapporto, sviluppo, gear inches, gain ratio e velocità alla cadenza impostata. La ruota posteriore determina la circonferenza; l’asse risolto determina la posa della cassetta.
+
+La guida BikeCAD documenta linee catena selezionate e medie e le formule dei rapporti. Queste operazioni BikeCraft seguono convenzioni esplicite, ma **non hanno un nuovo confronto numerico diretto con Pro**. Il modello di lunghezza opzionale è solo un anello geometrico continuo su due circonferenze coplanari: non dimensiona catene reali, non include pulegge, tensionamento o maglie e non dimensiona cinghie. Gli anelli 3D seguono il raggio primitivo e non comprendono i denti: non dimostrano una distanza corona–yoke utilizzabile per costruire. [Linee catena](https://www.bikecad.ca/chainline) · [Rapporti](https://www.bikecad.ca/gearing_data) · [Catena/cinghia](https://www.bikecad.ca/chain_or_belt_drive), consultati il 6 novembre 2026.
+
+Prove: **386 test Python** dell’intera suite passati con integrazioni native/CAD, più **2 nuovi test CLI/MCP** eseguiti separatamente dopo l’avvio della suite; **21 test Rust**, **43 casi WASM e 35 anteprime** passati. Le prove includono 3×14 combinazioni, monorapporto coplanare, valori numerici indipendenti, input invalidi, telaio bloccato e riapertura JSON. Il percorso HTTP persistente e sincrono esporta l’assieme con sella inclinata, dropper compresso e pedivelle a 37°; SolidCraft riapre nativo/STEP e verifica volumi e ingombri. Lo smoke browser copre modifica/rimozione delle righe con selezione aggiornata, scelta della marcia, cadenza, annullamento, errore per sovrapposizione, recupero e mobile/reflow. I quattro scenari Worker passano. Zoom browser reale al 200% e screen reader restano non verificati.
+
+L’issue #14 **resta aperta**: mancano distanze corona–yoke/pedivella–fodero, freni e relativi standard documentati, catena/cinghia con metodo di dimensionamento completo, deragliatori e dipendenza da uno slider realmente modellato. [Contratto e prove](drivetrain-assembly.md). Il confronto CSV 20.1 rimane l’unico confronto numerico diretto BikeCAD conservato.
 
 ## Aggiornamento a ogni PR
 

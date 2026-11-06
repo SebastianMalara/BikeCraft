@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from .geometry import solve
 from .frontend import FrontEndSpec, resolve_front_end
 from .seating import SeatingSpec, resolve_seating
+from .drivetrain import DrivetrainSpec, resolve_drivetrain
 from .models import StrictModel
 from .specifications import SpecDocument, load_document
 
@@ -50,6 +51,7 @@ class AssemblyDocument(StrictModel):
     wheels: WheelPair
     front_end: FrontEndSpec | None = None
     seating: SeatingSpec | None = None
+    drivetrain: DrivetrainSpec | None = None
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
@@ -82,6 +84,15 @@ def promote_assembly(document):
     if not isinstance(document, AssemblyDocument):
         raise ValueError('Expected a frame or assembly document')
     return document
+
+
+def add_drivetrain(document):
+    document = promote_assembly(document)
+    if document.drivetrain is not None:
+        return document
+    data = document.model_dump(mode='json')
+    data['drivetrain'] = DrivetrainSpec().model_dump(mode='json')
+    return AssemblyDocument.model_validate(data)
 
 
 def add_seating(document):
@@ -166,6 +177,7 @@ def resolve_assembly(document, *, geometry=None):
     return {
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
+        "drivetrain": resolve_drivetrain(document.drivetrain, geometry, spec) if document.drivetrain is not None else None,
         "geometry": geometry,
         "wheels": wheels,
         "ground": {

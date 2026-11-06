@@ -98,7 +98,7 @@ class BuildJobs:
             validation = json.loads((folder / 'validation.json').read_text())
             return bool(validation['tube_checks'] and validation['frame_datum_checks'] and
                         all(c['passed'] and c['closed'] for c in validation['tube_checks']) and
-                        all(c['passed'] for k in ('frame_datum_checks','wheel_checks','front_end_checks','seating_checks') for c in validation.get(k, [])) and
+                        all(c['passed'] for k in ('frame_datum_checks','wheel_checks','front_end_checks','seating_checks','drivetrain_checks') for c in validation.get(k, [])) and
                         validation['native_roundtrip']['body_checks'] and validation['step_roundtrip']['body_checks'] and
                         all(c['passed'] and c['closed'] for k in ('native_roundtrip','step_roundtrip') for c in validation[k]['body_checks']))
         except (OSError, ValueError, KeyError, TypeError): return False

@@ -74,3 +74,10 @@ Questo incremento copre una parte di BC-006 e BC-016. Restano aperti vincoli di 
 La consegna aggiunge trail, standover e quote rispetto al terreno con testimoni indipendenti e raggi diversi, più accoppiamento nominale mozzo/forcella con diametro sconosciuto esplicito. Lo Studio espone i dettagli su richiesta e offre annulla/ripristina. I job CAD persistenti isolano le generazioni, permettono annullamento e ripetizione e mantengono gli artefatti associati alla revisione inviata. Il [rapporto di parità](bikecad-parity-report.md) distingue queste capacità dalle equivalenze numeriche Pro ancora da dimostrare.
 
 BC-005 rimane aperta per aggiornamenti e identità delle feature CAD in situ; BC-018 rimane aperta per viste 3D, sezioni e altri flussi. Il successivo incremento funzionale resta l’assieme trasmissione/freni della seconda tappa.
+
+
+### R2 · Trasmissione generica e rapporti
+
+L’incremento monta pedivelle, pedali, una–tre corone e una–quattordici ruote dentate della cassetta come primitive generiche condivise da SVG e CAD. Le quote delle singole corone/pignoni e la marcia selezionata sono persistenti; linee catena e tabella dei rapporti si aggiornano con cadenza, pedivelle e ruota posteriore. Lo Studio raccoglie configurazione delle liste, dettagli costruttivi e tabella in sezioni richiudibili; i test coprono annulla/ripristina, errori, JSON, tastiera e mobile.
+
+[Contratto](drivetrain-assembly.md) e [parity report](bikecad-parity-report.md) conservano formule, prove e limiti. BC-014 rimane aperta per freni, deragliatori, catena/cinghia reale e clearance; il completamento dipende anche da carro/forcellini BC-008. La famiglia cresce in copertura utile senza confondere le primitive al raggio primitivo con dentature o accoppiamenti verificati.

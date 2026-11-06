@@ -137,3 +137,10 @@ Obiettivi iniziali da misurare sul Mac di riferimento con fixture Albarda R1A e 
 - **Genera 3D:** invia una copia della revisione corrente e lascia proseguire il lavoro. Stato, annullamento e ripetizione sono separati dalla validità dell’editor; i link indicano quando appartengono a una revisione precedente. La ricarica recupera ID e impronta del job mediante un nuovo token di sessione; non salva automaticamente il documento né la cronologia. Il salvataggio JSON resta esplicito.
 
 La prova browser verifica stati e recupero dei job con trasporto simulato; i test HTTP/CAD separati usano il backend reale. Desktop, 390 px, reflow a 720 × 500 e tastiera fanno parte della prova automatica; zoom reale 200% e screen reader restano non verificati. [Job](build-jobs.md) · [Quote a terra](ground-metrics.md).
+
+
+## Incremento trasmissione
+
+Il punto di ingresso è «Trasmissione» nell’ispettore: si aggiunge l’assieme generico, poi si scelgono corona/pignone e si regolano pedivelle, Q-factor e cadenza. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Liste di corone e cassetta, dimensioni di studio e tabella completa partono chiuse. Le voci conservano il proprio ordine; una rimozione adegua atomicamente la selezione e il focus. La selezione dal disegno ha un equivalente testuale.
+
+Campi, stato e recupero seguono la SOP; input non validi non sostituiscono il documento valido. Il modello dichiara raggio primitivo, denti e interfacce non modellati. Il loop ideale è separato dalla lunghezza di una catena reale. Lo smoke verifica desktop, 390 px, reflow 720×500, tastiera, modifica delle liste, cadenza/rapporti, salvataggio/riapertura e annulla/ripristina. Zoom reale 200% e screen reader restano non verificati. [Contratto](drivetrain-assembly.md).

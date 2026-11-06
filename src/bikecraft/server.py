@@ -74,6 +74,17 @@ def assembly_seating(document: dict, changes: dict | None = None) -> dict:
     return result
 
 @mcp.tool()
+def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
+    """Add or edit generic drivetrain envelopes and gearing.
+
+    Positive chainline is towards the drive side (-Y); Q-factor measures
+    pedal mounting faces. Parts are study proxies, not compatibility data.
+    """
+    result = native_runtime.run("assembly.drivetrain", {"document": document, "changes": changes or {}})
+    result["drivetrain"] = native_runtime.run("assembly.solve", {"document": result["document"]})["drivetrain"]
+    return result
+
+@mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:
     """Create a versioned project with explicit assumed provenance."""
     result = native_runtime.run("project.new", {"preset": preset, "name": name})

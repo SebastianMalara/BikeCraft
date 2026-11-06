@@ -3,6 +3,7 @@
 pub mod assembly;
 pub mod catalog;
 pub mod documents;
+mod drivetrain;
 pub mod frontend;
 pub mod geometry;
 pub mod interfaces;
@@ -91,6 +92,7 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
+    "assembly.drivetrain",
     "component.place",
     "tube.cut",
 ];
@@ -98,7 +100,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.2.0"}})
+           "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.2.0","drivetrain":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -154,8 +156,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "wheel_changes",
             "front_end_changes",
             "seating_changes",
+            "drivetrain_changes",
         ],
-        "assembly.front_end" | "assembly.seating" => &["document", "changes"],
+        "assembly.front_end" | "assembly.seating" | "assembly.drivetrain" => {
+            &["document", "changes"]
+        }
         "component.place" => &["request"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         // CSV mapping is explicitly an I/O/compatibility adapter operation,
@@ -221,7 +226,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     }
                 }
             }
-            for name in ["wheel_changes", "front_end_changes", "seating_changes"] {
+            for name in [
+                "wheel_changes",
+                "front_end_changes",
+                "seating_changes",
+                "drivetrain_changes",
+            ] {
                 if p.get(name).is_some() {
                     object_member(p, name)?;
                 }
@@ -239,14 +249,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 json!({"document": assembly::apply_geometry(object_member(p,"document")?, p, resources)?}),
             )
         }
-        "assembly.front_end" | "assembly.seating" => {
+        "assembly.front_end" | "assembly.seating" | "assembly.drivetrain" => {
             let changes = if p.get("changes").is_some() {
                 object_member(p, "changes")?
             } else {
                 &empty
             };
             Ok(
-                json!({"document": if operation == "assembly.seating" { assembly::add_seating(object_member(p,"document")?, changes, resources)? } else { assembly::add_front_end(object_member(p,"document")?, changes, resources)? }}),
+                json!({"document": if operation == "assembly.seating" { assembly::add_seating(object_member(p,"document")?, changes, resources)? } else if operation == "assembly.drivetrain" { assembly::add_drivetrain(object_member(p,"document")?, changes, resources)? } else { assembly::add_front_end(object_member(p,"document")?, changes, resources)? }}),
             )
         }
         "component.place" => interfaces::place(object_member(p, "request")?),
@@ -345,7 +355,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.2.0"},
+        "generator_versions":{"geometry":"rust-0.2.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.2.0","drivetrain":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

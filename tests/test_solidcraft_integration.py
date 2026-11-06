@@ -114,3 +114,19 @@ async def test_extreme_saddle_envelope_bounds_and_step(tmp_path):
     saddle = next(item for item in validation['seating_checks'] if item['body'] == 'seating_saddle')
     assert saddle['passed'] and saddle['max_error_mm'] <= saddle['tolerance_mm']
     assert all(item['closed'] and item['passed'] for item in validation['step_roundtrip']['body_checks'])
+
+
+@pytest.mark.asyncio
+async def test_drivetrain_study_solids_are_measured_and_reopened(tmp_path):
+    from bikecraft import native_runtime
+    frame=AssemblyDocument.model_validate_json(Path('examples/albarda-custom-assembly.json').read_text())
+    raw=native_runtime.run('assembly.drivetrain',{'document':frame.model_dump(mode='json'),'changes':{'crank_phase_deg':37}})['document']
+    result=await build_assembly(AssemblyDocument.model_validate(raw),root=tmp_path)
+    folder=Path(result['directory']); validation=json.loads((folder/'validation.json').read_text())
+    checks=validation['drivetrain_checks']; names={item['body'] for item in checks}
+    expected={'drivetrain_spindle','drivetrain_crank_left','drivetrain_crank_right','drivetrain_pedal_left','drivetrain_pedal_right'}
+    expected |= {f'drivetrain_chainring_{i}' for i in range(2)}
+    expected |= {f'drivetrain_cog_{i}' for i in range(10)}
+    assert names==expected
+    assert all(c['passed'] and c['closed'] and c['max_error_mm']<=.1 and c['relative_volume_error']<=.001 for c in checks)
+    assert all(c['closed'] and c['passed'] for k in ('native_roundtrip','step_roundtrip') for c in validation[k]['body_checks'])

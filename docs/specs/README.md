@@ -1,6 +1,6 @@
 # Piano di copertura BikeCraft
 
-La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le consegne di prodotto e le relative prove. Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle ruote parametriche agli altri componenti e ai relativi attacchi. L’Albarda è la fixture del primo incremento.
+La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le consegne di prodotto e le relative prove. Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle ruote parametriche agli altri componenti e ai relativi attacchi. L’Albarda è la fixture del primo incremento. Le sezioni di pianificazione sotto registrano il piano iniziale; lo stato consegnato e verificato è nel [parity report](bikecad-parity-report.md).
 
 | Specifica | Decisione che prepara |
 | --- | --- |
@@ -11,6 +11,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Adapter nativi CLI, MCP e CAD](core-native-adapters.md) | Preparazione, verifica STEP e limiti del modello di studio. |
 | [Studio WASM e Worker](core-wasm-studio.md) | Compilazione locale, parità browser, misure e limiti di distribuzione. |
 | [Core Rust nativo](core-rust-native.md) | Operazioni implementate, compilazione WASM, comandi di verifica, misure e limiti del confine. |
+| [Trasmissione generica](drivetrain-assembly.md) | Corone/cassetta, pedivelle, rapporti, primitive e limiti verificati. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
 
 ## Base da cui partire

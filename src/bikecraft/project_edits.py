@@ -9,7 +9,10 @@ from .projects import apply_geometry_transaction
 WHEEL_DRIVEN_FIELDS = {"front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"}
 
 
-def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None, seating_changes=None):
+def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None, seating_changes=None, drivetrain_changes=None):
+    drivetrain_changes = {} if drivetrain_changes is None else drivetrain_changes
+    if not isinstance(drivetrain_changes, dict):
+        raise ValueError("Drivetrain changes must be an object")
     seating_changes = {} if seating_changes is None else seating_changes
     if not isinstance(seating_changes, dict):
         raise ValueError("Seating changes must be an object")
@@ -17,7 +20,7 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     if not isinstance(front_end_changes, dict):
         raise ValueError("Modifiche ai componenti anteriori non valide.")
     if not isinstance(document, AssemblyDocument):
-        if wheel_changes or front_end_changes or seating_changes:
+        if wheel_changes or front_end_changes or seating_changes or drivetrain_changes:
             raise ValueError("Component edits require an assembly")
         return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
@@ -52,5 +55,10 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
         if seating is None:
             raise ValueError("Add seating before editing it")
         seating = {**seating.model_dump(mode="json"), **seating_changes}
-    return AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating)
+    drivetrain = document.drivetrain
+    if drivetrain_changes:
+        if drivetrain is None:
+            raise ValueError("Add drivetrain before editing it")
+        drivetrain = {**drivetrain.model_dump(mode="json"), **drivetrain_changes}
+    return AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating, drivetrain=drivetrain)
 

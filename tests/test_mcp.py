@@ -129,3 +129,25 @@ async def test_versioned_core_envelope_over_real_stdio():
             assert failure == native_runtime.execute(reject)
             assert not failure['ok'] and failure['errors'][0]['code'] and failure['errors'][0]['path']
             assert failure['request_id']=='reject' and failure['generator_versions']==response['generator_versions']
+
+
+@pytest.mark.asyncio
+async def test_drivetrain_roundtrip_and_locked_transaction_over_stdio():
+    env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):
+        async with ClientSession(r,w) as session:
+            await session.initialize()
+            assert 'assembly_drivetrain' in {t.name for t in (await session.list_tools()).tools}
+            frame=decode_result(await session.call_tool('project_new',{'preset':'road'}))['document']
+            mounted=decode_result(await session.call_tool('assembly_drivetrain',{'document':frame,'changes':{'crank_phase_deg':37}}))
+            assert mounted['drivetrain']['parameters']['crank_phase_deg']==37
+            document=mounted['document']
+            def request(payload): return {'contract_version':1,'operation':'project.geometry','payload':payload,'request_id':'drive'}
+            locked=decode_result(await session.call_tool('core_execute',{'request':request({'document':document,'constraints':{'frame_locked':True}})}))
+            assert locked['ok'] and locked['engine']['id']=='rust-native'
+            document=locked['result']['document']; original=json.loads(json.dumps(document))
+            allowed=decode_result(await session.call_tool('core_execute',{'request':request({'document':document,'drivetrain_changes':{'selected_cog':8}})}))
+            assert allowed['ok'] and allowed['result']['document']['drivetrain']['selected_cog']==8
+            rejected=decode_result(await session.call_tool('core_execute',{'request':request({'document':document,'changes':{'reach':document['frame']['geometry']['reach']+5},'drivetrain_changes':{'selected_cog':8}})}))
+            assert not rejected['ok'] and 'result' not in rejected
+            assert document==original

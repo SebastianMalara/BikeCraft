@@ -1,5 +1,7 @@
 """Scale-preserving SVG projections from the same geometry used for CAD."""
 from html import escape
+import itertools
+import math
 
 from .geometry import solve
 from .assembly import effective_frame, resolve_assembly
@@ -24,10 +26,10 @@ def _radial_outline(profile):
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
-                      front_end=resolved.get("front_end"), seating=resolved.get("seating"))
+                      front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -130,6 +132,57 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 raise ValueError("Unsupported seating primitive")
         return extents
 
+    def drivetrain_projection():
+        """Project the resolved study solids; keep their bounds available to the view."""
+        if not drivetrain:
+            return []
+        extents = []
+        for component in drivetrain['primitives']:
+            group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
+            markup.append(f'<g data-drivetrain="{group}" data-drivetrain-part="{escape(component["id"], quote=True)}">')
+            if component['kind'] == 'annulus':
+                center=component['center_mm']; x,y=project(center)
+                outer,inner=component['outer_radius_mm'],component['inner_radius_mm']
+                if view == 'side':
+                    ring(center,outer,'#55635c',2)
+                    ring(center,inner,'#84968b',1.2)
+                    extents.extend([(x-outer,y-outer),(x+outer,y+outer)])
+                else:
+                    half=component['thickness_mm']/2
+                    markup.append(f'<rect x="{x-outer:.3f}" y="{y-half:.3f}" width="{2*outer:.3f}" height="{2*half:.3f}" fill="#697970"/>')
+                    extents.extend([(x-outer,y-half),(x+outer,y+half)])
+            elif component['kind'] == 'oriented_box':
+                center=component['center_mm']; axes=[component[k] for k in ('x_axis','y_axis','z_axis')]
+                half=[v/2 for v in component['dimensions_mm']]
+                vertices=[]
+                for signs in itertools.product((-1,1),repeat=3):
+                    point=[center[i]+sum(signs[j]*half[j]*axes[j][i] for j in range(3)) for i in range(3)]
+                    vertices.append(project(point))
+                points=sorted(set(vertices))
+                def turn(a,b,c): return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+                def hull_half(sequence):
+                    hull=[]
+                    for point in sequence:
+                        while len(hull)>=2 and turn(hull[-2],hull[-1],point)<=1e-9: hull.pop()
+                        hull.append(point)
+                    return hull
+                hull=hull_half(points)[:-1]+hull_half(reversed(points))[:-1]
+                coords=' '.join(f'{x:.3f},{y:.3f}' for x,y in hull)
+                markup.append(f'<polygon points="{coords}" fill="#63766a" stroke="#44564b" stroke-width="1" stroke-linejoin="round"/>')
+                extents.extend(vertices)
+            elif component['kind'] == 'cylinder':
+                a,b=component['start_mm'],component['end_mm']; radius=component['diameter_mm']/2
+                if view == 'side':
+                    ring(a,radius,'#52665a',2,'#90a298')
+                    x,y=project(a); extents.extend([(x-radius,y-radius),(x+radius,y+radius)])
+                else:
+                    polyline([a,b],'#778a7f',component['diameter_mm'])
+                    for point in (a,b):
+                        x,y=project(point); extents.extend([(x-radius,y-radius),(x+radius,y+radius)])
+            else: raise ValueError('Unsupported drivetrain primitive')
+            markup.append('</g>')
+        return extents
+
     if view == "side":
         if wheels:
             for wheel in wheels.values():
@@ -175,7 +228,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in seating_projection():
+        for x, y in seating_projection() + drivetrain_projection():
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
@@ -199,7 +252,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in seating_projection():
+        for x, y in seating_projection() + drivetrain_projection():
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

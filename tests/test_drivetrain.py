@@ -1,0 +1,91 @@
+"""Independent geometric and arithmetic witnesses for the generic drivetrain."""
+import copy
+import math
+from pathlib import Path
+import json
+import pytest
+from pydantic import ValidationError
+from bikecraft.assembly import add_drivetrain, add_front_end, add_seating, load_project, resolve_assembly
+from bikecraft.drivetrain import DrivetrainSpec
+from bikecraft.project_edits import apply_project_changes
+
+
+def sample():
+    return load_project(json.loads(Path('examples/albarda-custom-assembly.json').read_text()))
+
+
+def test_drivetrain_gearing_and_datums():
+    assembly = add_drivetrain(sample())
+    result = resolve_assembly(assembly); drive = result['drivetrain']; spec=assembly.drivetrain
+    assert len(spec.chainrings)==2 and len(spec.cassette)==10
+    assert len(drive['metrics']['combinations']) == 20
+    rear=result['geometry']['points']['rear_axle']
+    assert drive['datums']['bb_origin'] == [0,0,0]
+    assert drive['datums']['rear_axle'] == pytest.approx(rear)
+    assert drive['datums']['chainring_centers'][0] == [0,-47.5,0]
+    assert drive['datums']['cog_centers'][4] == pytest.approx([rear[0],-42,rear[2]])
+    assert drive['datums']['pedal_mount_right'] == pytest.approx([170,-75,0])
+    assert drive['datums']['pedal_mount_left'] == pytest.approx([-170,75,0])
+    assert abs(drive['datums']['pedal_mount_left'][1]-drive['datums']['pedal_mount_right'][1]) == spec.q_factor_mm
+    ring=drive['primitives'][1]
+    assert ring['outer_radius_mm'] == pytest.approx(12.7/(2*math.sin(math.pi/40)))
+    assert drive['metrics']['chainline_offset_mm'] == pytest.approx(5.5)
+    assert drive['metrics']['ideal_loop_length_mm'] is None
+    selected=drive['metrics']['selected']; radius=assembly.wheels.rear.tire_bsd_mm/2+assembly.wheels.rear.tire_height_mm
+    assert selected['ratio'] == pytest.approx(40/19)
+    assert selected['rollout_mm'] == pytest.approx(2*math.pi*radius*40/19)
+    assert selected['gear_inches'] == pytest.approx(2*radius/25.4*40/19)
+    assert selected['gain_ratio'] == pytest.approx(radius/170*40/19)
+    assert selected['speed_kph'] == pytest.approx(selected['rollout_mm']*90*60/1e6)
+    assert drive['metrics']['front_chainline_mean_mm'] == pytest.approx(45)
+    assert drive['metrics']['rear_chainline_mean_mm'] == pytest.approx(40)
+    bodies={p['id']:p for p in drive['primitives']}
+    spindle=bodies['spindle']; left=bodies['crank_left'];right=bodies['crank_right']
+    assert spindle['end_mm'][1] == pytest.approx(left['center_mm'][1])
+    assert spindle['start_mm'][1] == pytest.approx(right['center_mm'][1])
+
+
+def test_drivetrain_coplanar_loop_and_wheel_following():
+    initial=add_drivetrain(sample())
+    params={'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
+            'cassette':[{'teeth':20,'chainline_mm':45,'thickness_mm':2}],
+            'selected_chainring':0,'selected_cog':0,'crank_phase_deg':90}
+    doc=apply_project_changes(initial,{}, {},drivetrain_changes=params)
+    solved=resolve_assembly(doc); drive=solved['drivetrain']; rear=solved['geometry']['points']['rear_axle']
+    r1=12.7/(2*math.sin(math.pi/40));r2=12.7/(2*math.sin(math.pi/20));c=math.hypot(rear[0],rear[2]);diff=r1-r2
+    expected=2*math.sqrt(c*c-diff*diff)+math.pi*(r1+r2)+2*diff*math.asin(diff/c)
+    assert drive['metrics']['ideal_loop_length_mm'] == pytest.approx(expected)
+    assert drive['datums']['pedal_mount_right'] == pytest.approx([0,-75,170],abs=1e-10)
+    moved=apply_project_changes(doc,{'chainstay':doc.frame.geometry.chainstay+10},{'rear':{'tire_height_mm':48}})
+    revised=resolve_assembly(moved)['drivetrain']
+    assert revised['datums']['rear_axle'] != pytest.approx(drive['datums']['rear_axle'])
+    assert revised['datums']['cog_centers'][0][0] == pytest.approx(revised['datums']['rear_axle'][0])
+    assert revised['metrics']['selected']['rollout_mm'] == pytest.approx(2*math.pi*359*2)
+    assert revised['metrics']['ideal_loop_length_mm'] != pytest.approx(expected)
+
+
+def test_drivetrain_validation_and_atomic_edits():
+    assembly=add_seating(add_front_end(add_drivetrain(sample())))
+    saved=copy.deepcopy(assembly.model_dump(mode='json'))
+    for edits in ({'selected_cog':10}, {'cadence_rpm':True}, {'crank_phase_deg':'nan'},
+                  {'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}, {'teeth':24,'chainline_mm':46,'thickness_mm':3}]},
+                  {'cassette':[]}, {'chainrings':[{'teeth':True,'chainline_mm':45,'thickness_mm':3}]}):
+        with pytest.raises(ValidationError): apply_project_changes(assembly,{}, {},drivetrain_changes=edits)
+        assert assembly.model_dump(mode='json') == saved
+    revised=apply_project_changes(assembly,{}, {},drivetrain_changes={'crank_phase_deg':37})
+    assert revised.seating == assembly.seating and revised.front_end == assembly.front_end
+    assert revised.drivetrain.crank_phase_deg == 37
+    with pytest.raises(ValidationError): DrivetrainSpec(q_factor_mm=50,crank_arm_thickness_mm=25)
+
+
+def test_drivetrain_three_by_fourteen_and_legacy_roundtrip():
+    doc=sample().model_dump(mode='json'); doc.pop('drivetrain', None)
+    restored=load_project(doc); assert restored.drivetrain is None
+    assembly=add_drivetrain(restored)
+    rings=[{'teeth':x,'chainline_mm':45+4*i,'thickness_mm':3} for i,x in enumerate((24,34,44))]
+    cogs=[{'teeth':10+i,'chainline_mm':20+3*i,'thickness_mm':2} for i in range(14)]
+    updated=apply_project_changes(assembly,{}, {},drivetrain_changes={'chainrings':rings,'cassette':cogs,'selected_chainring':2,'selected_cog':13})
+    assert load_project(updated.model_dump(mode='json')) == updated
+    result=resolve_assembly(updated)['drivetrain']
+    assert len(result['metrics']['combinations']) == 42
+    assert result['metrics']['selected']['ratio'] == pytest.approx(44/23)

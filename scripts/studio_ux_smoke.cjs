@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-project'];
+const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-project'];
 const selector = '.inspector-section[name="inspector"]';
 
 function waitUntilReady(page) {
@@ -36,7 +36,7 @@ async function observePreview(page) {
       };
     });
     page.on('request', (request) => {
-      if (/\/api\/(preview|new|front-end|seating)$/.test(request.url())) serverCalculations.push(request.url());
+      if (/\/api\/(preview|new|front-end|seating|drivetrain)$/.test(request.url())) serverCalculations.push(request.url());
     });
 }
 
@@ -265,6 +265,79 @@ async function exerciseSeating(page) {
   await editAndReadPreview(page, () => compression.fill('100'));
   await page.locator('#seating-post').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-seating-desktop.png') });
+  await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
+}
+
+async function exerciseDrivetrain(page) {
+  const undo = page.locator('#undo-edit');
+  const redo = page.locator('#redo-edit');
+  const attach = page.getByRole('button', { name: 'Aggiungi trasmissione' });
+  const crankset = page.getByRole('button', { name: 'Guarnitura', exact: true });
+  const cassette = page.getByRole('button', { name: 'Cassetta', exact: true });
+  const ring = page.getByLabel('Corona attiva');
+  const cog = page.getByLabel('Pignone attivo');
+  const table = page.locator('#drivetrain-gears');
+  await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Space'));
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  const mounted = await editAndReadPreview(page, () => attach.press('Enter'));
+  assert.deepEqual(mounted.document.drivetrain.chainrings.map(({teeth}) => teeth), [40, 24]);
+  assert.equal(mounted.document.drivetrain.cassette.length, 10);
+  assert.equal(await crankset.evaluate((button) => button === document.activeElement), true);
+  assert.equal(await page.locator('#drivetrain-details details[open]').count(), 0);
+  assert.equal((await editAndReadPreview(page, () => undo.press('Enter'))).document.drivetrain ?? null, null);
+  assert.equal(await attach.isVisible(), true);
+  await editAndReadPreview(page, () => redo.press('Enter'));
+
+  const chosen = await editAndReadPreview(page, () => cog.selectOption('6'));
+  assert.equal(chosen.drivetrain.metrics.selected.ratio, 40 / 24);
+  assert.equal(await page.locator('#drivetrain-ratio').innerText(), (40 / 24).toFixed(2));
+  const cadence = page.getByLabel('Cadenza (giri/min)');
+  const faster = await editAndReadPreview(page, () => cadence.fill('100'));
+  assert.ok(faster.drivetrain.metrics.selected.speed_kph > chosen.drivetrain.metrics.selected.speed_kph);
+  await editAndReadPreview(page, () => page.getByLabel('Lunghezza pedivella (mm)').fill('172.5'));
+  await table.locator('summary').press('Space');
+  assert.equal(await table.locator('tbody tr').count(), 10);
+  assert.equal(await table.locator('td[aria-current="true"]').count(), 1);
+  await table.locator('summary').press('Enter');
+
+  await crankset.press('Space');
+  const addRing = page.getByRole('button', { name: 'Aggiungi corona' });
+  assert.equal((await editAndReadPreview(page, () => addRing.press('Enter'))).document.drivetrain.chainrings.length, 3);
+  assert.equal(await addRing.isDisabled(), true);
+  await editAndReadPreview(page, () => ring.selectOption('2'));
+  const removed = await editAndReadPreview(page, () => page.getByRole('button', { name: 'Rimuovi corona 3' }).press('Enter'));
+  assert.equal(removed.document.drivetrain.chainrings.length, 2);
+  assert.equal(removed.document.drivetrain.selected_chainring, 1);
+  assert.equal((await editAndReadPreview(page, () => undo.press('Enter'))).document.drivetrain.selected_chainring, 2);
+  await editAndReadPreview(page, () => redo.press('Space'));
+
+  await openPanel(page, 'panel-project', 'Enter');
+  await clickDrawingStroke(page, page.locator('#drawing [data-drivetrain-part="cog_9"] circle').first(), 'circle');
+  await assertOpenPanel(page, 'panel-drivetrain');
+  assert.equal(await cassette.getAttribute('aria-pressed'), 'true');
+  const added = await editAndReadPreview(page, () => page.getByRole('button', { name: 'Aggiungi pignone' }).press('Space'));
+  assert.equal(added.document.drivetrain.cassette.length, 11);
+  const line = page.locator('#drivetrain-cassette-10-chainline_mm');
+  await page.evaluate(() => { window.__holdCore = true; });
+  try {
+    await line.fill(String(added.document.drivetrain.cassette[9].chainline_mm));
+    await openPanel(page, 'panel-project', 'Enter');
+  } finally {
+    await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  }
+  await page.locator('#drivetrain-cassette-10-chainline_mm[aria-invalid="true"]').waitFor();
+  await assertOpenPanel(page, 'panel-drivetrain');
+  assert.equal(await page.locator('#drivetrain-error').isVisible(), true);
+  assert.equal(await page.locator('#save').isDisabled(), true);
+  await page.getByRole('button', { name: 'Ripristina quote valide' }).press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await line.inputValue()), added.document.drivetrain.cassette[10].chainline_mm);
+  await editAndReadPreview(page, () => page.locator('#drivetrain-cassette-10-teeth').fill('42'));
+  const selected = await editAndReadPreview(page, () => cog.selectOption('10'));
+  assert.equal(selected.drivetrain.metrics.selected.ratio, 24 / 42);
+  await page.locator('#drivetrain-cassette summary').press('Space');
+  await page.locator('#drivetrain-primary').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-desktop.png') });
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
@@ -576,6 +649,7 @@ async function run() {
     assert.equal(await stemLength.getAttribute('aria-invalid'), null);
     await exerciseHandlebar(page);
     await exerciseSeating(page);
+    await exerciseDrivetrain(page);
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#save').click();
@@ -592,6 +666,9 @@ async function run() {
     assert.equal(saved.seating.dropper_compression_mm, 100);
     assert.equal(saved.seating.saddle_tilt_deg, -8);
     assert.equal(saved.seating.free_insertion_depth_mm, null);
+    assert.equal(saved.drivetrain.crank_length_mm, 172.5);
+    assert.equal(saved.drivetrain.selected_cog, 10);
+    assert.equal(saved.drivetrain.cassette[10].teeth, 42);
     assert.equal(saved.frame.geometry.reach, pilot.controls.reach);
     assert.equal(saved.frame.geometry.stack, pilot.controls.stack);
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
@@ -602,6 +679,9 @@ async function run() {
     assert.equal(await ett.isVisible(), true);
     assert.equal(await ett.inputValue(), displayedEtt);
     await assertNoHorizontalOverflow(page);
+    await openPanel(page, 'panel-drivetrain', 'Enter');
+    assert.equal(await page.getByLabel('Pignone attivo').inputValue(), '10');
+    assert.equal(await page.getByLabel('Cadenza (giri/min)').inputValue(), '100');
     await openPanel(page, 'panel-seating', 'Enter');
     assert.equal(await page.getByLabel('Tipo di reggisella').inputValue(), 'dropper');
     assert.equal(await page.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
@@ -645,6 +725,13 @@ async function run() {
     assert.equal(await mobile.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
     await assertNoHorizontalOverflow(mobile);
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-seating-mobile.png') });
+    await openPanel(mobile, 'panel-drivetrain', 'Enter');
+    await mobile.locator('#drivetrain-gears summary').press('Space');
+    assert.equal(await mobile.locator('#drivetrain-gears tbody tr').count(), 11);
+    assert.equal(await mobile.getByLabel('Pignone attivo').inputValue(), '10');
+    await assertNoHorizontalOverflow(mobile);
+    await mobile.locator('#drivetrain-gears summary').scrollIntoViewIfNeeded();
+    await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-mobile.png') });
     await editAndReadPreview(mobile, () => mobile.locator('[data-view="cockpit"]').press('Space'));
     await openPanel(mobile, 'panel-cockpit', 'Enter');
     await mobile.locator('[data-select-front-end="handlebar"]').press('Enter');
