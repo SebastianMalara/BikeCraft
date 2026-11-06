@@ -118,6 +118,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute", "theoretical_volume_mm3_absolute"]
     },
     {
+      "id": "assembly.seating",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["changes"],
+      "result": "assembly document with generic seatpost and saddle",
+      "fixtures": ["bent_seat.json"],
+      "independent_proof": "Upper seat tangent, dropper travel, insertion status and saddle reference.",
+      "tests": ["test_seating_upper_tangent_and_reference", "test_seating_validation_and_atomic_edits"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute"],
+      "proof_suite": "tests/test_seating.py"
+    },
+    {
       "id": "assembly.front_end",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

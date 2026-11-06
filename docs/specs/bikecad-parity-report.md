@@ -1,6 +1,6 @@
 # Rapporto di parità BikeCAD Pro
 
-Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 verificato localmente, [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43) in revisione. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella verificato localmente. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
 ## Come leggere il rapporto
 
@@ -37,7 +37,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
 | BC-014 | Trasmissione e freni | **Assente** come assieme e analisi configurabili. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-015 | Distinta, massa e baricentro | **Assente** per distinta, massa e baricentro della bici: i volumi di singoli tubi sono solo un prerequisito e non costituiscono una stima della massa complessiva. | [Test volume](../../tests/test_core_contract.py) |
-| BC-016 | Rider e fit | **Assente** per il flusso fit configurabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper e quote del riferimento; manichino, formule fit, vincoli altezza/XY e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
@@ -59,6 +59,14 @@ Priorità di prodotto: completare e verificare l'assieme generico e i suoi expor
 Le icone affiancano le etichette di azioni, viste e gruppi; non introducono nuove viste o capacità di disegno. Sono stati verificati tastiera, mobile e recupero degli errori. Il test a 720 × 500 CSS px è un proxy di reflow: zoom reale al 200% e screen reader restano non verificati. Il nuovo strumento MCP restituisce il contratto nativo completo senza cambiare le risposte degli strumenti esistenti; è un avanzamento BikeCraft, non una prova di equivalenza a BikeCAD.
 
 Prove locali dell’incremento: **332 test Python**, incluse integrazioni Rust, MCP reale, SolidCraft e HTTP editor–download; **21 test Rust**; **26 casi WASM** confrontati con Python e nativo e **14 anteprime** confrontate con il riferimento Python. Prove GUI e quattro scenari Worker passati. Nessun nuovo caso diretto BikeCAD eseguito. [Adapter e limiti](core-native-adapters.md) · [Protocollo nativo](../../tests/test_native_runtime.py) · [Canali](../../tests/test_native_channels.py) · [STEP](../../tests/test_solidcraft_native.py) · [UX-SOP](studio-ux.md).
+
+## Incremento R2 · Sella e reggisella
+
+**Nuova capacità BikeCraft, equivalenza BikeCAD non verificata.** BC-016 passa da assente a parziale per la sola geometria sella/reggisella. Sono disponibili regolazioni parametriche, corsa/compressione dropper, asse sul tratto superiore del piantone e quote derivate del riferimento sella. Il volume della sella è un ellissoide di studio; rail, morsetti e superfici reali non sono modellati. Il controllo sulla profondità fornita confronta due lunghezze, non esegue una collisione interna del telaio.
+
+La documentazione BikeCAD definisce l’altezza come distanza diretta BB–riferimento sella, permette di scegliere quel riferimento e di mantenere l’altezza durante le regolazioni. BikeCraft usa la stessa convenzione di distanza ma fissa il riferimento al centro superiore del proprio ingombro e ricava l’altezza dall’esposizione del reggisella. Non implementa ancora altezza pilotante, posizione XY vincolata o compensazione automatica. Fonti ufficiali consultate il 6 novembre 2026; nessuna nuova prova nell’app Pro. [Altezza sella](https://www.bikecad.ca/saddle_height) · [Riferimento sella](https://www.bikecad.ca/saddle_reference_point) · [Posizionamento](https://www.bikecad.ca/saddle_position).
+
+L’incremento ha superato **355 test Python**, **21 test Rust**, **32 casi WASM e 20 anteprime**, oltre alle prove browser desktop/mobile, recupero e uso offline. I test includono export e riapertura STEP con sella inclinata e dropper completamente compresso. Le prove interne e i relativi limiti sono riportati nel [contratto dell’incremento](seating-assembly.md). Il caso CSV 20.1 rimane l’unico confronto numerico diretto conservato con BikeCAD; la 24.5 rimane documentale.
 
 ## Aggiornamento a ogni PR
 

@@ -201,6 +201,39 @@ def compile_assembly(document):
             plan['commands'].append(command('solid.cylinder', diameter=primitive['diameter_mm'],
                 height=norm(delta), base=start, axis=unit(delta), operation='new', body_name=name, name=name))
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#718b7b'))
+    if assembly.get('seating'):
+        plan['limitations'].append('Saddle is a 33-section loft approximation to an ellipsoid, with small flat end caps at 0.01 rad from each pole; only its bounding box is checked against the ideal (0.1 mm), not the whole surface. Saddle and seatpost are generic study proxies, not vendor geometry or fit or strength certification.')
+        for primitive in assembly['seating']['primitives']:
+            name = 'seating_' + primitive['id']
+            if primitive['kind'] == 'cylinder':
+                start, end = primitive['start_mm'], primitive['end_mm']
+                delta = sub(end, start)
+                plan['commands'].append(command('solid.cylinder', diameter=primitive['diameter_mm'],
+                    height=norm(delta), base=start, axis=unit(delta), operation='new', body_name=name, name=name))
+            elif primitive['kind'] == 'ellipsoid':
+                # Elliptic sections make a closed, STEP-exportable approximation
+                # of the resolved ellipsoid, with very small end caps.
+                center = primitive['center_mm']; along = primitive['x_axis']
+                lateral = primitive['y_axis']; vertical = primitive['z_axis']
+                sections = []
+                for index in range(33):
+                    t = .01 + (math.pi-.02)*index/32
+                    station = -math.cos(t)
+                    origin = [c + station*primitive['length_mm']/2*a for c,a in zip(center,along)]
+                    sketch = f'{name}_section_{index}'
+                    plan['commands'].append(command('sketch.create', plane={'origin':origin,'x_dir':lateral,'y_dir':vertical}, name=sketch))
+                    factor=math.sin(t)
+                    width, thickness = primitive['width_mm']/2*factor, primitive['thickness_mm']/2*factor
+                    major = [width,0] if width >= thickness else [0,thickness]
+                    plan['commands'].append(command('sketch.ellipse', center=[0,0],
+                        major=major, minor_radius=min(width,thickness)))
+                    plan['commands'].append(command('sketch.constraint.fix', entities=['e1'], fixed=True))
+                    sections.append({'sketch':sketch})
+                    plan['commands'].append(command('sketch.finish'))
+                plan['commands'].append(command('solid.loft', sections=sections, operation='new', body_name=name, name=name+'_loft'))
+            else:
+                raise ValueError('Unsupported seating primitive')
+            plan['commands'].append(command('appearance.assign', bodies=[name], color='#718b7b'))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
 
@@ -268,6 +301,34 @@ def validate_front_end_bounds(assembly, measurements):
         if not math.isfinite(error) or error > .1:
             raise RuntimeError(f'{name}: front-end dimensions differ by {error:g} mm')
         checks.append({'body': name, 'expected_bbox_mm': expected, 'max_error_mm': error, 'passed': True})
+    return checks
+
+
+def validate_seating_bounds(assembly, measurements):
+    """Compare seating envelope bodies with the core's resolved primitives."""
+    bodies = {body['name']: body for body in measurements['bodies']}
+    checks = []
+    for primitive in (assembly.get('seating') or {}).get('primitives', []):
+        if primitive['kind'] == 'cylinder':
+            start, end = primitive['start_mm'], primitive['end_mm']
+            axis = unit(sub(end, start)); radius = primitive['diameter_mm']/2
+            extent = [radius*math.sqrt(max(0, 1-component**2)) for component in axis]
+            expected = {'min':[min(a,b)-r for a,b,r in zip(start,end,extent)],
+                        'max':[max(a,b)+r for a,b,r in zip(start,end,extent)]}
+        elif primitive['kind'] == 'ellipsoid':
+            center = primitive['center_mm']
+            axes = [primitive['x_axis'], primitive['y_axis'], primitive['z_axis']]
+            radii = [primitive['length_mm']/2, primitive['width_mm']/2, primitive['thickness_mm']/2]
+            extent = [math.sqrt(sum((r*axis[i])**2 for r,axis in zip(radii,axes))) for i in range(3)]
+            expected = {'min':[v-r for v,r in zip(center,extent)], 'max':[v+r for v,r in zip(center,extent)]}
+        else:
+            raise ValueError('Unsupported seating primitive')
+        name='seating_'+primitive['id']
+        actual=bodies[name]['bbox']
+        error=max(abs(value-target) for edge in ('min','max') for value,target in zip(actual[edge],expected[edge]))
+        if not math.isfinite(error) or error > .1:
+            raise RuntimeError(f'{name}: seating dimensions differ by {error:g} mm')
+        checks.append({'body':name,'expected_bbox_mm':expected,'max_error_mm':error,'passed':True})
     return checks
 
 
@@ -381,6 +442,7 @@ async def build_plan(spec, plan, document, *, root=None):
                     frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
+                    seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     await call('save',{'path':str(folder/'frame.solidcraft')})
                     await call('export',{'path':str(folder/'frame.step')})
                     step_path = folder/'frame.step'
@@ -395,6 +457,8 @@ async def build_plan(spec, plan, document, *, root=None):
                         validation['wheel_checks'] = wheel_checks
                     if front_end_checks:
                         validation['front_end_checks'] = front_end_checks
+                    if seating_checks:
+                        validation['seating_checks'] = seating_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

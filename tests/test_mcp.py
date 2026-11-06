@@ -45,6 +45,15 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert attached['document']['front_end']['stem_length_mm'] == 100
             resolved=decode_result(await s.call_tool('assembly_solve', {'document':attached['document']}))
             assert resolved['front_end'] == attached['front_end']
+            seated=decode_result(await s.call_tool('assembly_seating', {
+                'document':attached['document'], 'changes':{'post_kind':'dropper','dropper_travel_mm':150}}))
+            assert seated['document']['front_end'] == attached['document']['front_end']
+            assert seated['seating']['metrics']['available_insertion'] == 'unknown'
+            lowered=decode_result(await s.call_tool('assembly_seating', {
+                'document':seated['document'], 'changes':{'dropper_compression_mm':150}}))
+            assert lowered['seating']['metrics']['saddle_height_mm'] < seated['seating']['metrics']['saddle_height_mm']
+            assert (await s.call_tool('assembly_seating', {
+                'document':lowered['document'], 'changes':{'insertion_mm':10}})).isError
             assert (await s.call_tool('assembly_front_end', {
                 'document':attached['document'], 'changes':{'stem_bar_clamp_diameter_mm':35}})).isError
             drop=decode_result(await s.call_tool('assembly_front_end', {

@@ -66,6 +66,28 @@ def test_cli_missing_native_host_is_actionable(tmp_path):
     assert 'Traceback' not in result.stderr
 
 
+def test_seating_cli_mcp_native_roundtrip(tmp_path, monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Python solver was called')
+    monkeypatch.setattr(assembly, 'resolve_assembly', forbidden)
+    frame = server.project_new('gravel')['document']
+    mounted = server.assembly_seating(frame, {'post_kind': 'dropper', 'dropper_travel_mm': 150})
+    assert mounted['seating']['metrics']['available_insertion'] == 'unknown'
+    model = assembly.AssemblyDocument.model_validate(mounted['document'])
+    assert server.assembly_solve(model)['seating'] == mounted['seating']
+    path = tmp_path / 'seated.json'
+    path.write_text(json.dumps(mounted['document']))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'seating', str(path),
+        '--changes', '{"dropper_compression_mm":150}'], env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    lowered = json.loads(result.stdout)
+    solved = server.assembly_solve(assembly.AssemblyDocument.model_validate(lowered))['seating']
+    assert solved['metrics']['saddle_height_mm'] < mounted['seating']['metrics']['saddle_height_mm']
+    assert lowered['frame'] == mounted['document']['frame']
+    assert lowered['seating']['dropper_compression_mm'] == 150
+
+
 def test_cli_nonfinite_json_is_rejected_without_traceback(tmp_path):
     request = tmp_path / 'request.json'
     request.write_text('{"contract_version":1,"operation":"project.new","payload":{"name":1e999}}')

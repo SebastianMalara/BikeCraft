@@ -1,5 +1,6 @@
 """Scale-preserving SVG projections from the same geometry used for CAD."""
 from html import escape
+import math
 
 from .geometry import solve
 from .assembly import effective_frame, resolve_assembly
@@ -24,10 +25,10 @@ def _radial_outline(profile):
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
-                      front_end=resolved.get("front_end"))
+                      front_end=resolved.get("front_end"), seating=resolved.get("seating"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -79,6 +80,40 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
             markup.append("</g>")
         markup.append("</g>")
 
+    def seating_projection():
+        """Draw generic envelope proxies; return conservative projected bounds."""
+        if not seating:
+            return []
+        extents = []
+        for component in seating["primitives"]:
+            if component["kind"] == "cylinder":
+                a, b = project(component["start_mm"]), project(component["end_mm"])
+                radius = component["diameter_mm"] / 2
+                markup.append('<g data-seating="post">')
+                polyline([component["start_mm"], component["end_mm"]], "#718b7b", component["diameter_mm"])
+                markup.append('</g>')
+                extents.extend([(x + dx*radius, y + dy*radius) for x, y in (a, b) for dx in (-1, 1) for dy in (-1, 1)])
+            elif component["kind"] == "ellipsoid":
+                center = component["center_mm"]
+                a, b, c = (component[key]/2 for key in ("length_mm", "width_mm", "thickness_mm"))
+                xaxis, yaxis, zaxis = (component[key] for key in ("x_axis", "y_axis", "z_axis"))
+                # Orthographic projection of the ellipsoid onto the requested plane.
+                points = []
+                for index in range(48):
+                    t = 2*math.pi*index/48
+                    if view == "side":
+                        q = [center[j] + a*math.cos(t)*xaxis[j] + c*math.sin(t)*zaxis[j] for j in range(3)]
+                    else:
+                        rx = math.hypot(a*xaxis[0], c*zaxis[0])
+                        q = [center[0] + rx*math.cos(t), center[1] + b*math.sin(t)*yaxis[1], center[2]]
+                    points.append(project(q))
+                coords = " ".join(f"{x:.3f},{y:.3f}" for x,y in points)
+                markup.append(f'<g data-seating="saddle"><polygon points="{coords}" fill="#718b7b" stroke="#52695a"/></g>')
+                extents.extend(points)
+            else:
+                raise ValueError("Unsupported seating primitive")
+        return extents
+
     if view == "side":
         if wheels:
             for wheel in wheels.values():
@@ -124,6 +159,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
+        for x, y in seating_projection():
+            x0, x1 = min(x0, x-25), max(x1, x+25)
+            z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
     else:
         width = spec.rear_tire_width or 50
@@ -145,6 +183,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
+        for x, y in seating_projection():
+            x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)
     title = "Profilo del telaio" if view == "side" else "Carro in pianta"

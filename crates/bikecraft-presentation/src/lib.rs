@@ -141,11 +141,73 @@ fn wheel(m: &mut String, w: &Value, side: bool) {
     }
     m.push_str("</g>");
 }
+// Orthographic projections of the same generic seating envelopes used by CAD.
+fn seating_projection(
+    m: &mut String,
+    seating: Option<&Value>,
+    side: bool,
+) -> CoreResult<Vec<(f64, f64)>> {
+    let Some(seating) = seating else {
+        return Ok(vec![]);
+    };
+    let mut extent = Vec::new();
+    for c in seating["primitives"]
+        .as_array()
+        .ok_or_else(|| CoreError::validation("Invalid seating primitives"))?
+    {
+        match c["kind"].as_str() {
+            Some("cylinder") => {
+                let start = p(&c["start_mm"]);
+                let end = p(&c["end_mm"]);
+                let radius = n(&c["diameter_mm"]) / 2.;
+                m.push_str("<g data-seating=\"post\">");
+                poly(m, &[start, end], side, "#718b7b", radius * 2.);
+                m.push_str("</g>");
+                for point in [start, end] {
+                    let y = if side { -point[2] } else { -point[1] };
+                    for dx in [-1., 1.] {
+                        for dy in [-1., 1.] {
+                            extent.push((point[0] + dx * radius, y + dy * radius));
+                        }
+                    }
+                }
+            }
+            Some("ellipsoid") => {
+                let center = p(&c["center_mm"]);
+                let x = p(&c["x_axis"]);
+                let y = p(&c["y_axis"]);
+                let z = p(&c["z_axis"]);
+                let a = n(&c["length_mm"]) / 2.;
+                let b = n(&c["width_mm"]) / 2.;
+                let d = n(&c["thickness_mm"]) / 2.;
+                let rx = (a * x[0]).hypot(d * z[0]);
+                let mut coords = Vec::new();
+                for i in 0..48 {
+                    let t = 2. * std::f64::consts::PI * (i as f64) / 48.;
+                    let (px, py) = if side {
+                        (
+                            center[0] + a * t.cos() * x[0] + d * t.sin() * z[0],
+                            -(center[2] + a * t.cos() * x[2] + d * t.sin() * z[2]),
+                        )
+                    } else {
+                        (center[0] + rx * t.cos(), -(center[1] + b * t.sin() * y[1]))
+                    };
+                    coords.push(format!("{px:.3},{py:.3}"));
+                    extent.push((px, py));
+                }
+                write!(m,"<g data-seating=\"saddle\"><polygon points=\"{}\" fill=\"#718b7b\" stroke=\"#52695a\"/></g>",coords.join(" ")).unwrap();
+            }
+            _ => return Err(CoreError::validation("Unsupported seating primitive")),
+        }
+    }
+    Ok(extent)
+}
 fn render(
     spec: &FrameSpec,
     g: &Value,
     wheels: Option<&Value>,
     front: Option<&Value>,
+    seating: Option<&Value>,
     view: &str,
 ) -> CoreResult<String> {
     if view == "cockpit" {
@@ -298,12 +360,18 @@ fn render(
                 }
             }
         }
+        for (x, y) in seating_projection(&mut m, seating, true)? {
+            x0 = x0.min(x - 25.);
+            x1 = x1.max(x + 25.);
+            z0 = z0.min(-y - 25.);
+            z1 = z1.max(-y + 25.);
+        }
         [x0, -z1, x1 - x0, z1 - z0]
     } else {
         let width = spec.rear_tire_width.unwrap_or(50.);
         let tf = rear[0] + rr;
-        let x0 = (rear[0] - 48.).min(-100.);
-        let x1 = 80f64.max(tf + 25.);
+        let mut x0 = (rear[0] - 48.).min(-100.);
+        let mut x1 = 80f64.max(tf + 25.);
         if let Some(w) = wheels {
             wheel(&mut m, &w["rear"], false);
         } else if tf > x0 {
@@ -326,10 +394,15 @@ fn render(
             false,
         );
         write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">OLD {} mm</text><text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">BB {} mm</text>",rear[0]+10.,-(spec.rear_old/2.+15.),num(spec.rear_old),spec.bb_width/2.+25.,num(spec.bb_width)).unwrap();
-        let half = (spec.rear_old / 2.)
+        let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
             + 50.;
+        for (x, y) in seating_projection(&mut m, seating, false)? {
+            x0 = x0.min(x - 25.);
+            x1 = x1.max(x + 25.);
+            half = half.max(y.abs() + 25.);
+        }
         [x0, -half, x1 - x0, 2. * half]
     };
     let title = if side {
@@ -462,9 +535,13 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .map(|r| &r["front_end"])
         .filter(|v| !v.is_null());
-    let svg = render(&spec, &geometry, wheels, front_end, view)?;
+    let seating = resolved
+        .as_ref()
+        .map(|r| &r["seating"])
+        .filter(|v| !v.is_null());
+    let svg = render(&spec, &geometry, wheels, front_end, seating, view)?;
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"metrics":{"wheelbase":geometry["wheelbase_frame_coordinates"],"pitch":geometry["ground_pitch_deg"],"seat_id":spec.seat_od-2.*spec.seat_wall}}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"seating":seating,"metrics":{"wheelbase":geometry["wheelbase_frame_coordinates"],"pitch":geometry["ground_pitch_deg"],"seat_id":spec.seat_od-2.*spec.seat_wall}}),
     )
 }
 

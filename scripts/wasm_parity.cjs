@@ -104,7 +104,7 @@ async function main() {
     await Promise.all(pendingTransfers);
     if (!transfers['/wasm/bikecraft_wasm.js'] || !transfers['/wasm/bikecraft_wasm_bg.wasm']) throw Error('WASM module and glue downloads were not observed');
     const p95 = samples => [...samples].sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
-    const expectedOperations = ['assembly.front_end','assembly.solve','component.place','document.compare','document.normalize','frame.interfaces','frame.solve','project.geometry','project.new','project.presets','tube.cut'];
+    const expectedOperations = ['assembly.front_end','assembly.seating','assembly.solve','component.place','document.compare','document.normalize','frame.interfaces','frame.solve','project.geometry','project.new','project.presets','tube.cut'];
     const operations = [...new Set(cases.cases.map(c=>c.request.operation))].sort();
     if (operations.join('\0') !== expectedOperations.join('\0')) throw Error('Domain operation coverage is incomplete');
     const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
