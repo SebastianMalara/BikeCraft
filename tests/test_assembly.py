@@ -40,6 +40,15 @@ def test_different_radii_ground_wheelbase(assembly):
     assert resolved["ground"]["wheelbase_mm"] == pytest.approx(math.sqrt(axle_distance**2 - 7.88**2))
 
 
+def test_top_view_tire_outline_hides_inner_bead(assembly):
+    drawing = ElementTree.fromstring(draw_assembly(assembly, "top"))
+    tire = drawing.find('.//*[@data-wheel="wheel.rear"]/*[@data-wheel-part="tire"]')
+    points = [tuple(map(float, point.split(","))) for point in tire[0].attrib["points"].split()]
+    tread_front = resolve_assembly(assembly)["geometry"]["points"]["rear_axle"][0] + 366.88
+    for station in (-12.5, 12.5):
+        assert max(x for x, y in points if y == station) == pytest.approx(tread_front, abs=0.001)
+
+
 @pytest.mark.parametrize(("edits", "error"), [
     ({"rear": {"rim_bsd_mm": 584}}, "Tire BSD"),
     ({"rear": {"hub_old_mm": 135}}, "Rear hub OLD"),

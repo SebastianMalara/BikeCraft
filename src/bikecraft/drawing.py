@@ -5,6 +5,22 @@ from .geometry import solve
 from .assembly import effective_frame, resolve_assembly
 
 
+def _radial_outline(profile):
+    edges = list(zip(profile, profile[1:] + profile[:1]))
+    outline = []
+    for station in sorted({y for y, _ in profile}):
+        # Inner vertices can share an axial station with an outer edge.
+        radii = []
+        for (y1, r1), (y2, r2) in edges:
+            if min(y1, y2) <= station <= max(y1, y2):
+                if y1 == y2:
+                    radii.append(max(r1, r2))
+                else:
+                    radii.append(r1 + (r2 - r1) * (station - y1) / (y2 - y1))
+        outline.append((station, max(radii)))
+    return outline
+
+
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"])
@@ -51,10 +67,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None):
                 ring([x, 0, z], outer, color, 3)
                 ring([x, 0, z], inner, color, 1.5)
             else:
-                stations = {}
-                for y, radius in profile:
-                    stations[y] = max(radius, stations.get(y, 0))
-                edge = sorted(stations.items())
+                edge = _radial_outline(profile)
                 outline = [(x + radius, -y) for y, radius in edge] + [
                     (x - radius, -y) for y, radius in reversed(edge)]
                 coords = " ".join(f"{px:.3f},{py:.3f}" for px, py in outline)
