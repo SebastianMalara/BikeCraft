@@ -65,6 +65,9 @@
       <circle cx="19" cy="12" r="2.5"/>
       <path d="m8 7 11 2.5M8 17l11-2.5M8 12l3 7m0 0h3"/>
     </symbol>
+    <symbol id="icon-mass" viewBox="0 0 24 24">
+      <path d="M12 3v17m-5 1h10M4 7h16M7 7l-4 8h8zm10 0-4 8h8z"/>
+    </symbol>
   </svg>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
@@ -221,6 +224,41 @@
               </div>
               <p id="drivetrain-error" class="dialog-error" hidden></p>
             </section>
+            <section class="group mass-panel" id="mass-panel" aria-label="Distinta, masse e carichi">
+              <button id="attach-mass" type="button" disabled>Attiva analisi masse</button>
+              <div id="mass-details" hidden>
+                <p>Masse unitarie in grammi e quantità dichiarate. Le voci mancanti restano visibili nella distinta.</p>
+                <dl id="mass-summary" class="mass-summary"></dl>
+                <label class="editor-label" for="mass-item">Elemento della distinta</label>
+                <select id="mass-item" aria-describedby="mass-item-status"></select>
+                <p id="mass-item-status"></p>
+                <div class="actions">
+                  <button id="edit-mass" type="button">Modifica dati</button>
+                  <button id="reconfirm-mass" type="button" hidden>Riconferma per questa revisione</button>
+                  <button id="remove-mass-item" type="button" hidden>Rimuovi elemento</button>
+                </div>
+                <details id="mass-load-analysis" class="advanced-controls">
+                  <summary>Baricentro e reazioni a terra</summary>
+                  <p>Baricentri nelle coordinate del telaio, con origine al centro del movimento centrale. Le reazioni verticali assumono bicicletta ferma su un piano orizzontale. Intervalli con geometria del telaio e appoggi fissi.</p>
+                  <dl id="mass-load-results" class="mass-summary"></dl>
+                  <p id="mass-load-warning" class="dialog-error" hidden></p>
+                </details>
+                <details id="mass-extra" class="advanced-controls">
+                  <summary>Componenti extra, ciclista e carichi</summary>
+                  <p>Aggiungi una voce alla distinta e completa i dati quando li hai rilevati.</p>
+                  <button id="add-mass-item" type="button">Aggiungi elemento</button>
+                </details>
+                <details id="mass-reports" class="advanced-controls">
+                  <summary>Rapporti della distinta</summary>
+                  <p>Il rapporto JSON include il progetto, la versione del motore e le fonti della revisione analizzata.</p>
+                  <div class="actions">
+                    <button id="mass-report-csv" type="button">Scarica CSV</button>
+                    <button id="mass-report-json" type="button">Scarica rapporto JSON</button>
+                  </div>
+                </details>
+              </div>
+              <p id="mass-error" class="dialog-error" hidden></p>
+            </section>
           </fieldset>
         </form>
       </aside>
@@ -234,6 +272,8 @@
         <a id="step" class="button-link">File STEP</a>
         <a id="build-report" class="button-link" hidden>Rapporto di verifica</a>
         <a id="build-manifest" class="button-link" hidden>Manifest</a>
+        <a id="build-mass-report" class="button-link" hidden>Rapporto masse</a>
+        <a id="build-bom" class="button-link" hidden>Distinta CSV</a>
       </div>
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
@@ -277,6 +317,91 @@
         <button id="cancel-csv" type="button">Annulla</button>
         <button id="preview-csv" type="submit">Verifica importazione</button>
         <button id="accept-csv" class="primary" type="button" hidden>Usa progetto importato</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="mass-editor" aria-labelledby="mass-editor-title">
+    <form id="mass-editor-form" novalidate>
+      <h2 id="mass-editor-title">Dati di massa</h2>
+      <fieldset id="mass-edit-controls">
+        <div id="mass-extra-fields" hidden>
+          <label class="editor-label" for="mass-label">Nome elemento</label>
+          <input id="mass-label" type="text">
+          <label class="editor-label" for="mass-category">Categoria</label>
+          <select id="mass-category">
+            <option value="extra_component">Componente extra</option>
+            <option value="rider">Ciclista</option>
+            <option value="cargo">Carico</option>
+          </select>
+        </div>
+        <div class="input-grid">
+          <label>Base della massa
+            <select id="mass-basis">
+              <option value="measured">Misurata</option>
+              <option value="declared" selected>Dichiarata</option>
+              <option value="calculated">Calcolata</option>
+            </select>
+          </label>
+          <label id="mass-measured-field">Massa unitaria (g)
+            <input id="mass-value" type="number" min="0" step="any">
+          </label>
+          <label class="wide">Fonte della massa
+            <input id="mass-source" type="text" aria-describedby="mass-source-help">
+          </label>
+        </div>
+        <p id="mass-source-help">Indica il riferimento della pesata, dichiarazione o stima. Per una massa sconosciuta lascia vuota la quota.</p>
+        <details id="mass-quantity-details" class="advanced-controls">
+          <summary>Quantità, variante e incertezza</summary>
+          <div class="input-grid">
+            <label id="mass-quantity-field">Quantità <input id="mass-quantity" type="number" min="1" step="1" value="1" required></label>
+            <label>Variante <input id="mass-variant" type="text"></label>
+            <label id="mass-uncertainty-field" class="wide">Incertezza della massa unitaria (g)
+              <input id="mass-uncertainty" type="number" min="0" step="any">
+            </label>
+          </div>
+        </details>
+        <details id="mass-center-details" class="advanced-controls">
+          <summary>Baricentro dell’elemento</summary>
+          <div class="input-grid">
+            <label class="wide">Base del baricentro
+              <select id="mass-center-basis">
+                <option value="">Sconosciuta</option>
+                <option value="measured">Misurata</option>
+                <option value="declared">Dichiarata</option>
+                <option value="assumed">Assunta</option>
+              </select>
+            </label>
+          </div>
+          <div id="mass-center-fields" class="input-grid" hidden>
+            <label>X baricentro (mm) <input id="mass-center-x" type="number" step="any"></label>
+            <label>Y baricentro (mm) <input id="mass-center-y" type="number" step="any"></label>
+            <label>Z baricentro (mm) <input id="mass-center-z" type="number" step="any"></label>
+            <label>Incertezza X (mm) <input id="mass-center-uncertainty-x" type="number" min="0" step="any"></label>
+            <label>Incertezza Y (mm) <input id="mass-center-uncertainty-y" type="number" min="0" step="any"></label>
+            <label>Incertezza Z (mm) <input id="mass-center-uncertainty-z" type="number" min="0" step="any"></label>
+            <label class="wide">Fonte del baricentro <input id="mass-center-source" type="text"></label>
+          </div>
+          <p>Coordinate dal centro del movimento centrale. X verso l’anteriore, Y a sinistra, Z verso l’alto.</p>
+        </details>
+        <details id="mass-calculated-details" class="advanced-controls" hidden>
+          <summary>Materiale e volume fisico</summary>
+          <p>Usa un volume fisico qualificato e tracciabile. Gli inviluppi CAD di studio sono dati di ingombro.</p>
+          <div id="mass-calculated-fields" class="input-grid">
+            <label>Materiale <input id="mass-material" type="text"></label>
+            <label>Densità (g/cm³) <input id="mass-density" type="number" min="0" step="any"></label>
+            <label>Incertezza densità (g/cm³) <input id="mass-density-uncertainty" type="number" min="0" step="any"></label>
+            <label>Fonte della densità <input id="mass-material-source" type="text"></label>
+            <label>Volume fisico (mm³) <input id="mass-volume" type="number" min="0" step="any"></label>
+            <label>Incertezza volume (mm³) <input id="mass-volume-uncertainty" type="number" min="0" step="any"></label>
+            <label class="wide">Fonte del volume fisico <input id="mass-volume-source" type="text"></label>
+          </div>
+          <label class="mass-checkbox"><input id="mass-physical-volume" type="checkbox"> Il volume è un dato fisico qualificato</label>
+        </details>
+      </fieldset>
+      <p id="mass-editor-error" class="dialog-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="cancel-mass-edit" type="button">Annulla</button>
+        <button id="apply-mass-edit" class="primary" type="submit">Applica dati</button>
       </div>
     </form>
   </dialog>

@@ -87,10 +87,19 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .front-end-panel .input-grid, .seating-panel .input-grid, .drivetrain-panel .input-grid { margin-top: 10px; }
 .front-end-panel .input-grid label { align-content: end; }
 .front-end-panel p.front-end-datum { margin: 9px 0 0; font-size: 12px; }
-.front-end-panel .dialog-error, .seating-panel .dialog-error, .drivetrain-panel .dialog-error { color: #9a2c17; margin: 9px 0 0; }
+.front-end-panel .dialog-error, .seating-panel .dialog-error, .drivetrain-panel .dialog-error, .mass-panel .dialog-error { color: #9a2c17; margin: 9px 0 0; }
 .seating-panel .actions + p { margin-top: 12px; }
 .seating-metrics, .drivetrain-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; margin: 8px 0; }
 .seating-metrics dd, .drivetrain-metrics dd { margin: 0; font-size: 13px; text-align: right; white-space: nowrap; }
+.mass-summary { display: grid; grid-template-columns: minmax(64px, .7fr) minmax(0, 1.5fr); gap: 6px 10px; margin: 10px 0; }
+.mass-summary dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+#mass-item-status[data-status="stale"], #mass-item-status[data-status="orphan"] { color: #674719; }
+#mass-item-status, #mass-editor-title { overflow-wrap: anywhere; }
+#mass-editor { width: min(500px, calc(100% - 24px)); }
+#mass-editor h2 { margin-bottom: 12px; }
+#mass-editor .input-grid { margin-top: 8px; }
+.mass-checkbox { display: block; margin: 8px 0; }
+.mass-checkbox input { width: auto; }
 .drivetrain-rows { margin: 10px 0; }
 .drivetrain-row { margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
 .drivetrain-row legend { padding: 0; font-weight: 650; }

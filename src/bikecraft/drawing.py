@@ -23,6 +23,22 @@ def _radial_outline(profile):
     return outline
 
 
+def _smooth_closed_path(points):
+    """Interpolate the projected resolved sections with short cubic segments."""
+    if len(points)<3: raise ValueError('Saddle requires at least three sections')
+    path=[f'M {points[0][0]:.3f} {points[0][1]:.3f}']; controls=[]
+    for index, point in enumerate(points):
+        previous=points[index-1]; following=points[(index+1)%len(points)]; after=points[(index+2)%len(points)]
+        # Cubic control points stay in the projected interval between these
+        # sections; their convex hull cannot exceed either resolved endpoint.
+        def bound(value,j): return min(max(value,min(point[j],following[j])),max(point[j],following[j]))
+        first=tuple(bound(point[j]+(following[j]-previous[j])/6,j) for j in range(2))
+        second=tuple(bound(following[j]-(after[j]-point[j])/6,j) for j in range(2))
+        controls.extend((first,second))
+        path.append(f'C {first[0]:.3f} {first[1]:.3f} {second[0]:.3f} {second[1]:.3f} {following[0]:.3f} {following[1]:.3f}')
+    return ' '.join(path)+' Z',controls
+
+
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
@@ -111,7 +127,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     z = section['bottom_mm'] if view == 'side' else (section['top_mm']+section['bottom_mm'])/2
                     y = 0 if view == 'side' else -section['half_width_mm']
                     points.append(project(world(section,y,z)))
-                coords = " ".join(f"{x:.3f},{y:.3f}" for x,y in points)
+                path, controls = _smooth_closed_path(points)
                 markup.append('<g data-seating="saddle">')
                 if view == 'top':
                     # Each section projects to an ellipse in the horizontal plane.
@@ -126,8 +142,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                             markup.append(f'<ellipse cx="{center[0]:.3f}" cy="{center[1]:.3f}" rx="{rx:.3f}" ry="{ry:.3f}" fill="#333b37"/>')
                         extents.extend([(center[0]-rx,center[1]-ry),(center[0]+rx,center[1]+ry)])
                 outline=' stroke="#202823" stroke-width="2" stroke-linejoin="round"' if view == 'side' else ''
-                markup.append(f'<polygon points="{coords}" fill="#333b37"{outline}/></g>')
-                extents.extend(points)
+                markup.append(f'<path data-saddle-shell="true" d="{path}" fill="#333b37"{outline}/></g>')
+                extents.extend(points+controls)
             else:
                 raise ValueError("Unsupported seating primitive")
         return extents

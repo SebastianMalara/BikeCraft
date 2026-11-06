@@ -8,6 +8,7 @@ from .geometry import solve
 from .frontend import FrontEndSpec, resolve_front_end
 from .seating import SeatingSpec, resolve_seating
 from .drivetrain import DrivetrainSpec, resolve_drivetrain
+from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
 from .specifications import SpecDocument, load_document
 
@@ -52,6 +53,7 @@ class AssemblyDocument(StrictModel):
     front_end: FrontEndSpec | None = None
     seating: SeatingSpec | None = None
     drivetrain: DrivetrainSpec | None = None
+    mass_properties: MassProperties | None = None
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
@@ -84,6 +86,13 @@ def promote_assembly(document):
     if not isinstance(document, AssemblyDocument):
         raise ValueError('Expected a frame or assembly document')
     return document
+
+
+def add_mass_properties(document):
+    document = promote_assembly(document)
+    if document.mass_properties is not None:
+        return document
+    return document.model_copy(update={'mass_properties':MassProperties()})
 
 
 def add_drivetrain(document):
@@ -178,6 +187,7 @@ def resolve_assembly(document, *, geometry=None):
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": resolve_drivetrain(document.drivetrain, geometry, spec) if document.drivetrain is not None else None,
+        "mass_properties": resolve_mass_properties(document, geometry),
         "geometry": geometry,
         "wheels": wheels,
         "ground": {

@@ -25,9 +25,9 @@ def test_seating_is_selectable_and_inside_viewbox(view):
     svg=draw_assembly(doc, view, resolved=resolved)
     assert 'data-seating="post"' in svg and 'data-seating="saddle"' in svg
     x0,y0,width,height=map(float,re.search(r'viewBox="([^"]+)"',svg).group(1).split())
-    points=re.search(r'data-seating="saddle">(?:<ellipse[^>]+/>)*<polygon points="([^"]+)"',svg).group(1)
-    for point in points.split():
-        x,y=map(float,point.split(','))
+    path=re.search(r'data-saddle-shell="true" d="([^"]+)"',svg).group(1)
+    values=[float(v) for v in re.findall(r'-?\d+\.\d+',path)]
+    for x,y in zip(values[::2],values[1::2]):
         assert x0 <= x <= x0+width and y0 <= y <= y0+height
 
 
@@ -60,10 +60,10 @@ def test_native_and_reference_share_seating_projection(view):
     a=ET.fromstring(actual['svg']); b=ET.fromstring(reference['svg'])
     assert list(map(float,a.attrib['viewBox'].split())) == pytest.approx(list(map(float,b.attrib['viewBox'].split())), abs=.001)
     ns={'svg':'http://www.w3.org/2000/svg'}
-    saddle_a=a.find('.//svg:g[@data-seating="saddle"]/svg:polygon',ns)
-    saddle_b=b.find('.//svg:g[@data-seating="saddle"]/svg:polygon',ns)
+    saddle_a=a.find('.//svg:g[@data-seating="saddle"]/svg:path[@data-saddle-shell]',ns)
+    saddle_b=b.find('.//svg:g[@data-seating="saddle"]/svg:path[@data-saddle-shell]',ns)
     assert saddle_a is not None and saddle_b is not None
-    coords=lambda node: [float(value) for point in node.attrib['points'].split() for value in point.split(',')]
+    coords=lambda node: [float(value) for value in re.findall(r'-?\d+\.\d+',node.attrib['d'])]
     assert coords(saddle_a)==pytest.approx(coords(saddle_b), abs=.001)
 
 
@@ -78,7 +78,7 @@ def test_generic_shell_has_wide_rear_narrow_nose_and_raised_tail():
     assert rear['top_mm'] > center['top_mm']
     assert rear['top_mm']-rear['bottom_mm'] > nose['top_mm']-nose['bottom_mm']
     rails=[p for p in seating['primitives'] if p['id'].startswith('saddle_rail_')]
-    assert len(rails)==6 and all(p['diameter_mm'] < 10 for p in rails)
+    assert len(rails)==20 and all(p['diameter_mm'] < 10 for p in rails)
 
 
 def test_tilted_thick_saddle_top_contains_section_projections():
@@ -97,3 +97,14 @@ def test_tilted_thick_saddle_top_contains_section_projections():
         ry=abs(shell['y_axis'][1])*section['half_width_mm']
         assert x0 <= cx-rx and cx+rx <= x0+w
         assert y0 <= cy-ry and cy+ry <= y0+h
+
+
+def test_smoothing_control_hulls_stay_between_resolved_points():
+    from bikecraft.drawing import _smooth_closed_path
+    points=[(0,0),(1,3),(50,3),(51,-10),(0,-9)]
+    _,controls=_smooth_closed_path(points)
+    for index,point in enumerate(points):
+        following=points[(index+1)%len(points)]
+        for control in controls[index*2:index*2+2]:
+            for axis in (0,1):
+                assert min(point[axis],following[axis]) <= control[axis] <= max(point[axis],following[axis])

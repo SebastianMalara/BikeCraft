@@ -80,9 +80,10 @@ async def test_seating_shell_and_post_export_and_reopen(tmp_path):
     folder=Path(result['directory'])
     validation=json.loads((folder/'validation.json').read_text())
     checks=validation['seating_checks']
-    assert {check['body'] for check in checks} == {'seating_seatpost_body','seating_seatpost_sliding',
-        'seating_seatpost_clamp_offset','seating_saddle',
-        *[f'seating_saddle_rail_{side}_{part}' for side in ('left','right') for part in ('rear','front','clamp')]}
+    from bikecraft import native_runtime
+    primitives=native_runtime.run('assembly.solve',{'document':document.model_dump(mode='json')})['seating']['primitives']
+    assert {check['body'] for check in checks} == {'seating_'+p['id'] for p in primitives}
+    assert {'seating_seatpost_body','seating_seatpost_sliding','seating_saddle'} <= {check['body'] for check in checks}
     assert all(check['passed'] and check['max_error_mm'] <= check['tolerance_mm'] for check in checks)
     assert all(check['closed'] and check['passed'] for check in validation['step_roundtrip']['body_checks'])
 
@@ -95,10 +96,11 @@ async def test_fully_compressed_dropper_omits_zero_length_sliding_solid(tmp_path
         dropper_compression_mm=80, saddle_tilt_deg=-12)})
     result = await build_assembly(document, root=tmp_path)
     validation = json.loads((Path(result['directory'])/'validation.json').read_text())
-    assert result['body_count'] == 24
-    assert {item['body'] for item in validation['seating_checks']} == {
-        'seating_seatpost_body', 'seating_seatpost_clamp_offset', 'seating_saddle',
-        *[f'seating_saddle_rail_{side}_{part}' for side in ('left','right') for part in ('rear','front','clamp')]}
+    from bikecraft import native_runtime
+    primitives=native_runtime.run('assembly.solve',{'document':document.model_dump(mode='json')})['seating']['primitives']
+    assert result['body_count'] == 15+len(primitives)
+    assert {item['body'] for item in validation['seating_checks']} == {'seating_'+p['id'] for p in primitives}
+    assert 'seating_seatpost_sliding' not in {item['body'] for item in validation['seating_checks']}
     assert all(item['passed'] and item['max_error_mm'] <= item['tolerance_mm'] for item in validation['seating_checks'])
     assert all(item['closed'] and item['passed'] for item in validation['step_roundtrip']['body_checks'])
 

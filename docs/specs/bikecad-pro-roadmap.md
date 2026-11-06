@@ -81,3 +81,10 @@ BC-005 rimane aperta per aggiornamenti e identità delle feature CAD in situ; BC
 L’incremento monta pedivelle, pedali, una–tre corone e una–quattordici ruote dentate della cassetta come primitive generiche condivise da SVG e CAD. Le quote delle singole corone/pignoni e la marcia selezionata sono persistenti; linee catena e tabella dei rapporti si aggiornano con cadenza, pedivelle e ruota posteriore. Lo Studio raccoglie configurazione delle liste, dettagli costruttivi e tabella in sezioni richiudibili; i test coprono annulla/ripristina, errori, JSON, tastiera e mobile.
 
 [Contratto](drivetrain-assembly.md) e [parity report](bikecad-parity-report.md) conservano formule, prove e limiti. BC-014 rimane aperta per freni, deragliatori, catena/cinghia reale e clearance; il completamento dipende anche da carro/forcellini BC-008. La famiglia cresce in copertura utile senza confondere le primitive al raggio primitivo con dentature o accoppiamenti verificati.
+
+
+### Distinta e masse · avanzamento della quarta tappa
+
+L’inventario distingue gruppi modellati e componenti/carichi inseriti esplicitamente. Ogni massa conserva fonte e base misurata, dichiarata o calcolata da volume fisico qualificato; quantità, variante, posizione e incertezza sono persistenti. Le variazioni del componente o del generatore invalidano i record precedenti finché aggiornati o riconfermati. Report JSON/CSV e analisi di baricentro/reazioni statiche sono legati alla revisione.
+
+Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi sovrapposti dei proxy. I limiti di massa e posizione si propagano, mentre geometria degli appoggi e raggi delle ruote restano fissi. Il [contratto](mass-bom.md) e il [parity report](bikecad-parity-report.md) separano queste prove da un’equivalenza BikeCAD non ancora misurata. Sgolature, dime e tavole complete restano aperte; la quarta tappa non è conclusa.

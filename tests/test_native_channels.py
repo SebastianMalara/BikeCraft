@@ -138,3 +138,31 @@ def test_drivetrain_cli_mcp_roundtrip_locked_frame(tmp_path, monkeypatch):
     assert not failure['ok'] and not expected['ok'] and 'result' not in failure
     assert failure['errors'][0]['code'] == expected['errors'][0]['code']
     assert document == original
+
+
+def test_mass_properties_cli_mcp_roundtrip_without_python_solver(tmp_path, monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Python solver was called')
+    monkeypatch.setattr(geometry, 'solve', forbidden)
+    monkeypatch.setattr(projects, 'solve', forbidden)
+    monkeypatch.setattr(assembly, 'resolve_assembly', forbidden)
+    frame=server.project_new('road')['document']
+    record={'basis':'measured','source':'fixture scale','mass_g':2000,'mass_uncertainty_g':10,
+            'center_mm':[0,0,0],'center_basis':'measured','center_source':'fixture datum'}
+    mounted=server.assembly_mass_properties(frame,{'components':{'frame':record}})
+    assert mounted['mass_properties']['groups']['bike']['known_mass_g']==2000
+    assert mounted['mass_properties']['groups']['bike']['mass_g'] is None
+    model=assembly.AssemblyDocument.model_validate(mounted['document'])
+    assert server.assembly_solve(model)['mass_properties'] == mounted['mass_properties']
+    path=tmp_path/'mass.json'; path.write_text(json.dumps(mounted['document']))
+    env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    changed={**record,'mass_g':2100}
+    result=subprocess.run([sys.executable,'-m','bikecraft.cli','mass-properties',str(path),
+                           '--changes',json.dumps({'components':{'frame':changed}})],
+                          env=env,text=True,capture_output=True)
+    assert result.returncode==0, result.stderr
+    document=json.loads(result.stdout)
+    assert document['frame']==mounted['document']['frame']
+    analysis=server.assembly_solve(assembly.AssemblyDocument.model_validate(document))['mass_properties']
+    assert analysis['groups']['bike']['known_mass_g']==2100
+    assert analysis['inventory'][0]['status']=='current'

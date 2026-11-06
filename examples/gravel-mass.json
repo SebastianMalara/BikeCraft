@@ -1,0 +1,2397 @@
+{
+  "assembly_version": 1,
+  "frame": {
+    "schema_version": 1,
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "conventions": {
+      "coordinates": "bb_origin_x_forward_y_left_z_up",
+      "seat_angle_reference": "bb_to_seat_top_chord"
+    },
+    "geometry": {
+      "name": "Demo masse · dati ipotetici",
+      "reach": 395.0,
+      "stack": 590.0,
+      "head_angle": 71.0,
+      "head_length": 150.0,
+      "seat_angle": 73.0,
+      "seat_length": 490.0,
+      "chainstay": 435.0,
+      "bb_drop": 75.0,
+      "rear_old": 142.0,
+      "bb_width": 68.0,
+      "bb_od": 40.0,
+      "bb_bore": null,
+      "chainstay_layout": "tubular",
+      "head_od": 52.0,
+      "head_id": 44.0,
+      "seat_od": 28.6,
+      "seat_wall": 0.8,
+      "seat_bend_height": 130.0,
+      "seat_bend_offset": 0.0,
+      "top_joint_inset": 25.0,
+      "down_joint_inset": 35.0,
+      "fork_length": 400.0,
+      "fork_offset": 50.0,
+      "lower_headset_stack": 12.0,
+      "front_bsd": 622.0,
+      "front_tire_height": 42.0,
+      "rear_bsd": 622.0,
+      "rear_tire_height": 42.0,
+      "rear_tire_width": 42.0,
+      "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+      },
+      "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+      },
+      "source_id": "user-project"
+    },
+    "constraints": {
+      "mode": "reach_stack",
+      "locked_fields": [],
+      "frame_locked": false,
+      "rear_mode": "chainstay",
+      "bb_mode": "bb_drop"
+    },
+    "evidence": {
+      "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+      },
+      "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+      }
+    },
+    "origin_format": "native_v1"
+  },
+  "wheels": {
+    "front": {
+      "tire_label": "Generic assumed tire",
+      "tire_bsd_mm": 622.0,
+      "tire_height_mm": 42.0,
+      "tire_width_mm": 42.0,
+      "tire_basis": "assumed",
+      "measurement_reference": null,
+      "rim_bsd_mm": 622.0,
+      "rim_internal_width_mm": 19.0,
+      "rim_width_mm": 23.0,
+      "rim_depth_mm": 10.0,
+      "hub_old_mm": 100.0,
+      "hub_diameter_mm": 25.0,
+      "axle_diameter_mm": 10.0
+    },
+    "rear": {
+      "tire_label": "Generic assumed tire",
+      "tire_bsd_mm": 622.0,
+      "tire_height_mm": 42.0,
+      "tire_width_mm": 42.0,
+      "tire_basis": "assumed",
+      "measurement_reference": null,
+      "rim_bsd_mm": 622.0,
+      "rim_internal_width_mm": 19.0,
+      "rim_width_mm": 23.0,
+      "rim_depth_mm": 10.0,
+      "hub_old_mm": 142.0,
+      "hub_diameter_mm": 25.0,
+      "axle_diameter_mm": 10.0
+    }
+  },
+  "front_end": {
+    "steerer_diameter_mm": 28.6,
+    "stem_steerer_clamp_diameter_mm": 28.6,
+    "upper_headset_stack_mm": 10.0,
+    "spacer_stack_mm": 20.0,
+    "stem_clamp_height_mm": 40.0,
+    "stem_length_mm": 80.0,
+    "stem_angle_deg": 6.0,
+    "stem_bar_clamp_diameter_mm": 31.8,
+    "handlebar_clamp_diameter_mm": 31.8,
+    "handlebar_kind": "drop",
+    "drop_width_mm": 420.0,
+    "drop_reach_mm": 75.0,
+    "drop_depth_mm": 120.0,
+    "drop_flare_deg": 12.0,
+    "drop_tail_mm": 70.0,
+    "handlebar_width_mm": 720.0,
+    "handlebar_sweep_deg": 9.0,
+    "handlebar_rise_mm": 20.0,
+    "fork_blade_diameter_mm": 22.0,
+    "fork_hub_old_mm": 100.0,
+    "fork_axle_diameter_mm": null
+  },
+  "seating": {
+    "post_kind": "dropper",
+    "post_diameter_mm": 27.2,
+    "insertion_mm": 120.0,
+    "minimum_insertion_mm": 80.0,
+    "free_insertion_depth_mm": null,
+    "exposed_length_mm": 220.0,
+    "dropper_travel_mm": 150.0,
+    "dropper_compression_mm": 35.0,
+    "post_setback_mm": 0.0,
+    "saddle_length_mm": 270.0,
+    "saddle_width_mm": 145.0,
+    "saddle_thickness_mm": 24.0,
+    "rail_to_top_mm": 45.0,
+    "saddle_tilt_deg": -3.0,
+    "saddle_fore_aft_mm": 0.0
+  },
+  "drivetrain": {
+    "crank_length_mm": 170.0,
+    "q_factor_mm": 150.0,
+    "crank_arm_width_mm": 25.0,
+    "crank_arm_thickness_mm": 15.0,
+    "spindle_diameter_mm": 24.0,
+    "crank_phase_deg": -25.0,
+    "chain_pitch_mm": 12.7,
+    "chainrings": [
+      {
+        "teeth": 40,
+        "chainline_mm": 47.5,
+        "thickness_mm": 3.0
+      },
+      {
+        "teeth": 24,
+        "chainline_mm": 42.5,
+        "thickness_mm": 3.0
+      }
+    ],
+    "cassette": [
+      {
+        "teeth": 11,
+        "chainline_mm": 58.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 13,
+        "chainline_mm": 54.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 15,
+        "chainline_mm": 50.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 17,
+        "chainline_mm": 46.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 19,
+        "chainline_mm": 42.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 21,
+        "chainline_mm": 38.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 24,
+        "chainline_mm": 34.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 28,
+        "chainline_mm": 30.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 32,
+        "chainline_mm": 26.0,
+        "thickness_mm": 2.0
+      },
+      {
+        "teeth": 36,
+        "chainline_mm": 22.0,
+        "thickness_mm": 2.0
+      }
+    ],
+    "selected_chainring": 0,
+    "selected_cog": 4,
+    "cadence_rpm": 90.0,
+    "pedal_length_mm": 90.0,
+    "pedal_width_mm": 90.0,
+    "pedal_thickness_mm": 18.0
+  },
+  "mass_properties": {
+    "components": {
+      "cassette": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 350.0,
+        "mass_uncertainty_g": 35.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          -430.0,
+          -40.0,
+          75.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "drivetrain": "0.1.0"
+          },
+          "drivetrain": {
+            "crank_length_mm": 170.0,
+            "q_factor_mm": 150.0,
+            "crank_arm_width_mm": 25.0,
+            "crank_arm_thickness_mm": 15.0,
+            "spindle_diameter_mm": 24.0,
+            "crank_phase_deg": -25.0,
+            "chain_pitch_mm": 12.7,
+            "chainrings": [
+              {
+                "teeth": 40,
+                "chainline_mm": 47.5,
+                "thickness_mm": 3.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 42.5,
+                "thickness_mm": 3.0
+              }
+            ],
+            "cassette": [
+              {
+                "teeth": 11,
+                "chainline_mm": 58.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 13,
+                "chainline_mm": 54.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 15,
+                "chainline_mm": 50.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 17,
+                "chainline_mm": 46.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 19,
+                "chainline_mm": 42.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 21,
+                "chainline_mm": 38.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 34.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 28,
+                "chainline_mm": 30.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 32,
+                "chainline_mm": 26.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 36,
+                "chainline_mm": 22.0,
+                "thickness_mm": 2.0
+              }
+            ],
+            "selected_chainring": 0,
+            "selected_cog": 4,
+            "cadence_rpm": 90.0,
+            "pedal_length_mm": 90.0,
+            "pedal_width_mm": 90.0,
+            "pedal_thickness_mm": 18.0
+          }
+        }
+      },
+      "crankset": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 650.0,
+        "mass_uncertainty_g": 65.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          0.0,
+          40.0,
+          0.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "drivetrain": "0.1.0"
+          },
+          "drivetrain": {
+            "crank_length_mm": 170.0,
+            "q_factor_mm": 150.0,
+            "crank_arm_width_mm": 25.0,
+            "crank_arm_thickness_mm": 15.0,
+            "spindle_diameter_mm": 24.0,
+            "crank_phase_deg": -25.0,
+            "chain_pitch_mm": 12.7,
+            "chainrings": [
+              {
+                "teeth": 40,
+                "chainline_mm": 47.5,
+                "thickness_mm": 3.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 42.5,
+                "thickness_mm": 3.0
+              }
+            ],
+            "cassette": [
+              {
+                "teeth": 11,
+                "chainline_mm": 58.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 13,
+                "chainline_mm": 54.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 15,
+                "chainline_mm": 50.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 17,
+                "chainline_mm": 46.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 19,
+                "chainline_mm": 42.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 21,
+                "chainline_mm": 38.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 34.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 28,
+                "chainline_mm": 30.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 32,
+                "chainline_mm": 26.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 36,
+                "chainline_mm": 22.0,
+                "thickness_mm": 2.0
+              }
+            ],
+            "selected_chainring": 0,
+            "selected_cog": 4,
+            "cadence_rpm": 90.0,
+            "pedal_length_mm": 90.0,
+            "pedal_width_mm": 90.0,
+            "pedal_thickness_mm": 18.0
+          }
+        }
+      },
+      "fork": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 600.0,
+        "mass_uncertainty_g": 60.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          580.0,
+          0.0,
+          300.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "front_end": "0.2.0"
+          },
+          "front_end": {
+            "steerer_diameter_mm": 28.6,
+            "stem_steerer_clamp_diameter_mm": 28.6,
+            "upper_headset_stack_mm": 10.0,
+            "spacer_stack_mm": 20.0,
+            "stem_clamp_height_mm": 40.0,
+            "stem_length_mm": 80.0,
+            "stem_angle_deg": 6.0,
+            "stem_bar_clamp_diameter_mm": 31.8,
+            "handlebar_clamp_diameter_mm": 31.8,
+            "handlebar_kind": "drop",
+            "drop_width_mm": 420.0,
+            "drop_reach_mm": 75.0,
+            "drop_depth_mm": 120.0,
+            "drop_flare_deg": 12.0,
+            "drop_tail_mm": 70.0,
+            "handlebar_width_mm": 720.0,
+            "handlebar_sweep_deg": 9.0,
+            "handlebar_rise_mm": 20.0,
+            "fork_blade_diameter_mm": 22.0,
+            "fork_hub_old_mm": 100.0,
+            "fork_axle_diameter_mm": null
+          }
+        }
+      },
+      "frame": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 2600.0,
+        "mass_uncertainty_g": 260.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          -50.0,
+          0.0,
+          300.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0"
+          }
+        }
+      },
+      "front_wheel": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 1700.0,
+        "mass_uncertainty_g": 170.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          620.0,
+          0.0,
+          75.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0"
+          }
+        }
+      },
+      "handlebar": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 280.0,
+        "mass_uncertainty_g": 28.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          500.0,
+          0.0,
+          650.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "front_end": "0.2.0"
+          },
+          "front_end": {
+            "steerer_diameter_mm": 28.6,
+            "stem_steerer_clamp_diameter_mm": 28.6,
+            "upper_headset_stack_mm": 10.0,
+            "spacer_stack_mm": 20.0,
+            "stem_clamp_height_mm": 40.0,
+            "stem_length_mm": 80.0,
+            "stem_angle_deg": 6.0,
+            "stem_bar_clamp_diameter_mm": 31.8,
+            "handlebar_clamp_diameter_mm": 31.8,
+            "handlebar_kind": "drop",
+            "drop_width_mm": 420.0,
+            "drop_reach_mm": 75.0,
+            "drop_depth_mm": 120.0,
+            "drop_flare_deg": 12.0,
+            "drop_tail_mm": 70.0,
+            "handlebar_width_mm": 720.0,
+            "handlebar_sweep_deg": 9.0,
+            "handlebar_rise_mm": 20.0,
+            "fork_blade_diameter_mm": 22.0,
+            "fork_hub_old_mm": 100.0,
+            "fork_axle_diameter_mm": null
+          }
+        }
+      },
+      "headset": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 100.0,
+        "mass_uncertainty_g": 10.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          420.0,
+          0.0,
+          530.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "front_end": "0.2.0"
+          },
+          "front_end": {
+            "steerer_diameter_mm": 28.6,
+            "stem_steerer_clamp_diameter_mm": 28.6,
+            "upper_headset_stack_mm": 10.0,
+            "spacer_stack_mm": 20.0,
+            "stem_clamp_height_mm": 40.0,
+            "stem_length_mm": 80.0,
+            "stem_angle_deg": 6.0,
+            "stem_bar_clamp_diameter_mm": 31.8,
+            "handlebar_clamp_diameter_mm": 31.8,
+            "handlebar_kind": "drop",
+            "drop_width_mm": 420.0,
+            "drop_reach_mm": 75.0,
+            "drop_depth_mm": 120.0,
+            "drop_flare_deg": 12.0,
+            "drop_tail_mm": 70.0,
+            "handlebar_width_mm": 720.0,
+            "handlebar_sweep_deg": 9.0,
+            "handlebar_rise_mm": 20.0,
+            "fork_blade_diameter_mm": 22.0,
+            "fork_hub_old_mm": 100.0,
+            "fork_axle_diameter_mm": null
+          }
+        }
+      },
+      "pedal_left": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 150.0,
+        "mass_uncertainty_g": 15.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          0.0,
+          90.0,
+          -170.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "drivetrain": "0.1.0"
+          },
+          "drivetrain": {
+            "crank_length_mm": 170.0,
+            "q_factor_mm": 150.0,
+            "crank_arm_width_mm": 25.0,
+            "crank_arm_thickness_mm": 15.0,
+            "spindle_diameter_mm": 24.0,
+            "crank_phase_deg": -25.0,
+            "chain_pitch_mm": 12.7,
+            "chainrings": [
+              {
+                "teeth": 40,
+                "chainline_mm": 47.5,
+                "thickness_mm": 3.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 42.5,
+                "thickness_mm": 3.0
+              }
+            ],
+            "cassette": [
+              {
+                "teeth": 11,
+                "chainline_mm": 58.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 13,
+                "chainline_mm": 54.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 15,
+                "chainline_mm": 50.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 17,
+                "chainline_mm": 46.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 19,
+                "chainline_mm": 42.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 21,
+                "chainline_mm": 38.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 34.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 28,
+                "chainline_mm": 30.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 32,
+                "chainline_mm": 26.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 36,
+                "chainline_mm": 22.0,
+                "thickness_mm": 2.0
+              }
+            ],
+            "selected_chainring": 0,
+            "selected_cog": 4,
+            "cadence_rpm": 90.0,
+            "pedal_length_mm": 90.0,
+            "pedal_width_mm": 90.0,
+            "pedal_thickness_mm": 18.0
+          }
+        }
+      },
+      "pedal_right": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 150.0,
+        "mass_uncertainty_g": 15.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          0.0,
+          -90.0,
+          170.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "drivetrain": "0.1.0"
+          },
+          "drivetrain": {
+            "crank_length_mm": 170.0,
+            "q_factor_mm": 150.0,
+            "crank_arm_width_mm": 25.0,
+            "crank_arm_thickness_mm": 15.0,
+            "spindle_diameter_mm": 24.0,
+            "crank_phase_deg": -25.0,
+            "chain_pitch_mm": 12.7,
+            "chainrings": [
+              {
+                "teeth": 40,
+                "chainline_mm": 47.5,
+                "thickness_mm": 3.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 42.5,
+                "thickness_mm": 3.0
+              }
+            ],
+            "cassette": [
+              {
+                "teeth": 11,
+                "chainline_mm": 58.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 13,
+                "chainline_mm": 54.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 15,
+                "chainline_mm": 50.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 17,
+                "chainline_mm": 46.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 19,
+                "chainline_mm": 42.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 21,
+                "chainline_mm": 38.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 24,
+                "chainline_mm": 34.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 28,
+                "chainline_mm": 30.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 32,
+                "chainline_mm": 26.0,
+                "thickness_mm": 2.0
+              },
+              {
+                "teeth": 36,
+                "chainline_mm": 22.0,
+                "thickness_mm": 2.0
+              }
+            ],
+            "selected_chainring": 0,
+            "selected_cog": 4,
+            "cadence_rpm": 90.0,
+            "pedal_length_mm": 90.0,
+            "pedal_width_mm": 90.0,
+            "pedal_thickness_mm": 18.0
+          }
+        }
+      },
+      "rear_wheel": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 1900.0,
+        "mass_uncertainty_g": 190.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          -430.0,
+          0.0,
+          75.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0"
+          }
+        }
+      },
+      "saddle": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 250.0,
+        "mass_uncertainty_g": 25.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          -200.0,
+          0.0,
+          680.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "seating": "0.3.0"
+          },
+          "seating": {
+            "post_kind": "dropper",
+            "post_diameter_mm": 27.2,
+            "insertion_mm": 120.0,
+            "minimum_insertion_mm": 80.0,
+            "free_insertion_depth_mm": null,
+            "exposed_length_mm": 220.0,
+            "dropper_travel_mm": 150.0,
+            "dropper_compression_mm": 35.0,
+            "post_setback_mm": 0.0,
+            "saddle_length_mm": 270.0,
+            "saddle_width_mm": 145.0,
+            "saddle_thickness_mm": 24.0,
+            "rail_to_top_mm": 45.0,
+            "saddle_tilt_deg": -3.0,
+            "saddle_fore_aft_mm": 0.0
+          }
+        }
+      },
+      "seatpost": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 450.0,
+        "mass_uncertainty_g": 45.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          -170.0,
+          0.0,
+          500.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "seating": "0.3.0"
+          },
+          "seating": {
+            "post_kind": "dropper",
+            "post_diameter_mm": 27.2,
+            "insertion_mm": 120.0,
+            "minimum_insertion_mm": 80.0,
+            "free_insertion_depth_mm": null,
+            "exposed_length_mm": 220.0,
+            "dropper_travel_mm": 150.0,
+            "dropper_compression_mm": 35.0,
+            "post_setback_mm": 0.0,
+            "saddle_length_mm": 270.0,
+            "saddle_width_mm": 145.0,
+            "saddle_thickness_mm": 24.0,
+            "rail_to_top_mm": 45.0,
+            "saddle_tilt_deg": -3.0,
+            "saddle_fore_aft_mm": 0.0
+          }
+        }
+      },
+      "spacers": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 30.0,
+        "mass_uncertainty_g": 3.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          380.0,
+          0.0,
+          630.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "front_end": "0.2.0"
+          },
+          "front_end": {
+            "steerer_diameter_mm": 28.6,
+            "stem_steerer_clamp_diameter_mm": 28.6,
+            "upper_headset_stack_mm": 10.0,
+            "spacer_stack_mm": 20.0,
+            "stem_clamp_height_mm": 40.0,
+            "stem_length_mm": 80.0,
+            "stem_angle_deg": 6.0,
+            "stem_bar_clamp_diameter_mm": 31.8,
+            "handlebar_clamp_diameter_mm": 31.8,
+            "handlebar_kind": "drop",
+            "drop_width_mm": 420.0,
+            "drop_reach_mm": 75.0,
+            "drop_depth_mm": 120.0,
+            "drop_flare_deg": 12.0,
+            "drop_tail_mm": 70.0,
+            "handlebar_width_mm": 720.0,
+            "handlebar_sweep_deg": 9.0,
+            "handlebar_rise_mm": 20.0,
+            "fork_blade_diameter_mm": 22.0,
+            "fork_hub_old_mm": 100.0,
+            "fork_axle_diameter_mm": null
+          }
+        }
+      },
+      "stem": {
+        "basis": "declared",
+        "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+        "quantity": 1,
+        "variant": null,
+        "mass_g": 120.0,
+        "mass_uncertainty_g": 12.0,
+        "volume_mm3": null,
+        "volume_uncertainty_mm3": null,
+        "volume_source": null,
+        "volume_basis": null,
+        "material": null,
+        "center_mm": [
+          420.0,
+          0.0,
+          650.0
+        ],
+        "center_basis": "assumed",
+        "center_source": "Posizione ipotetica dimostrativa, non misurata",
+        "center_uncertainty_mm": [
+          20.0,
+          10.0,
+          30.0
+        ],
+        "component_snapshot": {
+          "geometry": {
+            "source_id": "user-project",
+            "reach": 395.0,
+            "stack": 590.0,
+            "head_angle": 71.0,
+            "head_length": 150.0,
+            "seat_angle": 73.0,
+            "seat_length": 490.0,
+            "chainstay": 435.0,
+            "bb_drop": 75.0,
+            "rear_old": 142.0,
+            "bb_width": 68.0,
+            "bb_od": 40.0,
+            "bb_bore": null,
+            "chainstay_layout": "tubular",
+            "head_od": 52.0,
+            "head_id": 44.0,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130.0,
+            "seat_bend_offset": 0.0,
+            "top_joint_inset": 25.0,
+            "down_joint_inset": 35.0,
+            "fork_length": 400.0,
+            "fork_offset": 50.0,
+            "lower_headset_stack": 12.0,
+            "front_bsd": 622.0,
+            "front_tire_height": 42.0,
+            "rear_bsd": 622.0,
+            "rear_tire_height": 42.0,
+            "rear_tire_width": 42.0,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            }
+          },
+          "wheels": {
+            "front": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 100.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            },
+            "rear": {
+              "tire_label": "Generic assumed tire",
+              "tire_bsd_mm": 622.0,
+              "tire_height_mm": 42.0,
+              "tire_width_mm": 42.0,
+              "tire_basis": "assumed",
+              "measurement_reference": null,
+              "rim_bsd_mm": 622.0,
+              "rim_internal_width_mm": 19.0,
+              "rim_width_mm": 23.0,
+              "rim_depth_mm": 10.0,
+              "hub_old_mm": 142.0,
+              "hub_diameter_mm": 25.0,
+              "axle_diameter_mm": 10.0
+            }
+          },
+          "generator_revisions": {
+            "geometry": "0.2.0",
+            "wheels": "0.1.0",
+            "front_end": "0.2.0"
+          },
+          "front_end": {
+            "steerer_diameter_mm": 28.6,
+            "stem_steerer_clamp_diameter_mm": 28.6,
+            "upper_headset_stack_mm": 10.0,
+            "spacer_stack_mm": 20.0,
+            "stem_clamp_height_mm": 40.0,
+            "stem_length_mm": 80.0,
+            "stem_angle_deg": 6.0,
+            "stem_bar_clamp_diameter_mm": 31.8,
+            "handlebar_clamp_diameter_mm": 31.8,
+            "handlebar_kind": "drop",
+            "drop_width_mm": 420.0,
+            "drop_reach_mm": 75.0,
+            "drop_depth_mm": 120.0,
+            "drop_flare_deg": 12.0,
+            "drop_tail_mm": 70.0,
+            "handlebar_width_mm": 720.0,
+            "handlebar_sweep_deg": 9.0,
+            "handlebar_rise_mm": 20.0,
+            "fork_blade_diameter_mm": 22.0,
+            "fork_hub_old_mm": 100.0,
+            "fork_axle_diameter_mm": null
+          }
+        }
+      }
+    },
+    "loads": [
+      {
+        "id": "rider-demo",
+        "label": "Ciclista dimostrativo",
+        "category": "rider",
+        "record": {
+          "basis": "declared",
+          "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+          "quantity": 1,
+          "variant": null,
+          "mass_g": 75000.0,
+          "mass_uncertainty_g": 7500.0,
+          "volume_mm3": null,
+          "volume_uncertainty_mm3": null,
+          "volume_source": null,
+          "volume_basis": null,
+          "material": null,
+          "center_mm": [
+            -100.0,
+            0.0,
+            700.0
+          ],
+          "center_basis": "assumed",
+          "center_source": "Posizione ipotetica dimostrativa, non misurata",
+          "center_uncertainty_mm": [
+            20.0,
+            10.0,
+            30.0
+          ],
+          "component_snapshot": null
+        }
+      },
+      {
+        "id": "cargo-demo",
+        "label": "Bagagli dimostrativi",
+        "category": "cargo",
+        "record": {
+          "basis": "declared",
+          "source": "Valori dimostrativi ipotetici, non misure o schede prodotto",
+          "quantity": 1,
+          "variant": null,
+          "mass_g": 20000.0,
+          "mass_uncertainty_g": 2000.0,
+          "volume_mm3": null,
+          "volume_uncertainty_mm3": null,
+          "volume_source": null,
+          "volume_basis": null,
+          "material": null,
+          "center_mm": [
+            -300.0,
+            0.0,
+            350.0
+          ],
+          "center_basis": "assumed",
+          "center_source": "Posizione ipotetica dimostrativa, non misurata",
+          "center_uncertainty_mm": [
+            20.0,
+            10.0,
+            30.0
+          ],
+          "component_snapshot": null
+        }
+      }
+    ]
+  }
+}

@@ -151,3 +151,21 @@ async def test_drivetrain_roundtrip_and_locked_transaction_over_stdio():
             rejected=decode_result(await session.call_tool('core_execute',{'request':request({'document':document,'changes':{'reach':document['frame']['geometry']['reach']+5},'drivetrain_changes':{'selected_cog':8}})}))
             assert not rejected['ok'] and 'result' not in rejected
             assert document==original
+
+
+@pytest.mark.asyncio
+async def test_mass_properties_roundtrip_over_real_stdio():
+    env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):
+        async with ClientSession(r,w) as session:
+            await session.initialize()
+            assert 'assembly_mass_properties' in {t.name for t in (await session.list_tools()).tools}
+            frame=decode_result(await session.call_tool('project_new',{'preset':'road'}))['document']
+            record={'basis':'declared','source':'fixture drawing','mass_g':1800,'center_mm':[20,0,30],
+                    'center_basis':'assumed','center_source':'study estimate'}
+            mounted=decode_result(await session.call_tool('assembly_mass_properties',
+                {'document':frame,'changes':{'components':{'frame':record}}}))
+            assert mounted['mass_properties']['groups']['bike']['known_mass_g']==1800
+            assert mounted['mass_properties']['groups']['bike']['assumed_center_count']==1
+            resolved=decode_result(await session.call_tool('assembly_solve',{'document':mounted['document']}))
+            assert resolved['mass_properties']==mounted['mass_properties']

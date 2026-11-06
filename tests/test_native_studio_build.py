@@ -37,6 +37,13 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
         changed = native_runtime.run('assembly.drivetrain', {'document': changed,
             'changes': {'crank_phase_deg': 37, 'selected_chainring': 1,
                         'selected_cog': 8}})['document']
+        inventory = native_runtime.run('assembly.solve', {'document':changed})['mass_properties']['inventory']
+        mass_records = {row['id']:{'basis':'declared','source':'Synthetic integration fixture',
+            'mass_g':1000,'mass_uncertainty_g':10,'center_mm':[0,0,100],
+            'center_basis':'assumed','center_source':'Synthetic coordinates','center_uncertainty_mm':[5,5,5]}
+            for row in inventory}
+        changed = native_runtime.run('assembly.mass_properties', {'document':changed,
+            'changes':{'components':mass_records}})['document']
         connection.request('POST', '/api/build/start' if persistent else '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
                            headers={'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']})
         response = connection.getresponse()
@@ -71,7 +78,12 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
         assert checks['seating_checks']
         assert checks['drivetrain_checks']
         assert all(check['passed'] for check in checks['drivetrain_checks'])
-        for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step')]:
+        mass_report = json.loads((folder/'mass-report.json').read_text())
+        assert mass_report['document_sha256'] == manifest['document_sha256']
+        assert mass_report['mass_properties']['groups']['combined']['mass_g'] == 1000*len(inventory)
+        assert mass_report['mass_properties'] == native_runtime.run('assembly.solve', {'document':changed})['mass_properties']
+        for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step'),
+                               ('mass_report', 'mass-report.json'), ('bom', 'BOM.csv')]:
             connection.request('GET', result['download'][kind])
             response = connection.getresponse()
             downloaded = response.read()

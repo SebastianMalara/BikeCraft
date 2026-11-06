@@ -7,6 +7,7 @@ use crate::{
     frontend::{self, FrontEnd},
     geometry,
     interfaces::{vector, Vector},
+    mass_properties::{self, MassProperties},
     models::{coerce_number, frame_spec, FrameSpec},
     projects,
     seating::{self, Seating},
@@ -242,6 +243,7 @@ struct Assembly {
     front_end: Option<FrontEnd>,
     seating: Option<Seating>,
     drivetrain: Option<Drivetrain>,
+    mass_properties: Option<MassProperties>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
@@ -278,6 +280,9 @@ impl Assembly {
         if !value["drivetrain"].is_null() {
             drivetrain::coerce_numbers(&mut value["drivetrain"])?;
         }
+        if !value["mass_properties"].is_null() {
+            mass_properties::coerce_numbers(&mut value["mass_properties"])?;
+        }
         let mut assembly: Self = parse(value)?;
         assembly.frame = documents::load_document(&assembly.frame)?;
         assembly.validate()?;
@@ -297,6 +302,7 @@ impl Assembly {
             front_end: None,
             seating: None,
             drivetrain: None,
+            mass_properties: None,
         };
         assembly.validate()?;
         Ok(assembly)
@@ -336,6 +342,9 @@ impl Assembly {
         }
         if let Some(drivetrain) = &self.drivetrain {
             drivetrain.validate()?;
+        }
+        if let Some(properties) = &self.mass_properties {
+            properties.validate()?;
         }
         Ok(())
     }
@@ -413,6 +422,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         "front_end": front_end,
         "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
         "drivetrain": if let Some(d) = &assembly.drivetrain { drivetrain::resolve(d, &geometry, &spec)? } else { Value::Null },
+        "mass_properties": mass_properties::resolve(&json!(assembly), &geometry)?,
         "geometry": geometry,
         "wheels": {
             "front": assembly.wheels.front.resolve("front", front_axle),
@@ -488,6 +498,33 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn add_mass_properties(
+    document: &Value,
+    changes: &Value,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    if assembly.mass_properties.is_none() {
+        assembly.mass_properties = Some(MassProperties::default());
+    }
+    let edits = changes
+        .as_object()
+        .ok_or_else(|| CoreError::validation("Mass changes must be an object"))?;
+    if edits.is_empty() {
+        assembly.validate()?;
+        return Ok(json!(assembly));
+    }
+    apply_assembly_changes(
+        assembly,
+        &json!({"mass_properties_changes":changes}),
+        resources,
+    )
+}
+
 fn optional_edits(payload: &Value, field: &str) -> CoreResult<Map<String, Value>> {
     match payload.get(field) {
         None => Ok(Map::new()),
@@ -511,6 +548,7 @@ pub fn apply_geometry(
         || !optional_edits(payload, "front_end_changes")?.is_empty()
         || !optional_edits(payload, "seating_changes")?.is_empty()
         || !optional_edits(payload, "drivetrain_changes")?.is_empty()
+        || !optional_edits(payload, "mass_properties_changes")?.is_empty()
     {
         return Err(CoreError::geometry("Component edits require an assembly"));
     }
@@ -526,6 +564,7 @@ fn apply_assembly_changes(
     let front_end_changes = optional_edits(payload, "front_end_changes")?;
     let seating_changes = optional_edits(payload, "seating_changes")?;
     let drivetrain_changes = optional_edits(payload, "drivetrain_changes")?;
+    let mass_changes = optional_edits(payload, "mass_properties_changes")?;
     let mut changes = match payload.get("changes") {
         None | Some(Value::Null) => Map::new(),
         Some(value) => value
@@ -600,6 +639,12 @@ fn apply_assembly_changes(
             .extend(drivetrain_changes);
         drivetrain::coerce_numbers(&mut revised)?;
         assembly.drivetrain = Some(parse(revised)?);
+    }
+    if !mass_changes.is_empty() {
+        assembly.mass_properties = Some(mass_properties::apply_changes(
+            &json!(assembly),
+            &Value::Object(mass_changes),
+        )?);
     }
     assembly.validate()?;
     Ok(json!(assembly))

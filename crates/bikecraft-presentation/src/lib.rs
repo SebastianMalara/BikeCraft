@@ -142,6 +142,37 @@ fn wheel(m: &mut String, w: &Value, side: bool) {
     m.push_str("</g>");
 }
 // Orthographic projections of the same generic seating envelopes used by CAD.
+fn smooth_closed_path(points: &[(f64, f64)]) -> (String, Vec<(f64, f64)>) {
+    let len = points.len();
+    let mut path = format!("M {:.3} {:.3}", points[0].0, points[0].1);
+    let mut controls = Vec::new();
+    for i in 0..len {
+        let prev = points[(i + len - 1) % len];
+        let p = points[i];
+        let next = points[(i + 1) % len];
+        let after = points[(i + 2) % len];
+        // A cubic stays in its control hull; bound it by the resolved section endpoints.
+        let bx = |v: f64| v.clamp(p.0.min(next.0), p.0.max(next.0));
+        let by = |v: f64| v.clamp(p.1.min(next.1), p.1.max(next.1));
+        let first = (
+            bx(p.0 + (next.0 - prev.0) / 6.),
+            by(p.1 + (next.1 - prev.1) / 6.),
+        );
+        let second = (
+            bx(next.0 - (after.0 - p.0) / 6.),
+            by(next.1 - (after.1 - p.1) / 6.),
+        );
+        controls.extend([first, second]);
+        write!(
+            path,
+            " C {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}",
+            first.0, first.1, second.0, second.1, next.0, next.1
+        )
+        .unwrap();
+    }
+    path.push_str(" Z");
+    (path, controls)
+}
 fn seating_projection(
     m: &mut String,
     seating: Option<&Value>,
@@ -215,9 +246,11 @@ fn seating_projection(
                         origin[i] + n(&section["x_mm"]) * x[i] + lateral * y[i] + height * z[i]
                     });
                     let (px, py) = (pos[0], if side { -pos[2] } else { -pos[1] });
-                    coords.push(format!("{px:.3},{py:.3}"));
+                    coords.push((px, py));
                     extent.push((px, py));
                 }
+                let (path, controls) = smooth_closed_path(&coords);
+                extent.extend(controls);
                 m.push_str("<g data-seating=\"saddle\">");
                 if !side {
                     for section in sections {
@@ -241,8 +274,8 @@ fn seating_projection(
                 };
                 write!(
                     m,
-                    "<polygon points=\"{}\" fill=\"#333b37\"{outline}/></g>",
-                    coords.join(" ")
+                    "<path data-saddle-shell=\"true\" d=\"{}\" fill=\"#333b37\"{outline}/></g>",
+                    path
                 )
                 .unwrap();
             }
@@ -720,7 +753,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
     fields.insert("seat_id".into(), json!(spec.seat_od - 2. * spec.seat_wall));
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 
