@@ -184,6 +184,63 @@ pub fn apply_geometry(
             d["geometry"][k] = v.clone();
         }
     }
+    let mut slider_only_locked = false;
+    if original_doc["constraints"]["frame_locked"] == true
+        && !original["rear_triangle"].is_null()
+        && changes
+            .and_then(|v| v.get("rear_triangle"))
+            .is_some_and(|v| !v.is_null())
+    {
+        let parsed: crate::rear_triangle::RearTriangle =
+            serde_json::from_value(d["geometry"]["rear_triangle"].clone())
+                .map_err(|e| crate::CoreError::validation(e.to_string()))?;
+        parsed.validate()?;
+        let mut before = original["rear_triangle"].clone();
+        let mut after = serde_json::to_value(parsed)
+            .map_err(|e| crate::CoreError::validation(e.to_string()))?;
+        let old = before["dropouts"]
+            .as_object_mut()
+            .unwrap()
+            .remove("slider_position_mm")
+            .and_then(|v| v.as_f64())
+            .unwrap();
+        let new = after["dropouts"]
+            .as_object_mut()
+            .unwrap()
+            .remove("slider_position_mm")
+            .and_then(|v| v.as_f64())
+            .unwrap();
+        if old != new {
+            if before != after
+                || changes
+                    .and_then(Value::as_object)
+                    .is_none_or(|v| v.len() != 1)
+                || p.get("mode").is_some_and(|v| !v.is_null())
+            {
+                return Err(err(
+                    "Locked slider adjustment cannot include other geometry edits",
+                ));
+            }
+            if original_doc["constraints"]["locked_fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "chainstay")
+            {
+                return Err(err(
+                    "Locked chainstay cannot change during slider adjustment",
+                ));
+            }
+            let length = original["chainstay"].as_f64().unwrap();
+            let drop = original["bb_drop"].as_f64().unwrap();
+            let horizontal = (length * length - drop * drop).sqrt() + new - old;
+            if horizontal <= 0. {
+                return Err(err("Slider would move the axle past the bottom bracket"));
+            }
+            d["geometry"]["chainstay"] = json!(horizontal.hypot(drop));
+            slider_only_locked = true;
+        }
+    }
     let constraints = p.get("constraints").filter(|v| !v.is_null());
     if let Some(c) = constraints {
         for (k, v) in c
@@ -356,7 +413,12 @@ pub fn apply_geometry(
     let mut conflicts: Vec<&str> = changed
         .iter()
         .copied()
-        .filter(|f| locked.iter().any(|x| x == *f) || (frame_locked && !excluded.contains(f)))
+        .filter(|f| {
+            locked.iter().any(|x| x == *f)
+                || (frame_locked
+                    && !excluded.contains(f)
+                    && !(slider_only_locked && ["rear_triangle", "chainstay"].contains(f)))
+        })
         .collect();
     if !conflicts.is_empty() {
         conflicts.sort();

@@ -46,10 +46,10 @@ def plan_index(plan):
             elif kind=='solid.cylinder': refs=[]
             else: raise CadUpdateError(f'Unsupported body producer {kind}')
             bodies[body]={'producer_name':name,'command':copy.deepcopy(command),'sketches':refs,'joins':[]}
-        elif kind=='solid.loft' and params.get('operation')=='join':
+        elif kind in ('solid.loft','solid.pipe','solid.extrude') and params.get('operation') in ('join','cut'):
             targets=params.get('targets',[])
             if len(targets)!=1 or targets[0] not in bodies or not params.get('name'):
-                raise CadUpdateError('Composite loft requires one previously declared body target and a name')
+                raise CadUpdateError('Composite feature requires one previously declared body target and a name')
             entry=bodies[targets[0]]
             entry['joins'].append(copy.deepcopy(command))
             for sketch in _feature_sketches(command):
@@ -69,6 +69,8 @@ def plan_index(plan):
 def _feature_sketches(command):
     params=command['params']
     if command['command']=='solid.loft': return [s['sketch'] for s in params['sections']]
+    if command['command']=='solid.pipe': return [params['path_sketch']]
+    if command['command']=='solid.extrude': return [params['sketch']]
     if command['command']=='solid.move': return []
     raise CadUpdateError('Unsupported composite feature')
 
@@ -80,12 +82,13 @@ def _body_topology(body,sketches):
             op=step['command'];p=step['params']
             if op=='sketch.line': result.append([op,len(p['points']),bool(p.get('closed')),bool(p.get('construction')),p.get('ids')])
             elif op=='sketch.fillet' and len(p.get('points',[]))>1: result.append([op,len(p['points'])])
-            elif op in ('sketch.ellipse','sketch.fillet','sketch.arc.three_point','sketch.arc.center_point'): result.append([op])
+            elif op in ('sketch.ellipse','sketch.fillet','sketch.arc.three_point','sketch.arc.center_point',
+                        'sketch.circle.center','sketch.slot.center_to_center'): result.append([op])
         return result
     p=body['command']['params']
     return {'producer':body['command']['command'],'sketches':[[name,structure(sketches[name])] for name in body['sketches']],
             'path_count':len(p.get('path',[])),'section_count':len(p.get('sections',[])),
-            **({'joins':[[j['params']['name'], _feature_sketches(j), *(['solid.move'] if j['command']=='solid.move' else [])] for j in body['joins']]} if body['joins'] else {})}
+            **({'joins':[[j['params']['name'], _feature_sketches(j), *([j['command'],j['params'].get('operation')] if j['command'] in ('solid.pipe','solid.extrude') else ['solid.move'] if j['command']=='solid.move' else [])] for j in body['joins']]} if body['joins'] else {})}
 
 
 def classify(old,new,old_plan,new_plan):
@@ -195,13 +198,13 @@ async def _populate_sketch(call, chunk, existing):
     if existing:
         plane=create['plane']
         await _execute(call,'timeline.edit',{'feature':name,'set':{'plane':{'type':'custom','plane':plane}}})
-        await _execute(call,'sketch.edit',{'sketch':name,'restore_marker':None})
+        await _execute(call,'sketch.edit',{'sketch':name,'restore_marker':0})
         current=await _execute(call,'sketch.inspect',{})
         curves=[entry['id'] for entry in current['curves']]
         if curves: await _execute(call,'sketch.delete',{'entities':curves})
     else:
         await _execute(call,'sketch.create',create)
-    aliases={}; line_count=0; ellipse_count=0; arc_count=0
+    aliases={}; line_count=0; ellipse_count=0; arc_count=0; circle_count=0
     for step in chunk[1:]:
         op=step['command'];p=_aliases(copy.deepcopy(step['params']),aliases)
         if op=='sketch.finish':
@@ -221,6 +224,18 @@ async def _populate_sketch(call, chunk, existing):
             ellipse_count+=1
             if len(curves)!=1: raise CadUpdateError(f'Ellipse entity mapping failed: {name}')
             aliases[f'e{ellipse_count}']=curves[0]
+        elif op=='sketch.circle.center':
+            circle_count+=1
+            if len(curves)!=1: raise CadUpdateError(f'Circle entity mapping failed: {name}')
+            aliases[f'c{circle_count}']=curves[0]
+        elif op=='sketch.slot.center_to_center':
+            if len(curves)!=4 or sum(c.startswith('l') for c in curves)!=2 or sum(c.startswith('a') for c in curves)!=2:
+                raise CadUpdateError(f'Slot entity mapping failed: {name}')
+            for curve in curves:
+                if curve.startswith('l'):
+                    line_count+=1; aliases[f'l{line_count}']=curve
+                else:
+                    arc_count+=1; aliases[f'a{arc_count}']=curve
         elif op in ('sketch.arc.three_point','sketch.arc.center_point'):
             if len(curves)!=1: raise CadUpdateError(f'Arc entity mapping failed: {name}')
             arc_count+=1
@@ -243,6 +258,9 @@ async def apply_revision(call,source,new_plan,new_plan_path):
     checkpoint=await _execute(call,'edit.checkpoint',{})
     checkpoint_id=checkpoint['checkpoint']
     try:
+        # Keep downstream solids inactive while their paths and profiles are
+        # updated. Intermediate disconnected pipe legs must not be rebuilt.
+        await _execute(call,'timeline.roll_to',{'position':0})
         for key,expression in new['parameters'].items():
             if key not in old['parameters']: raise CadUpdateError(f'New parameter not supported in source: {key}')
             if old['parameters'][key]!=expression:
@@ -265,7 +283,11 @@ async def apply_revision(call,source,new_plan,new_plan_path):
                 await _execute(call,'timeline.delete',{'feature':old['bodies'][body]['producer_name']})
         aliases_by_sketch={}
         keep_sketches=(set(old['sketches'])&set(new['sketches']))-sketches_to_remove
-        for name in sorted(keep_sketches):
+        timeline=await call('inspect_design',{'measure':False,'sketches':False})
+        positions={feature['name']:index for index,feature in enumerate(timeline['timeline'])}
+        # Edit backwards: each temporary sketch evaluation sees only unchanged
+        # upstream geometry; already edited downstream features stay inactive.
+        for name in sorted(keep_sketches,key=lambda name:positions[name],reverse=True):
             if old['sketches'][name]!=new['sketches'][name]:
                 aliases_by_sketch[name]=await _populate_sketch(call,new['sketches'][name],True)
         additions=set(changes['added'])|set(changes['replaced'])
@@ -292,20 +314,35 @@ async def apply_revision(call,source,new_plan,new_plan_path):
             if kind=='solid.loft':
                 # Recreated sketch entities invalidate SolidCraft's captured profile
                 # references, even when their profile indices remain unchanged.
-                for loft, prior in zip([cmd,*target['joins']], [old_body['command'],*old_body['joins']]):
-                    refs=_feature_sketches(loft)
-                    if loft!=prior or any(name in aliases_by_sketch for name in refs):
-                        try:
-                            await _execute(call,'timeline.redefine',{'feature':loft['params']['name'],
-                                'command':loft['command'],'params':copy.deepcopy(loft['params'])})
-                        except RuntimeError as exc:
-                            raise CadUpdateError(f"Cannot update {body} feature {loft['params']['name']}: {exc}") from exc
+                if cmd!=old_body['command'] or any(name in aliases_by_sketch for name in _feature_sketches(cmd)):
+                    await _execute(call,'timeline.redefine',{'feature':cmd['params']['name'],
+                        'command':kind,'params':copy.deepcopy(cmd['params'])})
+            for feature, prior in zip(target['joins'], old_body['joins']):
+                refs=_feature_sketches(feature)
+                if feature!=prior or any(name in aliases_by_sketch for name in refs):
+                    params=copy.deepcopy(feature['params'])
+                    if feature['command']=='solid.pipe':
+                        sketch=refs[0]
+                        aliases=aliases_by_sketch.get(sketch,{})
+                        if not aliases:
+                            arcs=[e['id'] for e in before['sketches'][sketch]['entities'] if e['type']=='arc']
+                            aliases={f'a{i+1}':entity for i,entity in enumerate(arcs)}
+                        params=_aliases(params,aliases)
+                    try:
+                        await _execute(call,'timeline.redefine',{'feature':feature['params']['name'],
+                            'command':feature['command'],'params':params})
+                    except RuntimeError as exc:
+                        raise CadUpdateError(f"Cannot update {body} feature {feature['params']['name']}: {exc}") from exc
         for body in sorted(additions):
             target=new['bodies'][body];command=target['command'];params=copy.deepcopy(command['params'])
             if command['command']=='solid.pipe': params=_aliases(params,aliases_by_sketch.get(target['sketches'][0],{}))
             await _execute(call,command['command'],params)
             for join in target['joins']:
-                await _execute(call,join['command'],copy.deepcopy(join['params']))
+                params=copy.deepcopy(join['params'])
+                if join['command']=='solid.pipe':
+                    params=_aliases(params,aliases_by_sketch.get(params['path_sketch'],{}))
+                await _execute(call,join['command'],params)
+        await _execute(call,'timeline.roll_to',{})
         # Reapply display state for all current bodies. These are presentation
         # commands, not identity-bearing producer features.
         for step in new_plan['commands']:

@@ -1,0 +1,50 @@
+# Avanzamento verificabile e perimetro
+
+Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confronti diretti con BikeCAD Pro**. Non esiste ancora un denominatore atomico completo per tutte le funzionalità Pro: una percentuale globale di parità o una stima della percentuale di tempo rimanente non sarebbe sostenuta dalle prove. Il [rapporto di parità](bikecad-parity-report.md) rimane il riferimento per versioni, fonti e limiti.
+
+## Snapshot delle issue
+
+Interrogazione GitHub `gh issue list --state all --limit 100 --json number,title,state`, 6 novembre 2026, circa 21:44–21:46 UTC: 29 issue totali, 10 chiuse e 19 aperte. Include 22 issue BC, sei issue di architettura/epic e una issue di incremento R2; non include pull request. Cinque delle 22 issue BC sono chiuse: #1, #2, #4, #5 e #9. Sono **5/22 ≈ 23% delle issue BC** e **10/29 ≈ 34% di tutte le issue**: indicano solo lo stato amministrativo degli insiemi indicati, non lavoro svolto, parità o percentuale di prodotto completato. La lista è una fotografia e va aggiornata dopo chiusure o nuove issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
+
+Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie assenti per la capacità richiesta: BC-010, 011, 013, 020 e 022. Le altre 17 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. **17 famiglie parziali non significa 17 funzionalità complete né una percentuale di parità.** La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
+
+## Come leggere la tabella
+
+Il denominatore di questa prima rilevazione è **20 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate tutte qui sotto. È un campione dichiarato, non l'inventario completo delle 22 issue o delle funzioni Pro; le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale dal campione.
+
+- **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
+- **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
+- **N**: l'operazione specificata non è disponibile nel perimetro documentato.
+- **?**: questa scheda non ha individuato una prova sufficiente per il canale o confronto indicato; non afferma che il codice sia assente.
+- **—**: confronto Pro non applicabile all'infrastruttura propria di BikeCraft.
+
+Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'intera famiglia. Il confronto fra Python, Rust e WASM verifica la coerenza interna di BikeCraft; non è un confronto con BikeCAD. I link indicano prove e contratti, non sottintendono l'esecuzione automatica di ogni test in ogni installazione.
+
+| ID | Capacità atomica o scenario selezionato | Dominio BikeCraft | Studio | MCP | Confronto Pro | Evidenza e limite |
+|---|---|:---:|:---:|:---:|:---:|---|
+| S01 · BC-004 | Importare valori selezionati dal CSV italiano Pro 20.1 e confrontare l'interasse | V | ? | ? | V | [Prova CSV](../research/bikecad-csv-validation.md): 990 mm visualizzati, circa 989,57 mm risolti; un solo file e convenzioni dichiarate. |
+| S02 · BC-003 | Tagliare e invertire un grezzo conservando le stazioni di spessore | V | V | ? | ? | [Testimoni indipendenti](../../tests/test_advanced_tubing_acceptance.py) · [editor](advanced-tubing.md); non certifica tutta la gamma di profili Pro. |
+| S03 · BC-003 | Validare continuamente auto-intersezione e spessore minimo di qualsiasi tubo curvo | P | ? | ? | ? | [Limiti](advanced-tubing.md): controllo campionato e definizione ovale per riduzione dei semiassi; non c'è prova continua generale. |
+| S04 · BC-003 | Risolvere un piantone con due pieghe e conservare le stazioni | V | V | ? | ? | [Dominio](../../tests/test_tubing_domain.py) · [CAD](../../tests/test_tubing_cad.py); non prova ogni giunzione o profilo vendor. |
+| S05 · BC-005 | Revisionare un CAD da sorgente verificata mantenendola immutata | V | V | V | ? | [Revisioni](cad-revision-updates.md) · [job](../../tests/test_revision_jobs.py); identità e storia Pro non confrontate. |
+| S06 · BC-006 | Salvare e riapplicare un preset generico senza copiare la posa installata | V | V | V | ? | [Libreria](component-library.md) · [test](../../tests/test_component_library.py); non è una libreria vendor completa. |
+| S07 · BC-006 | Distinguere livelli di qualità del catalogo e verificare hash/unità STEP dichiarati | V | ? | V | — | [Schema e limiti](component-library.md) · [test](../../tests/test_catalog_assets.py); hash e metadati non certificano diritti o forma OEM. |
+| S08 · BC-008 | Dichiarare OLD e piani forcellini indipendenti per un carro generico | V | V | V | ? | [Test](../../tests/test_rear_triangle.py) · [canali](../../tests/test_rear_triangle_channels.py); nessuna regola universale DS=OLD. |
+| S09 · BC-008 | Regolare slider a telaio bloccato mantenendo fermi i foderi | V | V | V | ? | [Test](../../tests/test_rear_triangle.py) · [canali](../../tests/test_rear_triangle_channels.py); non prova uno slider commerciale. |
+| S10 · BC-008/014 | Valutare distanze conservative verso gomma, anello primitivo e pedivella alla posa indicata | V | V | V | ? | [Clearance](../../tests/test_rear_clearance.py): intervalli e `unknown` espliciti; denti reali e movimento completo non verificati. |
+| S11 · BC-009 | Risolvere due ruote generiche e quote a terra con raggi diversi | V | V | ? | ? | [Quote a terra](ground-metrics.md) · [test](../../tests/test_assembly.py); i pneumatici sono profili di studio. |
+| S12 · BC-012 | Cambiare modalità di geometria e applicare blocchi nel caso telaio | V | V | V | ? | [Test geometrici e blocchi](../../tests/test_core_contract.py); i modi basati sui contatti rider restano aperti. |
+| S13 · BC-013 | Generare una sgolatura e relativa dima 1:1 per un giunto | N | N | N | ? | [Matrice](bikecad-coverage.md): la distinta di taglio del grezzo non è una sgolatura. |
+| S14 · BC-014 | Configurare corone/pignoni generici e calcolare rapporti | V | V | V | ? | [Trasmissione](drivetrain-assembly.md); freni, denti e catena reale restano aperti. |
+| S15 · BC-015 | Calcolare massa e baricentro con basi, mancanti e limiti dichiarati | V | V | V | ? | [Testimoni](../../tests/test_mass_bounds.py) · [contratto](mass-bom.md); tolleranze geometriche degli appoggi non propagate. |
+| S16 · BC-016 | Applicare formule Fit Advisor e modello completo del rider | N | N | N | ? | [Matrice](bikecad-coverage.md): sella/reggisella generici sono solo prerequisiti. |
+| S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | N | N | N | ? | [Matrice](bikecad-coverage.md): nessuna certificazione di collisione continua. |
+| S18 · BC-017 | Confrontare due configurazioni e quote cambiate | P | ? | V | ? | [Confronto documenti](../../tests/test_core_contract.py); la vista grafica e il pacchetto tavole completo restano aperti. |
+| S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
+| S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | N | N | N | ? | [Backlog](../planning/BACKLOG.md): un output CNC produttivo richiede postprocessor e profilo macchina verificati. |
+
+## Maturità e prossima rilevazione
+
+Per comunicare l'uso pratico, **alpha** significa qui che percorsi reali di progettazione ed export sono utilizzabili localmente con limiti espliciti, ma distribuzione, standard commerciali, numerosi flussi e confronto Pro non sono completi. È una classificazione descrittiva del progetto, non una scala ufficiale, una percentuale o una promessa di stabilità. La tranche BC-008 è descritta secondo i test locali nel checkout corrente; va distinta dalla versione già distribuita finché non è integrata.
+
+Per ampliare la rilevazione: scomporre i restanti criteri delle 22 issue in operazioni verificabili, indicare il caso, i dati mancanti, il test del dominio e quelli dei singoli canali; per Pro conservare versione, input, convenzioni, tolleranza e risultato diretto. Registrare inoltre `non applicabile` per le capacità esclusivamente BikeCraft e mantenere separati esiti falliti, non eseguiti e non disponibili. Non sommare l'avanzamento di una riga agli altri denominatori o trasformarlo automaticamente in durata residua.

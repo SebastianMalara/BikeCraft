@@ -62,6 +62,20 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def project_rear_triangle(document: dict, configuration: dict | None = None) -> dict:
+    """Return a project with explicit generic stays and dropout plates.
+
+    Omitted configuration creates editable assumptions from the current frame.
+    OLD and frame reference planes remain separate; no UDH or other standard
+    compatibility is implied. The operation preserves locks and writes no file.
+    """
+    payload = {'document': document}
+    if configuration is not None:
+        payload['configuration'] = configuration
+    return native_runtime.run('project.rear_triangle', payload)
+
+
+@mcp.tool()
 def component_preset_validate(preset: dict) -> dict:
     """Validate one versioned preset and its per-parameter provenance, without storing it."""
     return native_runtime.run('component.validate', {'preset': preset})
@@ -173,9 +187,13 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
     return result
 
 @mcp.tool()
-def project_geometry(document: SpecDocument, mode: str | None = None, values: dict[str, Any] | None = None,
+def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None) -> dict:
-    """Apply geometry edits and persistent dimension locks atomically."""
+    """Edit a frame or assembled bicycle and its persistent locks atomically.
+
+    Pass the complete latest document returned by a project/assembly tool.
+    Returns a proposed document and controls without modifying files or CAD.
+    """
     result = native_runtime.run("project.geometry", {"document": document.model_dump(mode="json"),
         "mode": mode, "values": values, "changes": changes, "constraints": constraints})
     result["controls"] = native_runtime.preview(result["document"])["controls"]

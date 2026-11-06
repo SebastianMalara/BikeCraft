@@ -22,7 +22,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Implementata: job, revisioni isolate, identità native ed export verificati |
 | [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Parziale: libreria generica riutilizzabile e qualità catalogo; asset vendor, altre famiglie e aggiornamento fonti aperti |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
-| [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Pianificata |
+| [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Parziale: carro e forcellini generici opzionali verificati nel perimetro documentato; yoke e standard aperti |
 | [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Integrata con #46, issue chiusa |
 | [BC-010 — Assieme cinematico e interferenze durante lo sterzo](https://github.com/SebastianMalara/BikeCraft/issues/10) | P1 | BC-005, BC-007, BC-008, BC-009 | Pianificata |
 | [BC-011 — Cage, borse, cavi e attacchi accessori](https://github.com/SebastianMalara/BikeCraft/issues/11) | P1 | BC-010 | Pianificata |

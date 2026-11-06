@@ -34,6 +34,7 @@ class TubeAssignment(StrictModel):
 
 
 from .tubing import TubeOverride
+from .rear_triangle import RearTriangle
 
 
 class FrameSpec(StrictModel):
@@ -70,6 +71,7 @@ class FrameSpec(StrictModel):
     top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
     down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
     tube_overrides: dict[Literal['top_tube', 'down_tube', 'seat_tube'], TubeOverride] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     source_id: str = "nordest-albarda3"
 
     @model_validator(mode="after")

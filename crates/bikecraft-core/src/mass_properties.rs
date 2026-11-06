@@ -321,7 +321,7 @@ fn json_equal(a: &Value, b: &Value) -> bool {
 fn snapshot(doc: &Value, id: &str) -> Value {
     let mut geometry = doc["frame"]["geometry"].clone();
     geometry.as_object_mut().unwrap().remove("name");
-    let mut result = json!({"geometry":geometry,"wheels":doc["wheels"],"generator_revisions":{"geometry":"0.3.0","wheels":"0.1.0"}});
+    let mut result = json!({"geometry":geometry,"wheels":doc["wheels"],"generator_revisions":{"geometry":"0.4.0","wheels":"0.1.0"}});
     if ["fork", "headset", "spacers", "stem", "handlebar"].contains(&id) {
         result["front_end"] = doc["front_end"].clone();
         result["generator_revisions"]["front_end"] = json!("0.2.0");

@@ -13,7 +13,7 @@ def invoke(*args):
 def test_contract_cli_schema_success_and_structured_failure(tmp_path):
     schema = json.loads(invoke('core-schema').stdout)
     assert schema['contract_version'] == 1
-    assert len(schema['operations']) == 21
+    assert len(schema['operations']) == 22
     assert 'document' in schema['operations']['assembly.seating']['properties']
     assert 'document' in schema['operations']['frame.solve']['properties']
     path = tmp_path/'request.json'

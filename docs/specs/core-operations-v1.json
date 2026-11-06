@@ -253,6 +253,19 @@
       "proof_suite": "tests/test_component_library.py",
       "tests": ["test_saddle_reuse_preserves_installation_and_tracks_evidence", "test_conflicts_unsupported_and_frame_lock"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "project.rear_triangle",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration"],
+      "result": "proposed document with generic rear triangle configuration",
+      "fixtures": [],
+      "other_inputs": ["Inline independent rear triangle and slider witnesses in tests/test_rear_triangle.py"],
+      "independent_proof": "Independent hub and dropout reference planes; locked slider keeps carrier and stays fixed while moving the axle; attachment validation and unknown endcap fit remain explicit.",
+      "proof_suite": "tests/test_rear_triangle.py",
+      "tests": ["test_reference_planes_are_independent_of_old", "test_locked_slider_keeps_carrier_and_stays_fixed_but_moves_axle", "test_three_dimensional_bend_and_invalid_attachments", "test_axle_diameter_comparison_does_not_claim_hub_endcap_fit"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     }
   ],
   "failure_witnesses": {

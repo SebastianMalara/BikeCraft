@@ -1,0 +1,132 @@
+"""Exact line/arc pipes and original generic dropout plates from resolved data."""
+import math
+
+from .geometry import sub, unit, cross, norm
+
+
+def _command(command_id, **params):
+    return {'command': command_id, 'params': params}
+
+
+def stay_commands(role, stay):
+    name = 'rear_' + role
+    commands = []
+    for index, segment in enumerate(stay['segments']):
+        sketch = f'{name}_path_{index}'
+        if segment['kind'] == 'line':
+            origin = segment['start_mm']
+            x = unit(sub(segment['end_mm'], origin))
+            reference = [0, 1, 0] if abs(x[1]) < .9 else [0, 0, 1]
+            y = unit(cross(reference, x))
+            geometry = _command('sketch.line', points=[[0, 0], [norm(sub(segment['end_mm'], origin)), 0]],
+                                ids=['path'], infer=False)
+            entities = ['path']
+        else:
+            origin = segment['center_mm']
+            x = unit(sub(segment['start_mm'], origin))
+            y = cross(segment['normal'], x)
+            geometry = _command('sketch.arc.center_point', center=[0, 0],
+                                start=[segment['radius_mm'], 0],
+                                sweep=math.degrees(segment['angle_rad']), connect=False)
+            entities = ['a1']
+        commands += [_command('sketch.create', name=sketch,
+                             plane={'origin': origin, 'x_dir': x, 'y_dir': y}),
+                     geometry, _command('sketch.constraint.fix', entities=entities, fixed=True),
+                     _command('sketch.finish')]
+        options = {'body_name': name} if index == 0 else {'targets': [name]}
+        commands.append(_command('solid.pipe', name=f'{name}_pipe_{index}', path_sketch=sketch,
+                                 path=entities, diameter=stay['diameter_mm'], wall=stay['wall_mm'],
+                                 operation='new' if index == 0 else 'join', **options))
+    return commands
+
+
+def _opening(dropouts, diameter):
+    lo, hi = dropouts['slider_min_mm'], dropouts['slider_max_mm']
+    if lo == hi:
+        return [_command('sketch.circle.center', center=[-lo, 0], radius=diameter/2)], ['c1']
+    return [_command('sketch.slot.center_to_center', p0=[-hi, 0], p1=[-lo, 0], width=diameter)], ['l1', 'a1', 'l2', 'a2']
+
+
+def dropout_commands(side, data):
+    sign = 1 if side == 'left' else -1
+    name = 'rear_dropout_' + side
+    ref = data[side + '_reference_y_mm']
+    carrier = data['carrier_origin_mm']
+    plane = {'origin': [carrier[0], ref, carrier[2]], 'x_dir': [1, 0, 0], 'y_dir': [0, 0, -sign]}
+    length, height = data['plate_length_mm'], data['plate_height_mm']
+    opening, entities = _opening(data, data['axle_diameter_mm'])
+    sketch = name + '_profile'
+    outlines = ['outer_0', 'outer_1', 'outer_2', 'outer_3']
+    # A point in material selects the annular region regardless of profile order.
+    slot_extent = max(abs(data['slider_min_mm']), abs(data['slider_max_mm'])) + data['axle_diameter_mm']/2
+    material_point = [(length/2 + slot_extent)/2, 0]
+    commands = [_command('sketch.create', plane=plane, name=sketch), *opening,
+                _command('sketch.line', points=[[-length/2, -height/2], [length/2, -height/2],
+                         [length/2, height/2], [-length/2, height/2]], closed=True, ids=outlines, infer=False),
+                _command('sketch.constraint.fix', entities=entities + outlines, fixed=True),
+                _command('sketch.finish'),
+                _command('solid.extrude', sketch=sketch, profiles=[{'point': material_point}],
+                         distance=data['plate_thickness_mm'], direction='positive', operation='new',
+                         body_name=name, name=name + '_extrude')]
+    depth = data['hub_seat_recess_depth_mm'][side]
+    diameter = data['hub_seat_diameter_mm']
+    if depth and diameter is not None and diameter > data['axle_diameter_mm']:
+        sketch = name + '_seat_profile'
+        opening, entities = _opening(data, diameter)
+        commands += [_command('sketch.create', plane=plane, name=sketch), *opening,
+                     _command('sketch.constraint.fix', entities=entities, fixed=True), _command('sketch.finish'),
+                     _command('solid.extrude', sketch=sketch, profiles=[0], distance=depth,
+                              direction='positive', operation='cut', targets=[name], name=name + '_seat_cut')]
+    return commands
+
+
+def compile_rear(rear):
+    return [command for role, stay in rear['stays'].items() for command in stay_commands(role, stay)] + [
+        command for side in ('left', 'drive') for command in dropout_commands(side, rear['dropouts'])]
+
+
+def stay_bounds(stay):
+    """Analytic circular sweep extrema, including arc interiors and flat ends."""
+    radius = stay['diameter_mm']/2
+    lower, upper = [math.inf]*3, [-math.inf]*3
+    for segment in stay['segments']:
+        if segment['kind'] == 'line':
+            tangent = unit(sub(segment['end_mm'], segment['start_mm']))
+            for k in range(3):
+                extent = radius * math.sqrt(max(0, 1-tangent[k]**2))
+                lower[k] = min(lower[k], min(segment['start_mm'][k], segment['end_mm'][k])-extent)
+                upper[k] = max(upper[k], max(segment['start_mm'][k], segment['end_mm'][k])+extent)
+        else:
+            a = unit(sub(segment['start_mm'], segment['center_mm']))
+            n = segment['normal']; b = cross(n, a)
+            angle, bend_radius = segment['angle_rad'], segment['radius_mm']
+            for k in range(3):
+                phase = math.atan2(b[k], a[k])
+                candidates = [0, angle] + [phase+i*math.pi for i in range(-2, 4) if 0 < phase+i*math.pi < angle]
+                values = [a[k]*math.cos(t)+b[k]*math.sin(t) for t in candidates]
+                lo, hi = min(values), max(values)
+                # R > tube radius makes both support functions monotonic in w.
+                lower[k] = min(lower[k], segment['center_mm'][k]+bend_radius*lo-radius*math.hypot(lo, n[k]))
+                upper[k] = max(upper[k], segment['center_mm'][k]+bend_radius*hi+radius*math.hypot(hi, n[k]))
+    return {'min': lower, 'max': upper}
+
+
+def expected_bodies(rear):
+    result = {}
+    for role, stay in rear['stays'].items():
+        radius, wall = stay['diameter_mm']/2, stay['wall_mm']
+        result['rear_'+role] = {'volume_mm3': math.pi*(radius**2-(radius-wall)**2)*stay['length_mm'],
+                                'bbox': stay_bounds(stay)}
+    d = rear['dropouts']; origin = d['carrier_origin_mm']
+    travel = d['slider_max_mm']-d['slider_min_mm']
+    def area(diameter): return travel*diameter+math.pi*(diameter/2)**2
+    for side, sign in [('left', 1), ('drive', -1)]:
+        ref, thickness = d[side+'_reference_y_mm'], d['plate_thickness_mm']
+        volume = (d['plate_length_mm']*d['plate_height_mm']-area(d['axle_diameter_mm']))*thickness
+        depth = d['hub_seat_recess_depth_mm'][side]
+        if depth and d['hub_seat_diameter_mm'] is not None:
+            volume -= depth*(area(d['hub_seat_diameter_mm'])-area(d['axle_diameter_mm']))
+        result['rear_dropout_'+side] = {'volume_mm3': volume, 'bbox': {
+            'min': [origin[0]-d['plate_length_mm']/2, min(ref, ref+sign*thickness), origin[2]-d['plate_height_mm']/2],
+            'max': [origin[0]+d['plate_length_mm']/2, max(ref, ref+sign*thickness), origin[2]+d['plate_height_mm']/2]}}
+    return result

@@ -40,6 +40,11 @@ def _convex_hull(vertices):
     return half(points)[:-1] + half(reversed(points))[:-1]
 
 
+def _swept_outline(rings):
+    bands = [_convex_hull(a+b) for a, b in zip(rings, rings[1:])]
+    return " ".join("M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in band) + " Z" for band in bands)
+
+
 def _smooth_closed_path(points):
     """Interpolate the projected resolved sections with short cubic segments."""
     if len(points)<3: raise ValueError('Saddle requires at least three sections')
@@ -70,6 +75,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         raise ValueError("View must be side, top or cockpit")
     geometry = geometry if geometry is not None else solve(spec)
     points = geometry["points"]
+    rear_triangle = geometry.get("rear_triangle")
     rear, front = points["rear_axle"], points["front_axle"]
     rear_radius = spec.rear_bsd / 2 + spec.rear_tire_height
     front_radius = spec.front_bsd / 2 + spec.front_tire_height
@@ -104,15 +110,76 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 origin, axis_u, axis_v = (sample[key] for key in ("origin_mm", "axis_u", "axis_v"))
                 rings.append([project([origin[i] + u*axis_u[i] + v*axis_v[i] for i in range(3)])
                               for u, v in sample["section"]["outer"]])
-            bands = [_convex_hull(a+b) for a, b in zip(rings, rings[1:])]
-            shape = " ".join("M " + " L ".join(f"{x:.3f},{y:.3f}" for x, y in band) + " Z"
-                             for band in bands)
+            shape = _swept_outline(rings)
             markup.append(f'<path d="{shape}" fill="#24392d"/>')
             points = list(itertools.chain.from_iterable(rings))
         else:
             polyline(path, "#24392d", diameter)
         markup.append("</g>")
         return points
+
+    def rear_dimension(identifier, label, x, drive, left, color):
+        markup.append(f'<g data-rear-measure="{identifier}">')
+        polyline([[x, drive, 0], [x, left, 0]], color, 1.5)
+        for y in (drive, left):
+            ring([x, y, 0], 3, "none", 0, color)
+        markup.append(f'<text x="{x+8:.3f}" y="{-left-10:.3f}" fill="{color}" '
+                      f'font-family="system-ui" font-size="13">{label}</text></g>')
+
+    def rear_projection():
+        extents = []
+        for role, color in (("seat_left", "#829789"), ("seat_drive", "#698571"),
+                            ("chain_left", "#66836d"), ("chain_drive", "#496956")):
+            stay = rear_triangle["stays"][role]
+            radius = stay["diameter_mm"]/2
+            rings = []
+            for sample in stay["sections"]:
+                origin, u, v = (sample[key] for key in ("origin_mm", "axis_u", "axis_v"))
+                ring_points = []
+                for index in range(32):
+                    angle = math.tau*index/32
+                    ring_points.append(project([origin[i] + radius*math.cos(angle)*u[i] +
+                                                radius*math.sin(angle)*v[i] for i in range(3)]))
+                rings.append(ring_points)
+            shape = _swept_outline(rings)
+            markup.append(f'<g data-rear-part="{role}"><path d="{shape}" fill="{color}"/></g>')
+            extents.extend(itertools.chain.from_iterable(rings))
+        d = rear_triangle["dropouts"]
+        carrier_x, _, carrier_z = d["carrier_origin_mm"]
+        axle_x, _, axle_z = d["rear_axle_mm"]
+        length, height, thickness = (d[key] for key in ("plate_length_mm", "plate_height_mm", "plate_thickness_mm"))
+        radius, old = d["axle_diameter_mm"]/2, d["old_mm"]
+        left, drive = d["left_reference_y_mm"], d["drive_reference_y_mm"]
+        xmin, xmax = carrier_x-length/2, carrier_x+length/2
+        for role, reference, sign, color in (("dropout_left", left, 1, "#869e90"),
+                                             ("dropout_drive", drive, -1, "#506c5e")):
+            markup.append(f'<g data-rear-part="{role}">')
+            if view == "side":
+                y = -carrier_z
+                top, bottom = y-height/2, y+height/2
+                slot_left, slot_right = carrier_x-d["slider_max_mm"], carrier_x-d["slider_min_mm"]
+                markup.append(
+                    f'<path d="M {xmin:.3f} {top:.3f} H {xmax:.3f} V {bottom:.3f} H {xmin:.3f} Z '
+                    f'M {slot_left:.3f} {y-radius:.3f} H {slot_right:.3f} A {radius:.3f} {radius:.3f} 0 0 1 '
+                    f'{slot_right:.3f} {y+radius:.3f} H {slot_left:.3f} A {radius:.3f} {radius:.3f} 0 0 1 '
+                    f'{slot_left:.3f} {y-radius:.3f} Z" fill="{color}" fill-rule="evenodd"/>')
+                extents.extend(((xmin, top), (xmax, bottom)))
+            else:
+                y = min(-reference, -(reference+sign*thickness))
+                markup.append(f'<rect x="{xmin:.3f}" y="{y:.3f}" width="{length:.3f}" height="{thickness:.3f}" fill="{color}"/>')
+                extents.extend(((xmin, y), (xmax, y+thickness)))
+            markup.append("</g>")
+        if view == "top":
+            old_x, ds_x = min(axle_x, xmin)-22, xmax+24
+            rear_dimension("old", f"OLD {old:g} mm", old_x, -old/2, old/2, "#48665a")
+            rear_dimension("references", f"DS {d['reference_spacing_mm']:g} mm", ds_x, drive, left, "#825c3c")
+            markup.append(f'<line x1="{axle_x:.3f}" y1="{-old/2:.3f}" x2="{axle_x:.3f}" y2="{old/2:.3f}" '
+                          f'stroke="#48665a" stroke-dasharray="5 4" data-rear-datum="axle"/>')
+            ring([carrier_x, 0, carrier_z], 4, "#825c3c", 1.5, "none", 'data-rear-datum="carrier"')
+            extents.extend(((old_x, -old/2-12), (ds_x+85, -left-12), (ds_x, -drive), (old_x, old/2)))
+        elif d["mode"] == "slider":
+            ring([axle_x, 0, axle_z], 3.5, "none", 0, "#d3ff78", 'data-rear-datum="axle"')
+        return extents
 
     def wheel_projection(wheel):
         x, _, z = wheel["center_mm"]
@@ -253,15 +320,18 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for role, tube in geometry["tubes"].items():
             tube_extents.extend(tube_projection(role, [tube["start"], tube["end"]], tube["stock"].get("od")))
         tube_extents.extend(tube_projection("seat_tube", geometry["seat_curve"]["samples"], spec.seat_od))
-        polyline([points["seat_top"], rear], "#54735e", 16)
-        polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
+        if rear_triangle:
+            tube_extents.extend(rear_projection())
+        else:
+            polyline([points["seat_top"], rear], "#54735e", 16)
+            polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
         ring(points["bb"], spec.bb_od/2, "#24392d", 3, "#edf3ef")
         polyline([rear, [55, 0, rear[2]]], "#a5b6a8", 1.5)
         dimension([55, 0, rear[2]], [55, 0, 0], "")
         markup.append(f'<text x="73" y="{-rear[2]/2+8:.3f}" fill="#324539" '
                       f'font-family="system-ui" font-size="26">BB {spec.bb_drop:g} mm</text>')
         ring(points["head_top"], 13, "#253e32", 2, "#d3ff78", 'data-drag="head"')
-        ring(rear, 13, "#253e32", 2, "#d3ff78", 'data-drag="rear"')
+        ring(rear, 7 if rear_triangle else 13, "#253e32", 2, "#d3ff78", 'data-drag="rear"')
         x0 = min(rear[0]-rear_radius, -spec.seat_length) - 65
         x1 = max(front[0]+front_radius, points["head_top"][0]) + 65
         z0 = min(rear[2]-rear_radius, front[2]-front_radius) - 55
@@ -290,15 +360,19 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             markup.append(f'<rect x="{tire_rear:.3f}" y="{-width/2:.3f}" width="{2*rear_radius:.3f}" '
                           f'height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/>')
         polyline([[0, -spec.bb_width/2, 0], [0, spec.bb_width/2, 0]], "#24392d", spec.bb_od)
-        for stay in geometry["chainstay_paths"].values():
-            polyline(stay["samples"], "#54735e", 19)
-        dimension([rear[0], -spec.rear_old/2, 0], [rear[0], spec.rear_old/2, 0], "")
-        markup.append(f'<text x="{rear[0]+10:.3f}" y="{-(spec.rear_old/2+15):.3f}" '
-                      f'fill="#324539" font-family="system-ui" font-size="13">OLD {spec.rear_old:g} mm</text>')
+        rear_extents = []
+        if rear_triangle:
+            rear_extents = rear_projection()
+        else:
+            for stay in geometry["chainstay_paths"].values():
+                polyline(stay["samples"], "#54735e", 19)
+            dimension([rear[0], -spec.rear_old/2, 0], [rear[0], spec.rear_old/2, 0], "")
+            markup.append(f'<text x="{rear[0]+10:.3f}" y="{-(spec.rear_old/2+15):.3f}" '
+                          f'fill="#324539" font-family="system-ui" font-size="13">OLD {spec.rear_old:g} mm</text>')
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in seating_projection() + drivetrain_projection():
+        for x, y in rear_extents + seating_projection() + drivetrain_projection():
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

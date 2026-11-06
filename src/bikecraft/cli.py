@@ -26,6 +26,9 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    p=sub.add_parser('rear-triangle', help='Configure generic rear stays and dropout plates')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Explicit rear triangle configuration JSON; omitted creates generic defaults')
     sub.add_parser('component-library', help='List reusable generic components and supported slots')
     p=sub.add_parser('component-validate', help='Validate one reusable component preset')
     p.add_argument('preset', type=Path)
@@ -132,6 +135,11 @@ def _main():
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
     elif args.command=='project-presets':
         result=native_runtime.run('project.presets',{})['presets']
+    elif args.command=='rear-triangle':
+        payload={'document':json.loads(args.spec.read_text())}
+        if args.configuration is not None:
+            payload['configuration']=json.loads(args.configuration.read_text())
+        result=native_runtime.run('project.rear_triangle',payload)['document']
     elif args.command=='component-library':
         result=native_runtime.run('component.library',{})
     elif args.command=='component-validate':

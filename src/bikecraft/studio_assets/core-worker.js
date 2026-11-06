@@ -1,5 +1,5 @@
 const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
-const operations = ["project.new", "project.geometry", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.mass_properties", ...libraryOperations];
+const operations = ["project.new", "project.geometry", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.mass_properties", ...libraryOperations];
 const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "mass_properties", "component_library"];
 const views = ["side", "top", "cockpit"];
 const contractVersion = 1;

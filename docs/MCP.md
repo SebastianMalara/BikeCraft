@@ -2,23 +2,26 @@
 
 Il server usa l’SDK Python MCP ufficiale 1.30.0, stdio. Il client deve avviare il processo; non serve un servizio HTTP. Ogni richiesta di build apre il proprio SolidCraft headless: più richieste non condividono un documento CAD.
 
-Esempio per un client che accetta `mcpServers` (adattare i percorsi su un altro computer):
+Esempio per un client che accetta `mcpServers`: sostituire **entrambi** i percorsi `/PERCORSO/AL/CHECKOUT` con lo stesso checkout assoluto, dopo aver installato l’ambiente e compilato il core nativo:
 
 ```json
 {
   "mcpServers": {
     "bikecraft": {
-      "command": "/Volumes/Workspace/Repos/BikeCraft/.venv/bin/bikecraft-mcp",
+      "command": "/PERCORSO/AL/CHECKOUT/.venv/bin/python",
+      "args": [
+        "-m",
+        "bikecraft.server"
+      ],
       "env": {
-        "BIKECRAFT_SOLIDCRAFT_CLI": "/opt/homebrew/bin/solidcraft-cli",
-        "BIKECRAFT_OUTPUT_DIR": "/Volumes/Workspace/Repos/BikeCraft/build/bikecraft"
+        "PYTHONPATH": "/PERCORSO/AL/CHECKOUT/src"
       }
     }
   }
 }
 ```
 
-Il file `examples/mcp-server.json` contiene questa configurazione. Non viene applicata automaticamente alle impostazioni personali del client. Il server è stato verificato con un client MCP reale via stdio.
+Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONPATH` lega il processo a quel checkout anche se la venv è stata installata in modalità editable da un’altra copia. Non viene applicata automaticamente alle impostazioni personali del client. Il server è stato verificato con un client MCP reale via stdio.
 
 ## Strumenti
 
@@ -34,6 +37,7 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
 | `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici; documento e riferimenti risolti |
+| `project_rear_triangle` | document, configuration completa opzionale | Proposta carro generico, senza salvataggio; OLD e riferimenti distinti |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
 | `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
@@ -84,3 +88,60 @@ I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e 
 ## Libreria e provenienza
 
 `component_library`, `component_preset_validate`, `component_library_validate`, `component_preset_extract`, `component_preset_apply` e `component_presets_inspect` elencano e riusano preset generici. L’applicazione restituisce documento proposto, differenze e avvisi senza sovrascrivere file; il progetto conserva la revisione applicata. `component_asset_verify` riceve bytes STEP base64 limitati, mai un percorso host arbitrario: controlla hash, unità supportate e datum dichiarato, senza certificare geometria, fedeltà vendor o diritti. `catalog_manifest` e `catalog_source_verify` espongono impronte e confronto con bytes forniti, senza verificare URL online. [Contratto e limiti](specs/component-library.md).
+
+## Carro posteriore per un agente
+
+`project_rear_triangle` riceve `document` e, facoltativamente, una `configuration` **completa**. Senza configurazione crea una proposta generica modificabile a partire dal progetto; restituisce `{"document": ...}` e non salva file. Un assieme risolto con `assembly_solve` espone carro, piani dei forcellini e report in `geometry.rear_triangle`; le righe di distanza sono in `geometry.rear_triangle.clearance.rows`. Le piastre e i foderi sono geometrie di studio, non pezzi OEM o verifiche di conformità UDH/T-Type.
+
+Esempio Python con un client MCP reale: legge l'assieme fornito nel repository, attiva il carro generico, imposta uno slider e legge il rapporto. Eseguire dalla radice del repository nell’ambiente Python del progetto: il server parte dalla sorgente di questo checkout.
+
+```python
+import asyncio
+import copy
+import json
+import sys
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from bikecraft.solidcraft import decode_result
+
+async def main():
+    document = json.loads(Path("examples/albarda-custom-assembly.json").read_text())
+    server = StdioServerParameters(
+        command=sys.executable, args=["-m", "bikecraft.server"],
+        env={"PYTHONPATH": str(Path("src").resolve())},
+    )
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            # Omettere configuration inizializza le ipotesi generiche esplicite.
+            created = decode_result(await session.call_tool(
+                "project_rear_triangle", {"document": document}
+            ))
+            document = created["document"]
+            config = copy.deepcopy(document["frame"]["geometry"]["rear_triangle"])
+            config["dropouts"].update(
+                mode="slider", slider_min_mm=0, slider_max_mm=10,
+                slider_position_mm=5,
+            )
+            changed = decode_result(await session.call_tool(
+                "project_rear_triangle", {"document": document, "configuration": config}
+            ))
+            solved = decode_result(await session.call_tool(
+                "assembly_solve", {"document": changed["document"]}
+            ))
+            rear = solved["geometry"]["rear_triangle"]
+            print(rear["dropouts"]["reference_spacing_mm"])
+            for row in rear["clearance"]["rows"]:
+                print(row["stay_id"], row["target_id"], row["status"],
+                      row["lower_mm"], row["upper_mm"])
+
+asyncio.run(main())
+```
+
+Il valore OLD del mozzo e i piani dei forcellini sono distinti; i valori iniziali del carro generico sono ipotesi, non misure. A telaio libero la regolazione mantiene la quota carro pilotante e sposta il carrier; con telaio bloccato sposta asse, ruota e cassetta mantenendo i foderi fermi, salvo un blocco esplicito della quota carro. Le righe `unknown` e `inconclusive` non attestano spazio sufficiente; `overlap` riguarda l'inviluppo conservativo della geometria dichiarata, non prova il contatto di componenti reali. Le corone sono anelli al raggio primitivo senza denti e le pedivelle sono box alla fase corrente. [Contratto e limiti](specs/rear-triangle.md).
+
+Per un protocollo versionato con errori strutturati, `core_execute` riceve l'oggetto `{"request": {"contract_version": 1, "request_id": "rear-1", "operation": "project.rear_triangle", "payload": {"document": document}}}`; `document` è l'oggetto JSON del progetto, non una stringa o un percorso. Il risultato mantiene ID richiesta, motore ed errori nell'envelope. `tools/list` rimane la fonte degli schemi effettivi.
+
+`project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py). La suite complessiva è documentata nel [rapporto di parità](specs/bikecad-parity-report.md).

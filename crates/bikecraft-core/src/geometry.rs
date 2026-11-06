@@ -248,6 +248,12 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     if !tubing.is_empty() {
         result["tubing"] = Value::Object(tubing);
     }
+    if let Some(custom) = &spec.rear_triangle {
+        result["rear_triangle"] =
+            crate::rear_triangle::resolve(custom, bb, st, rear, spec.rear_old)?;
+        result["rear_triangle"]["clearance"] =
+            crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
+    }
     Ok(result)
 }
 #[cfg(test)]

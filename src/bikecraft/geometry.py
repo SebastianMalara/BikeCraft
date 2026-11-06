@@ -3,6 +3,7 @@ import math
 from .models import FrameSpec
 from .catalog import get_tube, trimmed_profile, tube_volume
 from .tubing import resolve_tube
+from . import rear_triangle
 
 
 def add(a,b): return [x+y for x,y in zip(a,b)]
@@ -132,4 +133,8 @@ def solve(spec: FrameSpec):
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
     if tubing: result['tubing']=tubing
+    if spec.rear_triangle is not None:
+        result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle,points['bb'],st,rear,spec.rear_old)
+        from .rear_clearance import analyze
+        result['rear_triangle']['clearance']=analyze(result['rear_triangle'],None,None)
     return result

@@ -60,6 +60,10 @@ class ComponentPlace(ContractModel):
     request: dict[str, Any]
 
 
+class RearTrianglePayload(DocumentPayload):
+    configuration: dict[str, Any] | None = None
+
+
 class ComponentPresetPayload(ContractModel):
     preset: dict[str, Any]
 
@@ -88,6 +92,7 @@ class TubeCut(ContractModel):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
+             'project.rear_triangle': RearTrianglePayload,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -124,6 +129,14 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.rear_triangle':
+        from .rear_triangle import RearTriangle, defaults
+        from .assembly import effective_frame
+        from .project_edits import apply_project_changes
+        doc=load_project(payload.document)
+        spec=effective_frame(doc) if isinstance(doc,AssemblyDocument) else doc.geometry
+        config=defaults(spec) if payload.configuration is None else RearTriangle.model_validate(payload.configuration)
+        return {'document':apply_project_changes(doc,{'rear_triangle':config.model_dump(mode='json')},{}).model_dump(mode='json')}
     if operation.startswith('component.') and operation != 'component.place':
         from . import component_library as c
         if operation == 'component.library': return c.library()
@@ -201,7 +214,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     metadata = catalog_metadata() if host_metadata is None else host_metadata
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
-                'generator_versions': {'geometry': 'legacy-python-0.3.0', 'front_end': 'legacy-python-0.2.0',
+                'generator_versions': {'geometry': 'legacy-python-0.4.0', 'front_end': 'legacy-python-0.2.0',
                                        'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):

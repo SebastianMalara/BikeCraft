@@ -1,0 +1,189 @@
+"""Parametric generic rear frame construction; dimensions are study geometry."""
+import math
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+class StrictModel(BaseModel):
+    model_config=ConfigDict(extra='forbid', allow_inf_nan=False)
+
+class Dropouts(StrictModel):
+    mode: Literal['fixed','slider']='fixed'
+    left_reference_y_mm: float=Field(default=67.5,gt=0,lt=200)
+    drive_reference_y_mm: float=Field(default=-67.5,gt=-200,lt=0)
+    plate_length_mm: float=Field(default=45,gt=5,lt=200)
+    plate_height_mm: float=Field(default=30,gt=5,lt=200)
+    plate_thickness_mm: float=Field(default=8,gt=0,lt=40)
+    axle_diameter_mm: float=Field(default=12,gt=1,lt=40)
+    hub_seat_diameter_mm: float|None=Field(default=None,gt=1,lt=100)
+    slider_min_mm: float=Field(default=0,ge=-100,le=100)
+    slider_max_mm: float=Field(default=0,ge=-100,le=100)
+    slider_position_mm: float=Field(default=0,ge=-100,le=100)
+    @field_validator('*',mode='before')
+    @classmethod
+    def strict_numbers(cls,value,info):
+        if info.field_name not in ('mode',) and value is not None and (isinstance(value,bool) or not isinstance(value,(int,float))): raise ValueError('Dropout dimensions must be numeric')
+        return value
+    @model_validator(mode='after')
+    def valid(self):
+        if self.slider_min_mm>self.slider_max_mm or not self.slider_min_mm<=self.slider_position_mm<=self.slider_max_mm: raise ValueError('Slider position must lie within its travel')
+        if self.mode=='fixed' and any(v!=0 for v in (self.slider_min_mm,self.slider_max_mm,self.slider_position_mm)): raise ValueError('Fixed dropout cannot have slider travel')
+        if self.hub_seat_diameter_mm is not None and self.hub_seat_diameter_mm<=self.axle_diameter_mm+1e-8: raise ValueError('Hub seat diameter must exceed axle diameter')
+        diameter=max(self.axle_diameter_mm,self.hub_seat_diameter_mm or 0)
+        if diameter>=self.plate_height_mm or 2*max(abs(self.slider_min_mm),abs(self.slider_max_mm))+diameter>=self.plate_length_mm: raise ValueError('Axle slot must remain inside the plate')
+        return self
+
+class Bend(StrictModel):
+    fraction: float=Field(gt=0,lt=1)
+    offset_y_mm: float=Field(default=0,ge=-200,le=200)
+    offset_z_mm: float=Field(default=0,ge=-200,le=200)
+    radius_mm: float=Field(gt=0,le=2000)
+    @field_validator('*',mode='before')
+    @classmethod
+    def strict_numbers(cls,v):
+        if isinstance(v,bool) or not isinstance(v,(int,float)): raise ValueError('Bend dimensions must be numeric')
+        return v
+
+class Stay(StrictModel):
+    diameter_mm: float=Field(gt=2,lt=80)
+    wall_mm: float=Field(gt=0,lt=20)
+    start_offset_mm: tuple[float,float,float]
+    end_offset_mm: tuple[float,float,float]
+    bends: list[Bend]=Field(default_factory=list,max_length=3)
+    @field_validator('diameter_mm','wall_mm',mode='before')
+    @classmethod
+    def numeric(cls,v):
+        if isinstance(v,bool) or not isinstance(v,(int,float)): raise ValueError('Stay dimensions must be numeric')
+        return v
+    @field_validator('start_offset_mm','end_offset_mm',mode='before')
+    @classmethod
+    def vector(cls,v):
+        if not isinstance(v,(list,tuple)) or len(v)!=3 or any(isinstance(x,bool) or not isinstance(x,(int,float)) or not math.isfinite(x) or abs(x)>500 for x in v): raise ValueError('Stay offsets must be finite XYZ vectors')
+        return v
+    @model_validator(mode='after')
+    def valid(self):
+        if 2*self.wall_mm>=self.diameter_mm: raise ValueError('Stay wall must be below its radius')
+        if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
+        return self
+
+class RearTriangle(StrictModel):
+    dropouts: Dropouts
+    stays: dict[Literal['chain_left','chain_drive','seat_left','seat_drive'],Stay]
+    @model_validator(mode='after')
+    def valid(self):
+        if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')
+        d=self.dropouts
+        for role,stay in self.stays.items():
+            x,y,z=stay.end_offset_mm
+            if abs(x)>=d.plate_length_mm/2 or abs(z)>=d.plate_height_mm/2: raise ValueError(f'{role}: Stay endpoint must lie on the dropout plate')
+            if not (0<=y<=d.plate_thickness_mm if role.endswith('_left') else -d.plate_thickness_mm<=y<=0): raise ValueError(f'{role}: Stay endpoint must lie within the dropout thickness')
+            nearest=max(-d.slider_max_mm,min(-d.slider_min_mm,x))
+            if math.hypot(x-nearest,z)<=d.axle_diameter_mm/2+1e-8: raise ValueError(f'{role}: Stay endpoint must not lie in the axle slot')
+        return self
+
+
+def defaults(spec):
+    offsets={'chain_left':[-15,spec.bb_width/2-8,0], 'chain_drive':[-15,-(spec.bb_width/2-8),0],
+             'seat_left':[5,spec.seat_od/2,-20], 'seat_drive':[5,-spec.seat_od/2,-20]}
+    ref=spec.rear_old/2
+    return RearTriangle(dropouts=Dropouts(left_reference_y_mm=ref,drive_reference_y_mm=-ref),
+        stays={key:Stay(diameter_mm=19 if key.startswith('chain') else 16,wall_mm=.9 if key.startswith('chain') else .8,
+                        start_offset_mm=value,end_offset_mm=[18,0,0]) for key,value in offsets.items()})
+
+
+def _add(a,b): return [x+y for x,y in zip(a,b)]
+def _sub(a,b): return [x-y for x,y in zip(a,b)]
+def _mul(a,k): return [x*k for x in a]
+def _dot(a,b): return sum(x*y for x,y in zip(a,b))
+def _cross(a,b): return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+def _norm(a): return math.sqrt(_dot(a,a))
+def _unit(a):
+    n=_norm(a)
+    if n<1e-8: raise ValueError('Degenerate stay path')
+    return _mul(a,1/n)
+
+
+def resolve_stay(spec,start,end):
+    chord=_sub(end,start)
+    points=[start]+[_add(_add(start,_mul(chord,b.fraction)),[0,b.offset_y_mm,b.offset_z_mm]) for b in spec.bends]+[end]
+    directions=[_unit(_sub(b,a)) for a,b in zip(points,points[1:])]
+    fillets=[]
+    for i,bend in enumerate(spec.bends):
+        if bend.radius_mm<=spec.diameter_mm/2+1e-8: raise ValueError('Stay bend radius is too small for its section')
+        a,b=directions[i:i+2];normal=_cross(a,b);sine=_norm(normal)
+        if sine<1e-8: raise ValueError('Stay bend has no definable angle')
+        normal=_mul(normal,1/sine);angle=math.atan2(sine,_dot(a,b));distance=bend.radius_mm*math.tan(angle/2)
+        if not math.isfinite(distance): raise ValueError('Invalid stay bend angle')
+        entry=_sub(points[i+1],_mul(a,distance));exit=_add(points[i+1],_mul(b,distance));center=_add(entry,_mul(_cross(normal,a),bend.radius_mm))
+        fillets.append((entry,exit,center,normal,angle,distance))
+    for i,(a,b) in enumerate(zip(points,points[1:])):
+        before=fillets[i-1][5] if i else 0;after=fillets[i][5] if i<len(fillets) else 0
+        if before+after>=_norm(_sub(b,a))-1e-7: raise ValueError('Stay bends overlap or leave no tangent length')
+    segments=[];current=start;s=0.
+    for i,(entry,exit,center,normal,angle,_) in enumerate(fillets):
+        length=_norm(_sub(entry,current));segments.append({'kind':'line','start_mm':current,'end_mm':entry,'s0_mm':s,'s1_mm':s+length});s+=length
+        length=spec.bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':spec.bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
+    length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
+    sections=[]
+    def append(point,tangent,s_mm):
+        reference=[0,1,0] if abs(tangent[1])<.9 else [0,0,1]
+        axis_u=_unit(_cross(reference,tangent));axis_v=_cross(tangent,axis_u)
+        sections.append({'s_mm':s_mm,'origin_mm':point,'tangent':tangent,'axis_u':axis_u,'axis_v':axis_v})
+    for segment in segments:
+        if segment['kind']=='line':
+            t=_unit(_sub(segment['end_mm'],segment['start_mm']))
+            if not sections: append(segment['start_mm'],t,segment['s0_mm'])
+            length=segment['s1_mm']-segment['s0_mm'];count=max(1,math.ceil(length/2))
+            for i in range(1,count+1): append(_add(segment['start_mm'],_mul(_sub(segment['end_mm'],segment['start_mm']),i/count)),t,segment['s0_mm']+length*i/count)
+        else:
+            radial=_sub(segment['start_mm'],segment['center_mm']);normal=segment['normal'];length=segment['s1_mm']-segment['s0_mm'];count=max(1,math.ceil(length/2))
+            for i in range(1,count+1):
+                angle=segment['angle_rad']*i/count
+                r=_add(_mul(radial,math.cos(angle)),_mul(_cross(normal,radial),math.sin(angle)))
+                append(_add(segment['center_mm'],r),_unit(_cross(normal,r)),segment['s0_mm']+length*i/count)
+    if len(sections)>5000: raise ValueError('Stay needs too many section planes')
+    return {'start_mm':start,'end_mm':end,'points':points,'diameter_mm':spec.diameter_mm,'wall_mm':spec.wall_mm,
+            'segments':segments,'samples':[v['origin_mm'] for v in sections],'sections':sections,'length_mm':s,
+            'sample_max_interval_mm':max(b['s_mm']-a['s_mm'] for a,b in zip(sections,sections[1:])),
+            'self_intersection_status':'not_certified'}
+
+
+def interface_check(hole,wheel_axle):
+    return {'axle_hole_diameter_mm':hole,'wheel_axle_diameter_mm':wheel_axle,
+            'axle_status':'unknown' if wheel_axle is None else 'diameter_mismatch' if wheel_axle>hole+1e-6 else 'diameter_only',
+            'hub_seat_fit':'unknown',
+            'note':'Diameter comparison only; axle standard, threads and hub endcap fit are not certified.'}
+
+
+def resolve(spec,bb,seat_top,rear_axle,rear_old):
+    d=spec.dropouts;carrier=[rear_axle[0]+d.slider_position_mm,0,rear_axle[2]]
+    depths={'left':rear_old/2-d.left_reference_y_mm,'drive':rear_old/2+d.drive_reference_y_mm}
+    if d.hub_seat_diameter_mm is not None and any(x>=d.plate_thickness_mm-1e-8 for x in depths.values()):
+        raise ValueError('Hub seat recess exceeds dropout thickness')
+    dropouts={'carrier_origin_mm':carrier,'rear_axle_mm':rear_axle,'old_mm':rear_old,
+              'left_reference_y_mm':d.left_reference_y_mm,'drive_reference_y_mm':d.drive_reference_y_mm,
+              'reference_spacing_mm':d.left_reference_y_mm-d.drive_reference_y_mm,
+              'slider_position_mm':d.slider_position_mm,'slider_min_mm':d.slider_min_mm,'slider_max_mm':d.slider_max_mm,
+              'mode':d.mode,'plate_length_mm':d.plate_length_mm,'plate_height_mm':d.plate_height_mm,
+              'plate_thickness_mm':d.plate_thickness_mm,'axle_diameter_mm':d.axle_diameter_mm,
+              'hub_seat_diameter_mm':d.hub_seat_diameter_mm,'hub_seat_status':'unknown' if d.hub_seat_diameter_mm is None else 'declared_not_certified',
+              'hub_seat_recess_depth_mm':{side:max(0,depth) if d.hub_seat_diameter_mm is not None else None for side,depth in depths.items()},
+              'hub_seat_plane_gap_mm':{side:max(0,-depth) for side,depth in depths.items()}}
+    dropouts['interface_check']=interface_check(d.axle_diameter_mm,None)
+    stays={}
+    for role,stay in spec.stays.items():
+        left=role.endswith('_left');base=bb if role.startswith('chain_') else seat_top
+        if d.hub_seat_diameter_mm is not None:
+            depth=depths['left' if left else 'drive']; x,y,z=stay.end_offset_mm
+            outward=y if left else -y
+            nearest=max(-d.slider_max_mm,min(-d.slider_min_mm,x))
+            if depth>0 and outward<=depth+1e-8 and math.hypot(x-nearest,z)<=d.hub_seat_diameter_mm/2+1e-8:
+                raise ValueError(f'{role}: Stay endpoint falls within the declared hub seat recess')
+        ref=[carrier[0],d.left_reference_y_mm if left else d.drive_reference_y_mm,carrier[2]]
+        try:
+            stays[role]=resolve_stay(stay,_add(base,stay.start_offset_mm),_add(ref,stay.end_offset_mm))
+        except ValueError as exc:
+            raise ValueError(f'{role}: {exc}') from exc
+    return {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
+      'Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.',
+      'Dropout reference planes and OLD are separately declared; no hub compatibility is certified.',
+      'Stay self-intersection and complete component clearance are not certified.']}

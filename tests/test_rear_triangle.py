@@ -1,0 +1,125 @@
+"""Independent BC-008 frame, slider, interface and path witnesses."""
+import copy
+import math
+import pytest
+from bikecraft.native_runtime import execute as native
+from bikecraft.reference_engine import execute as reference
+from bikecraft.specifications import from_geometry
+from bikecraft.models import FrameSpec
+
+
+def call(engine,op,payload,ok=True):
+    result=engine({'contract_version':1,'operation':op,'payload':payload})
+    assert result['ok']==ok,result
+    return result.get('result') if ok else result['errors']
+
+def frame(): return from_geometry(FrameSpec()).model_dump(mode='json')
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_reference_planes_are_independent_of_old(engine):
+    doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    config=copy.deepcopy(doc['geometry']['rear_triangle'])
+    config['dropouts'].update(left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=25)
+    doc=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    rear=call(engine,'frame.solve',{'document':doc})['rear_triangle']; d=rear['dropouts']
+    assert d['old_mm']==142 and d['reference_spacing_mm']==135
+    assert d['hub_seat_recess_depth_mm']==pytest.approx({'left':3.5,'drive':3.5})
+    assert d['hub_seat_status']=='declared_not_certified'
+    assert rear['stays']['chain_left']['end_mm'][1]==pytest.approx(67.5)
+    assert rear['stays']['chain_drive']['end_mm'][1]==pytest.approx(-67.5)
+    assert all(row['status']=='unknown' for row in rear['clearance']['rows'])
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_locked_slider_keeps_carrier_and_stays_fixed_but_moves_axle(engine):
+    frame_doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    config=copy.deepcopy(frame_doc['geometry']['rear_triangle']);config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5)
+    frame_doc=call(engine,'project.geometry',{'document':frame_doc,'changes':{'rear_triangle':config}})['document']
+    doc=call(engine,'assembly.drivetrain',{'document':frame_doc})['document']
+    before=call(engine,'assembly.solve',{'document':doc})
+    config['dropouts']['slider_position_mm']=5
+    free=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    free_solved=call(engine,'assembly.solve',{'document':free})
+    assert free_solved['geometry']['points']['rear_axle'][0]==pytest.approx(before['geometry']['points']['rear_axle'][0])
+    assert free_solved['geometry']['rear_triangle']['dropouts']['carrier_origin_mm'][0]==pytest.approx(before['geometry']['rear_triangle']['dropouts']['carrier_origin_mm'][0]+5)
+    doc['frame']['constraints']['frame_locked']=True
+    locked=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    after=call(engine,'assembly.solve',{'document':locked})
+    assert after['geometry']['points']['rear_axle'][0]==pytest.approx(before['geometry']['points']['rear_axle'][0]-5)
+    assert after['geometry']['rear_triangle']['dropouts']['carrier_origin_mm']==pytest.approx(before['geometry']['rear_triangle']['dropouts']['carrier_origin_mm'])
+    for role in ('chain_left','chain_drive','seat_left','seat_drive'):
+        assert after['geometry']['rear_triangle']['stays'][role]['end_mm']==pytest.approx(before['geometry']['rear_triangle']['stays'][role]['end_mm'])
+    before_cog=next(p for p in before['drivetrain']['primitives'] if p['id']=='cog_0')
+    after_cog=next(p for p in after['drivetrain']['primitives'] if p['id']=='cog_0')
+    assert after_cog['center_mm'][0]==pytest.approx(before_cog['center_mm'][0]-5)
+    doc['frame']['constraints']['locked_fields']=['chainstay']
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
+    doc['frame']['constraints']['locked_fields']=[]
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config,'chainstay':430}},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_three_dimensional_bend_and_invalid_attachments(engine):
+    doc=call(engine,'project.rear_triangle',{'document':frame()})['document'];cfg=copy.deepcopy(doc['geometry']['rear_triangle'])
+    cfg['stays']['chain_left']['bends']=[{'fraction':.4,'offset_y_mm':18,'offset_z_mm':12,'radius_mm':60}]
+    changed=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':cfg}})['document']
+    stay=call(engine,'frame.solve',{'document':changed})['rear_triangle']['stays']['chain_left']
+    assert [p['kind'] for p in stay['segments']]==['line','arc','line']
+    assert stay['sample_max_interval_mm']<=2+1e-9
+    assert stay['segments'][0]['end_mm']==pytest.approx(stay['segments'][1]['start_mm'])
+    assert stay['segments'][1]['end_mm']==pytest.approx(stay['segments'][2]['start_mm'])
+    assert stay['self_intersection_status']=='not_certified'
+    cfg['stays']['chain_left']['end_offset_mm']=[0,0,0]
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':cfg}},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_axle_diameter_comparison_does_not_claim_hub_endcap_fit(engine):
+    doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    standalone=call(engine,'frame.solve',{'document':doc})['rear_triangle']['dropouts']['interface_check']
+    assert standalone['axle_status']=='unknown' and standalone['wheel_axle_diameter_mm'] is None
+    assembly=call(engine,'assembly.drivetrain',{'document':doc})['document']
+    resolved=call(engine,'assembly.solve',{'document':assembly})['geometry']['rear_triangle']['dropouts']['interface_check']
+    assert resolved['axle_status']=='diameter_only' and resolved['hub_seat_fit']=='unknown'
+    assert resolved['axle_hole_diameter_mm']==12 and resolved['wheel_axle_diameter_mm']==10
+    cfg=copy.deepcopy(assembly['frame']['geometry']['rear_triangle']);cfg['dropouts']['axle_diameter_mm']=8
+    modified=call(engine,'project.geometry',{'document':assembly,'changes':{'rear_triangle':cfg}})['document']
+    mismatch=call(engine,'assembly.solve',{'document':modified})['geometry']['rear_triangle']['dropouts']['interface_check']
+    assert mismatch['axle_status']=='diameter_mismatch' and mismatch['wheel_axle_diameter_mm']==10
+    assert mismatch['axle_hole_diameter_mm']==8 and mismatch['hub_seat_fit']=='unknown'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_two_non_coplanar_bends_have_tangent_sections_and_exact_spacing(engine):
+    doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    config=copy.deepcopy(doc['geometry']['rear_triangle'])
+    config['stays']['chain_left']['bends']=[{'fraction':.3,'offset_y_mm':18,'offset_z_mm':12,'radius_mm':60},
+                                           {'fraction':.65,'offset_y_mm':-10,'offset_z_mm':-6,'radius_mm':60}]
+    changed=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    stay=call(engine,'frame.solve',{'document':changed})['rear_triangle']['stays']['chain_left']
+    assert [s['kind'] for s in stay['segments']]==['line','arc','line','arc','line']
+    assert stay['sample_max_interval_mm']<=2+1e-9
+    assert stay['sections'][0]['s_mm']==0 and stay['sections'][-1]['s_mm']==pytest.approx(stay['length_mm'])
+    for sample in stay['sections']:
+        u,v,t=(sample[key] for key in ('axis_u','axis_v','tangent'))
+        assert sum(a*b for a,b in zip(u,v))==pytest.approx(0,abs=1e-9)
+        assert sum(a*b for a,b in zip(u,t))==pytest.approx(0,abs=1e-9)
+        assert sum(a*b for a,b in zip(v,t))==pytest.approx(0,abs=1e-9)
+        assert sum(a*a for a in t)==pytest.approx(1,abs=1e-9)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_hub_seat_must_exceed_axle_and_attachment_cannot_end_inside_recess(engine):
+    doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    cfg=copy.deepcopy(doc['geometry']['rear_triangle'])
+    cfg['dropouts']['hub_seat_diameter_mm']=cfg['dropouts']['axle_diameter_mm']
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':cfg}},ok=False)
+    cfg['dropouts'].update(left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=25)
+    cfg['stays']['chain_left']['end_offset_mm']=[10,0,0]
+    error=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':cfg}},ok=False)
+    assert 'chain_left' in error[0]['message'] and 'recess' in error[0]['message']
+    cfg['stays']['chain_left']['end_offset_mm']=[10,3.6,0]
+    valid=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':cfg}})['document']
+    rear=call(engine,'frame.solve',{'document':valid})['rear_triangle']
+    assert rear['dropouts']['hub_seat_recess_depth_mm']['left']==pytest.approx(3.5)

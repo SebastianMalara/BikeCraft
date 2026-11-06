@@ -221,6 +221,58 @@ def main():
     loaded=apply_project_changes(mass_doc,{}, {},mass_properties_changes={'loads':[cargo]})
     documents['assembly_mass_load'] = loaded.model_dump(mode='json')
     add('mass-load', 'assembly.solve', {'document':loaded.model_dump(mode='json')})
+    def rear_document(operation, payload):
+        response = execute({'contract_version':1, 'operation':operation, 'payload':payload})
+        if not response['ok']:
+            raise RuntimeError('Rear triangle fixture is invalid: ' + str(response['errors']))
+        return response['result']['document']
+
+    seeded_rear = rear_document('project.rear_triangle', {'document':road})
+    add('rear-defaults', 'project.rear_triangle', {'document':road})
+    rear_config = copy.deepcopy(seeded_rear['geometry']['rear_triangle'])
+    rear_config['dropouts'].update(mode='slider', left_reference_y_mm=67.5, drive_reference_y_mm=-67.5,
+                                   plate_length_mm=52, slider_min_mm=-12, slider_max_mm=12, slider_position_mm=0)
+    for role, stay in rear_config['stays'].items():
+        stay['end_offset_mm'][0] = 21
+        if role.startswith('chain_'):
+            stay['bends'] = [{'fraction':0.5, 'offset_y_mm':18 if role.endswith('_left') else -22,
+                              'offset_z_mm':-4, 'radius_mm':70}]
+    rear_frame = rear_document('project.rear_triangle', {'document':road, 'configuration':rear_config})
+    rear_assembly = rear_document('project.rear_triangle', {'document':driven, 'configuration':rear_config})
+    documents['rear_custom'] = rear_frame
+    documents['assembly_rear_custom'] = rear_assembly
+    add('rear-frame', 'frame.solve', {'document':rear_frame})
+    add('rear-assembly', 'assembly.solve', {'document':rear_assembly})
+    moved_rear = copy.deepcopy(rear_config)
+    moved_rear['dropouts']['slider_position_mm'] = 4
+    unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}
+    add('rear-slider-unlocked', 'project.geometry', unlocked_payload)
+    unlocked_rear = rear_document('project.geometry', unlocked_payload)
+    locked_rear = rear_document('project.geometry', {'document':unlocked_rear, 'constraints':{'frame_locked':True}})
+    add('rear-assembly-carrier-base', 'assembly.solve', {'document':locked_rear})
+    moved_again = copy.deepcopy(moved_rear)
+    moved_again['dropouts']['slider_position_mm'] = 9
+    locked_payload = {'document':locked_rear, 'changes':{'rear_triangle':moved_again}}
+    add('rear-slider-locked', 'project.geometry', locked_payload)
+    locked_moved_rear = rear_document('project.geometry', locked_payload)
+    add('rear-assembly-axle-moved', 'assembly.solve', {'document':locked_moved_rear})
+    locked_chainstay = copy.deepcopy(locked_rear)
+    locked_chainstay['frame']['constraints']['locked_fields'] = ['chainstay']
+    add('rear-slider-chainstay-locked', 'project.geometry',
+        {'document':locked_chainstay, 'changes':{'rear_triangle':moved_again}})
+    outside_travel = copy.deepcopy(rear_config)
+    outside_travel['dropouts']['slider_position_mm'] = 13
+    add('rear-slider-outside-travel', 'project.geometry',
+        {'document':rear_frame, 'changes':{'rear_triangle':outside_travel}})
+    equal_seat_diameter = copy.deepcopy(rear_config)
+    equal_seat_diameter['dropouts']['hub_seat_diameter_mm'] = equal_seat_diameter['dropouts']['axle_diameter_mm']
+    add('rear-hub-seat-axle-diameter', 'project.geometry',
+        {'document':rear_frame, 'changes':{'rear_triangle':equal_seat_diameter}})
+    stay_in_recess = copy.deepcopy(seeded_rear['geometry']['rear_triangle'])
+    stay_in_recess['dropouts'].update(left_reference_y_mm=67.5, drive_reference_y_mm=-67.5, hub_seat_diameter_mm=25)
+    stay_in_recess['stays']['chain_left']['end_offset_mm'] = [10,0,0]
+    add('rear-stay-in-hub-seat-recess', 'project.geometry',
+        {'document':seeded_rear, 'changes':{'rear_triangle':stay_in_recess}})
     def tubing_stock(kind, sizes, *, stock_length=1000, **extra):
         stations = [
             dict(s_mm=position, kind=kind, width_mm=width, height_mm=height,
@@ -334,6 +386,29 @@ def main():
         raise RuntimeError('Zero spacer stack incorrectly counted as a missing physical component')
     if by_label['mass-stale']['result']['mass_properties']['groups']['combined']['mass_g'] is not None or by_label['mass-proxy-rejected']['ok']:
         raise RuntimeError('Stale or proxy mass incorrectly treated as valid')
+    rear = by_label['rear-assembly']['result']['geometry']['rear_triangle']
+    if (rear['dropouts']['old_mm'] != 142 or rear['dropouts']['reference_spacing_mm'] != 135 or
+            len([segment for segment in rear['stays']['chain_drive']['segments'] if segment['kind'] == 'arc']) != 1):
+        raise RuntimeError('Separate OLD, reference spacing and stay bend witness failed')
+    carrier_base = by_label['rear-assembly-carrier-base']['result']
+    moved_axle = by_label['rear-assembly-axle-moved']['result']
+    base_dropouts = carrier_base['geometry']['rear_triangle']['dropouts']
+    moved_dropouts = moved_axle['geometry']['rear_triangle']['dropouts']
+    if (abs(base_dropouts['carrier_origin_mm'][0] - rear['dropouts']['carrier_origin_mm'][0] - 4) > 1e-7 or
+            abs(base_dropouts['carrier_origin_mm'][0] - moved_dropouts['carrier_origin_mm'][0]) > 1e-7 or
+            abs(base_dropouts['rear_axle_mm'][0] - moved_dropouts['rear_axle_mm'][0] - 5) > 1e-7 or
+            abs(carrier_base['wheels']['rear']['center_mm'][0] - moved_axle['wheels']['rear']['center_mm'][0] - 5) > 1e-7 or
+            abs(carrier_base['drivetrain']['datums']['cog_centers'][0][0] - moved_axle['drivetrain']['datums']['cog_centers'][0][0] - 5) > 1e-7):
+        raise RuntimeError('Slider carrier, axle, wheel and cassette motion witness failed')
+    if any(by_label[label]['ok'] for label in ('rear-slider-chainstay-locked', 'rear-slider-outside-travel')):
+        raise RuntimeError('Rear slider bypassed a lock or exceeded its travel')
+    for label, message in (
+        ('rear-hub-seat-axle-diameter', 'Hub seat diameter must exceed axle diameter'),
+        ('rear-stay-in-hub-seat-recess', 'chain_left: Stay endpoint falls within the declared hub seat recess'),
+    ):
+        result = by_label[label]
+        if result['ok'] or message not in result['errors'][0]['message']:
+            raise RuntimeError('Rear hub seat validity witness failed: ' + label)
     tubing = by_label['tubing-solve']['result']['tubing']
     if (tubing['top_tube']['stations'][0]['stock_s_mm'] != 980 or
             len([s for s in tubing['seat_tube']['path']['segments'] if s['kind'] == 'arc']) != 2 or

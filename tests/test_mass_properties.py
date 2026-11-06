@@ -147,7 +147,7 @@ def test_model_revision_change_requires_explicit_reconfirmation():
     doc=apply_project_changes(doc,{}, {},mass_properties_changes={'components':{'saddle':direct(250,[0,0,0])}})
     saved=doc.model_dump(mode='json')
     recorded=saved['mass_properties']['components']['saddle']['component_snapshot']['generator_revisions']
-    assert recorded['seating']=='0.3.0' and recorded['geometry']=='0.3.0'
+    assert recorded['seating']=='0.3.0' and recorded['geometry']=='0.4.0'
     recorded['seating']='0.2.0'
     stale=load_project(saved)
     row=next(row for row in resolve_assembly(stale)['mass_properties']['inventory'] if row['id']=='saddle')

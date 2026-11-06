@@ -117,7 +117,7 @@ def snapshot(document, identifier):
     data=document.model_dump(mode='json')
     geometry=dict(data['frame']['geometry']); geometry.pop('name',None)
     result={'geometry':geometry,'wheels':data['wheels'],
-            'generator_revisions':{'geometry':'0.3.0','wheels':'0.1.0'}}
+            'generator_revisions':{'geometry':'0.4.0','wheels':'0.1.0'}}
     if identifier in ('fork','headset','spacers','stem','handlebar'):
         result['front_end']=data['front_end']; result['generator_revisions']['front_end']='0.2.0'
     if identifier in ('seatpost','saddle'):

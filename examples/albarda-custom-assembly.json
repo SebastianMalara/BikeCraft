@@ -29,7 +29,7 @@
       "head_id": 44.0,
       "seat_od": 33.2,
       "seat_wall": 0.8,
-      "seat_bend_height": 130.0,
+      "seat_bend_height": 120.0,
       "seat_bend_offset": 18.0,
       "top_joint_inset": 25.0,
       "down_joint_inset": 35.0,
@@ -95,9 +95,9 @@
         "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
       },
       "seat_bend_height": {
-        "basis": "assumed",
+        "basis": "declared",
         "reference": null,
-        "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+        "note": "Una sola piega circa 120 mm sopra il movimento centrale, come indicato dal proprietario. Quota approssimativa; il tratto superiore resta rettilineo. Non certifica la profondità utile di inserimento del dropper."
       },
       "seat_bend_offset": {
         "basis": "assumed",

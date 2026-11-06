@@ -1,0 +1,468 @@
+import {CoreUnavailableError} from "./core-client.js";
+
+const stayNames = {
+  chain_left: "Fodero basso sinistro", chain_drive: "Fodero basso lato trasmissione",
+  seat_left: "Fodero alto sinistro", seat_drive: "Fodero alto lato trasmissione",
+};
+const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione"};
+const dropoutFields = [
+  ["left_reference_y_mm", "Riferimento sinistro Y (mm)", 0, 200],
+  ["drive_reference_y_mm", "Riferimento trasmissione Y (mm)", -200, 0],
+  ["plate_length_mm", "Lunghezza piastra (mm)", 5, 200],
+  ["plate_height_mm", "Altezza piastra (mm)", 5, 200],
+  ["plate_thickness_mm", "Spessore piastra (mm)", 0, 40],
+  ["axle_diameter_mm", "Diametro foro asse (mm)", 1, 40],
+  ["hub_seat_diameter_mm", "Diametro sede mozzo (mm, se noto)", 1, 100, false],
+];
+const limitFields = [["slider_min_mm", "Limite anteriore (mm)", -100, 100],
+  ["slider_max_mm", "Limite posteriore (mm)", -100, 100]];
+const clearanceStates = {
+  clear: "Separati nel modello", overlap: "Sovrapposizione dell’inviluppo",
+  inconclusive: "Intervallo non conclusivo", unknown: "Non valutabile",
+};
+const errors = new Map([
+  ["Slider position must lie within its travel", "La posizione dello slider deve rientrare nella corsa impostata."],
+  ["Axle slot must remain inside the plate", "Il foro o l’asola deve rimanere all’interno della piastra."],
+  ["Hub seat recess exceeds dropout thickness", "La profondità della sede supera lo spessore del forcellino."],
+  ["Hub seat diameter must exceed axle diameter", "Il diametro della sede mozzo deve superare quello del foro asse."],
+  ["Stay endpoint falls within the declared hub seat recess", "Sposta l’attacco del fodero fuori dall’incavo della sede mozzo."],
+  ["Stay bend radius is too small for its section", "Aumenta il raggio della piega per contenere la sezione del fodero."],
+  ["Stay bends overlap or leave no tangent length", "Le pieghe si sovrappongono o lasciano troppo poco tratto diritto."],
+  ["Stay bend has no definable angle", "Imposta uno scostamento Y o Z per creare la piega."],
+  ["Stay bends must be ordered", "Ordina le pieghe dalla partenza verso il forcellino."],
+  ["Stay wall must be below its radius", "Lo spessore della parete deve essere minore del raggio del fodero."],
+]);
+
+const mm = (value) => value.toLocaleString("it-IT", {maximumFractionDigits: 2}) + " mm";
+
+function numericField(key, title, min, max, required = true) {
+  const label = document.createElement("label");
+  label.textContent = title;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.step = "any";
+  input.min = min;
+  input.max = max;
+  input.required = required;
+  input.dataset.rearValue = key;
+  label.append(input);
+  return {label, input};
+}
+
+function fieldsFor(scope, definitions) {
+  const fields = new Map();
+  for (const definition of definitions) {
+    const {label, input} = numericField(...definition);
+    fields.set(definition[0], input);
+    scope.append(label);
+  }
+  return fields;
+}
+
+function targetName(row) {
+  if (row.target_kind === "tire") return "Pneumatico posteriore";
+  if (row.target_kind === "chainring_pitch_proxy") {
+    const index = /_(\d+)$/.exec(row.target_id)?.[1];
+    return index === undefined ? "Corone · circonferenza primitiva" : "Corona " + (Number(index) + 1) + " · circonferenza primitiva";
+  }
+  if (row.target_kind === "crank_proxy") {
+    if (row.target_id === "cranks") return "Pedivelle · ingombri";
+    return row.target_id?.endsWith("_left") ? "Pedivella sinistra · ingombro" : "Pedivella lato trasmissione · ingombro";
+  }
+  return row.target_id;
+}
+
+export function bindRearTriangle({drawing, currentDocument, currentConstraints, seed, apply, reveal, cancel, active, activate, refresh}) {
+  const byId = (id) => document.getElementById(id);
+  const dialog = byId("rear-triangle-editor");
+  const form = byId("rear-triangle-form");
+  const edit = byId("configure-rear-triangle");
+  const mode = byId("rear-dropout-mode");
+  const position = byId("rear-slider-position");
+  const overlays = byId("rear-plan-overlay");
+  const member = byId("rear-member");
+  const stayMember = byId("rear-stay-member");
+  const bendRows = byId("rear-bend-rows");
+  const applyButton = byId("rear-apply");
+  const cancelButton = byId("rear-cancel");
+  const dropouts = fieldsFor(byId("rear-dropout-dimensions"), dropoutFields);
+  const limits = fieldsFor(byId("rear-slider-limits"), limitFields);
+  const size = fieldsFor(byId("rear-stay-dimensions"), [
+    ["diameter_mm", "Diametro (mm)", 2, 80], ["wall_mm", "Parete (mm)", 0, 20],
+  ]);
+  const offsetFields = new Map();
+  for (const [key, label] of [["start_offset_mm", "Attacco anteriore"], ["end_offset_mm", "Attacco al forcellino"]]) {
+    const group = document.createElement("fieldset");
+    group.className = "tube-row";
+    const legend = document.createElement("legend");
+    legend.textContent = label;
+    const grid = document.createElement("div");
+    grid.className = "input-grid rear-grid";
+    offsetFields.set(key, fieldsFor(grid, ["X", "Y", "Z"].map((axis) =>
+      [axis, label + " " + axis + " (mm)", -500, 500])));
+    group.append(legend, grid);
+    byId("rear-stay-offset-fields").append(group);
+  }
+  for (const [role, label] of Object.entries(partNames)) member.add(new Option(label, role));
+  for (const [role, label] of Object.entries(stayNames)) stayMember.add(new Option(label, role));
+  member.value = "chain_drive";
+  let result;
+  let plan = false;
+  let ready = false;
+  let busy = false;
+  let base;
+  let draft;
+  let existing = false;
+  let draftStay;
+  let positionOnly = false;
+
+  function currentResolved() {
+    return result?.rear_triangle;
+  }
+
+  function storedConfiguration(document) {
+    return (document?.frame ?? document)?.geometry?.rear_triangle;
+  }
+
+  function sliderAllowed() {
+    const {frame_locked, locked_fields} = currentConstraints();
+    if (locked_fields.includes("rear_triangle")) return false;
+    if (!frame_locked) return true;
+    return currentResolved()?.dropouts.mode === "slider" && !locked_fields.includes("chainstay");
+  }
+
+  function syncAvailability() {
+    edit.disabled = !ready || !sliderAllowed();
+    byId("rear-editor-controls").disabled = busy || !draft;
+    applyButton.disabled = busy || !draft;
+    cancelButton.disabled = busy;
+    dialog.setAttribute("aria-busy", String(busy));
+  }
+
+  function message(text = "") {
+    byId("rear-editor-status").textContent = text;
+  }
+
+  function showError(text = "") {
+    const element = byId("rear-editor-error");
+    element.hidden = !text;
+    const match = /^(chain_left|chain_drive|seat_left|seat_drive): (.+)$/.exec(text);
+    element.textContent = match ? stayNames[match[1]] + " · " + (errors.get(match[2]) ?? match[2]) : errors.get(text) ?? text;
+  }
+
+  function syncSelection() {
+    const rear = currentResolved();
+    const role = member.value;
+    const stay = rear?.stays[role];
+    const spacing = rear?.dropouts;
+    const showSelection = Boolean(rear && active() && byId("panel-tubes").open);
+    for (const element of drawing.querySelectorAll("[data-rear-part]")) {
+      element.classList.toggle("selected-rear", showSelection && role === element.dataset.rearPart);
+    }
+    byId("rear-member-summary").textContent = stay
+      ? ["Sviluppo " + mm(stay.length_mm), "Diametro " + mm(stay.diameter_mm), "Parete " + mm(stay.wall_mm)].join(" · ")
+      : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
+    const report = rear?.clearance ?? result?.rear_clearance;
+    const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
+    byId("rear-clearance-details").hidden = !rows.length;
+    byId("rear-clearance-rows").replaceChildren(...rows.map((row) => {
+      const group = document.createElement("div");
+      group.dataset.status = row.status;
+      const target = document.createElement("dt");
+      target.textContent = targetName(row);
+      const value = document.createElement("dd");
+      const interval = Number.isFinite(row.lower_mm) && Number.isFinite(row.upper_mm)
+        ? " · da " + mm(row.lower_mm) + " a " + mm(row.upper_mm) : "";
+      value.textContent = (clearanceStates[row.status] ?? clearanceStates.unknown) + interval;
+      if (row.witness_center_mm?.every(Number.isFinite)) {
+        const witness = document.createElement("small");
+        witness.textContent = "Campione sul fodero · " + row.witness_center_mm.map((coordinate, index) =>
+          ["X", "Y", "Z"][index] + " " + mm(coordinate)).join(" · ");
+        value.append(witness);
+      }
+      group.append(target, value);
+      return group;
+    }));
+  }
+
+  function syncPlanLayers() {
+    const visible = Boolean(currentResolved() && plan && drawing.querySelector("[data-seating], [data-drivetrain]"));
+    byId("rear-plan-overlay-row").hidden = !visible;
+    drawing.dataset.rearClearPlan = String(visible && !overlays.checked);
+  }
+
+  function sync(next, reset, view) {
+    result = next;
+    plan = view === "top";
+    if (reset) {
+      member.value = "chain_drive";
+      byId("rear-clearance-details").open = false;
+      overlays.checked = false;
+    }
+    const rear = currentResolved();
+    const hubWarning = byId("rear-hub-warning");
+    hubWarning.hidden = true;
+    byId("rear-triangle-selection").hidden = !rear;
+    byId("rear-ds-field").hidden = !rear;
+    if (!rear) {
+      byId("rear-triangle-summary").textContent = "Carro standard del progetto.";
+      edit.textContent = "Configura carro";
+    } else {
+      const d = rear.dropouts;
+      byId("rear-ds").textContent = mm(d.reference_spacing_mm);
+      const slider = d.mode === "slider";
+      const {frame_locked, locked_fields} = currentConstraints();
+      const interfaceCheck = {
+        unknown: "Diametro asse mozzo sconosciuto",
+        diameter_mismatch: "Diametro asse incompatibile con il foro",
+        diameter_only: "Confronto limitato al diametro asse",
+      }[d.interface_check?.axle_status];
+      const gaps = d.hub_seat_plane_gap_mm;
+      const gapNotes = [
+        gaps?.left > 0 ? "Distacco sinistro dal piano " + mm(gaps.left) : null,
+        gaps?.drive > 0 ? "Distacco lato trasmissione dal piano " + mm(gaps.drive) : null,
+      ].filter(Boolean);
+      const needsRecess = d.old_mm / 2 > Math.min(d.left_reference_y_mm, -d.drive_reference_y_mm);
+      if (d.hub_seat_status === "unknown" && needsRecess) gapNotes.push("Profondità della sede mozzo da verificare");
+      if (gapNotes.length || (d.hub_seat_diameter_mm && d.interface_check?.hub_seat_fit === "unknown")) {
+        gapNotes.push("Accoppiamento del mozzo da verificare");
+        hubWarning.textContent = gapNotes.join(" · ");
+        hubWarning.hidden = false;
+      }
+      byId("rear-triangle-summary").textContent = [
+        slider ? "Slider " + mm(d.slider_position_mm) : "Forcellini fissi",
+        d.hub_seat_status === "unknown" ? "Sede mozzo sconosciuta" : "Sede mozzo dichiarata " + mm(d.hub_seat_diameter_mm),
+        interfaceCheck,
+        slider && frame_locked && locked_fields.includes("chainstay") ? "Regolazione bloccata dal carro diretto" : null,
+      ].filter(Boolean).join(" · ");
+      edit.textContent = frame_locked && slider ? "Regola slider" : "Modifica carro";
+    }
+    syncPlanLayers();
+    syncSelection();
+    syncAvailability();
+  }
+
+  function updateMode(seedLimits = false) {
+    const slider = mode.value === "slider";
+    byId("rear-slider-row").hidden = !slider;
+    byId("rear-slider-limits").hidden = !slider;
+    position.disabled = !slider;
+    for (const input of limits.values()) input.disabled = !slider;
+    if (slider && seedLimits && [...limits.values()].every((input) => input.valueAsNumber === 0)) {
+      limits.get("slider_min_mm").value = -10;
+      limits.get("slider_max_mm").value = 10;
+    }
+    const motion = positionOnly
+      ? "Telaio bloccato. I foderi restano fermi e si spostano asse e ruota."
+      : "Telaio libero. Si spostano forcellini e foderi. L’asse resta fermo.";
+    const minimum = limits.get("slider_min_mm").valueAsNumber;
+    const maximum = limits.get("slider_max_mm").valueAsNumber;
+    const travel = Number.isFinite(minimum) && Number.isFinite(maximum) ? " Corsa da " + mm(minimum) + " a " + mm(maximum) + "." : "";
+    byId("rear-slider-help").textContent = motion + " Un valore positivo arretra l’asse rispetto al forcellino." + travel;
+  }
+
+  function syncBends() {
+    [...bendRows.children].forEach((row, index) => {
+      row.querySelector("legend").textContent = "Piega " + (index + 1);
+      row.querySelector("button").setAttribute("aria-label", "Rimuovi piega " + (index + 1));
+    });
+    byId("rear-add-bend").disabled = bendRows.children.length >= 3;
+  }
+
+  function bendRow(bend) {
+    const row = document.createElement("fieldset");
+    row.className = "tube-row";
+    row.dataset.fraction = bend.fraction;
+    const legend = document.createElement("legend");
+    const grid = document.createElement("div");
+    grid.className = "input-grid rear-grid";
+    const fields = fieldsFor(grid, [
+      ["fraction", "Posizione sulla corda (%)", 0, 100], ["offset_y_mm", "Scostamento Y (mm)", -200, 200],
+      ["offset_z_mm", "Scostamento Z (mm)", -200, 200], ["radius_mm", "Raggio (mm)", 0, 2000],
+    ]);
+    for (const [key, input] of fields) input.value = key === "fraction" ? bend.fraction * 100 : bend[key];
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Rimuovi";
+    remove.addEventListener("click", () => {
+      const neighbour = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      syncBends();
+      (neighbour?.querySelector("input") ?? byId("rear-add-bend")).focus();
+    });
+    row.append(legend, grid, remove);
+    return row;
+  }
+
+  function setStay(role) {
+    draftStay = role;
+    stayMember.value = role;
+    const stay = draft.stays[role];
+    for (const [key, input] of size) input.value = stay[key];
+    for (const [key, fields] of offsetFields) [...fields.values()].forEach((input, index) => { input.value = stay[key][index]; });
+    bendRows.replaceChildren(...stay.bends.map(bendRow));
+    syncBends();
+    byId("rear-attachment-help").textContent =
+      (role.startsWith("chain") ? "L’attacco anteriore parte dal centro del movimento centrale."
+        : "L’attacco anteriore parte dalla sommità del piantone.") +
+      " L’attacco posteriore parte dal piano del forcellino sul lato scelto. X avanti, Y a sinistra, Z in alto.";
+  }
+
+  function draftFields() {
+    draft.dropouts.mode = mode.value;
+    const slider = mode.value === "slider";
+    draft.dropouts.slider_position_mm = slider ? position.valueAsNumber : 0;
+    if (positionOnly) return;
+    for (const [key, input] of dropouts) draft.dropouts[key] = input.value === "" ? null : input.valueAsNumber;
+    for (const [key, input] of limits) draft.dropouts[key] = slider ? input.valueAsNumber : 0;
+    stashStay();
+  }
+
+  function stashStay() {
+    const stay = draft.stays[draftStay];
+    for (const [key, input] of size) stay[key] = input.valueAsNumber;
+    for (const [key, fields] of offsetFields) stay[key] = [...fields.values()].map((input) => input.valueAsNumber);
+    stay.bends = [...bendRows.children].map((row) => {
+      const values = Object.fromEntries([...row.querySelectorAll("input")].map((input) =>
+        [input.dataset.rearValue, input.valueAsNumber]));
+      const originalFraction = Number(row.dataset.fraction);
+      values.fraction = values.fraction === originalFraction * 100 ? originalFraction : values.fraction / 100;
+      return values;
+    });
+  }
+
+  async function loadDraft() {
+    if (!dialog.open) dialog.showModal();
+    busy = true;
+    showError();
+    message("Preparazione della configurazione…");
+    syncAvailability();
+    try {
+      const prior = storedConfiguration(base);
+      draft = structuredClone(prior ?? storedConfiguration((await seed(base, loadDraft)).document));
+      existing = Boolean(prior);
+      positionOnly = currentConstraints().frame_locked;
+      mode.value = draft.dropouts.mode;
+      position.value = draft.dropouts.slider_position_mm;
+      for (const [key, input] of [...dropouts, ...limits]) input.value = draft.dropouts[key] ?? "";
+      byId("rear-mode-row").hidden = positionOnly;
+      byId("rear-construction-fields").hidden = positionOnly;
+      updateMode();
+      setStay(stayNames[member.value] ? member.value : "chain_drive");
+      for (const details of dialog.querySelectorAll("details")) details.open = false;
+      if (existing && !positionOnly) {
+        byId(stayNames[member.value] ? "rear-stay-details" : "rear-dropout-details").open = true;
+      }
+      message();
+    } catch (failure) {
+      message();
+      if (!(failure instanceof CoreUnavailableError)) showError(failure.message);
+    } finally {
+      busy = false;
+      syncAvailability();
+    }
+    if (dialog.open && draft) (positionOnly ? position : mode).focus();
+  }
+
+  edit.addEventListener("click", () => {
+    if (!ready || !sliderAllowed()) return;
+    activate();
+    syncSelection();
+    base = currentDocument();
+    draft = undefined;
+    loadDraft();
+  });
+  member.addEventListener("change", () => {
+    activate();
+    syncSelection();
+  });
+  overlays.addEventListener("change", () => {
+    syncPlanLayers();
+    refresh();
+  });
+  mode.addEventListener("change", () => updateMode(true));
+  for (const input of limits.values()) input.addEventListener("input", () => updateMode());
+  stayMember.addEventListener("change", () => {
+    const invalid = [...byId("rear-stay-details").querySelectorAll("input")].find((input) => input.willValidate && !input.validity.valid);
+    if (invalid) {
+      stayMember.value = draftStay;
+      reveal(invalid, true);
+      invalid.reportValidity();
+      return;
+    }
+    stashStay();
+    setStay(stayMember.value);
+  });
+  byId("rear-add-bend").addEventListener("click", () => {
+    const positions = [0, ...[...bendRows.children].map((row) => row.querySelector("input").valueAsNumber), 100];
+    let best = {index: 0, gap: 0, middle: 0};
+    positions.slice(1).forEach((value, index) => {
+      const gap = value - positions[index];
+      if (gap > best.gap) best = {index, gap, middle: (value + positions[index]) / 2};
+    });
+    if (!best.gap) return;
+    const row = bendRow({fraction: best.middle / 100, offset_y_mm: draftStay.endsWith("_left") ? 12 : -12,
+      offset_z_mm: 0, radius_mm: 60});
+    bendRows.insertBefore(row, bendRows.children[best.index] ?? null);
+    syncBends();
+    row.querySelector("input").focus();
+  });
+  cancelButton.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+  dialog.addEventListener("close", () => {
+    if (ready && !byId("rear-editor-error").hidden) cancel();
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || !draft) return;
+    if (!ready || base !== currentDocument()) {
+      showError("Il progetto è cambiato. Chiudi e riapri la configurazione del carro.");
+      byId("rear-editor-error").focus();
+      return;
+    }
+    const invalid = [...form.elements].find((input) => input.willValidate && !input.validity.valid);
+    if (invalid) {
+      reveal(invalid, true);
+      invalid.reportValidity();
+      return;
+    }
+    draftFields();
+    busy = true;
+    showError();
+    message("Verifica del carro…");
+    syncAvailability();
+    try {
+      await apply(draft, existing, () => {
+        dialog.close();
+        edit.focus();
+      }, (failure) => {
+        if (!dialog.open) dialog.showModal();
+        const affectedStay = Object.keys(stayNames).find((role) => failure.message.includes(role));
+        if (affectedStay) setStay(affectedStay);
+        if (/bend|stay.*radius/i.test(failure.message)) {
+          byId("rear-stay-details").open = true;
+          byId("rear-stay-bends").open = true;
+        } else if (/recess|seat.*contain|plate|slot/i.test(failure.message)) {
+          byId("rear-dropout-details").open = true;
+        }
+        message();
+        showError(failure.message);
+        byId("rear-editor-error").focus();
+      });
+    } finally {
+      busy = false;
+      syncAvailability();
+    }
+  });
+
+  return {
+    dialog, sync, syncSelection,
+    setReady(value) { ready = value; syncAvailability(); },
+    select(role) {
+      if (!partNames[role]) return;
+      activate();
+      member.value = role;
+      syncSelection();
+    },
+  };
+}

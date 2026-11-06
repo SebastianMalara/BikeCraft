@@ -1,10 +1,13 @@
 {
   "mcpServers": {
     "bikecraft": {
-      "command": "/Volumes/Workspace/Repos/BikeCraft/.venv/bin/bikecraft-mcp",
+      "command": "/PERCORSO/AL/CHECKOUT/.venv/bin/python",
+      "args": [
+        "-m",
+        "bikecraft.server"
+      ],
       "env": {
-        "BIKECRAFT_SOLIDCRAFT_CLI": "/opt/homebrew/bin/solidcraft-cli",
-        "BIKECRAFT_OUTPUT_DIR": "/Volumes/Workspace/Repos/BikeCraft/build/bikecraft"
+        "PYTHONPATH": "/PERCORSO/AL/CHECKOUT/src"
       }
     }
   }

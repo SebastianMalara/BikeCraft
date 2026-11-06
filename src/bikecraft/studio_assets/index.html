@@ -173,6 +173,29 @@
                 <p id="tube-section-stock"></p>
               </details>
             </section>
+            <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
+              <h3 id="rear-triangle-title">Carro e forcellini</h3>
+              <div id="rear-stock-controls" class="input-grid">
+                <div id="rear-ds-field" class="geometry-field" hidden>
+                  <span id="rear-ds-label">Interasse riferimenti (DS)</span>
+                  <output id="rear-ds" aria-labelledby="rear-ds-label"></output>
+                </div>
+              </div>
+              <p id="rear-triangle-summary"></p>
+              <p id="rear-hub-warning" hidden></p>
+              <div id="rear-triangle-selection" hidden>
+                <label class="editor-label" for="rear-member">Parte del carro</label>
+                <select id="rear-member"></select>
+                <p id="rear-member-summary"></p>
+              </div>
+              <button id="configure-rear-triangle" type="button" disabled>Configura carro</button>
+              <label id="rear-plan-overlay-row" hidden><input id="rear-plan-overlay" type="checkbox"> Mostra sella e trasmissione in pianta</label>
+              <details id="rear-clearance-details" class="advanced-controls" hidden>
+                <summary>Ingombri di studio</summary>
+                <p>Intervalli per gli inviluppi modellati nella posa corrente, anche per i componenti nascosti in pianta. Una sovrapposizione dell’inviluppo richiede verifica sulla parte reale.</p>
+                <dl id="rear-clearance-rows"></dl>
+              </details>
+            </section>
             <section class="group front-end-panel" id="front-end-panel" aria-labelledby="front-end-title">
               <h3 id="front-end-title">Componenti montati</h3>
               <button id="attach-front-end" type="button" disabled>Aggiungi forcella e cockpit</button>
@@ -417,6 +440,57 @@
       </details>
     </fieldset>
     <div class="actions"><button id="close-component-library" type="button">Chiudi</button></div>
+  </dialog>
+  <dialog id="rear-triangle-editor" aria-labelledby="rear-triangle-editor-title">
+    <form id="rear-triangle-form" novalidate>
+      <h2 id="rear-triangle-editor-title">Configurazione del carro</h2>
+      <p id="rear-editor-context">Quote in millimetri. I riferimenti dei forcellini sono indipendenti dalla battuta del mozzo.</p>
+      <p id="rear-editor-status" role="status" tabindex="-1"></p>
+      <p id="rear-editor-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <fieldset id="rear-editor-controls" disabled>
+        <div id="rear-mode-row">
+          <label class="editor-label" for="rear-dropout-mode">Tipo di forcellino</label>
+          <select id="rear-dropout-mode">
+            <option value="fixed">Fisso</option>
+            <option value="slider">Scorrevole</option>
+          </select>
+        </div>
+        <div id="rear-slider-row" hidden>
+          <label class="editor-label" for="rear-slider-position">Posizione slider (mm)</label>
+          <input id="rear-slider-position" type="number" min="-100" max="100" step="any" required>
+          <p id="rear-slider-help"></p>
+        </div>
+        <div id="rear-construction-fields">
+          <details id="rear-dropout-details" class="advanced-controls">
+            <summary>Forcellini e riferimenti</summary>
+            <p>I valori Y sono riferiti al centro del telaio, positivi a sinistra.</p>
+            <div id="rear-dropout-dimensions" class="input-grid rear-grid"></div>
+            <div id="rear-slider-limits" class="input-grid rear-grid" hidden></div>
+          </details>
+          <details id="rear-stay-details" class="advanced-controls">
+            <summary>Foderi e percorso</summary>
+            <label class="editor-label" for="rear-stay-member">Fodero da modificare</label>
+            <select id="rear-stay-member"></select>
+            <div id="rear-stay-dimensions" class="input-grid rear-grid"></div>
+            <details id="rear-stay-offsets" class="advanced-controls">
+              <summary>Offset degli attacchi</summary>
+              <p id="rear-attachment-help"></p>
+              <div id="rear-stay-offset-fields"></div>
+            </details>
+            <details id="rear-stay-bends" class="advanced-controls">
+              <summary>Posizioni e raggi delle pieghe</summary>
+              <p>Le posizioni seguono la corda dall’attacco anteriore al forcellino. Gli scostamenti Y e Z sono positivi a sinistra e in alto.</p>
+              <div id="rear-bend-rows"></div>
+              <button id="rear-add-bend" type="button">Aggiungi piega</button>
+            </details>
+          </details>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button id="rear-cancel" type="button">Annulla</button>
+        <button id="rear-apply" class="primary" type="submit" disabled>Applica al progetto</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="tube-editor" aria-labelledby="tube-editor-title">
     <form id="tube-editor-form" novalidate>

@@ -8,7 +8,7 @@ Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in 
 
 ## Direzione architetturale approvata
 
-La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; CORE-03 porta calcoli e anteprima di Studio in un Worker locale ed è integrato con la [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 porta CLI, MCP e geometria CAD sul core nativo ed è in revisione nella [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); il server Python mantiene bootstrap, import CSV e orchestrazione CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md) · [Adapter nativi](docs/specs/core-native-adapters.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
+La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; CORE-03 porta calcoli e anteprima di Studio in un Worker locale ed è integrato con la [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 porta CLI, MCP e geometria CAD sul core nativo ed è integrato con la [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); il server Python mantiene bootstrap, import CSV e orchestrazione CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md) · [Adapter nativi](docs/specs/core-native-adapters.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).
 
 ## Studio 2D → SolidCraft
 
@@ -85,6 +85,7 @@ L’interfaccia è un’implementazione indipendente. Il flusso di riferimento �
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build.
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
 - Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
+- [Carro generico opzionale](docs/specs/rear-triangle.md) con quattro foderi, piani forcellini separati dall’OLD e slider; modelli e distanze restano di studio e non certificano componenti reali. Le prove dedicate CAD, MCP e browser sono passate; i risultati della suite sono dettagliati nel rapporto di parità.
 - Server MCP per agenti e CLI per l’uso manuale.
 - Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
 
@@ -116,9 +117,9 @@ Variabili opzionali:
 
 ## MCP
 
-Avvio: `.venv/bin/bikecraft-mcp` (trasporto stdio). Vedere [configurazione e strumenti](docs/MCP.md).
+Avvio stdio dal checkout scelto: `PYTHONPATH="$PWD/src" .venv/bin/python -m bikecraft.server`. Per un client configurato, usare lo stesso percorso assoluto per interprete e sorgenti nel [modello MCP](docs/MCP.md); non si modificano configurazioni personali automaticamente.
 
-Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`, `spec_normalize`, `spec_compare`, `document_build`, `import_preset_save`, `import_preset_list`, `geometry_import_preset`.
+Gli strumenti si scoprono con `tools/list`; il flusso del carro usa `project_rear_triangle`, `assembly_solve` e, per errori strutturati, `core_execute`. Esempi e limiti sono nella [guida MCP](docs/MCP.md).
 
 Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
 
@@ -140,7 +141,7 @@ Fonte modificabile: `src/bikecraft/data/catalog.json`. Snapshot SQLite già pron
 .venv/bin/bikecraft export-db build/components.sqlite
 ```
 
-Tabelle: `components`, `sources`, `component_sources`, `dimensions`. Le dimensioni hanno unità esplicite; dettagli, condizioni e conflitti restano nei record JSON. Un export non sovrascrive un database esistente.
+Tabelle: `manifest`, `components`, `sources`, `component_sources`, `dimensions`. Le dimensioni hanno unità esplicite; dettagli, condizioni e conflitti restano nei record JSON. Un export non sovrascrive un database esistente.
 
 Esempio SQL:
 
@@ -166,9 +167,9 @@ I test controllano tagli e inversione del butting, volumi con un’integrazione 
 
 Non è ancora un configuratore completo come BikeCAD. Genera ruote semplificate e ingombri parametrici di forcella rigida, serie sterzo e cockpit flat. Il CAD MOOSE è un progetto separato. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
 
-Le giunzioni sono tubi sovrapposti non ancora sgolati; lo yoke è un ingombro cilindrico, e i forcellini a catalogo sono metadati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
+Le giunzioni sono sovrapposte e non sgolate. Nel percorso legacy lo yoke è un cilindro di ingombro; il carro generico opzionale usa piastre di studio, non forcellini vendor verificati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
 
-I prossimi incrementi utili sono: attacchi geometrici normalizzati dei componenti, sgolature, yoke/forcellini con geometria autorizzata, collegamento all’assieme precedente, quindi sterzo e verifica interferenze. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).
+Restano aperti sgolature, yoke e forcellini con geometria autorizzata, standard di montaggio, sterzo e verifiche delle interferenze di componenti reali. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).
 
 
 ## Contratto per il core condiviso

@@ -22,6 +22,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build. [Aggiornamento da una revisione verificata](docs/specs/cad-revision-updates.md), con storia nativa conservata dove possibile e sostituzioni esplicite.
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
 - Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
+- [Carro generico opzionale](docs/specs/rear-triangle.md) con quattro foderi, piani forcellini separati dall’OLD e slider; modelli e distanze restano di studio e non certificano componenti reali. Le prove dedicate CAD, MCP e browser sono passate; i risultati della suite sono dettagliati nel rapporto di parità.
 - Server MCP per agenti e CLI per l’uso manuale.
 - Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
 
@@ -56,9 +57,9 @@ Variabili opzionali:
 
 ## MCP
 
-Avvio: `.venv/bin/bikecraft-mcp` (trasporto stdio). Vedere [configurazione e strumenti](docs/MCP.md).
+Avvio stdio dal checkout scelto: `PYTHONPATH="$PWD/src" .venv/bin/python -m bikecraft.server`. Per un client configurato, usare lo stesso percorso assoluto per interprete e sorgenti nel [modello MCP](docs/MCP.md); non si modificano configurazioni personali automaticamente.
 
-Il server offre `catalog_search`, `catalog_sources`, `tube_cut`, `geometry_import_csv`, `frame_solve`, `frame_plan`, `frame_build`, `catalog_export_database`, `frame_interfaces`, `component_place`, `spec_normalize`, `spec_compare`, `document_build`, `import_preset_save`, `import_preset_list`, `geometry_import_preset`.
+Gli strumenti si scoprono con `tools/list`; il flusso del carro usa `project_rear_triangle`, `assembly_solve` e, per errori strutturati, `core_execute`. Esempi e limiti sono nella [guida MCP](docs/MCP.md).
 
 Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
 
@@ -104,8 +105,8 @@ I test controllano tagli e inversione del butting, volumi con un’integrazione 
 
 ## Confini del prototipo
 
-Non è ancora un configuratore completo come BikeCAD. Non genera cockpit, forcella, ruote o il vecchio assieme cage: quella scena resta disponibile in `Albarda/`. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
+Non è ancora un configuratore completo come BikeCAD. Ruote, forcella e cockpit sono modelli generici; il vecchio assieme cage resta disponibile in `Albarda/`. Non esegue analisi strutturali, ottimizzazione del fitting o simulazione dello sterzo.
 
-Le giunzioni sono tubi sovrapposti non ancora sgolati; lo yoke è un ingombro cilindrico, e i forcellini a catalogo sono metadati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
+Le giunzioni sono sovrapposte e non sgolate. Nel percorso legacy lo yoke è un cilindro di ingombro; il carro generico opzionale usa piastre di studio, non forcellini vendor verificati. Nessuna geometria va confusa con un file pronto per costruire un telaio. Il materiale CAD è acciaio generico; il peso totale dei proxy non è una previsione del peso dell’Albarda.
 
-I prossimi incrementi utili sono: attacchi geometrici normalizzati dei componenti, sgolature, yoke/forcellini con geometria autorizzata, collegamento all’assieme precedente, quindi sterzo e verifica interferenze. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).
+Restano aperti sgolature, yoke e forcellini con geometria autorizzata, standard di montaggio, sterzo e verifiche delle interferenze di componenti reali. La politica degli agenti è in [docs/harnesses/frame-builder.md](docs/harnesses/frame-builder.md).

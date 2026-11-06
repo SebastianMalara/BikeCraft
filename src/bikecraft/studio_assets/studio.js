@@ -1,5 +1,6 @@
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
+import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -17,7 +18,7 @@ const presetCopy = {
 };
 const groups = [
   ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
-  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "OLD"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
+  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
   ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"]]],
@@ -132,6 +133,35 @@ const componentLibrary = bindComponentLibrary({
     commitProjectEdit(undefined, {document}, "Parte applicata al progetto.", onSuccess, onError),
   download,
 });
+let rearContext = false;
+const rearTriangle = bindRearTriangle({
+  drawing,
+  currentDocument: () => documentState,
+  currentConstraints: () => constraints,
+  seed: async (document, retry) => {
+    try {
+      return await core.request(++revision, {operation: "project.rear_triangle", view, payload: {document}});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error, retry);
+      throw error;
+    }
+  },
+  apply: (configuration, existing, onSuccess, onError) => commitProjectEdit(
+    existing ? "project.geometry" : "project.rear_triangle",
+    existing ? {changes: {rear_triangle: configuration}} : {configuration},
+    "Carro aggiornato.", onSuccess, onError,
+  ),
+  reveal: revealControl,
+  cancel: () => status("Configurazione del carro invariata."),
+  active: () => rearContext,
+  activate: () => {
+    rearContext = true;
+    syncTubeInspector();
+  },
+  refresh: syncControls,
+});
+tubesPanel.append($("#rear-triangle-panel"));
+inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", rearTriangle.syncSelection);
 
 function revealControl(control, focus = false) {
   if (!control) return;
@@ -1185,10 +1215,12 @@ for (const [title, entries] of groups) {
 // Construction and wheel dimensions have one canonical home in the inspector.
 const construction = document.createElement("section");
 construction.className = "group";
-construction.innerHTML = '<h3>Movimento e carro</h3><div class="input-grid"></div>';
-for (const key of ["rear_old", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]) {
+construction.innerHTML = '<h3>Movimento centrale</h3><div class="input-grid"></div>';
+for (const key of ["bb_width", "bb_bore", "bb_od"]) {
   construction.lastChild.append(inputs.get(key).closest(".geometry-field"));
 }
+$("#rear-stock-controls").prepend(inputs.get("rear_old").closest(".geometry-field"));
+$("#rear-stock-controls").append(inputs.get("chainstay_layout").closest(".geometry-field"));
 tubesPanel.append(construction);
 const frameWheels = document.createElement("div");
 frameWheels.className = "input-grid";
@@ -1269,7 +1301,7 @@ function syncTubeInspector(reset = false) {
     tubeSectionStation.value = Math.min(tubeSectionPositions.get(role) ?? 0, samples.length - 1);
     drawTubeSection();
   }
-  const isSelected = inspectorPanels.get("panel-tubes").panel.open;
+  const isSelected = !rearContext && inspectorPanels.get("panel-tubes").panel.open;
   for (const member of drawing.querySelectorAll("[data-tube]")) {
     member.classList.toggle("selected-tube", isSelected && member.dataset.tube === role);
   }
@@ -1490,13 +1522,22 @@ function widestTubeInterval(values) {
   {index: 0, width: 0, middle: 0});
 }
 
-tubeMember.addEventListener("change", () => syncTubeInspector());
+tubeMember.addEventListener("change", () => {
+  rearContext = false;
+  syncTubeInspector();
+  rearTriangle.syncSelection();
+});
 tubeSectionStation.addEventListener("change", () => {
   tubeSectionPositions.set(tubeMember.value, Number(tubeSectionStation.value));
   drawTubeSection();
 });
 inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", () => syncTubeInspector());
-tubeEditButton.addEventListener("click", openTubeEditor);
+tubeEditButton.addEventListener("click", () => {
+  rearContext = false;
+  syncTubeInspector();
+  rearTriangle.syncSelection();
+  openTubeEditor();
+});
 tubeKind.addEventListener("change", syncTubeDraft);
 $("#tube-uniform").addEventListener("change", syncTubeDraft);
 $("#add-tube-station").addEventListener("click", () => {
@@ -1570,6 +1611,7 @@ function syncControls() {
   attachSeating.disabled = !ready;
   attachDrivetrain.disabled = !ready;
   componentLibrary.setReady(ready);
+  rearTriangle.setReady(ready);
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
@@ -1612,13 +1654,17 @@ function syncControls() {
   const sideCaption = handles.every((handle) => canDrag(handle.dataset.drag))
     ? "Trascina i punti verdi per spostare sterzo o asse posteriore."
     : "Le maniglie disponibili seguono le quote di riferimento e i blocchi attivi.";
+  const topCaption = !lastResult?.rear_triangle ? "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto."
+    : drawing.dataset.rearClearPlan === "true"
+      ? "Pianta del carro. Componenti sovrapposti nascosti. Gli ingombri restano calcolati sulla posa corrente."
+      : "Pianta del carro. OLD è la battuta del mozzo e DS è l’interasse dei riferimenti dei forcellini.";
   $("#project-state").hidden = !dirty;
   const caption = {
     pending: "Aggiornamento in corso. Il disegno mostra l’ultima geometria valida.",
     invalid: "Il disegno mostra l’ultima geometria valida. Correggi le quote per aggiornare la vista.",
   }[previewState] ?? {
     side: sideCaption,
-    top: "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.",
+    top: topCaption,
     cockpit: "Pianta nominale del cockpit nelle coordinate del telaio. X verso l’anteriore, Y verso sinistra.",
   }[renderedView];
   $("#caption").textContent = coreState === "ready" ? caption : lastResult
@@ -1647,7 +1693,8 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog].find((candidate) => candidate.open);
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog]
+    .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
     const previousStatus = $("#status").textContent;
@@ -1678,7 +1725,7 @@ function syncGeometry(spec, wheels) {
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key);
-    const customized = customizedTubeRole(key);
+    const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
     field.hidden = customized;
     if (input.type !== "number") {
@@ -1733,7 +1780,9 @@ function render(result, resetInputs) {
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   applyWheelView();
+  if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
+  rearTriangle.sync(result, resetInputs, renderedView);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
@@ -1897,7 +1946,8 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.", undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.", redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || buildOptions.open || event.defaultPrevented || event.isComposing || event.altKey ||
+  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || buildOptions.open || rearTriangle.dialog.open ||
+      event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
   const action = event.shiftKey ? redoEdit : undoEdit;
@@ -2113,7 +2163,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (event.target.closest("#mass-panel, #tube-profiles")) return;
+  if (event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === seatingInputs.get("post_kind")) {
     const travel = seatingInputs.get("dropper_travel_mm");
@@ -2129,11 +2179,19 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  const rear = event.target.closest("[data-rear-part]");
+  if (rear) {
+    openInspector("panel-tubes");
+    rearTriangle.select(rear.dataset.rearPart);
+    return;
+  }
   const tube = event.target.closest("[data-tube]");
   if (tube) {
+    rearContext = false;
     tubeMember.value = tube.dataset.tube;
     openInspector("panel-tubes");
     syncTubeInspector();
+    rearTriangle.syncSelection();
     return;
   }
   const drivetrain = event.target.closest("[data-drivetrain]");
@@ -2412,7 +2470,11 @@ $("#save").addEventListener("click", () => {
   status("File JSON pronto per il download.");
 });
 $("#export-svg").addEventListener("click", () => {
-  download(drawing.querySelector("svg").outerHTML, "image/svg+xml", "bikecraft-" + renderedView + ".svg");
+  const svg = drawing.querySelector("svg").cloneNode(true);
+  if (drawing.dataset.rearClearPlan === "true") {
+    for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain]")) overlay.remove();
+  }
+  download(svg.outerHTML, "image/svg+xml", "bikecraft-" + renderedView + ".svg");
 });
 const buildMessages = {
   queued: "Generazione in coda.",

@@ -24,6 +24,7 @@ from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 
 ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
+    "/rear-triangle.js": ("rear-triangle.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
@@ -51,6 +52,7 @@ def reference_preview(document, view="side"):
         "seating": resolved.get("seating") if resolved else None,
         "drivetrain": resolved.get("drivetrain") if resolved else None,
         "tubing": geometry.get("tubing"),
+        "rear_triangle": geometry.get("rear_triangle"),
         "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],

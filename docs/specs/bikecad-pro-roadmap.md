@@ -110,3 +110,9 @@ L’issue #3 resta aperta: sleeve, offset dedicati, ponticelli, altri membri del
 Dieci famiglie generiche, undici destinazioni e undici preset supportano estrazione, revisione e applicazione esplicita. La copia nel progetto conserva parametri ed evidenze, distinguendoli dalla posa di installazione. Studio, CLI e MCP condividono il core; sono disponibili livelli di qualità del catalogo, verifica limitata di STEP dichiarati e manifest dell’export SQLite. [Contratto e limiti](component-library.md).
 
 La #6 resta aperta: mancano altre famiglie, asset vendor autorizzati effettivamente montabili e preset commerciali verificati. L’export deterministico e il confronto degli hash forniti non costituiscono da soli un workflow completo di aggiornamento delle fonti. Nessuna nuova equivalenza numerica BikeCAD è dimostrata.
+
+### BC-008 · Carro e forcellini generici
+
+L’incremento aggiunge un carro opzionale con quattro foderi circolari, piastre generiche, riferimenti distinti dall’OLD e regolazione slider soggetta ai blocchi. Le distanze di studio restituiscono intervalli conservativi e stato esplicito, riferiti a primitive e posa dichiarate. [Contratto e limiti](rear-triangle.md).
+
+L’issue #8 resta aperta per yoke, varianti, standard e verifiche dei componenti reali. Prove dedicate CAD, MCP e browser sono passate nei perimetri descritti dal contratto; la suite complessiva è stata verificata in esecuzioni separate documentate nel rapporto di parità e non viene dichiarata nuova equivalenza numerica BikeCAD.
