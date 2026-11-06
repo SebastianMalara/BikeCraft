@@ -240,3 +240,24 @@ def test_seating_locked_transactions_invalid_values_and_frame_only_operations(na
         equivalent(native, 'assembly.solve', {'document':edit})
     equivalent(native, 'document.normalize', {'document':document})
     equivalent(native, 'document.compare', {'before':document, 'after':document})
+
+
+def test_ground_metrics_mixed_wheels_match_reference(native):
+    from test_ground_metrics import mixed_assembly
+    document=mixed_assembly().model_dump(mode='json')
+    result=equivalent(native,'assembly.solve',{'document':document})['result']
+    assert result['ground']['trail_mm'] > 0
+    assert result['ground']['contacts_xz_mm']['front'][1] == pytest.approx(0,abs=1e-9)
+    assert result['ground']['front_center_ground_mm']+result['ground']['rear_center_ground_mm'] == pytest.approx(result['ground']['wheelbase_mm'])
+
+
+def test_fork_axle_fit_native_reference_parity(native):
+    from test_ground_metrics import mixed_assembly
+    document=mixed_assembly().model_dump(mode='json')
+    assert equivalent(native,'assembly.solve',{'document':document})['result']['front_hub_fit']=='not_evaluated'
+    promoted=equivalent(native,'assembly.front_end',{'document':document})['result']['document']
+    del promoted['front_end']['fork_axle_diameter_mm']
+    assert equivalent(native,'assembly.solve',{'document':promoted})['result']['front_hub_fit']=='matched_old_only'
+    matched=equivalent(native,'project.geometry',{'document':promoted,'wheel_changes':{'front':{'axle_diameter_mm':12}},'front_end_changes':{'fork_axle_diameter_mm':12}})['result']['document']
+    assert equivalent(native,'assembly.solve',{'document':matched})['result']['front_hub_fit']=='matched_old_and_axle'
+    equivalent(native,'project.geometry',{'document':matched,'front_end_changes':{'fork_axle_diameter_mm':15}})

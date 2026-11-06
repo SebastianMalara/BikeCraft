@@ -1,0 +1,38 @@
+# Ruote e quote a terra
+
+Le quote di [#9](https://github.com/SebastianMalara/BikeCraft/issues/9) derivano dalla geometria condivisa del core: `frame.solve` restituisce `ground_metrics`, `assembly.solve` le include in `ground` e la preview le espone in `metrics`. Le lunghezze sono in millimetri e gli angoli in gradi. `wheelbase_frame_coordinates` e i controlli di geometria nel riferimento telaio restano distinti dalle proiezioni a terra.
+
+## Pneumatici e posa
+
+Nel riferimento telaio il centro del movimento centrale (BB) è l'origine, X è verso l'anteriore e Z verso l'alto. Per ogni ruota il raggio esterno modellato è `BSD / 2 + tire_height_mm`. Nell'assieme, le quote della ruota montata prevalgono su quelle salvate nel telaio senza riscriverle. Il profilo radiale include gomma, cerchio e mozzo semplificati; larghezza e altezza sono quote distinte. Una misura `measured` richiede un riferimento; modificare BSD, altezza o larghezza di una gomma misurata riporta la base ad `assumed` e rimuove il riferimento precedente.
+
+Siano `(x_r, z_r)` e `(x_f, z_f)` gli assi nel riferimento telaio, `R_r` e `R_f` i rispettivi raggi e `d = hypot(x_f-x_r, z_f-z_r)`. L'assetto rigido che porta entrambi i contatti sulla stessa orizzontale è:
+
+```text
+θ = asin((R_f - R_r) / d) - atan2(z_f - z_r, x_f - x_r)
+(x', z') = (x cos θ - z sin θ, x sin θ + z cos θ)
+z_suolo = z'_r - R_r
+```
+
+La soluzione usa il ramo mostrato; inviluppi che non possono condividere un piano sono rifiutati. `ground.pitch_deg` è θ, `contacts_xz_mm` riporta i contatti traslati con Z del suolo pari a zero, e `wheelbase_mm` è la distanza orizzontale tra i due. `bb_height_mm = -z_suolo`. Le quote `front_center_ground_mm = x'_f` e `rear_center_ground_mm = -x'_r` sono distanze orizzontali firmate dagli assi alla verticale del BB: la loro somma è l'interasse a terra. Queste proiezioni possono differire dalle quote telaio dopo la rotazione.
+
+## Sterzo e scavalco
+
+L'asse sterzo nel telaio è `u = (-cos h, sin h)` nel piano XZ, con `h` angolo sterzo dichiarato. Dopo la rotazione si ottiene `u'`. `effective_head_angle_deg = atan2(u'_z, -u'_x)` è riferito al suolo. L'avancorsa `trail_mm` è la coordinata X dell'intersezione tra asse sterzo e suolo meno la X del contatto anteriore: è positiva quando l'intersezione è davanti al contatto. Se l'asse è parallelo al suolo entro `|u'_z| < 1e-12`, l'intersezione non è definita e `trail_mm` è `null`. La lunghezza forcella resta la distanza rettilinea **crown-to-axle**, mentre l'offset è perpendicolare all'asse sterzo; non va confusa con la componente assiale della forcella. [BikeCAD: fork offset](https://www.bikecad.ca/fork_offset) · [BikeCAD: lock frame e ruote](https://www.bikecad.ca/lock_frame).
+
+BikeCAD descrive lo scavalco come distanza dal suolo alla parte superiore del tubo orizzontale a metà lunghezza ([fonte](https://www.bikecad.ca/standover_height)). Qui `standover_mm` usa una convenzione specifica e riproducibile: il punto più alto della **sezione circolare normale** al segmento rettilineo modellato tra `seat_top` e `top_head_joint`, nel suo punto medio assiale. Dopo aver ruotato gli estremi nel riferimento a terra, con `Δx` e `Δz` differenze degli estremi e `r` raggio esterno del tubo:
+
+```text
+standover = (z'_inizio + z'_fine)/2 - z_suolo
+            + r |Δx| / hypot(Δx, Δz)
+```
+
+Per un tubo inclinato l'apice della sezione è spostato anche in X: non è necessariamente l'intersezione della superficie con la verticale passante per la X del centro della sezione. Il segmento termina alla giunzione modellata con inset e può differire da una linea nominale tra assi dei tubi. Questa definizione non sostiene equivalenza numerica completa con BikeCAD, né verifica la luce per il ciclista.
+
+## Interfaccia mozzo–forcella
+
+`front_hub_fit` distingue `not_evaluated` senza forcella, `matched_old_only` quando l'OLD coincide ma `fork_axle_diameter_mm` è assente, e `matched_old_and_axle` quando coincidono sia OLD sia diametro asse. Quote dichiarate incompatibili sono rifiutate nella transazione, senza modificare il documento precedente. I file precedenti senza diametro forcella rimangono validi con valore `null`. Questi confronti non certificano filettature, fissaggio, freni o compatibilità meccanica complessiva.
+
+## Prove e limiti
+
+[Le prove indipendenti](../../tests/test_ground_metrics.py) usano una Albarda di studio con 29×2,2 anteriore assunto (raggio 366,88 mm) e 700×48 posteriore misurato nell'esempio (raggio 359 mm); verificano assetto, contatti, BB, scavalco, centri, percorrenza crown-to-axle e invalidazione della provenienza dopo modifica. La misura nel test è un dato di prova, non una misura reale verificata. Con telaio orizzontale, raggio anteriore 350 mm, angolo 72° e offset 45 mm, una prova indipendente calcola `(350 cos 72° - 45) / sin 72° ≈ 66,4 mm` di avancorsa positiva; sono inclusi casi ad angolo elevato e avancorsa negativa. Le prove Rust/Python confrontano il modello completo con tolleranze del [contratto v1](core-contract-v1.md); le prove browser e CAD verificano i rispettivi percorsi integrati. Non è disponibile un confronto numerico certificato con BikeCAD per tutte le convenzioni o per tutte le varianti di forcella.

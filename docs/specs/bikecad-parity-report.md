@@ -1,6 +1,6 @@
 # Rapporto di parità BikeCAD Pro
 
-Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella verificato localmente. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella integrato con PR #45; quote a terra, cronologia e job CAD verificati localmente. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
 ## Come leggere il rapporto
 
@@ -29,9 +29,9 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-002 | Interfacce e posizionamento | **Parziale**: trasformazioni e riferimenti; montaggio completo e compatibilità degli standard restano aperti. | [Test posizionamento](../../tests/test_core_contract.py) |
 | BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**: tubi e carro con limitazioni geometriche; sezioni, sagomature e attacchi completi restano aperti. | [Geometria](../../src/bikecraft/geometry.py) · [matrice](bikecad-coverage.md#matrice-di-copertura) |
 | BC-004 | Import e scambio | **Parziale**: caso CSV 20.1 verificato sopra; varianti, altre lingue e BCAD nativo non verificati. | [Test CSV](../../tests/test_bikecad_export.py) |
-| BC-005 | Build CAD ed export 3D | **Parziale**: build SolidCraft/STEP sul core nativo, manifest e riapertura STEP con verifiche dimensionali; assieme completo ed equivalenza all'export Pro non verificati. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) · [Percorso editor–STEP](../../tests/test_native_studio_build.py) |
+| BC-005 | Build CAD ed export 3D | **Parziale**: job persistenti isolati, cancellazione/ripetizione, manifest e riapertura nativa/STEP; aggiornamenti delle feature CAD in situ e equivalenza all’export Pro non verificati. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) · [Percorso editor–STEP](../../tests/test_native_studio_build.py) |
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: parti generiche e varianti manubrio; librerie riutilizzabili, modelli e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
-| BC-009 | Ruote e metriche a terra | **Parziale**: ruote generiche e raggi differenti; raggiatura e varianti BikeCAD non verificate. | [Test assieme](../../tests/test_assembly.py) |
+| BC-009 | Ruote e metriche a terra | **Parziale rispetto a BikeCAD**: ruote generiche, raggi differenti, BB, trail, standover e centri rispetto al terreno; interfaccia nominale mozzo/forcella. Raggiatura, varianti e confronto numerico Pro non verificati. | [Test assieme](../../tests/test_assembly.py) · [Quote a terra](ground-metrics.md) |
 | BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
@@ -71,6 +71,16 @@ L’incremento ha superato **357 test Python**, **21 test Rust**, **32 casi WASM
 ### Revisione della forma della sella
 
 La revisione 0.2 del generatore sostituisce l’ellissoide con una scocca a coda larga e naso rastremato e aggiunge rail schematici. Migliora la rappresentazione generica mantenendo i parametri e il riferimento delle quote. **Nessuna nuova equivalenza BikeCAD dichiarata**; BC-016 resta parziale. Le quote dei rail sono assunzioni del modello, non standard verificati.
+
+## Incremento · Quote a terra, cronologia e job CAD
+
+Sono nuove capacità BikeCraft: trail firmato, standover, angolo sterzo effettivo e centri anteriore/posteriore nel riferimento a terra, anche con raggi differenti; controllo nominale del diametro asse forcella quando dichiarato. Lo standover è l’apice della sezione circolare normale all’asse dell’orizzontale a metà lunghezza. La definizione è esplicita: non certifica la coincidenza con ogni convenzione o variante BikeCAD. Le quote nominali e misurate restano distinte; modificare la misura invalida la precedente provenienza. [Convenzioni e testimoni indipendenti](ground-metrics.md).
+
+Lo Studio aggiunge 50 passi annullabili, separati dalla cronologia nativa dei campi di testo, e job 3D persistenti che consentono di continuare a modificare il progetto. Gli artefatti restano legati alla revisione inviata; dopo una ricarica si recupera lo stato del job, non una bozza del documento. Le prove browser simulano il trasporto dei job per coprire gli stati in modo ripetibile; i test di integrazione separati verificano il backend reale con due build concorrenti, riapertura nativa/STEP, cancellazione e integrità. [Contratto dei job e limiti](build-jobs.md).
+
+Prove locali: suite completa di **372 test Python** passata, più **2 percorsi HTTP–CAD–download** (sincrono e persistente, il secondo aggiunto dopo la suite); **21 test Rust**, **36 casi WASM e 26 anteprime**, smoke desktop/mobile/reflow e quattro scenari di recupero Worker passati. Il primo giro aveva individuato l’importazione del checkout errato nel worker: corretta e verificata senza `PYTHONPATH` esterno.
+
+**Nessuna nuova equivalenza numerica BikeCAD dimostrata.** Il confronto CSV 20.1 resta l’unico caso diretto conservato. BC-005 e BC-018 restano parziali: aggiornamenti CAD in situ, vista 3D navigabile e altri criteri delle issue non sono consegnati da questo incremento.
 
 ## Aggiornamento a ogni PR
 

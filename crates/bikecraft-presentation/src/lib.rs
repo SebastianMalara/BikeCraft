@@ -589,8 +589,16 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .map(|r| &r["seating"])
         .filter(|v| !v.is_null());
     let svg = render(&spec, &geometry, wheels, front_end, seating, view)?;
+    let mut metrics = geometry["ground_metrics"].clone();
+    let fields = metrics.as_object_mut().expect("ground metrics object");
+    fields.insert(
+        "wheelbase".into(),
+        geometry["wheelbase_frame_coordinates"].clone(),
+    );
+    fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
+    fields.insert("seat_id".into(), json!(spec.seat_od - 2. * spec.seat_wall));
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"seating":seating,"metrics":{"wheelbase":geometry["wheelbase_frame_coordinates"],"pitch":geometry["ground_pitch_deg"],"seat_id":spec.seat_od-2.*spec.seat_wall}}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"metrics":metrics}),
     )
 }
 

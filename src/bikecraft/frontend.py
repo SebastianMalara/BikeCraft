@@ -33,6 +33,7 @@ class FrontEndSpec(StrictModel):
     handlebar_rise_mm: float = Field(default=20, ge=0, lt=150)
     fork_blade_diameter_mm: float = Field(default=22, gt=5, lt=60)
     fork_hub_old_mm: float = Field(default=100, gt=50, lt=200)
+    fork_axle_diameter_mm: float | None = Field(default=None, gt=1, lt=50)
 
     @model_validator(mode='after')
     def compatible_clamps(self):

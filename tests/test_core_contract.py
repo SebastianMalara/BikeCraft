@@ -190,7 +190,8 @@ def test_assembly_wheels_and_handlebar_witnesses(kind):
         assert bottom[1]-l[1] == pytest.approx(front['drop_depth_mm']*math.tan(math.radians(front['drop_flare_deg'])),abs=MM, rel=0)
     rebuilt = run('assembly.front_end', {'document':doc})['document']
     assert rebuilt['frame']['geometry'] == doc['frame']['geometry']
-    assert rebuilt['wheels'] == doc['wheels'] and rebuilt['front_end'] == doc['front_end']
+    assert rebuilt['wheels'] == doc['wheels']
+    assert rebuilt['front_end'] == {**doc['front_end'], 'fork_axle_diameter_mm':None}
     assert run('assembly.front_end', {'document':rebuilt})['document'] == rebuilt
 
 

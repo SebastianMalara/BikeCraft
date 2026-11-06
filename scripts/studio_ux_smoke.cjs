@@ -268,6 +268,173 @@ async function exerciseSeating(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exerciseHistoryAndGround(page) {
+  await page.locator('#new').press('Enter');
+  await editAndReadPreview(page, () => page.locator('#create-project').press('Enter'));
+  await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const historyUndo = page.locator('#undo-edit');
+  const historyRedo = page.locator('#redo-edit');
+  const reach = page.locator('#field-reach');
+  const shortcut = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const initial = await page.evaluate(() => window.__lastPreview);
+  const previousReach = initial.controls.reach;
+  assert.equal(await historyUndo.isDisabled(), true);
+  const ground = page.locator('.ground-metrics');
+  assert.equal(await ground.getAttribute('open'), null);
+  await ground.locator('summary').press('Space');
+  for (const [id, key, unit] of [
+    ['trail', 'trail_mm', ' mm'], ['standover', 'standover_mm', ' mm'],
+    ['head-angle', 'effective_head_angle_deg', '°'], ['front-center', 'front_center_ground_mm', ' mm'],
+    ['rear-center', 'rear_center_ground_mm', ' mm'],
+  ]) {
+    assert.equal(await page.locator('#ground-' + id).innerText(), initial.metrics[key].toFixed(1) + unit);
+  }
+  assert.ok(initial.metrics.trail_mm > 0);
+  assert.ok(initial.metrics.standover_mm > initial.metrics.bb_height_mm);
+  assert.match(await ground.innerText(), /tangente ai due pneumatici/);
+  await ground.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-ground-reflow.png') });
+  await ground.locator('summary').press('Enter');
+
+  const first = await editAndReadPreview(page, () => reach.fill(String(previousReach + 2)));
+  assert.equal(first.controls.reach, previousReach + 2);
+  await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Space'));
+  const undone = await editAndReadPreview(page, async () => {
+    await page.locator('#status').focus();
+    await page.keyboard.press(shortcut + '+z');
+  });
+  assert.equal(undone.controls.reach, previousReach);
+  assert.equal(await page.locator('#project-state').isVisible(), false);
+  assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'), 'true');
+  const redone = await editAndReadPreview(page, () => page.keyboard.press(shortcut + '+Shift+z'));
+  assert.equal(redone.controls.reach, first.controls.reach);
+  await editAndReadPreview(page, () => historyUndo.press('Enter'));
+
+  await openPanel(page, 'panel-seating', 'Enter');
+  assert.equal((await editAndReadPreview(page, () => page.locator('#attach-seating').press('Space'))).document.seating.post_kind, 'rigid');
+  assert.equal(await historyRedo.isDisabled(), true);
+  assert.equal((await editAndReadPreview(page, () => historyUndo.press('Enter'))).document.seating ?? null, null);
+  assert.equal((await editAndReadPreview(page, () => historyRedo.press('Space'))).document.seating.post_kind, 'rigid');
+
+  await openPanel(page, 'panel-project', 'Enter');
+  const name = page.locator('#field-name');
+  const originalName = await name.inputValue();
+  await name.press('End');
+  await editAndReadPreview(page, () => page.keyboard.type('X'));
+  await editAndReadPreview(page, () => page.keyboard.press(shortcut + '+z'));
+  assert.equal(await name.inputValue(), originalName);
+  assert.equal(await page.locator('#drawing [data-seating="saddle"] polygon').count(), 1);
+
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name: saved.suggestedFilename(), mimeType: 'application/json', buffer: await fs.readFile(await saved.path()),
+  }));
+  assert.equal(await historyUndo.isDisabled(), true);
+  assert.equal(await historyRedo.isDisabled(), true);
+}
+
+async function exerciseBuildJobs(page) {
+  let job;
+  const starts = [];
+  const cancels = [];
+  const retries = [];
+  let missingToken = false;
+  const links = {
+    native: '/download/test/native', step: '/download/test/step',
+    manifest: '/download/test/manifest', validation: '/download/test/validation',
+  };
+  const mockBuild = async (route) => {
+    const request = route.request();
+    if (!request.headers()['x-bikecraft-token']) missingToken = true;
+    const endpoint = new URL(request.url()).pathname.split('/').at(-1);
+    if (endpoint === 'start') {
+      starts.push(request.postDataJSON());
+      if (starts.length === 1) return route.abort();
+      job = { job_id: 'job-test', status: 'queued', input_sha256: 'a'.repeat(64), attempt: 1, error: null };
+    } else if (endpoint === 'cancel') {
+      cancels.push(request.postDataJSON());
+      job = { ...job, status: 'cancelling' };
+    } else if (endpoint === 'retry') {
+      retries.push(request.postDataJSON());
+      job = { ...job, attempt: job.attempt + 1, status: 'queued', error: null };
+    } else if (job.status === 'cancelling') {
+      job = { ...job, status: 'cancelled' };
+    } else if (job.status === 'queued') {
+      if (job.attempt === 1) job = { ...job, status: 'running' };
+      if (job.attempt === 2) job = { ...job, status: 'failed', error: { code: 'fixture', message: 'Verifica di prova fallita.' } };
+      if (job.attempt === 3) job = { ...job, status: 'complete', body_count: 12, download: links };
+    }
+    return route.fulfill({ json: job });
+  };
+  await page.route('**/api/build/**', mockBuild);
+
+  await openPanel(page, 'panel-geometry', 'Enter');
+  const angle = page.locator('#field-head_angle');
+  const value = Number(await angle.inputValue());
+  await page.locator('#build').press('Enter');
+  const retry = page.getByRole('button', { name: 'Riprova 3D' });
+  await retry.waitFor();
+  await retry.press('Enter');
+  await page.getByText('SolidCraft sta generando il modello…', { exact: true }).waitFor();
+  assert.equal(await angle.isEditable(), true);
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  assert.equal(await page.locator('#build').isDisabled(), true);
+  assert.equal(await page.locator('#downloads').isVisible(), false);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-running-mobile.png') });
+  assert.deepEqual(starts[0], starts[1], 'An interrupted start retries the exact same request key and snapshot');
+  assert.equal((starts[0].document.frame ?? starts[0].document).geometry.head_angle, value);
+  assert.equal(starts[0].core.contract_version, 1);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'))?.current?.id === 'job-test');
+  const reopened = await page.context().newPage();
+  try {
+    await reopened.route('**/api/build/**', mockBuild);
+    await reopened.goto(studioUrl.href);
+    await waitUntilReady(reopened);
+    await reopened.getByText(/SolidCraft sta generando il modello/).waitFor();
+    assert.match(await reopened.locator('#build-status').innerText(), /revisione precedente/);
+    assert.equal(await reopened.getByRole('button', { name: 'Annulla 3D' }).isEnabled(), true);
+  } finally {
+    await reopened.close();
+  }
+
+  await editAndReadPreview(page, () => angle.fill(String(value + 0.25)));
+  assert.match(await page.locator('#build-status').innerText(), /revisione precedente/);
+  await page.getByRole('button', { name: 'Annulla 3D' }).press('Space');
+  await page.getByText(/Annullamento della generazione/).waitFor();
+  await retry.waitFor();
+  assert.match(await page.locator('#build-status').innerText(), /annullata/);
+  await retry.press('Enter');
+  await page.getByText(/Verifica di prova fallita/).waitFor();
+  assert.equal(await page.locator('#downloads').isVisible(), false);
+  await retry.press('Enter');
+  const review = page.getByRole('link', { name: 'Rivedi risultati' });
+  await review.waitFor();
+  await review.press('Enter');
+  assert.match(await page.locator('#build-revision').innerText(), /aaaaaaaaaaaa · 12 solidi verificati/);
+  assert.match(await page.locator('#build-artifact-state').innerText(), /revisione precedente/);
+  assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
+  assert.equal(await page.getByRole('link', { name: 'Rapporto di verifica' }).getAttribute('href'), links.validation);
+  assert.equal(await page.getByRole('link', { name: 'Manifest' }).getAttribute('href'), links.manifest);
+  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-review-mobile.png') });
+  assert.deepEqual(cancels, [{ job_id: 'job-test' }]);
+  assert.deepEqual(retries, [{ job_id: 'job-test' }, { job_id: 'job-test' }]);
+  assert.equal(missingToken, false);
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.match(await page.locator('#build-artifact-state').innerText(), /ultima revisione valida/);
+  assert.equal(await page.locator('#downloads').isVisible(), true);
+  await page.waitForFunction(() => {
+    const record = JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'));
+    return record?.lastComplete?.id === 'job-test' && Object.keys(record.lastComplete).length === 3;
+  });
+  await page.reload();
+  await waitUntilReady(page);
+  await review.waitFor();
+  assert.match(await page.locator('#build-artifact-state').innerText(), /revisione precedente/);
+  assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
+  assert.equal(missingToken, false);
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -353,10 +520,24 @@ async function run() {
     assertExactPosition(renamed, pilot);
 
     await openPanel(page, 'panel-cockpit');
-    await page.locator('#attach-front-end').click();
-    await waitUntilReady(page);
+    const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').click());
     await assertOpenPanel(page, 'panel-cockpit');
     assert.equal(await cockpitView.isEnabled(), true);
+    await page.locator('[data-select-front-end="fork"]').press('Enter');
+    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
+    await page.locator('#front-end-fork summary').press('Space');
+    const axle = page.getByLabel('Ø asse forcella (mm)', { exact: true });
+    const axleDiameter = mounted.document.wheels.front.axle_diameter_mm;
+    await editAndReadPreview(page, () => axle.fill(String(axleDiameter)));
+    assert.match(await page.locator('#front-hub-fit').innerText(), /battuta mozzo e diametro asse compatibili/i);
+    await axle.fill(String(axleDiameter + 1));
+    await page.locator('#front-end-fork_axle_diameter_mm[aria-invalid="true"]').waitFor();
+    await page.locator('#restore-geometry').press('Enter');
+    await waitUntilReady(page);
+    assert.equal(Number(await axle.inputValue()), axleDiameter);
+    await editAndReadPreview(page, () => axle.fill(''));
+    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
+    await page.locator('[data-select-front-end="stem"]').press('Enter');
     const changedStem = await editAndReadPreview(page, () => page.locator('#front-end-stem_length_mm').fill('95'));
     assert.equal(changedStem.document.front_end.stem_length_mm, 95);
     assertExactPosition(changedStem, pilot);
@@ -439,7 +620,8 @@ async function run() {
     assert.equal(await cockpitView.isDisabled(), true);
     assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
 
-    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const mobile = await mobileContext.newPage();
     mobile.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(mobile);
     await mobile.goto(studioUrl.href);
@@ -469,6 +651,7 @@ async function run() {
     await assertNoHorizontalOverflow(mobile);
     await mobile.locator('#front-end-handlebar_kind').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mobile.png') });
+    await exerciseBuildJobs(mobile);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });
@@ -479,6 +662,9 @@ async function run() {
     await assertNoHorizontalOverflow(zoomProxy);
     await openPanel(zoomProxy, 'panel-project', 'Enter');
     assert.equal(await zoomProxy.locator('#field-name').isEditable(), true);
+    await openPanel(zoomProxy, 'panel-geometry', 'Enter');
+    await exerciseHistoryAndGround(zoomProxy);
+    await assertNoHorizontalOverflow(zoomProxy);
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(serverCalculations, [], 'Ordinary edits must not call server solve endpoints');
     console.log('Studio UX smoke passed on desktop, 390 px mobile, and a 720 px reflow proxy.');

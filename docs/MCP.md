@@ -37,6 +37,10 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
+| `build_job_start` | document, idempotency_key opzionale | Job persistente su una copia immutabile del documento |
+| `build_job_status` | job_id | Stato del job e verifica degli artefatti |
+| `build_job_cancel` | job_id | Richiesta di annullamento; attendere lo stato terminale |
+| `build_job_retry` | job_id | Nuovo tentativo con lo stesso ID, se motore e input coincidono |
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
 | `frame_interfaces` | spec | Datum del telaio e convenzioni degli assi |
 | `component_place` | request con source/target | Trasformazione rigida; compatibilità non valutata |
@@ -72,3 +76,5 @@ Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md
 Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.
 
 `import_preset_save`, `import_preset_list` e `geometry_import_preset` aggiungono preset persistenti, conversioni di unità esplicite e import multi-riga. Formato e limiti: [IMPORT_PRESETS.md](IMPORT_PRESETS.md).
+
+I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e recupero dopo il riavvio, con i limiti di timeout e piattaforma dichiarati. CLI, Studio e MCP condividono lo stesso gestore.

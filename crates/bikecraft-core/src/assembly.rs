@@ -317,6 +317,13 @@ impl Assembly {
                     "Front hub OLD differs from fork hub OLD",
                 ));
             }
+            if front.fork_axle_diameter_mm.is_some_and(|diameter| {
+                !frontend::matching_dimensions(diameter, self.wheels.front.axle_diameter_mm)
+            }) {
+                return Err(CoreError::validation(
+                    "Front axle diameter differs from fork axle diameter",
+                ));
+            }
         }
         if let Some(seating) = &self.seating {
             seating.validate()?;
@@ -374,10 +381,25 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         if let Some(warnings) = resolved["warnings"].as_array_mut() {
             warnings.push(json!("Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use."));
         }
-        (resolved, "matched_old_only")
+        (
+            resolved,
+            if front_end.fork_axle_diameter_mm.is_some() {
+                "matched_old_and_axle"
+            } else {
+                "matched_old_only"
+            },
+        )
     } else {
         (Value::Null, "not_evaluated")
     };
+    let mut ground = geometry["ground_metrics"].clone();
+    let ground_fields = ground.as_object_mut().expect("ground metrics object");
+    ground_fields.insert("pitch_deg".into(), json!(pitch));
+    ground_fields.insert("wheelbase_mm".into(), json!(wheelbase));
+    ground_fields.insert(
+        "contacts_xz_mm".into(),
+        json!({"front": [front_contact[0], front_ground], "rear": [rear_contact[0], 0.]}),
+    );
     Ok(json!({
         "front_end": front_end,
         "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
@@ -386,15 +408,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             "front": assembly.wheels.front.resolve("front", front_axle),
             "rear": assembly.wheels.rear.resolve("rear", rear_axle),
         },
-        "ground": {
-            "pitch_deg": pitch,
-            "bb_height_mm": -ground_z,
-            "wheelbase_mm": wheelbase,
-            "contacts_xz_mm": {
-                "front": [front_contact[0], front_ground],
-                "rear": [rear_contact[0], 0.],
-            },
-        },
+        "ground": ground,
         "front_hub_fit": front_hub_fit,
     }))
 }

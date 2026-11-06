@@ -372,3 +372,33 @@ def test_native_failure_is_visible_and_preserves_current_project(studio, monkeyp
         assert request(studio, 'POST', '/api/build', {
             'document': initial['document'], 'core': initial['core']}, initial['token'])[0] == 503
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_persistent_build_http_auth_idempotency_and_cancel(monkeypatch,tmp_path):
+    import time
+    class Server:
+        def __init__(self,address,handler): self.server_port=8769; self.handler=handler
+    exe=tmp_path/'slow-cad'; marker=tmp_path/'started'
+    exe.write_text('#!/usr/bin/env python3\nimport os,sys,time\nif "--version" in sys.argv: print("fake-cad 1"); sys.exit(0)\n'+f'open({str(marker)!r},"w").write(str(os.getpid()))\n'+'time.sleep(60)\n')
+    exe.chmod(0o755)
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR',str(tmp_path/'output'))
+    monkeypatch.setenv('BIKECRAFT_SOLIDCRAFT_CLI',str(exe))
+    monkeypatch.setattr('bikecraft.studio.ThreadingHTTPServer',Server)
+    server=make_server(from_geometry(FrameSpec()),0)
+    _,initial=request(server,'GET','/api/project'); token=initial['token']
+    payload={'document':initial['document'],'core':initial['core'],'idempotency_key':'http-key'}
+    assert request(server,'POST','/api/build/start',payload)[0]==403
+    status,started=request(server,'POST','/api/build/start',payload,token)
+    assert status==200 and started['status'] in {'queued','running'}
+    job_id=started['job_id']
+    assert request(server,'GET',f'/api/build/status?id={job_id}')[0]==403
+    assert request(server,'POST','/api/build/start',payload,token)[1]['job_id']==job_id
+    changed=json.loads(json.dumps(payload)); changed['document']['geometry']['reach']+=1
+    assert request(server,'POST','/api/build/start',changed,token)[0]==409
+    assert request(server,'POST','/api/build/cancel',{'job_id':job_id},token)[0]==200
+    deadline=time.monotonic()+20
+    while time.monotonic()<deadline:
+        _,job=request(server,'GET',f'/api/build/status?id={job_id}',token=token)
+        if job['status'] in {'cancelled','failed','interrupted'}: break
+        time.sleep(.1)
+    assert job['status']=='cancelled',job

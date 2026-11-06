@@ -59,6 +59,9 @@ class AssemblyDocument(StrictModel):
             raise ValueError("Steerer diameter must be less than frame head bore")
         if self.front_end is not None and not math.isclose(self.front_end.fork_hub_old_mm, self.wheels.front.hub_old_mm, rel_tol=0, abs_tol=1e-6):
             raise ValueError("Front hub OLD differs from fork hub OLD")
+        if (self.front_end is not None and self.front_end.fork_axle_diameter_mm is not None
+                and not math.isclose(self.front_end.fork_axle_diameter_mm, self.wheels.front.axle_diameter_mm, rel_tol=0, abs_tol=1e-6)):
+            raise ValueError("Front axle diameter differs from fork axle diameter")
         return self
 
 
@@ -166,10 +169,12 @@ def resolve_assembly(document, *, geometry=None):
         "geometry": geometry,
         "wheels": wheels,
         "ground": {
+            **geometry["ground_metrics"],
             "pitch_deg": geometry["ground_pitch_deg"],
             "bb_height_mm": -ground_z,
             "wheelbase_mm": contacts["front"][0] - contacts["rear"][0],
             "contacts_xz_mm": {name: [x, z - ground_z] for name, (x, z) in contacts.items()},
         },
-        "front_hub_fit": "matched_old_only" if document.front_end is not None else "not_evaluated",
+        "front_hub_fit": ("not_evaluated" if document.front_end is None else
+                          "matched_old_only" if document.front_end.fork_axle_diameter_mm is None else "matched_old_and_axle"),
     }

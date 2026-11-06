@@ -1,0 +1,45 @@
+# Job di generazione SolidCraft
+
+I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft e **non aggiunge parità funzionale BikeCAD**. BC-005 / [issue #5](https://github.com/SebastianMalara/BikeCraft/issues/5) **rimane aperta**: l'identità delle feature durante aggiornamenti CAD in situ non è verificata.
+
+## Identità e ciclo di vita
+
+La directory predefinita è `build/bikecraft/jobs` sotto la directory corrente; `BIKECRAFT_OUTPUT_DIR` cambia la radice degli output. Ogni job ha un ID stabile e conserva input, stato e tentativi separati. Una chiave di idempotenza esplicita, lunga 1–200 caratteri, identifica lo stesso job: ripeterla con documento, timeout e identità del motore identici restituisce il job esistente; un conflitto viene rifiutato. Senza chiave viene creato un nuovo job. La chiave non avvia automaticamente un nuovo tentativo per un job fallito.
+
+Gli stati sono `queued`, `running`, `cancelling`, `complete`, `failed`, `cancelled` e `interrupted`. La cancellazione è una richiesta: attendere lo stato terminale `cancelled`, che arriva dopo la chiusura del processo CAD. Un worker che non detiene più il proprio lock viene segnalato come `interrupted`; non viene ripreso automaticamente. `retry` avvia esplicitamente un nuovo tentativo con lo stesso ID e numero incrementato, mantenendo i diagnostici dei tentativi precedenti e rimuovendo i loro eventuali file CAD/STEP e manifest. Se il motore, il catalogo, l'adapter o il backend sono cambiati, il retry è rifiutato: occorre creare un nuovo job. Un job già completo viene restituito senza generare una seconda copia.
+
+Il tempo massimo predefinito è 300 secondi; `BIKECRAFT_BUILD_TIMEOUT_SECONDS` può ridurlo a un valore positivo non superiore a 300. La scadenza annulla il processo CAD e riporta `timeout`. La preparazione sincrona può ritardare la scadenza finché la propria chiamata nativa, limitata separatamente, non termina: non è una garanzia di tempo totale rigido. I lock tra processi usano `fcntl.flock`; questo percorso è destinato a macOS e Linux, non è stato portato a Windows.
+
+## Interfacce
+
+La CLI avvia e interroga job persistenti:
+
+```text
+bikecraft job-start progetto.json --key revisione-1
+bikecraft job-status JOB_ID
+bikecraft job-cancel JOB_ID
+bikecraft job-retry JOB_ID
+```
+
+`--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
+
+Lo Studio usa gli endpoint locali seguenti, con host `127.0.0.1` e header `X-BikeCraft-Token` della sessione:
+
+| Metodo e percorso | Corpo / risultato |
+| --- | --- |
+| `POST /api/build/start` | `{document, core, idempotency_key?}`; `core` deve corrispondere ai metadati della sessione. |
+| `GET /api/build/status?id=JOB_ID` | Stato corrente e, quando completo e verificato, link di download. |
+| `POST /api/build/cancel` | `{job_id}`; può restituire `cancelling`. |
+| `POST /api/build/retry` | `{job_id}`; conserva l'ID. |
+
+La risposta pubblica contiene `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`). Quando disponibile include `body_count` e `download` con `native`, `step`, `manifest`, `validation` e `report` (alias della validazione). I link sono capacità di download della sessione Studio e vengono ricreati dopo il riavvio. Il precedente `POST /api/build` sincrono resta disponibile.
+
+## Integrità e prove
+
+Il job registra hash dell'input originale e normalizzato, identità e versioni del core e dei generatori, hash dell'eseguibile nativo, del catalogo e del codice Python, versione e hash del backend SolidCraft. Il manifest lega il tentativo e questi riferimenti agli hash e alle dimensioni degli artefatti; il suo hash è conservato separatamente nel record del job. Prima di dichiarare la build completa, il processo controlla le quote e i volumi previsti, salva e riapre il file SolidCraft, esporta e riapre lo STEP e confronta chiusura, volumi e ingombri dei corpi. I controlli e i limiti del modello sono in `validation.json` e `manifest.json`.
+
+Lo stato completo e i download vengono riverificati contro gli hash e i risultati di validazione. Se un file o il manifest non corrisponde, il job passa a `failed` con `artifact_corrupt` e i download non sono disponibili. Questi controlli individuano modifiche o danni agli artefatti conservati; non sono una firma crittografica contro chi possa modificare anche il record del job.
+
+[Test del ciclo di vita](../../tests/test_build_jobs.py) coprono avvio dalla CLI, idempotenza, conflitti, cancellazione e timeout con chiusura del processo, retry, rilevamento di worker interrotto e recupero dell'inizializzazione. Il test opt-in con SolidCraft avvia **due job contemporanei**, verifica l'isolamento e la riapertura di entrambi i formati e rileva artefatti o manifest alterati. Il [test HTTP](../../tests/test_studio.py) copre token, idempotenza e cancellazione. Le verifiche CAD richiedono `BIKECRAFT_INTEGRATION=1` e il backend installato.
+
+Ogni tentativo rigenera un nuovo documento CAD: i nomi dei corpi sono deterministici, ma questo non dimostra aggiornamenti delle feature in un documento esistente né la stabilità della loro identità attraverso tali aggiornamenti. La riproducibilità richiede inoltre la disponibilità delle stesse versioni e risorse registrate; il manifest non conserva automaticamente una copia degli eseguibili o del catalogo.

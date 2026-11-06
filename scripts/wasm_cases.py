@@ -36,6 +36,28 @@ def main():
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
+    # Albarda-sized unequal tires: nominal 29x2.2 front and measured 700x48
+    # rear. The reference is a fixture claim, not a real-world measurement.
+    mixed = copy.deepcopy(assembly)
+    mixed['wheels']['front'].update(tire_label='29 x 2.2', tire_bsd_mm=622, rim_bsd_mm=622,
+                                     tire_height_mm=55.88, tire_width_mm=55.88,
+                                     tire_basis='assumed', measurement_reference=None)
+    mixed['wheels']['rear'].update(tire_label='700 x 48', tire_bsd_mm=622, rim_bsd_mm=622,
+                                    tire_height_mm=48, tire_width_mm=48,
+                                    tire_basis='measured', measurement_reference='inflated fixture measurement')
+    # Omitted fork axle in legacy input remains explicitly unknown.
+    mixed['front_end'].pop('fork_axle_diameter_mm', None)
+    matched = copy.deepcopy(mixed)
+    matched['wheels']['front']['axle_diameter_mm'] = 12
+    matched['front_end']['fork_axle_diameter_mm'] = 12
+    documents['assembly_mixed_unknown'] = mixed
+    documents['assembly_mixed_matched'] = matched
+    add('mixed-wheels-unknown-axle', 'assembly.solve', {'document':mixed})
+    add('mixed-wheels-matched-axle', 'assembly.solve', {'document':matched})
+    add('mixed-wheels-mismatch-axle', 'project.geometry', {'document':matched,
+        'front_end_changes':{'fork_axle_diameter_mm':15}})
+    add('mixed-wheels-measurement-invalidated', 'project.geometry', {'document':mixed,
+        'wheel_changes':{'rear':{'tire_height_mm':49}}})
     from bikecraft.assembly import add_seating
     seated = add_seating(load_project(assembly)).model_dump(mode='json')
     dropper = copy.deepcopy(seated)
@@ -76,6 +98,15 @@ def main():
     for case, response in zip(requests, native):
         case['python'] = execute(case['request'])
         case['native'] = response
+    by_label = {case['label']:case['python'] for case in requests}
+    if (by_label['mixed-wheels-unknown-axle'].get('result',{}).get('front_hub_fit') != 'matched_old_only'
+            or by_label['mixed-wheels-matched-axle'].get('result',{}).get('front_hub_fit') != 'matched_old_and_axle'
+            or by_label['mixed-wheels-mismatch-axle']['ok']):
+        raise RuntimeError('Mixed-wheel fork-axle witnesses did not produce the expected states')
+    edited = by_label['mixed-wheels-measurement-invalidated'].get('result',{}).get('document',{})
+    tire = edited.get('wheels',{}).get('rear',{})
+    if tire.get('tire_basis') != 'assumed' or tire.get('measurement_reference') is not None:
+        raise RuntimeError('A dimension edit must invalidate measured tire provenance')
     previews = []
     for name, document in documents.items():
         model = load_project(document)

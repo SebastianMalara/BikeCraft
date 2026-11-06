@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import threading
+import time
 
 import pytest
 
@@ -13,9 +14,11 @@ from bikecraft.studio import make_server
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
-def test_native_studio_build_and_download(tmp_path, monkeypatch):
+@pytest.mark.parametrize('persistent', [False, True])
+def test_native_studio_build_and_download(tmp_path, monkeypatch, persistent):
     import bikecraft.solidcraft as cad
     monkeypatch.setattr(cad, 'output_root', lambda: tmp_path)
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
     document = json.loads(Path('tests/fixtures/core_contract/v1/assembly_drop.json').read_text())
     server = make_server(document, 0)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -31,18 +34,37 @@ def test_native_studio_build_and_download(tmp_path, monkeypatch):
         changed = native_runtime.run('assembly.seating', {'document': changed,
             'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150,
                         'dropper_compression_mm': 150, 'saddle_tilt_deg': -8}})['document']
-        connection.request('POST', '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
+        connection.request('POST', '/api/build/start' if persistent else '/api/build', body=json.dumps({'document': changed, 'core': initial['core']}),
                            headers={'Content-Type': 'application/json', 'X-BikeCraft-Token': initial['token']})
         response = connection.getresponse()
         result = json.loads(response.read())
         assert response.status == 200, result
-        folder = Path(result['directory'])
-        manifest = json.loads((folder / 'manifest.json').read_text())
+        if persistent:
+            deadline = time.monotonic() + 120
+            while result['status'] in {'queued', 'running'} and time.monotonic() < deadline:
+                time.sleep(.1)
+                connection.request('GET', '/api/build/status?id=' + result['job_id'],
+                                   headers={'X-BikeCraft-Token': initial['token']})
+                response = connection.getresponse()
+                result = json.loads(response.read())
+                assert response.status == 200, result
+            assert result['status'] == 'complete', result
+            connection.request('GET', result['download']['manifest'])
+            response = connection.getresponse()
+            assert response.status == 200
+            manifest = json.loads(response.read())
+            record = json.loads((tmp_path / 'jobs' / result['job_id'] / 'job.json').read_text())
+            folder = Path(record['result']['directory'])
+            assert manifest['job_id'] == result['job_id']
+        else:
+            folder = Path(result['directory'])
+            manifest = json.loads((folder / 'manifest.json').read_text())
         assert manifest['engine']['id'] == 'rust-native'
         assert json.loads((folder / 'document.json').read_text()) == changed
         assert manifest['document_sha256'] == hashlib.sha256((folder / 'document.json').read_bytes()).hexdigest()
         checks = json.loads((folder / 'validation.json').read_text())
         assert all(check['passed'] for check in checks['step_roundtrip']['body_checks'])
+        assert all(check['passed'] for check in checks['native_roundtrip']['body_checks'])
         assert checks['seating_checks']
         for kind, filename in [('native', 'frame.solidcraft'), ('step', 'frame.step')]:
             connection.request('GET', result['download'][kind])

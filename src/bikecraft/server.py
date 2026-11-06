@@ -12,9 +12,31 @@ from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, output_root
+from .build_jobs import BuildJobs
 from . import native_runtime
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
+
+@mcp.tool()
+def build_job_start(document: dict, idempotency_key: str | None = None) -> dict:
+    """Start an isolated persistent CAD build; repeat a key only with the same input and engine."""
+    return BuildJobs().start(document, idempotency_key)
+
+@mcp.tool()
+def build_job_status(job_id: str) -> dict:
+    """Inspect a job and verify completed artifact hashes and validation."""
+    return BuildJobs().status(job_id)
+
+@mcp.tool()
+def build_job_cancel(job_id: str) -> dict:
+    """Request cancellation; poll until the worker confirms its final state."""
+    return BuildJobs().cancel(job_id)
+
+@mcp.tool()
+def build_job_retry(job_id: str) -> dict:
+    """Retry a failed, cancelled or interrupted job under the same identity."""
+    return BuildJobs().retry(job_id)
+
 
 @mcp.tool()
 def core_execute(request: dict) -> dict:
