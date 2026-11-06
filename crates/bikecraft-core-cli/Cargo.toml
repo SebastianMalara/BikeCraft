@@ -1,0 +1,13 @@
+[package]
+name = "bikecraft-core-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Native host for the BikeCraft core contract"
+
+[dependencies]
+bikecraft-core = { path = "../bikecraft-core" }
+serde_json.workspace = true
+sha2 = "0.10"
+

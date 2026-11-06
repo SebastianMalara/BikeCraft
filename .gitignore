@@ -9,6 +9,7 @@ build/
 /dist/
 .coverage
 htmlcov/
+/target/
 .env
 .env.*
 !.env.example

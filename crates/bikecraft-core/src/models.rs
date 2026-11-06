@@ -1,0 +1,297 @@
+use crate::{CoreError, CoreResult};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tube {
+    pub code: String,
+    pub family: String,
+    pub od: f64,
+    pub length: f64,
+    pub thickness: [f64; 3],
+    pub lengths: [f64; 5],
+    pub source_id: String,
+    pub source_page: u32,
+    #[serde(default = "transition")]
+    pub transition_model: String,
+}
+fn transition() -> String {
+    "linear_assumption".into()
+}
+impl Tube {
+    pub fn validate(&self) -> CoreResult<()> {
+        if !self.od.is_finite()
+            || self.od <= 0.0
+            || !self.length.is_finite()
+            || self.length <= 0.0
+            || self.source_page == 0
+            || self.transition_model != "linear_assumption"
+            || self
+                .thickness
+                .iter()
+                .any(|&x| !x.is_finite() || x <= 0.0 || 2.0 * x >= self.od)
+            || self.lengths.iter().any(|&x| !x.is_finite() || x < 0.0)
+            || (self.lengths.iter().sum::<f64>() - self.length).abs() > 0.01
+        {
+            return Err(CoreError::validation("Invalid tube dimensions"));
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TubeAssignment {
+    pub code: String,
+    #[serde(default)]
+    pub trim_start: f64,
+    #[serde(default)]
+    pub reverse: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FrameSpec {
+    pub name: String,
+    pub reach: f64,
+    pub stack: f64,
+    pub head_angle: f64,
+    pub head_length: f64,
+    pub seat_angle: f64,
+    pub seat_length: f64,
+    pub chainstay: f64,
+    pub bb_drop: f64,
+    pub rear_old: f64,
+    pub bb_width: f64,
+    pub bb_od: f64,
+    pub bb_bore: Option<f64>,
+    pub chainstay_layout: String,
+    pub head_od: f64,
+    pub head_id: f64,
+    pub seat_od: f64,
+    pub seat_wall: f64,
+    pub seat_bend_height: f64,
+    pub seat_bend_offset: f64,
+    pub top_joint_inset: f64,
+    pub down_joint_inset: f64,
+    pub fork_length: f64,
+    pub fork_offset: f64,
+    pub lower_headset_stack: f64,
+    pub front_bsd: f64,
+    pub front_tire_height: f64,
+    pub rear_bsd: f64,
+    pub rear_tire_height: f64,
+    pub rear_tire_width: Option<f64>,
+    pub top_tube: TubeAssignment,
+    pub down_tube: TubeAssignment,
+    pub source_id: String,
+}
+impl Default for FrameSpec {
+    fn default() -> Self {
+        Self {
+            name: "Albarda 3 M - reference".into(),
+            reach: 382.,
+            stack: 600.,
+            head_angle: 69.5,
+            head_length: 155.,
+            seat_angle: 74.,
+            seat_length: 500.,
+            chainstay: 420.,
+            bb_drop: 85.,
+            rear_old: 142.,
+            bb_width: 68.,
+            bb_od: 40.,
+            bb_bore: None,
+            chainstay_layout: "legacy_yoke".into(),
+            head_od: 52.,
+            head_id: 44.,
+            seat_od: 28.6,
+            seat_wall: 0.8,
+            seat_bend_height: 130.,
+            seat_bend_offset: 18.,
+            top_joint_inset: 25.,
+            down_joint_inset: 35.,
+            fork_length: 410.,
+            fork_offset: 53.,
+            lower_headset_stack: 12.,
+            front_bsd: 622.,
+            front_tire_height: 55.88,
+            rear_bsd: 622.,
+            rear_tire_height: 48.,
+            rear_tire_width: None,
+            top_tube: TubeAssignment {
+                code: "ZONL12670".into(),
+                trim_start: 15.,
+                reverse: false,
+            },
+            down_tube: TubeAssignment {
+                code: "ZONA12750".into(),
+                trim_start: 10.,
+                reverse: false,
+            },
+            source_id: "nordest-albarda3".into(),
+        }
+    }
+}
+impl FrameSpec {
+    pub fn validate(&self) -> CoreResult<()> {
+        let ranges = [
+            (self.reach, 100., 700.),
+            (self.stack, 200., 1000.),
+            (self.head_angle, 45., 90.),
+            (self.head_length, 30., 400.),
+            (self.seat_angle, 45., 90.),
+            (self.seat_length, 200., 800.),
+            (self.chainstay, 200., 700.),
+            (self.rear_old, 50., 250.),
+            (self.bb_width, 30., 150.),
+            (self.bb_od, 20., 80.),
+            (self.head_od, 30., 90.),
+            (self.head_id, 20., 80.),
+            (self.seat_od, 20., 50.),
+            (self.seat_wall, 0., 5.),
+            (self.seat_bend_height, 20., 300.),
+            (self.fork_length, 200., 700.),
+            (self.front_bsd, 100., 900.),
+            (self.front_tire_height, 10., 150.),
+            (self.rear_bsd, 100., 900.),
+            (self.rear_tire_height, 10., 150.),
+        ];
+        let inclusive_zero = [
+            (self.seat_bend_offset, 70.),
+            (self.top_joint_inset, 100.),
+            (self.down_joint_inset, 100.),
+            (self.fork_offset, 100.),
+            (self.lower_headset_stack, 50.),
+        ];
+        if ranges
+            .iter()
+            .any(|&(x, a, b)| !x.is_finite() || x <= a || x >= b)
+            || inclusive_zero
+                .iter()
+                .any(|&(x, b)| !x.is_finite() || x < 0. || x >= b)
+            || !self.bb_drop.is_finite()
+            || self.bb_drop < -100.
+            || self.bb_drop > 150.
+            || self
+                .bb_bore
+                .is_some_and(|v| !v.is_finite() || v <= 0. || v >= self.bb_od)
+            || self
+                .rear_tire_width
+                .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
+            || !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str())
+            || self.head_id >= self.head_od
+            || self.seat_wall * 2. >= self.seat_od
+            || self.chainstay <= self.bb_drop.abs()
+            || self.seat_bend_height >= self.seat_length * 0.7
+            || self.top_joint_inset + self.down_joint_inset >= self.head_length
+            || self.fork_offset >= self.fork_length
+            || [&self.top_tube, &self.down_tube]
+                .iter()
+                .any(|a| !a.trim_start.is_finite() || a.trim_start < 0.)
+        {
+            return Err(CoreError::validation("Invalid frame specification"));
+        }
+        Ok(())
+    }
+}
+pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
+    // Legacy FrameSpec accepts numeric strings and booleans through Pydantic.
+    let mut value = value.clone();
+    if let Some(fields) = value.as_object_mut() {
+        for key in [
+            "reach",
+            "stack",
+            "head_angle",
+            "head_length",
+            "seat_angle",
+            "seat_length",
+            "chainstay",
+            "bb_drop",
+            "rear_old",
+            "bb_width",
+            "bb_od",
+            "bb_bore",
+            "head_od",
+            "head_id",
+            "seat_od",
+            "seat_wall",
+            "seat_bend_height",
+            "seat_bend_offset",
+            "top_joint_inset",
+            "down_joint_inset",
+            "fork_length",
+            "fork_offset",
+            "lower_headset_stack",
+            "front_bsd",
+            "front_tire_height",
+            "rear_bsd",
+            "rear_tire_height",
+            "rear_tire_width",
+        ] {
+            if let Some(v) = fields.get_mut(key) {
+                coerce_number(v);
+            }
+        }
+        for key in ["top_tube", "down_tube"] {
+            if let Some(a) = fields.get_mut(key).and_then(Value::as_object_mut) {
+                if let Some(v) = a.get_mut("trim_start") {
+                    coerce_number(v);
+                }
+                if let Some(v) = a.get_mut("reverse") {
+                    coerce_bool(v);
+                }
+            }
+        }
+    }
+    let spec: FrameSpec =
+        serde_json::from_value(value).map_err(|e| CoreError::validation(e.to_string()))?;
+    spec.validate()?;
+    Ok(spec)
+}
+
+pub(crate) fn coerce_number(v: &mut Value) {
+    let n = match v {
+        Value::Bool(b) => Some(if *b { 1. } else { 0. }),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    };
+    if let Some(n) = n.and_then(serde_json::Number::from_f64) {
+        *v = Value::Number(n);
+    }
+}
+fn coerce_bool(v: &mut Value) {
+    let b = match v {
+        Value::Number(n) if n.as_f64() == Some(0.) => Some(false),
+        Value::Number(n) if n.as_f64() == Some(1.) => Some(true),
+        Value::String(s) => match s.to_ascii_lowercase().as_str() {
+            "0" | "off" | "f" | "false" | "n" | "no" => Some(false),
+            "1" | "on" | "t" | "true" | "y" | "yes" => Some(true),
+            _ => None,
+        },
+        _ => None,
+    };
+    if let Some(b) = b {
+        *v = Value::Bool(b);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn defaults_and_physical_constraints() {
+        let spec = frame_spec(&json!({})).unwrap();
+        assert_eq!(spec.reach, 382.);
+        assert_eq!(spec.top_tube.trim_start, 15.);
+        assert!(frame_spec(&json!({"head_od": 44, "head_id": 44})).is_err());
+        assert!(frame_spec(&json!({"unexpected": true})).is_err());
+        let coerced =
+            frame_spec(&json!({"reach":"382", "top_tube":{"code":"x","reverse":"yes"}})).unwrap();
+        assert_eq!(coerced.reach, 382.);
+        assert!(coerced.top_tube.reverse);
+        assert!(frame_spec(&json!({"seat_bend_height": 290, "seat_length": 300})).is_err());
+    }
+}

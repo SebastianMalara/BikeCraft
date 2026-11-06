@@ -110,3 +110,7 @@ Il rapporto registra ambiente, revisione Git, impronta dei sorgenti Python e del
 Il CAD è misurato separatamente su tre esecuzioni per assieme: flat p50 **1.459 s**, p95 **1.496 s**, 27 corpi; drop p50 **1.616 s**, p95 **1.636 s**, 47 corpi. Tutte le validazioni dei sei build sono passate. Con tre campioni il p95 è semplicemente il massimo osservato; queste misure sono descrittive e non costituiscono una soglia CI. Il rapporto contiene anche dimensione e impronta delle fixture, picchi di allocazione Python e RSS cumulativo. Le prove d’integrazione verificano separatamente la riapertura STEP.
 
 La regressione browser di Studio rimane in CI. CORE-01 conserva il flusso dell’editor, quindi le nuove prove UX della SOP si applicheranno quando cambierà l’interazione. [UX-SOP](studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio)
+
+## Implementazione Rust
+
+CORE-02 implementa le 11 operazioni di dominio in Rust e lascia `import.csv` all’host. Il [contratto del confine nativo](core-rust-native.md) documenta le capabilities, l’errore `host_operation`, il parsing JSON standard e le differenze nella molteplicità degli errori. La baseline Python e le tolleranze restano il riferimento di confronto.

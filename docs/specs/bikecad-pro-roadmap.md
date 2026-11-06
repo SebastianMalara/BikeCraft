@@ -8,7 +8,7 @@ L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di 
 
 ## Direzione architetturale: bikecraft-core
 
-Decisione approvata il 6 novembre 2026, **implementazione pianificata**: nucleo `bikecraft-core` in Rust compilabile nativamente e in WebAssembly; Studio sopra il nucleo condiviso, con calcoli browser in Worker; SolidCraft resta il backend CAD attraverso un adapter nativo. Proa è escluso dal piano attuale. Il codice Python rimane operativo durante una migrazione per incrementi verificati.
+Decisione approvata il 6 novembre 2026, **core nativo implementato e verificato; integrazioni pianificate**: nucleo `bikecraft-core` in Rust compilabile nativamente e in WebAssembly; Studio sopra il nucleo condiviso, con calcoli browser in Worker; SolidCraft resta il backend CAD attraverso un adapter nativo. Proa è escluso dal piano attuale. Il codice Python rimane operativo durante una migrazione per incrementi verificati.
 
 L’[epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) e la [specifica architetturale](bikecraft-core.md) definiscono contratto e baseline ([#34](https://github.com/SebastianMalara/BikeCraft/issues/34)), core nativo ([#35](https://github.com/SebastianMalara/BikeCraft/issues/35)), WASM/Studio ([#36](https://github.com/SebastianMalara/BikeCraft/issues/36)), adapter CAD/CLI/MCP ([#37](https://github.com/SebastianMalara/BikeCraft/issues/37)) e adozione/distribuzione ([#38](https://github.com/SebastianMalara/BikeCraft/issues/38)). La preparazione del contratto accompagna la tappa 2; WASM e adapter avanzano dopo la parità del relativo sottoinsieme nativo. L’adozione predefinita richiede compatibilità dei documenti, prove Python/Rust/WASM, export CAD e UX-SOP.
 
