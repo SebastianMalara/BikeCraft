@@ -94,4 +94,19 @@ PYTHONPATH=src python scripts/benchmark_core.py --iterations 100 --warmups 10 --
 
 Il rapporto registra ambiente, revisione Git, impronta dei sorgenti Python e del catalogo e, per fixture, byte e SHA-256 del documento. Distingue il solve con envelope dalla preview con serializzazione del modello e SVG. Per ciascuna misura riporta la prima chiamata per fixture a processo già avviato, p50 come mediana, p95 con nearest rank e campioni dopo warmup. L’avvio dell’interprete e degli import resta escluso, come il layout browser. Il picco `tracemalloc` viene da una chiamata separata. Il picco RSS è cumulativo per processo, se disponibile sulla piattaforma. La baseline descrive il costo osservato e serve da riferimento per confronti successivi. [Runner](../../scripts/benchmark_core.py)
 
+### Baseline registrata — 6 novembre 2026
+
+[Risultati e campioni completi](../research/core-python-baseline.json), misurati sulla revisione `f400f4e4a2b45d27dfd503a237e6ee4e4061a0a3` con checkout pulito: Apple M1 Pro, 8 CPU logiche, 16 GiB RAM, macOS 26.6.2 arm64, Python 3.12.13. Modello CPU e RAM verificati separatamente con `sysctl`; il runner limitato nei permessi riporta solo `arm` come fallback del modello. 10 warmup e 100 campioni per operazione/fixture. I numeri seguenti sono millisecondi; non includono rendering o interazione del browser.
+
+| Fixture | Solve p50 | Solve p95 | Preview p50 | Preview p95 |
+| --- | ---: | ---: | ---: | ---: |
+| road | 0.629 | 0.861 | 0.503 | 0.691 |
+| gravel | 0.625 | 0.791 | 0.493 | 0.603 |
+| rigid_mtb | 0.633 | 0.787 | 0.506 | 0.626 |
+| bent_seat | 0.671 | 0.805 | 0.568 | 1.347 |
+| assembly_flat | 0.852 | 1.050 | 0.640 | 0.766 |
+| assembly_drop | 0.930 | 1.118 | 0.718 | 0.825 |
+
+Il CAD è misurato separatamente su tre esecuzioni per assieme: flat p50 **1.459 s**, p95 **1.496 s**, 27 corpi; drop p50 **1.616 s**, p95 **1.636 s**, 47 corpi. Tutte le validazioni dei sei build sono passate. Con tre campioni il p95 è semplicemente il massimo osservato; queste misure sono descrittive e non costituiscono una soglia CI. Il rapporto contiene anche dimensione e impronta delle fixture, picchi di allocazione Python e RSS cumulativo. Le prove d’integrazione verificano separatamente la riapertura STEP.
+
 La regressione browser di Studio rimane in CI. CORE-01 conserva il flusso dell’editor, quindi le nuove prove UX della SOP si applicheranno quando cambierà l’interazione. [UX-SOP](studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio)
