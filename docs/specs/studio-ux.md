@@ -40,6 +40,10 @@ La CI esegue `scripts/studio_ux_smoke.cjs` con Playwright 1.62.1 e Chromium e co
 Il runner verifica disclosure da tastiera, selezione contestuale, quote alternative, errori tra sezioni, recupero e JSON. Il viewport da 720 × 500 CSS px è una prova di reflow equivalente allo spazio disponibile a zoom 200% su una finestra 1440 × 1000; non sostituisce una verifica manuale dello zoom browser o con screen reader.
 
 
+### Contratto R1B · Manubrio e pianta cockpit
+
+Nel gruppo **Forcella e cockpit**, selezionare **Manubrio** e scegliere Flat o Drop. Le quote inattive sono nascoste e conservate, con unità e convenzioni di misura esplicite per le attive. Il cambio di tipo modifica la rappresentazione e mantiene la selezione. La pianta cockpit è disponibile con un avantreno montato, anche per il flat; aprire un progetto senza avantreno ripristina la vista laterale. Selezionare un elemento nella pianta rivela il relativo ispettore. La nuova funzione usa gli stessi stati di errore, recupero e salvataggio delle quote esistenti.
+
 ## Area di lavoro
 
 La testata conserva nome, revisione, stato delle modifiche e le azioni Apri, Salva ed Esporta. La vista principale occupa lo spazio disponibile. L'ispettore mostra le quote del telaio quando la selezione è vuota e i dati dell'istanza quando è selezionato un componente. L'elenco dell'assieme raggruppa telaio, ruote e, con i rilasci successivi, cockpit, sella e trasmissione. In una finestra stretta la vista e l'ispettore rimangono raggiungibili senza scorrimento orizzontale della pagina. I dettagli secondari si aprono su richiesta.

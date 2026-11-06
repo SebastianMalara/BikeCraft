@@ -64,6 +64,71 @@ async function clickDrawingStroke(page, locator, point) {
   await page.mouse.click(x, y);
 }
 
+async function exerciseHandlebar(page) {
+  const cockpitView = page.locator('[data-view="cockpit"]');
+  const type = page.locator('#front-end-handlebar_kind');
+  const flatWidth = page.locator('#front-end-handlebar_width_mm');
+  const dropWidth = page.locator('#front-end-drop_width_mm');
+  const dropFlare = page.locator('#front-end-drop_flare_deg');
+  const drawing = page.locator('#drawing svg');
+  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  assert.equal(await type.inputValue(), 'flat');
+  assert.equal(await flatWidth.isEditable(), true);
+  assert.equal(await dropWidth.isVisible(), false);
+  assert.equal(await dropWidth.isDisabled(), true);
+  await editAndReadPreview(page, () => flatWidth.fill('700'));
+  const flatSide = await drawing.evaluate((svg) => svg.outerHTML);
+
+  const drop = await editAndReadPreview(page, () => type.selectOption('drop'));
+  assert.equal(drop.document.front_end.handlebar_kind, 'drop');
+  assert.equal(await flatWidth.isVisible(), false);
+  assert.equal(await flatWidth.isDisabled(), true);
+  assert.equal(await dropWidth.isEditable(), true);
+  await type.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await dropWidth.evaluate((input) => input === document.activeElement), true);
+  assert.notEqual(await drawing.evaluate((svg) => svg.outerHTML), flatSide);
+
+  await editAndReadPreview(page, () => cockpitView.press('Space'));
+  assert.equal(await cockpitView.getAttribute('aria-pressed'), 'true');
+  assert.equal(await drawing.getAttribute('aria-label'), 'Cockpit in pianta');
+  assert.match(await page.locator('#caption').innerText(), /X verso l’anteriore, Y verso sinistra/);
+  await editAndReadPreview(page, () => dropWidth.fill('430'));
+  const initialFlare = await dropFlare.inputValue();
+  const beforeFlare = await drawing.evaluate((svg) => svg.outerHTML);
+  const flared = await editAndReadPreview(page, () => dropFlare.fill('16'));
+  assert.equal(flared.document.front_end.drop_flare_deg, 16);
+  assert.notEqual(await drawing.evaluate((svg) => svg.outerHTML), beforeFlare);
+  assert.match(await drawing.textContent(), /Larghezza 430\.0 mm/);
+  assert.notEqual(await dropFlare.inputValue(), initialFlare);
+
+  const validDrawing = await drawing.evaluate((svg) => svg.outerHTML);
+  await dropFlare.fill('90');
+  await page.locator('#front-end-drop_flare_deg[aria-invalid="true"]').waitFor();
+  assert.equal(await drawing.evaluate((svg) => svg.outerHTML), validDrawing);
+  assert.equal(await page.locator('#save').isDisabled(), true);
+  await page.locator('#restore-geometry').click();
+  await waitUntilReady(page);
+  assert.equal(await dropFlare.inputValue(), '16');
+
+  await dropWidth.fill('');
+  await page.locator('#front-end-drop_width_mm[aria-invalid="true"]').waitFor();
+  const flatAgain = await editAndReadPreview(page, () => type.selectOption('flat'));
+  assert.equal(flatAgain.document.front_end.handlebar_kind, 'flat');
+  assert.equal(await flatWidth.inputValue(), '700');
+  assert.equal(await dropFlare.isVisible(), false);
+  const dropAgain = await editAndReadPreview(page, () => type.selectOption('drop'));
+  assert.equal(dropAgain.document.front_end.handlebar_kind, 'drop');
+  assert.equal(await dropWidth.inputValue(), '430');
+  assert.equal(await dropFlare.inputValue(), '16');
+
+  await openPanel(page, 'panel-project');
+  const dropShoulder = page.locator('[data-front-end="handlebar_left_00"] polyline');
+  await clickDrawingStroke(page, dropShoulder, 'line');
+  await assertOpenPanel(page, 'panel-cockpit');
+  assert.equal(await page.locator('[data-select-front-end="handlebar"]').getAttribute('aria-pressed'), 'true');
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -74,6 +139,7 @@ async function run() {
     await page.goto(studioUrl.href);
     await waitUntilReady(page);
     await assertOpenPanel(page, 'panel-geometry');
+    const cockpitView = page.locator('[data-view="cockpit"]');
 
     await page.locator('#new').click();
     await page.locator('#new-name').fill('Prova Studio');
@@ -81,6 +147,7 @@ async function run() {
     await page.locator('#create-project').click();
     await page.locator('#new-project').waitFor({ state: 'hidden' });
     await waitUntilReady(page);
+    assert.equal(await cockpitView.isDisabled(), true);
     assert.deepEqual(await page.locator(selector).evaluateAll((panels) => panels.map(({ id }) => id)), panelIds);
     await assertOpenPanel(page, 'panel-geometry');
     assert.equal(await page.locator('.advanced-controls[open]').count(), 0);
@@ -142,6 +209,7 @@ async function run() {
     await page.locator('#attach-front-end').click();
     await waitUntilReady(page);
     await assertOpenPanel(page, 'panel-cockpit');
+    assert.equal(await cockpitView.isEnabled(), true);
     const changedStem = await editAndReadPreview(page, () => page.locator('#front-end-stem_length_mm').fill('95'));
     assert.equal(changedStem.document.front_end.stem_length_mm, 95);
     assertExactPosition(changedStem, pilot);
@@ -183,6 +251,7 @@ async function run() {
     await waitUntilReady(page);
     assert.equal(await stemLength.inputValue(), '95');
     assert.equal(await stemLength.getAttribute('aria-invalid'), null);
+    await exerciseHandlebar(page);
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#save').click();
@@ -191,17 +260,32 @@ async function run() {
     const saved = JSON.parse(bytes);
     assert.equal(saved.frame.constraints.mode, 'effective_top_tube_stack');
     assert.equal(saved.front_end.stem_length_mm, 95);
+    assert.equal(saved.front_end.handlebar_kind, 'drop');
+    assert.equal(saved.front_end.drop_width_mm, 430);
+    assert.equal(saved.front_end.drop_flare_deg, 16);
+    assert.equal(saved.front_end.handlebar_width_mm, 700);
     assert.equal(saved.frame.geometry.reach, pilot.controls.reach);
     assert.equal(saved.frame.geometry.stack, pilot.controls.stack);
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
     await page.locator('#file').setInputFiles(upload);
     await waitUntilReady(page);
     await assertOpenPanel(page, 'panel-geometry');
+    assert.equal(await cockpitView.getAttribute('aria-pressed'), 'true');
     assert.equal(await ett.isVisible(), true);
     assert.equal(await ett.inputValue(), displayedEtt);
     await assertNoHorizontalOverflow(page);
+    await openPanel(page, 'panel-cockpit');
+    await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+    assert.equal(await page.locator('#front-end-handlebar_kind').inputValue(), 'drop');
+    assert.equal(await page.locator('#front-end-drop_flare_deg').inputValue(), '16');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-desktop.png') });
+
+    const standalone = { ...upload, buffer: Buffer.from(JSON.stringify(pilot.document)) };
+    await page.locator('#file').setInputFiles(standalone);
+    await waitUntilReady(page);
+    assert.equal(await cockpitView.isDisabled(), true);
+    assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     mobile.on('pageerror', (error) => pageErrors.push(error.message));
@@ -210,8 +294,11 @@ async function run() {
     await mobile.locator('#file').setInputFiles(upload);
     await waitUntilReady(mobile);
     await assertOpenPanel(mobile, 'panel-geometry');
+    await editAndReadPreview(mobile, () => mobile.locator('[data-view="cockpit"]').press('Space'));
+    await openPanel(mobile, 'panel-cockpit', 'Enter');
+    await mobile.locator('[data-select-front-end="handlebar"]').press('Enter');
     await assertNoHorizontalOverflow(mobile);
-    await mobile.locator('#panel-geometry > summary').scrollIntoViewIfNeeded();
+    await mobile.locator('#front-end-handlebar_kind').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mobile.png') });
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.

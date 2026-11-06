@@ -259,7 +259,52 @@ def test_front_end_cli_roundtrip(tmp_path):
     source.write_text(from_geometry(FrameSpec()).model_dump_json())
     env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
     result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'front-end', str(source),
-                             '--changes', '{"stem_length_mm":105}'], env=env, check=True, capture_output=True, text=True)
+                             '--changes', '{"stem_length_mm":105,"handlebar_kind":"drop"}'], env=env, check=True, capture_output=True, text=True)
     assembly = load_project(json.loads(result.stdout))
     assert assembly.front_end.stem_length_mm == 105
     assert resolve_assembly(assembly)['front_end']['datums']['handlebar_center']
+    assert assembly.front_end.handlebar_kind == 'drop'
+    assembled = tmp_path / 'assembly.json'
+    assembled.write_text(result.stdout)
+    drawing = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'draw', str(assembled),
+                              '--view', 'cockpit'], env=env, check=True, capture_output=True, text=True)
+    assert drawing.stdout.startswith('<svg')
+    assert 'data-component="handlebar"' in drawing.stdout
+
+
+
+def test_drop_handlebar_cockpit_preview_persistence_and_rejection(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    token = initial['token']
+    status, missing = request(studio, 'POST', '/api/preview', {
+        'document': initial['document'], 'view': 'cockpit',
+    }, token)
+    assert status == 422, missing
+    _, attached = request(studio, 'POST', '/api/front-end', {'document': initial['document']}, token)
+    status, drop = request(studio, 'POST', '/api/preview', {
+        'document': attached['document'], 'front_end_changes': {
+            'handlebar_kind': 'drop', 'drop_width_mm': 460, 'drop_flare_deg': 20,
+        }, 'view': 'cockpit',
+    }, token)
+    assert status == 200, drop
+    assert drop['document']['frame'] == attached['document']['frame']
+    assert drop['document']['front_end']['handlebar_kind'] == 'drop'
+    assert drop['svg'].startswith('<svg')
+    assert 'data-component="handlebar"' in drop['svg']
+    status, reopened = request(studio, 'POST', '/api/preview', {
+        'document': json.loads(json.dumps(drop['document'])), 'view': 'cockpit',
+    }, token)
+    assert status == 200, reopened
+    assert reopened['front_end'] == drop['front_end']
+    assert reopened['svg'] == drop['svg']
+    for changes in ({'handlebar_kind': 'unknown'}, {'drop_depth_mm': -1}):
+        status, invalid = request(studio, 'POST', '/api/preview', {
+            'document': drop['document'], 'front_end_changes': changes, 'view': 'cockpit',
+        }, token)
+        assert status == 422, invalid
+    status, flat = request(studio, 'POST', '/api/preview', {
+        'document': drop['document'], 'front_end_changes': {'handlebar_kind': 'flat'}, 'view': 'cockpit',
+    }, token)
+    assert status == 200, flat
+    assert flat['document']['front_end']['drop_width_mm'] == 460
+    assert flat['document']['front_end']['handlebar_width_mm'] == attached['document']['front_end']['handlebar_width_mm']

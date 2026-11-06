@@ -28,8 +28,11 @@ def draw_assembly(document, view="side", *, resolved=None):
 
 
 def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None):
+    if view == "cockpit":
+        if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
+        return draw_cockpit(spec, front_end)
     if view not in {"side", "top"}:
-        raise ValueError("View must be side or top")
+        raise ValueError("View must be side, top or cockpit")
     geometry = geometry if geometry is not None else solve(spec)
     points = geometry["points"]
     rear, front = points["rear_axle"], points["front_axle"]
@@ -153,3 +156,60 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None)
             f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="#f7faf6"/>'
             f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="url(#bike-grid)"/>'
             + "".join(markup) + '</svg>')
+
+
+def draw_cockpit(spec, front_end):
+    """Plan view in frame XY: X forward to the right, Y left upwards."""
+    primitives = [p for p in front_end['primitives']
+                  if p['id'].startswith(('stem_', 'handlebar_', 'headset_')) or p['id'] == 'spacers']
+    if not primitives:
+        raise ValueError('Cockpit view requires stem and handlebar geometry')
+    for p in primitives:
+        if p['kind'] != 'cylinder': raise ValueError('Unsupported front-end primitive')
+    def xy(point): return point[0], -point[1]
+    xs, ys = [], []
+    for p in primitives:
+        radius = p['diameter_mm']/2
+        for point in (p['start_mm'], p['end_mm']):
+            x, y = xy(point)
+            xs.extend((x-radius, x+radius)); ys.extend((y-radius, y+radius))
+    datums = front_end['datums']
+    left = datums.get('handlebar_left_shoulder', datums['handlebar_left'])
+    right = datums.get('handlebar_right_shoulder', datums['handlebar_right'])
+    stem, bar = datums['stem_center'], datums['handlebar_center']
+    width = abs(left[1]-right[1])
+    reach = bar[0]-stem[0]
+    # Reserve room for the dimension lines and text in model-space millimetres.
+    dim_x = max(xs) + 35
+    dim_y = max(ys) + 40
+    x0, x1 = min(min(xs)-40, (stem[0]+bar[0])/2-110), max(dim_x+200, (stem[0]+bar[0])/2+110)
+    y0, y1 = min(ys)-40, dim_y+45
+    bounds = (x0, y0, x1-x0, y1-y0)
+    markup = []
+    for p in primitives:
+        component_id = escape(p['id'], quote=True)
+        group = p['id'].split('_', 1)[0]
+        if group == 'spacers': group = 'headset'
+        label = {'headset': 'Serie sterzo', 'stem': 'Attacco', 'handlebar': 'Manubrio'}[group]
+        points = ' '.join(f'{x:.3f},{y:.3f}' for x, y in map(xy, (p['start_mm'], p['end_mm'])))
+        markup.append(f'<g data-front-end="{component_id}" data-component="{escape(group, quote=True)}">'
+                      f'<polyline points="{points}" fill="none" stroke="#718b7b" '
+                      f'stroke-width="{p["diameter_mm"]}" stroke-linecap="round"/>'
+                      f'<title>{label}</title></g>')
+    # Lines indicate projected width between left/right endpoints (or drop-bar shoulders) and
+    # horizontal stem-center to bar-center reach (not stem centerline length).
+    ly, ry = -left[1], -right[1]
+    markup.append(f'<g fill="none" stroke="#657568" stroke-width="1.5">'
+                  f'<path d="M {dim_x:.3f} {ly:.3f} V {ry:.3f} M {dim_x-5:.3f} {ly:.3f} h 10 '
+                  f'M {dim_x-5:.3f} {ry:.3f} h 10 M {stem[0]:.3f} {dim_y:.3f} H {bar[0]:.3f} '
+                  f'M {stem[0]:.3f} {dim_y-5:.3f} v 10 M {bar[0]:.3f} {dim_y-5:.3f} v 10"/></g>')
+    markup.append(f'<g fill="#324539" font-family="system-ui" font-size="15">'
+                  f'<text x="{dim_x+8:.3f}" y="{(ly+ry)/2:.3f}">Larghezza {width:.1f} mm</text>'
+                  f'<text x="{(stem[0]+bar[0])/2:.3f}" y="{dim_y+20:.3f}" text-anchor="middle">'
+                  f'Avanc. attacco {reach:.1f} mm</text></g>')
+    box = ' '.join(f'{n:.3f}' for n in bounds)
+    title = 'Cockpit in pianta'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'
+            f'<title>{title} · {escape(spec.name)}</title>'
+            f'<rect x="{x0:.3f}" y="{y0:.3f}" width="{x1-x0:.3f}" height="{y1-y0:.3f}" fill="#f7faf6"/>'
+            + ''.join(markup) + '</svg>')

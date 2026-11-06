@@ -26,13 +26,17 @@ bikecraft studio strada.json
 
 Gli strumenti MCP `project_presets`, `project_new` e `project_geometry` usano gli stessi preset e la stessa conversione dello Studio.
 
-**Aggiungi forcella e cockpit** monta una forcella rigida generica, serie sterzo, distanziali, attacco e manubrio flat. L’ispettore modifica lunghezza e angolo dell’attacco, diametri di serraggio, stack, larghezza, arretramento e rialzo del manubrio. I riferimenti di corona, asse e manubrio alimentano sia la vista laterale sia i solidi esportati. La pianta resta dedicata al carro.
+**Aggiungi forcella e cockpit** monta una forcella rigida generica, serie sterzo, distanziali, attacco e manubrio flat o drop. L’ispettore modifica lunghezza e angolo dell’attacco, diametri di serraggio, stack, larghezza, arretramento e rialzo del manubrio. I riferimenti di corona, asse e manubrio alimentano sia la vista laterale sia i solidi esportati. La vista Pianta carro resta dedicata al carro.
 
 ```sh
 bikecraft front-end strada.json --changes '{"stem_length_mm":90,"handlebar_width_mm":680}' > strada-assieme.json
 bikecraft studio strada-assieme.json
 bikecraft assembly-build strada-assieme.json
 ```
+
+Nel gruppo **Forcella e cockpit → Manubrio**, il selettore Flat/Drop mostra solo le quote della variante attiva. Le quote dell’altra variante restano salvate. **Pianta cockpit** mostra il manubrio, l’attacco e la serie sterzo nel piano XY: X avanti verso destra, Y a sinistra del ciclista verso l’alto. La vista richiede un avantreno montato ed è disponibile anche con `bikecraft draw assieme.json --view cockpit` e MCP `assembly_draw`.
+
+Il drop generico usa larghezza centro-centro alle spalle superiori, reach massimo in X dalla mezzeria del morsetto, drop verticale in Z, flare come allargamento per unità di discesa e coda misurata all’indietro lungo X. Il profilo è una polilinea campionata da una semiellisse, esportata come ingombri cilindrici; non rappresenta una piega di tubo pronta per la produzione o un modello vendor.
 
 Il campo opzionale `front_end` conserva i parametri nell’assieme. Il comando MCP `assembly_front_end` offre la stessa operazione. Su un telaio senza ruote, l’aggiunta crea due ruote generiche conservando diametro e altezza gomma: le altre quote sono assunte ed elencate negli avvisi. Diametri di serraggio, passaggio del cannotto nel tubo sterzo e battuta del mozzo sono verificati nominalmente. I componenti anteriori sono ingombri cilindrici pieni; profili costruttivi, interferenze, standard dei cuscinetti e rotazione dello sterzo restano da implementare. L’angolo attacco parte dalla perpendicolare all’asse sterzo; il rialzo del manubrio segue Z del telaio, la larghezza è la distanza trasversale tra estremità.
 

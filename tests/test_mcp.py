@@ -47,6 +47,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert resolved['front_end'] == attached['front_end']
             assert (await s.call_tool('assembly_front_end', {
                 'document':attached['document'], 'changes':{'stem_bar_clamp_diameter_mm':35}})).isError
+            drop=decode_result(await s.call_tool('assembly_front_end', {
+                'document':attached['document'], 'changes':{'handlebar_kind':'drop','drop_flare_deg':18}}))
+            assert drop['document']['front_end']['handlebar_kind'] == 'drop'
+            cockpit=decode_result(await s.call_tool('assembly_draw', {'document':drop['document'],'view':'cockpit'}))
+            assert 'data-component="handlebar"' in cockpit['svg']
+            assert (await s.call_tool('frame_draw', {'spec':{}, 'view':'cockpit'})).isError
             result=decode_result(await s.call_tool('catalog_search',{'kind':'yoke'}))
             assert result['records'][0]['id']=='bfs-jbypm3019'
             filtered=decode_result(await s.call_tool('catalog_search',{'dimensions':[{'name':'clamp_diameter','unit':'mm','minimum':31.8,'maximum':31.8}]}))

@@ -19,7 +19,7 @@ def main():
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     p=sub.add_parser('draw',help='Render the project to SVG')
-    p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top'],default='side')
+    p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
     p=sub.add_parser('new',help='Create a generic project as JSON')

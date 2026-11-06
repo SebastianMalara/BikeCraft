@@ -89,7 +89,7 @@ def assembly_solve(document: AssemblyDocument) -> dict:
 
 @mcp.tool()
 def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
-    """Draw the assembly profiles in side or rear top view."""
+    """Draw side, rear top, or cockpit XY plan (requires an attached front end)."""
     return {'view':view,'svg':draw_assembly(document,view)}
 
 @mcp.tool()
