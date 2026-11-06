@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "name": "BikeCAD Pro 20.1 Italian single-model construction export",
+  "layout": "vertical",
+  "delimiter": ",",
+  "decimal_mark": ".",
+  "seat_angle_reference": "bb_to_seat_top_chord",
+  "label_column": "Dimensione",
+  "value_column": "Valore",
+  "unit_column": "Unità",
+  "columns": {
+    "Reach": {
+      "field": "reach",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Stack": {
+      "field": "stack",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Angolo tubo sterzo": {
+      "field": "head_angle",
+      "unit": "deg",
+      "category": "Telaio"
+    },
+    "Lunghezza Tubo sterzo": {
+      "field": "head_length",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Angolo da M.C. a sopra il tubo piantone": {
+      "field": "seat_angle",
+      "unit": "deg",
+      "category": "Impostazione dima"
+    },
+    "Lunghezza tubo piantone (c-f)": {
+      "field": "seat_length",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Lunghezza fodero orizzontale": {
+      "field": "chainstay",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Abbassamento M.C.": {
+      "field": "bb_drop",
+      "unit": "mm",
+      "category": "Telaio"
+    },
+    "Lunghezza forcella (asse a corona)": {
+      "field": "fork_length",
+      "unit": "mm",
+      "category": "Forcella"
+    },
+    "Rake": {
+      "field": "fork_offset",
+      "unit": "mm",
+      "category": "Forcella"
+    }
+  },
+  "category_column": "Categorie"
+}

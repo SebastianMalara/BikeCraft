@@ -37,6 +37,9 @@ def main():
     p.add_argument('--constraints',type=json.loads)
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
+    p=sub.add_parser('core-run',help='Run a versioned request through the Python reference adapter')
+    p.add_argument('request',type=Path)
+    sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
     sub.add_parser('schema')
     sub.add_parser('catalog-schema')
     p=sub.add_parser('catalog-validate'); p.add_argument('path',type=Path)
@@ -51,6 +54,22 @@ def main():
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
+    if args.command=='core-run':
+        from .reference_engine import execute
+        try:
+            request=json.loads(args.request.read_text())
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
+        response=execute(request)
+        print(json.dumps(response,indent=2,allow_nan=False))
+        if not response['ok']: raise SystemExit(2)
+        return
+    if args.command=='core-schema':
+        from .core_contract import CoreRequest, CoreResponse
+        from .reference_engine import operation_schemas
+        print(json.dumps({'contract_version':1,'request':CoreRequest.model_json_schema(),
+                          'response':CoreResponse.model_json_schema(),'operations':operation_schemas()},indent=2))
+        return
     if args.command=='studio':
         from .studio import serve
         document=load_project(json.loads(args.spec.read_text())) if args.spec else create_project()
@@ -62,7 +81,7 @@ def main():
         print(draw_assembly(document,args.view) if isinstance(document,AssemblyDocument) else draw_frame(document.geometry,args.view))
         return
     if args.command=='front-end':
-        from .studio import apply_project_changes
+        from .project_edits import apply_project_changes
         document=add_front_end(load_project(json.loads(args.spec.read_text())))
         result=apply_project_changes(document,{}, {},front_end_changes=args.changes).model_dump(mode='json')
     elif args.command=='geometry':

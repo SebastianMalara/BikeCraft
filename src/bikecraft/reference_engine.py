@@ -1,0 +1,176 @@
+"""Python reference adapter for the core contract.
+
+The legacy Python solver still loads the packaged catalog internally. This
+adapter records its digest; it is not a pure or resource-injected core.
+"""
+import hashlib
+from importlib.resources import files
+from typing import Any
+
+from pydantic import Field, StrictBool, StrictStr, ValidationError
+
+from . import __version__
+from .assembly import AssemblyDocument, add_front_end, load_project, resolve_assembly
+from .core_contract import ContractModel, CoreRequest, CoreResponse
+from .catalog import get_tube, trimmed_profile, tube_volume
+from .geometry import solve
+from .interfaces import PlacementRequest, frame_interfaces, place_component
+from .presets import CSVImportPreset, RowIndex, import_with_preset
+from .projects import create_project, list_project_presets
+from .specifications import compare_documents, load_document, normalize_document
+
+
+class ProjectNew(ContractModel):
+    preset: StrictStr = 'blank'
+    name: StrictStr | None = None
+
+
+class DocumentPayload(ContractModel):
+    document: dict[str, Any]
+
+
+class ProjectGeometry(DocumentPayload):
+    changes: dict[str, Any] | None = None
+    mode: StrictStr | None = None
+    values: dict[str, Any] | None = None
+    constraints: dict[str, Any] | None = None
+    wheel_changes: dict[str, Any] = Field(default_factory=dict)
+    front_end_changes: dict[str, Any] = Field(default_factory=dict)
+
+
+class AssemblyFrontEnd(DocumentPayload):
+    changes: dict[str, Any] = Field(default_factory=dict)
+
+
+class ImportCSV(ContractModel):
+    csv_text: StrictStr
+    preset: dict[str, Any]
+    rows: list[RowIndex] | None = None
+
+
+class DocumentCompare(ContractModel):
+    before: dict[str, Any]
+    after: dict[str, Any]
+
+
+class ComponentPlace(ContractModel):
+    request: dict[str, Any]
+
+
+class TubeCut(ContractModel):
+    code: StrictStr
+    length: float = Field(strict=True)
+    trim_start: float = Field(default=0, strict=True)
+    reverse: StrictBool = False
+
+
+_PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
+             'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
+             'component.place': ComponentPlace, 'tube.cut': TubeCut,
+             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'project.geometry': ProjectGeometry,
+             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd,
+             'import.csv': ImportCSV}
+
+
+def operation_schemas():
+    """JSON schemas for each payload in the contract operation registry."""
+    return {name: model.model_json_schema() for name, model in _PAYLOADS.items()}
+
+
+def catalog_metadata():
+    """Host-side I/O: fingerprint the package asset used by the legacy solver."""
+    data = files('bikecraft').joinpath('data/catalog.json').read_bytes()
+    return {'catalog_sha256': hashlib.sha256(data).hexdigest(),
+            'catalog_source': 'packaged bikecraft/data/catalog.json'}
+
+
+def _pointer(parts):
+    return '/' + '/'.join(str(p).replace('~', '~0').replace('/', '~1') for p in parts) if parts else ''
+
+
+def _json_ready(value):
+    """Legacy solvers use tuples for vectors and profiles; JSON uses arrays."""
+    if isinstance(value, (tuple, list)):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _json_ready(item) for key, item in value.items()}
+    return value
+
+
+def _dispatch(operation, payload):
+    if operation == 'project.presets':
+        return {'presets': list_project_presets()}
+    if operation == 'document.compare':
+        return compare_documents(payload.before, payload.after)
+    if operation == 'component.place':
+        return place_component(PlacementRequest.model_validate(payload.request))
+    if operation == 'tube.cut':
+        tube = get_tube(payload.code)
+        profile = trimmed_profile(tube, payload.length, payload.trim_start, payload.reverse)
+        return {'tube': tube.model_dump(mode='json'), 'profile_mm': profile,
+                'volume_mm3': tube_volume(tube, profile),
+                'trim_end_mm': tube.length-payload.trim_start-payload.length}
+    if operation == 'project.new':
+        return {'document': create_project(payload.preset, payload.name).model_dump(mode='json')}
+    if operation == 'document.normalize':
+        return normalize_document(payload.document)
+    if operation == 'frame.solve':
+        return solve(load_document(payload.document).geometry)
+    if operation == 'frame.interfaces':
+        return frame_interfaces(load_document(payload.document).geometry)
+    if operation == 'project.geometry':
+        from .project_edits import apply_project_changes
+        doc = load_project(payload.document)
+        updated = apply_project_changes(doc, payload.changes or {}, payload.wheel_changes,
+                                        mode=payload.mode, values=payload.values,
+                                        constraints=payload.constraints, front_end_changes=payload.front_end_changes)
+        return {'document': updated.model_dump(mode='json')}
+    if operation == 'assembly.solve':
+        return resolve_assembly(AssemblyDocument.model_validate(payload.document))
+    if operation == 'assembly.front_end':
+        from .project_edits import apply_project_changes
+        doc = add_front_end(load_project(payload.document))
+        if payload.changes:
+            doc = apply_project_changes(doc, {}, {}, front_end_changes=payload.changes)
+        return {'document': doc.model_dump(mode='json')}
+    if operation == 'import.csv':
+        return import_with_preset(payload.csv_text, CSVImportPreset.model_validate(payload.preset), payload.rows)
+    raise AssertionError('Operation was not validated')
+
+
+def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
+    """Execute a contract request without mutating it; return a JSON envelope."""
+    metadata = catalog_metadata() if host_metadata is None else host_metadata
+    request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
+    envelope = {'engine': {'id': 'python-reference', 'version': __version__},
+                'generator_versions': {'geometry': 'legacy-python-0.1.0', 'front_end': 'legacy-python-0.1.0',
+                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0'},
+                'host_adapter': metadata, 'request_id': request_id}
+    def reply(*, result=None, errors=None):
+        response = CoreResponse(**envelope, ok=not errors, result=_json_ready(result), errors=errors or [])
+        data = response.model_dump(mode='json')
+        if errors: data.pop('result')
+        return data
+    if isinstance(request, dict) and 'contract_version' in request and (type(request['contract_version']) is not int or request['contract_version'] != 1):
+        return reply(errors=[{'code':'unsupported_version', 'path':'/contract_version', 'message':'Expected contract version 1'}])
+    try:
+        parsed = CoreRequest.model_validate(request)
+    except ValidationError as exc:
+        return reply(errors=[{'code':'invalid_request', 'path':_pointer(error['loc']), 'message':error['msg']}
+                             for error in exc.errors(include_url=False)])
+    if parsed.operation not in _PAYLOADS:
+        return reply(errors=[{'code':'unknown_operation', 'path':'/operation', 'message':'Unknown operation'}])
+    try:
+        payload = _PAYLOADS[parsed.operation].model_validate(parsed.payload)
+    except ValidationError as exc:
+        return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
+                             for error in exc.errors(include_url=False)])
+    try:
+        return reply(result=_dispatch(parsed.operation, payload))
+    except ValidationError as exc:
+        return reply(errors=[{'code':'validation_error', 'path':'/payload', 'message':error['msg']}
+                             for error in exc.errors(include_url=False)])
+    except (ValueError, TypeError, ArithmeticError, KeyError) as exc:
+        return reply(errors=[{'code':'geometry_error', 'path':'/payload', 'message':str(exc)}])
+    except Exception:
+        return reply(errors=[{'code':'internal_error', 'path':'', 'message':'Reference adapter failed'}])

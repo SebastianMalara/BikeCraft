@@ -26,7 +26,7 @@ def project_presets() -> dict:
 @mcp.tool()
 def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
     """Add a generic fork, headset, stem and flat bar, or edit their dimensions."""
-    from .studio import apply_project_changes
+    from .project_edits import apply_project_changes
     assembly = add_front_end(load_project(document))
     assembly = apply_project_changes(assembly, {}, {}, front_end_changes=changes)
     return {"document": assembly.model_dump(mode="json"), "front_end": resolve_assembly(assembly)["front_end"]}

@@ -1,0 +1,48 @@
+"""Shared atomic project edits for frame and assembly documents.
+
+Transport-independent orchestration of existing Python domain operations.
+"""
+from .assembly import AssemblyDocument, WheelPair, effective_frame
+from .projects import apply_geometry_transaction
+
+
+WHEEL_DRIVEN_FIELDS = {"front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"}
+
+
+def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None):
+    front_end_changes = {} if front_end_changes is None else front_end_changes
+    if not isinstance(front_end_changes, dict):
+        raise ValueError("Modifiche ai componenti anteriori non valide.")
+    if not isinstance(document, AssemblyDocument):
+        if wheel_changes or front_end_changes:
+            raise ValueError("Component edits require an assembly")
+        return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
+    if WHEEL_DRIVEN_FIELDS.intersection(changes):
+        raise ValueError("Edit the mounted wheel to change tire dimensions")
+    wheels = document.wheels.model_dump(mode="json")
+    for position, edits in wheel_changes.items():
+        previous = wheels[position]
+        wheel = {**previous, **edits}
+        if any(previous[key] != wheel[key] for key in ("tire_bsd_mm", "tire_height_mm", "tire_width_mm")):
+            wheel.update(tire_basis="assumed", measurement_reference=None)
+        wheels[position] = wheel
+    pair = WheelPair.model_validate(wheels)
+    effective_before = effective_frame(document)
+    effective_after = effective_frame(document.model_copy(update={"wheels": pair}))
+    mounted_changes = {key: getattr(effective_after, key) for key in WHEEL_DRIVEN_FIELDS
+                       if getattr(effective_after, key) != getattr(effective_before, key)}
+    original = document.frame.model_copy(update={"geometry": effective_before})
+    updated = apply_geometry_transaction(original, changes={**changes, **mounted_changes},
+                                         mode=mode, values=values, constraints=constraints)
+    # Mounted wheels own tire dimensions; retain the standalone frame's stored values.
+    data = updated.model_dump(mode="json")
+    for key in WHEEL_DRIVEN_FIELDS:
+        data["geometry"][key] = getattr(document.frame.geometry, key)
+        data["evidence"][key] = document.frame.evidence[key].model_dump(mode="json")
+    front_end = document.front_end
+    if front_end_changes:
+        if front_end is None:
+            raise ValueError("Aggiungi prima forcella e cockpit.")
+        front_end = {**front_end.model_dump(mode="json"), **front_end_changes}
+    return AssemblyDocument(frame=data, wheels=pair, front_end=front_end)
+

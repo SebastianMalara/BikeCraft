@@ -1,0 +1,64 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def invoke(*args):
+    return subprocess.run([sys.executable, '-m', 'bikecraft.cli', *args], text=True,
+                          capture_output=True, env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+
+
+def test_contract_cli_schema_success_and_structured_failure(tmp_path):
+    schema = json.loads(invoke('core-schema').stdout)
+    assert schema['contract_version'] == 1
+    assert len(schema['operations']) == 12
+    assert 'document' in schema['operations']['frame.solve']['properties']
+    path = tmp_path/'request.json'
+    path.write_text(json.dumps({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}}))
+    result = invoke('core-run', str(path))
+    assert result.returncode == 0, result.stderr
+    created = json.loads(result.stdout)
+    assert created['ok'] and created['engine']['id'] == 'python-reference'
+    path.write_text(json.dumps({'contract_version':2,'operation':'project.new','payload':{}}))
+    result = invoke('core-run', str(path))
+    assert result.returncode == 2
+    assert json.loads(result.stdout)['errors'][0]['code'] == 'unsupported_version'
+    path.write_text('invalid JSON')
+    result = invoke('core-run', str(path))
+    assert result.returncode == 2 and not result.stdout
+    assert 'error:' in result.stderr
+
+
+def test_benchmark_report_is_reproducible_in_structure(tmp_path):
+    output = tmp_path/'baseline.json'
+    result = subprocess.run([sys.executable,'scripts/benchmark_core.py','--iterations','2',
+                             '--warmups','0','--output',str(output)], text=True, capture_output=True,
+                            env={**os.environ,'PYTHONPATH':str(Path('src').resolve())})
+    assert result.returncode == 0, result.stderr
+    report = json.loads(output.read_text())
+    assert report['baseline_version'] == 1 and report['cad'] == []
+    assert len(report['catalog_sha256']) == len(report['source_sha256']) == 64
+    assert len(report['fixtures']) == 6
+    for fixture in report['fixtures']:
+        assert fixture['fixture_bytes'] > 0 and len(fixture['document_sha256']) == 64
+        for kind in ('solve','preview'):
+            measured = fixture[kind]
+            assert len(measured['samples_ms']) == 2
+            assert measured['p95_ms'] == max(measured['samples_ms'])
+            assert 0 <= measured['p50_ms'] <= measured['p95_ms']
+            assert measured['python_peak_bytes'] > 0
+
+
+def test_inventory_operations_fixtures_and_proofs_remain_linked():
+    import ast
+    from bikecraft.reference_engine import operation_schemas
+    matrix = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
+    assert {row['id'] for row in matrix['operations']} == set(operation_schemas())
+    proofs = {node.name for node in ast.walk(ast.parse(Path(matrix['proof_suite']).read_text()))
+              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for row in matrix['operations']:
+        assert row['tests'] and set(row['tests']) <= proofs
+        for fixture in row['fixtures']:
+            assert (Path(matrix['fixture_root']) / fixture).is_file(), fixture
