@@ -1,0 +1,137 @@
+"""Persistent job lifecycle and cross-process cancellation."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import pytest
+from bikecraft.build_jobs import BuildJobs, JobConflict
+
+
+def wait_for(jobs, job_id, states, timeout=20):
+    until=time.monotonic()+timeout
+    while time.monotonic()<until:
+        job=jobs.status(job_id)
+        if job['status'] in states: return job
+        time.sleep(.1)
+    pytest.fail(f"Job did not reach {states}: {job}")
+
+
+def test_detached_cli_cancel_retry_and_identity(tmp_path, monkeypatch):
+    exe=tmp_path/'slow-cad'
+    marker=tmp_path/'started'
+    exe.write_text('#!/usr/bin/env python3\nimport os,sys,time\nif "--version" in sys.argv: print("fake-cad 1"); sys.exit(0)\n' + f'open({str(marker)!r},"w").write(str(os.getpid()))\n' + 'time.sleep(60)\n')
+    exe.chmod(0o755)
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR',str(tmp_path/'output'))
+    monkeypatch.setenv('BIKECRAFT_SOLIDCRAFT_CLI',str(exe))
+    monkeypatch.setenv('CAD_STARTED',str(marker))
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    spec=Path('examples/albarda-custom-m.json').resolve()
+    first=subprocess.run([sys.executable,'-m','bikecraft.cli','job-start',str(spec),'--key','sample'],env=env,capture_output=True,text=True,timeout=15)
+    assert first.returncode==0,first.stderr
+    started=json.loads(first.stdout); jobs=BuildJobs(); job_id=started['job_id']
+    end=time.monotonic()+15
+    while not marker.exists() and time.monotonic()<end: time.sleep(.1)
+    assert marker.exists(), jobs.status(job_id)
+    document=json.loads(spec.read_text())
+    assert jobs.start(document,'sample')['job_id']==job_id
+    altered=json.loads(json.dumps(document)); altered['geometry']['reach'] += 1
+    with pytest.raises(JobConflict): jobs.start(altered,'sample')
+    assert jobs.cancel(job_id)['status'] in ('cancelling','cancelled')
+    cancelled=wait_for(jobs,job_id,{'cancelled','failed'})
+    assert cancelled['status']=='cancelled',cancelled
+    pid=int(marker.read_text())
+    with pytest.raises(ProcessLookupError): os.kill(pid,0)
+    # The first CLI call had PYTHONPATH, but a direct in-process retry need not.
+    # Its detached worker must still import the checkout that owns this module.
+    marker.unlink()
+    monkeypatch.delenv('PYTHONPATH', raising=False)
+    assert jobs.retry(job_id)['attempt']==2
+    end=time.monotonic()+15
+    while not marker.exists() and time.monotonic()<end: time.sleep(.1)
+    assert marker.exists(), jobs.status(job_id)
+    assert jobs.cancel(job_id)['status'] in ('cancelling','cancelled')
+    assert wait_for(jobs,job_id,{'cancelled','failed'})['status']=='cancelled'
+    assert not list((jobs.root/job_id).rglob('manifest.json'))
+
+
+def test_missing_or_malformed_job_is_not_path_traversal(tmp_path):
+    jobs=BuildJobs(tmp_path)
+    with pytest.raises(ValueError): jobs.status('../other')
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='requires installed SolidCraft')
+def test_two_real_jobs_are_isolated_and_verified_then_damage_is_detected(tmp_path):
+    jobs=BuildJobs(tmp_path/'jobs')
+    original=json.loads(Path('examples/albarda-custom-m.json').read_text())
+    first=jobs.start(original,'real-one')
+    second_input=json.loads(json.dumps(original))
+    second_input['geometry']['reach'] += 5
+    second=jobs.start(second_input,'real-two')
+    deadline=time.monotonic()+20
+    while time.monotonic()<deadline:
+        state_one=jobs.status(first['job_id'])['status']
+        state_two=jobs.status(second['job_id'])['status']
+        if state_one == state_two == 'running': break
+        assert state_one not in {'complete','failed','interrupted'} and state_two not in {'complete','failed','interrupted'}
+        time.sleep(.05)
+    assert state_one == state_two == 'running'
+    one=wait_for(jobs,first['job_id'],{'complete','failed','interrupted'},timeout=120)
+    two=wait_for(jobs,second['job_id'],{'complete','failed','interrupted'},timeout=120)
+    assert one['status']=='complete',one
+    assert two['status']=='complete',two
+    assert one['result']['directory'] != two['result']['directory']
+    for job in (one,two):
+        folder=Path(job['result']['directory'])
+        manifest=json.loads((folder/'manifest.json').read_text())
+        assert manifest['job_id']==job['job_id'] and manifest['input_sha256']==job['input_sha256']
+        assert manifest['solidcraft_backend']['version'] and manifest['solidcraft_backend']['sha256']
+        validation=json.loads((folder/'validation.json').read_text())
+        assert validation['native_roundtrip']['body_checks'] and validation['step_roundtrip']['body_checks']
+        assert jobs.start(json.loads((jobs.root/job['job_id']/'input.json').read_text()),
+                          'real-one' if job is one else 'real-two')['attempt']==1
+    Path(one['result']['step']).write_text('damaged')
+    assert jobs.status(one['job_id'])['error']['code']=='artifact_corrupt'
+    with pytest.raises(ValueError): jobs.artifact(one['job_id'],'step')
+    manifest_path=Path(two['result']['directory'])/'manifest.json'
+    tampered=json.loads(manifest_path.read_text()); tampered['revision']={'head':'forged'}
+    manifest_path.write_text(json.dumps(tampered))
+    assert jobs.status(two['job_id'])['error']['code']=='artifact_corrupt'
+
+
+def test_timeout_terminates_backend_and_is_reported(tmp_path,monkeypatch):
+    exe=tmp_path/'timeout-cad'; marker=tmp_path/'timeout-started'
+    exe.write_text('#!/usr/bin/env python3\nimport os,sys,time\nif "--version" in sys.argv: print("fake-cad 1"); sys.exit(0)\n'+f'open({str(marker)!r},"w").write(str(os.getpid()))\n'+'time.sleep(60)\n')
+    exe.chmod(0o755)
+    monkeypatch.setenv('BIKECRAFT_SOLIDCRAFT_CLI',str(exe))
+    monkeypatch.setenv('BIKECRAFT_BUILD_TIMEOUT_SECONDS','1')
+    jobs=BuildJobs(tmp_path/'jobs')
+    job=jobs.start(json.loads(Path('examples/albarda-custom-m.json').read_text()))
+    failed=wait_for(jobs,job['job_id'],{'failed','interrupted'},timeout=20)
+    assert failed['error']['code']=='timeout',failed
+    assert marker.exists()
+    with pytest.raises(ProcessLookupError): os.kill(int(marker.read_text()),0)
+
+
+def test_restart_marks_abandoned_running_job_interrupted_even_with_live_pid(tmp_path,monkeypatch):
+    import hashlib
+    from bikecraft.build_jobs import _atomic
+    jobs=BuildJobs(tmp_path/'jobs')
+    job_id='c'*32; folder=jobs.root/job_id; folder.mkdir()
+    _atomic(folder/'job.json', {'job_id':job_id,'status':'running','worker_pid':os.getpid(),
+            'updated_at':time.time(),'input_sha256':'x','attempt':1})
+    assert jobs.status(job_id)['status']=='interrupted'
+
+
+def test_partial_initialization_is_recovered(tmp_path):
+    import hashlib
+    jobs=BuildJobs(tmp_path/'jobs')
+    key='recover'; folder=jobs.root/hashlib.sha256(key.encode()).hexdigest()[:32]
+    folder.mkdir(); (folder/'input.json').write_text('{}')
+    document=json.loads(Path('examples/albarda-custom-m.json').read_text())
+    job=jobs.start(document,key)
+    assert job['job_id']==folder.name and job['attempt']==1
+    jobs.cancel(job['job_id'])
+    wait_for(jobs,job['job_id'],{'cancelled','failed','interrupted'})

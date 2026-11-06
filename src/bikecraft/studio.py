@@ -7,6 +7,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from .catalog import load_catalog
 from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
@@ -18,6 +19,7 @@ from .solidcraft import build_assembly, build_frame
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime
+from .build_jobs import BuildJobs, JobConflict, JobNotFound
 
 
 ASSETS = {
@@ -44,8 +46,10 @@ def reference_preview(document, view="side"):
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
         "ground": resolved["ground"] if resolved else None,
         "front_end": resolved.get("front_end") if resolved else None,
+        "front_hub_fit": resolved.get("front_hub_fit") if resolved else "not_evaluated",
         "seating": resolved.get("seating") if resolved else None,
         "metrics": {
+            **geometry["ground_metrics"],
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],
             "seat_id": spec.seat_od - 2 * spec.seat_wall,
@@ -61,6 +65,8 @@ def preview(document, view="side"):
 def make_server(document, port):
     token = secrets.token_urlsafe(24)
     artifacts = {}
+    jobs = BuildJobs()
+    job_downloads = {}
     build_lock = threading.Lock()
     catalog = load_catalog()
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
@@ -72,6 +78,17 @@ def make_server(document, port):
         "core_resources_sha256": hashlib.sha256(resources_json.encode()).hexdigest(),
         "catalog_sha256": hashlib.sha256(files("bikecraft").joinpath("data/catalog.json").read_bytes()).hexdigest(),
     }
+
+    def public_job(job):
+        data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
+        if job['status'] == 'complete':
+            if job['job_id'] not in job_downloads:
+                prefix = f"/download/{secrets.token_urlsafe(18)}"
+                job_downloads[job['job_id']] = {kind: f'{prefix}/{kind}' for kind in ('native','step','manifest','validation','report')}
+                for kind, url in job_downloads[job['job_id']].items(): artifacts[url] = (job['job_id'], kind)
+            data['download'] = job_downloads[job['job_id']]
+            data['body_count'] = job['result']['body_count']
+        return data
 
     class Handler(BaseHTTPRequestHandler):
         def send_data(self, status, data, media, *, filename=None):
@@ -111,9 +128,22 @@ def make_server(document, port):
                     self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
                 except native_runtime.NativeCoreError as exc:
                     self.reply(422, {"error": str(exc), "errors": exc.errors})
+            elif urlsplit(self.path).path == "/api/build/status":
+                if self.headers.get("X-BikeCraft-Token") != token:
+                    self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."}); return
+                try:
+                    query = parse_qs(urlsplit(self.path).query)
+                    if set(query) != {'id'} or len(query['id']) != 1: raise JobNotFound('Job non trovato.')
+                    self.reply(200, public_job(jobs.status(query['id'][0])))
+                except JobNotFound as exc:
+                    self.reply(404, {"error":str(exc)})
             elif self.path in artifacts:
-                path = artifacts[self.path]
-                self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)
+                try:
+                    target = artifacts[self.path]
+                    path = jobs.artifact(*target) if isinstance(target, tuple) else target
+                    self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)
+                except (JobNotFound, OSError):
+                    self.reply(404, {"error":"Artefatto non disponibile."})
             else:
                 self.reply(404, {"error": "Risorsa non trovata."})
 
@@ -121,7 +151,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build", "/api/new", "/api/import-csv", "/api/front-end"}:
+            if self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/front-end"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -131,6 +161,20 @@ def make_server(document, port):
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
+                if self.path in {"/api/build/cancel", "/api/build/retry"}:
+                    if set(payload) != {'job_id'}: raise ValueError('Richiesta job non valida.')
+                    action = jobs.cancel if self.path.endswith('/cancel') else jobs.retry
+                    self.reply(200, public_job(action(payload['job_id'])))
+                    return
+                if self.path == "/api/build/start":
+                    if set(payload) - {'document','core','idempotency_key'} or not {'document','core'} <= set(payload):
+                        raise ValueError('La generazione accetta documento, versione del motore e chiave facoltativa.')
+                    if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
+                            payload['core'] != resource_metadata['core']):
+                        raise ValueError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
+                    native_runtime.preview(payload['document'])
+                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'))))
+                    return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
                                                                "name": payload.get("name")})["document"]
@@ -185,6 +229,10 @@ def make_server(document, port):
                     self.reply(200, {**result, "download": {"native": f"{prefix}/native", "step": f"{prefix}/step"}})
                 finally:
                     build_lock.release()
+            except JobConflict as exc:
+                self.reply(409, {"error": str(exc)})
+            except JobNotFound as exc:
+                self.reply(404, {"error": str(exc)})
             except native_runtime.NativeCoreUnavailable:
                 self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
             except native_runtime.NativeCoreError as exc:

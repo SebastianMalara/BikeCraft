@@ -1,0 +1,301 @@
+"""Persistent isolated CAD jobs. A retry is a new attempt of the same job.
+
+Only a verified completed attempt is downloadable. Worker processes survive a
+Studio restart; abandoned workers are reported as interrupted and require an
+explicit retry. Input JSON and job identity remain immutable across attempts.
+"""
+import asyncio
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+from .solidcraft import output_root, _sha256, backend_identity, BuildValidationError
+from . import native_runtime
+from .assembly import load_project
+from importlib.resources import files
+
+TERMINAL = {'complete', 'failed', 'cancelled', 'interrupted'}
+ID = re.compile(r'^[0-9a-f]{32}$')
+TIMEOUT_SECONDS = 300
+
+
+def _atomic(path, value):
+    temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
+    with temporary.open('w', encoding='utf-8') as stream:
+        json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
+        stream.write('\n'); stream.flush(); os.fsync(stream.fileno())
+    os.replace(temporary, path)
+
+
+def _digest_json(value):
+    raw = json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+class JobConflict(ValueError): pass
+class JobNotFound(ValueError): pass
+
+
+class BuildJobs:
+    def __init__(self, root=None):
+        self.root = Path(root or output_root() / 'jobs').resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    @contextmanager
+    def _lock(self):
+        with (self.root / '.lock').open('a+') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try: yield
+            finally: fcntl.flock(lock, fcntl.LOCK_UN)
+
+    def _folder(self, job_id):
+        if not isinstance(job_id, str) or not ID.fullmatch(job_id): raise JobNotFound('Job non trovato.')
+        folder = self.root / job_id
+        if not folder.is_dir(): raise JobNotFound('Job non trovato.')
+        return folder
+
+    def _load(self, folder):
+        return json.loads((folder / 'job.json').read_text())
+
+    def _save(self, folder, job):
+        job['updated_at'] = time.time()
+        _atomic(folder / 'job.json', job)
+
+    def _verified(self, job):
+        try:
+            folder = Path(job['result']['directory'])
+            manifest_path = folder / 'manifest.json'
+            if _sha256(manifest_path) != job.get('manifest_sha256'): return False
+            manifest = json.loads(manifest_path.read_text())
+            job_folder = (self.root / job['job_id']).resolve()
+            if not folder.resolve().is_relative_to(job_folder): return False
+            if any(Path(job['result'][kind]).resolve() != (folder / filename).resolve() for kind,filename in (('native','frame.solidcraft'),('step','frame.step'))): return False
+            if manifest.get('job_id') != job['job_id'] or manifest.get('input_sha256') != job['input_sha256'] or manifest.get('attempt') != job['attempt'] or manifest.get('runtime_identity') != job['runtime_identity']: return False
+            if _digest_json(json.loads((job_folder/'input.json').read_text())) != job['input_sha256']: return False
+            if _digest_json(json.loads((folder/'document.json').read_text())) != job['normalized_input_sha256']: return False
+            identity=job['runtime_identity']
+            if (manifest.get('contract_version') != identity['contract_version'] or
+                manifest.get('engine') != {'id':'rust-native','version':identity['engine_version']} or
+                manifest.get('generator_versions') != identity['generator_versions'] or
+                manifest.get('binary_sha256') != identity['binary_sha256'] or
+                manifest.get('host_adapter',{}).get('catalog_sha256') != identity['catalog_sha256'] or
+                manifest.get('solidcraft_backend') != identity['solidcraft_backend']): return False
+            if _sha256(folder / 'document.json') != manifest['document_sha256']: return False
+            if set(manifest['artifacts']) != {'frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json'}: return False
+            for name, record in manifest['artifacts'].items():
+                path = folder / name
+                if not path.is_file() or path.stat().st_size != record['bytes'] or _sha256(path) != record['sha256']: return False
+            validation = json.loads((folder / 'validation.json').read_text())
+            return bool(validation['tube_checks'] and validation['frame_datum_checks'] and
+                        all(c['passed'] and c['closed'] for c in validation['tube_checks']) and
+                        all(c['passed'] for k in ('frame_datum_checks','wheel_checks','front_end_checks','seating_checks') for c in validation.get(k, [])) and
+                        validation['native_roundtrip']['body_checks'] and validation['step_roundtrip']['body_checks'] and
+                        all(c['passed'] and c['closed'] for k in ('native_roundtrip','step_roundtrip') for c in validation[k]['body_checks']))
+        except (OSError, ValueError, KeyError, TypeError): return False
+
+    def _status(self, folder):
+        job = self._load(folder)
+        if job['status'] in {'queued', 'running', 'cancelling'}:
+            # Worker holds this OS lock throughout its lifetime. This avoids
+            # confusing an unrelated process with a reused PID for our worker.
+            with (folder / 'worker.lock').open('a+') as worker_lock:
+                try:
+                    fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    alive = True
+                else:
+                    fcntl.flock(worker_lock, fcntl.LOCK_UN)
+                    # A freshly spawned worker needs time to acquire the lock.
+                    alive = job['status'] in {'queued','cancelling'} and time.time()-job['updated_at'] < 20
+                if not alive:
+                    job.update(status='interrupted', error={'code':'worker_interrupted', 'message':'Generazione interrotta. Riprova.'})
+                    self._save(folder, job)
+        if job['status'] == 'complete' and not self._verified(job):
+            job.update(status='failed', error={'code':'artifact_corrupt', 'message':'Gli artefatti non superano la verifica di integrità.'})
+            self._save(folder, job)
+        return job
+
+    def status(self, job_id):
+        with self._lock(): return self._status(self._folder(job_id))
+
+    def _launch(self, folder, job):
+        # Save a recoverable state even if launching the worker itself fails.
+        job.update(status='queued', worker_pid=None, error=None, result=None)
+        self._save(folder, job)
+        try:
+            # pytest and embedded callers may have selected this checkout via
+            # sys.path without exporting PYTHONPATH. Keep the detached worker
+            # on the same package while preserving any existing search paths.
+            environment = os.environ.copy()
+            package_parent = str(Path(__file__).resolve().parent.parent)
+            existing = environment.get('PYTHONPATH')
+            environment['PYTHONPATH'] = os.pathsep.join(filter(None, (package_parent, existing)))
+            with (folder / 'worker.log').open('ab') as log:
+                worker = subprocess.Popen([sys.executable, '-m', 'bikecraft.build_jobs', '_worker', str(self.root), job['job_id']],
+                                          stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
+                                          env=environment)
+            threading.Thread(target=worker.wait, daemon=True).start()
+            job['worker_pid'] = worker.pid
+        except OSError as exc:
+            job.update(status='failed', error={'code':'worker_start_failed','message':str(exc)})
+        self._save(folder, job)
+        return job
+
+    def _identity(self):
+        try:
+            binary = _sha256(native_runtime.binary_path())
+            catalog = hashlib.sha256(files('bikecraft').joinpath('data/catalog.json').read_bytes()).hexdigest()
+        except OSError as exc:
+            raise native_runtime.NativeCoreUnavailable('Motore o catalogo non disponibile.') from exc
+        package = files('bikecraft')
+        source_hash = hashlib.sha256()
+        for item in sorted((entry for entry in package.iterdir() if entry.name.endswith('.py')), key=lambda entry: entry.name):
+            source_hash.update(item.name.encode()+b'\0'+item.read_bytes())
+        return {'adapter_source_sha256':source_hash.hexdigest(), 'contract_version': native_runtime.CONTRACT_VERSION, 'engine_version':native_runtime.ENGINE_VERSION,
+                'generator_versions':native_runtime.GENERATOR_VERSIONS, 'binary_sha256':binary, 'catalog_sha256':catalog,
+                'solidcraft_backend':backend_identity()}
+
+    def start(self, document, idempotency_key=None):
+        if not isinstance(document, dict): raise ValueError('Documento non valido.')
+        if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200):
+            raise ValueError('Chiave di idempotenza non valida.')
+        digest = _digest_json(document)
+        normalized_digest = _digest_json(load_project(document).model_dump(mode='json'))
+        timeout = float(os.environ.get('BIKECRAFT_BUILD_TIMEOUT_SECONDS', TIMEOUT_SECONDS))
+        if not math.isfinite(timeout) or not 0 < timeout <= TIMEOUT_SECONDS: raise ValueError('Timeout job non valido.')
+        identity = self._identity()
+        job_id = hashlib.sha256(idempotency_key.encode()).hexdigest()[:32] if idempotency_key is not None else uuid.uuid4().hex
+        with self._lock():
+            folder = self.root / job_id
+            if folder.exists() and not (folder/'job.json').exists():
+                # No worker can start until job.json is durable. Recover only
+                # the known partial initialization files while holding the lock.
+                for path in folder.iterdir():
+                    if path.name == 'input.json' or path.name.endswith('.tmp'): path.unlink()
+                    else: raise JobConflict('Inizializzazione del job incompleta; richiede verifica.')
+                folder.rmdir()
+            if folder.exists():
+                job = self._status(folder)
+                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout: raise JobConflict('La chiave identifica un documento o motore diverso.')
+                return job
+            folder.mkdir()
+            _atomic(folder / 'input.json', document)
+            job = {'schema_version':1,'job_id':job_id,'input_sha256':digest,'attempt':1,
+                   'created_at':time.time(),'status':'queued','error':None,'result':None,'runtime_identity':identity,'timeout_seconds':timeout,
+                   'normalized_input_sha256':normalized_digest}
+            return self._launch(folder, job)
+
+    def cancel(self, job_id):
+        with self._lock():
+            folder = self._folder(job_id); job = self._status(folder)
+            if job['status'] in TERMINAL: return job
+            (folder / 'cancel').touch()
+            job['status'] = 'cancelling'; self._save(folder, job)
+            return job
+
+    def retry(self, job_id):
+        with self._lock():
+            folder = self._folder(job_id); job = self._status(folder)
+            if job['status'] == 'complete': return job
+            if job['status'] not in TERMINAL: raise JobConflict('Il job è già in corso.')
+            if job['runtime_identity'] != self._identity(): raise JobConflict('Il motore o il catalogo sono cambiati; crea un nuovo job.')
+            (folder / 'cancel').unlink(missing_ok=True)
+            # Preserve diagnostics, but never leave a second downloadable artifact set.
+            for attempt in folder.glob('attempt-*/frame-*'):
+                for name in ('frame.solidcraft','frame.step','manifest.json'):
+                    (attempt/name).unlink(missing_ok=True)
+            job['attempt'] += 1
+            return self._launch(folder, job)
+
+    def artifact(self, job_id, kind):
+        job = self.status(job_id)
+        if job['status'] != 'complete' or kind not in ('native','step','manifest','validation','report'):
+            raise JobNotFound('Artefatto non disponibile.')
+        if kind in ('native','step'): return Path(job['result'][kind])
+        return Path(job['result']['directory']) / ('manifest.json' if kind == 'manifest' else 'validation.json')
+
+    def run_worker(self, job_id):
+        from .assembly import AssemblyDocument, load_project
+        from .solidcraft import build_assembly, build_frame
+        with self._lock():
+            folder = self._folder(job_id); job = self._load(folder)
+            if job.get('worker_pid') != os.getpid(): return
+            attempt = job['attempt']; job['status'] = 'running'; self._save(folder, job)
+        async def work():
+            async def run_build():
+                if job['runtime_identity'] != self._identity(): raise JobConflict('Il motore o il catalogo sono cambiati; crea un nuovo job.')
+                snapshot = json.loads((folder/'input.json').read_text())
+                if _digest_json(snapshot) != job['input_sha256']: raise BuildValidationError('Il documento del job è stato modificato.')
+                document = load_project(snapshot)
+                if _digest_json(document.model_dump(mode='json')) != job['normalized_input_sha256']:
+                    raise BuildValidationError('Il documento normalizzato del job non corrisponde.')
+                attempt_root = folder / f'attempt-{attempt:04d}'
+                attempt_root.mkdir(exist_ok=False)
+                if isinstance(document, AssemblyDocument): return await build_assembly(document, root=attempt_root)
+                return await build_frame(document.geometry, document=document, root=attempt_root)
+            task = asyncio.create_task(run_build())
+            async def watch():
+                while not task.done():
+                    if (folder/'cancel').exists(): task.cancel(); return
+                    await asyncio.sleep(.1)
+            watcher = asyncio.create_task(watch())
+            try: return await asyncio.wait_for(task, job['timeout_seconds'])
+            finally:
+                watcher.cancel()
+                try: await watcher
+                except asyncio.CancelledError: pass
+        try:
+            result = asyncio.run(work())
+            with self._lock():
+                job=self._load(folder)
+                # A cancellation request may arrive immediately after validation.
+                if (folder/'cancel').exists():
+                    job.update(status='cancelled', result=None, error={'code':'cancelled','message':'Generazione annullata.'})
+                else:
+                    if job['runtime_identity'] != self._identity(): raise BuildValidationError('Il motore o il catalogo sono cambiati durante la generazione.')
+                    manifest_path=Path(result['directory'])/'manifest.json'
+                    manifest=json.loads(manifest_path.read_text())
+                    manifest.update(job_id=job_id,input_sha256=job['input_sha256'],attempt=attempt,runtime_identity=job['runtime_identity'])
+                    _atomic(manifest_path,manifest)
+                    job['manifest_sha256'] = _sha256(manifest_path)
+                    job.update(status='complete', result=result, error=None)
+                    if not self._verified(job): raise RuntimeError('Gli artefatti non superano la verifica di integrità.')
+                self._save(folder,job)
+        except BaseException as exc:
+            with self._lock():
+                job=self._load(folder)
+                if (folder/'cancel').exists() or isinstance(exc, asyncio.CancelledError):
+                    status,code,message='cancelled','cancelled','Generazione annullata.'
+                elif isinstance(exc, TimeoutError):
+                    status,code,message='failed','timeout','Tempo massimo di generazione superato.'
+                else:
+                    def leaves(error):
+                        if isinstance(error, BaseExceptionGroup):
+                            return [leaf for child in error.exceptions for leaf in leaves(child)]
+                        return [error]
+                    errors=leaves(exc)
+                    validation=next((e for e in errors if isinstance(e, BuildValidationError)),None)
+                    root=validation or next((e for e in errors if not isinstance(e, asyncio.CancelledError)),exc)
+                    code = ('validation_failed' if validation else 'backend_unavailable'
+                            if job['runtime_identity']['solidcraft_backend']['sha256'] is None else 'build_failed')
+                    status,message='failed',str(root) or type(root).__name__
+                job.update(status=status,result=None,error={'code':code,'message':message})
+                self._save(folder,job)
+
+
+if __name__ == '__main__' and len(sys.argv) == 4 and sys.argv[1] == '_worker':
+    jobs = BuildJobs(sys.argv[2])
+    folder = jobs._folder(sys.argv[3])
+    with (folder/'worker.lock').open('a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        jobs.run_worker(sys.argv[3])

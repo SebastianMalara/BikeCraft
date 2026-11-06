@@ -58,6 +58,23 @@ def solve(spec: FrameSpec):
     # Pitch the whole rigid frame to seat the unequal tire envelopes on one ground plane.
     rf=spec.front_bsd/2+spec.front_tire_height; rr=spec.rear_bsd/2+spec.rear_tire_height
     d=sub(axle,rear); theta=math.asin((rf-rr)/math.hypot(d[0],d[2]))-math.atan2(d[2],d[0])
+    # Rotate all frame geometry into a common ground frame. Trail is positive
+    # when the steering-axis intersection is ahead of the front contact.
+    sn, cs = math.sin(theta), math.cos(theta)
+    def ground_xz(point): return [point[0]*cs-point[2]*sn, point[0]*sn+point[2]*cs]
+    rear_ground = ground_xz(rear); front_ground = ground_xz(axle)
+    ground_z = rear_ground[1]-rr
+    steering_x = u[0]*cs-u[2]*sn
+    steering_z = u[0]*sn+u[2]*cs
+    head_ground = ground_xz(ht)
+    trail = None if abs(steering_z) < 1e-12 else head_ground[0]+steering_x*(ground_z-head_ground[1])/steering_z-front_ground[0]
+    start_ground, end_ground = ground_xz(st), ground_xz(points['top_head_joint'])
+    tube_dx, tube_dz = (end_ground[0]-start_ground[0], end_ground[1]-start_ground[1])
+    tube_length = math.hypot(tube_dx,tube_dz)
+    standover = (start_ground[1]+end_ground[1])/2-ground_z + tubes['top_tube']['stock']['od']/2*abs(tube_dx)/tube_length
+    ground_metrics = {'bb_height_mm': -ground_z, 'standover_mm':standover,
+                      'trail_mm':trail, 'effective_head_angle_deg':math.degrees(math.atan2(steering_z,-steering_x)),
+                      'front_center_ground_mm':front_ground[0], 'rear_center_ground_mm':-rear_ground[0]}
     seat = rounded_path([points["bb"], bend, st], 80)
     chainstays = {}
     for side, sign in [('Left', 1), ('Drive', -1)]:
@@ -81,7 +98,7 @@ def solve(spec: FrameSpec):
     return {"coordinates":"BB origin; X forward, Y left, Z up; millimetres", "points":points,
             "steering_axis":u,"tubes":tubes,"seat_path":[points["bb"],bend,st],
             "seat_curve":seat,"chainstay_paths":chainstays,"study_proxies":proxies,
-            "wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":math.degrees(theta),
+            "wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":math.degrees(theta),"ground_metrics":ground_metrics,
             "warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.",
                         "Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.",
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",

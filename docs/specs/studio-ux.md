@@ -128,3 +128,12 @@ Obiettivi iniziali da misurare sul Mac di riferimento con fixture Albarda R1A e 
 | UX-06 / R1B | Cambiare lunghezza stem e verificare che il centro clamp cambi nella laterale, nel dettaglio e nel rapporto. Tornare alla vista precedente mantiene il proprio zoom. |
 | UX-07 / R2 | In una fixture con quota mancante, il dettaglio mostra «Sconosciuto» per la misura interessata. Una fixture con sezione risolta mostra la stazione, il lato e una distanza verificabile. Un controllo 3D non eseguito resta distinguibile da uno riuscito. |
 | UX-08 / R4 | Confrontare due fixture con BB comune e un delta noto. La sovrapposizione ha scala uguale e la tabella riporta il delta atteso. Modificare B mantiene invariata la revisione A scelta. |
+
+## Incremento quote a terra, cronologia e generazione persistente
+
+- **Quote a terra:** gruppo inizialmente chiuso sotto il disegno, unità esplicite e convenzione standover raggiungibile. I centri nel riferimento telaio restano distinti dai centri proiettati sul terreno.
+- **Asse forcella:** diametro opzionale nei dettagli «Accoppiamento asse e mozzo». Vuoto significa sconosciuto; la compatibilità esposta riguarda solo battuta e diametro dichiarati. Un valore incompatibile conserva l’ultima revisione valida e mostra il recupero.
+- **Annulla/ripristina:** azioni nella barra con etichetta e scorciatoie; massimo 50 modifiche confermate. Nei campi di testo le scorciatoie restano native. Nuovo/apri/importa iniziano una cronologia distinta. Le modifiche di vista non sono modifiche del documento. Tornare alla copia salvata rimuove lo stato «da salvare».
+- **Genera 3D:** invia una copia della revisione corrente e lascia proseguire il lavoro. Stato, annullamento e ripetizione sono separati dalla validità dell’editor; i link indicano quando appartengono a una revisione precedente. La ricarica recupera ID e impronta del job mediante un nuovo token di sessione; non salva automaticamente il documento né la cronologia. Il salvataggio JSON resta esplicito.
+
+La prova browser verifica stati e recupero dei job con trasporto simulato; i test HTTP/CAD separati usano il backend reale. Desktop, 390 px, reflow a 720 × 500 e tastiera fanno parte della prova automatica; zoom reale 200% e screen reader restano non verificati. [Job](build-jobs.md) · [Quote a terra](ground-metrics.md).

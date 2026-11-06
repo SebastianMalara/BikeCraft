@@ -9,6 +9,7 @@ from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
 from .solidcraft import compile_frame, build_frame, build_assembly
 from .assembly import AssemblyDocument, load_project
+from .build_jobs import BuildJobs
 from . import native_runtime
 
 
@@ -41,6 +42,10 @@ def _main():
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')
     p.add_argument('request',type=Path); p.add_argument('--reference',action='store_true',help='Use the Python reference explicitly')
+    p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
+    p.add_argument('spec',type=Path); p.add_argument('--key')
+    for name in ('job-status','job-cancel','job-retry'):
+        p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
     sub.add_parser('schema')
     sub.add_parser('catalog-schema')
@@ -56,6 +61,11 @@ def _main():
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
+    if args.command.startswith('job-'):
+        jobs=BuildJobs()
+        if args.command=='job-start': result=jobs.start(json.loads(args.spec.read_text()),args.key)
+        else: result={'job-status':jobs.status,'job-cancel':jobs.cancel,'job-retry':jobs.retry}[args.command](args.job_id)
+        print(json.dumps(result,indent=2,allow_nan=False)); return
     if args.command=='core-run':
         if args.reference:
             from .reference_engine import execute

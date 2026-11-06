@@ -37,7 +37,7 @@ Richiesta minima, da salvare su una riga in `requests.jsonl`:
 
 Il modello risolto conserva chiavi dei punti, nomi dei tubi/datum, `wheel.front`/`wheel.rear` e ID delle primitive dell'avantreno. Profili, centerline e parametri sono dati geometrici indipendenti da renderer e mesh. Gli ingombri generici e gli accoppiamenti non verificati mantengono le avvertenze del riferimento. Non vengono aggiunte famiglie commerciali o verifiche costruttive.
 
-Contratto e documenti restano alla versione 1. Engine: `rust-native`, versione `0.1.0`. Generatori `geometry`, `tubes`, `wheels`, `front_end`: `rust-0.1.0`. I modelli conservano gli alias numerici/booleani legacy verificati; `contract_version` e `schema_version` del telaio restano interi stretti. Gli alias storici dell'assieme sono normalizzati a `assembly_version: 1`. I record di catalogo iniettati sono già tipizzati e validati: l'adapter non applica coercizioni ai campi dello stock.
+Contratto e documenti restano alla versione 1. Engine: `rust-native`, versione `0.1.0`. Generatori attuali: `geometry`, `front_end` e `seating` alla revisione `rust-0.2.0`; `tubes` e `wheels` a `rust-0.1.0`. Le revisioni 0.2 aggiungono quote a terra, diametro asse opzionale e scocca sella sagomata. I modelli conservano gli alias numerici/booleani legacy verificati; `contract_version` e `schema_version` del telaio restano interi stretti. Gli alias storici dell'assieme sono normalizzati a `assembly_version: 1`. I record di catalogo iniettati sono già tipizzati e validati: l'adapter non applica coercizioni ai campi dello stock.
 
 ### Errori e limiti del confine
 

@@ -56,6 +56,7 @@ pub(crate) struct FrontEnd {
     handlebar_rise_mm: f64,
     fork_blade_diameter_mm: f64,
     pub(crate) fork_hub_old_mm: f64,
+    pub(crate) fork_axle_diameter_mm: Option<f64>,
 }
 
 impl Default for FrontEnd {
@@ -81,6 +82,7 @@ impl Default for FrontEnd {
             handlebar_rise_mm: 20.,
             fork_blade_diameter_mm: 22.,
             fork_hub_old_mm: 100.,
+            fork_axle_diameter_mm: None,
         }
     }
 }
@@ -127,6 +129,12 @@ impl FrontEnd {
             return Err(CoreError::validation(
                 "Front-end dimensions are out of bounds",
             ));
+        }
+        if self
+            .fork_axle_diameter_mm
+            .is_some_and(|value| !(1. < value && value < 50.))
+        {
+            return Err(CoreError::validation("Fork axle diameter is out of bounds"));
         }
         if !matching_dimensions(
             self.steerer_diameter_mm,

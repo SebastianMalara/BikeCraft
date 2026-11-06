@@ -68,3 +68,9 @@ Applicazione SOP: punto di ingresso nel gruppo Forcella e cockpit, sottogruppo M
 L’assieme opzionale aggiunge reggisella rigido o telescopico e ingombro parametrico della sella. Si regolano esposizione, inserimento, setback, corsa/compressione, scorrimento e inclinazione della sella. L’asse segue la tangente superiore del piantone piegato. La profondità libera misurata è opzionale: senza dato il controllo resta sconosciuto. I riferimenti risolti alimentano Studio, CLI/MCP e CAD; il riferimento sella è il centro della superficie superiore del modello di studio.
 
 Questo incremento copre una parte di BC-006 e BC-016. Restano aperti vincoli di altezza sella o posizione XY, riferimento sella selezionabile, geometria dettagliata dei rail e morsetti, modelli vendor, manichino e formule fit. Non conclude la seconda tappa. Il prossimo assieme R2 è movimento/pedivelle/pedali e corone, prima di cassetta e freni.
+
+### Consolidamento · Ruote, quote a terra e lavoro annullabile
+
+La consegna aggiunge trail, standover e quote rispetto al terreno con testimoni indipendenti e raggi diversi, più accoppiamento nominale mozzo/forcella con diametro sconosciuto esplicito. Lo Studio espone i dettagli su richiesta e offre annulla/ripristina. I job CAD persistenti isolano le generazioni, permettono annullamento e ripetizione e mantengono gli artefatti associati alla revisione inviata. Il [rapporto di parità](bikecad-parity-report.md) distingue queste capacità dalle equivalenze numeriche Pro ancora da dimostrare.
+
+BC-005 rimane aperta per aggiornamenti e identità delle feature CAD in situ; BC-018 rimane aperta per viste 3D, sezioni e altri flussi. Il successivo incremento funzionale resta l’assieme trasmissione/freni della seconda tappa.

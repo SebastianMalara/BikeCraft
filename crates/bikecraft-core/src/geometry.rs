@@ -121,6 +121,41 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         ));
     }
     let theta = ratio.asin() - d[2].atan2(d[0]);
+    // Ground frame: rear tire contact is z=0. Positive trail means the
+    // steering-axis intersection is ahead of the front tire contact.
+    let (sin, cos) = theta.sin_cos();
+    let ground_xz = |point: P| {
+        [
+            point[0] * cos - point[2] * sin,
+            point[0] * sin + point[2] * cos,
+        ]
+    };
+    let rear_ground = ground_xz(rear);
+    let front_ground = ground_xz(axle);
+    let ground_z = rear_ground[1] - rr;
+    let steering_x = u[0] * cos - u[2] * sin;
+    let steering_z = u[0] * sin + u[2] * cos;
+    let head_ground = ground_xz(ht);
+    let trail = if steering_z.abs() < 1e-12 {
+        None
+    } else {
+        Some(
+            head_ground[0] + steering_x * (ground_z - head_ground[1]) / steering_z
+                - front_ground[0],
+        )
+    };
+    let start_ground = ground_xz(st);
+    let end_ground = ground_xz(top);
+    let (tube_dx, tube_dz) = (
+        end_ground[0] - start_ground[0],
+        end_ground[1] - start_ground[1],
+    );
+    let tube_length = tube_dx.hypot(tube_dz);
+    let standover = (start_ground[1] + end_ground[1]) / 2. - ground_z
+        + resources.tube(&spec.top_tube.code)?.od / 2. * tube_dx.abs() / tube_length;
+    let ground_metrics = json!({"bb_height_mm":-ground_z,"standover_mm":standover,"trail_mm":trail,
+        "effective_head_angle_deg":steering_z.atan2(-steering_x).to_degrees(),
+        "front_center_ground_mm":front_ground[0],"rear_center_ground_mm":-rear_ground[0]});
     let seat = rounded_path([bb, bend, st], 80.)?;
     let mut stays = serde_json::Map::new();
     for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
@@ -152,7 +187,7 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
         "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
     Ok(
-        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
+        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
     )
 }
 #[cfg(test)]

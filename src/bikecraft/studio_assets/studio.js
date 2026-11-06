@@ -39,10 +39,21 @@ let view = "side";
 let renderedView = view;
 let revision = 0;
 let timer;
-let busy = false;
 let replacing = false;
 let dirty = false;
 let lastValidDirty = false;
+let documentKey, savedDocumentKey;
+const undoHistory = [];
+const redoHistory = [];
+const historyLimit = 50;
+const undoEdit = $("#undo-edit");
+const redoEdit = $("#redo-edit");
+let buildJob, completedBuild, buildTimer, buildError;
+let buildRequestInFlight = false;
+let buildPollGeneration = 0;
+let documentFingerprint;
+let restoredBuilds = false;
+const buildStorageKey = "bikecraft:studio-builds:v1";
 let previewState = "loading";
 let coreState = "loading";
 const retryCore = $("#retry-core");
@@ -218,6 +229,33 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
   datum.dataset.frontEndDatum = component;
   datum.hidden = true;
   details.append(grid, help, datum);
+  if (component === "fork") {
+    const fit = document.createElement("p");
+    fit.id = "front-hub-fit";
+    fit.className = "front-end-datum";
+    const advanced = document.createElement("details");
+    advanced.className = "advanced-controls";
+    const summary = document.createElement("summary");
+    summary.textContent = "Accoppiamento asse e mozzo";
+    const axleGrid = document.createElement("div");
+    axleGrid.className = "input-grid";
+    const label = document.createElement("label");
+    label.textContent = "Ø asse forcella (mm)";
+    const axle = document.createElement("input");
+    axle.id = "front-end-fork_axle_diameter_mm";
+    axle.type = "number";
+    axle.step = "any";
+    axle.disabled = true;
+    axle.setAttribute("aria-describedby", "front-axle-help");
+    const axleHelp = document.createElement("p");
+    axleHelp.id = "front-axle-help";
+    axleHelp.textContent = "Lascia vuoto se il diametro è sconosciuto. La verifica confronta battuta e diametro dichiarati; filettatura e minuteria richiedono una verifica separata.";
+    frontEndInputs.set("fork_axle_diameter_mm", axle);
+    label.append(axle);
+    axleGrid.append(label);
+    advanced.append(summary, axleGrid, axleHelp);
+    details.append(fit, advanced);
+  }
   frontEndDetails.append(details);
 }
 
@@ -252,7 +290,7 @@ function syncHandlebarKind(mounted) {
     : "Manubrio piatto simmetrico con punti di presa di studio.";
 }
 
-function syncFrontEnd(resolved) {
+function syncFrontEnd(resolved, hubFit) {
   const frontEnd = documentState.front_end;
   attachFrontEnd.hidden = Boolean(frontEnd);
   frontEndDetails.hidden = !frontEnd;
@@ -273,6 +311,10 @@ function syncFrontEnd(resolved) {
     output.hidden = !point;
     output.textContent = point ? `${label} · X ${point[0].toFixed(1)}, Y ${point[1].toFixed(1)}, Z ${point[2].toFixed(1)} mm` : "";
   }
+  $("#front-hub-fit").textContent = {
+    matched_old_only: "Battuta mozzo compatibile. Diametro asse forcella sconosciuto.",
+    matched_old_and_axle: "Battuta mozzo e diametro asse compatibili.",
+  }[hubFit] ?? "";
   setFrontEndError();
   selectComponent(selectedComponent);
 }
@@ -400,8 +442,8 @@ function syncSeating(resolved, resetInputs) {
   const seating = documentState.seating;
   attachSeating.hidden = Boolean(seating);
   seatingDetails.hidden = !seating;
+  if (resetInputs || !seating) lastDropperSettings = undefined;
   if (resetInputs) {
-    lastDropperSettings = undefined;
     for (const advanced of seatingDetails.querySelectorAll("details")) advanced.open = false;
   }
   if (seating?.post_kind === "dropper") {
@@ -642,7 +684,7 @@ function canDrag(handle) {
 }
 
 function syncControls() {
-  const locked = busy || replacing || coreState !== "ready" || !documentState;
+  const locked = replacing || coreState !== "ready" || !documentState;
   const ready = !locked && !drag && previewState === "ready";
   const canReplace = !locked && !drag && previewState !== "pending";
   fields.disabled = locked || Boolean(drag);
@@ -650,6 +692,8 @@ function syncControls() {
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
+  undoEdit.disabled = !ready || undoHistory.length === 0;
+  redoEdit.disabled = !ready || redoHistory.length === 0;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
   const frameLock = $("#lock-frame");
   frameLock.disabled = !ready;
@@ -667,9 +711,10 @@ function syncControls() {
   $("#new").disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
-  for (const id of ["save", "build", "export-svg"]) {
+  for (const id of ["save", "export-svg"]) {
     $("#" + id).disabled = !ready;
   }
+  syncBuild(ready);
   for (const tab of document.querySelectorAll("[data-view]")) {
     tab.disabled = locked || Boolean(drag) || (tab.dataset.view === "cockpit" && !documentState?.front_end);
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
@@ -694,14 +739,21 @@ function syncControls() {
 }
 
 async function api(path, payload) {
-  const options = payload === undefined ? {signal: AbortSignal.timeout(15_000)} : {
-    method: "POST",
-    headers: {"Content-Type": "application/json", "X-BikeCraft-Token": token},
-    body: JSON.stringify(payload),
-  };
+  const options = {headers: {}};
+  if (token) options.headers["X-BikeCraft-Token"] = token;
+  if (payload !== undefined) {
+    options.method = "POST";
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(payload);
+  }
+  if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "La richiesta non è riuscita.");
+  if (!response.ok) {
+    const error = new Error(result.error || "La richiesta non è riuscita.");
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 
@@ -709,12 +761,10 @@ function coreFailed(error, resume) {
   const dialog = [newDialog, csvDialog].find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
-    const wasBuilding = busy;
     const previousStatus = $("#status").textContent;
     const wasError = $("#status").classList.contains("error");
     resume = () => {
-      if (wasBuilding && !busy) status("Motore di calcolo pronto.");
-      else status(previousStatus, wasError);
+      status(previousStatus, wasError);
       if (dialog) dialog.showModal();
     };
   }
@@ -790,14 +840,23 @@ function render(result, resetInputs) {
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   applyWheelView();
-  syncFrontEnd(result.front_end);
+  syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
   $("#stay").textContent = spec.chainstay.toFixed(1) + " mm";
   for (const [id, key] of [["front-center", "front_center"], ["rear-horizontal", "rear_horizontal"], ["bb-height", "bb_height"]]) {
-    $("#" + id).textContent = geometryControls[key].toFixed(1) + " mm";
+    const value = key === "bb_height" ? result.metrics.bb_height_mm ?? geometryControls[key] : geometryControls[key];
+    $("#" + id).textContent = value.toFixed(1) + " mm";
+  }
+  for (const [id, key, unit] of [
+    ["trail", "trail_mm", " mm"], ["standover", "standover_mm", " mm"],
+    ["head-angle", "effective_head_angle_deg", "°"], ["front-center", "front_center_ground_mm", " mm"],
+    ["rear-center", "rear_center_ground_mm", " mm"],
+  ]) {
+    const value = result.metrics[key];
+    $("#ground-" + id).textContent = Number.isFinite(value) ? value.toFixed(1) + unit : "—";
   }
   syncGeometry(spec, wheels);
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
@@ -874,11 +933,77 @@ function previewPayload() {
   };
 }
 
-function clearDownloads() {
-  $("#downloads").hidden = true;
-  $("#native").removeAttribute("href");
-  $("#step").removeAttribute("href");
+function syncDocumentDirty() {
+  dirty = lastValidDirty = documentKey !== savedDocumentKey;
 }
+
+function setDocumentKey(key) {
+  documentKey = key;
+  documentFingerprint = undefined;
+  if ((buildJob && !buildJob.key) || (completedBuild && !completedBuild.key)) updateDocumentFingerprint();
+}
+
+function resetHistory(document, unsaved) {
+  undoHistory.length = redoHistory.length = 0;
+  setDocumentKey(JSON.stringify(document));
+  savedDocumentKey = unsaved ? undefined : documentKey;
+  syncDocumentDirty();
+}
+
+function recordEdit(document) {
+  const nextKey = JSON.stringify(document);
+  if (nextKey !== documentKey) {
+    undoHistory.push({document: documentState, key: documentKey});
+    if (undoHistory.length > historyLimit) undoHistory.shift();
+    redoHistory.length = 0;
+    setDocumentKey(nextKey);
+  }
+  syncDocumentDirty();
+}
+
+async function restoreHistory(from, to, message, trigger) {
+  const target = from.at(-1);
+  replacing = true;
+  syncControls();
+  try {
+    const targetView = viewForProject(renderedView, target.document);
+    const result = await core.request(++revision, {payload: {document: target.document}, view: targetView});
+    from.pop();
+    to.push({document: documentState, key: documentKey});
+    setDocumentKey(target.key);
+    syncDocumentDirty();
+    view = targetView;
+    nameInput.value = result.effective_geometry.name;
+    render(result, false);
+    status(message);
+  } catch (error) {
+    if (error instanceof CoreUnavailableError) {
+      coreFailed(error, () => restoreHistory(from, to, message, trigger));
+    } else {
+      status(error.message, true);
+    }
+  } finally {
+    replacing = false;
+    syncControls();
+    if (trigger && coreState === "ready") {
+      const opposite = trigger === undoEdit ? redoEdit : undoEdit;
+      (trigger.disabled ? opposite : trigger).focus();
+    }
+  }
+}
+
+undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.", undoEdit));
+redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.", redoEdit));
+document.addEventListener("keydown", (event) => {
+  if (newDialog.open || csvDialog.open || event.defaultPrevented || event.isComposing || event.altKey ||
+      (!event.ctrlKey && !event.metaKey) ||
+      event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
+  const action = event.shiftKey ? redoEdit : undoEdit;
+  if (action.disabled) return;
+  event.preventDefault();
+  if (event.shiftKey) restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.");
+  else restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.");
+});
 
 function invalidPreview(error, editPanel, control) {
   control = error.control ?? control;
@@ -899,9 +1024,9 @@ async function update(ticket, payload, editPanel, control) {
     const operation = "changes" in edits ? "project.geometry" : undefined;
     const result = await core.request(ticket, {operation, view: projectView, payload: edits});
     if (ticket !== revision) return;
+    recordEdit(result.document);
     render(result, false);
     previewState = "ready";
-    lastValidDirty = dirty;
     syncControls();
     status("Progetto aggiornato.");
   } catch (error) {
@@ -923,7 +1048,6 @@ function scheduleUpdate(changed, control = null) {
   core.discardPending();
   if (changed) {
     dirty = true;
-    clearDownloads();
   }
   setFrontEndError();
   setSeatingError();
@@ -949,9 +1073,8 @@ async function commitProjectEdit(operation, changes, message, onSuccess) {
   let succeeded = false;
   try {
     const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
+    recordEdit(result.document);
     render(result, false);
-    dirty = lastValidDirty = true;
-    clearDownloads();
     status(message);
     succeeded = true;
   } catch (error) {
@@ -1054,10 +1177,9 @@ async function replaceProject(load, options) {
     selectedComponent = "stem";
     selectedSeating = "post";
     openInspector("panel-geometry");
+    resetHistory(result.document, unsaved);
     render(result, true);
     previewState = "ready";
-    dirty = lastValidDirty = unsaved;
-    clearDownloads();
     if (dialog?.open) dialog.close();
     status(message);
   } catch (error) {
@@ -1278,29 +1400,221 @@ function download(contents, type, filename) {
 
 $("#save").addEventListener("click", () => {
   download(JSON.stringify(documentState, null, 2) + "\n", "application/json", "bikecraft.json");
-  dirty = lastValidDirty = false;
+  savedDocumentKey = documentKey;
+  syncDocumentDirty();
   syncControls();
   status("File JSON pronto per il download.");
 });
 $("#export-svg").addEventListener("click", () => {
   download(drawing.querySelector("svg").outerHTML, "image/svg+xml", "bikecraft-" + renderedView + ".svg");
 });
-$("#build").addEventListener("click", async () => {
-  busy = true;
-  syncControls();
-  clearDownloads();
-  status("SolidCraft sta generando il modello…");
-  try {
-    const result = await api("/api/build", {document: documentState, core: coreResources.core});
-    $("#native").href = result.download.native;
-    $("#step").href = result.download.step;
-    $("#downloads").hidden = false;
-    if (coreState === "ready") status(result.body_count + " solidi verificati. Cartella: " + result.directory);
-  } catch (error) {
-    if (coreState === "ready") status(error.message, true);
-  } finally {
-    busy = false;
+const buildMessages = {
+  queued: "Generazione in coda.",
+  running: "SolidCraft sta generando il modello…",
+  cancelling: "Annullamento della generazione…",
+  complete: "Generazione completata.",
+  failed: "Generazione non riuscita.",
+  cancelled: "Generazione annullata.",
+  interrupted: "Generazione interrotta.",
+};
+
+function buildIsActive(record) {
+  return ["queued", "running", "cancelling"].includes(record?.status);
+}
+
+async function fingerprint(key) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function updateDocumentFingerprint() {
+  const key = documentKey;
+  const result = await fingerprint(key);
+  if (key === documentKey) {
+    documentFingerprint = result;
     syncControls();
+  }
+}
+
+function buildIsStale(build) {
+  return build.key ? build.key !== documentKey : Boolean(documentFingerprint && build.fingerprint !== documentFingerprint);
+}
+
+async function persistBuilds() {
+  const active = buildJob;
+  const completed = completedBuild;
+  const reference = async (job) => job?.id ? {
+    id: job.id, name: job.name, fingerprint: job.fingerprint ?? await fingerprint(job.key),
+  } : null;
+  try {
+    const [current, lastComplete] = await Promise.all([reference(active), reference(completed)]);
+    if (active === buildJob && completed === completedBuild) {
+      localStorage.setItem(buildStorageKey, JSON.stringify({current, lastComplete}));
+    }
+  } catch {
+    // Session controls and downloads still work when browser storage is unavailable.
+  }
+}
+
+function syncBuild(ready) {
+  const record = buildJob?.record;
+  const active = buildIsActive(record);
+  $("#build").disabled = !ready || buildRequestInFlight || active || Boolean(buildJob && !record);
+  $("#build-feedback").hidden = !buildJob;
+  if (!buildJob) return;
+  const feedback = $("#build-status");
+  const headline = buildMessages[record?.status] ?? (buildJob.id
+    ? "Recupero dello stato della generazione…" : "Avvio della generazione 3D…");
+  const detail = record?.error?.message;
+  const message = buildError ? "Stato della generazione non disponibile. " + buildError
+    : [headline, detail !== headline && detail].filter(Boolean).join(" ");
+  const currentMessage = buildIsStale(buildJob) ? message + " Generazione riferita a una revisione precedente." : message;
+  if (feedback.textContent !== currentMessage) feedback.textContent = currentMessage;
+  feedback.classList.toggle("error", Boolean(buildError || record?.status === "failed" || record?.status === "interrupted"));
+  const cancel = $("#cancel-build");
+  cancel.hidden = !active || record.status === "cancelling";
+  cancel.disabled = buildRequestInFlight;
+  const retry = $("#retry-build");
+  retry.hidden = !(buildJob.id || buildJob.payload) ||
+    (!buildError && !["failed", "cancelled", "interrupted"].includes(record?.status));
+  retry.disabled = buildRequestInFlight;
+  $("#review-build").hidden = !completedBuild;
+  if (completedBuild) {
+    const result = completedBuild.record;
+    const stale = buildIsStale(completedBuild);
+    $("#downloads").hidden = false;
+    $("#build-revision").textContent = [
+      completedBuild.name, result.input_sha256?.slice(0, 12),
+      Number.isInteger(result.body_count) ? result.body_count + " solidi verificati" : null,
+    ].filter(Boolean).join(" · ");
+    $("#build-artifact-state").textContent = stale
+      ? "Risultati di una revisione precedente." : "Risultati dell’ultima revisione valida.";
+    $("#build-artifact-state").dataset.stale = String(stale);
+  }
+}
+
+function showBuildArtifacts(job, record) {
+  completedBuild = {id: record.job_id, key: job.key, name: job.name, fingerprint: job.fingerprint, record};
+  for (const [id, key] of [["native", "native"], ["step", "step"], ["build-report", "validation"], ["build-manifest", "manifest"]]) {
+    const link = $("#" + id);
+    const href = record.download[key];
+    link.hidden = !href;
+    if (href) link.href = href;
+    else link.removeAttribute("href");
+  }
+}
+
+function acceptBuildRecord(record) {
+  const newJob = !buildJob.id;
+  buildJob.id = record.job_id;
+  buildJob.record = record;
+  const complete = record.status === "complete" && record.download;
+  if (complete) showBuildArtifacts(buildJob, record);
+  if (newJob || complete) persistBuilds();
+}
+
+function buildStatusPath(id) {
+  return "/api/build/status?id=" + encodeURIComponent(id);
+}
+
+function buildRequestFailed(error) {
+  buildError = error.message;
+  if (error.status === 404 && buildJob.id) {
+    buildJob.id = undefined;
+    buildJob.record = {status: "interrupted"};
+    buildJob.payload = undefined;
+    persistBuilds();
+  }
+}
+
+async function restoreBuilds() {
+  let stored;
+  try {
+    stored = JSON.parse(localStorage.getItem(buildStorageKey));
+  } catch {
+    return;
+  }
+  const current = stored?.current ?? stored?.lastComplete;
+  if (!current?.id || !current.name || !current.fingerprint) return;
+  buildJob = current;
+  buildRequestInFlight = true;
+  syncControls();
+  try {
+    await updateDocumentFingerprint();
+    const previous = stored.lastComplete;
+    if (previous?.id && previous.id !== current.id) {
+      try {
+        const record = await api(buildStatusPath(previous.id));
+        if (record.status === "complete" && record.download) showBuildArtifacts(previous, record);
+      } catch {
+        // A previous result can disappear independently of the active job.
+      }
+    }
+    acceptBuildRecord(await api(buildStatusPath(current.id)));
+  } catch (error) {
+    buildRequestFailed(error);
+  } finally {
+    buildRequestInFlight = false;
+    syncControls();
+    scheduleBuildPoll();
+  }
+}
+
+function scheduleBuildPoll(delay = 500) {
+  if (!buildIsActive(buildJob?.record) || buildError || buildRequestInFlight) return;
+  const generation = buildPollGeneration;
+  buildTimer = setTimeout(async () => {
+    try {
+      const record = await api(buildStatusPath(buildJob.id));
+      if (generation !== buildPollGeneration) return;
+      acceptBuildRecord(record);
+    } catch (error) {
+      if (generation !== buildPollGeneration) return;
+      buildRequestFailed(error);
+    }
+    syncControls();
+    scheduleBuildPoll();
+  }, delay);
+}
+
+async function runBuildCommand(path, payload) {
+  clearTimeout(buildTimer);
+  ++buildPollGeneration;
+  buildError = undefined;
+  buildRequestInFlight = true;
+  syncControls();
+  $("#build-status").focus();
+  try {
+    acceptBuildRecord(await api(path, payload));
+  } catch (error) {
+    buildRequestFailed(error);
+  } finally {
+    buildRequestInFlight = false;
+    syncControls();
+    scheduleBuildPoll();
+  }
+}
+
+$("#build").addEventListener("click", () => {
+  buildJob = {
+    key: documentKey, name: lastResult.effective_geometry.name,
+    payload: {document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID()},
+  };
+  runBuildCommand("/api/build/start", buildJob.payload);
+});
+$("#cancel-build").addEventListener("click", () =>
+  runBuildCommand("/api/build/cancel", {job_id: buildJob.record.job_id}));
+$("#retry-build").addEventListener("click", () => {
+  if (!buildJob.record) {
+    if (buildJob.id) runBuildCommand(buildStatusPath(buildJob.id));
+    else runBuildCommand("/api/build/start", buildJob.payload);
+  } else if (buildIsActive(buildJob.record)) {
+    buildError = undefined;
+    syncControls();
+    $("#build-status").focus();
+    scheduleBuildPoll(0);
+  } else {
+    runBuildCommand("/api/build/retry", {job_id: buildJob.record.job_id});
   }
 });
 
@@ -1310,7 +1624,7 @@ function position(event) {
 
 drawing.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-drag]");
-  if (!handle || !canDrag(handle.dataset.drag) || $("#build").disabled || event.button !== 0) return;
+  if (!handle || !canDrag(handle.dataset.drag) || $("#save").disabled || event.button !== 0) return;
   event.preventDefault();
   openInspector("panel-geometry");
   drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
@@ -1376,6 +1690,7 @@ async function startCore(resume) {
       const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});
       token = bootstrap.token;
       loadProjectOptions(bootstrap);
+      resetHistory(result.document, false);
       render(result, true);
       previewState = "ready";
     }
@@ -1383,6 +1698,10 @@ async function startCore(resume) {
     coreState = "ready";
     retryCoreAction = undefined;
     syncControls();
+    if (!restoredBuilds) {
+      restoredBuilds = true;
+      restoreBuilds();
+    }
   } catch (error) {
     coreFailed(error, resume ?? (() => status("Quote di studio. Verifica gli ingombri con i componenti reali.")));
     return;

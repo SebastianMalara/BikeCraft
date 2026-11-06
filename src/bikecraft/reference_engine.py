@@ -150,7 +150,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     metadata = catalog_metadata() if host_metadata is None else host_metadata
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
-                'generator_versions': {'geometry': 'legacy-python-0.1.0', 'front_end': 'legacy-python-0.1.0',
+                'generator_versions': {'geometry': 'legacy-python-0.2.0', 'front_end': 'legacy-python-0.2.0',
                                        'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.2.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):

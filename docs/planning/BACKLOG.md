@@ -17,22 +17,22 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 |---|---|---|---|
 | [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | Integrata (#23) |
 | [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
-| [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Pianificata |
+| [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Parziale: butting e curve; sezioni avanzate aperte |
 | [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
-| [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Pianificata |
-| [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Pianificata |
+| [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Parziale: job persistenti e verifiche; aggiornamenti in situ aperti |
+| [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Parziale: catalogo tubi e metadati; libreria completa aperta |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
 | [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Pianificata |
-| [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Pianificata |
+| [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Criteri correnti implementati e verificati; integrazione in corso |
 | [BC-010 — Assieme cinematico e interferenze durante lo sterzo](https://github.com/SebastianMalara/BikeCraft/issues/10) | P1 | BC-005, BC-007, BC-008, BC-009 | Pianificata |
 | [BC-011 — Cage, borse, cavi e attacchi accessori](https://github.com/SebastianMalara/BikeCraft/issues/11) | P1 | BC-010 | Pianificata |
-| [BC-012 — Modalità di controllo della geometria e metriche](https://github.com/SebastianMalara/BikeCraft/issues/12) | P1 | BC-001, BC-007, BC-009 | Pianificata |
+| [BC-012 — Modalità di controllo della geometria e metriche](https://github.com/SebastianMalara/BikeCraft/issues/12) | P1 | BC-001, BC-007, BC-009 | Parziale: modi telaio e blocchi; contatti rider aperti |
 | [BC-013 — Sgolature, tagli e preparazione del telaio](https://github.com/SebastianMalara/BikeCraft/issues/13) | P1 | BC-003, BC-005, BC-008 | Pianificata |
 | [BC-014 — Trasmissione, freni e interfacce funzionali](https://github.com/SebastianMalara/BikeCraft/issues/14) | P2 | BC-002, BC-008, BC-009 | Pianificata |
 | [BC-015 — Distinta, massa e baricentro con incertezza](https://github.com/SebastianMalara/BikeCraft/issues/15) | P2 | BC-003, BC-006, BC-008 | Pianificata |
-| [BC-016 — Posizione rider e fit assistito](https://github.com/SebastianMalara/BikeCraft/issues/16) | P2 | BC-007, BC-012 | Pianificata |
+| [BC-016 — Posizione rider e fit assistito](https://github.com/SebastianMalara/BikeCraft/issues/16) | P2 | BC-007, BC-012 | Parziale: sella/reggisella (#45); manichino e fit aperti |
 | [BC-017 — Tavole, confronti ed export di progetto](https://github.com/SebastianMalara/BikeCraft/issues/17) | P2 | BC-005, BC-012, BC-013 | Pianificata |
-| [BC-018 — Interfaccia moderna per configurazione e revisione](https://github.com/SebastianMalara/BikeCraft/issues/18) | P2 | BC-005, BC-010 | Pianificata |
+| [BC-018 — Interfaccia moderna per configurazione e revisione](https://github.com/SebastianMalara/BikeCraft/issues/18) | P2 | BC-005, BC-010 | Parziale: Studio, cronologia e job; viste 3D/sezioni aperte |
 | [BC-019 — Harness agenti: proposta, verifica e curatela](https://github.com/SebastianMalara/BikeCraft/issues/19) | P1 | BC-001, BC-002, BC-004, BC-005 | Pianificata |
 | [BC-020 — Telai speciali, cargo, tandem ed elettriche](https://github.com/SebastianMalara/BikeCraft/issues/20) | P3 | BC-012, BC-014 | Pianificata |
 | [BC-021 — Personalizzazione, distribuzione e archivio condiviso](https://github.com/SebastianMalara/BikeCraft/issues/21) | P3 | BC-018 | Pianificata |
@@ -48,7 +48,7 @@ Direzione approvata il 6 novembre 2026; le attività seguenti avanzano per incre
 | [CORE-01 / #34 — Contratto e baseline](https://github.com/SebastianMalara/BikeCraft/issues/34) | Capacità già integrate | Integrata con #40 |
 | [CORE-02 / #35 — Rust nativo](https://github.com/SebastianMalara/BikeCraft/issues/35) | #34 | Integrata con #41 |
 | [CORE-03 / #36 — WASM, Worker e Studio](https://github.com/SebastianMalara/BikeCraft/issues/36) | #34, #35 | Integrata con [#42](https://github.com/SebastianMalara/BikeCraft/pull/42) |
-| [CORE-04 / #37 — SolidCraft, CLI e MCP](https://github.com/SebastianMalara/BikeCraft/issues/37) | #34, #35; integrazione con #36 | Implementata; [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43) in revisione |
+| [CORE-04 / #37 — SolidCraft, CLI e MCP](https://github.com/SebastianMalara/BikeCraft/issues/37) | #34, #35; integrazione con #36 | Integrata con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43) |
 | [CORE-05 / #38 — Adozione e distribuzione](https://github.com/SebastianMalara/BikeCraft/issues/38) | #36, #37 | Pianificata |
 
 Il passaggio al nuovo motore richiede parità, compatibilità dei JSON, prove CAD e UX-SOP. Python resta disponibile durante la transizione e viene dismesso come solver solo dopo le prove del relativo ambito.

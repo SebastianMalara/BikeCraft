@@ -16,6 +16,10 @@ from .geometry import sub, unit, cross, norm
 from . import native_runtime
 
 
+class BuildValidationError(RuntimeError):
+    """CAD output failed an independent geometric or artifact check."""
+
+
 def command(command_id, **params):
     return {'command': command_id, 'params': params}
 
@@ -57,6 +61,18 @@ def bent_tube(name, curve, od, wall):
         command('solid.pipe', path_sketch=path, path=['leg1','a1','leg2'], diameter=od, wall=wall,
                 operation='new', body_name=name, name=name+'_sweep'),
     ]
+
+
+def backend_identity():
+    executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
+    if not executable:
+        return {'version':None, 'sha256':None}
+    path = Path(executable).expanduser().resolve()
+    try:
+        version = subprocess.check_output([str(path), '--version'], text=True, stderr=subprocess.DEVNULL, timeout=5).strip()
+        return {'version':version, 'sha256':_sha256(path)}
+    except (OSError, subprocess.SubprocessError):
+        return {'version':None, 'sha256':None}
 
 
 def _binary_identity():
@@ -256,7 +272,7 @@ def validate_frame_bounds(spec, geometry, measurements):
         actual=bodies[name]['bbox']
         error=max(abs(a-b) for edge in ('min','max') for a,b in zip(actual[edge],expected[edge]))
         if not math.isfinite(error) or error > .1:
-            raise RuntimeError(f'{name}: frame datum envelope differs by {error:g} mm')
+            raise BuildValidationError(f'{name}: frame datum envelope differs by {error:g} mm')
         checks.append({'body':name, 'expected_bbox_mm':expected, 'max_error_mm':error, 'passed':True})
     return checks
 
@@ -275,7 +291,7 @@ def validate_wheel_bounds(assembly, measurements):
             error = max(abs(value-target) for edge in ('min', 'max')
                         for value, target in zip(actual[edge], expected[edge]))
             if not math.isfinite(error) or error > .1:
-                raise RuntimeError(f'{name}: wheel dimensions differ by {error:g} mm')
+                raise BuildValidationError(f'{name}: wheel dimensions differ by {error:g} mm')
             checks.append({'body': name, 'expected_bbox_mm': expected, 'max_error_mm': error, 'passed': True})
     return checks
 
@@ -295,7 +311,7 @@ def validate_front_end_bounds(assembly, measurements):
         error = max(abs(value-target) for edge in ('min', 'max')
                     for value, target in zip(actual[edge], expected[edge]))
         if not math.isfinite(error) or error > .1:
-            raise RuntimeError(f'{name}: front-end dimensions differ by {error:g} mm')
+            raise BuildValidationError(f'{name}: front-end dimensions differ by {error:g} mm')
         checks.append({'body': name, 'expected_bbox_mm': expected, 'max_error_mm': error, 'passed': True})
     return checks
 
@@ -329,7 +345,7 @@ def validate_seating_bounds(assembly, measurements):
         actual=bodies[name]['bbox']
         error=max(abs(value-target) for edge in ('min','max') for value,target in zip(actual[edge],expected[edge]))
         if not math.isfinite(error) or error > tolerance:
-            raise RuntimeError(f'{name}: seating dimensions differ by {error:g} mm (tolerance {tolerance:g} mm)')
+            raise BuildValidationError(f'{name}: seating dimensions differ by {error:g} mm (tolerance {tolerance:g} mm)')
         checks.append({'body':name,'expected_bbox_mm':expected,'max_error_mm':error,'tolerance_mm':tolerance,'passed':True})
     return checks
 
@@ -355,9 +371,9 @@ def validate_step_roundtrip(original, reopened):
     source = original.get('bodies')
     imported = reopened.get('bodies')
     if not isinstance(source, list) or not isinstance(imported, list) or not source or len(source) != len(imported):
-        raise RuntimeError('STEP body count differs from native model')
+        raise BuildValidationError('STEP body count differs from native model')
     if not all(valid_body(body) for body in source + imported):
-        raise RuntimeError('STEP or native body has invalid bounds, volume or closure')
+        raise BuildValidationError('STEP or native body has invalid bounds, volume or closure')
     remaining = list(imported)
     checks = []
     for body in source:
@@ -371,7 +387,7 @@ def validate_step_roundtrip(original, reopened):
         matches = [(err, index, candidate) for err, index, candidate in candidates
                    if all(math.isfinite(value) for value in err) and err[0] <= .1 and err[1] <= .001]
         if not matches:
-            raise RuntimeError(f"{body['name']}: no closed STEP body matches its bounds and volume")
+            raise BuildValidationError(f"{body['name']}: no closed STEP body matches its bounds and volume")
         err, index, candidate = min(matches, key=lambda match: (match[0][0], match[0][1]))
         remaining.pop(index)
         checks.append({'body':body['name'], 'step_body':candidate['name'], 'max_bbox_error_mm':err[0],
@@ -428,7 +444,7 @@ async def build_plan(spec, plan, document, *, root=None):
                     measurements=await call('measure',{})
                     write('measurements.json',measurements)
                     if not measurements.get('bodies') or not all(b.get('closed') for b in measurements['bodies']):
-                        raise RuntimeError('One or more frame bodies are not closed')
+                        raise BuildValidationError('One or more frame bodies are not closed')
                     checks=[]
                     for name,tube in plan['geometry']['tubes'].items():
                         measured=await call('measure',{'body':name})
@@ -438,7 +454,7 @@ async def build_plan(spec, plan, document, *, root=None):
                         relative_error=abs(actual-expected)/expected
                         closed=all(b.get('closed') is True for b in measured['bodies'])
                         if not math.isfinite(actual) or relative_error > .001 or not closed:
-                            raise RuntimeError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
+                            raise BuildValidationError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
                     frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
@@ -446,15 +462,19 @@ async def build_plan(spec, plan, document, *, root=None):
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     await call('save',{'path':str(folder/'frame.solidcraft')})
+                    await call('open', {'path':str(folder/'frame.solidcraft')})
+                    native_reopened = await call('measure', {})
+                    write('native-measurements.json', native_reopened)
+                    native_check = validate_step_roundtrip(measurements, native_reopened)
                     await call('export',{'path':str(folder/'frame.step')})
                     step_path = folder/'frame.step'
                     if 'SI_UNIT(.MILLI.,.METRE.)' not in step_path.read_text(errors='replace').upper():
-                        raise RuntimeError('STEP length units are not explicitly millimetres')
+                        raise BuildValidationError('STEP length units are not explicitly millimetres')
                     await call('open', {'path':str(step_path)})
                     reopened = await call('measure', {})
                     write('step-measurements.json', reopened)
                     step_check = validate_step_roundtrip(measurements, reopened)
-                    validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'limitations':plan['limitations']}
+                    validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
                     if wheel_checks:
                         validation['wheel_checks'] = wheel_checks
                     if front_end_checks:
@@ -464,9 +484,9 @@ async def build_plan(spec, plan, document, *, root=None):
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:
-                raise RuntimeError(f'Missing/empty artifact {name}')
+                raise BuildValidationError(f'Missing/empty artifact {name}')
         manifest = {'schema_version':1, 'document_sha256':_sha256(folder/'document.json'),
-                    'revision':_revision(), **plan['engine_metadata'],
+                    'revision':_revision(), 'solidcraft_backend':backend_identity(), **plan['engine_metadata'],
                     'artifacts':{name:{'sha256':_sha256(folder/name), 'bytes':(folder/name).stat().st_size}
                                  for name in ('frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json')},
                     'scope':'Study proxies and envelopes; not manufacturing-qualified.'}
