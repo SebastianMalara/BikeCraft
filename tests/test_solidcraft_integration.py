@@ -1,5 +1,6 @@
 """Opt in: builds two independent native files through the actual SolidCraft MCP."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import pytest
@@ -24,7 +25,21 @@ async def test_actual_solidcraft_build(tmp_path,spec):
     assert result['body_count']==(9 if spec.chainstay_layout=='tubular' else 10)
     folder=Path(result['directory'])
     assert json.loads((folder/'document.json').read_text())==document.model_dump(mode='json')
-    checks=json.loads((folder/'validation.json').read_text())['tube_checks']
+    validation=json.loads((folder/'validation.json').read_text())
+    checks=validation['tube_checks']
+    assert len(validation['frame_datum_checks']) == 4
+    assert all(item['passed'] for item in validation['frame_datum_checks'])
+    assert validation['step_roundtrip']['units'] == 'mm'
+    assert all(item['closed'] and item['passed'] for item in validation['step_roundtrip']['body_checks'])
+    manifest=json.loads((folder/'manifest.json').read_text())
+    assert manifest['contract_version'] == 1
+    assert manifest['engine']['id'] == 'rust-native'
+    assert len(manifest['binary_sha256']) == 64
+    assert len(manifest['host_adapter']['catalog_sha256']) == 64
+    assert len(manifest['document_sha256']) == 64
+    assert set(manifest['artifacts']) >= {'frame.step', 'frame.solidcraft'}
+    assert manifest['document_sha256'] == hashlib.sha256((folder/'document.json').read_bytes()).hexdigest()
+    assert manifest['artifacts']['frame.step']['sha256'] == hashlib.sha256((folder/'frame.step').read_bytes()).hexdigest()
     assert all(c['passed'] and c['closed'] for c in checks)
     interfaces=json.loads((folder/'interfaces.json').read_text())
     assert interfaces['datums']['head_top']['origin_mm']==[spec.reach,0,spec.stack]

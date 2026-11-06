@@ -8,6 +8,7 @@ description = "Native host for the BikeCraft core contract"
 
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }
+bikecraft-presentation = { path = "../bikecraft-presentation" }
 serde_json.workspace = true
 sha2 = "0.10"
 

@@ -71,9 +71,16 @@ def solve(spec: FrameSpec):
         else:
             path = [start, [-105, -48, 18], end] if side == 'Drive' else [start, end]
             chainstays[side] = {"points": path, "samples": path, "radius": None}
+    # Explicit study envelopes for the CAD adapter; not qualified production parts.
+    proxies = {"seatstays": {side: {"start": [st[0]+5, sign*spec.seat_od/2, st[2]-20],
+                                    "end": [rear[0], sign*spec.rear_old/2, rear[2]],
+                                    "od": 16, "wall": .8}
+                              for side, sign in [('Left', 1), ('Drive', -1)]},
+               "chainstay": {"od": 19, "wall": .9}, "legacy_yoke": {"diameter": 18},
+               "bb_default_wall": 2, "seat_straight_radius_parameter": 80}
     return {"coordinates":"BB origin; X forward, Y left, Z up; millimetres", "points":points,
             "steering_axis":u,"tubes":tubes,"seat_path":[points["bb"],bend,st],
-            "seat_curve":seat,"chainstay_paths":chainstays,
+            "seat_curve":seat,"chainstay_paths":chainstays,"study_proxies":proxies,
             "wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":math.degrees(theta),
             "warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.",
                         "Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.",

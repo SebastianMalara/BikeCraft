@@ -58,10 +58,22 @@ const tubeFields = new Set(["top_tube", "down_tube"]);
 const wheelDriven = new Set(["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"]);
 const frameLockExceptions = new Set([...wheelDriven, "fork_length", "fork_offset", "lower_headset_stack"]);
 
+function studioIcon(name) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  svg.classList.add("icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(namespace, "use");
+  use.setAttribute("href", "#icon-" + name);
+  svg.append(use);
+  return svg;
+}
+
 // Native disclosures keep keyboard operation and expanded state in the browser.
 // Opening a group never replaces controls or changes the project document.
 const inspectorPanels = new Map();
-function disclosure(id, title, hint, open = false) {
+function disclosure(id, title, hint, icon, open = false) {
   const panel = document.createElement("details");
   panel.id = id;
   panel.className = "inspector-section";
@@ -72,7 +84,8 @@ function disclosure(id, title, hint, open = false) {
   label.textContent = title;
   const description = document.createElement("small");
   description.textContent = hint;
-  summary.append(label, description);
+  label.append(description);
+  summary.append(studioIcon(icon), label);
   const content = document.createElement("div");
   content.className = "section-content";
   panel.append(summary, content);
@@ -80,11 +93,11 @@ function disclosure(id, title, hint, open = false) {
   inspectorPanels.set(id, {panel, content, summary});
   return content;
 }
-const geometryPanel = disclosure("panel-geometry", "Geometria telaio", "Posizione, carro e altezza del movimento", true);
-const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, piantone, giunzioni e movimento");
-const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi");
-const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio");
-const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto");
+const geometryPanel = disclosure("panel-geometry", "Geometria telaio", "Posizione, carro e altezza del movimento", "geometry", true);
+const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, piantone, giunzioni e movimento", "tubes");
+const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi", "wheel");
+const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
+const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput);
 
 function revealControl(control, focus = false) {
@@ -1071,7 +1084,7 @@ $("#build").addEventListener("click", async () => {
   clearDownloads();
   status("SolidCraft sta generando il modello…");
   try {
-    const result = await api("/api/build", {document: documentState});
+    const result = await api("/api/build", {document: documentState, core: coreResources.core});
     $("#native").href = result.download.native;
     $("#step").href = result.download.step;
     $("#downloads").hidden = false;

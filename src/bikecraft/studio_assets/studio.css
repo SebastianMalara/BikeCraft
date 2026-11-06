@@ -24,6 +24,9 @@ h1 { font-size: clamp(27px, 3vw, 38px); letter-spacing: -.045em; margin: 4px 0 0
 h2 { font-size: 18px; margin: 0; }
 .actions, .tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button, #downloads a { border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; background: white; color: #1e3027; font: 600 13px system-ui; cursor: pointer; }
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.icon-library { position: absolute; overflow: hidden; }
+.icon { display: block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #336e4b; outline-offset: 2px; }
 .primary, .tabs button[aria-pressed="true"] { background: #213d30; color: white; border-color: #213d30; }
@@ -68,7 +71,7 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 #downloads a { display: inline-block; text-decoration: none; margin: 5px; }
 #downloads p { margin: 6px 0 0; }
 @media(max-width: 760px) { .workspace { grid-template-columns: minmax(0,1fr); } #drawing { height: 330px; } }
-@media(max-width: 420px) { main { padding: 16px 10px; } .topbar { padding: 11px; } .version { display: none; } .metrics div { padding: 9px; } .metrics dd { font-size: 17px; } }
+@media(max-width: 420px) { main { padding: 16px 10px; } .topbar { padding: 11px; } .version { display: none; } .tabs .with-icon { padding-inline: 7px; gap: 5px; } .metrics div { padding: 9px; } .metrics dd { font-size: 17px; } }
 .wheel-panel > button { margin: 0 4px 8px 0; }
 .wheel-panel > button[aria-pressed="true"] { background: #e3eee4; border-color: #607d68; }
 .front-end-panel { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
@@ -97,8 +100,12 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 /* Progressive inspector: a stable list of task groups, one expanded at a time. */
 [hidden] { display: none !important; }
 .inspector-section { border-top: 1px solid var(--line); margin-top: 10px; }
-.inspector-section > summary { padding: 12px 2px; cursor: pointer; font-size: 14px; font-weight: 650; }
-.inspector-section > summary small { display: block; margin: 4px 0 0 17px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.inspector-section > summary { display: grid; grid-template-columns: 18px minmax(0, 1fr) 12px; align-items: start; gap: 8px; padding: 12px 2px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 650; }
+.inspector-section > summary::-webkit-details-marker { display: none; }
+.inspector-section > summary .icon { width: 18px; height: 18px; margin-top: 1px; }
+.inspector-section > summary small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.inspector-section > summary::after { content: ""; width: 7px; height: 7px; margin-top: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.inspector-section[open] > summary::after { transform: rotate(45deg); }
 .inspector-section[open] > summary { color: #285f3d; }
 .section-content { padding: 0 2px 8px; }
 .advanced-controls { margin-top: 12px; font-size: 12px; }

@@ -1,18 +1,19 @@
 """Deterministic CAD compiler. Each build runs its own headless SolidCraft MCP."""
 import asyncio
 import json
+import hashlib
 import math
 import os
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
-from .interfaces import frame_interfaces
-from .geometry import solve, sub, unit, cross, norm
-from .assembly import effective_frame, resolve_assembly
+from .geometry import sub, unit, cross, norm
+from . import native_runtime
 
 
 def command(command_id, **params):
@@ -58,9 +59,35 @@ def bent_tube(name, curve, od, wall):
     ]
 
 
-def compile_frame(spec: FrameSpec):
-    geometry = solve(spec)
+def _binary_identity():
+    try:
+        return _sha256(native_runtime.binary_path())
+    except OSError as exc:
+        raise native_runtime.NativeCoreUnavailable('Il binario del motore nativo non è leggibile.') from exc
+
+
+def _native_resolve(operation, document):
+    before = _binary_identity()
+    response = native_runtime.execute({'contract_version': 1, 'operation': operation,
+                                       'payload': {'document': document}})
+    if not response['ok']:
+        raise native_runtime.NativeCoreError(response)
+    if _binary_identity() != before:
+        raise native_runtime.NativeCoreUnavailable('Il binario del motore è cambiato durante il calcolo.')
+    return response, before
+
+
+def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None):
+    document = document or from_geometry(spec, origin_format='legacy_v0.1')
+    if document.geometry != spec:
+        raise ValueError('Document geometry does not match the requested build')
+    response, binary_sha256 = _native_resolve('frame.solve', document.model_dump(mode='json'))
+    return _compile_frame(spec, response['result'], response, binary_sha256)
+
+
+def _compile_frame(spec, geometry, response, binary_sha256):
     p=geometry['points']
+    proxies = geometry['study_proxies']
     cmds=[]
     # Master centreline sketch stays as a readable reference in the native document.
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
@@ -76,9 +103,9 @@ def compile_frame(spec: FrameSpec):
         cmds += round_tube(name, tube['start'],tube['end'],tube['stock']['od'],tube['profile'])
     cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
     # The shell bore represents an envelope. Threading is a separate operation.
-    bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else 2
+    bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else proxies['bb_default_wall']
     cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,bb_wall),(spec.bb_width,bb_wall)])
-    seat_radius = geometry['seat_curve']['radius'] or 80
+    seat_radius = geometry['seat_curve']['radius'] or proxies['seat_straight_radius_parameter']
     cmds += [command('parameters.add',name='Seat_bend_radius',expression=f'{seat_radius} mm',comment='Study radius; measure the original frame'),
              command('parameters.add',name='Seat_OD',expression=f'{spec.seat_od} mm'),
              command('parameters.add',name='Seat_wall',expression=f'{spec.seat_wall} mm'),
@@ -95,25 +122,26 @@ def compile_frame(spec: FrameSpec):
         stay = geometry['chainstay_paths'][side]
         start, *middle, end = stay['points']
         if spec.chainstay_layout == 'tubular':
-            cmds += bent_tube(side+'_chainstay_PROXY', stay, 19, .9)
+            cmds += bent_tube(side+'_chainstay_PROXY', stay, proxies['chainstay']['od'], proxies['chainstay']['wall'])
         elif side == 'Drive':
             # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
             yoke_end=middle[0]
             delta=sub(yoke_end,start)
-            cmds.append(command('solid.cylinder',diameter=18,height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
+            cmds.append(command('solid.cylinder',diameter=proxies['legacy_yoke']['diameter'],height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
             start=yoke_end
         if spec.chainstay_layout == 'legacy_yoke':
             length=norm(sub(end,start))
-            cmds+=round_tube(side+'_chainstay_PROXY',start,end,19,[(0,.9),(length,.9)])
-        upper=[p['seat_top'][0]+5,(spec.seat_od/2)*(1 if y>0 else -1),p['seat_top'][2]-20]
+            cmds+=round_tube(side+'_chainstay_PROXY',start,end,proxies['chainstay']['od'],[(0,proxies['chainstay']['wall']),(length,proxies['chainstay']['wall'])])
+        seatstay = proxies['seatstays'][side]
+        upper, end = seatstay['start'], seatstay['end']
         length=norm(sub(end,upper))
-        cmds+=round_tube(side+'_seatstay_PROXY',upper,end,16,[(0,.8),(length,.8)])
+        cmds+=round_tube(side+'_seatstay_PROXY',upper,end,seatstay['od'],[(0,seatstay['wall']),(length,seatstay['wall'])])
     bodies=[c['params']['body_name'] for c in cmds if c['command'].startswith('solid.') and 'body_name' in c['params']]
     cmds += [command('browser.visibility',folder='sketches',visible=False),
              command('material.assign',bodies=bodies,material='Steel'),
              command('appearance.assign',bodies=bodies,color='#b9c98e'),
              command('appearance.assign',bodies=['top_tube','down_tube'],color='#8cb65a')]
-    return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'commands':cmds,
+    return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Only top and down tubes use catalogued butting. Remaining frame bodies are explicitly named proxies.',
                            'Frame geometry is parametric in BikeCraft JSON: regenerate after changing reach/stack. Native fixed profiles are not a fully associative CAD frame.',
@@ -141,13 +169,15 @@ def output_root():
 async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None):
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
-    return await build_plan(spec, compile_frame(spec), document, root=root)
+    return await build_plan(spec, compile_frame(spec, document=document), document, root=root)
 
 
 def compile_assembly(document):
-    spec = effective_frame(document)
-    plan = compile_frame(spec)
-    assembly = resolve_assembly(document, geometry=plan['geometry'])
+    raw = document.model_dump(mode='json')
+    response, binary_sha256 = _native_resolve('assembly.solve', raw)
+    assembly = response['result']
+    spec = FrameSpec.model_validate(native_runtime.preview(raw, 'side')['effective_geometry'])
+    plan = _compile_frame(spec, assembly['geometry'], response, binary_sha256)
     plan['assembly'] = assembly
     plan['limitations'][-1:] = [
         'Wheels use simplified, axisymmetric tire, rim and hub solids. Spokes, bearings and drive/brake interfaces are omitted.',
@@ -177,7 +207,29 @@ def compile_assembly(document):
 
 async def build_assembly(document, *, root=None):
     plan = compile_assembly(document)
-    return await build_plan(effective_frame(document), plan, document, root=root)
+    return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root)
+
+
+def validate_frame_bounds(spec, geometry, measurements):
+    """Check straight tube envelopes against native-core frame datums, in mm."""
+    points = geometry['points']
+    bodies = {body['name']:body for body in measurements['bodies']}
+    cylinders = [(name, tube['start'], tube['end'], tube['stock']['od'])
+                 for name, tube in geometry['tubes'].items()]
+    cylinders.extend([('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od),
+                      ('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od)])
+    checks=[]
+    for name,start,end,diameter in cylinders:
+        axis=unit(sub(end,start))
+        extents=[diameter/2 * math.sqrt(max(0,1-component**2)) for component in axis]
+        expected={'min':[min(a,b)-r for a,b,r in zip(start,end,extents)],
+                  'max':[max(a,b)+r for a,b,r in zip(start,end,extents)]}
+        actual=bodies[name]['bbox']
+        error=max(abs(a-b) for edge in ('min','max') for a,b in zip(actual[edge],expected[edge]))
+        if not math.isfinite(error) or error > .1:
+            raise RuntimeError(f'{name}: frame datum envelope differs by {error:g} mm')
+        checks.append({'body':name, 'expected_bbox_mm':expected, 'max_error_mm':error, 'passed':True})
+    return checks
 
 
 def validate_wheel_bounds(assembly, measurements):
@@ -219,6 +271,67 @@ def validate_front_end_bounds(assembly, measurements):
     return checks
 
 
+def validate_step_roundtrip(original, reopened):
+    """Match reopened bodies geometrically; STEP import may rename bodies."""
+    def valid_body(body):
+        if (not isinstance(body, dict) or body.get('closed') is not True or
+                not isinstance(body.get('name'), str) or not body['name']):
+            return False
+        volume = body.get('volume_mm3')
+        if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not math.isfinite(volume) or volume <= 0:
+            return False
+        bbox = body.get('bbox')
+        if not isinstance(bbox, dict):
+            return False
+        lower, upper = bbox.get('min'), bbox.get('max')
+        if not (isinstance(lower, list) and isinstance(upper, list) and len(lower) == len(upper) == 3):
+            return False
+        return all(not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+                   for value in lower + upper) and all(a < b for a, b in zip(lower, upper))
+
+    source = original.get('bodies')
+    imported = reopened.get('bodies')
+    if not isinstance(source, list) or not isinstance(imported, list) or not source or len(source) != len(imported):
+        raise RuntimeError('STEP body count differs from native model')
+    if not all(valid_body(body) for body in source + imported):
+        raise RuntimeError('STEP or native body has invalid bounds, volume or closure')
+    remaining = list(imported)
+    checks = []
+    for body in source:
+        def errors(candidate):
+            bbox_error = max(abs(a-b) for edge in ('min', 'max')
+                             for a, b in zip(body['bbox'][edge], candidate['bbox'][edge]))
+            volume_error = abs(candidate['volume_mm3'] - body['volume_mm3']) / body['volume_mm3']
+            return bbox_error, volume_error
+        candidates = [(errors(candidate), index, candidate) for index, candidate in enumerate(remaining)
+                      if candidate.get('closed') is True]
+        matches = [(err, index, candidate) for err, index, candidate in candidates
+                   if all(math.isfinite(value) for value in err) and err[0] <= .1 and err[1] <= .001]
+        if not matches:
+            raise RuntimeError(f"{body['name']}: no closed STEP body matches its bounds and volume")
+        err, index, candidate = min(matches, key=lambda match: (match[0][0], match[0][1]))
+        remaining.pop(index)
+        checks.append({'body':body['name'], 'step_body':candidate['name'], 'max_bbox_error_mm':err[0],
+                       'relative_volume_error':err[1], 'closed':True, 'passed':True})
+    return {'units':'mm', 'body_checks':checks, 'bbox_tolerance_mm':.1,
+            'relative_volume_tolerance':.001, 'datum_validation':
+            'World-coordinate body bounds checked against the generated model; abstract frame datums are not STEP entities.'}
+
+
+def _sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _revision():
+    try:
+        root = Path(__file__).resolve().parents[2]
+        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True, stderr=subprocess.DEVNULL, timeout=5).strip()
+        dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=root, text=True, stderr=subprocess.DEVNULL, timeout=5).strip())
+        return {'head':head, 'dirty':dirty}
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return {'head':None, 'dirty':None}
+
+
 async def build_plan(spec, plan, document, *, root=None):
     root=(root or output_root()).resolve()
     root.mkdir(parents=True,exist_ok=True)
@@ -228,7 +341,9 @@ async def build_plan(spec, plan, document, *, root=None):
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
     write('document.json',document.model_dump())
-    write('interfaces.json',frame_interfaces(spec))
+    write('interfaces.json',native_runtime.run('frame.interfaces', {'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')}))
+    if _binary_identity() != plan['engine_metadata']['binary_sha256']:
+        raise native_runtime.NativeCoreUnavailable('Il binario del motore è cambiato durante la preparazione CAD.')
     executable=os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
     if not executable:
         write('status.json',{'status':'failed','reason':'solidcraft-cli not found'})
@@ -263,11 +378,19 @@ async def build_plan(spec, plan, document, *, root=None):
                             raise RuntimeError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
+                    frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     await call('save',{'path':str(folder/'frame.solidcraft')})
                     await call('export',{'path':str(folder/'frame.step')})
-                    validation = {'tube_checks':checks,'limitations':plan['limitations']}
+                    step_path = folder/'frame.step'
+                    if 'SI_UNIT(.MILLI.,.METRE.)' not in step_path.read_text(errors='replace').upper():
+                        raise RuntimeError('STEP length units are not explicitly millimetres')
+                    await call('open', {'path':str(step_path)})
+                    reopened = await call('measure', {})
+                    write('step-measurements.json', reopened)
+                    step_check = validate_step_roundtrip(measurements, reopened)
+                    validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'limitations':plan['limitations']}
                     if wheel_checks:
                         validation['wheel_checks'] = wheel_checks
                     if front_end_checks:
@@ -276,6 +399,12 @@ async def build_plan(spec, plan, document, *, root=None):
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:
                 raise RuntimeError(f'Missing/empty artifact {name}')
+        manifest = {'schema_version':1, 'document_sha256':_sha256(folder/'document.json'),
+                    'revision':_revision(), **plan['engine_metadata'],
+                    'artifacts':{name:{'sha256':_sha256(folder/name), 'bytes':(folder/name).stat().st_size}
+                                 for name in ('frame.solidcraft','frame.step','validation.json','interfaces.json','plan.json')},
+                    'scope':'Study proxies and envelopes; not manufacturing-qualified.'}
+        write('manifest.json',manifest)
         report={'status':'complete','directory':str(folder),'native':str(folder/'frame.solidcraft'),'step':str(folder/'frame.step'),
                 'body_count':len(design.get('bodies',[])),'limitations':plan['limitations'],'warnings':plan['geometry']['warnings']}
         write('status.json',report)

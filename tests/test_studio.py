@@ -332,3 +332,43 @@ def test_worker_assets_are_same_origin_and_missing_build_is_recoverable(studio, 
     assert b"'unsafe-eval'" not in headers
     assert request(studio, 'GET', '/wasm/bikecraft_wasm_bg.wasm', host='attacker.example')[0] == 403
     assert request(studio, 'GET', '/wasm/../../data/catalog.json')[0] == 404
+
+
+def test_build_requires_matching_engine_and_does_not_accept_cad_commands(studio, monkeypatch):
+    import copy
+    _, bootstrap = request(studio, 'GET', '/api/project')
+    def forbidden(*args, **kwargs):
+        pytest.fail('Rejected requests must never start SolidCraft')
+    monkeypatch.setattr('bikecraft.studio.build_frame', forbidden)
+    payload = {'document': bootstrap['document'], 'core': bootstrap['core']}
+    assert request(studio, 'POST', '/api/build', payload)[0] == 403
+    for mutation in ('missing_core', 'engine', 'generators', 'boolean_version', 'commands', 'script', 'changes'):
+        invalid = copy.deepcopy(payload)
+        if mutation == 'missing_core':
+            del invalid['core']
+        elif mutation == 'engine':
+            invalid['core']['engine_version'] = 'old'
+        elif mutation == 'generators':
+            invalid['core']['generator_versions']['geometry'] = 'old'
+        elif mutation == 'boolean_version':
+            invalid['core']['contract_version'] = True
+        else:
+            invalid[mutation] = []
+        assert request(studio, 'POST', '/api/build', invalid, bootstrap['token'])[0] == 422
+    payload['document']['geometry']['reach'] = -100
+    assert request(studio, 'POST', '/api/build', payload, bootstrap['token'])[0] == 422
+
+
+def test_native_failure_is_visible_and_preserves_current_project(studio, monkeypatch):
+    from bikecraft import native_runtime
+    _, initial = request(studio, 'GET', '/api/project')
+    with monkeypatch.context() as patch:
+        def unavailable(*args, **kwargs):
+            raise native_runtime.NativeCoreUnavailable('details only for CLI')
+        patch.setattr(native_runtime, 'execute', unavailable)
+        status, failure = request(studio, 'GET', '/api/project')
+        assert status == 503 and failure['error'].startswith('Motore locale')
+        assert 'details only for CLI' not in failure['error']
+        assert request(studio, 'POST', '/api/build', {
+            'document': initial['document'], 'core': initial['core']}, initial['token'])[0] == 503
+    assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']

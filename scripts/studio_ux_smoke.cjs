@@ -74,6 +74,23 @@ async function assertNoHorizontalOverflow(page) {
   assert.equal(width, viewport);
 }
 
+async function assertLabeledIcons(page) {
+  const labels = ['Nuovo', 'Apri JSON', 'Importa CSV', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta SVG'];
+  for (const name of labels) {
+    const button = page.getByRole('button', { name, exact: true });
+    assert.equal(await button.isVisible(), true, name);
+    assert.equal(await button.locator('svg[aria-hidden="true"][focusable="false"]').count(), 1, name);
+  }
+  const groupIcons = page.locator('.inspector-section > summary > svg[aria-hidden="true"][focusable="false"]');
+  assert.equal(await groupIcons.count(), panelIds.length);
+  const drawn = await page.locator('.with-icon:visible > .icon, .inspector-section > summary > .icon')
+    .evaluateAll((icons) => icons.every((icon) => {
+      const bounds = icon.getBBox();
+      return bounds.width > 0 && bounds.height > 0;
+    }));
+  assert.equal(drawn, true);
+}
+
 async function clickDrawingStroke(page, locator, point) {
   await locator.scrollIntoViewIfNeeded();
   const { x, y } = await locator.evaluate((element, kind) => {
@@ -156,12 +173,19 @@ async function run() {
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const pageErrors = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(page);
     await page.goto(studioUrl.href);
     await waitUntilReady(page);
     await assertOpenPanel(page, 'panel-geometry');
+    await assertLabeledIcons(page);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-controls-desktop.png') });
+    await page.locator('#panel-geometry > summary').press('Space');
+    assert.equal(await page.locator(`${selector}[open]`).count(), 0);
+    await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-inspector-desktop.png') });
+    await openPanel(page, 'panel-geometry', 'Space');
     const cockpitView = page.locator('[data-view="cockpit"]');
 
     await page.locator('#new').click();
@@ -310,6 +334,11 @@ async function run() {
     await observePreview(mobile);
     await mobile.goto(studioUrl.href);
     await waitUntilReady(mobile);
+    await assertLabeledIcons(mobile);
+    const viewRows = await mobile.locator('[data-view]').evaluateAll((buttons) =>
+      new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
+    assert.equal(viewRows, 1, 'The three labeled views fit on one row at 390 CSS px');
+    await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-controls-mobile.png') });
     await mobile.locator('#file').setInputFiles(upload);
     await waitUntilReady(mobile);
     await assertOpenPanel(mobile, 'panel-geometry');

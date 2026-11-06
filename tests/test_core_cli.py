@@ -20,7 +20,9 @@ def test_contract_cli_schema_success_and_structured_failure(tmp_path):
     result = invoke('core-run', str(path))
     assert result.returncode == 0, result.stderr
     created = json.loads(result.stdout)
-    assert created['ok'] and created['engine']['id'] == 'python-reference'
+    assert created['ok'] and created['engine']['id'] == 'rust-native'
+    reference = invoke('core-run', str(path), '--reference')
+    assert json.loads(reference.stdout)['engine']['id'] == 'python-reference'
     path.write_text(json.dumps({'contract_version':2,'operation':'project.new','payload':{}}))
     result = invoke('core-run', str(path))
     assert result.returncode == 2

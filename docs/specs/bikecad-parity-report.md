@@ -1,6 +1,6 @@
 # Rapporto di parità BikeCAD Pro
 
-Aggiornamento: 6 novembre 2026. Stato della revisione: evidenze CORE-03 e suite locale verificate; revisione CI nella PR. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
+Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 verificato localmente, PR da aprire. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
 ## Come leggere il rapporto
 
@@ -29,7 +29,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-002 | Interfacce e posizionamento | **Parziale**: trasformazioni e riferimenti; montaggio completo e compatibilità degli standard restano aperti. | [Test posizionamento](../../tests/test_core_contract.py) |
 | BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**: tubi e carro con limitazioni geometriche; sezioni, sagomature e attacchi completi restano aperti. | [Geometria](../../src/bikecraft/geometry.py) · [matrice](bikecad-coverage.md#matrice-di-copertura) |
 | BC-004 | Import e scambio | **Parziale**: caso CSV 20.1 verificato sopra; varianti, altre lingue e BCAD nativo non verificati. | [Test CSV](../../tests/test_bikecad_export.py) |
-| BC-005 | Build CAD ed export 3D | **Parziale**: build SolidCraft/STEP per le geometrie implementate; assieme completo e equivalenza all'export Pro non verificati. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) |
+| BC-005 | Build CAD ed export 3D | **Parziale**: build SolidCraft/STEP sul core nativo, manifest e riapertura STEP con verifiche dimensionali; assieme completo ed equivalenza all'export Pro non verificati. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) · [Percorso editor–STEP](../../tests/test_native_studio_build.py) |
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: parti generiche e varianti manubrio; librerie riutilizzabili, modelli e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
 | BC-009 | Ruote e metriche a terra | **Parziale**: ruote generiche e raggi differenti; raggiatura e varianti BikeCAD non verificate. | [Test assieme](../../tests/test_assembly.py) |
 | BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
@@ -39,7 +39,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-015 | Distinta, massa e baricentro | **Assente** per distinta, massa e baricentro della bici: i volumi di singoli tubi sono solo un prerequisito e non costituiscono una stima della massa complessiva. | [Test volume](../../tests/test_core_contract.py) |
 | BC-016 | Rider e fit | **Assente** per il flusso fit configurabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
-| BC-019 | Automazione MCP | **Parziale**: operazioni BikeCraft esposte; non è una funzione di parità Pro e le interfacce non coprono ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
+| BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
 | BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
@@ -51,6 +51,14 @@ Il porting Rust e l'integrazione WASM/Worker sono avanzamenti tecnici: **aggiung
 La misurazione in Chrome 156 ha registrato avvio di circa 25,8 ms, p95 a caldo di circa 0,30 ms per solve e 0,40 ms per preview, memoria lineare di 1.441.792 byte e risposte decodificate di 9.273 byte per il binding JS e 802.993 byte per WASM. Il contesto browser era nuovo; avvio include import, inizializzazione WASM e costruzione del motore, mentre i tempi a caldo usano 10 riscaldamenti e 100 chiamate ciascuno, inclusi serializzazione e parsing JSON. Non includono layout, rendering o memoria totale del processo e non dimostrano un'accelerazione rispetto ad altri motori. Il report generato è `build/wasm/parity-report.json`; i valori dipendono dall'ambiente della prova.
 
 Priorità di prodotto: completare e verificare l'assieme generico e i suoi export; aggiungere misure e interferenze con pose dichiarate; poi sgolature, dime e tavole riproducibili. In parallelo ampliare il confronto con export BikeCAD reali, configurazioni e convenzioni diverse, e verificare separatamente i flussi della versione aggiornata. Le [prove di uscita della roadmap](bikecad-pro-roadmap.md#tappe-e-prove-di-uscita) definiscono la chiusura delle tappe.
+
+## Incremento CORE-04 e GUI
+
+**Delta funzionale BikeCAD: zero nuove funzioni equivalenti dichiarate.** Il passaggio di CLI, MCP e generazione CAD al core nativo conserva le famiglie implementate. Aumentano le verifiche dell’export e la tracciabilità: manifest con documento, binario, catalogo e artefatti; STEP riaperto con controllo di unità, corpi chiusi, volumi e ingombri. Queste verifiche non provano la coincidenza con lo STEP di BikeCAD, né la producibilità dei componenti. I datum astratti sono controllati attraverso gli ingombri globali, non esportati come entità STEP. BC-005 resta **parziale**.
+
+Le icone affiancano le etichette di azioni, viste e gruppi; non introducono nuove viste o capacità di disegno. Sono stati verificati tastiera, mobile e recupero degli errori. Il test a 720 × 500 CSS px è un proxy di reflow: zoom reale al 200% e screen reader restano non verificati. Il nuovo strumento MCP restituisce il contratto nativo completo senza cambiare le risposte degli strumenti esistenti; è un avanzamento BikeCraft, non una prova di equivalenza a BikeCAD.
+
+Prove locali dell’incremento: **332 test Python**, incluse integrazioni Rust, MCP reale, SolidCraft e HTTP editor–download; **21 test Rust**; **26 casi WASM** confrontati con Python e nativo e **14 anteprime** confrontate con il riferimento Python. Prove GUI e quattro scenari Worker passati. Nessun nuovo caso diretto BikeCAD eseguito. [Adapter e limiti](core-native-adapters.md) · [Protocollo nativo](../../tests/test_native_runtime.py) · [Canali](../../tests/test_native_channels.py) · [STEP](../../tests/test_solidcraft_native.py) · [UX-SOP](studio-ux.md).
 
 ## Aggiornamento a ogni PR
 

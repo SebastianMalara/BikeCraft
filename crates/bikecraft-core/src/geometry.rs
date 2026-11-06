@@ -140,8 +140,19 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         };
         stays.insert(side.into(), path);
     }
+    // Construction proxies describe study envelopes, not qualified frame parts.
+    let mut seatstays = serde_json::Map::new();
+    for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
+        seatstays.insert(
+            side.into(),
+            json!({"start": [st[0]+5., sign*spec.seat_od/2., st[2]-20.],
+            "end": [rear[0], sign*spec.rear_old/2., rear[2]], "od":16., "wall":0.8}),
+        );
+    }
+    let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
+        "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
     Ok(
-        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
+        json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":[bb,bend,st],"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]}),
     )
 }
 #[cfg(test)]

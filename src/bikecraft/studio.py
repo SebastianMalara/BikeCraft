@@ -9,13 +9,15 @@ from importlib.resources import files
 from pathlib import Path
 
 from .catalog import load_catalog
-from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly, add_front_end
+from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
-from .projects import create_project, list_project_presets, geometry_controls
+from .projects import geometry_controls
 from .presets import CSVImportPreset, import_with_preset
 from .solidcraft import build_assembly, build_frame
+# Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
+from . import native_runtime
 
 
 ASSETS = {
@@ -29,7 +31,8 @@ ASSETS = {
 }
 
 
-def preview(document, view="side"):
+def reference_preview(document, view="side"):
+    """Frozen Python path for regression comparison, never a production fallback."""
     resolved = resolve_assembly(document) if isinstance(document, AssemblyDocument) else None
     spec = effective_frame(document) if resolved else document.geometry
     geometry = resolved["geometry"] if resolved else solve(spec)
@@ -49,6 +52,11 @@ def preview(document, view="side"):
     }
 
 
+def preview(document, view="side"):
+    payload = document.model_dump(mode="json") if hasattr(document, "model_dump") else document
+    return native_runtime.preview(payload, view)
+
+
 def make_server(document, port):
     token = secrets.token_urlsafe(24)
     artifacts = {}
@@ -56,8 +64,9 @@ def make_server(document, port):
     catalog = load_catalog()
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
     resource_metadata = {
-        "core": {"contract_version": 1, "engine_version": "0.1.0",
-                 "generator_versions": dict.fromkeys(("geometry", "tubes", "wheels", "front_end"), "rust-0.1.0")},
+        "core": {"contract_version": native_runtime.CONTRACT_VERSION,
+                 "engine_version": native_runtime.ENGINE_VERSION,
+                 "generator_versions": native_runtime.GENERATOR_VERSIONS},
         "core_resources_json": resources_json,
         "core_resources_sha256": hashlib.sha256(resources_json.encode()).hexdigest(),
         "catalog_sha256": hashlib.sha256(files("bikecraft").joinpath("data/catalog.json").read_bytes()).hexdigest(),
@@ -93,8 +102,14 @@ def make_server(document, port):
                 else:
                     self.send_data(200, asset.read_bytes(), media)
             elif self.path == "/api/project":
-                self.reply(200, {"token": token, "tubes": catalog["tubes"],
-                                 "presets": list_project_presets(), **preview(document), **resource_metadata})
+                try:
+                    self.reply(200, {"token": token, "tubes": catalog["tubes"],
+                                     "presets": native_runtime.run("project.presets", {})["presets"],
+                                     **preview(document), **resource_metadata})
+                except native_runtime.NativeCoreUnavailable:
+                    self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
+                except native_runtime.NativeCoreError as exc:
+                    self.reply(422, {"error": str(exc), "errors": exc.errors})
             elif self.path in artifacts:
                 path = artifacts[self.path]
                 self.send_data(200, path.read_bytes(), "application/octet-stream", filename=path.name)
@@ -116,11 +131,12 @@ def make_server(document, port):
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
                 if self.path == "/api/new":
-                    active = create_project(payload.get("preset", "blank"), payload.get("name"))
+                    active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
+                                                               "name": payload.get("name")})["document"]
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
                 if self.path == "/api/front-end":
-                    active = add_front_end(load_project(payload.get("document")))
+                    active = native_runtime.run("assembly.front_end", {"document": payload.get("document")})["document"]
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
                 if self.path == "/api/import-csv":
@@ -138,12 +154,19 @@ def make_server(document, port):
                 wheel_changes = payload.get("wheel_changes", {})
                 if not isinstance(wheel_changes, dict) or not all(isinstance(edits, dict) for edits in wheel_changes.values()):
                     raise ValueError("Modifiche alle ruote non valide.")
-                active = apply_project_changes(
-                    load_project(payload.get("document")), payload.get("changes", {}), wheel_changes,
-                    mode=payload.get("control_mode"), values=payload.get("controls"),
-                    constraints=payload.get("constraints"),
-                    front_end_changes=payload.get("front_end_changes"),
-                )
+                if self.path == "/api/build":
+                    if set(payload) != {"document", "core"}:
+                        raise ValueError("La generazione accetta solo documento e versione del motore.")
+                    core = payload["core"]
+                    if (not isinstance(core, dict) or type(core.get("contract_version")) is not int or
+                            core != resource_metadata["core"]):
+                        raise ValueError("Versione del progetto incompatibile. Ricarica l’editor prima di generare.")
+                active = native_runtime.run("project.geometry", {
+                    "document": payload.get("document"), "changes": payload.get("changes", {}),
+                    "wheel_changes": wheel_changes, "mode": payload.get("control_mode"),
+                    "values": payload.get("controls"), "constraints": payload.get("constraints"),
+                    "front_end_changes": payload.get("front_end_changes", {}),
+                })["document"]
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
@@ -151,6 +174,7 @@ def make_server(document, port):
                     self.reply(409, {"error": "È già in corso una generazione SolidCraft."})
                     return
                 try:
+                    active = load_project(active)
                     job = build_assembly(active) if isinstance(active, AssemblyDocument) else build_frame(active.geometry, document=active)
                     result = asyncio.run(job)
                     prefix = f"/download/{secrets.token_urlsafe(18)}"
@@ -160,6 +184,12 @@ def make_server(document, port):
                     self.reply(200, {**result, "download": {"native": f"{prefix}/native", "step": f"{prefix}/step"}})
                 finally:
                     build_lock.release()
+            except native_runtime.NativeCoreUnavailable:
+                self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
+            except native_runtime.NativeCoreError as exc:
+                self.reply(422, {"error": str(exc), "errors": exc.errors})
+            except RecursionError:
+                self.reply(422, {"error": "Il documento contiene troppi livelli annidati."})
             except (ValueError, KeyError, ArithmeticError, TypeError) as exc:
                 self.reply(422, {"error": str(exc)})
             except Exception as exc:
@@ -168,7 +198,6 @@ def make_server(document, port):
         def log_message(self, format, *args):
             pass
 
-    preview(document)
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 

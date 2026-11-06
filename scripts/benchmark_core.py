@@ -28,7 +28,7 @@ except ImportError:
 import bikecraft
 from bikecraft.assembly import AssemblyDocument, load_project
 from bikecraft.reference_engine import catalog_metadata, execute
-from bikecraft.studio import preview
+from bikecraft.studio import reference_preview as preview
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'tests/fixtures/core_contract/v1'
