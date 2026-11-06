@@ -155,6 +155,32 @@ def main():
         'seating_changes': {'insertion_mm': 10}})
     add('seating-dropper-invalid', 'assembly.seating', {'document': seated,
         'changes': {'post_kind': 'dropper', 'dropper_travel_mm': 150, 'dropper_compression_mm': 151}})
+    def seat_control_step(label, operation, payload):
+        add(label, operation, payload)
+        reference = execute({'contract_version':1,'operation':operation,'payload':payload})
+        if not reference['ok']:
+            raise RuntimeError(f'{label} failed: {reference["errors"]}')
+        document = reference['result']['document']
+        documents[label] = document
+        return document
+
+    seat_height = seat_control_step('saddle-height-driving', 'assembly.seating', {'document': seated,
+        'changes':{'position_control':{'mode':'height','height_mm':745}, 'saddle_reference_offset_x_mm':10}})
+    seat_compressed = seat_control_step('saddle-height-dropper', 'assembly.seating', {'document':seat_height,
+        'changes':{'post_kind':'dropper','dropper_travel_mm':100,'dropper_compression_mm':65,'post_setback_mm':32}})
+    seat_xy = seat_control_step('saddle-xy-driving', 'project.geometry', {'document':seat_compressed,
+        'changes':{'seat_bend_offset':20},'seating_changes':{'position_control':{'mode':'saddle_xy','x_mm':-230,'z_mm':720}}})
+    clamp_xy = seat_control_step('saddle-clamp-driving','assembly.seating',{'document':seat_xy,
+        'changes':{'position_control':{'mode':'clamp_xy','x_mm':-215,'z_mm':680}}})
+    seat_control_step('saddle-clamp-slide','assembly.seating',{'document':clamp_xy,'changes':{'saddle_fore_aft_mm':13}})
+    seat_control_step('saddle-clear-driving','assembly.seating',{'document':clamp_xy,'changes':{'position_control':None}})
+    add('saddle-target-impossible','assembly.seating',{'document':seat_height,
+        'changes':{'position_control':{'mode':'height','height_mm':150}}})
+    add('saddle-target-conflict','assembly.seating',{'document':seat_height,'changes':{'exposed_length_mm':230}})
+    locked_saddle = copy.deepcopy(clamp_xy)
+    locked_saddle['frame']['constraints']['locked_fields'] = ['seat_angle']
+    add('saddle-target-angle-lock','assembly.seating',{'document':locked_saddle,
+        'changes':{'position_control':{'mode':'clamp_xy','x_mm':-260,'z_mm':680}}})
     from bikecraft.assembly import add_drivetrain
     driven = add_drivetrain(load_project(seated)).model_dump(mode='json')
     documents['assembly_drivetrain'] = driven
@@ -358,6 +384,8 @@ def main():
         case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests}
+    if any(by_label[label]['ok'] for label in ('saddle-target-impossible','saddle-target-conflict','saddle-target-angle-lock')):
+        raise RuntimeError('Invalid saddle target was accepted')
     for label in ('straight', 'legacy', 'curved', 'overlap', 'mounted'):
         if not by_label['rear-gap-' + label]['ok']:
             raise RuntimeError('A supported rear gap fixture failed: ' + label)

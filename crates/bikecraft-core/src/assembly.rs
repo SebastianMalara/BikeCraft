@@ -458,9 +458,16 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         geometry["rear_triangle"]["dropouts"]["interface_check"] =
             crate::rear_triangle::interface_check(hole, Some(axle));
     }
+    let resolved_seating = if let Some(s) = &assembly.seating {
+        let resolved = seating::resolve(s, &geometry, &spec)?;
+        seating::verify_control(s, &resolved)?;
+        resolved
+    } else {
+        Value::Null
+    };
     Ok(json!({
         "front_end": front_end,
-        "seating": if let Some(s) = &assembly.seating { seating::resolve(s, &geometry, &spec)? } else { Value::Null },
+        "seating": resolved_seating,
         "drivetrain": drivetrain,
         "mass_properties": mass_properties::resolve(&json!(assembly), &geometry)?,
         "geometry": geometry,
@@ -600,6 +607,7 @@ fn apply_assembly_changes(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    let original_constraints = assembly.frame["constraints"].clone();
     let wheel_changes = optional_edits(payload, "wheel_changes")?;
     let front_end_changes = optional_edits(payload, "front_end_changes")?;
     let seating_changes = optional_edits(payload, "seating_changes")?;
@@ -663,9 +671,93 @@ fn apply_assembly_changes(
         revised
             .as_object_mut()
             .expect("serialized seating object")
-            .extend(seating_changes);
+            .extend(seating_changes.clone());
         seating::coerce_numbers(&mut revised)?;
         assembly.seating = Some(parse(revised)?);
+    }
+    if let Some(seating) = assembly.seating.as_mut() {
+        if let Some(control) = &seating.position_control {
+            if seating_changes.contains_key("exposed_length_mm") {
+                return Err(CoreError::geometry(
+                    "Cannot edit exposed length while saddle position control is active",
+                ));
+            }
+            if matches!(
+                control,
+                seating::PositionControl::SaddleXy { .. }
+                    | seating::PositionControl::ClampXy { .. }
+            ) && payload
+                .get("changes")
+                .and_then(Value::as_object)
+                .is_some_and(|v| v.contains_key("seat_angle"))
+            {
+                return Err(CoreError::geometry(
+                    "Cannot edit seat angle while saddle XY control is active",
+                ));
+            }
+            let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
+            let geom = geometry::solve(&spec, resources)?;
+            if let Some(angle) = seating::drive(seating, &spec, &geom)? {
+                if (angle - spec.seat_angle).abs() > 1e-9 {
+                    let mode = assembly.frame["constraints"]["mode"].as_str().unwrap();
+                    let sa = spec.seat_angle.to_radians();
+                    let ha = spec.head_angle.to_radians();
+                    let ett = spec.reach + spec.stack / sa.tan();
+                    let sx = -spec.seat_length * sa.cos();
+                    let sz = spec.seat_length * sa.sin();
+                    let jx = spec.reach + spec.top_joint_inset * ha.cos();
+                    let jz = spec.stack - spec.top_joint_inset * ha.sin();
+                    let mut values = match mode {
+                        "reach_stack" => json!({"reach":spec.reach,"stack":spec.stack}),
+                        "effective_top_tube_stack" => {
+                            json!({"effective_top_tube":ett,"stack":spec.stack})
+                        }
+                        "effective_top_tube_angle" => {
+                            json!({"effective_top_tube":ett,"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees()})
+                        }
+                        "front_center_head_length" => {
+                            json!({"front_center":geom["points"]["front_axle"][0],"head_length":spec.head_length})
+                        }
+                        _ => return Err(CoreError::geometry("Unknown geometry control mode")),
+                    };
+                    let rear = assembly.frame["constraints"]["rear_mode"].as_str().unwrap();
+                    values[rear] = match rear {
+                        "chainstay" => json!(spec.chainstay),
+                        "rear_horizontal" => json!((spec.chainstay * spec.chainstay
+                            - spec.bb_drop * spec.bb_drop)
+                            .sqrt()),
+                        "rear_wheel_gap" => {
+                            crate::rear_gap::measure(&spec)["rear_wheel_gap_mm"].clone()
+                        }
+                        _ => return Err(CoreError::geometry("Unknown rear control mode")),
+                    };
+                    let bb = assembly.frame["constraints"]["bb_mode"].as_str().unwrap();
+                    values[bb] = match bb {
+                        "bb_drop" => json!(spec.bb_drop),
+                        "bb_height" => geom["ground_metrics"]["bb_height_mm"].clone(),
+                        _ => return Err(CoreError::geometry("Unknown BB control mode")),
+                    };
+                    let mut effective = assembly.frame.clone();
+                    effective["geometry"] = json!(spec);
+                    let desired_constraints = effective["constraints"].clone();
+                    effective["constraints"]["locked_fields"] =
+                        original_constraints["locked_fields"].clone();
+                    effective["constraints"]["frame_locked"] =
+                        original_constraints["frame_locked"].clone();
+                    let mut adjusted = projects::apply_geometry(
+                        &effective,
+                        &json!({"changes":{"seat_angle":angle},"mode":mode,"values":values}),
+                        resources,
+                    )?;
+                    adjusted["constraints"] = desired_constraints;
+                    for field in WHEEL_DRIVEN {
+                        adjusted["geometry"][field] = assembly.frame["geometry"][field].clone();
+                        adjusted["evidence"][field] = assembly.frame["evidence"][field].clone();
+                    }
+                    assembly.frame = adjusted;
+                }
+            }
+        }
     }
     if !drivetrain_changes.is_empty() {
         let current = assembly
@@ -714,6 +806,81 @@ mod tests {
         assert_eq!(normalize(&legacy).unwrap(), original);
         legacy["assembly_version"] = json!("1");
         assert!(normalize(&legacy).is_err());
+    }
+
+    #[test]
+    fn saddle_drivers_preserve_extended_target_and_locks() {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&catalog).unwrap();
+        let frame = documents::load_document(&json!({})).unwrap();
+        let base = add_seating(&frame, &json!({}), &resources).unwrap();
+        let with_height = add_seating(
+            &base,
+            &json!({"position_control":{"mode":"height","height_mm":750.}}),
+            &resources,
+        )
+        .unwrap();
+        let changed = add_seating(
+            &with_height,
+            &json!({"post_setback_mm":30.,"saddle_fore_aft_mm":15.}),
+            &resources,
+        )
+        .unwrap();
+        let solved = solve(&changed, &resources).unwrap();
+        assert!(
+            (solved["seating"]["metrics"]["saddle_height_mm"]
+                .as_f64()
+                .unwrap()
+                - 750.)
+                .abs()
+                < 1e-6
+        );
+        let p = &solved["seating"]["datums"]["extended_saddle_reference"];
+        let xy = add_seating(
+            &changed,
+            &json!({"position_control":{"mode":"saddle_xy","x_mm":p[0],"z_mm":p[2]}}),
+            &resources,
+        )
+        .unwrap();
+        let moved = add_seating(&xy, &json!({"post_setback_mm":40.}), &resources).unwrap();
+        let after = solve(&moved, &resources).unwrap();
+        let q = &after["seating"]["datums"]["extended_saddle_reference"];
+        assert!((q[0].as_f64().unwrap() - p[0].as_f64().unwrap()).abs() < 1e-6);
+        assert!((q[2].as_f64().unwrap() - p[2].as_f64().unwrap()).abs() < 1e-6);
+        assert!(add_seating(&moved, &json!({"exposed_length_mm":300.}), &resources).is_err());
+        let cleared = add_seating(
+            &moved,
+            &json!({"position_control":null,"exposed_length_mm":300.}),
+            &resources,
+        )
+        .unwrap();
+        assert!(cleared["seating"].get("position_control").is_none());
+        let locked = apply_geometry(
+            &moved,
+            &json!({"constraints":{"locked_fields":["seat_angle"]}}),
+            &resources,
+        )
+        .unwrap();
+        let attempted = apply_geometry(
+            &locked,
+            &json!({"constraints":{"locked_fields":[]},"seating_changes":{"post_setback_mm":50.}}),
+            &resources,
+        );
+        assert!(attempted.is_err());
+        let expanded = add_seating(&with_height, &json!({"post_kind":"dropper", "dropper_travel_mm":250., "position_control":{"mode":"height","height_mm":900.}}), &resources).unwrap();
+        let expanded_result = solve(&expanded, &resources).unwrap();
+        assert!(
+            (expanded_result["seating"]["metrics"]["saddle_height_mm"]
+                .as_f64()
+                .unwrap()
+                - 900.)
+                .abs()
+                < 1e-6
+        );
+        let mut stale = moved.clone();
+        stale["seating"]["exposed_length_mm"] = json!(350.);
+        assert!(solve(&stale, &resources).is_err());
     }
 
     #[test]

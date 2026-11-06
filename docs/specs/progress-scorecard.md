@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **21 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate tutte qui sotto: alle 20 della prima rilevazione è aggiunta S21 sul gap ruota–piantone. È un campione dichiarato, non l'inventario completo delle 22 issue o delle funzioni Pro; le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale dal campione.
+Il campione comprende **23 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md); le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale da questo campione.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -43,6 +43,8 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
 | S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | N | N | N | ? | [Backlog](../planning/BACKLOG.md): un output CNC produttivo richiede postprocessor e profilo macchina verificati. |
 | S21 · BC-012 | Calcolare il carro da gap laterale con piantone circolare curvo e BB drop | V | V | V | ? | [Contratto](rear-wheel-gap.md) · [CLI/MCP](../../tests/test_rear_gap_channels.py); ramo posteriore e diametro costante, nessun confronto numerico diretto Pro. |
+| S22 · BC-012/016 | Mantenere altezza radiale sella al variare delle regolazioni | V | V | V | ? | [Contratto](seating-assembly.md#quote-pilotanti-persistenti); riferimento dichiarato e target a piena estensione. |
+| S23 · BC-012/016 | Pilotare coordinate sella o morsetto e rispettare il blocco telaio | V | V | V | ? | [CLI/MCP](../../tests/test_saddle_control_channels.py) · [UX](studio-ux.md#contratto-bc-012--posizione-sella-pilotante); convenzioni Pro non confrontate numericamente. |
 
 ## Maturità e prossima rilevazione
 
