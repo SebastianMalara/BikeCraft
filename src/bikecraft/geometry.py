@@ -12,6 +12,28 @@ def unit(a): return scale(a,1/norm(a))
 def cross(a,b): return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 
 
+def rounded_path(points, preferred_radius):
+    """One circular blend through a two-leg construction path."""
+    start, corner, end = points
+    incoming = unit(sub(corner, start))
+    outgoing = unit(sub(end, corner))
+    normal = cross(incoming, outgoing)
+    if norm(normal) < 1e-8:
+        return {"points": points, "samples": points, "radius": None}
+    normal = unit(normal)
+    angle = math.atan2(norm(cross(incoming, outgoing)), sum(a*b for a,b in zip(incoming, outgoing)))
+    half_tangent = math.tan(angle / 2)
+    radius = min(preferred_radius, .45 * min(norm(sub(corner, start)), norm(sub(end, corner))) / half_tangent)
+    tangent = radius * half_tangent
+    entry = sub(corner, scale(incoming, tangent))
+    exit = add(corner, scale(outgoing, tangent))
+    centre = add(entry, scale(cross(normal, incoming), radius))
+    radial = sub(entry, centre)
+    arc = [add(centre, add(scale(radial, math.cos(angle*i/16)), scale(incoming, radius*math.sin(angle*i/16))))
+           for i in range(1, 16)]
+    return {"points": points, "samples": [start, entry, *arc, exit, end], "radius": radius}
+
+
 def solve(spec: FrameSpec):
     ha,sa=map(math.radians,[spec.head_angle,spec.seat_angle])
     u=[-math.cos(ha),0,math.sin(ha)]; f=[math.sin(ha),0,math.cos(ha)]
@@ -36,11 +58,25 @@ def solve(spec: FrameSpec):
     # Pitch the whole rigid frame to seat the unequal tire envelopes on one ground plane.
     rf=spec.front_bsd/2+spec.front_tire_height; rr=spec.rear_bsd/2+spec.rear_tire_height
     d=sub(axle,rear); theta=math.asin((rf-rr)/math.hypot(d[0],d[2]))-math.atan2(d[2],d[0])
+    seat = rounded_path([points["bb"], bend, st], 80)
+    chainstays = {}
+    for side, sign in [('Left', 1), ('Drive', -1)]:
+        start = [-15, sign*(spec.bb_width/2-8), 0]
+        end = [rear[0], sign*spec.rear_old/2, rear[2]]
+        if spec.chainstay_layout == 'tubular':
+            # Preliminary packaging station; actual tire/corona/heel clearances need component geometry.
+            flare = max((spec.rear_tire_width or 50)/2 + 16, abs(start[1]) + 8)
+            corner = [-.27*abs(rear[0]), sign*flare, rear[2]*.23]
+            chainstays[side] = rounded_path([start, corner, end], 100)
+        else:
+            path = [start, [-105, -48, 18], end] if side == 'Drive' else [start, end]
+            chainstays[side] = {"points": path, "samples": path, "radius": None}
     return {"coordinates":"BB origin; X forward, Y left, Z up; millimetres", "points":points,
             "steering_axis":u,"tubes":tubes,"seat_path":[points["bb"],bend,st],
+            "seat_curve":seat,"chainstay_paths":chainstays,
             "wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":math.degrees(theta),
             "warnings":["Columbus top/down tubes are an illustrative assignment, not Nordest OEM identification.",
-                        "Seat bend, yoke, stay profiles, tube outside diameters and junction insets are visual proxies, not OEM drawings.",
+                        "Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.",
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}

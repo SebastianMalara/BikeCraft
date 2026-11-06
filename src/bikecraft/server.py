@@ -5,6 +5,7 @@ from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, get_tube, trimmed_profile, tube_volume, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .geometry import solve
+from .drawing import draw_frame
 from .importers import import_geometry_csv
 from .models import FrameSpec
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
@@ -45,6 +46,11 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 def frame_solve(spec: FrameSpec) -> dict:
     """Solve centreline points and tube cuts, without modifying SolidCraft."""
     return solve(spec)
+
+@mcp.tool()
+def frame_draw(spec: FrameSpec, view: str = 'side') -> dict:
+    """Render a scale-preserving SVG profile (side) or rear triangle (top), using the CAD geometry."""
+    return {'view':view,'svg':draw_frame(spec,view)}
 
 @mcp.tool()
 def frame_plan(spec: FrameSpec) -> dict:

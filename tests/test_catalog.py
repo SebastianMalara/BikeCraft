@@ -7,7 +7,7 @@ from bikecraft.models import Tube
 
 def test_all_tubes_consistent_and_sourced():
     c=load_catalog(); sources={s['id'] for s in c['sources']}
-    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==21
+    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==23
     for row in c['tubes']:
         t=Tube.model_validate(row)
         assert t.source_id in sources
@@ -43,7 +43,7 @@ def test_impossible_cuts_rejected(length,trim):
 
 def test_database_no_overwrite(tmp_path):
     path=tmp_path/'catalog.sqlite'; result=export_sqlite(path)
-    assert result['components']==26
+    assert result['components']==28
     with sqlite3.connect(path) as db:
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)

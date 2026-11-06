@@ -18,7 +18,7 @@ def table():
 
 
 def test_registry_covers_current_numeric_dimensions():
-    assert ANGLE_FIELDS|LENGTH_FIELDS==set(FrameSpec.model_fields)-{'name','source_id','top_tube','down_tube'}
+    assert ANGLE_FIELDS|LENGTH_FIELDS==set(FrameSpec.model_fields)-{'name','source_id','top_tube','down_tube','chainstay_layout'}
 
 
 def test_batch_order_hash_and_default_provenance():

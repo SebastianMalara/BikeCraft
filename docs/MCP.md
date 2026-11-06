@@ -30,6 +30,7 @@ Il file `examples/mcp-server.json` contiene questa configurazione. Non viene app
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
+| `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |

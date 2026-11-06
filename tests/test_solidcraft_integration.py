@@ -10,11 +10,17 @@ from bikecraft.solidcraft import build_frame
 pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Set BIKECRAFT_INTEGRATION=1 to run installed SolidCraft')
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('spec',[FrameSpec(),FrameSpec(reach=402,seat_bend_offset=0,top_tube={'code':'ZONL12670','trim_start':15,'reverse':True})])
+@pytest.mark.parametrize('spec',[
+    FrameSpec(),
+    FrameSpec(reach=402,seat_bend_offset=0,top_tube={'code':'ZONL12670','trim_start':15,'reverse':True}),
+    FrameSpec(chainstay_layout='tubular',chainstay=426,bb_drop=88,bb_od=52,bb_bore=47,
+              rear_tire_width=55.88,top_tube={'code':'SLFG11600','trim_start':20},
+              down_tube={'code':'SLFG12670','trim_start':10}),
+])
 async def test_actual_solidcraft_build(tmp_path,spec):
     document=from_geometry(spec,evidence={'reach':FieldEvidence(basis='measured',reference='test-fixture')})
     result=await build_frame(spec,root=tmp_path,document=document)
-    assert result['body_count']==10
+    assert result['body_count']==(9 if spec.chainstay_layout=='tubular' else 10)
     folder=Path(result['directory'])
     assert json.loads((folder/'document.json').read_text())==document.model_dump(mode='json')
     checks=json.loads((folder/'validation.json').read_text())['tube_checks']
@@ -28,3 +34,8 @@ async def test_actual_solidcraft_build(tmp_path,spec):
     assert not any(f['error'] for f in inspection['timeline'])
     measurements=json.loads((folder/'measurements.json').read_text())
     assert all(b['material']=='Steel' and b['closed'] for b in measurements['bodies'])
+    if spec.chainstay_layout=='tubular':
+        bodies={b['name']:b for b in measurements['bodies']}
+        assert not any('yoke' in name.lower() for name in bodies)
+        assert bodies['Left_chainstay_PROXY']['volume_mm3']==pytest.approx(
+            bodies['Drive_chainstay_PROXY']['volume_mm3'], rel=1e-5)

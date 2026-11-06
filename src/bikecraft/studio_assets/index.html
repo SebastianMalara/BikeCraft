@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BikeCraft Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
+    <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
+  </header>
+  <main>
+    <div class="project">
+      <div><div class="eyebrow">PROGETTAZIONE TELAIO</div><h1 id="project-name">BikeCraft</h1></div>
+      <div class="actions">
+        <button id="open" type="button">Apri JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="save" type="button" disabled>Salva JSON</button>
+        <button id="build" class="primary" type="button" disabled>Genera 3D</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="board" aria-label="Disegno">
+        <div class="board-header">
+          <div class="tabs" aria-label="Vista del telaio">
+            <button type="button" data-view="side" aria-pressed="true">Laterale</button>
+            <button type="button" data-view="top" aria-pressed="false">Pianta carro</button>
+          </div>
+          <button id="export-svg" type="button" disabled>Esporta SVG</button>
+        </div>
+        <div id="drawing"></div>
+        <div class="board-caption" id="caption">Trascina i punti verdi per spostare sterzo o asse posteriore.</div>
+        <dl class="metrics">
+          <div><dt>Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
+          <div><dt>BB drop</dt><dd id="drop">—</dd></div>
+          <div><dt>Carro</dt><dd id="stay">—</dd></div>
+        </dl>
+      </section>
+      <aside class="inspector" aria-labelledby="geometry-title">
+        <h2 id="geometry-title">Geometria</h2>
+        <p>Quote in millimetri e gradi</p>
+        <form id="geometry"><fieldset id="fields"></fieldset></form>
+      </aside>
+    </div>
+    <p id="status" role="status" aria-live="polite">Caricamento del progetto…</p>
+    <section id="downloads" aria-label="Esportazione 3D" hidden>
+      <strong>Modello SolidCraft generato</strong>
+      <a id="native">File SolidCraft</a>
+      <a id="step">File STEP</a>
+      <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
+    </section>
+  </main>
+</body>
+</html>

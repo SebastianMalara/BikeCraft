@@ -15,7 +15,7 @@ from .specifications import FieldEvidence, from_geometry
 from .importers import REQUIRED_GEOMETRY
 
 ANGLE_FIELDS={'head_angle','seat_angle'}
-LENGTH_FIELDS=set('reach stack head_length seat_length chainstay bb_drop rear_old bb_width bb_od head_od head_id seat_od seat_wall seat_bend_height seat_bend_offset top_joint_inset down_joint_inset fork_length fork_offset lower_headset_stack front_bsd front_tire_height rear_bsd rear_tire_height'.split())
+LENGTH_FIELDS=set('reach stack head_length seat_length chainstay bb_drop rear_old bb_width bb_od bb_bore head_od head_id seat_od seat_wall seat_bend_height seat_bend_offset top_joint_inset down_joint_inset fork_length fork_offset lower_headset_stack front_bsd front_tire_height rear_bsd rear_tire_height rear_tire_width'.split())
 UNIT_FACTORS={'mm':1.,'cm':10.,'m':1000.,'in':25.4,'deg':1.,'rad':180/math.pi}
 RowIndex=Annotated[int, Field(strict=True, ge=0)]
 MAX_BATCH_ROWS=100

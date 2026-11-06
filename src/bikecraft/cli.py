@@ -16,6 +16,10 @@ def main():
     sub=parser.add_subparsers(dest='command',required=True)
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
+    p=sub.add_parser('draw',help='Render the project to SVG')
+    p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top'],default='side')
+    p=sub.add_parser('studio',help='Run the local 2D editor')
+    p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
     sub.add_parser('schema')
     sub.add_parser('catalog-schema')
     p=sub.add_parser('catalog-validate'); p.add_argument('path',type=Path)
@@ -30,6 +34,17 @@ def main():
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
     args=parser.parse_args()
+    if args.command=='studio':
+        from .models import FrameSpec
+        from .specifications import from_geometry
+        from .studio import serve
+        document=load_document(json.loads(args.spec.read_text())) if args.spec else from_geometry(FrameSpec())
+        serve(document,args.port)
+        return
+    if args.command=='draw':
+        from .drawing import draw_frame
+        print(draw_frame(load_document(json.loads(args.spec.read_text())).geometry,args.view))
+        return
     if args.command=='catalog-schema': result=Catalog.model_json_schema()
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
