@@ -7,6 +7,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Copertura BikeCAD](bikecad-coverage.md) | Capacità da riprodurre, stato di BikeCraft, priorità e prove di accettazione. |
 | [Componenti parametrici](parametric-components.md) | Famiglie generabili, preset, parametri, attacchi e prima implementazione. |
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
+| [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Direzione approvata, confini del core, adapter SolidCraft, migrazione e prove di parità. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
 
 ## Base da cui partire
@@ -23,7 +24,7 @@ BikeCAD documenta quote di progetto alternative, componenti personalizzabili sal
 4. **Posa.** Usa i datum esistenti e trasformazioni rigide, con X avanti, Y a sinistra e Z verso l’alto. Una posa riuscita dimostra l’allineamento dei riferimenti. La compatibilità richiede regole e dati separati, per esempio diametro, larghezza di battuta, sede e variante.
 5. **Rappresentazione.** SVG, eventuale mesh interattiva e solidi derivano dagli stessi parametri risolti e dalla stessa posa. La mesh serve alla vista; la build isolata SolidCraft produce i solidi e gli artefatti di scambio. La vista indica quando sta mostrando un ingombro e quando sta mostrando un solido verificato.
 
-Il contratto dell’assieme avrà una versione propria e conterrà o farà riferimento a una specifica telaio v1. Gli input v1 di CLI, Studio e MCP restano validi. I nomi definitivi di endpoint e classi si decidono nella prima PR. La prima implementazione mantiene Python e il backend SolidCraft già integrato.
+Il contratto dell’assieme avrà una versione propria e conterrà o farà riferimento a una specifica telaio v1. Gli input v1 di CLI, Studio e MCP restano validi. I nomi definitivi di endpoint e classi si decidono nella prima PR. L’implementazione attuale usa Python e il backend SolidCraft già integrato. La direzione approvata è [bikecraft-core in Rust, nativo e WebAssembly](bikecraft-core.md), con migrazione progressiva verificata; SolidCraft resta il backend CAD e Proa è escluso dal piano.
 
 **Regola sulle quote condivise.** Quando si aggiungono le ruote a un telaio v1, si possono inizializzare da BSD e altezza nominale del documento. In un assieme con ruote assegnate, le istanze governano quei valori nella geometria effettiva e il risolutore del telaio continua a governare le posizioni degli assi. Lo Studio mostra quale dato è modificabile e quale è derivato. Una larghezza sconosciuta non diventa una misura utile per un controllo laterale. Il datum posteriore è già esposto; quello anteriore va esposto dal punto già risolto, con base e assi espliciti.
 
