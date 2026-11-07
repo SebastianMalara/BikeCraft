@@ -39,6 +39,11 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            batch = decode_result(await s.call_tool('drawing_batch', {
+                'pages':[{'document':annotated['document'], 'label':'Strada'}],
+            }))
+            assert batch['content_base64'].startswith('UEsDB')
+            assert batch['manifest']['files'][0]['file'] == '01-strada-side.svg'
             image = decode_result(await s.call_tool('drawing_image', {
                 'document':annotated['document'], 'format':'png', 'width_px':320,
             }))

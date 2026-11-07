@@ -75,6 +75,7 @@ async function exportFile(operation, payload) {
   const module = await fileEncoder();
   try {
     if (operation === "studio.raster") return module.encode_raster(payload.svg, JSON.stringify(payload.settings));
+    if (operation === "studio.batch") return module.encode_batch(JSON.stringify(payload.entries), payload.format);
     return module.encode_pdf(JSON.stringify(payload.pages));
   } catch (error) {
     throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare l’esportazione.");
@@ -83,7 +84,7 @@ async function exportFile(operation, payload) {
 
 async function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
-  if (["studio.pdf", "studio.raster"].includes(operation)) return exportFile(operation, payload);
+  if (["studio.pdf", "studio.raster", "studio.batch"].includes(operation)) return exportFile(operation, payload);
   let {document} = payload;
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {

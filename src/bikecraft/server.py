@@ -523,6 +523,12 @@ def drawing_pdf(pages: list[dict]) -> dict:
 
 
 @mcp.tool()
+def drawing_batch(pages: list[dict], format: Literal["svg", "pdf"] = "svg") -> dict:
+    """Export 1–20 separate drawings in a ZIP. Each entry has document, optional view, settings and label."""
+    return native_runtime.drawing_batch(pages, format)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,

@@ -131,3 +131,8 @@ def drawing_image(document, view="side", format="png", *, width_px=None, dpi=Non
         if value is not None:
             payload[key] = value
     return run("studio.raster", payload)
+
+
+
+def drawing_batch(pages, format="svg"):
+    return run("studio.batch", {"pages": pages, "format": format})

@@ -37,6 +37,7 @@ const drawingSheet = bindDrawingSheet({
     operation: "studio.sheet", view, payload: {document, settings},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
+  makeBatch: (entries, format) => core.request(++revision, {operation: "studio.batch", payload: {entries, format}}),
   makeRaster, onCoreError: onExportCoreError,
 });
 const drawingAnnotations = bindAnnotations({
@@ -3210,7 +3211,8 @@ function download(contents, type, filename) {
   link.href = href;
   link.download = filename;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  // The browser may start reading a large Blob after the click returns.
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
 $("#save").addEventListener("click", () => {
