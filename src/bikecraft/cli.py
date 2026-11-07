@@ -40,6 +40,16 @@ def _main():
     p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv'],default='json')
     p=sub.add_parser('annotations', help='Replace drawing annotations from a JSON array')
     p.add_argument('spec',type=Path); p.add_argument('annotations',type=Path)
+    p=sub.add_parser('sheet',help='Render a physical SVG sheet with scale and title block')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--view',choices=['side','top','cockpit'],default='side')
+    p.add_argument('--paper',choices=['a4','a3','letter'],default='a4')
+    p.add_argument('--orientation',choices=['landscape','portrait'],default='landscape')
+    p.add_argument('--scale',type=int,help='Denominator, e.g. 10 for 1:10. Omit for automatic fit.')
+    p.add_argument('--units',choices=['mm','in'],default='mm')
+    p.add_argument('--title',default='')
+    p.add_argument('--subtitle',default='')
+    p.add_argument('--grid',action='store_true')
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -182,6 +192,13 @@ def _main():
             'document':json.loads(args.spec.read_text()), 'annotations':json.loads(args.annotations.read_text()),
         })
         print(json.dumps(result['document'], ensure_ascii=False, indent=2))
+        return
+    if args.command=='sheet':
+        document=json.loads(args.spec.read_text())
+        result = native_runtime.drawing_sheet(document,args.view,paper=args.paper,
+            orientation=args.orientation,scale=args.scale,units=args.units,title=args.title,
+            subtitle=args.subtitle,grid=args.grid)
+        print(result['svg'])
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

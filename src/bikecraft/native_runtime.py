@@ -114,3 +114,7 @@ def run(operation, payload):
 
 def preview(document, view="side"):
     return run("studio.preview", {"document": document, "view": view})
+
+
+def drawing_sheet(document, view="side", **settings):
+    return run("studio.sheet", {"document":document, "view":view, "settings":settings})

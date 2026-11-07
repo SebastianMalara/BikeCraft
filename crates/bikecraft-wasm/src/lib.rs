@@ -20,7 +20,7 @@ impl Engine {
     pub fn capabilities(&self) -> String {
         let mut value = bikecraft_core::capabilities();
         value["engine"]["id"] = json!("rust-wasm");
-        value["preview"] = json!({"version": 1, "views": ["side", "top", "cockpit"]});
+        value["preview"] = json!({"version": 1, "sheet": 1, "views": ["side", "top", "cockpit"]});
         value.to_string()
     }
     pub fn execute(&self, request_json: &str) -> String {
@@ -32,11 +32,23 @@ impl Engine {
         let outcome = serde_json::from_str(document_json)
             .map_err(|e| CoreError::new("invalid_request", "/document", e.to_string()))
             .and_then(|document| bikecraft_presentation::preview(&document, view, &self.resources));
-        let mut response = json!({"contract_version":1,"engine":{"id":"rust-wasm","version":env!("CARGO_PKG_VERSION")},"ok":outcome.is_ok(),"errors":[]});
-        match outcome {
-            Ok(result) => response["result"] = result,
-            Err(error) => response["errors"] = json!([error]),
-        }
-        response.to_string()
+        presentation_response(outcome)
     }
+    pub fn sheet(&self, payload_json: &str) -> String {
+        let outcome = serde_json::from_str(payload_json)
+            .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
+            .and_then(|payload| {
+                bikecraft_presentation::sheet::from_payload(&payload, &self.resources)
+            });
+        presentation_response(outcome)
+    }
+}
+
+fn presentation_response(outcome: bikecraft_core::CoreResult<Value>) -> String {
+    let mut response = json!({"contract_version":1,"engine":{"id":"rust-wasm","version":env!("CARGO_PKG_VERSION")},"ok":outcome.is_ok(),"errors":[]});
+    match outcome {
+        Ok(result) => response["result"] = result,
+        Err(error) => response["errors"] = json!([error]),
+    }
+    response.to_string()
 }

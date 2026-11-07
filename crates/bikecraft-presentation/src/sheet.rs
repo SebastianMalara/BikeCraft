@@ -1,0 +1,267 @@
+//! Physical SVG sheets for the native host and the offline browser.
+use bikecraft_core::{CoreError, CoreResult, Resources};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::fmt::Write;
+
+const MARGIN: f64 = 10.;
+const FOOTER: f64 = 34.;
+const SCALES: [u16; 13] = [1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 200];
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Paper {
+    #[default]
+    A4,
+    A3,
+    Letter,
+}
+
+impl Paper {
+    fn size(self) -> [f64; 2] {
+        match self {
+            Self::A4 => [210., 297.],
+            Self::A3 => [297., 420.],
+            Self::Letter => [215.9, 279.4],
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::A4 => "A4",
+            Self::A3 => "A3",
+            Self::Letter => "Letter",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Orientation {
+    Portrait,
+    #[default]
+    Landscape,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Units {
+    #[default]
+    Mm,
+    In,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Settings {
+    paper: Paper,
+    orientation: Orientation,
+    scale: Option<u16>,
+    units: Units,
+    title: String,
+    subtitle: String,
+    grid: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Style {
+    pub scale: Option<u16>,
+    units: Units,
+    grid: bool,
+}
+
+impl Style {
+    pub fn font(self, screen: f64) -> f64 {
+        self.scale.map_or(screen, |scale| 3. * f64::from(scale))
+    }
+
+    pub fn grid(self) -> bool {
+        self.scale.is_none() || self.grid
+    }
+
+    pub fn unit(self) -> &'static str {
+        match self.units {
+            Units::Mm => "mm",
+            Units::In => "in",
+        }
+    }
+
+    pub fn length(self, mm: f64, precision: usize) -> String {
+        match self.units {
+            Units::Mm => format!("{mm:.precision$} mm"),
+            Units::In => format!("{:.3} in", mm / 25.4),
+        }
+    }
+}
+
+pub(crate) struct Drawing {
+    pub svg: String,
+    pub size: [f64; 2],
+}
+
+impl Drawing {
+    pub fn new(svg: String, width: f64, height: f64) -> Self {
+        // Match the precision of the generated SVG viewBox.
+        let round = |value| {
+            format!("{value:.3}")
+                .parse::<f64>()
+                .expect("finite viewBox")
+        };
+        Self {
+            svg,
+            size: [round(width), round(height)],
+        }
+    }
+}
+
+fn invalid(path: &str, message: impl Into<String>) -> CoreError {
+    CoreError::new("validation_error", path, message)
+}
+
+pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let p = payload
+        .as_object()
+        .ok_or_else(|| invalid("/payload", "Expected object"))?;
+    if let Some(key) = p
+        .keys()
+        .find(|key| !["document", "view", "settings"].contains(&key.as_str()))
+    {
+        return Err(invalid(
+            &format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
+            "Unknown field",
+        ));
+    }
+    let doc = p
+        .get("document")
+        .ok_or_else(|| invalid("/payload/document", "Field required"))?;
+    let view = p
+        .get("view")
+        .map_or(Some("side"), Value::as_str)
+        .ok_or_else(|| invalid("/payload/view", "Expected string"))?;
+    let settings = p.get("settings").map_or(Ok(Settings::default()), |value| {
+        serde_json::from_value::<Settings>(value.clone())
+            .map_err(|_| invalid("/payload/settings", "Impostazioni della tavola non valide."))
+    })?;
+    if settings
+        .scale
+        .is_some_and(|scale| !(1..=200).contains(&scale))
+    {
+        return Err(invalid(
+            "/payload/settings/scale",
+            "Scegli una scala intera tra 1:1 e 1:200.",
+        ));
+    }
+    if [&settings.title, &settings.subtitle]
+        .into_iter()
+        .any(|s| s.chars().count() > 72 || s.chars().any(char::is_control))
+    {
+        return Err(invalid(
+            "/payload/settings",
+            "Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.",
+        ));
+    }
+    super::preview_inner(doc, view, resources, Some(&settings))
+}
+
+fn sort_keys(value: &mut Value) {
+    if let Some(object) = value.as_object_mut() {
+        object.sort_keys();
+        object.values_mut().for_each(sort_keys);
+    } else if let Some(array) = value.as_array_mut() {
+        array.iter_mut().for_each(sort_keys);
+    }
+}
+
+pub(crate) fn compose(
+    doc: &Value,
+    name: &str,
+    view: &str,
+    settings: &Settings,
+    render: impl Fn(Style) -> CoreResult<(Drawing, Value)>,
+) -> CoreResult<Value> {
+    let view_label = match view {
+        "side" => "Vista laterale",
+        "top" => "Pianta carro",
+        "cockpit" => "Pianta cockpit",
+        _ => return Err(invalid("/payload/view", "Vista della tavola non valida.")),
+    };
+    let [short, long] = settings.paper.size();
+    let [width, height] = match settings.orientation {
+        Orientation::Portrait => [short, long],
+        Orientation::Landscape => [long, short],
+    };
+    let bottom = height - MARGIN - FOOTER;
+    let [available_w, available_h] = [width - 2. * MARGIN, bottom - MARGIN];
+    let scales = settings
+        .scale
+        .as_ref()
+        .map_or(SCALES.as_slice(), std::slice::from_ref);
+    let mut selected = None;
+    let mut last_size = [0.; 2];
+    for &scale in scales {
+        let style = Style {
+            scale: Some(scale),
+            units: settings.units,
+            grid: settings.grid,
+        };
+        let (drawing, annotations) = render(style)?;
+        let [w, h] = drawing.size.map(|size| size / f64::from(scale));
+        if w <= available_w && h <= available_h {
+            selected = Some((drawing, style, annotations, w, h));
+            break;
+        }
+        last_size = [w, h];
+    }
+    let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| CoreError::new(
+        "sheet_does_not_fit", "/payload/settings/scale",
+        format!("Il disegno richiede {:.1} × {:.1} mm. Il foglio offre {available_w:.1} × {available_h:.1} mm. Scegli un foglio più grande o riduci la scala.", last_size[0], last_size[1]),
+    ))?;
+    let scale = style.scale.expect("sheet scale");
+    let mut canonical = doc.clone();
+    sort_keys(&mut canonical);
+    let revision = format!("{:x}", Sha256::digest(canonical.to_string().as_bytes()));
+    let title: String = if settings.title.trim().is_empty() {
+        name
+    } else {
+        settings.title.trim()
+    }
+    .chars()
+    .filter(|c| !c.is_control())
+    .take(72)
+    .collect();
+    let orientation = match settings.orientation {
+        Orientation::Portrait => "verticale",
+        Orientation::Landscape => "orizzontale",
+    };
+    let paper = settings.paper.label();
+    let units = style.unit();
+    let units_label = if units == "in" { "pollici" } else { "mm" };
+    let subtitle = settings.subtitle.trim();
+    let x = (width - drawn_w) / 2.;
+    let y = MARGIN + (available_h - drawn_h) / 2.;
+    let inner = drawing.svg.strip_prefix("<svg ").expect("generated SVG");
+    let omitted: Vec<_> = annotations["annotations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["status"] != "resolved")
+        .map(|row| &row["id"])
+        .collect();
+    let metadata = json!({"omitted_annotations":omitted,"revision":revision,"paper":paper,"orientation":orientation,
+        "page_mm":[width,height],"scale":scale,"units":units,"view":view,
+        "model_mm":drawing.size,"drawn_mm":[drawn_w,drawn_h],"ruler_mm":50});
+    let mut svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" viewBox="0 0 {width} {height}" role="img" aria-label="Tavola tecnica"><title>{}</title><metadata>{}</metadata><rect width="{width}" height="{height}" fill="white"/><svg x="{x:.6}" y="{y:.6}" width="{drawn_w:.6}" height="{drawn_h:.6}" {inner}<rect x="{MARGIN}" y="{MARGIN}" width="{available_w}" height="{}" fill="none" stroke="#365149" stroke-width=".3"/><path d="M{MARGIN} {bottom}h{available_w}" stroke="#365149" stroke-width=".3"/>"##,
+        super::esc(&title),
+        super::esc(&metadata.to_string()),
+        height - 2. * MARGIN,
+    );
+    let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
+    let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
+    write!(svg, r##"<g font-family="system-ui,sans-serif" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation} · 1:{scale} · quote in {units_label}</text><text x="14" y="{}" font-size="3">Revisione {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
+    let r = width - MARGIN - 54.;
+    let ry = bottom + 23.;
+    write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">50 mm sul foglio</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
+    Ok(json!({"svg":svg,"sheet":metadata}))
+}

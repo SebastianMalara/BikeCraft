@@ -32,7 +32,7 @@ async function initialize({core, core_resources_json, core_resources_sha256}) {
       !generators.every((key) => expected.generator_versions?.[key] &&
         capabilities.generator_versions?.[key] === expected.generator_versions[key]) ||
       !operations.every((operation) => capabilities.operations?.includes(operation)) ||
-      capabilities.preview?.version !== 1 ||
+      capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 ||
       !views.every((view) => capabilities.preview.views?.includes(view))) {
     candidate.free();
     throw new StartupError("La versione del motore di calcolo è incompatibile.");
@@ -55,6 +55,7 @@ function unwrap(json, requestId) {
 function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
   let {document} = payload;
+  if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
     const requestId = String(id);
     const result = unwrap(engine.execute(JSON.stringify({

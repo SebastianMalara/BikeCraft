@@ -1,11 +1,13 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
+pub mod sheet;
 use bikecraft_core::{
     assembly, documents, geometry,
     models::{frame_spec, FrameSpec},
     CoreError, CoreResult, Resources,
 };
 use serde_json::{json, Value};
+use sheet::{Drawing, Style};
 use std::fmt::Write;
 
 fn n(v: &Value) -> f64 {
@@ -31,11 +33,18 @@ fn cross_product(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#x27;")
+    s.replace(
+        |c: char| {
+            (c < '\u{20}' && !matches!(c, '\t' | '\n' | '\r'))
+                || matches!(c, '\u{fffe}' | '\u{ffff}')
+        },
+        "",
+    )
+    .replace('&', "&amp;")
+    .replace('<', "&lt;")
+    .replace('>', "&gt;")
+    .replace('"', "&quot;")
+    .replace('\'', "&#x27;")
 }
 fn num(v: f64) -> String {
     if v == 0. {
@@ -172,6 +181,14 @@ fn tube_projection(
     rings.into_iter().flatten().collect()
 }
 
+fn draw_length(style: Style, mm: f64) -> String {
+    if style.scale.is_none() {
+        format!("{} mm", num(mm))
+    } else {
+        style.length(mm, 2)
+    }
+}
+
 fn plan_rear_dimension(
     markup: &mut String,
     id: &str,
@@ -179,18 +196,18 @@ fn plan_rear_dimension(
     x: f64,
     drive: f64,
     left: f64,
-    color: &str,
+    (color, font): (&str, f64),
 ) {
     write!(markup, "<g data-rear-measure=\"{id}\">").unwrap();
     poly(markup, &[[x, drive, 0.], [x, left, 0.]], false, color, 1.5);
     for y in [drive, left] {
         ring(markup, [x, y, 0.], false, 3., "none", 0., color, "");
     }
-    write!(markup,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"{color}\" font-family=\"system-ui\" font-size=\"13\">{label}</text></g>",
+    write!(markup,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"{color}\" font-family=\"system-ui\" font-size=\"{font}\">{label}</text></g>",
         x+8.,-left-10.).unwrap();
 }
 
-fn rear_projection(markup: &mut String, rear: &Value, side: bool) -> Vec<(f64, f64)> {
+fn rear_projection(markup: &mut String, rear: &Value, side: bool, style: Style) -> Vec<(f64, f64)> {
     let mut extents = Vec::new();
     for (role, color) in [
         ("seat_left", "#829789"),
@@ -270,20 +287,20 @@ fn rear_projection(markup: &mut String, rear: &Value, side: bool) -> Vec<(f64, f
         plan_rear_dimension(
             markup,
             "old",
-            &format!("OLD {} mm", num(old)),
+            &format!("OLD {}", draw_length(style, old)),
             old_x,
             -old / 2.,
             old / 2.,
-            "#48665a",
+            ("#48665a", style.font(13.)),
         );
         plan_rear_dimension(
             markup,
             "references",
-            &format!("DS {} mm", num(n(&d["reference_spacing_mm"]))),
+            &format!("DS {}", draw_length(style, n(&d["reference_spacing_mm"]))),
             ds_x,
             drive,
             left,
-            "#825c3c",
+            ("#825c3c", style.font(13.)),
         );
         write!(markup,"<line x1=\"{axle_x:.3}\" y1=\"{:.3}\" x2=\"{axle_x:.3}\" y2=\"{:.3}\" stroke=\"#48665a\" stroke-dasharray=\"5 4\" data-rear-datum=\"axle\"/>", -old / 2., old / 2.).unwrap();
         ring(
@@ -302,7 +319,19 @@ fn rear_projection(markup: &mut String, rear: &Value, side: bool) -> Vec<(f64, f
             (ds_x, -drive),
             (old_x, old / 2.),
         ]);
-    } else if d["mode"] == "slider" {
+        if style.scale.is_some() {
+            let font = style.font(13.);
+            for (x, y, value) in [
+                (old_x, -old / 2., old),
+                (ds_x, -left, n(&d["reference_spacing_mm"])),
+            ] {
+                extents.push((
+                    x + 8. + font * (draw_length(style, value).chars().count() + 4) as f64,
+                    y - 10. - font,
+                ));
+            }
+        }
+    } else if d["mode"] == "slider" && style.scale.is_none() {
         ring(
             markup,
             [axle_x, 0., axle_z],
@@ -865,8 +894,8 @@ fn render(
     front: Option<&Value>,
     seating: Option<&Value>,
     mechanical: [Option<&Value>; 8],
-    (view, layer): (&str, &annotations::Layer),
-) -> CoreResult<String> {
+    (view, layer, style): (&str, &annotations::Layer, Style),
+) -> CoreResult<Drawing> {
     let [drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo] = mechanical;
     if view == "cockpit" {
         return cockpit(
@@ -874,6 +903,7 @@ fn render(
             front.ok_or_else(|| {
                 CoreError::validation("Cockpit view requires a mounted front end")
             })?,
+            style,
         );
     }
     if view != "side" && view != "top" {
@@ -973,7 +1003,7 @@ fn render(
                 19.,
             );
         } else {
-            tube_extents.extend(rear_projection(&mut m, rear_triangle, true));
+            tube_extents.extend(rear_projection(&mut m, rear_triangle, true, style));
         }
         ring(
             &mut m,
@@ -987,28 +1017,36 @@ fn render(
         );
         poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
         dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
-        let drop_label = format!("{:.3}", spec.bb_drop);
-        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"26\">BB {} mm</text>",-rear[2]/2.+8.,drop_label.trim_end_matches('0').trim_end_matches('.')).unwrap();
-        ring(
-            &mut m,
-            p(&pts["head_top"]),
-            true,
-            13.,
-            "#253e32",
-            2.,
-            "#d3ff78",
-            "data-drag=\"head\"",
-        );
-        ring(
-            &mut m,
-            rear,
-            true,
-            if rear_triangle.is_null() { 13. } else { 7. },
-            "#253e32",
-            2.,
-            "#d3ff78",
-            "data-drag=\"rear\"",
-        );
+        let drop_label = if style.scale.is_none() {
+            let drop = format!("{:.3}", spec.bb_drop);
+            format!("{} mm", drop.trim_end_matches('0').trim_end_matches('.'))
+        } else {
+            style.length(spec.bb_drop, 2)
+        };
+        let font = style.font(26.);
+        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {drop_label}</text>",-rear[2]/2.+8.).unwrap();
+        if style.scale.is_none() {
+            ring(
+                &mut m,
+                p(&pts["head_top"]),
+                true,
+                13.,
+                "#253e32",
+                2.,
+                "#d3ff78",
+                "data-drag=\"head\"",
+            );
+            ring(
+                &mut m,
+                rear,
+                true,
+                if rear_triangle.is_null() { 13. } else { 7. },
+                "#253e32",
+                2.,
+                "#d3ff78",
+                "data-drag=\"rear\"",
+            );
+        }
         let (mut x0, mut x1, mut z0, mut z1) = (
             (rear[0] - rr).min(-spec.seat_length) - 65.,
             (front_ax[0] + fr).max(n(&pts["head_top"][0])) + 65.,
@@ -1019,6 +1057,10 @@ fn render(
                 .max(n(&pts["seat_top"][2]))
                 + 65.,
         );
+        if style.scale.is_some() {
+            x1 = x1.max(90. + font * (drop_label.chars().count() + 3) as f64);
+            z1 = z1.max(rear[2] / 2. + font + 8.);
+        }
         if let Some(f) = front {
             for c in f["primitives"].as_array().unwrap() {
                 let r = n(&c["diameter_mm"]) / 2.;
@@ -1085,16 +1127,31 @@ fn render(
                 [rear[0], spec.rear_old / 2., 0.],
                 false,
             );
-            write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">OLD {} mm</text>",rear[0]+10.,-(spec.rear_old/2.+15.),num(spec.rear_old)).unwrap();
+            let font = style.font(13.);
+            let value = draw_length(style, spec.rear_old);
+            write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">OLD {value}</text>",rear[0]+10.,-(spec.rear_old/2.+15.)).unwrap();
             Vec::new()
         } else {
-            rear_projection(&mut m, rear_triangle, false)
+            rear_projection(&mut m, rear_triangle, false, style)
         };
-        write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"13\">BB {} mm</text>",spec.bb_width/2.+25.,num(spec.bb_width)).unwrap();
+        let font = style.font(13.);
+        let value = draw_length(style, spec.bb_width);
+        write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {value}</text>",spec.bb_width/2.+25.).unwrap();
         let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)
             + 50.;
+        if style.scale.is_some() {
+            x1 = x1.max(font * (value.chars().count() + 3) as f64 / 2. + 16.);
+            if rear_triangle.is_null() {
+                x1 = x1.max(
+                    rear[0]
+                        + 28.
+                        + font * (draw_length(style, spec.rear_old).chars().count() + 4) as f64,
+                );
+            }
+            half = half.max(spec.rear_old / 2. + 20. + font);
+        }
         for (x, y) in rear_extents
             .into_iter()
             .chain(seating_projection(&mut m, seating, false)?)
@@ -1135,9 +1192,18 @@ fn render(
         .map(|v| format!("{v:.3}"))
         .collect::<Vec<_>>()
         .join(" ");
-    Ok(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title><defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#f7faf6\"/><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"url(#bike-grid)\"/>{m}</svg>",esc(&spec.name),pyfloat(bounds[0]),pyfloat(bounds[1]),pyfloat(bounds[2]),pyfloat(bounds[3]),pyfloat(bounds[0]),pyfloat(bounds[1]),pyfloat(bounds[2]),pyfloat(bounds[3])))
+    let grid = drawing_grid(bounds, style.grid());
+    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title>{grid}{m}</svg>",esc(&spec.name)), bounds[2], bounds[3]))
 }
-fn cockpit(spec: &FrameSpec, f: &Value) -> CoreResult<String> {
+fn drawing_grid(bounds: [f64; 4], show_grid: bool) -> String {
+    let [x, y, w, h] = bounds.map(pyfloat);
+    if show_grid {
+        format!("<defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"#f7faf6\"/><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"url(#bike-grid)\"/>")
+    } else {
+        String::new()
+    }
+}
+fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     let primitives: Vec<&Value> = f["primitives"]
         .as_array()
         .unwrap()
@@ -1207,12 +1273,42 @@ fn cockpit(spec: &FrameSpec, f: &Value) -> CoreResult<String> {
         write!(m,"<g data-front-end=\"{}\" data-component=\"{}\"><polyline points=\"{:.3},{:.3} {:.3},{:.3}\" fill=\"none\" stroke=\"#718b7b\" stroke-width=\"{}\" stroke-linecap=\"round\"/><title>{label}</title></g>",esc(id),esc(group),a[0],-a[1],b[0],-b[1],pyfloat(n(&c["diameter_mm"]))).unwrap();
     }
     let (ly, ry) = (-l[1], -r[1]);
-    write!(m,"<g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"15\"><text x=\"{:.3}\" y=\"{:.3}\">Larghezza {:.1} mm</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">Avanc. attacco {:.1} mm</text></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(l[1]-r[1]).abs(),(stem[0]+bar[0])/2.,dy+20.,bar[0]-stem[0]).unwrap();
-    Ok(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {:.3} {:.3}\" role=\"img\" aria-label=\"Cockpit in pianta\"><title>Cockpit in pianta · {}</title><rect x=\"{x0:.3}\" y=\"{y0:.3}\" width=\"{:.3}\" height=\"{:.3}\" fill=\"#f7faf6\"/>{m}</svg>",x1-x0,y1-y0,esc(&spec.name),x1-x0,y1-y0))
+    let font = style.font(15.);
+    let bar_width = style.length((l[1] - r[1]).abs(), 1);
+    let stem_reach = style.length(bar[0] - stem[0], 1);
+    write!(m,"<g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\">Larghezza {bar_width}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">Avanc. attacco {stem_reach}</text></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
+    let (x0, x1, y1) = if style.scale.is_some() {
+        let center = (stem[0] + bar[0]) / 2.;
+        let half_label = font * (stem_reach.chars().count() + 15) as f64 / 2.;
+        (
+            x0.min(center - half_label - 12.),
+            x1.max(dx + 20. + font * (bar_width.chars().count() + 10) as f64)
+                .max(center + half_label + 12.),
+            y1.max(dy + font + 24.),
+        )
+    } else {
+        (x0, x1, y1)
+    };
+    let (w, h) = (x1 - x0, y1 - y0);
+    let background = if style.scale.is_some() {
+        drawing_grid([x0, y0, w, h], style.grid())
+    } else {
+        format!("<rect x=\"{x0:.3}\" y=\"{y0:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"#f7faf6\"/>")
+    };
+    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {w:.3} {h:.3}\" role=\"img\" aria-label=\"Cockpit in pianta\"><title>Cockpit in pianta · {}</title>{background}{m}</svg>",esc(&spec.name)),w,h))
 }
 
 /// Produce the same preview data as the studio, using only supplied resources.
 pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResult<Value> {
+    preview_inner(document, view, resources, None)
+}
+
+fn preview_inner(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+    sheet: Option<&sheet::Settings>,
+) -> CoreResult<Value> {
     let is_assembly = document.get("assembly_version").is_some();
     let doc = if is_assembly {
         assembly::normalize(document)?
@@ -1294,34 +1390,45 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let rack = resolved.as_ref().and_then(|r| r.get("rack"));
     let cables = resolved.as_ref().and_then(|r| r.get("cables"));
     let cargo = resolved.as_ref().and_then(|r| r.get("cargo"));
-    let layer = if view == "side" {
-        let rows = frame
+    let rows = if view == "side" {
+        frame
             .get("drawing_annotations")
             .map(bikecraft_core::annotations::read)
             .transpose()?
-            .unwrap_or_default();
-        annotations::build(&rows, &geometry, resolved.as_ref())
+            .unwrap_or_default()
     } else {
-        annotations::Layer::default()
+        Vec::new()
     };
-    let svg = render(
-        &spec,
-        &geometry,
-        wheels,
-        front_end,
-        seating,
-        [
-            drivetrain,
-            brakes,
-            accessories,
-            fenders,
-            pump,
-            rack,
-            cables,
-            cargo,
-        ],
-        (view, &layer),
-    )?;
+    let draw = |style: Style| {
+        let layer = if view == "side" {
+            annotations::build(&rows, &geometry, resolved.as_ref(), style)
+        } else {
+            annotations::Layer::default()
+        };
+        let result = render(
+            &spec,
+            &geometry,
+            wheels,
+            front_end,
+            seating,
+            [
+                drivetrain,
+                brakes,
+                accessories,
+                fenders,
+                pump,
+                rack,
+                cables,
+                cargo,
+            ],
+            (view, &layer, style),
+        )?;
+        Ok((result, layer.data))
+    };
+    if let Some(settings) = sheet {
+        return sheet::compose(&doc, &spec.name, view, settings, draw);
+    }
+    let (Drawing { svg, .. }, drawing) = draw(Style::default())?;
     let mut metrics = geometry["ground_metrics"].clone();
     let fields = metrics.as_object_mut().expect("ground metrics object");
     fields.insert(
@@ -1338,7 +1445,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"drawing":layer.data,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

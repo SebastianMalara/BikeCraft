@@ -506,6 +506,17 @@ def project_annotations(document: dict, annotations: AnnotationList) -> dict:
 
 
 @mcp.tool()
+def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+                  paper: Literal["a4", "a3", "letter"] = "a4",
+                  orientation: Literal["landscape", "portrait"] = "landscape",
+                  scale: int | None = None, units: Literal["mm", "in"] = "mm",
+                  title: str = "", subtitle: str = "", grid: bool = False) -> dict:
+    """Render a physical SVG sheet with revision and a 50 mm paper ruler. Scale is a denominator, or null for automatic fit."""
+    return native_runtime.drawing_sheet(document, view, paper=paper, orientation=orientation,
+        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid)
+
+
+@mcp.tool()
 def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
     """Render the saved frame or assembly, with annotation values and SVG on the side view."""
     result = native_runtime.preview(document, view)

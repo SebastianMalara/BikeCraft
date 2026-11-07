@@ -294,3 +294,7 @@ BikeCraft sviluppa e può applicare il profilo sul movimento e sul tratto rettil
 ## Incremento BC-017 · Quote e note laterali
 
 P67 e P69 restano parziali. Studio, CLI e MCP supportano quote lineari, angolari e note nella vista laterale, con riferimenti di modello e punti fissi. Il documento conserva i dati e l’SVG laterale include le quote risolte. Sono aperti altre viste, cartigli, scala fisica, PDF e confronti diretti con Pro. Il registro di parità diretta resta a **1/90**. [Contratto e prove](drawing-annotations.md)
+
+## Incremento BC-017 · Cartiglio e scala della tavola SVG
+
+P68 e P69 restano parziali. Studio, CLI e MCP impaginano la vista su A4, A3 o Letter, con scala effettiva, unità delle quote, cartiglio, impronta della revisione e controllo da 50 mm. Le verifiche riguardano le dimensioni fisiche dell’SVG e la concordanza nativo–WebAssembly. Restano PDF, tavole multiprogetto, personalizzazione estesa e stampa fisica. Il registro di parità diretta resta **1/90**. [Contratto](drawing-sheet.md)

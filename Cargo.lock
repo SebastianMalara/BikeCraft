@@ -33,7 +33,9 @@ name = "bikecraft-presentation"
 version = "0.1.0"
 dependencies = [
  "bikecraft-core",
+ "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

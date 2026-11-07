@@ -315,3 +315,11 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #annotation-pick-view { margin-top: 8px; }
 #annotation-pick-view svg { display: block; width: 100%; max-height: 300px; cursor: crosshair; }
 #drawing [data-annotation] { cursor: pointer; }
+
+#sheet-dialog { width: min(690px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#sheet-form { display: grid; gap: 8px; }
+#sheet-form p { margin: 0; }
+#sheet-form > button { justify-self: start; }
+#sheet-advanced > label { display: block; margin-top: 8px; }
+#sheet-advanced input[type="text"], #sheet-advanced input:not([type]) { display: block; width: 100%; }
+#sheet-preview svg { display: block; width: 100%; height: auto; max-height: 460px; border: 1px solid var(--line); }

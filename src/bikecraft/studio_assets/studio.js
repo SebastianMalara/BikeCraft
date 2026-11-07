@@ -14,12 +14,20 @@ import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
+import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const fields = $("#fields");
+const drawingSheet = bindDrawingSheet({
+  entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
+  render: settings => core.request(++revision, {
+    operation: "studio.sheet", view: renderedView, payload: {document: documentState, settings},
+  }),
+  onCoreError: error => { if (error instanceof CoreUnavailableError) coreFailed(error); },
+});
 const drawingAnnotations = bindAnnotations({
   entry: $("#open-annotations"), dialog: $("#annotation-dialog"), board: drawing,
   getResult: () => lastResult,
@@ -2161,6 +2169,7 @@ function syncControls() {
   steering.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
+  drawingSheet.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);

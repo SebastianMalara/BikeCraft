@@ -37,12 +37,19 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let Ok(request) = serde_json::from_slice::<Value>(input) else {
         return response;
     };
-    if request["operation"] != "studio.preview"
-        || response["errors"][0]["code"] != "unknown_operation"
+    if !matches!(
+        request["operation"].as_str(),
+        Some("studio.preview" | "studio.sheet")
+    ) || response["errors"][0]["code"] != "unknown_operation"
     {
         return response;
     }
-    match preview_payload(&request["payload"], resources) {
+    let render = if request["operation"] == "studio.sheet" {
+        bikecraft_presentation::sheet::from_payload
+    } else {
+        preview_payload
+    };
+    match render(&request["payload"], resources) {
         Ok(result) => {
             response["ok"] = json!(true);
             response["errors"] = json!([]);
@@ -61,7 +68,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }
