@@ -6,6 +6,8 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 
 **Baseline:** 1/90 confronti verificati (1,1% nel perimetro). Per il 30% servono almeno **27/90**. Questa cifra misura la prova di equivalenza, non il completamento o la percentuale globale di BikeCAD Pro. La [scheda di avanzamento](progress-scorecard.md) resta la misura separata delle capacità BikeCraft. Il denominatore resta fisso per la v1; aggiunte o accorpamenti richiedono nuova versione e motivazione, con il conteggio v1 ancora confrontabile.
 
+**Sessione del 7 novembre 2026.** L’accesso alla finestra di Pro 20.1 è scaduto con il processo ancora in esecuzione. Restano da acquisire nuovi risultati Pro. Il [protocollo di confronto](../research/pro20-comparison.md) contiene le schede numeriche e la sequenza di acquisizione per le 26 operazioni candidate.
+
 | ID | Famiglia | Operazione | Equivalenza osservata |
 |---|---|---|---|
 | P01 | BC-003 | Sagomare la sezione dei tubi principali | — |

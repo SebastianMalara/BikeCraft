@@ -1,0 +1,40 @@
+{
+  "case_id": "P53",
+  "operation": "Configure crank length, Q factor and chainline",
+  "pro_version": null,
+  "setup": "",
+  "input_equivalence": "",
+  "acceptance_basis": "",
+  "pro_source": {
+    "path": "",
+    "sha256": ""
+  },
+  "bikecraft_source": {
+    "path": "",
+    "sha256": ""
+  },
+  "measurements": [
+    {
+      "name": "crank_length",
+      "unit": "mm",
+      "pro": null,
+      "bikecraft": null,
+      "absolute_tolerance": null
+    },
+    {
+      "name": "q_factor",
+      "unit": "mm",
+      "pro": null,
+      "bikecraft": null,
+      "absolute_tolerance": null
+    },
+    {
+      "name": "front_chainline",
+      "unit": "mm",
+      "pro": null,
+      "bikecraft": null,
+      "absolute_tolerance": null
+    }
+  ],
+  "notes": "TEMPLATE ONLY — NO OBSERVATION OR PARITY CLAIM."
+}
