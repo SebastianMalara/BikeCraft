@@ -16,6 +16,16 @@ z_suolo = z'_r - R_r
 
 La soluzione usa il ramo mostrato; inviluppi che non possono condividere un piano sono rifiutati. `ground.pitch_deg` è θ, `contacts_xz_mm` riporta i contatti traslati con Z del suolo pari a zero, e `wheelbase_mm` è la distanza orizzontale tra i due. `bb_height_mm = -z_suolo`. Le quote `front_center_ground_mm = x'_f` e `rear_center_ground_mm = -x'_r` sono distanze orizzontali firmate dagli assi alla verticale del BB: la loro somma è l'interasse a terra. Queste proiezioni possono differire dalle quote telaio dopo la rotazione.
 
+## Altezza minima asse pedale
+
+Con una trasmissione montata, `assembly.solve` restituisce `ground.pedal_axle_height_mm`. È l’altezza del BB meno la lunghezza della pedivella. La quota considera il punto più basso dell’intera rotazione e resta indipendente dalla fase disegnata. La misura riguarda il centro dell’asse e non include il profilo del corpo pedale.
+
+In **Geometria telaio → Carro e movimento → Modalità e quote calcolate**, scegliere **Pedale al punto più basso** come riferimento del BB. La scelta conserva la posa iniziale. Il target resta visibile quando il dettaglio si richiude. Il solver usa la quota per determinare il drop anche quando cambiano la ruota montata o la lunghezza della pedivella. La transazione rispetta il blocco del telaio e delle quote. La distanza ruota–piantone continua a richiedere il BB drop.
+
+In MCP usare `project_geometry` con un assieme e `values.pedal_axle_height` in mm, insieme alla coppia di quote del `mode` anteriore scelto. Per esempio, con `mode: "reach_stack"` inviare `reach`, `stack` e `pedal_axle_height`. I successivi edit di `drivetrain_changes.crank_length_mm` mantengono la quota attiva anche se il valore è omesso. In CLI usare `geometry --mode` e `--values` con lo stesso contratto. Il documento salva il modo e il telaio risolto, dai quali ricava il target corrente insieme alla pedivella montata.
+
+Il comportamento è documentato in BikeCAD Pro 23.2. Il registro P42 attende un confronto diretto. [Definizione BikeCAD](https://www.bikecad.ca/pedal_axle_height) · [Note di versione](https://www.bikecad.ca/version_23).
+
 ## Sterzo e scavalco
 
 L'asse sterzo nel telaio è `u = (-cos h, sin h)` nel piano XZ, con `h` angolo sterzo dichiarato. Dopo la rotazione si ottiene `u'`. `effective_head_angle_deg = atan2(u'_z, -u'_x)` è riferito al suolo. L'avancorsa `trail_mm` è la coordinata X dell'intersezione tra asse sterzo e suolo meno la X del contatto anteriore: è positiva quando l'intersezione è davanti al contatto. Se l'asse è parallelo al suolo entro `|u'_z| < 1e-12`, l'intersezione non è definita e `trail_mm` è `null`. La lunghezza forcella resta la distanza rettilinea **crown-to-axle**, mentre l'offset è perpendicolare all'asse sterzo; non va confusa con la componente assiale della forcella. [BikeCAD: fork offset](https://www.bikecad.ca/fork_offset) · [BikeCAD: lock frame e ruote](https://www.bikecad.ca/lock_frame).

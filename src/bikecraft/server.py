@@ -194,7 +194,7 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
 @mcp.tool()
 def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None,
-                     seating_changes: dict | None = None) -> dict:
+                     seating_changes: dict | None = None, drivetrain_changes: dict | None = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -206,11 +206,16 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     A simultaneous bb_height target is not supported; use bb_drop instead.
     For an assembly with seating, use seating_changes to edit the position_control
     described by assembly_seating in the same transaction as frame dimensions.
+    With a mounted drivetrain, values.pedal_axle_height drives BB drop from the
+    pedal axle's lowest height above ground (mm). Omit it in later edits to keep
+    the active height, including when updating crank_length_mm via drivetrain_changes.
     """
     payload = {"document": document.model_dump(mode="json"), "mode": mode,
                "values": values, "changes": changes, "constraints": constraints}
     if seating_changes is not None:
         payload["seating_changes"] = seating_changes
+    if drivetrain_changes is not None:
+        payload["drivetrain_changes"] = drivetrain_changes
     result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result

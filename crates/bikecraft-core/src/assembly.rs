@@ -312,6 +312,12 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.frame["constraints"]["bb_mode"] == "pedal_axle_height" && self.drivetrain.is_none()
+        {
+            return Err(CoreError::geometry(
+                "Pedal axle height requires a mounted drivetrain",
+            ));
+        }
         if self.component_presets.values().any(|v| !v.is_object()) {
             return Err(CoreError::validation("Component bindings must be objects"));
         }
@@ -435,6 +441,8 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     );
     let rear_wheel = assembly.wheels.rear.resolve("rear", rear_axle);
     let drivetrain = if let Some(d) = &assembly.drivetrain {
+        ground["pedal_axle_height_mm"] =
+            json!(ground["bb_height_mm"].as_f64().unwrap() - d.crank_length_mm);
         drivetrain::resolve(d, &geometry, &spec)?
     } else {
         Value::Null
@@ -613,6 +621,23 @@ fn apply_assembly_changes(
     let seating_changes = optional_edits(payload, "seating_changes")?;
     let drivetrain_changes = optional_edits(payload, "drivetrain_changes")?;
     let mass_changes = optional_edits(payload, "mass_properties_changes")?;
+    let old_crank = assembly.drivetrain.as_ref().map(|d| d.crank_length_mm);
+    if !drivetrain_changes.is_empty() {
+        let current = assembly
+            .drivetrain
+            .as_ref()
+            .ok_or_else(|| CoreError::geometry("Add drivetrain before editing it"))?;
+        let mut revised = json!(current);
+        revised
+            .as_object_mut()
+            .expect("serialized drivetrain object")
+            .extend(drivetrain_changes);
+        drivetrain::coerce_numbers(&mut revised)?;
+        let updated: Drivetrain = parse(revised)?;
+        updated.validate()?;
+        assembly.drivetrain = Some(updated);
+    }
+    let crank = assembly.drivetrain.as_ref().map(|d| d.crank_length_mm);
     let mut changes = match payload.get("changes") {
         None | Some(Value::Null) => Map::new(),
         Some(value) => value
@@ -642,7 +667,12 @@ fn apply_assembly_changes(
     effective["geometry"] = before;
     let mut transaction = payload.clone();
     transaction["changes"] = Value::Object(changes);
-    let mut updated = projects::apply_geometry(&effective, &transaction, resources)?;
+    let mut updated = projects::apply_geometry_with_crank(
+        &effective,
+        &transaction,
+        resources,
+        old_crank.zip(crank),
+    )?;
     // Preserve the standalone frame values and evidence even when its mounted tires change.
     for field in WHEEL_DRIVEN {
         updated["geometry"][field] = assembly.frame["geometry"][field].clone();
@@ -735,6 +765,12 @@ fn apply_assembly_changes(
                     values[bb] = match bb {
                         "bb_drop" => json!(spec.bb_drop),
                         "bb_height" => geom["ground_metrics"]["bb_height_mm"].clone(),
+                        "pedal_axle_height" => json!(
+                            geom["ground_metrics"]["bb_height_mm"].as_f64().unwrap()
+                                - crank.ok_or_else(|| CoreError::geometry(
+                                    "Pedal axle height requires a mounted drivetrain"
+                                ))?
+                        ),
                         _ => return Err(CoreError::geometry("Unknown BB control mode")),
                     };
                     let mut effective = assembly.frame.clone();
@@ -744,10 +780,11 @@ fn apply_assembly_changes(
                         original_constraints["locked_fields"].clone();
                     effective["constraints"]["frame_locked"] =
                         original_constraints["frame_locked"].clone();
-                    let mut adjusted = projects::apply_geometry(
+                    let mut adjusted = projects::apply_geometry_with_crank(
                         &effective,
                         &json!({"changes":{"seat_angle":angle},"mode":mode,"values":values}),
                         resources,
+                        crank.zip(crank),
                     )?;
                     adjusted["constraints"] = desired_constraints;
                     for field in WHEEL_DRIVEN {
@@ -758,19 +795,6 @@ fn apply_assembly_changes(
                 }
             }
         }
-    }
-    if !drivetrain_changes.is_empty() {
-        let current = assembly
-            .drivetrain
-            .as_ref()
-            .ok_or_else(|| CoreError::geometry("Add drivetrain before editing it"))?;
-        let mut revised = json!(current);
-        revised
-            .as_object_mut()
-            .expect("serialized drivetrain object")
-            .extend(drivetrain_changes);
-        drivetrain::coerce_numbers(&mut revised)?;
-        assembly.drivetrain = Some(parse(revised)?);
     }
     if !mass_changes.is_empty() {
         assembly.mass_properties = Some(mass_properties::apply_changes(

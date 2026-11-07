@@ -166,6 +166,15 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    apply_geometry_with_crank(document, payload, resources, None)
+}
+
+pub(crate) fn apply_geometry_with_crank(
+    document: &Value,
+    payload: &Value,
+    resources: &Resources,
+    crank_lengths: Option<(f64, f64)>,
+) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
     let original = d["geometry"].clone();
@@ -275,6 +284,7 @@ pub fn apply_geometry(
             "rear_wheel_gap",
             "bb_drop",
             "bb_height",
+            "pedal_axle_height",
         ];
         if expected.iter().any(|k| !v.contains_key(*k))
             || v.keys()
@@ -287,7 +297,11 @@ pub fn apply_geometry(
             .filter(|k| v.contains_key(**k))
             .count()
             > 1
-            || (v.contains_key("bb_drop") && v.contains_key("bb_height"))
+            || ["bb_drop", "bb_height", "pedal_axle_height"]
+                .iter()
+                .filter(|k| v.contains_key(**k))
+                .count()
+                > 1
         {
             return Err(err("Choose one control per rear/BB dimension"));
         }
@@ -349,7 +363,10 @@ pub fn apply_geometry(
                 "rear_mode",
                 &["chainstay", "rear_horizontal", "rear_wheel_gap"][..],
             ),
-            ("bb_mode", &["bb_drop", "bb_height"][..]),
+            (
+                "bb_mode",
+                &["bb_drop", "bb_height", "pedal_axle_height"][..],
+            ),
         ] {
             if let Some(selected) = keys.iter().find(|k| v.contains_key(**k)) {
                 if constraints
@@ -400,6 +417,36 @@ pub fn apply_geometry(
         return Err(err(
             "Rear wheel gap and BB height cannot be controlled together",
         ));
+    }
+    if d["constraints"]["bb_mode"] == "pedal_axle_height" {
+        let (old_crank, crank) =
+            crank_lengths.ok_or_else(|| err("Pedal axle height requires a mounted drivetrain"))?;
+        if d["constraints"]["rear_mode"] == "rear_wheel_gap" {
+            return Err(err(
+                "Rear wheel gap and pedal axle height cannot be controlled together",
+            ));
+        }
+        if changes.is_some_and(|change| change.get("bb_drop").is_some()) {
+            return Err(err(
+                "BB drop is derived when pedal axle height drives the geometry",
+            ));
+        }
+        let target = match values.and_then(|v| v.get("pedal_axle_height")) {
+            Some(value) => value.as_f64().unwrap(),
+            None => bb_height(&original)? - old_crank,
+        };
+        let horizontal = d["constraints"]["rear_mode"] == "rear_horizontal";
+        let g = &mut d["geometry"];
+        let spec = models::frame_spec(g)?;
+        let height = target + crank;
+        if (bb_height(g)? - height).abs() > 1e-9 {
+            let rear = horizontal.then(|| (spec.chainstay.powi(2) - spec.bb_drop.powi(2)).sqrt());
+            let drop = inverse_bb(g, height, rear)?;
+            set(g, "bb_drop", drop)?;
+            if let Some(rear) = rear {
+                set(g, "chainstay", rear.hypot(drop))?;
+            }
+        }
     }
     if d["geometry"]["tube_overrides"]
         .as_object()

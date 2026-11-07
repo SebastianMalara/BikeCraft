@@ -43,7 +43,7 @@ class GeometryConstraints(StrictModel):
     locked_fields: list[str] = Field(default_factory=list)
     frame_locked: bool = False
     rear_mode: Literal['chainstay', 'rear_horizontal', 'rear_wheel_gap'] = 'chainstay'
-    bb_mode: Literal['bb_drop', 'bb_height'] = 'bb_drop'
+    bb_mode: Literal['bb_drop', 'bb_height', 'pedal_axle_height'] = 'bb_drop'
 
     @field_validator('locked_fields')
     @classmethod

@@ -58,6 +58,8 @@ class AssemblyDocument(StrictModel):
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
+        if self.frame.constraints.bb_mode == 'pedal_axle_height' and self.drivetrain is None:
+            raise ValueError('Pedal axle height requires a mounted drivetrain')
         if self.wheels.rear.hub_old_mm != self.frame.geometry.rear_old:
             raise ValueError("Rear hub OLD differs from the frame rear OLD")
         if self.front_end is not None and self.front_end.steerer_diameter_mm >= self.frame.geometry.head_id:
@@ -202,6 +204,8 @@ def resolve_assembly(document, *, geometry=None):
             **geometry["ground_metrics"],
             "pitch_deg": geometry["ground_pitch_deg"],
             "bb_height_mm": -ground_z,
+            **({"pedal_axle_height_mm": -ground_z-document.drivetrain.crank_length_mm}
+               if document.drivetrain is not None else {}),
             "wheelbase_mm": contacts["front"][0] - contacts["rear"][0],
             "contacts_xz_mm": {name: [x, z - ground_z] for name, (x, z) in contacts.items()},
         },

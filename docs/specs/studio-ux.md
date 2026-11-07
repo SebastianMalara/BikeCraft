@@ -75,6 +75,12 @@ Il gruppo **Sella** conserva selezione e controlli per componente. In **Quote pi
 
 Smoke desktop, 390 px e reflow 720 px passati: altezza persistente, X/Z, offset, compressione, modi senza spostamento, blocchi, valori impossibili, undo/redo e riapertura. Tastiera e zoom reale 200% verificati in Chrome (1440×913/DPR 1 → 720×456/DPR 2), inclusi focus e modifica target. Screen reader non provato. [Desktop](../images/saddle-position-desktop.png) · [Mobile](../images/saddle-position-mobile.png).
 
+### Contratto BC-012 · Altezza minima asse pedale
+
+Il progettista con trasmissione montata sceglie la quota nel selettore del BB in **Carro e movimento**. La quota attiva compare nel gruppo principale e il drop passa tra i risultati. Il selettore spiega il punto di misura, la necessità della trasmissione e la combinazione con la distanza ruota–piantone. La modifica della lunghezza pedivella resta nel gruppo **Trasmissione**. Le modifiche sono annullabili e le quote bloccate usano il recupero dell’ispettore. [Contratto e accesso MCP](ground-metrics.md#altezza-minima-asse-pedale).
+
+Smoke desktop, mobile a 390 px e reflow a 720 px passati. In Chrome a zoom reale 200% sono stati verificati scelta da tastiera, modifica della quota, focus e assenza di scorrimento orizzontale. Lo screen reader resta da provare. [Schermata a zoom 200%](../images/pedal-axle-height-zoom200.png).
+
 ## Area di lavoro
 
 La testata conserva nome, revisione, stato delle modifiche e le azioni Apri, Salva ed Esporta. La vista principale occupa lo spazio disponibile. L'ispettore mostra le quote del telaio quando la selezione è vuota e i dati dell'istanza quando è selezionato un componente. L'elenco dell'assieme raggruppa telaio, ruote e, con i rilasci successivi, cockpit, sella e trasmissione. In una finestra stretta la vista e l'ispettore rimangono raggiungibili senza scorrimento orizzontale della pagina. I dettagli secondari si aprono su richiesta.
