@@ -507,28 +507,31 @@ fn seating_projection(
     }
     Ok(extent)
 }
-fn drivetrain_projection(
+fn mechanical_projection(
     m: &mut String,
-    drivetrain: Option<&Value>,
+    component: Option<&Value>,
     side: bool,
+    family: &str,
 ) -> CoreResult<Vec<(f64, f64)>> {
-    let Some(d) = drivetrain else {
+    let Some(d) = component else {
         return Ok(vec![]);
     };
     let mut extent = Vec::new();
     for c in d["primitives"]
         .as_array()
-        .ok_or_else(|| CoreError::validation("Invalid drivetrain primitives"))?
+        .ok_or_else(|| CoreError::validation("Invalid mechanical primitives"))?
     {
         let id = c["id"].as_str().unwrap();
-        let group = if id.starts_with("cog_") {
+        let group = if family == "brake" {
+            id.split('_').next().unwrap()
+        } else if id.starts_with("cog_") {
             "cassette"
         } else {
             "crankset"
         };
         write!(
             m,
-            "<g data-drivetrain=\"{group}\" data-drivetrain-part=\"{}\">",
+            "<g data-{family}=\"{group}\" data-{family}-part=\"{}\">",
             esc(id)
         )
         .unwrap();
@@ -539,7 +542,12 @@ fn drivetrain_projection(
                 let outer = n(&c["outer_radius_mm"]);
                 let inner = n(&c["inner_radius_mm"]);
                 if side {
-                    ring(m, center, true, outer, "#55635c", 2., "none", "");
+                    let stroke = if family == "brake" {
+                        "#805d46"
+                    } else {
+                        "#55635c"
+                    };
+                    ring(m, center, true, outer, stroke, 2., "none", "");
                     ring(m, center, true, inner, "#84968b", 1.2, "none", "");
                     extent.extend([(x - outer, y - outer), (x + outer, y + outer)]);
                 } else {
@@ -589,7 +597,7 @@ fn drivetrain_projection(
                     }
                 }
             }
-            _ => return Err(CoreError::validation("Unsupported drivetrain primitive")),
+            _ => return Err(CoreError::validation("Unsupported mechanical primitive")),
         }
         m.push_str("</g>");
     }
@@ -601,9 +609,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    drivetrain: Option<&Value>,
+    mechanical: (Option<&Value>, Option<&Value>),
     view: &str,
 ) -> CoreResult<String> {
+    let (drivetrain, brakes) = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -769,7 +778,13 @@ fn render(
         for (x, y) in tube_extents
             .into_iter()
             .chain(seating_projection(&mut m, seating, true)?)
-            .chain(drivetrain_projection(&mut m, drivetrain, true)?)
+            .chain(mechanical_projection(
+                &mut m,
+                drivetrain,
+                true,
+                "drivetrain",
+            )?)
+            .chain(mechanical_projection(&mut m, brakes, true, "brake")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -817,7 +832,13 @@ fn render(
         for (x, y) in rear_extents
             .into_iter()
             .chain(seating_projection(&mut m, seating, false)?)
-            .chain(drivetrain_projection(&mut m, drivetrain, false)?)
+            .chain(mechanical_projection(
+                &mut m,
+                drivetrain,
+                false,
+                "drivetrain",
+            )?)
+            .chain(mechanical_projection(&mut m, brakes, false, "brake")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -987,8 +1008,18 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .map(|r| &r["drivetrain"])
         .filter(|v| !v.is_null());
+    let brakes = resolved
+        .as_ref()
+        .and_then(|r| r.get("brakes"))
+        .filter(|v| !v.is_null());
     let svg = render(
-        &spec, &geometry, wheels, front_end, seating, drivetrain, view,
+        &spec,
+        &geometry,
+        wheels,
+        front_end,
+        seating,
+        (drivetrain, brakes),
+        view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
     let fields = metrics.as_object_mut().expect("ground metrics object");
@@ -1006,7 +1037,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

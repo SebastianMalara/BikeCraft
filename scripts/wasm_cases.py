@@ -184,6 +184,12 @@ def main():
     from bikecraft.assembly import add_drivetrain
     driven = add_drivetrain(load_project(seated)).model_dump(mode='json')
     documents['assembly_drivetrain'] = driven
+    brake_setup = seat_control_step('assembly_brakes', 'assembly.brakes', {'document':assembly,
+        'changes':{'front':{'mount_family':'post_mount','rotor_diameter_mm':180},'rear':{}}})
+    seat_control_step('assembly_brakes_edit', 'project.geometry', {'document':brake_setup,
+        'changes':{'chainstay':435},'brake_changes':{'rear':{'mount_family':'is_mount','adapter':True}}})
+    add('brake-invalid-rear-pattern', 'assembly.brakes', {'document':brake_setup,
+        'changes':{'rear':{'mount_family':'flat_thru'}}})
     add('drivetrain-add', 'assembly.drivetrain', {'document': road})
     add('drivetrain-solve', 'assembly.solve', {'document': driven})
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,

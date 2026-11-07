@@ -93,6 +93,12 @@ Il menu anteriore di **Posizione** offre **Posizione mani dal BB** con un cockpi
 
 Verificati a 390 px modalità, modifica, errore e recupero, focus sulla correzione, cambio presa e riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, selezione e modifica da tastiera con focus visibile e assenza di scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/hand-polar-zoom200.png).
 
+### Contratto BC-014 · Freni a disco
+
+In **Trasmissione → Freni a disco**, anteriore e posteriore si aprono separatamente. L’aggiunta mostra diametro, angolo, tipo attacco, adattatore e interasse nominale. Gli offset e le quote della pista stanno sotto **Quote disco e attacco**. La selezione nel disegno apre lo stesso pannello. La rimozione è annullabile e gli errori usano il recupero esistente. [Contratto](disc-brake-assembly.md).
+
+Verificati a 390 px i due lati indipendenti, il cambio diametro e attacco, il recupero, la selezione dal disegno e la riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. In Chrome, prova da tastiera a zoom reale 200% con focus visibile e senza scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/disc-brakes-zoom200.png).
+
 ### Contratto BC-012 · Altezza minima asse pedale
 
 Il progettista con trasmissione montata sceglie la quota nel selettore del BB in **Carro e movimento**. La quota attiva compare nel gruppo principale e il drop passa tra i risultati. Il selettore spiega il punto di misura, la necessità della trasmissione e la combinazione con la distanza ruota–piantone. La modifica della lunghezza pedivella resta nel gruppo **Trasmissione**. Le modifiche sono annullabili e le quote bloccate usano il recupero dell’ispettore. [Contratto e accesso MCP](ground-metrics.md#altezza-minima-asse-pedale).

@@ -300,11 +300,14 @@ def compile_assembly(document):
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#333b37' if primitive['kind'] == 'saddle_shell' else '#718b7b'))
     if assembly.get('drivetrain'):
         plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
-        for primitive in assembly['drivetrain']['primitives']:
-            name='drivetrain_'+primitive['id']
+    if assembly.get('brakes'):
+        plan['limitations'].append('Disc brake track, caliper, mount and adapter are study envelopes. Mount spacing is nominal. Brake fit, threads and load capacity are not evaluated.')
+    for family in ('drivetrain', 'brakes'):
+        for primitive in (assembly.get(family) or {}).get('primitives', []):
+            name=family+'_'+primitive['id']
             if primitive['kind'] == 'annulus':
                 axis=primitive['axis']; center=primitive['center_mm']
-                if any(abs(a-b)>1e-8 for a,b in zip(axis,[0,1,0])): raise ValueError('Unsupported drivetrain annulus axis')
+                if any(abs(a-b)>1e-8 for a,b in zip(axis,[0,1,0])): raise ValueError('Unsupported mechanical annulus axis')
                 half=primitive['thickness_mm']/2
                 inner,outer=primitive['inner_radius_mm'],primitive['outer_radius_mm']
                 plan['commands'] += revolve_profile(name,center,axis,[1,0,0],
@@ -315,15 +318,16 @@ def compile_assembly(document):
                     height=norm(delta),base=start,axis=unit(delta),operation='new',body_name=name,name=name))
             elif primitive['kind'] == 'oriented_box':
                 x,y,z=(primitive[key] for key in ('x_axis','y_axis','z_axis'))
-                if norm(sub(cross(x,y),z)) > 1e-7: raise ValueError('Invalid drivetrain box axes')
+                if norm(sub(cross(x,y),z)) > 1e-7: raise ValueError('Invalid mechanical box axes')
                 length,width,height=primitive['dimensions_mm']; sketch=name+'_profile'
                 plan['commands'] += [command('sketch.create',plane={'origin':primitive['center_mm'],'x_dir':x,'y_dir':y},name=sketch),
                     command('sketch.line',points=[[-length/2,-width/2],[length/2,-width/2],[length/2,width/2],[-length/2,width/2]],closed=True,infer=False),
                     command('sketch.constraint.fix',entities=['l1','l2','l3','l4'],fixed=True),
                     command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
                         operation='new',body_name=name,name=name)]
-            else: raise ValueError('Unsupported drivetrain primitive')
-            plan['commands'].append(command('appearance.assign',bodies=[name],color='#63766a'))
+            else: raise ValueError('Unsupported mechanical primitive')
+            color = '#805d46' if family == 'brakes' else '#63766a'
+            plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
 
@@ -518,9 +522,13 @@ def validate_seating_bounds(assembly, measurements):
 
 
 def validate_drivetrain_bounds(assembly, measurements):
+    return _validate_mechanical_bounds(assembly, measurements, 'drivetrain')
+
+
+def _validate_mechanical_bounds(assembly, measurements, family):
     """Check each study primitive's world envelope and analytical solid volume."""
     bodies={body['name']:body for body in measurements['bodies']}; checks=[]
-    for primitive in (assembly.get('drivetrain') or {}).get('primitives',[]):
+    for primitive in (assembly.get(family) or {}).get('primitives',[]):
         kind=primitive['kind']
         if kind == 'annulus':
             center=primitive['center_mm']; r=primitive['outer_radius_mm']; inner=primitive['inner_radius_mm']; t=primitive['thickness_mm']
@@ -536,12 +544,12 @@ def validate_drivetrain_bounds(assembly, measurements):
             ext=[sum(abs(axis[i])*length/2 for axis,length in zip(axes,dimensions)) for i in range(3)]
             lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
             expected_volume=math.prod(dimensions)
-        else: raise ValueError('Unsupported drivetrain primitive')
-        name='drivetrain_'+primitive['id']; body=bodies[name]; expected={'min':lower,'max':upper}
+        else: raise ValueError('Unsupported mechanical primitive')
+        name=family+'_'+primitive['id']; body=bodies[name]; expected={'min':lower,'max':upper}
         error=max(abs(a-b) for edge in ('min','max') for a,b in zip(body['bbox'][edge],expected[edge]))
         relative=abs(body['volume_mm3']-expected_volume)/expected_volume
         if not math.isfinite(error) or error>.1 or not math.isfinite(relative) or relative>.001 or not body['closed']:
-            raise BuildValidationError(f'{name}: drivetrain geometry differs (bounds {error:g} mm, volume {relative:g})')
+            raise BuildValidationError(f'{name}: geometry differs (bounds {error:g} mm, volume {relative:g})')
         checks.append({'body':name,'expected_bbox_mm':expected,'max_error_mm':error,'expected_volume_mm3':expected_volume,
                        'relative_volume_error':relative,'closed':True,'passed':True})
     return checks
@@ -681,6 +689,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     drivetrain_checks = validate_drivetrain_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
+                    brake_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'brakes') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
                         raise BuildValidationError('Native semantic identity changed during validation')
@@ -714,6 +723,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['seating_checks'] = seating_checks
                     if drivetrain_checks:
                         validation['drivetrain_checks'] = drivetrain_checks
+                    if brake_checks:
+                        validation['brake_checks'] = brake_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

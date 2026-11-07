@@ -64,10 +64,11 @@ def _smooth_closed_path(points):
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
-                      front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"))
+                      front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"),
+                      brakes=resolved.get("brakes"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -252,19 +253,22 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 raise ValueError("Unsupported seating primitive")
         return extents
 
-    def drivetrain_projection():
+    def mechanical_projection(assembly_part, family):
         """Project the resolved study solids; keep their bounds available to the view."""
-        if not drivetrain:
+        if not assembly_part:
             return []
         extents = []
-        for component in drivetrain['primitives']:
-            group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
-            markup.append(f'<g data-drivetrain="{group}" data-drivetrain-part="{escape(component["id"], quote=True)}">')
+        for component in assembly_part['primitives']:
+            if family == 'brake':
+                group = component['id'].split('_', 1)[0]
+            else:
+                group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
+            markup.append(f'<g data-{family}="{group}" data-{family}-part="{escape(component["id"], quote=True)}">')
             if component['kind'] == 'annulus':
                 center=component['center_mm']; x,y=project(center)
                 outer,inner=component['outer_radius_mm'],component['inner_radius_mm']
                 if view == 'side':
-                    ring(center,outer,'#55635c',2)
+                    ring(center,outer,'#805d46' if family == 'brake' else '#55635c',2)
                     ring(center,inner,'#84968b',1.2)
                     extents.extend([(x-outer,y-outer),(x+outer,y+outer)])
                 else:
@@ -291,7 +295,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     polyline([a,b],'#778a7f',component['diameter_mm'])
                     for point in (a,b):
                         x,y=project(point); extents.extend([(x-radius,y-radius),(x+radius,y+radius)])
-            else: raise ValueError('Unsupported drivetrain primitive')
+            else: raise ValueError('Unsupported mechanical primitive')
             markup.append('</g>')
         return extents
 
@@ -345,7 +349,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in tube_extents + seating_projection() + drivetrain_projection():
+        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake'):
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
@@ -373,7 +377,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + seating_projection() + drivetrain_projection():
+        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

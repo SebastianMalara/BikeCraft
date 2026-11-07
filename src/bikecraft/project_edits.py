@@ -10,7 +10,10 @@ from .projects import apply_geometry_transaction
 WHEEL_DRIVEN_FIELDS = {"front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"}
 
 
-def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None, seating_changes=None, drivetrain_changes=None, mass_properties_changes=None):
+def apply_project_changes(document, changes, wheel_changes, *, mode=None, values=None, constraints=None, front_end_changes=None, seating_changes=None, drivetrain_changes=None, mass_properties_changes=None, brake_changes=None):
+    brake_changes = {} if brake_changes is None else brake_changes
+    if not isinstance(brake_changes, dict):
+        raise ValueError("Brake changes must be an object")
     mass_properties_changes = {} if mass_properties_changes is None else mass_properties_changes
     if not isinstance(mass_properties_changes, dict):
         raise ValueError("Mass properties changes must be an object")
@@ -24,7 +27,7 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     if not isinstance(front_end_changes, dict):
         raise ValueError("Modifiche ai componenti anteriori non valide.")
     if not isinstance(document, AssemblyDocument):
-        if wheel_changes or front_end_changes or seating_changes or drivetrain_changes or mass_properties_changes:
+        if wheel_changes or front_end_changes or seating_changes or drivetrain_changes or mass_properties_changes or brake_changes:
             raise ValueError("Component edits require an assembly")
         return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
@@ -137,7 +140,10 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     for key in WHEEL_DRIVEN_FIELDS:
         data["geometry"][key] = getattr(document.frame.geometry, key)
         data["evidence"][key] = document.frame.evidence[key].model_dump(mode="json")
+    from .brakes import apply_brake_changes
+    brakes = apply_brake_changes(document.brakes, brake_changes) if brake_changes else document.brakes
     updated = AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating, drivetrain=drivetrain,
+                               brakes=brakes,
                                mass_properties=document.mass_properties, component_presets=document.component_presets)
     if mass_properties_changes:
         from .mass_properties import apply_changes

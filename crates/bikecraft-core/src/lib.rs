@@ -1,6 +1,7 @@
 //! Pure core: callers supply documents and validated catalog resources in memory.
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 pub mod assembly;
+mod brakes;
 pub mod catalog;
 mod component_library;
 pub mod documents;
@@ -100,6 +101,7 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.front_end",
     "assembly.seating",
     "assembly.drivetrain",
+    "assembly.brakes",
     "assembly.mass_properties",
     "component.place",
     "component.library",
@@ -114,7 +116,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -171,12 +173,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "front_end_changes",
             "seating_changes",
             "drivetrain_changes",
+            "brake_changes",
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
+        | "assembly.brakes"
         | "assembly.mass_properties" => &["document", "changes"],
         "component.place" => &["request"],
         "component.library" => &[],
@@ -294,6 +298,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 "front_end_changes",
                 "seating_changes",
                 "drivetrain_changes",
+                "brake_changes",
                 "mass_properties_changes",
             ] {
                 if p.get(name).is_some() {
@@ -316,15 +321,22 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
+        | "assembly.brakes"
         | "assembly.mass_properties" => {
             let changes = if p.get("changes").is_some() {
                 object_member(p, "changes")?
             } else {
                 &empty
             };
-            Ok(
-                json!({"document": if operation == "assembly.mass_properties" { assembly::add_mass_properties(object_member(p,"document")?, changes, resources)? } else if operation == "assembly.seating" { assembly::add_seating(object_member(p,"document")?, changes, resources)? } else if operation == "assembly.drivetrain" { assembly::add_drivetrain(object_member(p,"document")?, changes, resources)? } else { assembly::add_front_end(object_member(p,"document")?, changes, resources)? }}),
-            )
+            let document = object_member(p, "document")?;
+            let apply = match operation {
+                "assembly.mass_properties" => assembly::add_mass_properties,
+                "assembly.seating" => assembly::add_seating,
+                "assembly.drivetrain" => assembly::add_drivetrain,
+                "assembly.brakes" => assembly::add_brakes,
+                _ => assembly::add_front_end,
+            };
+            Ok(json!({"document": apply(document, changes, resources)?}))
         }
         "component.place" => interfaces::place(object_member(p, "request")?),
         "component.library" => Ok(component_library::library()),
@@ -459,7 +471,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const IDS: [(&str, &str); 14] = [
+const IDS: [(&str, &str); 16] = [
     ("frame", "Frame"),
     ("front_wheel", "Front wheel"),
     ("rear_wheel", "Rear wheel"),
@@ -18,6 +18,8 @@ const IDS: [(&str, &str); 14] = [
     ("crankset", "Crankset"),
     ("cassette", "Cassette"),
     ("pedal_left", "Left pedal"),
+    ("front_brake", "Front brake"),
+    ("rear_brake", "Rear brake"),
     ("pedal_right", "Right pedal"),
 ];
 fn one() -> u32 {
@@ -300,6 +302,11 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
     if !doc["drivetrain"].is_null() {
         ids.extend(["crankset", "cassette", "pedal_left", "pedal_right"]);
     }
+    for (side, id) in [("front", "front_brake"), ("rear", "rear_brake")] {
+        if !doc["brakes"][side].is_null() {
+            ids.push(id);
+        }
+    }
     ids
 }
 // Browser JSON round trips may serialize an integral float as an integer.
@@ -333,6 +340,10 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     if ["crankset", "cassette", "pedal_left", "pedal_right"].contains(&id) {
         result["drivetrain"] = doc["drivetrain"].clone();
         result["generator_revisions"]["drivetrain"] = json!("0.1.0");
+    }
+    if let Some(side) = id.strip_suffix("_brake") {
+        result["brake"] = doc["brakes"][side].clone();
+        result["generator_revisions"]["brakes"] = json!("0.1.0");
     }
     result
 }

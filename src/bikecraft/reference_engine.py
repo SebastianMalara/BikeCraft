@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import Field, StrictBool, StrictStr, ValidationError
 
 from . import __version__
-from .assembly import AssemblyDocument, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
+from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
 from .core_contract import ContractModel, CoreRequest, CoreResponse
 from .catalog import get_tube, trimmed_profile, tube_volume
 from .geometry import solve
@@ -38,6 +38,7 @@ class ProjectGeometry(DocumentPayload):
     front_end_changes: dict[str, Any] = Field(default_factory=dict)
     seating_changes: dict[str, Any] = Field(default_factory=dict)
     drivetrain_changes: dict[str, Any] = Field(default_factory=dict)
+    brake_changes: dict[str, Any] = Field(default_factory=dict)
     mass_properties_changes: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -99,7 +100,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
              'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'project.geometry': ProjectGeometry,
-             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
+             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV}
 
 
@@ -176,7 +177,7 @@ def _dispatch(operation, payload):
         doc = load_project(payload.document)
         updated = apply_project_changes(doc, payload.changes or {}, payload.wheel_changes,
                                         mode=payload.mode, values=payload.values,
-                                        constraints=payload.constraints, front_end_changes=payload.front_end_changes, seating_changes=payload.seating_changes, drivetrain_changes=payload.drivetrain_changes, mass_properties_changes=payload.mass_properties_changes)
+                                        constraints=payload.constraints, front_end_changes=payload.front_end_changes, seating_changes=payload.seating_changes, drivetrain_changes=payload.drivetrain_changes, mass_properties_changes=payload.mass_properties_changes, brake_changes=payload.brake_changes)
         return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.solve':
         return resolve_assembly(AssemblyDocument.model_validate(payload.document))
@@ -192,6 +193,13 @@ def _dispatch(operation, payload):
         if payload.changes:
             doc = apply_project_changes(doc, {}, {}, seating_changes=payload.changes)
         return {'document':doc.model_dump(mode='json')}
+    if operation == 'assembly.brakes':
+        from .project_edits import apply_project_changes
+        doc = promote_assembly(load_project(payload.document))
+        edits = payload.changes or ({"front": {}, "rear": {}} if doc.brakes is None else {})
+        if edits:
+            doc = apply_project_changes(doc, {}, {}, brake_changes=edits)
+        return {'document': doc.model_dump(mode='json')}
     if operation == 'assembly.drivetrain':
         from .project_edits import apply_project_changes
         doc = add_drivetrain(load_project(payload.document))
@@ -215,7 +223,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
                 'generator_versions': {'geometry': 'legacy-python-0.4.0', 'front_end': 'legacy-python-0.2.0',
-                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
+                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'brakes': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):
         response = CoreResponse(**envelope, ok=not errors, result=_json_ready(result), errors=errors or [])

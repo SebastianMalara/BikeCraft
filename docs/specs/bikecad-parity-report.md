@@ -190,6 +190,10 @@ P39 passa da assente a pilotante in BikeCraft, in Studio, CLI e MCP. Le prove us
 
 P40 passa da assente a pilotante in Studio, CLI e MCP. La posizione è misurata in vista laterale. Le prese del drop e delle manopole usano il modello generico del manubrio. Le correzioni locali seguono i suoi assi allineati al telaio. Verificati cambio presa e attacco, correzioni, sella pilotante, blocchi, riapertura e input incompatibili. Il confronto interno include 142 casi WASM e 98 anteprime. BikeCAD documenta la funzione dalla versione 16. Restano da confrontare i riferimenti, le correzioni con manubrio ruotato e i risultati numerici. **P40 resta aperto nel registro diretto.** [Guida BikeCAD](https://www.bikecad.ca/hand_position) · [Contratto](parametric-components.md#distanza-e-angolo-bbmani) · [Prove](../../tests/test_handlebar_controls.py).
 
+## Incremento BC-014 · Freni a disco di studio
+
+P57 ha ora rotori, pinze, adattatori di ingombro, interassi nominali e posa parametrica su ciascuna ruota. La prova indipendente verifica le quote e lo spostamento con slider. La prova SolidCraft misura gli 11 corpi freno del caso con due dischi, riapre il progetto nativo e lo STEP. Il confronto fra i motori BikeCraft copre 145 casi WASM e 104 anteprime. La verifica di montaggio completo e il confronto diretto con Pro restano aperti. **P57 resta da verificare nel registro diretto.** [Contratto](disc-brake-assembly.md) · [Guida BikeCAD](https://www.bikecad.ca/disc_brakes).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

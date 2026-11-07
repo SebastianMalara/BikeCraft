@@ -367,6 +367,58 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exerciseDiscBrakes(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  const panel = page.locator('#brake-panel');
+  await panel.locator(':scope > summary').press('Enter');
+  await page.locator('#brake-front > summary').press('Enter');
+  const front = page.locator('#brake-toggle-front');
+  const added = await editAndReadPreview(page, () => front.press('Enter'));
+  assert.equal(added.brakes.sides.front.bolt_spacing_mm, 70);
+  assert.equal(added.document.brakes.rear, null);
+  const rotor = page.locator('#brake-front').getByLabel('Diametro disco (mm)', {exact: true});
+  await editAndReadPreview(page, () => rotor.fill('180'));
+  const mount = page.locator('#brake-front').getByLabel('Tipo attacco', {exact: true});
+  const selected = await editAndReadPreview(page, () => mount.selectOption('post_mount'));
+  assert.equal(selected.brakes.sides.front.bolt_spacing_mm, 74);
+  assert.equal(selected.brakes.primitives.find((part) => part.id === 'front_rotor').outer_radius_mm, 90);
+  await rotor.fill('250');
+  await page.locator('#brake-front-rotor_diameter_mm[aria-invalid="true"]').waitFor();
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await rotor.inputValue(), '180');
+  await page.locator('#brake-rear > summary').press('Enter');
+  assert.equal(await rotor.isVisible(), false);
+  const both = await editAndReadPreview(page, () => page.locator('#brake-toggle-rear').press('Enter'));
+  assert.equal(both.brakes.sides.rear.bolt_spacing_mm, 34);
+  assert.equal(await page.locator('#brake-rear-mount_family option[value="flat_thru"]').count(), 0);
+  await assertNoHorizontalOverflow(page);
+
+  await openPanel(page, 'panel-project', 'Enter');
+  const rotorOutline = page.locator('[data-brake-part="front_rotor"] circle').first();
+  await clickDrawingStroke(page, rotorOutline, 'circle');
+  await assertOpenPanel(page, 'panel-drivetrain');
+  assert.equal(await rotor.inputValue(), '180');
+  await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-disc-brakes-mobile.png')});
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.equal(JSON.parse(bytes).brakes.front.rotor_diameter_mm, 180);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.brakes, both.document.brakes);
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await panel.locator(':scope > summary').press('Enter');
+  if (await page.locator('#brake-front').getAttribute('open') === null) {
+    await page.locator('#brake-front > summary').press('Enter');
+  }
+  const removed = await editAndReadPreview(page, () => front.press('Enter'));
+  assert.equal(removed.document.brakes.front, null);
+  assert.ok(removed.document.brakes.rear);
+}
+
 async function exerciseHandlebarPosition(page) {
   const frontMode = page.locator('#control-mode');
   const advanced = frontMode.locator('xpath=ancestor::details[1]');
@@ -1899,6 +1951,13 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+
+    const brakePage = await browser.newPage({viewport: {width: 390, height: 844}});
+    brakePage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(brakePage);
+    await brakePage.goto(studioUrl.href);
+    await waitUntilReady(brakePage);
+    await exerciseDiscBrakes(brakePage);
 
     const barPage = await browser.newPage({viewport: {width: 390, height: 844}});
     barPage.on('pageerror', (error) => pageErrors.push(error.message));
