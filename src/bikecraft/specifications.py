@@ -60,7 +60,7 @@ class SpecDocument(StrictModel):
     geometry: FrameSpec
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
-    origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv'] = 'native_v1'
+    origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv', 'bikecad_bcad'] = 'native_v1'
 
     @field_validator('schema_version', mode='before')
     @classmethod

@@ -2791,6 +2791,9 @@ const csvForm = $("#csv-form");
 const csvFile = $("#csv-file");
 const csvPreset = $("#csv-preset");
 const csvRow = $("#csv-row");
+const importFormat = $("#import-format");
+const bcadPreset = $("#bcad-preset");
+const MAX_BCAD_BYTES = 500_000;
 const csvReview = $("#csv-review");
 const csvAccept = $("#accept-csv");
 const csvError = $("#csv-error");
@@ -2809,19 +2812,42 @@ function setCsvError(message = "") {
   csvError.hidden = !message;
 }
 
-function showCsvReview(result, preset) {
+function syncImportFormat() {
+  const bcad = importFormat.value === "bcad";
+  $("#csv-options").hidden = bcad;
+  $("#bcad-options").hidden = !bcad;
+  csvPreset.disabled = csvRow.disabled = bcad;
+  bcadPreset.disabled = !bcad;
+  csvFile.accept = bcad ? ".bcad,application/xml,text/xml" : ".csv,text/csv";
+  $("#import-file-label").textContent = bcad ? "File BCAD" : "Tabella CSV";
+}
+
+function showImportReview(result, format, preset) {
   const report = result.import_report;
-  const source = preset.layout === "vertical" ? "Modello" : "Riga";
-  $("#csv-project-name").textContent = `${source} ${report.row + 1} · ${result.effective_geometry.name}`;
+  const bcad = format === "bcad";
+  const source = preset?.layout === "vertical" ? "Modello" : "Riga";
+  $("#csv-project-name").textContent = bcad
+    ? "BCAD " + (report.source_version ?? "· versione non dichiarata") + " · " + result.effective_geometry.name
+    : `${source} ${report.row + 1} · ${result.effective_geometry.name}`;
+  const graphic = $("#bcad-preview");
+  graphic.hidden = !bcad;
+  graphic.innerHTML = bcad ? result.svg : "";
   const mapped = $("#csv-mapped-fields");
   mapped.replaceChildren();
-  for (const [column, binding] of Object.entries(preset.columns)) {
-    const key = binding.field;
+  const rows = bcad ? report.mapped_fields : Object.entries(preset.columns).map(([key, binding]) => ({
+    key, field: binding.field, value: result.effective_geometry[binding.field], unit: angleFields.has(binding.field) ? "deg" : "mm",
+  }));
+  const importLabels = {
+    front_outer_diameter: "Diametro esterno anteriore", rear_outer_diameter: "Diametro esterno posteriore",
+    effective_top_tube: "Orizzontale effettivo", top_tube_angle: "Angolo orizzontale",
+    front_center: "Avancentro", bb_height: "Altezza BB da terra",
+  };
+  for (const {key, field, value, unit} of rows) {
     const title = document.createElement("dt");
-    title.textContent = `${fieldLabels.get(key) ?? key} · ${column}`;
-    const value = document.createElement("dd");
-    value.textContent = `${result.effective_geometry[key]} ${angleFields.has(key) ? "°" : "mm"}`;
-    mapped.append(title, value);
+    title.textContent = `${fieldLabels.get(field) ?? importLabels[field] ?? field} · ${key}`;
+    const number = document.createElement("dd");
+    number.textContent = `${value} ${unit === "deg" ? "°" : unit}`;
+    mapped.append(title, number);
   }
   const notes = $("#csv-notes");
   const translatedWarnings = {
@@ -2831,10 +2857,29 @@ function showCsvReview(result, preset) {
     "Assumed fields remain demonstration defaults and require review.": "Verifica i valori di esempio usati per le quote mancanti.",
   };
   const warnings = report.warnings.map((warning) => translatedWarnings[warning] ?? warning);
-  if (report.ignored_columns.length) warnings.push("Colonne ignorate · " + report.ignored_columns.join(", "));
+  if (bcad) {
+    warnings.unshift(`Preset · ${bcadPreset.selectedOptions[0].textContent}. Proprietà non convertite · ${report.ignored_count}.`);
+  } else if (report.ignored_columns.length) {
+    warnings.push("Colonne ignorate · " + report.ignored_columns.join(", "));
+  }
+  const assumptions = $("#bcad-assumptions");
+  assumptions.open = false;
+  assumptions.hidden = !bcad || !report.assumed_fields.length;
   if (report.assumed_fields.length) {
     const labels = report.assumed_fields.map((key) => fieldLabels.get(key) ?? (key === "name" ? "Nome" : key));
-    warnings.push("Valori di esempio · " + labels.join(", "));
+    if (bcad) {
+      assumptions.querySelector("summary").textContent = `Quote del preset e derivate (${labels.length})`;
+      assumptions.querySelector("ul").replaceChildren(...report.assumed_fields.map((field, index) => {
+        const item = document.createElement("li");
+        const value = result.effective_geometry[field];
+        const display = typeof value === "number" ? `${value} ${angleFields.has(field) ? "°" : "mm"}`
+          : typeof value === "string" ? value : value?.code ?? "—";
+        item.textContent = `${labels[index]} · ${display}`;
+        return item;
+      }));
+    } else {
+      warnings.push("Valori di esempio · " + labels.join(", "));
+    }
   }
   notes.replaceChildren(...warnings.map((warning) => {
     const item = document.createElement("li");
@@ -2850,6 +2895,7 @@ function showCsvReview(result, preset) {
 
 $("#open-csv").addEventListener("click", () => {
   csvForm.reset();
+  syncImportFormat();
   clearCsvReview();
   csvDialog.showModal();
 });
@@ -2860,29 +2906,45 @@ csvDialog.addEventListener("cancel", (event) => {
   if (csvLoading || replacing) event.preventDefault();
 });
 csvForm.addEventListener("input", clearCsvReview);
+importFormat.addEventListener("change", () => {
+  csvFile.value = "";
+  syncImportFormat();
+  clearCsvReview();
+});
 csvForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (csvLoading || replacing) return;
   clearCsvReview();
   const file = csvFile.files[0];
-  const mapping = csvPreset.files[0];
-  const row = csvRow.valueAsNumber - 1;
+  const format = importFormat.value;
   const projectView = viewForProject(renderedView);
-  const controls = [csvFile, csvPreset, csvRow, $("#preview-csv"), $("#cancel-csv")];
+  const controls = [...csvForm.elements].filter(control => !control.disabled);
   csvLoading = true;
   for (const control of controls) control.disabled = true;
   try {
-    if (file.size + mapping.size > 512_000) throw new Error("I file di importazione superano 512 kB.");
-    const [csv_text, presetText] = await Promise.all([file.text(), mapping.text()]);
-    let preset;
-    try {
-      preset = JSON.parse(presetText);
-    } catch {
-      throw new Error("Il preset di mappatura deve essere un file JSON valido.");
+    let preset, result;
+    if (format === "bcad") {
+      if (file.size > MAX_BCAD_BYTES) throw new Error("Il file BCAD supera 500 kB.");
+      let bcad_text;
+      try {
+        bcad_text = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(await file.arrayBuffer());
+      } catch {
+        throw new Error("Il file BCAD deve essere codificato in UTF-8.");
+      }
+      result = await api("/api/import-bcad", {bcad_text, preset: bcadPreset.value, view: "side"});
+    } else {
+      const mapping = csvPreset.files[0];
+      if (file.size + mapping.size > 512_000) throw new Error("I file di importazione superano 512 kB.");
+      const [csv_text, presetText] = await Promise.all([file.text(), mapping.text()]);
+      try {
+        preset = JSON.parse(presetText);
+      } catch {
+        throw new Error("Il preset di mappatura deve essere un file JSON valido.");
+      }
+      result = await api("/api/import-csv", {csv_text, preset, row: csvRow.valueAsNumber - 1, view: projectView});
     }
-    const result = await api("/api/import-csv", {csv_text, preset, row, view: projectView});
-    showCsvReview(result, preset);
-    csvCandidate = {result, projectView};
+    showImportReview(result, format, preset);
+    csvCandidate = {result, projectView, format};
   } catch (error) {
     setCsvError(error.message);
   } finally {
@@ -2892,15 +2954,15 @@ csvForm.addEventListener("submit", async (event) => {
 });
 csvAccept.addEventListener("click", async () => {
   if (!csvCandidate || replacing) return;
-  const {result: {document}, projectView} = csvCandidate;
-  const controls = [...csvForm.elements];
+  const {result: {document}, projectView, format} = csvCandidate;
+  const controls = [...csvForm.elements].filter(control => !control.disabled);
   for (const control of controls) control.disabled = true;
   csvForm.setAttribute("aria-busy", "true");
   setCsvError();
   try {
     await replaceProject(
       (view, ticket) => core.request(ticket, {payload: {document}, view}),
-      {unsaved: true, message: "Progetto importato dal CSV.", projectView, dialog: csvDialog, reportError: setCsvError},
+      {unsaved: true, message: format === "bcad" ? "Progetto importato dal BCAD." : "Progetto importato dal CSV.", projectView, dialog: csvDialog, reportError: setCsvError},
     );
   } finally {
     for (const control of controls) control.disabled = false;
@@ -3294,6 +3356,7 @@ function loadProjectOptions(bootstrap) {
     const option = new Option(label, preset.id);
     option.dataset.description = description;
     newPreset.add(option);
+    bcadPreset.add(new Option(label, preset.id, preset.id === "road", preset.id === "road"));
   }
   for (const field of tubeFields) {
     for (const tube of bootstrap.tubes) {

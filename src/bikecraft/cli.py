@@ -113,6 +113,9 @@ def _main():
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
+    p=sub.add_parser('import-bcad',help='Import supported frame controls from BikeCAD XML')
+    p.add_argument('bcad',type=Path); p.add_argument('--preset',required=True)
+    p.add_argument('--name'); p.add_argument('--document',action='store_true')
     p=sub.add_parser('import-csv'); p.add_argument('csv',type=Path); p.add_argument('--preset',required=True,type=Path)
     p.add_argument('--row',action='append',type=int); p.add_argument('--document',action='store_true',help='Emit one buildable document; requires exactly one imported row')
     p=sub.add_parser('compare'); p.add_argument('before',type=Path); p.add_argument('after',type=Path)
@@ -218,6 +221,12 @@ def _main():
     elif args.command=='preset-schema': result=CSVImportPreset.model_json_schema()
     elif args.command=='preset-list': result=list_presets()
     elif args.command=='preset-save': result=save_preset(CSVImportPreset.model_validate_json(args.preset.read_text()))
+    elif args.command=='import-bcad':
+        from .bcad import import_bcad, MAX_BYTES
+        with args.bcad.open('rb') as stream:
+            text = stream.read(MAX_BYTES+1).decode('utf-8')
+        result = import_bcad(text, args.preset, args.name)
+        if args.document: result=result['document']
     elif args.command=='import-csv':
         preset=CSVImportPreset.model_validate_json(args.preset.read_text())
         result=import_with_preset(args.csv.read_bytes().decode('utf-8'),preset,args.row)

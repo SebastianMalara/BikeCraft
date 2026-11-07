@@ -52,6 +52,12 @@ class ImportCSV(ContractModel):
     rows: list[RowIndex] | None = None
 
 
+class ImportBCAD(ContractModel):
+    bcad_text: StrictStr
+    preset: StrictStr
+    name: StrictStr | None = None
+
+
 class DocumentCompare(ContractModel):
     before: dict[str, Any]
     after: dict[str, Any]
@@ -135,7 +141,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
              'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
-             'import.csv': ImportCSV}
+             'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
 
 def operation_schemas():
@@ -302,6 +308,10 @@ def _dispatch(operation, payload):
         if payload.changes:
             doc = apply_project_changes(doc, {}, {}, mass_properties_changes=payload.changes)
         return {'document':doc.model_dump(mode='json')}
+    if operation == 'import.bcad':
+        from .bcad import import_bcad
+        return import_bcad(payload.bcad_text, payload.preset, payload.name,
+                           run=lambda op, data: _dispatch(op, _PAYLOADS[op].model_validate(data)))
     if operation == 'import.csv':
         return import_with_preset(payload.csv_text, CSVImportPreset.model_validate(payload.preset), payload.rows)
     raise AssertionError('Operation was not validated')

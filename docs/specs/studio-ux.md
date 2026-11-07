@@ -61,7 +61,7 @@ Prove eseguite: inserimento, inclinazione negativa, compressione completa, cache
 
 Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è annunciato nello stato del progetto; in caso di errore l’azione **Riprova** resta raggiungibile con tastiera e in una finestra stretta. L’ultima geometria valida e le modifiche inserite sono conservate. Il riavvio ripete la richiesta interrotta, mentre le risposte superate non cambiano il disegno. I file JSON non validi sono rifiutati senza sostituire il progetto aperto. Non c’è un ripiego silenzioso sul motore server.
 
-Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Import CSV e generazione CAD richiedono ancora il servizio locale. Verificati desktop, 390 CSS px, tastiera e reflow 720 × 500; zoom reale del browser al 200% e screen reader restano non verificati.
+Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e BCAD e la generazione CAD richiedono il servizio locale. Verificati desktop, 390 CSS px, tastiera e reflow 720 × 500; zoom reale del browser al 200% e screen reader restano non verificati.
 
 ### Contratto BC-012 · Distanza ruota–piantone
 
@@ -339,3 +339,9 @@ Verificati a 390 px la selezione dal disegno, il recupero di una sagoma non vali
 In **Borse e carichi → Borse laterali**, ogni lato ha un editor con tre dimensioni principali e un dettaglio per la posizione. Se l’altro lato è già configurato, se ne possono copiare le misure nella bozza. La pianta permette di selezionare le due borse separatamente. Il riepilogo distingue luce dalla gomma, dal parafango e dal carico sulla piattaforma. La riga della scarpa spiega il prerequisito e, se è stata provata un’interferenza, indica la fase della pedivella che la mostra.
 
 A 390 px sono stati verificati correzione di un campo avanzato, copia fra lati, selezione in pianta, esito della scarpa prima e dopo la configurazione, annullamento e riapertura JSON. A zoom reale 200% in Chrome sono stati verificati apertura, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Pianta](../images/panniers-studio.png) · [Editor mobile](../images/pannier-mobile.png) · [Zoom 200%](../images/pannier-zoom200.png) · [Contratto](cargo-envelopes.md)
+
+## Importazione BCAD
+
+In **Importa → BikeCAD (.bcad)**, si sceglie il file e il preset per le quote mancanti. L’anteprima mostra il disegno e le quote riconosciute. Le quote ereditate o ricalcolate sono in un dettaglio richiudibile. Un file rifiutato può essere sostituito nella stessa finestra. Il progetto corrente resta aperto durante la verifica e viene sostituito solo dopo conferma.
+
+Le prove nel browser a 390 px coprono errore e recupero, apertura del dettaglio, cambio di preset, conferma e riapertura del progetto JSON. In Chrome a zoom reale 200% sono stati verificati selezione del formato, verifica del file e conferma da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/bcad-mobile.png) · [Zoom 200%](../images/bcad-zoom200.png) · [Contratto](bcad-import.md)

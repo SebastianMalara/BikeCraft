@@ -184,7 +184,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             .get("origin_format")
             .map(|v| v.as_str().unwrap_or(""))
             .unwrap_or("native_v1");
-        if !["native_v1", "legacy_v0.1", "tabular_csv"].contains(&origin) {
+        if !["native_v1", "legacy_v0.1", "tabular_csv", "bikecad_bcad"].contains(&origin) {
             return Err(invalid("Invalid origin format"));
         }
         (

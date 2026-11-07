@@ -186,9 +186,9 @@ def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path):
     binary = ROOT/'target/release/bikecraft-core-cli'
     capabilities = json.loads(subprocess.check_output([str(binary),'--capabilities'],text=True))
     matrix = json.loads((ROOT/'docs/specs/core-operations-v1.json').read_text())
-    domain = {row['id'] for row in matrix['operations']} - {'import.csv'}
+    domain = {row['id'] for row in matrix['operations'] if row['boundary'] != 'host-compatibility'}
     assert set(capabilities['operations']) == domain
-    assert capabilities['host_operations'] == ['import.csv']
+    assert set(capabilities['host_operations']) == {'import.csv', 'import.bcad'}
     output = tmp_path/'baseline.json'
     subprocess.run([sys.executable,str(ROOT/'scripts/benchmark_rust.py'),'--iterations','2','--output',str(output)],
                    cwd=ROOT,env={**os.environ,'PYTHONPATH':str(ROOT/'src')},capture_output=True,check=True)

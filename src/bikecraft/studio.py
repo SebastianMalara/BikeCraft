@@ -14,6 +14,7 @@ from .assembly import AssemblyDocument, effective_frame, load_project, resolve_a
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
 from .projects import geometry_controls
+from .bcad import import_bcad, MAX_BYTES as MAX_BCAD_BYTES
 from .presets import CSVImportPreset, import_with_preset
 from .solidcraft import build_assembly, build_frame
 # Legacy import compatibility; production requests below use native_runtime.
@@ -219,12 +220,14 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/front-end"}:
+            if self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 512_000:
+                # JSON escaping can expand a valid UTF-8 BCAD by up to 6×.
+                limit = 6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000
+                if not 0 < size <= limit:
                     raise ValueError("Dimensione del progetto non valida.")
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
@@ -251,6 +254,13 @@ def make_server(document, port):
                 if self.path == "/api/front-end":
                     active = native_runtime.run("assembly.front_end", {"document": payload.get("document")})["document"]
                     self.reply(200, preview(active, payload.get("view", "side")))
+                    return
+                if self.path == "/api/import-bcad":
+                    if set(payload) - {"bcad_text", "preset", "view"} or not isinstance(payload.get("preset"), str):
+                        raise ValueError("Seleziona un preset BikeCraft per importare il BCAD.")
+                    report = import_bcad(payload.get("bcad_text"), payload["preset"])
+                    active = report.pop("document")
+                    self.reply(200, {**preview(active, payload.get("view", "side")), "import_report": report})
                     return
                 if self.path == "/api/import-csv":
                     csv_text = payload.get("csv_text")
