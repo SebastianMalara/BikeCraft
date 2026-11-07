@@ -62,7 +62,7 @@ pub(crate) struct Prism {
     pub(crate) height: f64,
 }
 impl Prism {
-    fn parse(value: &Value) -> CoreResult<Self> {
+    pub(crate) fn parse(value: &Value) -> CoreResult<Self> {
         Ok(Self {
             origin: vector(&value["origin_mm"])?,
             axes: [

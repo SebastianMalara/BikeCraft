@@ -55,9 +55,23 @@ class RackLoad(StrictModel):
     lateral_mm: float = Field(default=0, ge=-180, le=180, strict=True)
 
 
+class Pannier(StrictModel):
+    length_mm: float = Field(default=260, ge=80, le=450, strict=True)
+    width_mm: float = Field(default=110, ge=35, le=250, strict=True)
+    height_mm: float = Field(default=300, ge=80, le=450, strict=True)
+    offset_mm: float = Field(default=-15, ge=-280, le=240, strict=True)
+    drop_mm: float = Field(default=25, ge=-100, le=200, strict=True)
+    rail_gap_mm: float = Field(default=12, ge=-30, le=120, strict=True)
+
+
 class Cargo(StrictModel):
     frame_bag: FrameBag | None = None
     rack_load: RackLoad | None = None
+    pannier_left: Pannier | None = Field(default=None, exclude_if=lambda value: value is None)
+    pannier_right: Pannier | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def requires_rack(self):
+        return any((self.rack_load, self.pannier_left, self.pannier_right))
 
 
 def apply_cargo(previous, changes):
@@ -68,7 +82,7 @@ def apply_cargo(previous, changes):
         old = values.get(name)
         values[name] = {**(old or {}), **change} if isinstance(change, dict) else change
     updated = Cargo.model_validate(values)
-    return updated if updated.frame_bag or updated.rack_load else None
+    return updated if updated.frame_bag or updated.requires_rack() else None
 
 
 def clip(outline, a, b, margin):
@@ -178,20 +192,39 @@ def resolve_bag(bag, geometry, spec, accessories):
             'clearance': clearance, 'primitives': [prism]}
 
 
-def resolve_load(load, rack, wheel, fenders):
+def box_prism(identifier, base, axes, dimensions):
+    x, y, z = axes
+    length, width, height = dimensions
+    body = {'id': identifier, 'kind': 'oriented_box', 'center_mm': add(base, scale(z, height / 2)),
+            'x_axis': x, 'y_axis': y, 'z_axis': z, 'dimensions_mm': dimensions}
+    a, b = length / 2, width / 2
+    prism = {**body, 'origin_mm': base, 'outline_mm': [[-a, -b], [a, -b], [a, b], [-a, b]], 'height_mm': height}
+    return body, prism
+
+
+def deck_axes(rack):
     if not rack:
         raise ValueError('Rack cargo requires a configured rear rack.')
     deck = rack['primitives'][0]
-    x, y, z = (deck[f'{axis}_axis'] for axis in 'xyz')
+    return deck, [deck[f'{axis}_axis'] for axis in 'xyz']
+
+
+def resolve_load(load, rack, wheel, fenders):
+    deck, axes = deck_axes(rack)
+    x, y, z = axes
     length, width, thickness = deck['dimensions_mm']
     base = add(add(add(deck['center_mm'], scale(x, load.offset_mm)), scale(y, load.lateral_mm)), scale(z, thickness / 2))
-    body = {'id': 'rack_load', 'kind': 'oriented_box', 'center_mm': add(base, scale(z, load.height_mm / 2)),
-            'x_axis': x, 'y_axis': y, 'z_axis': z, 'dimensions_mm': [load.length_mm, load.width_mm, load.height_mm]}
+    body, prism = box_prism('rack_load', base, axes, [load.length_mm, load.width_mm, load.height_mm])
     a, b = load.length_mm / 2, load.width_mm / 2
-    prism = {**body, 'origin_mm': base, 'outline_mm': [[-a, -b], [a, -b], [a, b], [-a, b]], 'height_mm': load.height_mm}
     def coverage(offset, half_load, deck_size):
         return max(0., min(deck_size / 2, offset + half_load) - max(-deck_size / 2, offset - half_load))
     fraction = coverage(load.offset_mm, a, length) * coverage(load.lateral_mm, b, width) / (4 * a * b)
+    support = 'contained' if fraction >= 1 - EPSILON else 'overhang' if fraction > EPSILON else 'no_contact'
+    return {'deck_coverage_fraction': fraction, 'support': support,
+            'clearance': wheel_clearance(prism, wheel, fenders), 'primitives': [body]}
+
+
+def wheel_clearance(prism, wheel, fenders):
     axle, tire = wheel['center_mm'], wheel['profiles']['tire']
     def tire_distance(p):
         dx, dy, dz = sub(p, axle)
@@ -203,12 +236,77 @@ def resolve_load(load, rack, wheel, fenders):
         start, sweep = map(math.radians, (shell['start_deg'], shell['sweep_deg']))
         clearance['rear_fender'] = compact(prism_clearance(prism, lambda p: fender_distance(
             p, shell['center_mm'], shell['profile_mm'], start, sweep), .5), 'fender_shell')
-    support = 'contained' if fraction >= 1 - EPSILON else 'overhang' if fraction > EPSILON else 'no_contact'
-    return {'deck_coverage_fraction': fraction, 'support': support, 'clearance': clearance, 'primitives': [body]}
+    return clearance
 
 
-def resolve_cargo(cargo, geometry, spec, accessories, rack, wheel, fenders):
+def box_distance(point, center, axes, dimensions):
+    delta = sub(point, center)
+    distances = [abs(dot(delta, axis)) - size / 2 for axis, size in zip(axes, dimensions)]
+    return math.hypot(*(max(0., value) for value in distances)) + min(0., max(distances))
+
+
+def shoe_sweep(drivetrain, side, body):
+    shoe = next((p for p in (drivetrain or {}).get('primitives', []) if p['id'] == f'shoe_{side}'), None)
+    if shoe is None:
+        return {'status': 'not_evaluated', 'basis': 'missing_shoe'}
+    mount = drivetrain['datums'][f'pedal_mount_{side}']
+    origin = sub(shoe['origin_mm'], [mount[0], 0, mount[2]])
+    radius = drivetrain['parameters']['crank_length_mm']
+    sign = -1 if side == 'left' else 1
+    center, dimensions = body['center_mm'], body['dimensions_mm']
+    axes = [body[f'{axis}_axis'] for axis in 'xyz']
+
+    def at(index, count):
+        angle = math.tau * index / count
+        pose = {**shoe, 'origin_mm': add(origin, [sign * radius * math.cos(angle), 0, sign * radius * math.sin(angle)])}
+        return prism_clearance(pose, lambda p: box_distance(p, center, axes, dimensions), 1.5)
+
+    count = 24
+    samples = [at(i, count) for i in range(count)]
+    while True:
+        travel = radius * math.tau / count
+        lower = math.inf
+        for a, b in zip(samples, samples[1:] + samples[:1]):
+            u, v = a['lower_mm'], b['lower_mm']
+            lower = min(lower, max(u - travel, v - travel, (u + v - travel) / 2))
+        witness, report = min(enumerate(samples), key=lambda pair: round(pair[1]['upper_mm'] * 1e8))
+        upper = report['upper_mm']
+        status = classify(lower, upper)
+        if status != 'indeterminate' or count >= 96:
+            return {'status': status, 'basis': 'fixed_shoe_full_crank', 'lower_mm': lower, 'upper_mm': upper,
+                    'sample_count': count, 'witness_angle_deg': 360 * witness / count}
+        samples = [item for i, sample in enumerate(samples) for item in (sample, at(2 * i + 1, 2 * count))]
+        count *= 2
+
+
+def resolve_pannier(pannier, side, rack, wheel, fenders, drivetrain, load):
+    deck, axes = deck_axes(rack)
+    x, y, z = axes
+    _, width, thickness = deck['dimensions_mm']
+    sign = 1 if side == 'left' else -1
+    inner = width / 2 + pannier.rail_gap_mm
+    top = add(add(add(deck['center_mm'], scale(x, pannier.offset_mm)),
+                  scale(y, sign * (inner + pannier.width_mm / 2))),
+              scale(z, thickness / 2 - pannier.drop_mm))
+    body, prism = box_prism(f'pannier_{side}', sub(top, scale(z, pannier.height_mm)), axes,
+                            [pannier.length_mm, pannier.width_mm, pannier.height_mm])
+    clearance = wheel_clearance(prism, wheel, fenders)
+    if load:
+        box = load['primitives'][0]
+        load_axes = [box[f'{axis}_axis'] for axis in 'xyz']
+        clearance['rack_load'] = compact(prism_clearance(prism, lambda p: box_distance(
+            p, box['center_mm'], load_axes, box['dimensions_mm']), .5), 'oriented_box')
+    return {'side': side, 'mount_basis': 'platform_edge', 'inner_y_mm': deck['center_mm'][1] + sign * inner,
+            'clearance': clearance, 'shoe_sweep': shoe_sweep(drivetrain, side, body), 'primitives': [body]}
+
+
+def resolve_cargo(cargo, geometry, spec, accessories, rack, wheel, fenders, drivetrain):
     bag = resolve_bag(cargo.frame_bag, geometry, spec, accessories) if cargo.frame_bag else None
     load = resolve_load(cargo.rack_load, rack, wheel, fenders) if cargo.rack_load else None
-    return {'frame_bag': bag, 'rack_load': load,
-            'primitives': [p for value in (bag, load) if value for p in value['primitives']]}
+    result = {'frame_bag': bag, 'rack_load': load}
+    for side in ('left', 'right'):
+        key = f'pannier_{side}'
+        pannier = getattr(cargo, key)
+        if pannier is not None:
+            result[key] = resolve_pannier(pannier, side, rack, wheel, fenders, drivetrain, load)
+    return {**result, 'primitives': [p for value in result.values() if value for p in value['primitives']]}

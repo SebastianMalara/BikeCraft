@@ -366,7 +366,7 @@ impl Assembly {
         crate::accessories::validate(&self.accessories)?;
         if let Some(cargo) = &self.cargo {
             cargo.validate()?;
-            if cargo.has_rack_load() && self.rack.is_none() {
+            if cargo.requires_rack() && self.rack.is_none() {
                 return Err(CoreError::geometry(
                     "Rack cargo requires a configured rear rack.",
                 ));

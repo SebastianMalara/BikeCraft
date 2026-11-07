@@ -18,6 +18,7 @@ GENERATOR_VERSIONS = dict.fromkeys(("geometry", "tubes", "wheels", "front_end", 
 GENERATOR_VERSIONS["seating"] = "rust-0.3.0"
 GENERATOR_VERSIONS["geometry"] = "rust-0.4.0"
 GENERATOR_VERSIONS["front_end"] = "rust-0.2.0"
+GENERATOR_VERSIONS["cargo"] = "rust-0.2.0"
 TIMEOUT_SECONDS = 15
 
 

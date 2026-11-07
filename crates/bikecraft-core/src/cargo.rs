@@ -12,6 +12,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod pannier;
+use pannier::Pannier;
+
 type Point = [f64; 2];
 const EPSILON: f64 = 1e-7;
 
@@ -20,6 +23,10 @@ const EPSILON: f64 = 1e-7;
 pub(crate) struct Cargo {
     frame_bag: Option<FrameBag>,
     rack_load: Option<RackLoad>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pannier_left: Option<Pannier>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pannier_right: Option<Pannier>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -89,7 +96,7 @@ impl Cargo {
         let cargo: Self =
             serde_json::from_value(values).map_err(|e| CoreError::validation(e.to_string()))?;
         cargo.validate()?;
-        Ok((cargo.frame_bag.is_some() || cargo.rack_load.is_some()).then_some(cargo))
+        Ok((cargo.frame_bag.is_some() || cargo.requires_rack()).then_some(cargo))
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
@@ -127,11 +134,14 @@ impl Cargo {
                 return Err(CoreError::validation("Invalid rack load dimensions."));
             }
         }
+        for pannier in self.pannier_left.iter().chain(self.pannier_right.iter()) {
+            pannier.validate()?;
+        }
         Ok(())
     }
 
-    pub(crate) fn has_rack_load(&self) -> bool {
-        self.rack_load.is_some()
+    pub(crate) fn requires_rack(&self) -> bool {
+        self.rack_load.is_some() || self.pannier_left.is_some() || self.pannier_right.is_some()
     }
 
     pub(crate) fn resolve(
@@ -157,12 +167,19 @@ impl Cargo {
                 )
             })
             .transpose()?;
-        let primitives: Vec<_> = bag
-            .iter()
-            .chain(load.iter())
-            .flat_map(|part| part["primitives"].as_array().unwrap())
+        let mut result = json!({"frame_bag":bag,"rack_load":load});
+        for (side, pannier) in [("left", &self.pannier_left), ("right", &self.pannier_right)] {
+            if let Some(pannier) = pannier {
+                result[format!("pannier_{side}")] =
+                    pannier.resolve(side, resolved, &result["rack_load"])?;
+            }
+        }
+        let primitives: Vec<_> = ["frame_bag", "rack_load", "pannier_left", "pannier_right"]
+            .into_iter()
+            .flat_map(|key| result[key]["primitives"].as_array().into_iter().flatten())
             .collect();
-        Ok(json!({"frame_bag":bag,"rack_load":load,"primitives":primitives}))
+        result["primitives"] = json!(primitives);
+        Ok(result)
     }
 }
 
@@ -437,47 +454,91 @@ fn profile(value: &Value) -> CoreResult<Vec<Point>> {
         .map_err(|_| CoreError::geometry("Missing cargo clearance target profile."))
 }
 
+struct RackDeck {
+    center: Vector,
+    axes: [Vector; 3],
+    dimensions: Vector,
+}
+
+impl RackDeck {
+    fn parse(rack: &Value) -> CoreResult<Self> {
+        if rack.is_null() {
+            return Err(CoreError::geometry(
+                "Rack cargo requires a configured rear rack.",
+            ));
+        }
+        let deck = &rack["primitives"][0];
+        Ok(Self {
+            center: vector(&deck["center_mm"])?,
+            axes: [
+                vector(&deck["x_axis"])?,
+                vector(&deck["y_axis"])?,
+                vector(&deck["z_axis"])?,
+            ],
+            dimensions: vector(&deck["dimensions_mm"])?,
+        })
+    }
+}
+
+fn box_prism(id: &str, base: Vector, axes: [Vector; 3], dimensions: Vector) -> (Value, Prism) {
+    let [x, y, z] = axes;
+    let [a, b, h] = dimensions;
+    let (a, b) = (a / 2., b / 2.);
+    let prism = Prism {
+        origin: base,
+        axes,
+        outline: vec![[-a, -b], [a, -b], [a, b], [-a, b]],
+        height: h,
+    };
+    let body = json!({"id":id,"kind":"oriented_box","center_mm":add(base,scale(z,h/2.)),
+        "x_axis":x,"y_axis":y,"z_axis":z,"dimensions_mm":dimensions});
+    (body, prism)
+}
+
 fn resolve_load(
     load: &RackLoad,
     rack: &Value,
     wheel: &Value,
     fenders: &Value,
 ) -> CoreResult<Value> {
-    if rack.is_null() {
-        return Err(CoreError::geometry(
-            "Rack cargo requires a configured rear rack.",
-        ));
-    }
-    let deck = &rack["primitives"][0];
-    let [x, y, z] = [
-        vector(&deck["x_axis"])?,
-        vector(&deck["y_axis"])?,
-        vector(&deck["z_axis"])?,
-    ];
-    let [length, width, thickness] = vector(&deck["dimensions_mm"])?;
+    let deck = RackDeck::parse(rack)?;
+    let [x, y, z] = deck.axes;
+    let [length, width, thickness] = deck.dimensions;
     let base = add(
         add(
-            add(vector(&deck["center_mm"])?, scale(x, load.offset_mm)),
+            add(deck.center, scale(x, load.offset_mm)),
             scale(y, load.lateral_mm),
         ),
         scale(z, thickness / 2.),
     );
+    let (body, prism) = box_prism(
+        "rack_load",
+        base,
+        deck.axes,
+        [load.length_mm, load.width_mm, load.height_mm],
+    );
     let (a, b) = (load.length_mm / 2., load.width_mm / 2.);
-    let prism = Prism {
-        origin: base,
-        axes: [x, y, z],
-        outline: vec![[-a, -b], [a, -b], [a, b], [-a, b]],
-        height: load.height_mm,
-    };
     let coverage = |offset: f64, half_load: f64, deck_size: f64| {
         ((deck_size / 2.).min(offset + half_load) - (-deck_size / 2.).max(offset - half_load))
             .max(0.)
     };
     let fraction =
         coverage(load.offset_mm, a, length) * coverage(load.lateral_mm, b, width) / (4. * a * b);
+    let support = if fraction >= 1. - EPSILON {
+        "contained"
+    } else if fraction > EPSILON {
+        "overhang"
+    } else {
+        "no_contact"
+    };
+    Ok(json!({"deck_coverage_fraction":fraction,"support":support,
+        "clearance":wheel_clearance(&prism,wheel,fenders)?,"primitives":[body]}))
+}
+
+fn wheel_clearance(prism: &Prism, wheel: &Value, fenders: &Value) -> CoreResult<Value> {
     let axle = vector(&wheel["center_mm"])?;
     let tire = profile(&wheel["profiles"]["tire"])?;
-    let mut clearance = json!({"rear_tire":compact(prism_clearance(&prism,|p|{
+    let mut clearance = json!({"rear_tire":compact(prism_clearance(prism,|p|{
         let [x,y,z]=sub(p,axle);
         signed_section_distance([y,x.hypot(z)],&tire)
     },0.5),"revolved_tire")});
@@ -489,23 +550,12 @@ fn resolve_load(
         let sweep = n(&shell["sweep_deg"])?.to_radians();
         clearance["rear_fender"] = compact(
             prism_clearance(
-                &prism,
+                prism,
                 |p| fender_distance(p, center, &shape, start, sweep),
                 0.5,
             ),
             "fender_shell",
         );
     }
-    let support = if fraction >= 1. - EPSILON {
-        "contained"
-    } else if fraction > EPSILON {
-        "overhang"
-    } else {
-        "no_contact"
-    };
-    Ok(
-        json!({"deck_coverage_fraction":fraction,"support":support,"clearance":clearance,"primitives":[
-        {"id":"rack_load","kind":"oriented_box","center_mm":add(base,scale(z,load.height_mm/2.)),
-        "x_axis":x,"y_axis":y,"z_axis":z,"dimensions_mm":[load.length_mm,load.width_mm,load.height_mm]}]}),
-    )
+    Ok(clearance)
 }

@@ -170,11 +170,11 @@
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],
       "optional_payload_fields": [],
-      "result": "updated assembly with a frame bag and/or deck load, bounded clearance and deck coverage",
+      "result": "updated assembly with a frame bag, deck load or panniers, bounded clearance and deck coverage",
       "fixtures": [],
-      "independent_proof": "Known inset from a straight cylinder, overlap after translation, deck-contact area, required rack and retained custom vertices.",
+      "independent_proof": "Known inset from a straight cylinder, overlap after translation, deck-contact area, required rack, retained custom vertices, mirrored panniers and full-turn shoe sweep with a negative pose witness.",
       "proof_suite": "tests/test_cargo.py",
-      "tests": ["test_generated_bag_clearance", "test_custom_bag_and_bottles", "test_rack_load_coverage_and_dependency"],
+      "tests": ["test_generated_bag_clearance", "test_custom_bag_and_bottles", "test_rack_load_coverage_and_dependency", "test_pannier_mount_symmetry_and_dependency", "test_pannier_full_crank_sweep_and_phase_invariance"],
       "comparison": ["exact", "length_mm_absolute"]
     },
     {

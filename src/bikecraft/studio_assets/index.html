@@ -754,6 +754,35 @@
       </div>
     </form>
   </dialog>
+  <template id="pannier-dialog-template">
+    <dialog class="cargo-dialog">
+      <h2></h2>
+      <p>La borsa segue il bordo della piattaforma. La posizione degli agganci è di studio.</p>
+      <form>
+        <div class="input-grid">
+          <label>Lunghezza (mm)<input name="length_mm" type="number" min="80" max="450" step="any" required autofocus></label>
+          <label>Profondità laterale (mm)<input name="width_mm" type="number" min="35" max="250" step="any" required></label>
+          <label>Altezza (mm)<input name="height_mm" type="number" min="80" max="450" step="any" required></label>
+        </div>
+        <details>
+          <summary>Posizione rispetto alla piattaforma</summary>
+          <div class="input-grid">
+            <label>Spostamento avanti (mm)<input name="offset_mm" type="number" min="-280" max="240" step="any" required></label>
+            <label>Abbassamento dal piano (mm)<input name="drop_mm" type="number" min="-100" max="200" step="any" required></label>
+            <label>Distanza dal bordo (mm)<input name="rail_gap_mm" type="number" min="-30" max="120" step="any" required></label>
+          </div>
+          <p>Una distanza negativa porta il lato interno della borsa sotto il bordo.</p>
+        </details>
+        <p role="alert" hidden></p>
+        <div class="actions">
+          <button data-cargo-copy type="button">Copia misure dall’altro lato</button>
+          <button data-cargo-remove type="button">Rimuovi borsa laterale</button>
+          <button data-cargo-close type="button">Annulla</button>
+          <button type="submit" class="primary">Salva borsa laterale</button>
+        </div>
+      </form>
+    </dialog>
+  </template>
   <details id="accessories-panel" class="advanced-controls">
     <summary>Attacchi e accessori</summary>
     <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
@@ -787,6 +816,14 @@
       </div>
       <p id="rack-load-hint">Configura un portapacchi per aggiungere il carico.</p>
       <div id="cargo-summary" hidden></div>
+      <details id="panniers-panel">
+        <summary>Borse laterali</summary>
+        <div class="actions">
+          <button id="pannier-left-open" type="button" aria-describedby="rack-load-hint" disabled>Borsa sinistra</button>
+          <button id="pannier-right-open" type="button" aria-describedby="rack-load-hint" disabled>Borsa destra</button>
+        </div>
+        <div id="panniers-summary" hidden></div>
+      </details>
     </details>
   </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
