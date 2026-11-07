@@ -142,6 +142,13 @@ def _main():
     p.add_argument('sources',type=Path,nargs='*',help='Project JSON files or folders')
     p.add_argument('--fields',help='Comma-separated field IDs in output order')
     p.add_argument('--list-fields',action='store_true',help='List available field IDs and defaults as JSON')
+    p=sub.add_parser('drawing-compare',help='Compare side-view geometry of two projects')
+    p.add_argument('current',type=Path)
+    p.add_argument('reference',type=Path)
+    p.add_argument('--anchor',choices=['bb','rear_axle','front_axle','head_top'],default='bb')
+    p.add_argument('--format',choices=['json','svg'],default='json')
+    p=sub.add_parser('calibrate-photo',help='Compute a photo overlay matrix from two point pairs')
+    p.add_argument('calibration',type=Path,help='JSON with image_size_px, source_points_px and target_points_mm')
     p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
@@ -315,6 +322,15 @@ def _main():
             fields = None if args.fields is None else [field.strip() for field in args.fields.split(',')]
             result = native_runtime.construction_table(_construction_documents(args.sources), fields)
             sys.stdout.buffer.write(result['csv'].encode('utf-8'))
+        return
+    if args.command=='drawing-compare':
+        result = native_runtime.drawing_compare(json.loads(args.current.read_text()),
+            json.loads(args.reference.read_text()),args.anchor)
+        print(result['svg'] if args.format == 'svg' else json.dumps(result,ensure_ascii=False,indent=2))
+        return
+    if args.command=='calibrate-photo':
+        result = native_runtime.run('studio.calibrate_photo',json.loads(args.calibration.read_text()))
+        print(json.dumps(result,ensure_ascii=False,indent=2))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

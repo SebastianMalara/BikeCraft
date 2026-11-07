@@ -149,3 +149,19 @@ def construction_table(documents, fields=None):
     if fields is not None:
         payload["fields"] = fields
     return run("studio.construction", payload)
+
+
+
+def drawing_compare(current, reference=None, anchor="bb"):
+    payload = {"current": current, "anchor": anchor}
+    if reference is not None:
+        payload["reference"] = reference
+    return run("studio.compare", payload)
+
+
+def photo_calibration(image_size_px, source_points_px, target_points_mm):
+    return run("studio.calibrate_photo", {
+        "image_size_px": list(image_size_px),
+        "source_points_px": [list(point) for point in source_points_px],
+        "target_points_mm": [list(point) for point in target_points_mm],
+    })

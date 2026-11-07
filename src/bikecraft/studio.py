@@ -45,6 +45,7 @@ ASSETS = {
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
     "/construction-export.js": ("construction-export.js", "text/javascript; charset=utf-8"),
+    "/drawing-comparison.js": ("drawing-comparison.js", "text/javascript; charset=utf-8"),
     "/drawing-export.js": ("drawing-export.js", "text/javascript; charset=utf-8"),
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),
@@ -168,7 +169,7 @@ def make_server(document, port):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; frame-ancestors 'none'; object-src 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
             if filename:
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.end_headers()

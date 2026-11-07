@@ -15,6 +15,7 @@ import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
+import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
@@ -26,7 +27,7 @@ const fields = $("#fields");
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
 async function drawingRequest(operation, payload) {
-  if (drawingRequestPending) throw new Error("Un’altra esportazione è in preparazione. Riprova tra poco.");
+  if (drawingRequestPending) throw new Error("Un’altra operazione sul disegno è in preparazione. Riprova tra poco.");
   drawingRequestPending = true;
   try {
     return await core.request(++revision, {operation, payload});
@@ -43,6 +44,10 @@ bindConstructionExport({
   dialog: $("#drawing-export-dialog"), current: () => documentState, download,
   request: drawingRequest,
   onCoreError: onExportCoreError,
+});
+const drawingComparison = bindDrawingComparison({
+  entry: $("#open-comparison"), dialog: $("#comparison-dialog"), current: () => documentState,
+  request: drawingRequest, download, onCoreError: onExportCoreError,
 });
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
@@ -2195,6 +2200,7 @@ function syncControls() {
   steering.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
+  drawingComparison.setReady(ready && renderedView === "side");
   drawingSheet.setReady(ready);
   drawingExport.setReady(ready);
   lean.setReady(ready);

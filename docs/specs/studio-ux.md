@@ -419,3 +419,11 @@ A 390 px sono stati verificati import di cartella, ordine, esclusione dei file e
 **Esporta disegno** raggruppa il CSV con gli altri formati. **Tabella di costruzione CSV** parte chiusa e permette di esportare il progetto corrente appena caricate le quote. **Scegli colonne** e **Altri progetti** aprono le opzioni quando servono. I gruppi di quote sono richiudibili. Il riepilogo indica progetti e colonne prima dell’export. Le colonne si conservano nel browser e i file di confronto si svuotano alla chiusura. [Contratto](construction-table.md)
 
 A 390 px sono stati verificati selezione da tastiera, recupero da JSON invalido, cartella locale, download con due revisioni, ripristino del focus e persistenza delle colonne dopo il riavvio della pagina. A zoom reale del 200% sono stati verificati selezione e download offline dopo l’avvio di Studio. La prova con screen reader resta aperta. [Dialogo a 390 px](../images/construction-mobile.png) · [Zoom al 200%](../images/construction-zoom200.png)
+
+### Contratto BC-017 · Confronta revisioni e foto
+
+**Confronta** sta nella vista laterale. Il primo percorso fissa la revisione corrente. Import e allineamento stanno in un dettaglio richiudibile, come le differenze numeriche. Il riferimento ha colore, opacità e revisione identificabili. Il dialogo ripristina il focus alla chiusura. [Contratto](drawing-comparison.md)
+
+La modalità fotografica apre un file locale e propone due punti sulla foto con un percorso equivalente da tastiera nei campi pixel. Il punto di destinazione usa un riferimento del progetto o coordinate note. Le correzioni mantengono l’ultimo allineamento valido. In caso di file invalido resta disponibile il riferimento precedente.
+
+Verificati a 390 px salvataggio della revisione nella scheda, cambio progetto, allineamento, SVG, JSON e foto invalidi, selezione sulla foto e da tastiera, recupero da punti coincidenti e riapertura. A zoom reale del 200% sono stati verificati tastiera, opacità, focus e SVG offline. Restano screen reader e validazione con una fotografia misurata. [Revisioni a 390 px](../images/comparison-mobile.png) · [Foto a 390 px](../images/comparison-photo-mobile.png) · [Zoom al 200%](../images/comparison-zoom200.png)

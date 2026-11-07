@@ -541,6 +541,21 @@ def construction_table(documents: list[dict], fields: list[str] | None = None) -
 
 
 @mcp.tool()
+def drawing_compare(current: dict, reference: dict | None = None,
+                    anchor: Literal["bb", "rear_axle", "front_axle", "head_top"] = "bb") -> dict:
+    """Return transparent side-view layers and datum points. A reference also yields an aligned SVG and geometry deltas."""
+    return native_runtime.drawing_compare(current, reference, anchor)
+
+
+@mcp.tool()
+def photo_calibration(image_size_px: tuple[int, int],
+                      source_points_px: tuple[tuple[float, float], tuple[float, float]],
+                      target_points_mm: tuple[tuple[float, float], tuple[float, float]]) -> dict:
+    """Calibrate a photo overlay from two pixel pairs and two X/Z coordinates in millimetres. Returns a 2D similarity matrix for SVG."""
+    return native_runtime.photo_calibration(image_size_px, source_points_px, target_points_mm)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,
