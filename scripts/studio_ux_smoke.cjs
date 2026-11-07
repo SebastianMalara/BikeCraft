@@ -1016,6 +1016,75 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseFit(page) {
+  const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../examples/gravel-seating.json')));
+  await openPanel(page, 'panel-seating', 'Enter');
+  const entry = page.getByRole('button', {name:'Fit assistito'});
+  const dialog = page.getByRole('dialog', {name:'Fit assistito'});
+  const target = dialog.getByLabel('Quota da confrontare');
+  const calculate = dialog.getByRole('button', {name:'Confronta quota'});
+  const apply = dialog.getByRole('button', {name:'Applica quota'});
+  await entry.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'fit-target');
+  assert.equal(await dialog.locator('input[type=number]').count(), 1);
+  await calculate.press('Enter');
+  await dialog.getByText(/Misure mancanti: Altezza/).waitFor();
+  assert.equal(await apply.isDisabled(), true);
+  await dialog.getByLabel('Altezza diretta BB–sella (mm)').fill('750');
+  await calculate.press('Enter');
+  await dialog.getByText(/Obiettivo 750 mm/).waitFor();
+  assert.equal(await apply.isEnabled(), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-fit-mobile.png')});
+
+  await target.selectOption('crank_length');
+  assert.equal(await apply.isDisabled(), true);
+  await dialog.getByLabel('Lunghezza pedivella (mm)').waitFor();
+  await target.selectOption('saddle_height');
+  assert.equal(await dialog.getByLabel('Altezza diretta BB–sella (mm)').inputValue(), '750');
+  const advanced = dialog.getByText('Schema e formule personalizzate', {exact:true});
+  await advanced.press('Enter');
+  const download = dialog.getByRole('button', {name:'Scarica schema'});
+  const [file] = await Promise.all([page.waitForEvent('download'), download.press('Enter')]);
+  const profile = JSON.parse(await fs.readFile(await file.path(), 'utf8'));
+  const upload = data => dialog.getByLabel('Apri schema JSON').setInputFiles({
+    name:'fit.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await upload({...profile, version:9});
+  await dialog.getByRole('alert').filter({hasText:'schema v1'}).waitFor();
+  assert.equal(await dialog.getByLabel('Altezza diretta BB–sella (mm)').inputValue(), '750');
+
+  await upload({
+    version:1, name:'Prova personalizzata',
+    inputs:[
+      {id:'primary',label:'Misura primaria'},
+      {id:'estimated',label:'Secondaria',estimate:{from:'primary',factor:0.5}},
+    ],
+    targets:{saddle_height:{distance:{offset_mm:50,terms:{estimated:1.75}}}},
+  });
+  await dialog.getByText('Prova personalizzata',{exact:true}).waitFor();
+  await dialog.getByLabel('Misura primaria (mm)').fill('800');
+  await calculate.press('Enter');
+  await dialog.getByText(/Stima: Secondaria · 400 mm/).waitFor();
+  const updated = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.getByRole('status').filter({hasText:'Quota applicata'}).waitFor();
+  assert.deepEqual(updated.document.seating.position_control, {mode:'height',height_mm:750});
+  await dialog.getByRole('button', {name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-fit');
+
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document, original.document);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document.seating.position_control, updated.document.seating.position_control);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name:saved.suggestedFilename(), mimeType:'application/json', buffer:await fs.readFile(await saved.path()),
+  }));
+  assert.deepEqual(reopened.document.seating.position_control, updated.document.seating.position_control);
+}
+
 async function exerciseMiterCnc(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
@@ -4284,6 +4353,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const fitPage = await browser.newPage({viewport:{width:390,height:844}});
+    fitPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(fitPage);
+    await fitPage.goto(studioUrl.href);
+    await waitUntilReady(fitPage);
+    await exerciseFit(fitPage);
+    await fitPage.close();
     const cncPage = await browser.newPage({viewport:{width:390,height:844}});
     cncPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cncPage);

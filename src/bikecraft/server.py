@@ -182,6 +182,40 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     return {"document": updated, "accessories": result.get("accessories")}
 
 
+def _fit_payload(document: dict, scheme: dict | None, measurements: dict | None) -> dict:
+    payload = {"document": document}
+    if scheme is not None:
+        payload["scheme"] = scheme
+    if measurements is not None:
+        payload["measurements"] = measurements
+    return payload
+
+
+@mcp.tool()
+def project_fit(document: dict, scheme: dict | None = None,
+                measurements: dict[str, StrictFloat | None] | None = None) -> dict:
+    """Compare fit targets from a reference bicycle or user-defined affine fit scheme in mm.
+
+    Omit scheme for the reference-bicycle scheme and its measurement IDs. The report
+    lists current, target and delta, missing or estimated inputs, and whether each
+    target can be applied through the project solver. This tool does not edit the document.
+    """
+    return native_runtime.run("project.fit", _fit_payload(document, scheme, measurements))
+
+
+@mcp.tool()
+def project_fit_apply(
+    document: dict,
+    target: Literal["saddle_height", "saddle_xy", "handlebar_xy", "hands_xy", "crank_length"],
+    scheme: dict | None = None,
+    measurements: dict[str, StrictFloat | None] | None = None,
+) -> dict:
+    """Return a project with one fit target applied through its geometry and component constraints."""
+    return native_runtime.run("project.fit.apply", {
+        **_fit_payload(document, scheme, measurements), "target": target,
+    })
+
+
 @mcp.tool()
 def project_uci(document: dict, profile: Literal["uci-road-mass-2026-02"] = "uci-road-mass-2026-02",
                 measurements: dict[str, StrictFloat] | None = None) -> dict:

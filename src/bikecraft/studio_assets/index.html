@@ -263,6 +263,7 @@
               <p id="front-end-error" class="dialog-error" hidden></p>
             </section>
             <section class="group seating-panel" id="seating-panel" aria-label="Sella e reggisella">
+              <button id="open-fit" type="button" disabled>Fit assistito</button>
               <button id="attach-seating" type="button" disabled>Aggiungi sella e reggisella</button>
               <div id="seating-details" hidden>
                 <p>Componenti generici per lo studio della posizione in sella.</p>
@@ -1706,6 +1707,39 @@
     <div class="actions">
       <button id="close-miter" type="button">Chiudi</button>
       <button id="download-miter" class="primary" type="button" disabled>Scarica SVG 1:1</button>
+    </div>
+  </dialog>
+
+  <dialog id="fit-dialog" aria-labelledby="fit-heading">
+    <h2 id="fit-heading">Fit assistito</h2>
+    <p>Confronta una quota misurata con il progetto e scegli se applicarla. Le posizioni partono dal movimento centrale (BB), con X verso l’anteriore e Z verso l’alto.</p>
+    <form>
+      <fieldset id="fit-controls" disabled>
+        <p id="fit-scheme-name"></p>
+        <label>Quota da confrontare<select id="fit-target"></select></label>
+        <div id="fit-measurements" class="input-grid"></div>
+        <button id="fit-calculate" class="primary" type="submit">Confronta quota</button>
+        <details id="fit-scheme-details" class="advanced-controls">
+          <summary>Schema e formule personalizzate</summary>
+          <p>Le misure sono in millimetri. Lo schema iniziale riprende le quote di una bici già misurata.</p>
+          <label>Apri schema JSON<input id="fit-file" type="file" accept=".json,application/json"></label>
+          <div class="actions">
+            <button id="fit-export" type="button">Scarica schema</button>
+            <button id="fit-reset" type="button">Usa schema iniziale</button>
+          </div>
+        </details>
+      </fieldset>
+    </form>
+    <p id="fit-status" role="status"></p>
+    <p id="fit-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <section id="fit-result" aria-labelledby="fit-result-title" hidden>
+      <h3 id="fit-result-title" tabindex="-1"></h3>
+      <dl id="fit-comparison"></dl>
+      <p id="fit-result-note"></p>
+    </section>
+    <div class="actions">
+      <button id="fit-close" type="button">Chiudi</button>
+      <button id="fit-apply" type="button" disabled>Applica quota</button>
     </div>
   </dialog>
 

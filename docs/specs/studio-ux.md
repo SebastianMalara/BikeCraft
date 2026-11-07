@@ -517,3 +517,9 @@ Verificati tastiera, errore e recupero, limite della larghezza manubrio, downloa
 **Tubi e costruzione → Sgolature → Simula percorso CNC** apre un dialogo separato. La giunzione e il profilo macchina sono in primo piano, con un esempio scaricabile. Il calcolo porta il focus al grafico e mostra contorno, centro utensile, corse e tempo di avanzamento stimato. I download compaiono disponibili dopo un calcolo riuscito e si disabilitano al cambio di giunzione o profilo. Un errore di corsa permette di ricaricare il profilo nello stesso dialogo. Chiudi riporta il focus al comando.
 
 Verificati tastiera, errore e recupero, download, invalidazione dell’anteprima, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-cnc.md) · [Dialogo a 390 px](../images/miter-cnc-mobile.png)
+
+### Fit assistito
+
+**Sella → Fit assistito** apre il confronto. La quota scelta mostra solo le misure pertinenti e conserva i valori quando si cambia quota nello stesso dialogo. Lo schema JSON è in una sezione richiudibile. Un file errato lascia attivo lo schema precedente con i suoi valori. Il risultato distingue attuale, obiettivo, scarto, input mancanti o stimati e motivo di un eventuale blocco. Il focus va al risultato e **Applica quota** resta disponibile solo per il confronto corrente. Dopo l’applicazione, le quote si rileggono dal progetto aggiornato. Chiudi riporta il focus al comando.
+
+Verificati apertura e azioni da tastiera, confronto prima dell’applicazione, importazione non valida e recupero, stima, applicazione, annulla/ripeti, salvataggio e riapertura, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](fit-advisor.md) · [Dialogo a 390 px](../images/fit-advisor-mobile.png)

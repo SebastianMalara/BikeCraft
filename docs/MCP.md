@@ -37,6 +37,8 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
+| `project_fit` | document, scheme e measurements opzionali | Confronta obiettivi di sella, cockpit e pedivella, con misure mancanti o stimate, scarti e applicabilità. [Fit](specs/fit-advisor.md) |
+| `project_fit_apply` | document, target, scheme e measurements opzionali | Applica un obiettivo con i vincoli del progetto e restituisce il documento aggiornato. [Fit](specs/fit-advisor.md) |
 | `project_uci` | document, profile e measurements facoltativi | Controllo dimensionale UCI parziale, con limiti e origine delle misure. [Contratto](specs/uci-checks.md) |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_workshop` | document, origine, inclinazione e prolunghe opzionali | Quote d’attrezzaggio e distinta di taglio, anche come CSV. [Convenzioni](specs/workshop-report.md) |

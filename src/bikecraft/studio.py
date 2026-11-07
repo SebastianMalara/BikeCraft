@@ -25,6 +25,7 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
+    "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
     "/miter-cnc.js": ("miter-cnc.js", "text/javascript; charset=utf-8"),
     "/miter-cnc-example.json": ("miter-cnc-example.json", "application/json"),
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),

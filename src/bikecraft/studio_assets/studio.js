@@ -11,6 +11,7 @@ import {bindRack} from "./rack.js";
 import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
+import {bindFit} from "./fit.js";
 import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
@@ -273,6 +274,19 @@ const powerUnit = bindPowerUnit({
       throw error;
     }
   },
+});
+const fit = bindFit({
+  entry: $("#open-fit"), dialog: $("#fit-dialog"), current: () => documentState, download,
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"project.fit", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  apply: (payload, onError) => commitProjectEdit(
+    "project.fit.apply", payload, "Quota fit applicata al progetto.", undefined, onError),
 });
 const uci = bindUci({
   entry: $("#open-uci"), dialog: $("#uci-dialog"), current: () => documentState, download,
@@ -2372,6 +2386,7 @@ function syncControls() {
   drawingParts.setReady(ready);
   lean.setReady(ready);
   uci.setReady(ready);
+  fit.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
@@ -2460,7 +2475,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -2892,6 +2907,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     syncControls();
   }
   if (succeeded) onSuccess?.();
+  return succeeded;
 }
 
 function editConstraints(changes) {

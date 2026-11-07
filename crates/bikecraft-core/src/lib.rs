@@ -13,6 +13,7 @@ mod component_library;
 pub mod documents;
 mod drivetrain;
 mod fenders;
+mod fit;
 pub mod frontend;
 pub mod geometry;
 pub mod interfaces;
@@ -128,6 +129,8 @@ pub const OPERATIONS: &[&str] = &[
     "project.steering",
     "project.lean",
     "project.uci",
+    "project.fit",
+    "project.fit.apply",
     "project.bakfiets",
     "project.tandem",
     "project.power_unit",
@@ -222,6 +225,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.fit" => &["document", "scheme", "measurements"],
+        "project.fit.apply" => &["document", "scheme", "measurements", "target"],
         "project.uci" => &["document", "profile", "measurements"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
         "project.tandem" | "project.power_unit" => &["document", "configuration"],
@@ -393,6 +398,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             miters::study(&spec, resources, joint, diameters, measure_volume, export)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.fit" | "project.fit.apply" => fit::study(
+            object_member(p, "document")?,
+            p,
+            operation == "project.fit.apply",
+            resources,
+        ),
         "project.uci" => uci::check(
             object_member(p, "document")?,
             p.get("profile"),

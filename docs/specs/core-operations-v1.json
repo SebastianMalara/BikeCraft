@@ -154,6 +154,30 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.fit",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["scheme", "measurements"],
+      "result": "fit scheme and per-target current values, goals, signed deltas, measurement provenance and applicability",
+      "fixtures": ["road.json"],
+      "independent_proof": "Affine formula and direct estimate arithmetic, independent resolved datums and explicit missing inputs.",
+      "proof_suite": "tests/test_fit.py",
+      "tests": ["test_custom_formula_reports_measured_estimated_and_missing_inputs", "test_reference_fit_moves_only_after_explicit_apply_and_respects_locks"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
+      "id": "project.fit.apply",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "target"],
+      "optional_payload_fields": ["scheme", "measurements"],
+      "result": "document with a single fit target applied through existing geometry constraints",
+      "fixtures": [],
+      "independent_proof": "Reopen the updated model, verify the actual target against independent measurements and reject a locked edit.",
+      "proof_suite": "tests/test_fit.py",
+      "tests": ["test_reference_fit_moves_only_after_explicit_apply_and_respects_locks", "test_cli_and_real_mcp_fit_transaction"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "project.uci",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

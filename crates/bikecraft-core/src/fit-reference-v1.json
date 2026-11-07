@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Rilievo bici di riferimento",
+  "inputs": [
+    {"id": "saddle_height", "label": "Altezza diretta BB–sella"},
+    {"id": "saddle_x", "label": "Sella X (negativo verso il retro)"},
+    {"id": "saddle_z", "label": "Sella Z"},
+    {"id": "bar_x", "label": "Centro manubrio X"},
+    {"id": "bar_z", "label": "Centro manubrio Z"},
+    {"id": "hands_x", "label": "Presa mani X"},
+    {"id": "hands_z", "label": "Presa mani Z"},
+    {"id": "crank", "label": "Lunghezza pedivella"}
+  ],
+  "targets": {
+    "saddle_height": {"distance": {"terms": {"saddle_height": 1}}},
+    "saddle_xy": {"x": {"terms": {"saddle_x": 1}}, "z": {"terms": {"saddle_z": 1}}},
+    "handlebar_xy": {"x": {"terms": {"bar_x": 1}}, "z": {"terms": {"bar_z": 1}}},
+    "hands_xy": {"x": {"terms": {"hands_x": 1}}, "z": {"terms": {"hands_z": 1}}},
+    "crank_length": {"length": {"terms": {"crank": 1}}}
+  }
+}

@@ -192,10 +192,20 @@ class TubeCut(ContractModel):
     reverse: StrictBool = False
 
 
+class ProjectFit(DocumentPayload):
+    scheme: dict[str, Any] | None = None
+    measurements: dict[str, Any] | None = None
+
+
+class ProjectFitApply(ProjectFit):
+    target: StrictStr
+
+
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
+             'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
              'project.template.extract': TemplateExtract, 'project.template.apply': TemplateApply,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
@@ -436,6 +446,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Tandem studies require the native or WASM core'}])
     if parsed.operation == 'project.bakfiets':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
+    if parsed.operation in ('project.fit', 'project.fit.apply'):
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fit studies require the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:

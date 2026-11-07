@@ -1,0 +1,49 @@
+# Fit assistito
+
+In **Sella → Fit assistito**, scegli una quota, inserisci le misure e usa **Confronta quota**. Il risultato mostra valore attuale, obiettivo e scarto obiettivo meno attuale. **Applica quota** modifica il progetto solo dopo una prova con il risolutore. L’applicazione è una singola modifica annullabile. Il file della bici conserva la quota risultante e la sua modalità pilotante. Le misure e lo schema sono di sessione e si azzerano alla chiusura del dialogo. **Scarica schema** esporta le formule senza le misure.
+
+Lo schema iniziale **Rilievo bici di riferimento** trasferisce misure in millimetri da una bici o da un banco di posizione. **Schema e formule personalizzate** apre e scarica gli schemi JSON.
+
+| Quota | Riferimento | Applicazione |
+| --- | --- | --- |
+| Altezza sella | Distanza diretta BB–riferimento sella a reggisella esteso. | Pilota l’estensione. |
+| Riferimento sella X/Z | Riferimento sella a reggisella esteso, con origine al BB. | Può variare l’angolo del piantone e l’estensione. |
+| Centro manubrio X/Z | Centro del morsetto manubrio, con origine al BB. | Pilota la geometria anteriore. |
+| Presa mani X/Z | Proiezione laterale del punto di presa configurato nel cockpit, con origine al BB. | Usa il modo pilotante distanza e angolo BB–mani. |
+| Lunghezza pedivella | Distanza fra asse del BB e asse del pedale. | Aggiorna la trasmissione e conserva le quote pilotanti dipendenti secondo i vincoli del progetto. |
+
+X è positiva verso l’anteriore e Z verso l’alto nel riferimento del telaio. Il progetto deve avere già montato il componente corrispondente. La prova rifiuta le modifiche che violano i vincoli esistenti o non raggiungono l’obiettivo. Per riprodurre più misure, applicare una quota alla volta e ricontrollare gli scarti dopo ogni modifica.
+
+## Schemi personalizzati
+
+Il valore di ogni formula è `offset_mm + somma(coefficienti × misure)`. Un offset con `terms: {}` esprime una quota fissa. Le formule possono usare misure del corpo, di una bici o di un banco, definite dall’autore dello schema. Una misura può essere stimata da una sola altra misura inserita esplicitamente. Una misura fornita ha precedenza sulla propria stima. Le stime sono visibili nel risultato e non si propagano in catena. Gli obiettivi senza tutti gli input rimangono in sospeso.
+
+Questo schema sintetico illustra il formato. I coefficienti servono come test del calcolo.
+
+```json
+{
+  "version": 1,
+  "name": "Prova sintetica",
+  "inputs": [
+    {"id": "primary", "label": "Misura primaria"},
+    {"id": "secondary", "label": "Misura secondaria",
+     "estimate": {"from": "primary", "factor": 0.5}}
+  ],
+  "targets": {
+    "saddle_height": {"distance": {"offset_mm": 50, "terms": {"secondary": 1.75}}}
+  }
+}
+```
+
+Gli ID sono univoci, fino a 40 caratteri fra lettere minuscole ASCII, cifre e underscore. Lo schema accetta fino a 24 misure. Le chiavi in `targets` sono `saddle_height` (campo `distance`), `saddle_xy`, `handlebar_xy`, `hands_xy` (campi `x` e `z`), `crank_length` (campo `length`). I coefficienti sono limitati a ±100, le misure e gli offset a ±10.000 mm. I limiti del progetto continuano a valere.
+
+## CLI e MCP
+
+```sh
+bikecraft fit progetto.json --scheme schema.json --measurements misure.json
+bikecraft fit progetto.json --scheme schema.json --measurements misure.json --apply saddle_height > progetto-fit.json
+```
+
+`misure.json` associa gli ID a valori numerici in millimetri. Omettere `--scheme` per usare il rilievo della bici di riferimento. `project_fit` restituisce il rapporto. `project_fit_apply` restituisce il documento aggiornato per una singola `target`. I tre canali usano lo stesso motore.
+
+P65 rimane parziale. Restano preset antropometrici e diagrammi di misura, manichino, altre quote e confronto diretto con BikeCAD Pro. [Guida Fit Advisor](https://www.bikecad.ca/fit_advisor) · [Formule personalizzate in BikeCAD](https://www.bikecad.ca/customizing_fit_formulas)

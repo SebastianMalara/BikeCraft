@@ -464,3 +464,9 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #cnc-plot .cnc-center { stroke: #a44425; stroke-dasharray: 5 3; }
 .cnc-key-cut { color: #27583d; }
 .cnc-key-center { color: #8d341a; }
+#fit-controls { display: grid; gap: 10px; min-width: 0; }
+#fit-controls label, #fit-measurements small { display: block; }
+#fit-measurements small { margin-top: 4px; color: var(--muted); }
+#fit-result { border-top: 1px solid var(--line); padding-top: 8px; }
+#fit-result dd { margin: 0 0 8px; }
+#fit-dialog { overflow-wrap: anywhere; }

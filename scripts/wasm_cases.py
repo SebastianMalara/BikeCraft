@@ -428,6 +428,17 @@ def main():
         'seating_changes':{'position_control':{'mode':'clamp_xy','x_mm':-215,'z_mm':680}}})
     add('hands-invalid-angle', 'project.geometry', {'document':hands, 'mode':'hand_polar',
         'values':{'bb_to_hands':740,'bb_to_hands_angle':181}})
+    fit = {'document': seated, 'measurements': {'saddle_height': 740}}
+    add('fit-reference-report', 'project.fit', fit)
+    add('fit-apply-saddle-height', 'project.fit.apply', {**fit, 'target': 'saddle_height'})
+    add('fit-no-measurements', 'project.fit.apply', {'document': seated, 'target': 'saddle_height'})
+    add('fit-custom-estimate', 'project.fit', {'document': seated, 'measurements': {'primary': 800},
+        'scheme': {'version': 1, 'name': 'Test estimate', 'inputs': [
+            {'id': 'primary', 'label': 'Primary'},
+            {'id': 'derived', 'label': 'Derived', 'estimate': {'from': 'primary', 'factor': 0.5}},
+        ], 'targets': {'saddle_height': {'distance': {
+            'offset_mm': 40, 'terms': {'derived': 1.75},
+        }}}}})
     add('bar-without-cockpit', 'project.geometry', {'document':road, 'constraints':{'mode':'handlebar_xy'}})
     belt = seat_control_step('assembly_belt_sizing', 'assembly.drivetrain', {'document':driven, 'changes':{
         'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
@@ -650,9 +661,15 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply'):
             case['python'] = execute(case['request'])
         case['native'] = response
+    fit_results = {case['label']:case['native'] for case in requests
+                   if case['request']['operation'] in ('project.fit', 'project.fit.apply')}
+    for label, expected in [('fit-reference-report', True), ('fit-apply-saddle-height', True),
+                            ('fit-custom-estimate', True), ('fit-no-measurements', False)]:
+        if fit_results[label]['ok'] != expected:
+            raise RuntimeError('Unexpected native fit result: ' + label)
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}
     if any(by_label[label]['ok'] for label in ('saddle-target-impossible','saddle-target-conflict','saddle-target-angle-lock')):
         raise RuntimeError('Invalid saddle target was accepted')
