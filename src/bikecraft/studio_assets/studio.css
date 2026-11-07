@@ -283,3 +283,7 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #miter-form select { width: 100%; margin-bottom: 8px; }
 #miter-preview svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
 #miter-result h3 { margin-bottom: 4px; }
+
+#miter-build-selection { display: grid; gap: 5px; margin: 8px 0; }
+#miter-build-selection label { display: block; }
+#miter-build-selection input { width: auto; }

@@ -1,0 +1,138 @@
+"""Compile and validate optional finite-envelope cuts on the three front joints."""
+import math
+
+from . import native_runtime
+from .geometry import add, cross, norm, radial_axis, scale, sub, unit
+from .steering import dot
+
+JOINTS = ('top_head', 'down_head', 'down_bb')
+
+
+def selection(value):
+    if value is None:
+        return []
+    if (not isinstance(value, (list, tuple))
+            or any(not isinstance(joint, str) or joint not in JOINTS for joint in value)
+            or len(set(value)) != len(value)):
+        raise ValueError('Seleziona giunzioni di sgolatura valide, senza duplicati.')
+    return [joint for joint in JOINTS if joint in value]
+
+
+def apply_to_plan(plan, document, joints, command):
+    if not joints:
+        return
+    cuts = {}
+    for joint in joints:
+        report = native_runtime.run('frame.miter', {
+            'document': document, 'joint': joint, 'measure_volume': True,
+        })
+        if report['status'] == 'incomplete':
+            raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')
+        role = report['source']['role']
+        overlap = report['solid_overlap']
+        removed = overlap['volume_mm3']
+        delta = overlap['refinement_delta_mm3']
+        if removed <= 0 or delta > max(.2, removed * .001):
+            raise ValueError(f'{joint}: volume della sgolatura non risolto.')
+        start, end = report['target']['start_mm'], report['target']['end_mm']
+        axis = unit(sub(end, start))
+        radius = report['target']['outside_diameters_mm'][0] / 2
+        lo, hi = overlap['source_axis_interval_mm']
+        previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
+        tube_start = plan['geometry']['tubes'][role]['start']
+        for port in plan.get('cable_port_cuts', {}).get(role, ()):
+            station = dot(sub(port['centerline_mm'], tube_start), port['tangent'])
+            half = port['round_end_offset_mm'] + port['radius_mm']
+            previous.append([station - half, station + half])
+        if any(lo <= b and hi >= a for a, b in previous):
+            raise ValueError(f'{joint}: possibile sovrapposizione con un altro taglio sul tubo.')
+        name = 'miter_' + joint
+        sketch = name + '_profile'
+        x_axis = radial_axis(axis)
+        plan['commands'].extend([
+            command('sketch.create', name=sketch, plane={
+                'origin':start, 'x_dir':x_axis, 'y_dir':cross(axis, x_axis),
+            }),
+            command('sketch.circle.center', center=[0, 0], radius=radius),
+            command('sketch.constraint.fix', entities=['c1'], fixed=True),
+            command('sketch.finish'),
+            command('solid.extrude', sketch=sketch, profiles=[0], distance=norm(sub(end, start)),
+                    direction='positive', operation='cut', targets=[role], name=name),
+        ])
+        cuts.setdefault(role, []).append({
+            'joint':joint, 'feature':name, 'status':report['status'],
+            'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
+            'source_axis_interval_mm':[lo, hi], 'cutter_origin_mm':start,
+            'cutter_axis':axis, 'cutter_length_mm':norm(sub(end, start)), 'cutter_radius_mm':radius,
+        })
+    plan['miter_cuts'] = cuts
+    plan['miter_joints'] = joints
+    plan['limitations'][0] = (
+        'Selected study miters use finite solid mating envelopes. Other joints are uncut. '
+        'No welds, secondary notches, threads or manufacturing qualification.'
+    )
+    if plan.get('assembly', {}).get('mass_properties') is not None:
+        plan['limitations'].append('The mass inventory follows the saved design and does not subtract optional CAD miter cuts.')
+
+
+def has_cut_faces(cuts, topology):
+    for cut in cuts:
+        axis = cut['cutter_axis']
+        length = cut['cutter_length_mm']
+        origin = cut['cutter_origin_mm']
+        for face in topology.get('cylinders', []):
+            relative = sub(face['origin'], origin)
+            along = dot(relative, axis)
+            alignment = dot(face['axis'], axis)
+            if (abs(face['radius'] - cut['cutter_radius_mm']) > .01
+                    or abs(alignment) < 1 - 1e-6
+                    or norm(sub(relative, scale(axis, along))) > .01):
+                continue
+            lo, hi = sorted(along + t * alignment for t in face['extent'])
+            if -.02 <= lo < hi <= length + .02:
+                break
+        else:
+            return False
+    return True
+
+
+def mating_shells(spec, geometry):
+    points = geometry['points']
+    head_length = norm(sub(points['head_top'], points['head_bottom']))
+    bore = spec.bb_bore if spec.bb_bore is not None else spec.bb_od - 2 * geometry['study_proxies']['bb_default_wall']
+    return {
+        'Head_tube_PROXY':math.pi / 4 * (spec.head_od**2 - spec.head_id**2) * head_length,
+        'BB_shell_PROXY':math.pi / 4 * (spec.bb_od**2 - bore**2) * spec.bb_width,
+    }
+
+
+def stock_bounds(tube, cuts):
+    """Full stock envelope and extremal planes that the finite cutters cannot reach."""
+    start, end = tube['start'], tube['end']
+    length = norm(sub(end, start))
+    axis = unit(sub(end, start))
+    radius = tube['stock']['od'] / 2
+    start_intact = min(cut['source_axis_interval_mm'][0] for cut in cuts) > 1e-6
+    end_intact = max(cut['source_axis_interval_mm'][1] for cut in cuts) < length - 1e-6
+    bounds = {'min':[], 'max':[], 'min_anchored':[], 'max_anchored':[]}
+    for a, b, component in zip(start, end, axis):
+        projection = radius * math.sqrt(max(0, 1 - component**2))
+        bounds['min'].append(min(a, b) - projection)
+        bounds['max'].append(max(a, b) + projection)
+        if abs(component) <= 1e-10:
+            # No longitudinal variation on this axis. Either intact end
+            # retains the full circular extent.
+            lo = hi = start_intact or end_intact
+        else:
+            lo, hi = (start_intact, end_intact) if component > 0 else (end_intact, start_intact)
+        bounds['min_anchored'].append(lo)
+        bounds['max_anchored'].append(hi)
+    return bounds
+
+
+def stock_bound_error(actual, bounds):
+    errors = [0.]
+    for side, sign in (('min', -1), ('max', 1)):
+        for a, b, anchored in zip(actual[side], bounds[side], bounds[side+'_anchored']):
+            errors.append(abs(a - b) if anchored else sign * (a - b))
+    return max(errors)

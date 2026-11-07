@@ -127,6 +127,7 @@ class SteeringPayload(DocumentPayload):
 class FrameMiter(DocumentPayload):
     joint: Literal['top_head', 'down_head', 'down_bb']
     head_diameters_mm: tuple[float, float] | None = None
+    measure_volume: StrictBool = False
 
 
 class TubeCut(ContractModel):

@@ -123,6 +123,7 @@ def make_server(document, port):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
         data['source_job_id'] = job['source']['job_id'] if job.get('source') else None
         data['source'] = job.get('source')
+        if job.get('miter_joints'): data['miter_joints'] = job['miter_joints']
         if job['status'] == 'complete':
             key=(job['job_id'],job['attempt'],job['manifest_sha256'])
             if key not in job_downloads:
@@ -238,13 +239,15 @@ def make_server(document, port):
                     self.reply(200, public_job(action(payload['job_id'])))
                     return
                 if self.path == "/api/build/start":
-                    if set(payload) - {'document','core','idempotency_key','source_job_id'} or not {'document','core'} <= set(payload):
-                        raise ValueError('La generazione accetta documento, versione del motore e chiave facoltativa.')
+                    if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints'} or not {'document','core'} <= set(payload):
+                        raise ValueError('La generazione accetta documento, versione del motore e opzioni del job.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
                             payload['core'] != resource_metadata['core']):
                         raise ValueError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
-                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'), source_job_id=payload.get('source_job_id'))))
+                    options = {'miter_joints':payload['miter_joints']} if 'miter_joints' in payload else {}
+                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'),
+                                                        source_job_id=payload.get('source_job_id'), **options)))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),

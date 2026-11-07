@@ -1095,6 +1095,17 @@
       <div id="miter-preview"></div>
       <p id="miter-scale">Nell’SVG la dima è in millimetri. Stampa al 100% e misura il riferimento da 100 mm sul foglio.</p>
     </section>
+    <details id="miter-build-options" class="advanced-controls">
+      <summary>Applica sgolature al modello 3D</summary>
+      <p>Genera una nuova revisione con le giunzioni selezionate. Calcola prima la dima. I tagli usano i diametri del progetto e il disegno resta modificabile.</p>
+      <fieldset id="miter-build-selection">
+        <legend>Giunzioni da tagliare</legend>
+        <label><input type="checkbox" value="top_head"> Orizzontale → sterzo</label>
+        <label><input type="checkbox" value="down_head"> Obliquo → sterzo</label>
+        <label><input type="checkbox" value="down_bb"> Obliquo → movimento centrale</label>
+      </fieldset>
+      <button id="start-miter-build" type="button" disabled>Genera 3D con sgolature</button>
+    </details>
     <div class="actions">
       <button id="close-miter" type="button">Chiudi</button>
       <button id="download-miter" class="primary" type="button" disabled>Scarica SVG 1:1</button>

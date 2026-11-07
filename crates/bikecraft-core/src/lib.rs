@@ -219,7 +219,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        "frame.miter" => &["document", "joint", "head_diameters_mm"],
+        "frame.miter" => &["document", "joint", "head_diameters_mm", "measure_volume"],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
             let format = if operation == "import.csv" {
@@ -309,7 +309,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         .map_err(|_| CoreError::validation("Expected two head diameters in mm"))
                 })
                 .transpose()?;
-            miters::study(&spec, resources, joint, diameters)
+            let measure_volume = match p.get("measure_volume") {
+                None => false,
+                Some(value) => value
+                    .as_bool()
+                    .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
+            };
+            miters::study(&spec, resources, joint, diameters, measure_volume)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.lean" => {

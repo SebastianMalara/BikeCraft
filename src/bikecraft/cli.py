@@ -10,14 +10,18 @@ from .presets import CSVImportPreset, save_preset, list_presets, import_with_pre
 from .solidcraft import compile_frame, build_frame, build_assembly
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
-from . import native_runtime
+from . import miters_cad, native_runtime
 
 
 def _main():
     parser=argparse.ArgumentParser(prog='bikecraft')
     sub=parser.add_subparsers(dest='command',required=True)
+    def miter_options(subparser):
+        subparser.add_argument('--miter-joint', choices=miters_cad.JOINTS, action='append',
+                               help='Apply this study miter to the CAD build. Repeat for more joints.')
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
+        if name in ('plan', 'build'): miter_options(p)
     p=sub.add_parser('miter',help='Study a tube joint and export its 1:1 SVG development')
     p.add_argument('spec',type=Path)
     p.add_argument('joint', choices=['top_head','down_head','down_bb'])
@@ -99,10 +103,11 @@ def _main():
     p.add_argument('--constraints',type=json.loads)
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
+        if name == 'assembly-build': miter_options(p)
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')
     p.add_argument('request',type=Path); p.add_argument('--reference',action='store_true',help='Use the Python reference explicitly')
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
-    p.add_argument('spec',type=Path); p.add_argument('--key'); p.add_argument('--from-job',dest='source_job_id')
+    p.add_argument('spec',type=Path); p.add_argument('--key'); p.add_argument('--from-job',dest='source_job_id'); miter_options(p)
     for name in ('job-status','job-cancel','job-retry'):
         p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
@@ -132,7 +137,7 @@ def _main():
     args=parser.parse_args()
     if args.command.startswith('job-'):
         jobs=BuildJobs()
-        if args.command=='job-start': result=jobs.start(json.loads(args.spec.read_text()),args.key,source_job_id=args.source_job_id)
+        if args.command=='job-start': result=jobs.start(json.loads(args.spec.read_text()),args.key,source_job_id=args.source_job_id,miter_joints=args.miter_joint)
         else: result={'job-status':jobs.status,'job-cancel':jobs.cancel,'job-retry':jobs.retry}[args.command](args.job_id)
         print(json.dumps(result,indent=2,allow_nan=False)); return
     if args.command=='core-run':
@@ -214,7 +219,7 @@ def _main():
     elif args.command in ('assembly-solve','assembly-build'):
         payload=json.loads(args.spec.read_text())
         result=(native_runtime.run('assembly.solve',{'document':payload}) if args.command=='assembly-solve'
-                else asyncio.run(build_assembly(AssemblyDocument.model_validate(payload))))
+                else asyncio.run(build_assembly(AssemblyDocument.model_validate(payload), miter_joints=args.miter_joint)))
     elif args.command=='catalog-schema': result=Catalog.model_json_schema()
     elif args.command=='catalog-manifest':
         from .catalog import catalog_manifest
@@ -260,7 +265,9 @@ def _main():
         else:
             document=load_document(payload)
             spec=document.geometry
-            result={'plan':compile_frame,'build':lambda s:asyncio.run(build_frame(s,document=document))}[args.command](spec)
+            options={'document':document,'miter_joints':args.miter_joint}
+            result=(compile_frame(spec, **options) if args.command=='plan'
+                    else asyncio.run(build_frame(spec, **options)))
     print(json.dumps(result,indent=2,allow_nan=False))
 
 def main():
