@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -476,3 +477,21 @@ def test_revision_download_links_use_pinned_child_source_and_attempt(monkeypatch
     assert request(server,'GET',native_link)[0]==404
     _,new_job=request(server,'GET',f'/api/build/status?id={child}',token=token)
     assert new_job['download']['source_native']!=native_link
+
+
+def test_bcad_import_preview_is_authenticated_and_does_not_replace_project(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    fixture = Path(__file__).parent / 'fixtures/core_contract/v1/bcad_geometry.bcad'
+    payload = {'bcad_text':fixture.read_text(encoding='utf-8'), 'preset':'road', 'view':'side'}
+    assert request(studio, 'POST', '/api/import-bcad', payload)[0] == 403
+    status, result = request(studio, 'POST', '/api/import-bcad', payload, initial['token'])
+    assert status == 200
+    assert result['document']['origin_format'] == 'bikecad_bcad'
+    assert result['controls']['reach'] == 392.3
+    assert result['import_report']['source_version'] == '15.0'
+    assert result['import_report']['bcad_sha256'] == hashlib.sha256(fixture.read_bytes()).hexdigest()
+    assert '<svg' in result['svg']
+    _, unchanged = request(studio, 'GET', '/api/project')
+    assert unchanged['document'] == initial['document']
+    payload['bcad_text'] = '<!DOCTYPE properties SYSTEM "https://invalid.example/test"><properties/>'
+    assert request(studio, 'POST', '/api/import-bcad', payload, initial['token'])[0] == 422

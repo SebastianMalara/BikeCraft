@@ -84,7 +84,7 @@
         <button id="new" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
         <button id="open" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <button id="open-csv" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa CSV</button>
+        <button id="open-csv" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
         <button id="save" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label">Genera 3D</span></button>
       </div>
@@ -930,21 +930,35 @@
   </dialog>
   <dialog id="csv-dialog" aria-labelledby="csv-title">
     <form id="csv-form">
-      <h2 id="csv-title">Importa quote da CSV</h2>
-      <p>Il preset JSON indica le colonne, le unità e il riferimento dell’angolo sella.</p>
-      <label class="editor-label" for="csv-file">Tabella CSV</label>
+      <h2 id="csv-title">Importa quote</h2>
+      <label class="editor-label" for="import-format">Formato</label>
+      <select id="import-format"><option value="csv">CSV</option><option value="bcad">BikeCAD (.bcad)</option></select>
+      <label class="editor-label" for="csv-file" id="import-file-label">Tabella CSV</label>
       <input id="csv-file" type="file" accept=".csv,text/csv" required>
-      <label class="editor-label" for="csv-preset">Preset di mappatura JSON</label>
-      <input id="csv-preset" type="file" accept=".json,application/json" required>
-      <label class="editor-label" for="csv-row">Riga dati o modello</label>
-      <input id="csv-row" type="number" value="1" min="1" step="1" aria-describedby="csv-row-help" required>
-      <p id="csv-row-help">Per una tabella, conta le righe dopo l’intestazione. Per un export verticale, usa 1.</p>
+      <div id="csv-options">
+        <p>Il preset JSON indica le colonne, le unità e il riferimento dell’angolo sella.</p>
+        <label class="editor-label" for="csv-preset">Preset di mappatura JSON</label>
+        <input id="csv-preset" type="file" accept=".json,application/json" required>
+        <label class="editor-label" for="csv-row">Riga dati o modello</label>
+        <input id="csv-row" type="number" value="1" min="1" step="1" aria-describedby="csv-row-help" required>
+        <p id="csv-row-help">Per una tabella, conta le righe dopo l’intestazione. Per un export verticale, usa 1.</p>
+      </div>
+      <div id="bcad-options" hidden>
+        <label class="editor-label" for="bcad-preset">Preset per le quote mancanti</label>
+        <select id="bcad-preset" aria-describedby="bcad-preset-help" disabled></select>
+        <p id="bcad-preset-help">Le quote supportate vengono lette dal BCAD. Le altre partono dal preset selezionato.</p>
+      </div>
       <p id="csv-error" class="dialog-error" role="alert" hidden></p>
       <section id="csv-review" aria-labelledby="csv-review-title" hidden>
         <h3 id="csv-review-title" tabindex="-1">Anteprima importazione</h3>
         <p id="csv-project-name"></p>
+        <div id="bcad-preview" role="img" aria-label="Anteprima laterale del telaio importato" hidden></div>
         <dl id="csv-mapped-fields"></dl>
         <ul id="csv-notes"></ul>
+        <details id="bcad-assumptions" hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
         <p class="discard-notice" id="csv-discard-notice" hidden>Le modifiche al progetto attuale verranno scartate.</p>
       </section>
       <div class="actions">

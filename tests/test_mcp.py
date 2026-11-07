@@ -19,6 +19,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert {'project_presets','project_new','project_geometry'} <= names
             presets=decode_result(await s.call_tool('project_presets',{}))['presets']
             assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb'}
+            assert 'geometry_import_bcad' in names
+            bcad = Path(__file__).parent / 'fixtures/core_contract/v1/bcad_geometry.bcad'
+            imported = decode_result(await s.call_tool('geometry_import_bcad',{
+                'bcad_text':bcad.read_text(encoding='utf-8'), 'preset':'road'}))
+            assert imported['document']['geometry']['reach'] == 392.3
+            assert imported['document']['origin_format'] == 'bikecad_bcad'
             created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
             assert created['document']['geometry']['name']=='Prova'
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

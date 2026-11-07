@@ -31,6 +31,13 @@ def main():
         if not name.startswith('assembly_'):
             add(name + '-interfaces', 'frame.interfaces', {'document': document})
             add(name + '-normalize', 'document.normalize', {'document': document})
+    imported_bcad = execute({'contract_version':1, 'operation':'import.bcad', 'payload':{
+        'bcad_text': (FIXTURES/'bcad_geometry.bcad').read_text(), 'preset':'road'}})
+    if not imported_bcad['ok']:
+        raise RuntimeError('The BCAD fixture must normalize to a native document')
+    documents['bcad_import'] = imported_bcad['result']['document']
+    add('bcad-frame', 'frame.solve', {'document':documents['bcad_import']})
+    add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})

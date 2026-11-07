@@ -75,7 +75,7 @@ async function assertNoHorizontalOverflow(page) {
 }
 
 async function assertLabeledIcons(page) {
-  const labels = ['Nuovo', 'Apri JSON', 'Importa CSV', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta SVG'];
+  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta SVG'];
   for (const name of labels) {
     const button = page.getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
@@ -494,6 +494,75 @@ async function exerciseSteering(page) {
   await dialog.waitFor({state: 'hidden'});
   assert.equal(await entry.evaluate((button) => document.activeElement === button), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
+}
+
+async function exerciseBcadImport(page) {
+  if (await page.locator('#panel-geometry').getAttribute('open') === null) {
+    await openPanel(page, 'panel-geometry', 'Enter');
+  }
+  const original = await editAndReadPreview(page, () => page.locator('#field-reach').fill('397'));
+  const entry = page.locator('#open-csv');
+  await entry.press('Enter');
+  const dialog = page.locator('#csv-dialog');
+  const format = dialog.getByLabel('Formato',{exact:true});
+  const verify = dialog.getByRole('button',{name:'Verifica importazione'});
+  assert.equal(await format.evaluate(el => el === document.activeElement), true);
+  await format.selectOption('bcad');
+  assert.equal(await dialog.getByLabel('Preset di mappatura JSON').isVisible(), false);
+  await dialog.getByLabel('File BCAD').setInputFiles({
+    name:'invalid.bcad', mimeType:'application/xml', buffer:Buffer.from('<properties>'),
+  });
+  await verify.press('Enter');
+  await dialog.getByRole('alert').getByText(/XML non valido/).waitFor();
+  const fixture = path.join(__dirname, '../tests/fixtures/core_contract/v1/bcad_geometry.bcad');
+  await dialog.getByLabel('File BCAD').setInputFiles(fixture);
+  await verify.press('Enter');
+  const title = dialog.getByRole('heading',{name:'Anteprima importazione'});
+  await title.waitFor();
+  assert.equal(await title.evaluate(el => el === document.activeElement), true);
+  await dialog.getByText(/BCAD 15.0/).waitFor();
+  await dialog.getByText(/392.3 mm/).waitFor();
+  await dialog.locator('#bcad-preview svg').waitFor();
+  const assumptions = dialog.getByText(/Quote del preset e derivate/);
+  await assumptions.press('Enter');
+  assert.equal(await dialog.locator('#bcad-assumptions ul').isVisible(), true);
+  await assumptions.press('Enter');
+  await assertNoHorizontalOverflow(page);
+  const preset = dialog.getByLabel('Preset per le quote mancanti');
+  await preset.selectOption('gravel');
+  assert.equal(await title.isVisible(), false);
+  await preset.selectOption('road');
+  await verify.press('Enter');
+  await title.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-bcad-mobile.png')});
+  const accept = dialog.getByRole('button',{name:'Scarta e importa'});
+  const imported = await editAndReadPreview(page, () => accept.press('Enter'));
+  assert.equal(imported.document.origin_format,'bikecad_bcad');
+  assert.equal(imported.controls.reach,392.3);
+  assert.equal(imported.document.evidence.reach.basis,'imported');
+  await dialog.waitFor({state:'hidden'});
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
+  }));
+  assert.deepEqual(reopened.document,imported.document);
+
+  await entry.press('Enter');
+  assert.equal(await format.inputValue(),'csv');
+  const root = path.join(__dirname,'../examples/import-presets');
+  await dialog.getByLabel('Tabella CSV').setInputFiles(path.join(root,'bikecad-pro-20.1-it-numeric.csv'));
+  await dialog.getByLabel('Preset di mappatura JSON').setInputFiles(path.join(root,'bikecad-pro-20.1-it.json'));
+  await verify.press('Enter');
+  await title.waitFor();
+  await dialog.getByText(/Modello 1/).waitFor();
+  assert.equal(await dialog.locator('#bcad-preview').isVisible(),false);
+  await title.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),reopened.document);
 }
 
 async function exercisePanniers(page) {
@@ -2791,6 +2860,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const importPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    importPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(importPage);
+    await importPage.goto(studioUrl.href);
+    await waitUntilReady(importPage);
+    await exerciseBcadImport(importPage);
 
     const pannierPage = await browser.newPage({viewport: {width: 390, height: 844}});
     pannierPage.on('pageerror', (error) => pageErrors.push(error.message));

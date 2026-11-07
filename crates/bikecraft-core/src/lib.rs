@@ -131,7 +131,7 @@ pub const OPERATIONS: &[&str] = &[
 
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-           "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
+           "operations":OPERATIONS,"host_operations":["import.csv","import.bcad"],"catalog":"injected validated tube records",
            "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
@@ -217,14 +217,18 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        // CSV mapping is explicitly an I/O/compatibility adapter operation,
-        // not a silent Python fallback from this pure library.
-        "import.csv" => {
+        // The pure core validates normalized documents. File decoding is a host operation.
+        "import.csv" | "import.bcad" => {
+            let format = if operation == "import.csv" {
+                "CSV"
+            } else {
+                "BCAD"
+            };
             return Err(CoreError::new(
                 "host_operation",
                 "/operation",
-                "CSV import is provided by the host adapter",
-            ))
+                format!("{format} import is provided by the host adapter"),
+            ));
         }
         _ => {
             return Err(CoreError::new(

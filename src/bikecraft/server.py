@@ -492,6 +492,18 @@ def catalog_export_database() -> dict:
 
 
 @mcp.tool()
+def geometry_import_bcad(bcad_text: str, preset: str, name: str | None = None) -> dict:
+    """Preview supported frame controls from BikeCAD UTF-8 BCAD properties XML.
+
+    Choose an explicit BikeCraft preset for unmapped fields. Returns a native
+    document, original property names and numbers, source version and hash,
+    assumed fields and warnings. The input is not executed or transmitted.
+    """
+    from .bcad import import_bcad
+    return import_bcad(bcad_text, preset, name)
+
+
+@mcp.tool()
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
     """Import a tabular BikeCAD-style CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)
