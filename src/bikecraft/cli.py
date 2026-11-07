@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import base64
 import json
 import sys
 from pathlib import Path
@@ -22,11 +23,14 @@ def _main():
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name in ('plan', 'build'): miter_options(p)
-    p=sub.add_parser('miter',help='Study a tube joint and export its 1:1 SVG development')
+    p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
     p.add_argument('spec',type=Path)
     p.add_argument('joint', choices=['top_head','down_head','down_bb'])
     p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
-    p.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')
+    formats = p.add_mutually_exclusive_group()
+    formats.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')
+    formats.add_argument('--format', choices=['svg', 'pdf', 'dxf'], help='Write the selected file format to stdout')
+    p.add_argument('--paper', choices=['a4', 'a3', 'letter'], help='PDF paper size (default: A4)')
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -188,11 +192,22 @@ def _main():
         payload={'document':json.loads(args.spec.read_text()),'joint':args.joint}
         if args.head_diameters is not None:
             payload['head_diameters_mm']=args.head_diameters
+        output = 'svg' if args.svg else args.format
+        if args.paper is not None and output != 'pdf':
+            parser.error('--paper requires --format pdf')
+        if output in ('pdf', 'dxf'):
+            payload['template_format'] = output
+            if args.paper is not None:
+                payload['paper'] = args.paper
         result=native_runtime.run('frame.miter',payload)
-        if args.svg:
+        if output:
             if result['template_svg'] is None:
                 raise ValueError('Incomplete joint profile cannot be exported.')
-            print(result['template_svg']); return
+            if output == 'svg':
+                print(result['template_svg'])
+            else:
+                sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
+            return
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})

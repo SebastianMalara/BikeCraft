@@ -1,8 +1,10 @@
-# Studio di sgolatura e dima SVG
+# Studio di sgolatura e dime in scala
 
-In Studio aprire **Tubi e costruzione → Sgolature → Studia una giunzione**. Scegliere l’orizzontale allo sterzo, l’obliquo allo sterzo o l’obliquo al movimento centrale. **Calcola dima** mostra i due contorni, la circonferenza sviluppata e la profondità del taglio misurata dal centro della giunzione. Lo studio usa il progetto aperto e non lo modifica.
+In Studio aprire **Tubi e costruzione → Sgolature → Studia una giunzione**. Scegliere l’orizzontale allo sterzo, l’obliquo allo sterzo o l’obliquo al movimento centrale. **Calcola dima** mostra i due contorni, la circonferenza sviluppata e la profondità dal centro della giunzione. Nell’anteprima scegliere **Formato dima**. Il formato carta compare solo per il PDF. Lo studio e il download usano il progetto aperto senza modificarlo.
 
-`bikecraft miter progetto.json top_head` restituisce il rapporto JSON. Aggiungere `--svg` per esportare la dima. `--head-diameters 52 44` definisce un tronco di cono con 52 mm alla base e 44 mm alla sommità per il solo studio. In MCP si usa `frame_miter` con il documento, la giunzione e facoltativamente `head_diameters_mm`. MCP restituisce un riepilogo compatto. Con `output=svg` include il file vettoriale, con `output=profile` i punti campionati. Le quote dello sterzo nel progetto restano disponibili come impostazione di partenza.
+`bikecraft miter progetto.json top_head` restituisce il rapporto JSON. Usare `--format svg|pdf|dxf` per scrivere il file su stdout. `--svg` resta disponibile. Per il PDF, `--paper a4|a3|letter` seleziona il foglio e A4 è il valore predefinito. `--head-diameters 52 44` definisce un tronco di cono con 52 mm alla base e 44 mm alla sommità per il solo studio.
+
+In MCP, `frame_miter` restituisce un riepilogo compatto. Con `output=svg` include la dima vettoriale, con `output=pdf` o `output=dxf` include il file codificato in Base64 con tipo e nome. `paper` è facoltativo per il PDF. `output=profile` include i punti campionati. Le quote dello sterzo nel progetto sono l’impostazione di partenza.
 
 ## Geometria e scala
 
@@ -11,9 +13,17 @@ In Studio aprire **Tubi e costruzione → Sgolature → Studia una giunzione**. 
 - Nel foglio il bordo esterno è continuo e quello interno tratteggiato. Il riferimento in alto è la proiezione della verticale del telaio sulla sezione. Il quarto di giro va verso il lato sinistro. Entrambi i contorni usano la larghezza esterna π × diametro, così si leggono sullo stesso avvolgimento.
 - L’SVG ha larghezza e altezza in millimetri. Stampare al 100% e misurare il riferimento da 100 mm prima di riportare il contorno sul pezzo. L’avviso di contatto con il bordo va verificato sul tubo reale. Un profilo campionato incompleto o discontinuo disattiva la dima.
 
+## Formati di officina
+
+- **PDF.** A4, A3 e Letter. I contorni mantengono la scala 1:1 e il PDF richiede al lettore di evitare la riscalatura. Oltre il foglio, le pagine si sovrappongono di 15 mm in orizzontale e in verticale. Numero di foglio, riga, colonna e croci permettono di ricomporre il profilo. Ogni foglio ha il riferimento da 100 mm. Selezionare «Dimensioni effettive» anche nella finestra di stampa.
+- **DXF.** Unità dichiarate in millimetri. `OUTER` e `INNER` sono polilinee aperte sui punti campionati. `CLOCK` contiene i riferimenti di orientamento, `SCALE` il controllo da 100 mm. L’origine dello sviluppo corrisponde alla cucitura in alto e la profondità corre lungo la Y negativa. Si possono isolare i layer dei contorni nel CAD.
+- **SVG.** Gli stessi punti alimentano l’anteprima e il file vettoriale con dimensioni fisiche.
+
+Un lettore PDF indipendente ha verificato due fogli A4 della stessa dima, il riferimento da 100 mm su ciascuno e la traslazione di 171 mm fra le croci corrispondenti. SolidCraft ha riaperto il DXF in uno sketch e misurato 109,955743 mm di sviluppo. Il controllo strutturale con ezdxf 1.4.5 si è concluso con zero errori e zero correzioni. Le prove verificano la scala dei file. Il comportamento della stampante va controllato sul foglio. [Test](../../tests/test_miter_exports.py) · [Specifica PDF](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf) · [Polilinee DXF](https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-748FC305-F3F2-4F74-825A-61F04D757A50.htm)
+
 ## Limiti e verifica
 
-L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, la seconda sgolatura dell’obliquo sul piantone, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare giunzioni al piantone e al carro, sorgenti ovali o curve, esportazione PDF/DXF, quote dima e distinta di taglio completa. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
+L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, la seconda sgolatura dell’obliquo sul piantone, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare giunzioni al piantone e al carro, sorgenti ovali o curve, quote dima e distinta di taglio completa. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
 
 Un caso ortogonale con estremi noti 16 e 20 mm verifica il calcolo su cilindri. Una bisezione indipendente verifica un bersaglio conico e lo spessore variabile. Altre prove controllano la faccia finita dello sterzo, lo stock personalizzato, la larghezza SVG e il riferimento di stampa. La scala è verificata nel file, con controllo fisico demandato alla stampa. Nessuna equivalenza con una versione di BikeCAD Pro è attestata per P50 o P51. [Prove](../../tests/test_rust_miters.py) · [Registro](bikecad-parity-ledger-v1.md) · [Documentazione pubblica di riferimento](https://www.bikecad.ca/miter_templates)
 

@@ -287,3 +287,6 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #miter-build-selection { display: grid; gap: 5px; margin: 8px 0; }
 #miter-build-selection label { display: block; }
 #miter-build-selection input { width: auto; }
+
+#miter-export-options { margin-top: 10px; }
+#miter-export-status:empty { margin: 0; }

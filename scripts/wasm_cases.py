@@ -44,6 +44,8 @@ def main():
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
+    add('miter-print-letter', 'frame.miter', {'document':road, 'joint':'top_head', 'template_format':'pdf', 'paper':'letter'})
+    add('miter-dxf', 'frame.miter', {'document':road, 'joint':'down_head', 'template_format':'dxf'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())

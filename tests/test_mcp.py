@@ -35,6 +35,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert 'samples' not in cope and 'template_svg' not in cope
             template = decode_result(await s.call_tool('frame_miter',{**miter_input,'output':'svg'}))
             assert template['template_svg'].startswith('<svg') and 'samples' not in template
+            pdf = decode_result(await s.call_tool('frame_miter',{**miter_input,'output':'pdf','paper':'a3'}))
+            assert pdf['template_export']['paper'] == 'a3' and pdf['template_export']['content_base64'].startswith('JVBER')
+            dxf = decode_result(await s.call_tool('frame_miter',{**miter_input,'output':'dxf'}))
+            assert dxf['template_export']['units'] == 'mm' and 'samples' not in dxf
+
             profile = decode_result(await s.call_tool('frame_miter',{**miter_input,'output':'profile'}))
             assert len(profile['samples']) == 721 and 'template_svg' not in profile
             cad_plan = decode_result(await s.call_tool('frame_plan',{

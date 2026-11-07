@@ -455,11 +455,18 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 @mcp.tool()
 def frame_miter(document: dict, joint: Literal['top_head', 'down_head', 'down_bb'],
                 head_diameters_mm: tuple[float, float] | None = None,
-                output: Literal['summary', 'svg', 'profile'] = 'summary') -> dict:
-    """Study a joint. Request svg for the 1:1 template or profile for sampled points. Head diameters are lower then upper."""
+                output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
+                paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:
+    """Study a joint. Request a template format or sampled profile. PDF paper defaults to A4. Head diameters are lower then upper."""
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:
         payload['head_diameters_mm'] = list(head_diameters_mm)
+    if output in ('pdf', 'dxf'):
+        payload['template_format'] = output
+    if paper is not None:
+        if output != 'pdf':
+            raise ValueError('Paper size applies only to PDF templates.')
+        payload['paper'] = paper
     result = native_runtime.run('frame.miter', payload)
     result['template_available'] = result['template_svg'] is not None
     if output != 'profile':

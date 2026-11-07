@@ -128,6 +128,8 @@ class FrameMiter(DocumentPayload):
     joint: Literal['top_head', 'down_head', 'down_bb']
     head_diameters_mm: tuple[float, float] | None = None
     measure_volume: StrictBool = False
+    template_format: Literal["pdf", "dxf"] | None = None
+    paper: Literal["a4", "a3", "letter"] | None = None
 
 
 class TubeCut(ContractModel):

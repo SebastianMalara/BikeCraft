@@ -15,6 +15,7 @@ pub mod geometry;
 pub mod interfaces;
 mod lean;
 mod mass_properties;
+mod miter_exports;
 mod miters;
 pub mod models;
 pub mod projects;
@@ -219,7 +220,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
-        "frame.miter" => &["document", "joint", "head_diameters_mm", "measure_volume"],
+        "frame.miter" => &[
+            "document",
+            "joint",
+            "head_diameters_mm",
+            "measure_volume",
+            "template_format",
+            "paper",
+        ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
             let format = if operation == "import.csv" {
@@ -315,7 +323,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .as_bool()
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
-            miters::study(&spec, resources, joint, diameters, measure_volume)
+            let export = miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?;
+            miters::study(&spec, resources, joint, diameters, measure_volume, export)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.lean" => {
