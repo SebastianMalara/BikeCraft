@@ -16,6 +16,7 @@ import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
+import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
@@ -632,6 +633,13 @@ wheelPanel.className = "group wheel-panel";
 wheelPanel.hidden = true;
 const wheelInputs = {};
 const wheelVisibility = {};
+const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), {
+  wheelVisible: position => wheelVisibility[position].checked,
+  setWheelVisible: (position, visible) => {
+    wheelVisibility[position].checked = visible;
+    applyWheelView();
+  },
+});
 let selectedWheel = "rear";
 
 for (const [component, title, entries, helpText] of frontEndGroups) {
@@ -1602,8 +1610,9 @@ function applyWheelView() {
   for (const element of drawing.querySelectorAll("[data-wheel]")) {
     const position = element.dataset.wheel.split(".")[1];
     element.setAttribute("visibility", wheelVisibility[position].checked ? "visible" : "hidden");
-    element.classList.toggle("selected-wheel", position === selectedWheel);
+    element.classList.toggle("selected-wheel", Boolean(documentState?.wheels) && position === selectedWheel);
   }
+  drawingParts.syncWheels();
 }
 
 function addModeSelector(section, key, id, labelText, choices, helpText) {
@@ -2208,6 +2217,7 @@ function syncControls() {
   drawingSheet.setReady(ready);
   drawingExport.setReady(ready);
   drawingView.setReady(ready);
+  drawingParts.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
@@ -2419,6 +2429,7 @@ function render(result, resetInputs) {
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   rearTriangle.sync(result, resetInputs, renderedView);
+  drawingParts.render(resetInputs);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
@@ -2928,7 +2939,7 @@ drawing.addEventListener("click", event => {
     return;
   }
   const wheel = event.target.closest("[data-wheel]");
-  if (!wheel) return;
+  if (!wheel || !documentState?.wheels) return;
   openInspector("panel-wheels");
   selectedWheel = wheel.dataset.wheel.split(".")[1];
   applyWheelView();
@@ -3252,7 +3263,7 @@ function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
   if (drawing.dataset.rearClearPlan === "true") {
-    for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain], [data-brake]")) overlay.remove();
+    for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain]")) overlay.remove();
   }
   const {width, height} = original.getBoundingClientRect();
   const viewportSvg = svg.outerHTML;

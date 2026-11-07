@@ -2190,6 +2190,91 @@ async function exerciseDrawingView(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseDrawingParts(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const open = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
+  const selectView = name => editAndReadPreview(page, () => page.locator(`[data-view=${name}]`).press('Enter'));
+  const parts = page.locator('#drawing-parts');
+  const svg = page.locator('#drawing > svg');
+  const rear = parts.getByRole('checkbox',{name:'Ruota posteriore'});
+  const head = parts.getByRole('checkbox',{name:'Tubo sterzo'});
+  const rearWheel = svg.locator('[data-wheel="wheel.rear"]');
+  const headTube = svg.locator('[data-view-part="head_tube"]');
+  const frontWheel = svg.locator('[data-wheel="wheel.front"]');
+  const save = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+    return fs.readFile(await file.path(),'utf8');
+  };
+  await open('road.json');
+  const original = await save();
+  assert.equal(await parts.evaluate(el=>el.open),false);
+  await parts.locator('summary').press('Enter');
+  const framing = await svg.getAttribute('viewBox');
+  await head.press('Space');
+  await rear.press('Space');
+  await parts.getByRole('checkbox',{name:'Griglia'}).press('Space');
+  assert.equal(await headTube.getAttribute('display'),'none');
+  assert.equal(await rearWheel.getAttribute('visibility'),'hidden');
+  assert.equal(await frontWheel.getAttribute('visibility'),'visible');
+  assert.equal(await svg.getAttribute('viewBox'),framing);
+  assert.equal(await save(),original);
+  await selectView('top');
+  assert.equal(await head.count(),0);
+  assert.equal(await rearWheel.getAttribute('visibility'),'hidden');
+  await selectView('side');
+  assert.equal(await head.isChecked(),false);
+  assert.equal(await headTube.getAttribute('display'),'none');
+  assert.equal(await svg.locator('rect[fill="url(#bike-grid)"]').getAttribute('display'),'none');
+  await assertNoHorizontalOverflow(page);
+  await parts.screenshot({path:path.join(artifacts,'bikecraft-ux-drawing-parts-mobile.png')});
+
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const exportDialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    exportDialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
+  const exported = await fs.readFile(await file.path(),'utf8');
+  assert.match(exported,/<g data-view-part="head_tube" display="none"/);
+  assert.match(exported,/<g data-wheel="wheel.rear" visibility="hidden"/);
+  async function raster() {
+    await exportDialog.locator('#drawing-export-raster > summary').press('Enter');
+    const [image] = await Promise.all([page.waitForEvent('download'),
+      exportDialog.getByRole('button',{name:'Scarica immagine'}).press('Enter')]);
+    return fs.readFile(await image.path());
+  }
+  const filtered = await raster();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Tavola in scala'}).press('Enter');
+  const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
+  await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
+  const [print] = await Promise.all([page.waitForEvent('download'),
+    sheet.getByRole('button',{name:'Scarica tavola SVG'}).press('Enter')]);
+  const sheetSvg = await fs.readFile(await print.path(),'utf8');
+  assert.match(sheetSvg,/<g data-view-part="head_tube">/);
+  assert.match(sheetSvg,/<g data-wheel="wheel.rear">/);
+  await page.keyboard.press('Escape');
+
+  await parts.getByRole('button',{name:'Ripristina visibilità'}).press('Enter');
+  assert.equal(await head.isChecked(),true);
+  assert.equal(await headTube.getAttribute('display'),null);
+  assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const restored = await raster();
+  assert.deepEqual(filtered.subarray(16,24),restored.subarray(16,24));
+  assert.notDeepEqual(filtered,restored);
+  await page.keyboard.press('Escape');
+  await head.press('Space');
+  await open('assembly_drop.json');
+  assert.equal(await head.isChecked(),true);
+  await openPanel(page,'panel-wheels','Enter');
+  await page.locator('[data-select-wheel="rear"]').press('Enter');
+  const inspectorRear = page.locator('[data-wheel-details="rear"]').getByRole('checkbox',{name:'Mostra nel disegno'});
+  await rear.press('Space');
+  assert.equal(await inspectorRear.isChecked(),false);
+  await inspectorRear.press('Space');
+  assert.equal(await rear.isChecked(),true);
+  assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+}
+
 async function exerciseDrawingExport(page) {
   const viewport = await page.locator('#drawing > svg').evaluate(el => {
     const {width, height} = el.getBoundingClientRect();
@@ -3606,6 +3691,7 @@ async function run() {
     await cameraPage.goto(studioUrl.href);
     await waitUntilReady(cameraPage);
     await exerciseDrawingView(cameraPage);
+    await exerciseDrawingParts(cameraPage);
     await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});
     imagePage.on('pageerror', (error) => pageErrors.push(error.message));

@@ -129,6 +129,13 @@
           <output id="drawing-view-scale" aria-label="Scala della vista"></output>
           <p id="drawing-view-help">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
         </details>
+        <details id="drawing-parts" class="drawing-view-tools" hidden>
+          <summary>Parti visibili</summary>
+          <p>Le scelte valgono in Studio e nell’export del disegno.</p>
+          <p id="drawing-parts-overlay-hint" hidden>Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
+          <div class="drawing-part-groups"></div>
+          <div class="actions"><button type="button" disabled>Ripristina visibilità</button></div>
+        </details>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0"></div>
         <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
         <dl class="metrics">

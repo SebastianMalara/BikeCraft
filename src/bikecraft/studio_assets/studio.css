@@ -371,6 +371,12 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .drawing-view-tools summary { cursor: pointer; width: fit-content; padding: 4px 0; }
 .drawing-view-tools .actions { justify-content: flex-start; margin: 6px 0; }
 .drawing-view-tools p { margin: 5px 0 0; }
+.drawing-part-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); align-items: start; gap: 6px; margin-top: 8px; max-height: min(48vh, 370px); overflow: auto; }
+.drawing-part-groups fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.drawing-part-groups legend { color: #1e3027; font-weight: 600; }
+.drawing-part-groups label { display: flex; gap: 6px; align-items: center; min-height: 28px; cursor: pointer; }
+.drawing-part-groups label:has(:disabled) { cursor: default; }
+.drawing-part-groups input { width: auto; flex: none; margin: 0; accent-color: #24533d; }
 #drawing { min-width: 0; overflow: hidden; }
 #drawing:focus-visible { outline-offset: -3px; }
 #drawing[data-pan-mode] { cursor: grab; touch-action: none; }
