@@ -269,3 +269,12 @@ In **Trasmissione → Freni**, scegliere **Pattino** per ciascuna ruota interess
 La selezione di un pattino nel disegno apre il lato pertinente. Il flusso verificato comprende apertura da tastiera, avviso di sporgenza, errore in un campo avanzato e ripristino, cambio tipo, salvataggio e riapertura. [Contratto](disc-brake-assembly.md#freni-a-pattino).
 
 Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. A zoom 200% sono stati provati l’apertura da tastiera, il mantenimento del focus e l’avviso di sporgenza. Screen reader da verificare. [Vista laterale](../images/rim-brake-side-view.png) · [Controlli al 200%](../images/rim-brake-zoom200.png).
+
+
+## Pedali, scarpe e tacchette
+
+In **Trasmissione**, il pulsante **Pedali** apre il dettaglio, inizialmente chiuso. Dal disegno, la selezione di una scarpa, di una tacchetta o del corpo pedale apre direttamente il lato e porta il focus all’intestazione. I due lati conservano le quote al cambio di selezione. Si sceglie il tipo di contatto e si impostano lunghezza, larghezza e riferimento alla punta o al tallone. Cambiare riferimento mantiene la posizione della scarpa. **Posa e ingombro** contiene le quote secondarie. I campi della tacchetta si vedono solo con l’aggancio e conservano i valori quando si passa alla piattaforma. Le dimensioni dei corpi pedale restano disponibili anche senza scarpe.
+
+La prova include inserimento, conversione del riferimento, recupero da una distanza oltre il profilo, cambio piattaforma/aggancio, selezione contestuale e riapertura JSON. [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette).
+
+Verificati desktop, mobile a 390 px, reflow e zoom reale al 200% in Chrome, con focus mantenuto durante la modifica. Screen reader da verificare. [Vista in pianta](../images/pedal-fit-top-view.png) · [Controlli al 200%](../images/pedal-fit-zoom200.png).

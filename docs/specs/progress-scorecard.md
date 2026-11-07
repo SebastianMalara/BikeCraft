@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **32 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **33 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -54,6 +54,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S30 · BC-014 | Configurare la posa del cambio posteriore e leggere il percorso teorico nella marcia selezionata | V | V | V | ? | [Contratto](drivetrain-assembly.md#deragliatore-posteriore-di-studio) · [Prove](../../tests/test_rear_derailleur.py). Interfaccia del forcellino e montaggio restano aperti. |
 | S31 · BC-014 | Configurare attacco e gabbia del cambio anteriore e seguire la corona attiva | V | V | V | ? | [Contratto](drivetrain-assembly.md#deragliatore-anteriore-di-studio) · [Prove](../../tests/test_front_derailleur.py). Il modello rappresenta ingombri e pose generiche. |
 | S32 · BC-014 | Configurare il freno a pattino a foro centrale o due perni e misurare portata e sporgenza | V | V | V | ? | [Contratto](disc-brake-assembly.md#freni-a-pattino) · [Prove](../../tests/test_rim_brakes.py). Pista frenante e accoppiamento reale da verificare. |
+| S33 · BC-014 | Configurare piede e tacchetta per lato e misurare punta e tallone dal pedale | V | V | V | ? | [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Prove](../../tests/test_pedal_fit.py). Ritenzione e interferenze in movimento restano aperte. |
 
 ## Maturità e prossima rilevazione
 

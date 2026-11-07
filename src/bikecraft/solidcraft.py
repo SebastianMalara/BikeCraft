@@ -300,6 +300,8 @@ def compile_assembly(document):
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#333b37' if primitive['kind'] == 'saddle_shell' else '#718b7b'))
     if assembly.get('drivetrain'):
         plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
+    if (assembly.get('drivetrain') or {}).get('pedal_fit', {}).get('feet'):
+        plan['limitations'].append('Shoes and cleats are parametric study envelopes. The sole profile and height are generic; shoe-to-pedal retention and steering interference are not evaluated.')
     if (assembly.get('drivetrain') or {}).get('rear_derailleur'):
         plan['limitations'].append('The rear derailleur uses generic pulley and cage solids. The derailleur body, hanger interface and chain route are not CAD solids.')
     if (assembly.get('drivetrain') or {}).get('front_derailleur'):
@@ -323,6 +325,18 @@ def compile_assembly(document):
                 start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start)
                 plan['commands'].append(command('solid.cylinder',diameter=primitive['diameter_mm'],
                     height=norm(delta),base=start,axis=unit(delta),operation='new',body_name=name,name=name))
+            elif primitive['kind'] == 'extruded_outline':
+                outline = primitive['outline_mm']
+                sketch = name + '_profile'
+                plan['commands'] += [
+                    command('sketch.create', plane={'origin':primitive['origin_mm'],
+                        'x_dir':primitive['x_axis'],'y_dir':primitive['y_axis']}, name=sketch),
+                    command('sketch.line', points=outline, closed=True, infer=False),
+                    command('sketch.constraint.fix', entities=[f'l{i+1}' for i in range(len(outline))], fixed=True),
+                    command('sketch.finish'),
+                    command('solid.extrude', sketch=sketch, distance=primitive['height_mm'],
+                            direction='positive', operation='new', body_name=name, name=name),
+                ]
             elif primitive['kind'] == 'oriented_box':
                 x,y,z=(primitive[key] for key in ('x_axis','y_axis','z_axis'))
                 if norm(sub(cross(x,y),z)) > 1e-7: raise ValueError('Invalid mechanical box axes')
@@ -547,6 +561,15 @@ def _validate_mechanical_bounds(assembly, measurements, family):
             ext=[radius*math.sqrt(max(0,1-a*a)) for a in axis]
             lower=[min(a,b)-e for a,b,e in zip(start,end,ext)]; upper=[max(a,b)+e for a,b,e in zip(start,end,ext)]
             expected_volume=math.pi*radius*radius*norm(delta)
+        elif kind == 'extruded_outline':
+            origin = primitive['origin_mm']
+            axes = [primitive[key] for key in ('x_axis', 'y_axis', 'z_axis')]
+            outline, height = primitive['outline_mm'], primitive['height_mm']
+            points = [[origin[i] + u*axes[0][i] + v*axes[1][i] + z*axes[2][i] for i in range(3)]
+                      for u, v in outline for z in (0, height)]
+            lower, upper = [min(column) for column in zip(*points)], [max(column) for column in zip(*points)]
+            area = abs(sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(outline, outline[1:] + outline[:1]))) / 2
+            expected_volume = area * height
         elif kind == 'oriented_box':
             center=primitive['center_mm']; axes=[primitive[key] for key in ('x_axis','y_axis','z_axis')]; dimensions=primitive['dimensions_mm']
             ext=[sum(abs(axis[i])*length/2 for axis,length in zip(axes,dimensions)) for i in range(3)]

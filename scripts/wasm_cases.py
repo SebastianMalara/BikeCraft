@@ -219,6 +219,14 @@ def main():
             'show_cage': False, 'direct_spacing_mm': 27}}})
     add('front-derailleur-reject-number-as-boolean', 'assembly.drivetrain', {'document': front_mech,
         'changes': {'front_derailleur': {'show_cage': 1}}})
+    shoes = seat_control_step('pedal_fit_shoes', 'assembly.drivetrain', {'document': driven,
+        'changes': {'pedal_fit': {'left': {'mounting': 'platform', 'yaw_deg': 14},
+                                 'right': {'pitch_deg': 14, 'yaw_deg': 8, 'lateral_offset_mm': 5}}}})
+    seat_control_step('pedal_fit_phase', 'project.geometry', {'document': shoes, 'drivetrain_changes': {
+        'crank_phase_deg': 70, 'pedal_width_mm': 84, 'pedal_fit': {'right': {
+            'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
+    add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
+        'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

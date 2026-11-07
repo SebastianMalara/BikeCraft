@@ -210,6 +210,10 @@ P55 estende la configurazione a tre famiglie di attacco anteriore, con altezza i
 
 P58 comprende attacco a foro centrale o due perni, pattini allineati al profilo generico del cerchio e portata radiale. È possibile avere disco e pattino su ruote diverse. I test indipendenti coprono assi e larghezze, variazione di BSD, perni inclinati, sporgenza, cambio tipo e JSON. SolidCraft ha verificato 11 corpi di studio con riapertura nativa e STEP. Il confronto interno copre 160 casi WASM e 125 anteprime. Restano interfacce di forcella e ponticelli, compatibilità e misura su componenti reali. **P58 resta parziale e da confrontare direttamente con BikeCAD.** [Contratto e prove](disc-brake-assembly.md#freni-a-pattino) · [Guida ai perni](https://bikecad.ca/canti_bosses).
 
+## Incremento BC-014 · Pedali, scarpe e tacchette
+
+P59 include pose separate del piede, piattaforma o aggancio, quote punta/tallone, inclinazione, rotazione e offset laterale. I datumi seguono la fase delle pedivelle. Verificati Studio, CLI e MCP, geometria Python/nativo/WASM su 163 casi e 129 anteprime, e riapertura SolidCraft e STEP di due scarpe e una tacchetta. Il profilo rappresenta un ingombro generico. Restano ritenzione, geometrie commerciali, toe overlap e confronto diretto. **P59 resta parziale nel confronto con Pro.** [Contratto e prove](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Guida BikeCAD](https://www.bikecad.ca/cleat_position).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

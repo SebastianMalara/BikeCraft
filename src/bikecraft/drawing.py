@@ -261,6 +261,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'brake':
                 group = component['id'].split('_', 1)[0]
+            elif component['id'].startswith(('pedal_', 'cleat_', 'shoe_')):
+                group = 'pedals'
             elif component['id'].startswith('front_derailleur_'):
                 group = 'front-derailleur'
             elif component['id'].startswith('derailleur_'):
@@ -290,6 +292,14 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     half=component['thickness_mm']/2
                     markup.append(f'<rect x="{x-outer:.3f}" y="{y-half:.3f}" width="{2*outer:.3f}" height="{2*half:.3f}" fill="#697970"/>')
                     extents.extend([(x-outer,y-half),(x+outer,y+half)])
+            elif component['kind'] == 'extruded_outline':
+                origin = component['origin_mm']
+                axes = [component[key] for key in ('x_axis', 'y_axis', 'z_axis')]
+                points = [project([origin[i] + u*axes[0][i] + v*axes[1][i] + z*axes[2][i] for i in range(3)])
+                          for u, v in component['outline_mm'] for z in (0, component['height_mm'])]
+                coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in _convex_hull(points))
+                markup.append(f'<polygon points="{coords}" fill="#657e71" fill-opacity=".72" stroke="#304e40" stroke-width="1.6"/>')
+                extents.extend(points)
             elif component['kind'] == 'oriented_box':
                 center=component['center_mm']; axes=[component[k] for k in ('x_axis','y_axis','z_axis')]
                 half=[v/2 for v in component['dimensions_mm']]

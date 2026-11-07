@@ -524,6 +524,11 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "brake" {
             id.split('_').next().unwrap()
+        } else if ["pedal_", "cleat_", "shoe_"]
+            .iter()
+            .any(|prefix| id.starts_with(prefix))
+        {
+            "pedals"
         } else if id.starts_with("front_derailleur_") {
             "front-derailleur"
         } else if id.starts_with("derailleur_") {
@@ -588,6 +593,35 @@ fn mechanical_projection(
                     write!(m,"<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{:.3}\" fill=\"#697970\"/>",x-outer,y-h,outer*2.,h*2.).unwrap();
                     extent.extend([(x - outer, y - h), (x + outer, y + h)]);
                 }
+            }
+            Some("extruded_outline") => {
+                let origin = p(&c["origin_mm"]);
+                let axes = [p(&c["x_axis"]), p(&c["y_axis"]), p(&c["z_axis"])];
+                let outline = c["outline_mm"]
+                    .as_array()
+                    .ok_or_else(|| CoreError::validation("Invalid extruded outline"))?;
+                let height = n(&c["height_mm"]);
+                let points: Vec<_> = outline
+                    .iter()
+                    .flat_map(|point| {
+                        let (u, v) = (n(&point[0]), n(&point[1]));
+                        [0., height].map(|z| {
+                            project(
+                                [0, 1, 2].map(|i| {
+                                    origin[i] + u * axes[0][i] + v * axes[1][i] + z * axes[2][i]
+                                }),
+                                side,
+                            )
+                        })
+                    })
+                    .collect();
+                extent.extend(points.iter().copied());
+                let coords = convex_hull(points)
+                    .iter()
+                    .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                write!(m, r##"<polygon points="{coords}" fill="#657e71" fill-opacity=".72" stroke="#304e40" stroke-width="1.6"/>"##).unwrap();
             }
             Some("oriented_box") => {
                 let center = p(&c["center_mm"]);

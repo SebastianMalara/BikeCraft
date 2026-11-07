@@ -1,6 +1,6 @@
 # Trasmissione generica parametrica
 
-Incremento R2 di BC-014: corone e cassetta configurabili, pedivelle e pedali generici, rapporti e linee catena. Lo schema `drivetrain` è facoltativo nell’assieme v1; i documenti precedenti rimangono leggibili. La funzione non completa l’issue #14: deragliatori, catena articolata, cinghia, freni, slider e distanze di compatibilità restano da implementare e verificare.
+Incremento R2 di BC-014: corone e cassetta configurabili, pedivelle e pedali generici, rapporti e linee catena. Lo schema `drivetrain` è facoltativo nell’assieme v1; i documenti precedenti rimangono leggibili. I paragrafi successivi documentano gli incrementi su deragliatori, catena, cinghia e posizione del piede. Le verifiche di compatibilità restano aperte nella issue #14.
 
 ## Parametri e riferimenti
 
@@ -8,7 +8,7 @@ Incremento R2 di BC-014: corone e cassetta configurabili, pedivelle e pedali gen
 
 Il sistema telaio ha BB all’origine, X avanti, Y a sinistra del ciclista e Z in alto. Il lato trasmissione è −Y: una linea catena positiva `c` pone la corona a `[0, −c, 0]` e il pignone al centro dell’asse posteriore più `[0, −c, 0]`. Cambiare la geometria che muove l’asse posteriore muove la cassetta. Questo non equivale a modellare un forcellino scorrevole, ancora assente.
 
-`crank_length_mm` misura BB–asse pedale. `q_factor_mm` separa le facce esterne di montaggio dei pedali, a Y = ±Q/2; non comprende l’intera larghezza delle piattaforme. La fase delle pedivelle è esplicita, le due posizioni sono opposte di 180°. Dimensioni di bracci, perno e piattaforme sono regolabili. La lunghezza del perno è una stima derivata dalla distanza fra i centri dei bracci, così da collegarli nel modello; non descrive una specifica guarnitura o le sue battute sui cuscinetti. Non vengono verificati cuscinetti, filettature, tacchette, BCD, innesti o interfacce di marca. Le piattaforme sono solidi di studio, non una simulazione del piede o della rotazione del pedale.
+`crank_length_mm` misura BB–asse pedale. `q_factor_mm` separa le facce esterne di montaggio dei pedali, a Y = ±Q/2; non comprende l’intera larghezza delle piattaforme. La fase delle pedivelle è esplicita, le due posizioni sono opposte di 180°. Dimensioni di bracci, perno e piattaforme sono regolabili. La lunghezza del perno è una stima derivata dalla distanza fra i centri dei bracci, così da collegarli nel modello; non descrive una specifica guarnitura o le sue battute sui cuscinetti. Cuscinetti, filettature, ritenzione, BCD, innesti e interfacce di marca restano fuori dal modello. Il corpo di studio del pedale rimane orizzontale al cambiare della fase.
 
 I valori iniziali 40/24 e 11–36 sono assunzioni generiche. Non ricostruiscono la guarnitura Cybercranc o una cassetta commerciale; le linee catena e gli spessori richiedono dati del componente reale per un progetto specifico.
 
@@ -83,6 +83,14 @@ La gabbia ha due piastre e un traversino. In modo **Radiale e laterale** segue i
 Studio, SVG, SolidCraft e STEP usano gli stessi ingombri. L’attuatore, il collegamento alla gabbia, il taglio del collarino, i fori e le filettature non sono modellati. Le verifiche di contatto, corsa, montaggio e compatibilità restano specifiche del componente.
 
 Per CLI e MCP, impostare `front_derailleur` nelle modifiche di `assembly_drivetrain` o in `drivetrain_changes` di `project_geometry`. L’oggetto sostituisce le impostazioni precedenti. `{}` usa l’attacco a saldare di studio, `null` rimuove il gruppo. Campi attacco: `mount_family` (`braze_on`, `clamp`, `direct`), `mount_height_mm` e `direct_spacing_mm`. Campi gabbia: `show_cage`, `swing` (`radial_and_lateral` o `lateral`), `pitch_gap_mm`, `cage_length_mm`, `cage_width_mm`, `cage_angle_deg` e `cage_yaw_deg`. `assembly_solve` restituisce datumi, stati di attacco/gabbia e distanza in `drivetrain.front_derailleur`. [Prove](../../tests/test_front_derailleur.py)
+
+## Pedali, scarpe e tacchette
+
+In **Trasmissione → Pedali** si trovano le dimensioni delle piattaforme e i pannelli **Piede sinistro** e **Piede destro**. Ogni lato può essere senza scarpa, su piattaforma o con tacchetta. Le scarpe seguono la posa della rispettiva pedivella. Per ciascuna si impostano lunghezza, larghezza e distanza lungo la suola dal riferimento del pedale alla punta o al tallone. Le due distanze sommano alla lunghezza. Cambiare il riferimento in Studio converte la quota senza spostare la scarpa. Se poi si modifica la lunghezza, la quota del riferimento selezionato rimane pilotante. [Guida BikeCAD su PT e PH](https://www.bikecad.ca/cleat_position)
+
+Il punto di partenza sull’asse pedale è il centro laterale del corpo pedale, corretto dell’offset verso l’esterno di ciascun lato. La proiezione di quel punto sul piano superiore della piattaforma dà il contatto. Il riferimento della suola è sul contatto per una piattaforma e sale dello spessore della tacchetta lungo la normale locale per un pedale ad aggancio. L’inclinazione positiva porta la punta verso l’alto. La rotazione positiva porta la punta verso l’esterno su entrambi i lati. Inclinazione e rotazione restano impostate al variare della fase. La suola è un profilo convesso generico estruso lungo la propria normale. La tacchetta è un solido d’ingombro senza fori o accoppiamento. Il modello non valuta la compatibilità della scarpa, il cinematismo di sgancio o il toe overlap. Le scarpe sono attrezzatura del ciclista e la loro configurazione non modifica le voci di massa della bici. [Manuale Shimano SPD](https://si.shimano.com/en/pdfs/dm/MAPD001/DM-MAPD001-05-ENG.pdf)
+
+`assembly_drivetrain` e `project_geometry` accettano `pedal_fit` nelle modifiche della trasmissione. Passare un oggetto con `left` e/o `right`, ciascuno oggetto o `null`. L’oggetto sostituisce l’intero gruppo. `pedal_fit: null` rimuove entrambi. I campi della scarpa sono `mounting` (`platform` o `clipless`), `length_mm`, `width_mm`, `height_mm`, `fore_aft_reference` (`toe` o `heel`), `fore_aft_mm`, `lateral_offset_mm`, `pitch_deg`, `yaw_deg`, `cleat_length_mm`, `cleat_width_mm` e `cleat_stack_mm`. Studio e SolidCraft usano il contorno risolto. `assembly_solve` espone i datumi e le due distanze per lato in `drivetrain.pedal_fit.feet`. [Prove](../../tests/test_pedal_fit.py)
 
 ## Canali e UX
 

@@ -3,6 +3,7 @@ import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
+import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
@@ -228,6 +229,7 @@ const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
 const drivetrainDetails = $("#drivetrain-details");
 const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));
 const frontDerailleur = bindFrontDerailleur($("#drivetrain-front-derailleur"));
+const pedalFit = bindPedalFit($("#drivetrain-pedals"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -731,6 +733,8 @@ for (const [container, entries] of [
     ["crank_phase_deg", "Fase pedivella destra (°)"],
     ["crank_arm_width_mm", "Larghezza braccio (mm)"], ["crank_arm_thickness_mm", "Spessore braccio (mm)"],
     ["spindle_diameter_mm", "Ø perno (mm)"], ["chain_pitch_mm", "Passo catena (mm)"],
+  ]],
+  ["pedal-dimensions", [
     ["pedal_length_mm", "Lunghezza pedale (mm)"], ["pedal_width_mm", "Larghezza pedale (mm)"],
     ["pedal_thickness_mm", "Spessore pedale (mm)"],
   ]],
@@ -763,11 +767,11 @@ function selectDrivetrain(component, reveal = false) {
     const part = component === "crankset" ? "chainrings" : component;
     const section = $("#drivetrain-" + part);
     section.open = true;
-    if (component.endsWith("-derailleur")) section.querySelector(":scope > summary").focus();
+    if (component.endsWith("-derailleur") || component === "pedals") section.querySelector(":scope > summary").focus();
   }
 }
 
-for (const component of ["rear-derailleur", "front-derailleur"]) {
+for (const component of ["rear-derailleur", "front-derailleur", "pedals"]) {
   $("#drivetrain-" + component).addEventListener("toggle", (event) => {
     if (event.target.open) selectDrivetrain(component);
   });
@@ -959,6 +963,8 @@ function drivetrainChanges() {
   if (derailleur !== undefined) changes.rear_derailleur = derailleur;
   const front = frontDerailleur.changes(current.front_derailleur);
   if (front !== undefined) changes.front_derailleur = front;
+  const shoes = pedalFit.changes(current.pedal_fit);
+  if (shoes !== undefined) changes.pedal_fit = shoes;
   return changes;
 }
 
@@ -2060,6 +2066,7 @@ function render(result, resetInputs) {
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
+  pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
@@ -2499,6 +2506,9 @@ drawing.addEventListener("click", event => {
   const drivetrain = event.target.closest("[data-drivetrain]");
   if (drivetrain) {
     selectDrivetrain(drivetrain.dataset.drivetrain, true);
+    if (drivetrain.dataset.drivetrain === "pedals") {
+      pedalFit.select(drivetrain.dataset.drivetrainPart.endsWith("_left") ? "left" : "right");
+    }
     return;
   }
   const seating = event.target.closest("[data-seating]");

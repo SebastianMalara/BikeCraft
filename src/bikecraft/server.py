@@ -181,6 +181,12 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     mount_height_mm and direct_spacing_mm for the mounting envelope. Cage
     fields: show_cage, swing (radial_and_lateral|lateral), pitch_gap_mm,
     cage_length_mm, cage_width_mm, cage_angle_deg and cage_yaw_deg.
+    changes.pedal_fit takes {left: shoe|null, right: shoe|null}. The shoe
+    fields include mounting (platform|clipless), length_mm, width_mm,
+    height_mm, fore_aft_reference (toe|heel), fore_aft_mm, lateral_offset_mm,
+    pitch_deg, yaw_deg and cleat_length_mm, cleat_width_mm, cleat_stack_mm.
+    Null pedal_fit removes both study shoes. Resolved toe and heel datums
+    are in drivetrain.pedal_fit.feet.
     """
     result = native_runtime.run("assembly.drivetrain", {"document": document, "changes": changes or {}})
     result["drivetrain"] = native_runtime.run("assembly.solve", {"document": result["document"]})["drivetrain"]
