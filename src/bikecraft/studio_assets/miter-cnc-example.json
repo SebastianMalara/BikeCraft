@@ -1,0 +1,14 @@
+{
+  "dialect": "linuxcnc_xa_v1",
+  "x_origin_mm": 0,
+  "a_seam_deg": 0,
+  "x_direction": 1,
+  "a_direction": 1,
+  "x_range_mm": [-30, 80],
+  "a_range_deg": [-370, 370],
+  "surface_feed_mm_min": 200,
+  "x_max_mm_min": 300,
+  "a_max_deg_min": 900,
+  "tool_diameter_mm": 3,
+  "leave_stock_mm": 0.25
+}

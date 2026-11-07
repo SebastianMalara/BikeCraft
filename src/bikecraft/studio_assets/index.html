@@ -228,6 +228,7 @@
             <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
               <h3 id="miter-entry-title">Sgolature</h3>
               <button id="open-miter" type="button" disabled>Studia una giunzione</button>
+              <button id="open-miter-cnc" type="button" disabled>Simula percorso CNC</button>
             </section>
             <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
               <h3 id="rear-triangle-title">Carro e forcellini</h3>
@@ -1619,6 +1620,37 @@
     </form>
   </dialog>
 
+  <dialog id="miter-cnc-dialog" aria-labelledby="cnc-heading">
+    <h2 id="cnc-heading">Simulazione CNC della sgolatura</h2>
+    <p>Backplot LinuxCNC su X e A per una singola estremità tonda. Verifica con la macchina e l’attrezzaggio prima di produrre.</p>
+    <form>
+      <fieldset id="cnc-controls">
+        <label>Giunzione<select id="cnc-joint">
+          <option value="top_head">Orizzontale → sterzo</option>
+          <option value="top_seat">Orizzontale → piantone</option>
+          <option value="down_head">Obliquo → sterzo</option>
+          <option value="down_bb">Obliquo → movimento</option>
+          <option value="down_bb_seat">Obliquo → movimento e piantone</option>
+        </select></label>
+        <label>Profilo macchina JSON<input id="cnc-profile" type="file" accept=".json,application/json"></label>
+        <p><a href="/miter-cnc-example.json" download>Scarica un profilo di esempio</a></p>
+        <button id="cnc-calculate" class="primary" type="submit" disabled>Calcola percorso</button>
+      </fieldset>
+    </form>
+    <p id="cnc-status" role="status"></p>
+    <p id="cnc-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <section id="cnc-result" aria-labelledby="cnc-result-title" hidden>
+      <h3 id="cnc-result-title" tabindex="-1">Sviluppo del contorno</h3>
+      <svg id="cnc-plot" viewBox="0 0 500 165" role="img" aria-label="Contorno nominale e traiettoria del centro utensile"></svg>
+      <p><span class="cnc-key-cut">Contorno</span> · <span class="cnc-key-center">Centro utensile</span></p>
+      <p id="cnc-summary"></p>
+    </section>
+    <div class="actions">
+      <button id="cnc-close" type="button">Chiudi</button>
+      <button id="cnc-gcode" type="button" disabled>Scarica G-code di simulazione</button>
+      <button id="cnc-report" type="button" disabled>Scarica rapporto JSON</button>
+    </div>
+  </dialog>
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
     <h2 id="miter-title">Studio di sgolatura</h2>
     <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti circolari a diametro esterno costante.</p>

@@ -44,7 +44,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo, tubi aggiuntivi, sterzo cargo a due assi, studio tandem e studio di gruppo motore e batteria. Restano documenti CAD cargo e tandem completi e interfacce e-bike specifiche. | [Topologia](frame-topology.md) · [Cargo](bakfiets-study.md) · [Tandem](tandem-study.md) · [Motore e batteria](power-unit-study.md) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
-| BC-022 | Regole, analisi e CNC | **Parziale** con controlli dimensionali UCI per un profilo versionato. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-022 | Regole, analisi e CNC | **Parziale** con controlli dimensionali UCI per un profilo versionato e backplot LinuxCNC X/A di un’estremità tonda. | [Controlli UCI](uci-checks.md) · [Backplot](miter-cnc.md) |
 
 ## Avanzamento tecnico e prossime prove
 
@@ -189,6 +189,10 @@ P88 passa a parziale. Studio, CLI e MCP salvano e riaprono revisioni locali immu
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)
+
+## Incremento BC-022 · Sgolature CNC
+
+P90 passa a parziale. Studio, CLI e MCP generano il tracciato compensato e il programma per il backplot LinuxCNC X/A di una singola estremità tonda. Le prove controllano chiusura della traccia, coordinate, avanzamenti, coerenza nativo–WASM e recupero da una corsa insufficiente in Studio. Restano lavorazione di entrambe le estremità, configurazioni macchina più ampie, utensile e forature, prova sul controller e confronto diretto con BikeCAD Pro. Il registro diretto resta **1/90**. [Contratto](miter-cnc.md) · [Guida BikeCAD](https://www.bikecad.ca/cnc)
 
 ## Incremento BC-012 · Distanza ruota–piantone
 

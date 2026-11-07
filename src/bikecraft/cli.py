@@ -115,6 +115,12 @@ def _main():
     formats.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')
     formats.add_argument('--format', choices=['svg', 'pdf', 'dxf'], help='Write the selected file format to stdout')
     p.add_argument('--paper', choices=['a4', 'a3', 'letter'], help='PDF paper size (default: A4)')
+    p=sub.add_parser('miter-cnc', help='Postprocess one round tube joint for LinuxCNC backplot')
+    p.add_argument('spec', type=Path)
+    p.add_argument('joint', choices=miters_cad.JOINTS)
+    p.add_argument('--machine', required=True, type=Path)
+    p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
+    p.add_argument('--format', choices=['json', 'gcode'], default='json')
     p=sub.add_parser('workshop',help='Report fixture setup and tube cut-list measurements')
     p.add_argument('spec',type=Path)
     p.add_argument('--origin',choices=['bb','rear_axle'],default='bb')
@@ -437,6 +443,15 @@ def _main():
             'head_lower_extension_mm':args.head_lower_extension_mm,'head_upper_extension_mm':args.head_upper_extension_mm}})
         if args.format != 'json':
             sys.stdout.buffer.write(result[args.format.replace('-','_')].encode('utf-8'))
+            return
+    elif args.command=='miter-cnc':
+        payload = {'document':json.loads(args.spec.read_text()), 'joint':args.joint,
+                   'machine':json.loads(args.machine.read_text())}
+        if args.head_diameters is not None:
+            payload['head_diameters_mm'] = args.head_diameters
+        result = native_runtime.run('frame.miter_cnc', payload)
+        if args.format == 'gcode':
+            print(result['gcode'], end='')
             return
     elif args.command=='miter':
         payload={'document':json.loads(args.spec.read_text()),'joint':args.joint}

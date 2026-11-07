@@ -18,6 +18,7 @@ pub mod geometry;
 pub mod interfaces;
 mod lean;
 mod mass_properties;
+mod miter_cnc;
 mod miter_exports;
 mod miters;
 pub mod models;
@@ -116,6 +117,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.solve",
     "frame.interfaces",
     "frame.miter",
+    "frame.miter_cnc",
     "frame.workshop",
     "project.geometry",
     "project.annotations",
@@ -247,6 +249,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         "frame.workshop" => &["document", "setup"],
+        "frame.miter_cnc" => &["document", "joint", "head_diameters_mm", "machine"],
         "frame.miter" => &[
             "document",
             "joint",
@@ -344,7 +347,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 interfaces::frame(&spec, resources)
             }
         }
-        "frame.miter" | "frame.workshop" => {
+        "frame.miter" | "frame.miter_cnc" | "frame.workshop" => {
             let document = object_member(p, "document")?;
             let geometry = if document.get("assembly_version").is_some() {
                 assembly::effective_geometry(document)?
@@ -375,6 +378,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                         .map_err(|_| CoreError::validation("Expected two head diameters in mm"))
                 })
                 .transpose()?;
+            if operation == "frame.miter_cnc" {
+                let machine = object_member(p, "machine")?;
+                let study = miters::study(&spec, resources, joint, diameters, false, None)?;
+                return miter_cnc::postprocess(&study, machine);
+            }
             let measure_volume = match p.get("measure_volume") {
                 None => false,
                 Some(value) => value

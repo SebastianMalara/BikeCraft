@@ -1016,6 +1016,40 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseMiterCnc(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const entry = page.locator('#open-miter-cnc');
+  const dialog = page.getByRole('dialog',{name:'Simulazione CNC della sgolatura'});
+  await entry.press('Enter');
+  const calculate = dialog.getByRole('button',{name:'Calcola percorso'});
+  const output = dialog.getByRole('button',{name:'Scarica G-code di simulazione'});
+  assert.equal(await calculate.isDisabled(),true);
+  const profile = JSON.parse(await fs.readFile(
+    path.resolve(__dirname,'../src/bikecraft/studio_assets/miter-cnc-example.json'),'utf8'));
+  const upload = data => dialog.locator('#cnc-profile').setInputFiles({
+    name:'macchina.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await upload({...profile,a_range_deg:[-10,100]});
+  await calculate.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'corsa dichiarata'}).waitFor();
+  assert.equal(await output.isDisabled(),true);
+  await upload(profile);
+  await calculate.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'pronto per il backplot'}).waitFor();
+  assert.equal(await dialog.locator('#cnc-plot polyline').count(),2);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-cnc-mobile.png')});
+  const [file] = await Promise.all([page.waitForEvent('download'),output.press('Enter')]);
+  assert.equal(file.suggestedFilename(),'bikecraft-top_head-sim.ngc');
+  assert.match(await fs.readFile(await file.path(),'utf8'),/SIMULATION ONLY.*\n[\s\S]*G93\nG1 X/);
+  await dialog.getByLabel('Giunzione').selectOption('top_seat');
+  assert.equal(await output.isDisabled(),true);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-miter-cnc');
+}
+
 async function exerciseUci(page) {
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
@@ -4250,6 +4284,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const cncPage = await browser.newPage({viewport:{width:390,height:844}});
+    cncPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cncPage);
+    await cncPage.goto(studioUrl.href);
+    await waitUntilReady(cncPage);
+    await exerciseMiterCnc(cncPage);
+    await cncPage.close();
     const uciPage = await browser.newPage({viewport:{width:390,height:844}});
     uciPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(uciPage);

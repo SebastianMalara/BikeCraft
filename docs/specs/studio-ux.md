@@ -511,3 +511,9 @@ Verificati tastiera, recupero dopo un errore del servizio, persistenza dopo rica
 **Quote a terra → Controlli UCI** apre un rapporto dimensionale con l’edizione della regola, il collegamento alla fonte e l’origine di ciascuna misura. Le misure mancanti e l’inserimento manuale sono in gruppi richiudibili. Dopo una modifica, il risultato precedente resta visibile e il download riprende dopo il ricalcolo. Un errore indica la misura da correggere. Il confronto resta in lettura e conserva il progetto corrente.
 
 Verificati tastiera, errore e recupero, limite della larghezza manubrio, download JSON, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](uci-checks.md) · [Dialogo a 390 px](../images/uci-checks-mobile.png)
+
+### Simulazione CNC della sgolatura
+
+**Tubi e costruzione → Sgolature → Simula percorso CNC** apre un dialogo separato. La giunzione e il profilo macchina sono in primo piano, con un esempio scaricabile. Il calcolo porta il focus al grafico e mostra contorno, centro utensile, corse e tempo di avanzamento stimato. I download compaiono disponibili dopo un calcolo riuscito e si disabilitano al cambio di giunzione o profilo. Un errore di corsa permette di ricaricare il profilo nello stesso dialogo. Chiudi riporta il focus al comando.
+
+Verificati tastiera, errore e recupero, download, invalidazione dell’anteprima, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-cnc.md) · [Dialogo a 390 px](../images/miter-cnc-mobile.png)

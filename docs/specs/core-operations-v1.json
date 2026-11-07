@@ -74,6 +74,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute", "unit_vector_component_absolute", "theoretical_volume_mm3_absolute"]
     },
     {
+      "id": "frame.miter_cnc",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "joint", "machine"],
+      "optional_payload_fields": ["head_diameters_mm"],
+      "result": "sampled developed contour, cutter centerline, and LinuxCNC X/A backplot program",
+      "fixtures": ["road.json"],
+      "independent_proof": "Periodic disc offset, signed X and A mapping, finite travel limits, and decoded G93 feed per move.",
+      "proof_suite": "tests/test_miter_cnc.py",
+      "tests": ["test_developed_profile_and_machine_mapping", "test_gcode_postprocessor_and_compensation", "test_refuses_unusable_contours_and_machine_envelopes"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "frame.miter",
       "boundary": "core-target",
       "required_payload_fields": ["document", "joint"],

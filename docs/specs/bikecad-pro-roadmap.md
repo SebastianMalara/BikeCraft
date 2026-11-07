@@ -20,7 +20,7 @@ BC-011 include [boss, gabbie e borracce](accessory-mounts.md) con posizione para
 
 BC-021 include la [livrea del telaio](frame-appearance.md) con colori per parte e decal relative ai tubi, persistenti nel progetto ed esportabili nella vista laterale. P85 resta parziale. I [template riutilizzabili](project-templates.md) trasferiscono sei gruppi fra progetti, con convalida prima dell’applicazione. P86 resta parziale. Le [preferenze di Studio](studio-preferences.md) conservano impostazioni di lavoro e delle tavole. P87 resta parziale. L’[archivio locale](project-archive.md) conserva revisioni immutabili e permette di riaprirle e scaricarle. P88 resta parziale.
 
-BC-022 include i [controlli geometrici UCI](uci-checks.md) per un profilo strada versionato, con rapporto dei limiti e origine delle misure. P89 resta parziale.
+BC-022 include i [controlli geometrici UCI](uci-checks.md) per un profilo strada versionato, con rapporto dei limiti e origine delle misure. P89 resta parziale. P90 aggiunge la [simulazione CNC X/A](miter-cnc.md) di una singola estremità tonda. Restano il ciclo macchina completo e le verifiche su controller e attrezzaggio.
 
 Per Studio, il backlog include la [revisione ergonomica e di usabilità (#68)](https://github.com/SebastianMalara/BikeCraft/issues/68) e la [revisione visiva della GUI (#69)](https://github.com/SebastianMalara/BikeCraft/issues/69), collegate alla scheda [#18](https://github.com/SebastianMalara/BikeCraft/issues/18). Entrambe seguono la UX-SOP e hanno criteri propri, separati dal conteggio di parità.
 

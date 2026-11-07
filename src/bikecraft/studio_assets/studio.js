@@ -17,6 +17,7 @@ import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
+import {bindMiterCnc} from "./miter-cnc.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
@@ -530,6 +531,17 @@ const workshop = bindWorkshop({
     }
   },
   download: (csv, filename) => download(csv, "text/csv;charset=utf-8", filename),
+});
+const miterCnc = bindMiterCnc({
+  entry: $("#open-miter-cnc"), dialog: $("#miter-cnc-dialog"), current: () => documentState, download,
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"frame.miter_cnc", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
 });
 const miterEntry = $("#open-miter");
 const miterDialog = $("#miter-dialog");
@@ -2351,6 +2363,7 @@ function syncControls() {
   tandem.setReady(ready);
   powerUnit.setReady(ready);
   workshop.setReady(ready);
+  miterCnc.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingComparison.setReady(ready && renderedView === "side");
   drawingSheet.setReady(ready);
@@ -2447,7 +2460,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {

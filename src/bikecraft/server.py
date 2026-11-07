@@ -558,6 +558,16 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
 
 
 @mcp.tool()
+def frame_miter_cnc(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat'],
+                    machine: dict, head_diameters_mm: tuple[StrictFloat, StrictFloat] | None = None) -> dict:
+    """Return a simulation-only LinuxCNC X/A program for one straight round tube end."""
+    payload = {'document':document, 'joint':joint, 'machine':machine}
+    if head_diameters_mm is not None:
+        payload['head_diameters_mm'] = list(head_diameters_mm)
+    return native_runtime.run('frame.miter_cnc', payload)
+
+
+@mcp.tool()
 def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat'],
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',

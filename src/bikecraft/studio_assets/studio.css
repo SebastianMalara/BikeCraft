@@ -456,3 +456,11 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .uci-row small { color: var(--muted); }
 .uci-row[data-status="outside_limits"] span { color: #9a2c17; font-weight: 650; }
 #uci-fields label { display: block; margin-top: 6px; }
+
+#cnc-controls label { display: block; margin: 8px 0; }
+#cnc-plot { display: block; width: 100%; background: #edf3ee; border-radius: 7px; }
+#cnc-plot polyline { fill: none; stroke-width: 2; }
+#cnc-plot .cnc-cut { stroke: #27583d; }
+#cnc-plot .cnc-center { stroke: #a44425; stroke-dasharray: 5 3; }
+.cnc-key-cut { color: #27583d; }
+.cnc-key-center { color: #8d341a; }

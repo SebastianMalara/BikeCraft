@@ -93,6 +93,14 @@ def main():
         assert reference['ok'], reference
         add('template-apply-'+kind,'project.template.apply',
             {'document':road,'template':reference['result']['template']})
+    machine = json.loads((ROOT / 'src/bikecraft/studio_assets/miter-cnc-example.json').read_text())
+    for label, joint, overrides in [
+        ('cnc-top','top_head',{}),
+        ('cnc-reversed','down_bb',{'a_direction':-1,'x_direction':-1,'x_origin_mm':60}),
+        ('cnc-limit','down_bb',{'a_range_deg':[0,90]}),
+        ('cnc-incomplete','top_seat',{}),
+    ]:
+        add(label,'frame.miter_cnc',{'document':road,'joint':joint,'machine':{**machine,**overrides}})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
@@ -642,7 +650,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

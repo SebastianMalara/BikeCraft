@@ -158,6 +158,12 @@ class FrameMiter(DocumentPayload):
     paper: Literal["a4", "a3", "letter"] | None = None
 
 
+class FrameMiterCnc(DocumentPayload):
+    joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat']
+    machine: dict
+    head_diameters_mm: tuple[float, float] | None = None
+
+
 class UciPayload(DocumentPayload):
     profile: StrictStr = 'uci-road-mass-2026-02'
     measurements: dict = Field(default_factory=dict)
@@ -196,7 +202,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.miter': FrameMiter, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
+             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
@@ -430,7 +436,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Tandem studies require the native or WASM core'}])
     if parsed.operation == 'project.bakfiets':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
-    if parsed.operation in ('frame.miter', 'frame.workshop'):
+    if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:
         return reply(result=_dispatch(parsed.operation, payload))
