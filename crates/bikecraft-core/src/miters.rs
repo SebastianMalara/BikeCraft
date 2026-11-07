@@ -346,6 +346,11 @@ pub(crate) fn study_resolved(
         "down_bb_seat" => ("down_tube", false, "Obliquo → movimento e piantone"),
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
+    if role == "top_tube" && !spec.has_top_tube() {
+        return Err(CoreError::geometry(
+            "The standard top tube is absent from this topology",
+        ));
+    }
     if let Some(ds) = head_diameters {
         if !is_head || ds.iter().any(|d| !(30. ..=90.).contains(d)) {
             return Err(CoreError::validation(

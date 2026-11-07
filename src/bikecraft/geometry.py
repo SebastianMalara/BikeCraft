@@ -83,6 +83,8 @@ def solve(spec: FrameSpec):
     tubing={}
     for name,start,end,assignment in [("top_tube",top_seat,points["top_head_joint"],spec.top_tube),
                                        ("down_tube",points["bb"],points["down_head_joint"],spec.down_tube)]:
+        if name == "top_tube" and not spec.has_top_tube:
+            continue
         length=norm(sub(end,start))
         if name in spec.tube_overrides:
             custom=resolve_tube(spec.tube_overrides[name],start,end)
@@ -114,16 +116,18 @@ def solve(spec: FrameSpec):
     steering_z = u[0]*sn+u[2]*cs
     head_ground = ground_xz(ht)
     trail = None if abs(steering_z) < 1e-12 else head_ground[0]+steering_x*(ground_z-head_ground[1])/steering_z-front_ground[0]
-    start_ground, end_ground = ground_xz(top_seat), ground_xz(points['top_head_joint'])
-    tube_dx, tube_dz = (end_ground[0]-start_ground[0], end_ground[1]-start_ground[1])
-    tube_length = math.hypot(tube_dx,tube_dz)
-    standover = (start_ground[1]+end_ground[1])/2-ground_z + tubes['top_tube']['stock']['od']/2*abs(tube_dx)/tube_length
-    if 'top_tube' in tubing:
-        custom=tubing['top_tube']; midpoint=custom['path']['length_mm']/2
-        section=min(custom['sections'],key=lambda p:abs(p['s_mm']-midpoint))
-        def vertical(p): return p[0]*sn+p[2]*cs
-        standover=vertical(section['origin_mm'])-ground_z+max(
-            x*vertical(section['axis_u'])+y*vertical(section['axis_v']) for x,y in section['section']['outer'])
+    standover = None
+    if spec.has_top_tube:
+        start_ground, end_ground = ground_xz(top_seat), ground_xz(points['top_head_joint'])
+        tube_dx, tube_dz = (end_ground[0]-start_ground[0], end_ground[1]-start_ground[1])
+        tube_length = math.hypot(tube_dx,tube_dz)
+        standover = (start_ground[1]+end_ground[1])/2-ground_z + tubes['top_tube']['stock']['od']/2*abs(tube_dx)/tube_length
+        if 'top_tube' in tubing:
+            custom=tubing['top_tube']; midpoint=custom['path']['length_mm']/2
+            section=min(custom['sections'],key=lambda p:abs(p['s_mm']-midpoint))
+            def vertical(p): return p[0]*sn+p[2]*cs
+            standover=vertical(section['origin_mm'])-ground_z+max(
+                x*vertical(section['axis_u'])+y*vertical(section['axis_v']) for x,y in section['section']['outer'])
     ground_metrics = {'bb_height_mm': -ground_z, 'standover_mm':standover,
                       'trail_mm':trail, 'effective_head_angle_deg':math.degrees(math.atan2(steering_z,-steering_x)),
                       'front_center_ground_mm':front_ground[0], 'rear_center_ground_mm':-rear_ground[0]}
@@ -163,6 +167,11 @@ def solve(spec: FrameSpec):
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
     if tubing: result['tubing']=tubing
+    if not spec.has_top_tube:
+        points['top_seat_joint'] = top_seat
+    if spec.topology and spec.topology.extra_tubes:
+        from .frame_topology import resolve_extra_tubes
+        result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)
     if spec.rear_triangle is not None:
         result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle,points['bb'],st,rear,spec.rear_old)
         from .rear_clearance import analyze

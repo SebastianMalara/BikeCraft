@@ -126,18 +126,17 @@ fn fixture(
             "setup_offset",
         ),
         datum("seat_top", seat, "tube_end_center"),
-        datum(
-            "top_seat_joint",
-            vector(&frame["tubes"]["top_tube"]["start"])?,
-            "tube_centerline_joint",
-        ),
-        datum(
-            "top_head_joint",
-            vector(&frame["tubes"]["top_tube"]["end"])?,
-            "tube_centerline_joint",
-        ),
     ];
     let mut positions = faces.into_iter().collect::<Vec<_>>();
+    if spec.has_top_tube() {
+        for (id, end) in [("top_seat_joint", "start"), ("top_head_joint", "end")] {
+            positions.push(datum(
+                id,
+                vector(&frame["tubes"]["top_tube"][end])?,
+                "tube_centerline_joint",
+            ));
+        }
+    }
     for (id, key) in [
         ("dropout_left_reference", "left_reference_y_mm"),
         ("dropout_drive_reference", "drive_reference_y_mm"),
@@ -288,7 +287,7 @@ struct Stock {
 
 #[derive(Serialize)]
 struct Member {
-    id: &'static str,
+    id: String,
     basis: &'static str,
     center_to_center_mm: f64,
     developed_length_mm: f64,
@@ -298,9 +297,9 @@ struct Member {
 }
 
 impl Member {
-    fn new(id: &'static str, basis: &'static str, chord: f64, developed: f64) -> Self {
+    fn new(id: impl Into<String>, basis: &'static str, chord: f64, developed: f64) -> Self {
         Self {
-            id,
+            id: id.into(),
             basis,
             center_to_center_mm: chord,
             developed_length_mm: developed,
@@ -366,6 +365,9 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         ),
     ] {
         let tube = &frame["tubes"][role];
+        if tube.is_null() {
+            continue;
+        }
         let chord = tube["length"]
             .as_f64()
             .ok_or_else(|| CoreError::geometry("Missing resolved tube length"))?;
@@ -418,6 +420,15 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
 
 fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
     let mut rows = front_members(spec, frame)?;
+    for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
+        let length = tube["length_mm"].as_f64().unwrap();
+        rows.push(Member::new(
+            format!("extra_tube_{}", tube["id"].as_str().unwrap()),
+            "study_geometry",
+            length,
+            length,
+        ));
+    }
     let seat = &frame["tubing"]["seat_tube"];
     let seat_row = if spec.tube_overrides.contains_key("seat_tube") {
         let length = seat["path"]["length_mm"]
@@ -580,19 +591,19 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
                 inner_max,
             ]
         };
-        let end = match m.id {
+        let end = match m.id.as_str() {
             "top_tube" => "top_head",
             "down_tube" => "down_head",
             _ => "",
         };
-        let start = match m.id {
+        let start = match m.id.as_str() {
             "top_tube" => "top_seat",
             "down_tube" => "down_bb_seat",
             _ => "",
         };
         let fields = [
             project.into(),
-            m.id.into(),
+            m.id.clone(),
             m.basis.into(),
             number(m.center_to_center_mm),
             number(m.developed_length_mm),

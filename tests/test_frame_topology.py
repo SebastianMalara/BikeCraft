@@ -1,0 +1,109 @@
+"""An open front triangle resolves consistently and can be edited and built."""
+import copy
+import json
+import math
+import os
+from pathlib import Path
+import sys
+
+import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from bikecraft.drawing import draw_frame
+from bikecraft.geometry import solve
+from bikecraft.models import FrameSpec
+from bikecraft.solidcraft import build_frame, decode_result
+
+
+FIXTURE = Path(__file__).resolve().parents[1] / 'examples' / 'step-through-study.json'
+
+
+def test_open_frame_and_analytic_extra_member():
+    spec = FrameSpec.model_validate_json(FIXTURE.read_text())
+    frame = solve(spec)
+    assert 'top_tube' not in frame['tubes']
+    assert frame['ground_metrics']['standover_mm'] is None
+    member, = frame['extra_tubes']
+    assert member['start'] == pytest.approx([coord * .48 for coord in frame['points']['seat_top']])
+    assert member['end'] == pytest.approx([coord * .72 for coord in frame['points']['down_head_joint']])
+    length = math.dist(member['start'], member['end'])
+    assert member['length_mm'] == pytest.approx(length)
+    assert member['volume_mm3'] == pytest.approx(math.pi * (14.3**2 - 13.3**2) * length)
+    for view in ('side', 'top'):
+        svg = draw_frame(spec, view)
+        assert 'data-extra-tube="traverso-basso"' in svg
+        assert 'data-tube="top_tube"' not in svg
+    stretched = solve(spec.model_copy(update={'reach': spec.reach + 20}))
+    assert stretched['extra_tubes'][0]['end'][0] == pytest.approx(member['end'][0] + 14.4)
+    draft = json.loads(FIXTURE.read_text())
+    draft['topology']['extra_tubes'][0]['start']['tube'] = 'top_tube'
+    with pytest.raises(ValueError, match='available host'):
+        FrameSpec.model_validate(draft)
+
+
+def test_extra_member_attaches_by_developed_length_on_bent_seat_tube():
+    payload = json.loads(FIXTURE.read_text())
+    payload['seat_bend_offset'] = 20
+    payload['topology']['extra_tubes'][0]['start']['fraction'] = .9
+    frame = solve(FrameSpec.model_validate(payload))
+    curve = frame['seat_curve']
+    start, _, cap = curve['points']
+    entry, exit = curve['samples'][1], curve['samples'][-2]
+    first, last = math.dist(start, entry), math.dist(exit, cap)
+    incoming = [(a - b) / first for a, b in zip(entry, start)]
+    outgoing = [(a - b) / last for a, b in zip(cap, exit)]
+    angle = math.acos(sum(a * b for a, b in zip(incoming, outgoing)))
+    tail = (first + curve['radius'] * angle + last) * .1
+    assert tail < last
+    assert frame['extra_tubes'][0]['start'] == pytest.approx(
+        [a - tail * b for a, b in zip(cap, outgoing)])
+
+
+@pytest.mark.asyncio
+async def test_topology_edit_and_rollback_over_mcp(tmp_path):
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path),
+           'PYTHONPATH': str(FIXTURE.parents[1] / 'src')}
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+
+            async def call(name, args):
+                result = await session.call_tool(name, args)
+                assert not result.isError, result
+                return decode_result(result)
+
+            normal = (await call('project_new', {'preset': 'road'}))['document']
+            topology = json.loads(FIXTURE.read_text())['topology']
+            edited = (await call('project_geometry', {'document': normal, 'changes': {'topology': topology}}))['document']
+            request = {'contract_version': 1, 'operation': 'frame.solve', 'payload': {'document': edited}}
+            solved = (await call('core_execute', {'request': request}))['result']
+            assert solved['extra_tubes'][0]['id'] == 'traverso-basso'
+            bad = copy.deepcopy(topology)
+            bad['extra_tubes'][0]['start']['fraction'] = 0
+            bad['extra_tubes'][0]['end']['fraction'] = 0
+            rejected = await call('core_execute', {'request': {'contract_version': 1,
+                'operation': 'project.geometry', 'payload': {'document': edited, 'changes': {'topology': bad}}}})
+            assert not rejected['ok'] and 'coincident' in rejected['errors'][0]['message']
+            assert 'result' not in rejected
+            restored = (await call('project_geometry', {'document': edited, 'changes': {'topology': None}}))['document']
+            assert 'topology' not in restored['geometry']
+            assert restored['geometry'] == normal['geometry']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_extra_member_cad_body_and_revision(tmp_path):
+    spec = FrameSpec.model_validate_json(FIXTURE.read_text())
+    study = await build_frame(spec, root=tmp_path)
+    folder = Path(study['directory'])
+    bodies = json.loads((folder / 'semantic-map.json').read_text())['bodies']
+    assert 'top_tube' not in bodies
+    assert 'extra_tube_traverso_basso' in bodies
+    measurement = json.loads((folder / 'extra_tube_traverso_basso-measure.json').read_text())
+    expected = solve(spec)['extra_tubes'][0]['volume_mm3']
+    assert measurement['total']['volume_mm3'] == pytest.approx(expected, rel=.001)
+    revised = await build_frame(spec.model_copy(update={'topology': None}), root=tmp_path, source_bundle=folder)
+    assert 'top_tube' in revised['update_summary']['added']
+    assert 'extra_tube_traverso_basso' in revised['update_summary']['removed']

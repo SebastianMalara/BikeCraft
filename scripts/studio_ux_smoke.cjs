@@ -2177,6 +2177,7 @@ async function exerciseDrawingView(page) {
   const croppedPng = await viewportPng();
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-drawing-export');
   await lock.press('Enter');
   assert.equal(await lock.getAttribute('aria-pressed'),'false');
   await board.press('0');
@@ -2645,6 +2646,56 @@ async function exerciseMiters(page) {
   assert.deepEqual(request.miter_joints, ['down_head','down_bb_seat']);
   assert.equal(request.source_job_id, undefined);
   assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
+}
+
+async function exerciseFrameTopology(page) {
+  const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail = page.locator('#topology-details');
+  assert.equal(await detail.evaluate(el=>el.open),false);
+  await detail.locator('summary').press('Enter');
+  const entry = detail.getByRole('button',{name:'Configura topologia'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
+  const omit = dialog.getByRole('checkbox',{name:'Rimuovi il tubo orizzontale standard'});
+  const add = dialog.getByRole('button',{name:'Aggiungi tubo'});
+  const apply = dialog.getByRole('button',{name:'Applica topologia'});
+  await omit.press('Space');
+  await add.press('Enter');
+  const end = dialog.getByLabel('Attacco finale');
+  await end.selectOption('seat_tube');
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'due tubi presenti e diversi'}).waitFor();
+  await end.selectOption('down_tube');
+  assert.equal(await dialog.getByRole('alert').count(),0);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-frame-topology-mobile.png')});
+  const edited = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(edited.effective_geometry.topology.omit_top_tube,true);
+  assert.equal(edited.metrics.standover_mm,null);
+  const drawing = page.locator('#drawing');
+  const standard = drawing.locator('[data-tube="top_tube"]');
+  const extra = drawing.locator('[data-extra-tube="aggiuntivo-1"]');
+  assert.equal(await standard.count(),0);
+  assert.equal(await extra.count(),1);
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(await standard.count(),1);
+  assert.equal(await extra.count(),0);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await file.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'step-through.json',mimeType:'application/json',buffer,
+  }));
+  assert.equal(await extra.count(),1);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await dialog.getByRole('button',{name:'Rimuovi aggiuntivo-1'}).press('Enter');
+  await omit.press('Space');
+  await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(await standard.count(),1);
+  assert.equal(await extra.count(),0);
 }
 
 async function exerciseTubeProfiles(page) {
@@ -3593,6 +3644,14 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    await tubesPage.close();
+    const topologyPage = await browser.newPage({viewport:{width:390,height:844}});
+    topologyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(topologyPage);
+    await topologyPage.goto(studioUrl.href);
+    await waitUntilReady(topologyPage);
+    await exerciseFrameTopology(topologyPage);
+    await topologyPage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

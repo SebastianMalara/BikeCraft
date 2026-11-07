@@ -128,6 +128,12 @@ dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; bo
 dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#topology-dialog { width: min(540px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#topology-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+#topology-members { margin: 8px 0; }
+.topology-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.topology-toggle input { width: auto; margin: 0; }
+#drawing [data-extra-tube] { cursor: pointer; }
 #tube-editor { width: min(520px, calc(100% - 24px)); }
 #rear-triangle-editor { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 .rear-grid { margin-top: 8px; }

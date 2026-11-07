@@ -141,6 +141,10 @@ def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, mite
     return plan
 
 
+def extra_tube_name(tube):
+    return 'extra_tube_' + tube['id'].replace('-', '_')
+
+
 def _compile_frame(spec, geometry, response, binary_sha256):
     p=geometry['points']
     proxies = geometry['study_proxies']
@@ -148,9 +152,12 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     cmds=[]
     # Master centreline sketch stays as a readable reference in the native document.
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
-    paths=[('head',[p['head_bottom'],p['head_top']]),('top',[geometry['tubes']['top_tube']['start'],p['top_head_joint']]),
+    paths=[('head',[p['head_bottom'],p['head_top']]),
            ('down',[p['bb'],p['down_head_joint']]),('seat',geometry['seat_path']),
            ('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])]
+    if 'top_tube' in geometry['tubes']:
+        paths.insert(1, ('top', [geometry['tubes']['top_tube']['start'], p['top_head_joint']]))
+    paths.extend((extra_tube_name(tube), [tube['start'], tube['end']]) for tube in geometry.get('extra_tubes', []))
     for name,points in paths:
         custom = custom_tubes.get({'top': 'top_tube', 'down': 'down_tube', 'seat': 'seat_tube'}.get(name))
         if custom:
@@ -162,6 +169,10 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     for name,tube in geometry['tubes'].items():
         if name in custom_tubes: continue
         cmds += round_tube(name, tube['start'],tube['end'],tube['stock']['od'],tube['profile'])
+    for tube in geometry.get('extra_tubes', []):
+        wall = tube['wall_mm']
+        cmds += round_tube(extra_tube_name(tube), tube['start'], tube['end'], tube['diameter_mm'],
+                           [(0, wall), (tube['length_mm'], wall)])
     cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
     # The shell bore represents an envelope. Threading is a separate operation.
     bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else proxies['bb_default_wall']
@@ -210,7 +221,7 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     cmds += [command('browser.visibility',folder='sketches',visible=False),
              command('material.assign',bodies=bodies,material='Steel'),
              command('appearance.assign',bodies=bodies,color='#b9c98e'),
-             command('appearance.assign',bodies=['top_tube','down_tube'],color='#8cb65a')]
+             command('appearance.assign',bodies=[name for name in ('top_tube', 'down_tube') if name in geometry['tubes']],color='#8cb65a')]
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Legacy top/down tube assignments use catalogued stock. Custom sections use user-declared stock and piecewise lofts; unmodeled remaining parts are proxies.',
@@ -743,7 +754,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     miter_cuts = plan.get('miter_cuts', {})
                     miter_bounds = {name:miters_cad.stock_bounds(plan['geometry']['tubes'][name], cuts)
                                     for name,cuts in miter_cuts.items()}
-                    for name,tube in plan['geometry']['tubes'].items():
+                    members = [*plan['geometry']['tubes'].items(),
+                               *((extra_tube_name(tube), tube) for tube in plan['geometry'].get('extra_tubes', []))]
+                    for name,tube in members:
                         if name in (plan['geometry'].get('tubing') or {}) and name not in miter_cuts: continue
                         measured=await call('measure',{'body':name})
                         write(name+'-measure.json',measured)

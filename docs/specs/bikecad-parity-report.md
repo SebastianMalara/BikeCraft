@@ -42,7 +42,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste, annotazioni laterali e tavole SVG/PDF in scala anche multiprogetto. Include immagini PNG, JPG e BMP, un archivio ZIP di tavole SVG o PDF separate e CSV di costruzione configurabile. Include confronto laterale con revisioni e foto calibrata. Include morph laterale in GIF. Include GIF delle pose di sterzo. Restano sezioni e animazione del rider. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
-| BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo e tubi aggiuntivi su ospiti risolti. Cargo, tandem ed e-bike dedicati restano aperti. | [Contratto](frame-topology.md) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
 | BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 
@@ -135,6 +135,10 @@ La suite completa passa **464 test Python**, con integrazioni native/CAD/HTTP/MC
 Il percorso reale browser–HTTP–CAD, sul binario finale, ha generato e revisionato i nove corpi dell’[esempio riapribile](../../examples/advanced-tubing.json), preservando le nove feature produttrici e i file sorgente byte per byte. Lo scarto massimo di volume dei tre tubi è stato circa 0,0173%. Il confronto interno finale passa **60 casi WASM e 51 anteprime**, inclusi rimozione dell’ultimo override e rifiuto di un raggio sotto l’ingombro analitico; smoke desktop/390 px/reflow e quattro scenari Worker, compreso offline, passati. Lo zoom browser reale al 200% è stato provato per l’editor dei profili (Chrome for Testing 149.0.7827.55, viewport 1440×913 → 720×456, DPR 1 → 2, tastiera e chiusura Escape); screen reader non verificato.
 
 L’issue #3 resta **aperta e parziale**. Mancano sleeve, offset dedicati, ponticelli e generalizzazione agli altri tubi; il controllo campionato delle auto-intersezioni non certifica l’intera traiettoria. L’ovale definisce una riduzione dei semiassi, non una parete a spessore normale costante. Il volume integrato non dichiara un limite rigoroso dell’errore numerico. Le giunzioni rimangono sovrapposte e non sgolate; non vengono attribuiti automaticamente tubi Columbus a telai Nordest. Il CSV 20.1 rimane l’unico confronto numerico diretto BikeCAD conservato.
+
+## Incremento BC-020 · Topologia del telaio
+
+P81 passa a parziale nel report di implementazione. Studio, CLI e MCP modificano la topologia, con il caso step-through verificato nei motori BikeCraft. Il disegno e la distinta seguono i membri presenti. SolidCraft ha prodotto e misurato il nuovo corpo cavo e ha aggiornato il file nativo ripristinando l’orizzontale. Restano ospiti e sezioni aggiuntivi, mixte, sgolature dei nuovi membri e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](frame-topology.md) · [Guida BikeCAD](https://www.bikecad.ca/extra_tubes)
 
 ## Incremento BC-006 · Libreria di parti e qualità del catalogo
 

@@ -21,6 +21,7 @@ def main():
     manifest = json.loads((FIXTURES / 'manifest.json').read_text())
     documents = {entry['id']: json.loads((FIXTURES / entry['path']).read_text())
                  for entry in manifest['documents']}
+    documents['step_through'] = json.loads((ROOT / 'examples/step-through-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -64,6 +65,19 @@ def main():
         'values':{'effective_top_tube':565,'top_tube_angle':11}})
     add('miter-top-seat', 'frame.miter', {'document':raised_seat, 'joint':'top_seat','template_format':'dxf'})
     add('workshop-top-seat', 'frame.workshop', {'document':raised_seat})
+    add('workshop-step-through', 'frame.workshop', {'document':documents['step_through']})
+    bent_step = copy.deepcopy(documents['step_through'])
+    bent_step['seat_bend_offset'] = 20
+    bent_step['topology']['extra_tubes'][0]['start']['fraction'] = .9
+    add('step-through-bent-host', 'frame.solve', {'document':bent_step})
+    add('step-through-bag', 'assembly.cargo', {'document':documents['step_through'],
+        'changes':{'frame_bag':{'outline_mm':[[0,240],[250,240],[250,340],[0,340]]}}})
+    add('step-through-bag-needs-outline', 'assembly.cargo', {'document':documents['step_through'],
+        'changes':{'frame_bag':{}}})
+    add('step-through-edit', 'project.geometry', {'document':road,
+        'changes':{'topology':documents['step_through']['topology']}})
+    add('step-through-restore', 'project.geometry', {'document':documents['step_through'],
+        'changes':{'topology':None}})
     add('workshop-road', 'frame.workshop', {'document':road})
     add('workshop-bent', 'frame.workshop', {'document':documents['bent_seat'],
         'setup':{'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}})

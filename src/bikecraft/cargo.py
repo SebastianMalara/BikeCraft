@@ -164,13 +164,17 @@ def resolve_bag(bag, geometry, spec, accessories):
     points = geometry['points']
     reference = [[points[name][0], points[name][2]] for name in
                  ('bb', 'down_head_joint', 'top_head_joint', 'seat_top')]
-    roles = ('down_tube', 'head_tube', 'top_tube', 'seat_tube')
-    radii = [geometry['tubes']['down_tube']['stock']['od'] / 2, spec.head_od / 2,
-             geometry['tubes']['top_tube']['stock']['od'] / 2, spec.seat_od / 2]
     auto = bag.outline_mm is None
+    if auto and not spec.has_top_tube:
+        raise ValueError('An open frame requires a custom frame bag outline.')
+    hosts = {'down_tube': geometry['tubes']['down_tube']['stock']['od'] / 2,
+             'head_tube': spec.head_od / 2}
+    if spec.has_top_tube:
+        hosts['top_tube'] = geometry['tubes']['top_tube']['stock']['od'] / 2
+    hosts['seat_tube'] = spec.seat_od / 2
     outline = reference
     if auto:
-        for role, radius, (a, b) in zip(roles, radii, edges(reference)):
+        for (role, radius), (a, b) in zip(hosts.items(), edges(reference)):
             custom = geometry.get('tubing', {}).get(role)
             bound = max(custom_radius(s['section']) for s in custom['sections']) if custom else radius
             outline = clip(outline, a, b, bound + bag.gap_mm)
@@ -184,7 +188,9 @@ def resolve_bag(bag, geometry, spec, accessories):
     prism = {'id': 'frame_bag', 'kind': 'extruded_outline', 'origin_mm': [0, bag.width_mm / 2, 0],
              'x_axis': [1, 0, 0], 'y_axis': [0, 0, 1], 'z_axis': [0, -1, 0],
              'outline_mm': outline, 'height_mm': bag.width_mm}
-    clearance = {role: tube_clearance(prism, role, radius, geometry) for role, radius in zip(roles, radii)}
+    clearance = {role: tube_clearance(prism, role, radius, geometry) for role, radius in hosts.items()}
+    for tube in geometry.get('extra_tubes', []):
+        clearance[f'extra_tube_{tube["id"]}'] = cylinder(prism, tube['start'], tube['end'], tube['diameter_mm'] / 2)
     for body in (accessories or {}).get('primitives', []):
         if body['kind'] == 'cylinder' and body['id'].endswith('_bottle'):
             clearance[body['id']] = cylinder(prism, body['start_mm'], body['end_mm'], body['diameter_mm'] / 2)

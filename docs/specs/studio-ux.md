@@ -434,6 +434,12 @@ Verificati a 390 px salvataggio della revisione nella scheda, cambio progetto, a
 
 Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout con zoom reale al 200%. Il motore risolve i fotogrammi con le stesse quote su nativo e WebAssembly. Restano screen reader e animazione di sterzo e rider. [Morph a 390 px](../images/morph-mobile.png) · [Zoom al 200%](../images/morph-zoom200.png)
 
+### Contratto BC-020 · Topologia del telaio
+
+In **Tubi e costruzione**, **Topologia del telaio** parte chiuso. Il dialogo riunisce rimozione dell’orizzontale, attacchi e sezione dei tubi aggiunti. Si apre anche selezionando un tubo aggiunto nel disegno. Mostra gli errori senza perdere i valori. **Applica topologia** crea una modifica annullabile e riporta il focus al comando. [Contratto](frame-topology.md)
+
+A 390 px sono stati verificati aggiunta, errore e correzione, rimozione, annulla e ripeti, salvataggio e riapertura. Al 200% reale sono stati verificati ordine del focus, ripristino dell’orizzontale e ritorno al comando. Resta la prova con screen reader. [Dialogo a 390 px](../images/frame-topology-mobile.png) · [Zoom al 200%](../images/frame-topology-zoom200.png)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

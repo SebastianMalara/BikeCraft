@@ -167,6 +167,11 @@ impl<'a> Host<'a> {
         spec: &'a FrameSpec,
         frontend: &Value,
     ) -> CoreResult<Self> {
+        if tube == "top_tube" && !spec.has_top_tube() {
+            return Err(CoreError::geometry(
+                "The standard top tube is absent from this topology",
+            ));
+        }
         let points = &geometry["points"];
         let host = &geometry["tubes"][tube];
         if let Some(stock) = spec.tube_overrides.get(tube) {

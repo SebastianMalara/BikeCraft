@@ -191,6 +191,11 @@
                 <p id="tube-section-stock"></p>
               </details>
             </section>
+            <details class="advanced-controls" id="topology-details">
+              <summary>Topologia del telaio</summary>
+              <p></p>
+              <button id="open-topology" type="button" disabled>Configura topologia</button>
+            </details>
             <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
               <h3 id="workshop-entry-title">Officina</h3>
               <button id="open-workshop" type="button" disabled>Quote e distinta</button>
@@ -1528,6 +1533,27 @@
     </div>
   </dialog>
 
+  <dialog id="topology-dialog" aria-labelledby="topology-title">
+    <form>
+      <h2 id="topology-title">Topologia del telaio</h2>
+      <p>Posiziona tubi dritti lungo gli assi dei tubi ospiti. Gli attacchi vanno dallo 0% all’inizio al 100% alla fine.</p>
+      <fieldset id="topology-controls">
+        <label class="topology-toggle"><input type="checkbox" name="omit"> Rimuovi il tubo orizzontale standard</label>
+        <div id="topology-members"></div>
+        <button type="button" id="add-extra-tube">Aggiungi tubo</button>
+      </fieldset>
+      <details class="advanced-controls">
+        <summary>Da dove parte la misura?</summary>
+        <p>Obliquo e piantone partono dal movimento, lo sterzo dal bordo inferiore e l’orizzontale dal giunto sul piantone.</p>
+      </details>
+      <p>Il modello usa assi e sezioni nominali. Le giunzioni richiedono lavorazione e verifica.</p>
+      <p id="topology-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="cancel-topology">Annulla</button>
+        <button type="submit" id="apply-topology" class="primary">Applica topologia</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="tube-editor" aria-labelledby="tube-editor-title">
     <form id="tube-editor-form" novalidate>
       <h2 id="tube-editor-title">Profilo del tubo</h2>

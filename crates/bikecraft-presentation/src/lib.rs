@@ -185,6 +185,28 @@ fn tube_projection(
     rings.into_iter().flatten().collect()
 }
 
+fn extra_tube_projection(markup: &mut String, geometry: &Value, side: bool) -> Vec<(f64, f64)> {
+    let mut bounds = Vec::new();
+    for tube in geometry["extra_tubes"].as_array().into_iter().flatten() {
+        let points = [p(&tube["start"]), p(&tube["end"])];
+        let diameter = n(&tube["diameter_mm"]);
+        let radius = diameter / 2.;
+        write!(
+            markup,
+            r#"<g data-extra-tube="{}">"#,
+            esc(tube["id"].as_str().unwrap())
+        )
+        .unwrap();
+        poly(markup, &points, side, "#375d49", diameter);
+        markup.push_str("</g>");
+        for point in points {
+            let (x, y) = project(point, side);
+            bounds.extend([(x - radius, y - radius), (x + radius, y + radius)]);
+        }
+    }
+    bounds
+}
+
 fn draw_length(style: Style, mm: f64) -> String {
     if style.scale.is_none() {
         format!("{} mm", num(mm))
@@ -997,6 +1019,7 @@ fn render(
             &samples(&g["seat_curve"]["samples"]),
             spec.seat_od,
         ));
+        tube_extents.extend(extra_tube_projection(&mut m, g, true));
         if rear_triangle.is_null() {
             poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
             poly(
@@ -1160,6 +1183,7 @@ fn render(
         }
         for (x, y) in rear_extents
             .into_iter()
+            .chain(extra_tube_projection(&mut m, g, false))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -1373,8 +1397,12 @@ fn preview_inner(
         &doc
     };
     let sa = spec.seat_angle.to_radians();
-    let [sx, _, sz] = p(&geometry["tubes"]["top_tube"]["start"]);
-    let [jx, _, jz] = p(&geometry["tubes"]["top_tube"]["end"]);
+    let [sx, _, sz] = if spec.has_top_tube() {
+        p(&geometry["tubes"]["top_tube"]["start"])
+    } else {
+        p(&geometry["points"]["top_seat_joint"])
+    };
+    let [jx, _, jz] = p(&geometry["points"]["top_head_joint"]);
     let front = p(&geometry["points"]["front_axle"]);
     let rear = p(&geometry["points"]["rear_axle"]);
     let rf = spec.front_bsd / 2. + spec.front_tire_height;

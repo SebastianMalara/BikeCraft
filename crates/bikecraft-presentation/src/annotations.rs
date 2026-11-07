@@ -116,7 +116,9 @@ fn points(geometry: &Value, assembly: Option<&Value>) -> Map<String, Value> {
         .filter_map(|datum| {
             let id = datum.id();
             let point = match datum {
-                Datum::TopSeatJoint => &geometry["tubes"]["top_tube"]["start"],
+                Datum::TopSeatJoint if geometry["tubes"]["top_tube"].is_object() => {
+                    &geometry["tubes"]["top_tube"]["start"]
+                }
                 Datum::HandlebarCenter => &assembly["front_end"]["datums"][id],
                 Datum::SaddleReference => &assembly["seating"]["datums"][id],
                 _ => &geometry["points"][id],

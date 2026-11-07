@@ -82,6 +82,7 @@ class SpecDocument(StrictModel):
                 (name == 'tube_overrides' and not self.geometry.tube_overrides)
                 or (name == 'rear_triangle' and self.geometry.rear_triangle is None)
                 or (name == 'seat_joint_inset' and self.geometry.seat_joint_inset == 0)
+                or (name == 'topology' and self.geometry.topology is None)
             )
             if optional_absent and name not in evidence:
                 continue

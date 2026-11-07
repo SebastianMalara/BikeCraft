@@ -27,6 +27,7 @@ pub mod rear_gap;
 pub mod rear_triangle;
 mod seating;
 mod steering;
+pub mod topology;
 pub mod tubing;
 mod workshop;
 pub use workshop::write_csv_row;

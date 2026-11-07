@@ -16,6 +16,7 @@ import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
+import {bindFrameTopology} from "./frame-topology.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
@@ -249,6 +250,17 @@ const componentLibrary = bindComponentLibrary({
   applyDocument: (document, onSuccess, onError) =>
     commitProjectEdit(undefined, {document}, "Parte applicata al progetto.", onSuccess, onError),
   download,
+});
+const frameTopology = bindFrameTopology({
+  entry: $("#open-topology"),
+  dialog: $("#topology-dialog"),
+  current: () => lastResult?.effective_geometry.topology,
+  apply: (topology, success, failure) => commitProjectEdit(
+    "project.geometry", {changes: {topology}}, "Topologia aggiornata.", success, failure),
+  reveal: () => {
+    openInspector("panel-tubes");
+    $("#topology-details").open = true;
+  },
 });
 let rearContext = false;
 const rearTriangle = bindRearTriangle({
@@ -1867,6 +1879,9 @@ function syncTubeInspector(reset = false) {
     tubeSection.open = false;
     tubeSectionPositions.clear();
   }
+  const top = tubeMember.querySelector('option[value="top_tube"]');
+  top.disabled = Boolean(lastResult?.effective_geometry.topology?.omit_top_tube);
+  if (top.disabled && tubeMember.value === "top_tube") tubeMember.value = "down_tube";
   const role = tubeMember.value;
   const override = tubeOverride(role);
   const resolved = selectedTube();
@@ -2211,6 +2226,7 @@ function syncControls() {
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
+  frameTopology.setReady(ready && !frameFieldLocked("topology"));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
@@ -2418,6 +2434,7 @@ function render(result, resetInputs) {
   applyWheelView();
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
+  frameTopology.sync(spec.topology);
   rearTriangle.sync(result, resetInputs, renderedView);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
@@ -2890,6 +2907,11 @@ drawing.addEventListener("click", event => {
   if (rear) {
     openInspector("panel-tubes");
     rearTriangle.select(rear.dataset.rearPart);
+    return;
+  }
+  const extra = event.target.closest("[data-extra-tube]");
+  if (extra) {
+    frameTopology.open(extra.dataset.extraTube);
     return;
   }
   const tube = event.target.closest("[data-tube]");
