@@ -80,6 +80,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert len(fenders['fenders']['sides']['front']['stays']) == 2
             assert fenders['fenders']['sides']['front']['shell_clearance']['minimum_mm'] == pytest.approx(10)
             assert fenders['document']['accessories'] == mounts['document']['accessories']
+            pump = decode_result(await s.call_tool('assembly_pump', {
+                'document': fenders['document'], 'changes': {'compression_mm': 15}}))
+            assert pump['pump']['installed_length_mm'] == 375
+            assert pump['pump']['clearance']['travel']['status'] == 'separated'
+            assert pump['document']['fenders'] == fenders['document']['fenders']
 
 
 

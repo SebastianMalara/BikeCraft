@@ -496,6 +496,58 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exercisePump(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const section = page.locator('#accessories-panel');
+  await section.locator('summary').press('Enter');
+  const entry = page.locator('#pump-open');
+  await entry.press('Enter');
+  const editor = page.locator('#pump-dialog');
+  const save = editor.getByRole('button', {name: 'Salva pompa'});
+  const compression = editor.getByLabel('Compressione montata (mm)');
+  await compression.fill('40');
+  await save.press('Enter');
+  await editor.getByText(/La compressione deve rientrare/).waitFor();
+  assert.equal(await compression.evaluate((el) => el === document.activeElement), true);
+  await compression.fill('10');
+  const initial = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(initial.document.pump.compression_mm, 10);
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((el) => el === document.activeElement), true);
+  await section.getByText(/Intera corsa · Almeno/).waitFor();
+
+  await page.locator('[data-pump-part="barrel"] polygon').click();
+  await editor.waitFor();
+  await editor.locator('summary').press('Enter');
+  await editor.getByLabel('Corsa disponibile (mm)').fill('80');
+  await compression.fill('80');
+  await editor.getByLabel('Offset dalla superficie (mm)').fill('25');
+  await editor.getByLabel('Inclinazione rispetto al tubo (°)').fill('-4');
+  const edited = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(edited.document.pump.travel_mm, 80);
+  await section.getByText(/Montata · Almeno/).waitFor();
+  await section.getByText(/Intera corsa · Sovrapposizione/).waitFor();
+  await entry.press('Enter');
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path: path.join(artifacts, 'bikecraft-ux-pump-mobile.png')});
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((el) => el === document.activeElement), true);
+  await entry.press('Enter');
+  const removed = await editAndReadPreview(page, () => editor.getByRole('button', {name: 'Rimuovi pompa'}).press('Enter'));
+  assert.equal(removed.document.pump, undefined);
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(restored.document.pump, edited.document.pump);
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.pump, restored.document.pump);
+}
+
 async function exerciseFenders(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
@@ -2469,6 +2521,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const pumpPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    pumpPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(pumpPage);
+    await pumpPage.goto(studioUrl.href);
+    await waitUntilReady(pumpPage);
+    await exercisePump(pumpPage);
 
     const fendersPage = await browser.newPage({viewport: {width: 390, height: 844}});
     fendersPage.on('pageerror', (error) => pageErrors.push(error.message));

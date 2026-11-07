@@ -35,7 +35,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: libreria di preset generici riutilizzabili e varianti manubrio; altre famiglie, asset vendor e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
 | BC-009 | Ruote e metriche a terra | **Parziale rispetto a BikeCAD**: ruote generiche, raggi differenti, BB, trail, standover e centri rispetto al terreno; interfaccia nominale mozzo/forcella. Raggiatura, varianti e confronto numerico Pro non verificati. | [Test assieme](../../tests/test_assembly.py) · [Quote a terra](ground-metrics.md) |
 | BC-010 | Sterzo e interferenze | **Parziale**. Rotazione rigida, analisi scarpa–gomma, sweep con limiti e posa peggiore osservata. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
-| BC-011 | Accessori e cavi | **Parziale** con [boss, gabbie e borracce](accessory-mounts.md). Include [parafanghi e aste](fenders.md). Pompa, portapacchi, cavi e ingombri dei carichi restano aperti. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-011 | Accessori e cavi | **Parziale** con [boss, gabbie e borracce](accessory-mounts.md). Include [parafanghi e aste](fenders.md) e [pompa da telaio](frame-pump.md). Portapacchi, cavi e ingombri dei carichi restano aperti. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
@@ -233,6 +233,10 @@ P31 passa da assente a parziale nella copertura BikeCraft. Gli attacchi da una a
 ## Incremento BC-011 · Parafanghi e aste
 
 P32 è parziale nella copertura BikeCraft. I gusci anteriore e posteriore seguono le rispettive ruote oppure conservano il raggio interno impostato. Il confronto di sezione misura la luce minima dalla gomma e rileva il contatto con i bordi anche con luce positiva sopra il battistrada. Studio, CLI e MCP configurano arco, profilo e aste nominali. Le prove includono ingombro, volume e riapertura SolidCraft/STEP. Restano pompa, portapacchi, verifica del montaggio e confronto numerico diretto. **Il registro resta a 1/90.** [Contratto e prove](fenders.md) · [Guida BikeCAD](https://www.bikecad.ca/fenders).
+
+## Incremento BC-011 · Pompa da telaio
+
+P32 resta parziale e aggiunge la pompa. L’ancoraggio segue orizzontale, obliquo o piantone. Studio, CLI e MCP consentono di scegliere posa e compressione e verificare l’intera corsa contro il tubo. Il modello esporta la posa montata in SolidCraft e STEP. Restano portapacchi, supporti reali, altre interferenze, modelli commerciali e confronto diretto. **Il registro resta a 1/90.** [Contratto e prove](frame-pump.md) · [Guida BikeCAD](https://bikecad.ca/pump).
 
 ## Aggiornamento a ogni PR
 

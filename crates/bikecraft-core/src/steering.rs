@@ -10,7 +10,7 @@ use std::{
 };
 
 #[path = "front_clearance.rs"]
-mod front_clearance;
+pub(crate) mod front_clearance;
 
 const NODE_LIMIT: usize = 1600;
 const EPSILON: f64 = 1e-7;

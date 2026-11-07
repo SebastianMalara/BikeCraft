@@ -486,6 +486,42 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="pump-dialog" aria-labelledby="pump-title" aria-describedby="pump-help">
+    <h2 id="pump-title">Pompa da telaio</h2>
+    <p id="pump-help">La pompa parte da un punto sul tubo. La verifica riguarda il tubo selezionato e l’intera corsa della pompa.</p>
+    <form id="pump-form">
+      <div class="input-grid">
+        <label>Tubo
+          <select name="tube" autofocus><option value="top_tube">Orizzontale</option><option value="down_tube">Obliquo</option><option value="seat_tube">Piantone</option></select>
+        </label>
+        <label>Misura da
+          <select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select>
+        </label>
+        <label>Distanza dall’estremità (mm)<input name="distance_mm" type="number" min="0" max="1000" step="any" required></label>
+        <label>Offset dalla superficie (mm)<input name="offset_mm" type="number" min="-20" max="80" step="any" required></label>
+        <label>Lunghezza estesa (mm)<input name="extended_length_mm" type="number" min="100" max="650" step="any" required></label>
+        <label>Compressione montata (mm)<input name="compression_mm" type="number" min="0" max="80" step="any" required></label>
+      </div>
+      <p id="pump-datum"></p>
+      <details>
+        <summary>Corsa, diametro e orientamento</summary>
+        <div class="input-grid">
+          <label>Corsa disponibile (mm)<input name="travel_mm" type="number" min="0" max="80" step="any" required></label>
+          <label>Diametro corpo (mm)<input name="barrel_diameter_mm" type="number" min="16" max="48" step="any" required></label>
+          <label>Rotazione attorno al tubo (°)<input name="clock_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label>Inclinazione rispetto al tubo (°)<input name="tilt_deg" type="number" min="-30" max="30" step="any" required></label>
+          <label>Rotazione della testa (°)<input name="head_roll_deg" type="number" min="-180" max="180" step="any" required></label>
+        </div>
+        <label><input name="head_at_anchor" type="checkbox"> Testa all’estremità di riferimento</label>
+      </details>
+      <p id="pump-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="pump-remove" type="button">Rimuovi pompa</button>
+        <button id="pump-close" type="button">Annulla</button>
+        <button id="pump-save" type="submit" class="primary">Salva pompa</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="fender-dialog" aria-labelledby="fender-title" aria-describedby="fender-help">
     <h2 id="fender-title">Parafango</h2>
     <p id="fender-help">Le quote seguono la ruota. Nel disegno laterale 0° punta in avanti e 90° verso l’alto.</p>
@@ -588,6 +624,9 @@
       <button id="fender-rear" type="button" disabled>Parafango posteriore</button>
     </div>
     <ul id="fender-summary"></ul>
+    <h3>Pompa da telaio</h3>
+    <button id="pump-open" type="button" disabled>Configura pompa</button>
+    <div id="pump-summary" hidden></div>
   </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
     <h2 id="lean-title">Inclinazione e luce a terra</h2>
