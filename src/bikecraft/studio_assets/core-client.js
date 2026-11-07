@@ -44,7 +44,7 @@ export class CoreClient {
 
   request(revision, request) {
     const operation = request.operation;
-    const extended = ["studio.pdf", "studio.raster", "studio.batch", "studio.construction", "studio.morph"];
+    const extended = ["studio.pdf", "studio.raster", "studio.batch", "studio.construction", "studio.morph", "studio.steering_animation"];
     const timeout = operation === "studio.gif" ? 60_000 : extended.includes(operation) ? 30_000 : 5_000;
     return this.#send("request", revision, request, timeout);
   }

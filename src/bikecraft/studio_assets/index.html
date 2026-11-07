@@ -909,6 +909,23 @@
     <p id="steering-profile-note" hidden>Il profilo dell’obliquo richiede un inviluppo esterno conservativo. Se l’intervallo include lo zero, l’esito è indeterminato.</p>
     <div id="steering-summary"></div>
     <p id="steering-scope"></p>
+    <details id="steering-animation" class="advanced-controls">
+      <summary>GIF dello sterzo</summary>
+      <p>Campiona le pose in una pianta a inquadratura fissa.</p>
+      <form id="steering-animation-form">
+        <div class="input-grid">
+          <label>Da (°)<input id="steering-gif-from" type="number" min="-70" max="70" step="any" value="-30" required></label>
+          <label>A (°)<input id="steering-gif-to" type="number" min="-70" max="70" step="any" value="30" required></label>
+          <label>Fotogrammi<input id="steering-gif-frames" type="number" min="2" max="48" value="12" required></label>
+          <label>Larghezza (px)<input id="steering-gif-width" type="number" min="160" max="1200" value="800" required></label>
+          <label>Intervallo (ms)<input id="steering-gif-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
+        </div>
+        <label class="choice"><input id="steering-gif-repeat" type="checkbox" checked> Ripeti in ciclo</label>
+        <label class="choice"><input id="steering-gif-boomerang" type="checkbox" checked> Torna all’angolo iniziale</label>
+        <button id="steering-gif-download" class="primary" type="submit">Scarica GIF dello sterzo</button>
+      </form>
+    </details>
+    <p id="steering-gif-status" role="status"></p>
     <div class="actions">
       <button id="steering-retry" type="button" hidden>Riprova il calcolo</button>
       <button id="steering-close" type="button">Chiudi</button>

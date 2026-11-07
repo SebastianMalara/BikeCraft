@@ -34,7 +34,7 @@ async function initialize({core, core_resources_json, core_resources_sha256}) {
       !generators.every((key) => expected.generator_versions?.[key] &&
         capabilities.generator_versions?.[key] === expected.generator_versions[key]) ||
       !operations.every((operation) => capabilities.operations?.includes(operation)) ||
-      capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1 ||
+      capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1 || capabilities.preview?.steering_animation !== 1 ||
       !views.every((view) => capabilities.preview.views?.includes(view))) {
     candidate.free();
     throw new StartupError("La versione del motore di calcolo è incompatibile.");
@@ -88,6 +88,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
   if (["studio.pdf", "studio.raster", "studio.batch", "studio.gif"].includes(operation)) return exportFile(operation, payload);
   if (operation === "studio.construction_fields") return unwrap(engine.construction_fields());
   if (operation === "studio.construction") return unwrap(engine.construction(JSON.stringify(payload)));
+  if (operation === "studio.steering_animation") return unwrap(engine.steering_animation(JSON.stringify(payload)));
   if (operation === "studio.morph") return unwrap(engine.morph(JSON.stringify(payload)));
   if (operation === "studio.compare") return unwrap(engine.compare(JSON.stringify(payload)));
   if (operation === "studio.calibrate_photo") return unwrap(engine.calibrate_photo(JSON.stringify(payload)));

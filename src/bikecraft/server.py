@@ -566,6 +566,15 @@ def morph_gif(start: dict, end: dict, frame_count: int = 12,
 
 
 @mcp.tool()
+def steering_gif(document: dict, from_deg: float, to_deg: float, analysis: Literal["front", "toe"] = "front",
+                 frame_count: int = 12, width_px: int = 800, delay_ms: int = 120,
+                 repeat: bool = True, boomerang: bool = False) -> dict:
+    """Export actual steering poses from a fixed top camera to a GIF in Base64."""
+    return native_runtime.steering_gif(document, from_deg, to_deg, analysis=analysis,
+        frame_count=frame_count,width_px=width_px,delay_ms=delay_ms,repeat=repeat,boomerang=boomerang)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,

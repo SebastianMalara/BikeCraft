@@ -45,6 +45,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `drawing_compare` | current, reference e anchor facoltativi | Livelli laterali, revisioni, allineamento e differenze di quota. [Contratto](specs/drawing-comparison.md) |
 | `photo_calibration` | dimensioni, due punti in pixel e due punti X/Z | Matrice di similarità per sovrapporre la foto. [Contratto](specs/drawing-comparison.md#calibrazione) |
 | `morph_gif` | start, end e impostazioni facoltative | GIF geometrico in Base64 con revisioni e quote campionate. [Contratto](specs/drawing-morph.md) |
+| `steering_gif` | documento, angoli e opzioni facoltative | GIF in pianta con revisione, camera e pose campionate. [Contratto](specs/drawing-morph.md#gif-dello-sterzo) |
 | `project_drawing` | document, view opzionale | SVG, riferimenti e valori delle annotazioni laterali |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |

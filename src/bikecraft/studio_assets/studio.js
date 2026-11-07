@@ -196,6 +196,8 @@ const steering = bindSteering({
   entry: steeringEntry,
   dialog: $("#steering-dialog"),
   currentDocument: () => documentState,
+  requestAnimation: drawingRequest,
+  download, onCoreError: onExportCoreError,
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.steering", payload, resultOnly: true});

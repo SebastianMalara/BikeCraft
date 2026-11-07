@@ -433,3 +433,9 @@ Verificati a 390 px salvataggio della revisione nella scheda, cambio progetto, a
 **Morph in GIF** si apre dal confronto fra due revisioni. Il dettaglio parte chiuso e mostra direzione, fotogrammi, larghezza, intervallo, allineamento e ciclo. Il GIF parte con il comando esplicito di download. Lo stato indica calcolo e codifica e resta visibile se il dettaglio viene chiuso. In caso di errore il confronto e le impostazioni restano disponibili. [Contratto](drawing-morph.md)
 
 Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout con zoom reale al 200%. Il motore risolve i fotogrammi con le stesse quote su nativo e WebAssembly. Restano screen reader e animazione di sterzo e rider. [Morph a 390 px](../images/morph-mobile.png) · [Zoom al 200%](../images/morph-zoom200.png)
+
+### Contratto BC-017 · GIF dello sterzo
+
+Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)
+
+Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file animato e ritorno alla posa. A zoom reale del 200% sono stati verificati tastiera, download e ripristino del focus. La prova con screen reader resta aperta. [Dialogo a 390 px](../images/steering-gif-mobile.png) · [Zoom al 200%](../images/steering-gif-zoom200.png)

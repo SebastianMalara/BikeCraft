@@ -20,7 +20,7 @@ impl Engine {
     pub fn capabilities(&self) -> String {
         let mut value = bikecraft_core::capabilities();
         value["engine"]["id"] = json!("rust-wasm");
-        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "comparison": 1, "morph": 1, "views": ["side", "top", "cockpit"]});
+        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "comparison": 1, "morph": 1, "steering_animation": 1, "views": ["side", "top", "cockpit"]});
         value.to_string()
     }
     pub fn execute(&self, request_json: &str) -> String {
@@ -74,6 +74,14 @@ impl Engine {
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
             .and_then(|payload| {
                 bikecraft_presentation::morph::from_payload(&payload, &self.resources)
+            });
+        presentation_response(outcome)
+    }
+    pub fn steering_animation(&self, payload_json: &str) -> String {
+        let outcome = serde_json::from_str(payload_json)
+            .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
+            .and_then(|payload| {
+                bikecraft_presentation::steering_animation::from_payload(&payload, &self.resources)
             });
         presentation_response(outcome)
     }
