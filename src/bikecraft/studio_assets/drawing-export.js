@@ -66,7 +66,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
     for (const control of [scope, format, width, save]) control.disabled = true;
     status.textContent = "Preparazione dell’immagine…";
     try {
-      const bytes = await makeRaster(source.svg, {format:type, size});
+      const bytes = await makeRaster(size.kind === "viewport" ? source.viewportSvg : source.svg, {format:type, size});
       if (dialog.open && ticket === opening) {
         download(bytes, imageTypes[type], "bikecraft-" + source.view + "." + type);
         status.textContent = "Immagine pronta.";

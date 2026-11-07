@@ -46,6 +46,7 @@ ASSETS = {
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
     "/construction-export.js": ("construction-export.js", "text/javascript; charset=utf-8"),
     "/drawing-comparison.js": ("drawing-comparison.js", "text/javascript; charset=utf-8"),
+    "/drawing-view.js": ("drawing-view.js", "text/javascript; charset=utf-8"),
     "/drawing-export.js": ("drawing-export.js", "text/javascript; charset=utf-8"),
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),

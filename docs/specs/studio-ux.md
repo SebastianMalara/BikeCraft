@@ -439,3 +439,9 @@ Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout co
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)
 
 Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file animato e ritorno alla posa. A zoom reale del 200% sono stati verificati tastiera, download e ripristino del focus. La prova con screen reader resta aperta. [Dialogo a 390 px](../images/steering-gif-mobile.png) · [Zoom al 200%](../images/steering-gif-zoom200.png)
+
+### Contratto BC-018 · Inquadratura e scala
+
+**Inquadratura** parte chiusa sopra il disegno. I comandi adattano, ingrandiscono e spostano la proiezione. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
+
+Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)

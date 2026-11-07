@@ -366,3 +366,12 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 
 #steering-animation-form .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
 #steering-animation-form .choice input { width: auto; margin: 0; accent-color: #24533d; }
+
+.drawing-view-tools { padding: 0 12px 7px; font-size: 13px; color: var(--muted); }
+.drawing-view-tools summary { cursor: pointer; width: fit-content; padding: 4px 0; }
+.drawing-view-tools .actions { justify-content: flex-start; margin: 6px 0; }
+.drawing-view-tools p { margin: 5px 0 0; }
+#drawing { min-width: 0; overflow: hidden; }
+#drawing:focus-visible { outline-offset: -3px; }
+#drawing[data-pan-mode] { cursor: grab; touch-action: none; }
+#drawing[data-pan-mode] * { cursor: inherit; }

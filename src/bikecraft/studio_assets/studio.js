@@ -16,6 +16,7 @@ import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
+import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
@@ -23,6 +24,7 @@ import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
 const fields = $("#fields");
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
@@ -2205,6 +2207,7 @@ function syncControls() {
   drawingComparison.setReady(ready && renderedView === "side");
   drawingSheet.setReady(ready);
   drawingExport.setReady(ready);
+  drawingView.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
@@ -2411,6 +2414,7 @@ function render(result, resetInputs) {
   }
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+  drawingView.render(renderedView, resetInputs);
   applyWheelView();
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
@@ -3251,8 +3255,10 @@ function currentDrawingExport() {
     for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain], [data-brake]")) overlay.remove();
   }
   const {width, height} = original.getBoundingClientRect();
-  const box = original.viewBox.baseVal;
-  return {svg:svg.outerHTML, view:renderedView, ratio:box.height / box.width,
+  const viewportSvg = svg.outerHTML;
+  const box = drawingView.baseBox();
+  svg.setAttribute("viewBox", drawingView.baseAttribute());
+  return {svg:svg.outerHTML, viewportSvg, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
 const buildMessages = {

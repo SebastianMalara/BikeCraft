@@ -117,7 +117,19 @@
             <button id="open-drawing-export" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
         </div>
-        <div id="drawing"></div>
+        <details id="drawing-view-tools" class="drawing-view-tools">
+          <summary>Inquadratura <span id="drawing-lock-indicator" hidden>· Scala bloccata</span><span id="drawing-pan-indicator" hidden> · Spostamento</span></summary>
+          <div class="actions" role="group" aria-label="Controlli della vista">
+            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled>−</button>
+            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled>+</button>
+            <button id="drawing-fit" type="button" disabled>Adatta</button>
+            <button id="drawing-pan" type="button" aria-pressed="false" disabled>Sposta vista</button>
+            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled>Blocca scala vista</button>
+          </div>
+          <output id="drawing-view-scale" aria-label="Scala della vista"></output>
+          <p id="drawing-view-help">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+        </details>
+        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0"></div>
         <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
         <dl class="metrics">
           <div><dt>Interasse proiettato</dt><dd id="wheelbase">—</dd></div>

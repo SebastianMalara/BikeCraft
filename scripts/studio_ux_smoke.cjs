@@ -2090,6 +2090,106 @@ async function exerciseDrawingSheet(page) {
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);
 }
 
+async function exerciseDrawingView(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'road.json')));
+  const board = page.getByRole('group',{name:'Vista del disegno',exact:true});
+  const svg = board.locator(':scope > svg');
+  const measure = () => svg.evaluate(el => {
+    const t = el.getScreenCTM();
+    return {scale:t.a,x:t.e,y:t.f,box:el.getAttribute('viewBox')};
+  });
+  const near = (actual, expected) => assert.ok(Math.abs(actual-expected)<.002, actual+' vs '+expected);
+  const controls = page.locator('#drawing-view-tools');
+  assert.equal(await controls.evaluate(el=>el.open),false);
+  const base = await measure();
+  await controls.locator('summary').press('Enter');
+  await controls.getByRole('button',{name:'Aumenta zoom'}).press('Enter');
+  const zoomed = await measure();
+  near(zoomed.scale,base.scale*1.25);
+  const point = await svg.evaluate(el=>{
+    const screen = new DOMPoint(120,-250).matrixTransform(el.getScreenCTM());
+    return [screen.x,screen.y];
+  });
+  await page.mouse.move(...point);
+  await page.keyboard.down('Alt');
+  await page.mouse.wheel(0,-150);
+  await page.keyboard.up('Alt');
+  await page.waitForFunction(previous => document.querySelector('#drawing > svg').getScreenCTM().a > previous,zoomed.scale);
+  const reprojected = await svg.evaluate(el=>{
+    const p = new DOMPoint(120,-250).matrixTransform(el.getScreenCTM());
+    return [p.x,p.y];
+  });
+  assert.ok(Math.hypot(reprojected[0]-point[0],reprojected[1]-point[1])<2);
+  const pan = controls.getByRole('button',{name:'Sposta vista'});
+  await pan.press('Enter');
+  const beforePan = await measure();
+  const box = await board.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+32,box.y+box.height/2+16);
+  await page.mouse.up();
+  const panned = await measure();
+  near(panned.scale,beforePan.scale);
+  near(panned.x-beforePan.x,32);
+  near(panned.y-beforePan.y,16);
+  await board.press('Escape');
+  assert.equal(await pan.getAttribute('aria-pressed'),'false');
+  await board.press('ArrowRight');
+  near((await measure()).x-panned.x,-40);
+  const lock = controls.getByRole('button',{name:'Blocca scala vista'});
+  await lock.press('Enter');
+  const locked = await measure();
+  await editAndReadPreview(page, () => page.locator('#field-reach').fill('405'));
+  near((await measure()).scale,locked.scale);
+  await editAndReadPreview(page, () => page.locator('[data-view=top]').press('Enter'));
+  near((await measure()).scale,locked.scale);
+  await page.setViewportSize({width:720,height:844});
+  await page.waitForFunction(scale=>Math.abs(document.querySelector('#drawing > svg').getScreenCTM().a-scale)<.002,locked.scale);
+  const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const saved = JSON.parse(await fs.readFile(await project.path(),'utf8'));
+  assert.equal(saved.geometry.reach,405);
+  assert.equal(Object.hasOwn(saved,'viewBox'),false);
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'gravel.json')));
+  near((await measure()).scale,locked.scale);
+  await editAndReadPreview(page, () => page.locator('[data-view=side]').press('Enter'));
+  const framed = await measure();
+  near(framed.scale,locked.scale);
+  await board.press('ArrowRight');
+  const crop = await measure();
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(scale=>Math.abs(document.querySelector('#drawing > svg').getScreenCTM().a-scale)<.002,locked.scale);
+  await assertNoHorizontalOverflow(page);
+  await controls.screenshot({path:path.join(artifacts,'bikecraft-ux-view-scale-mobile.png')});
+
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const [file] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
+  const exported = await fs.readFile(await file.path(),'utf8');
+  assert.notEqual(exported.match(/viewBox="([^"]+)"/)[1],crop.box);
+  async function viewportPng() {
+    await dialog.locator('#drawing-export-raster > summary').press('Enter');
+    await dialog.getByLabel('Inquadratura').selectOption('viewport');
+    const [image] = await Promise.all([page.waitForEvent('download'),
+      dialog.getByRole('button',{name:'Scarica immagine'}).press('Enter')]);
+    return fs.readFile(await image.path());
+  }
+  const croppedPng = await viewportPng();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await lock.press('Enter');
+  assert.equal(await lock.getAttribute('aria-pressed'),'false');
+  await board.press('0');
+  const fit = await measure();
+  assert.equal(exported.match(/viewBox="([^"]+)"/)[1],fit.box);
+  assert.match(await controls.locator('#drawing-view-scale').textContent(),/^100%/);
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const fittedPng = await viewportPng();
+  assert.deepEqual(croppedPng.subarray(16,24),fittedPng.subarray(16,24));
+  assert.notDeepEqual(croppedPng,fittedPng);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseDrawingExport(page) {
   const viewport = await page.locator('#drawing > svg').evaluate(el => {
     const {width, height} = el.getBoundingClientRect();
@@ -3500,6 +3600,13 @@ async function run() {
     await waitUntilReady(sheetPage);
     await exerciseDrawingSheet(sheetPage);
     await sheetPage.close();
+    const cameraPage = await browser.newPage({viewport:{width:390,height:844}});
+    cameraPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(cameraPage);
+    await cameraPage.goto(studioUrl.href);
+    await waitUntilReady(cameraPage);
+    await exerciseDrawingView(cameraPage);
+    await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});
     imagePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(imagePage);
