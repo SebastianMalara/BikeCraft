@@ -8,6 +8,8 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 
 **Sessione del 7 novembre 2026.** L’accesso alla finestra di Pro 20.1 è scaduto con il processo ancora in esecuzione. Restano da acquisire nuovi risultati Pro. Il [protocollo di confronto](../research/pro20-comparison.md) contiene le schede numeriche e la sequenza di acquisizione per le 26 operazioni candidate.
 
+**Ripresa della raccolta.** Dopo la riapertura di Pro 20.1 è stato possibile leggere il pannello Ciclista. I tentativi di raggiungere la finestra principale del modello sono scaduti. La verifica delle spec e degli artefatti disponibili ha ritrovato la prova P05 e quote di ingresso utili a preparare altre prove. Le tre operazioni richieste hanno una [prova separata in BikeCraft](../research/pro20-operational.md). Il conteggio diretto resta **1/90**.
+
 | ID | Famiglia | Operazione | Equivalenza osservata |
 |---|---|---|---|
 | P01 | BC-003 | Sagomare la sezione dei tubi principali | — |
