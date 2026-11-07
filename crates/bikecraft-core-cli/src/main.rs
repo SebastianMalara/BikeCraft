@@ -82,6 +82,70 @@ fn pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     )
 }
 
+fn raster_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use bikecraft_sheet_pdf::raster::{encode, Format, Size};
+
+    let invalid = |path, message| CoreError::new("validation_error", path, message);
+    let mut drawing = payload.clone();
+    let fields = drawing.as_object_mut().expect("validated request payload");
+    let format: Format = serde_json::from_value(fields.remove("format").unwrap_or(json!("png")))
+        .map_err(|_| invalid("/payload/format", "Scegli PNG, JPG o BMP."))?;
+    let width = fields.remove("width_px");
+    let dpi = fields.remove("dpi");
+    let is_sheet = fields.contains_key("settings");
+    if (is_sheet && width.is_some()) || (!is_sheet && dpi.is_some()) {
+        return Err(invalid(
+            "/payload",
+            "Usa width_px per la vista o dpi per la tavola.",
+        ));
+    }
+    let view = drawing["view"].as_str().unwrap_or("side");
+    let (rendered, size, revision, metadata) = if is_sheet {
+        let dpi: u16 = serde_json::from_value(dpi.unwrap_or(json!(150)))
+            .ok()
+            .filter(|dpi| (72..=300).contains(dpi))
+            .ok_or_else(|| invalid("/payload/dpi", "Imposta una risoluzione da 72 a 300 dpi."))?;
+        let rendered = bikecraft_presentation::sheet::from_payload(&drawing, resources)?;
+        let metadata = rendered["sheet"].clone();
+        let page_mm =
+            serde_json::from_value(metadata["page_mm"].clone()).expect("physical sheet dimensions");
+        let revision = metadata["revision"].clone();
+        (rendered, Size::Paper { dpi, page_mm }, revision, metadata)
+    } else {
+        let width_px: u32 = serde_json::from_value(width.unwrap_or(json!(1600)))
+            .ok()
+            .filter(|width| (1..=6000).contains(width))
+            .ok_or_else(|| {
+                invalid(
+                    "/payload/width_px",
+                    "Imposta una larghezza da 1 a 6.000 pixel.",
+                )
+            })?;
+        let rendered = preview_payload(&drawing, resources)?;
+        let revision = format!(
+            "{:x}",
+            Sha256::digest(serde_json::to_vec(&rendered["document"]).expect("normalized document"))
+        );
+        (
+            rendered,
+            Size::Width { width_px },
+            json!(revision),
+            Value::Null,
+        )
+    };
+    let svg = rendered["svg"].as_str().expect("generated SVG");
+    let image = encode(svg, format, size)
+        .map_err(|message| CoreError::new("image_export_error", "/payload", message))?;
+    Ok(json!({
+        "content_type":format.media_type(), "content_base64":STANDARD.encode(image.bytes),
+        "filename":format!("bikecraft-{view}.{}", format.extension()),
+        "width_px":image.width, "height_px":image.height,
+        "view":view, "revision":revision, "sheet":metadata,
+        "dpi":match size { Size::Paper {dpi, ..} => Some(dpi), _ => None },
+    }))
+}
+
 // Host presentation extension, separate from the pure domain operation list.
 fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let mut response = execute_json_bytes(input, resources);
@@ -90,13 +154,14 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     };
     if !matches!(
         request["operation"].as_str(),
-        Some("studio.preview" | "studio.sheet" | "studio.pdf")
+        Some("studio.preview" | "studio.sheet" | "studio.pdf" | "studio.raster")
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
         return response;
     }
     let render = match request["operation"].as_str() {
         Some("studio.pdf") => pdf_payload,
+        Some("studio.raster") => raster_payload,
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
         _ => preview_payload,
     };
@@ -119,7 +184,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

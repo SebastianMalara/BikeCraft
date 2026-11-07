@@ -113,7 +113,7 @@
           <div class="actions board-actions">
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled>Quote e note</button>
             <button id="open-sheet" type="button" disabled>Tavola in scala</button>
-            <button id="export-svg" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta SVG</button>
+            <button id="open-drawing-export" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
         </div>
         <div id="drawing"></div>
@@ -1155,6 +1155,36 @@
       <button id="workshop-download" class="primary" type="button" disabled>Scarica quote CSV</button>
     </div>
   </dialog>
+  <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
+    <h2 id="drawing-export-title">Esporta disegno</h2>
+    <p id="drawing-export-help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
+    <button id="export-svg" type="button" autofocus>Scarica SVG</button>
+    <details id="drawing-export-raster" class="advanced-controls">
+      <summary>Immagine PNG, JPG o BMP</summary>
+      <form id="drawing-export-form">
+        <div>
+          <label for="drawing-export-scope">Inquadratura</label>
+          <select id="drawing-export-scope">
+            <option value="whole">Disegno intero</option><option value="viewport">Come in Studio</option>
+          </select>
+        </div>
+        <div class="input-grid">
+          <div>
+            <label for="drawing-export-format">Formato</label>
+            <select id="drawing-export-format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="bmp">BMP</option></select>
+          </div>
+          <label>Larghezza (px)
+            <input id="drawing-export-width" type="number" min="1" max="6000" step="1" value="1600" required>
+          </label>
+        </div>
+        <p id="drawing-export-size"></p>
+        <button id="drawing-export-save" type="submit" class="primary">Scarica immagine</button>
+        <p id="drawing-export-status" role="status"></p>
+      </form>
+    </details>
+    <div class="actions"><button id="drawing-export-close" type="button">Chiudi</button></div>
+  </dialog>
+
   <dialog id="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help">
     <h2 id="sheet-heading">Tavola in scala</h2>
     <p id="sheet-help">Prepara la vista corrente su un foglio con scala, unità e revisione.</p>
@@ -1190,6 +1220,21 @@
       <h3 id="sheet-result-title" tabindex="-1">Anteprima tavola</h3>
       <p id="sheet-measures"></p>
       <div id="sheet-preview"></div>
+      <details id="sheet-image" class="advanced-controls">
+        <summary>Immagine della tavola</summary>
+        <div class="input-grid">
+          <div>
+            <label for="sheet-image-format">Formato immagine</label>
+            <select id="sheet-image-format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="bmp">BMP</option></select>
+          </div>
+          <label>Risoluzione (dpi)
+            <input id="sheet-image-dpi" type="number" min="72" max="300" step="1" value="150" required>
+          </label>
+        </div>
+        <p id="sheet-image-size"></p>
+        <button id="sheet-image-save" type="button">Scarica immagine della tavola</button>
+        <p id="sheet-image-status" role="status"></p>
+      </details>
     </section>
     <details id="sheet-pdf-batch" class="advanced-controls">
       <summary id="sheet-pdf-summary">PDF multiprogetto</summary>

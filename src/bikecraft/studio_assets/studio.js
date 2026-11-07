@@ -14,6 +14,7 @@ import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
+import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
@@ -21,6 +22,14 @@ import {bindRearTriangle} from "./rear-triangle.js";
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const fields = $("#fields");
+const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
+const makeRaster = (svg, settings) => core.request(++revision, {
+  operation: "studio.raster", payload: {svg, settings},
+});
+const drawingExport = bindDrawingExport({
+  entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
+  download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
+});
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
   current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
@@ -28,7 +37,7 @@ const drawingSheet = bindDrawingSheet({
     operation: "studio.sheet", view, payload: {document, settings},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
-  onCoreError: error => { if (error instanceof CoreUnavailableError) coreFailed(error); },
+  makeRaster, onCoreError: onExportCoreError,
 });
 const drawingAnnotations = bindAnnotations({
   entry: $("#open-annotations"), dialog: $("#annotation-dialog"), board: drawing,
@@ -2172,6 +2181,7 @@ function syncControls() {
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingSheet.setReady(ready);
+  drawingExport.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
@@ -2205,9 +2215,7 @@ function syncControls() {
   $("#new").disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
-  for (const id of ["save", "export-svg"]) {
-    $("#" + id).disabled = !ready;
-  }
+  $("#save").disabled = !ready;
   syncBuild(ready);
   miterEntry.disabled = !ready;
   for (const tab of document.querySelectorAll("[data-view]")) {
@@ -3212,13 +3220,17 @@ $("#save").addEventListener("click", () => {
   syncControls();
   status("File JSON pronto per il download.");
 });
-$("#export-svg").addEventListener("click", () => {
-  const svg = drawing.querySelector("svg").cloneNode(true);
+function currentDrawingExport() {
+  const original = drawing.querySelector("svg");
+  const svg = original.cloneNode(true);
   if (drawing.dataset.rearClearPlan === "true") {
     for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain], [data-brake]")) overlay.remove();
   }
-  download(svg.outerHTML, "image/svg+xml", "bikecraft-" + renderedView + ".svg");
-});
+  const {width, height} = original.getBoundingClientRect();
+  const box = original.viewBox.baseVal;
+  return {svg:svg.outerHTML, view:renderedView, ratio:box.height / box.width,
+    viewport:{width:Math.round(width), height:Math.round(height)}};
+}
 const buildMessages = {
   queued: "Generazione in coda.",
   running: "SolidCraft sta generando il modello…",

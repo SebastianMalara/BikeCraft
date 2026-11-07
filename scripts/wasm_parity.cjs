@@ -100,6 +100,13 @@ async function main() {
       if (pdf.length !== referencePdf.length || !pdf.every((byte,i) => byte === referencePdf[i])) {
         throw Error('Native/WASM PDF bytes differ');
       }
+      for (const image of cases.images) {
+        const bytes = pdfModule.encode_raster(image.svg, JSON.stringify(image.settings));
+        const reference = Uint8Array.from(atob(image.base64), c => c.charCodeAt(0));
+        if (bytes.length !== reference.length || !bytes.every((byte,i) => byte === reference[i])) {
+          throw Error('Native/WASM image bytes differ for ' + image.settings.format);
+        }
+      }
       const fixture = cases.cases.find(c => c.label === 'road');
       const previewCase = cases.previews.find(c => c.label === 'road-side');
       const req = fixture.request, doc = previewCase.document;
@@ -134,7 +141,7 @@ async function main() {
     const operations = [...new Set(cases.cases.map(c=>c.request.operation))].sort();
     if (operations.join('\0') !== expectedOperations.join('\0')) throw Error('Domain operation coverage is incomplete');
     const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
-    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,pdf_pages:cases.pdf.sheets.length,
+    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,pdf_pages:cases.pdf.sheets.length,raster_images:cases.images.length,
       revision:{head:git('rev-parse','HEAD'), dirty:!!git('status','--porcelain')},
       environment:{platform:os.platform(), os_release:os.release(), architecture:os.arch(), logical_cpus:os.cpus().length, node:process.version, playwright:require('playwright/package.json').version},
       asset_sha256:assetSha256,

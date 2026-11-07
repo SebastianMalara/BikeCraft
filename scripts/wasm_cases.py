@@ -708,6 +708,16 @@ def main():
                   for case in sheets[:2]],
         'base64':pdf_result['result']['content_base64'],
     }
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    images = []
+    for format, width in [('png', 640), ('jpg', 320), ('bmp', 260)]:
+        payload = {'document': annotated, 'view': 'side', 'format': format, 'width_px': width}
+        native = native_execute({'contract_version':1,'operation':'studio.raster','payload':payload})
+        assert native['ok'], native
+        images.append({
+            'svg':previews[-1]['python']['svg'],
+            'settings':{'format':format,'size':{'kind':'width','width_px':width}},
+            'base64':native['result']['content_base64'],
+        })
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

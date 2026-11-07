@@ -43,7 +43,7 @@ export class CoreClient {
   }
 
   request(revision, request) {
-    return this.#send("request", revision, request, request.operation === "studio.pdf" ? 30_000 : 5_000);
+    return this.#send("request", revision, request, ["studio.pdf", "studio.raster"].includes(request.operation) ? 30_000 : 5_000);
   }
 
   discardPending() {

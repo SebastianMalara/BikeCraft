@@ -1,0 +1,87 @@
+export const imageTypes = {png:"image/png", jpg:"image/jpeg", bmp:"image/bmp"};
+
+export function bindDrawingExport({entry, dialog, current, makeRaster, download, onCoreError}) {
+  const $ = selector => dialog.querySelector(selector);
+  const advanced = $("#drawing-export-raster");
+  const form = $("#drawing-export-form");
+  const scope = $("#drawing-export-scope");
+  const format = $("#drawing-export-format");
+  const width = $("#drawing-export-width");
+  const dimensions = $("#drawing-export-size");
+  const status = $("#drawing-export-status");
+  const save = $("#drawing-export-save");
+  let source;
+  let opening = 0;
+  let pending = false;
+
+  function outputSize() {
+    const {viewport, ratio} = source;
+    const w = width.valueAsNumber;
+    const h = Math.round(w * (scope.value === "whole" ? ratio : viewport.height / viewport.width));
+    return {width_px:w, height_px:h};
+  }
+
+  function syncSize() {
+    const {width_px:w, height_px:h} = outputSize();
+    const fits = width.validity.valid && h >= 1 && h <= 6000 && w * h <= 20_000_000;
+    dimensions.textContent = fits ? w + " × " + h + " px" : "Scegli una dimensione entro 6.000 px per lato e 20 megapixel.";
+    save.disabled = pending || !fits;
+  }
+
+  entry.addEventListener("click", () => {
+    source = current();
+    advanced.open = false;
+    scope.value = "whole";
+    width.value = "1600";
+    status.textContent = "";
+    syncSize();
+    dialog.showModal();
+  });
+  $("#drawing-export-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    opening++;
+    entry.focus();
+  });
+  $("#export-svg").addEventListener("click", () => {
+    download(source.svg, "image/svg+xml", "bikecraft-" + source.view + ".svg");
+  });
+  form.addEventListener("input", () => {
+    status.textContent = "";
+    syncSize();
+  });
+  scope.addEventListener("change", () => {
+    width.value = scope.value === "whole" ? 1600 : source.viewport.width;
+    syncSize();
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const ticket = opening;
+    const {width_px, height_px} = outputSize();
+    const size = scope.value === "whole" ? {kind:"width", width_px}
+      : {kind:"viewport", width_px, height_px};
+    const type = format.value;
+    pending = true;
+    form.setAttribute("aria-busy", "true");
+    for (const control of [scope, format, width, save]) control.disabled = true;
+    status.textContent = "Preparazione dell’immagine…";
+    try {
+      const bytes = await makeRaster(source.svg, {format:type, size});
+      if (dialog.open && ticket === opening) {
+        download(bytes, imageTypes[type], "bikecraft-" + source.view + "." + type);
+        status.textContent = "Immagine pronta.";
+      }
+    } catch (error) {
+      if (dialog.open && ticket === opening) status.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      pending = false;
+      form.removeAttribute("aria-busy");
+      for (const control of [scope, format, width]) control.disabled = false;
+      syncSize();
+      if (dialog.open && ticket === opening && document.activeElement === document.body) save.focus();
+    }
+  });
+
+  return {setReady(ready) { entry.disabled = !ready; }};
+}

@@ -14,9 +14,12 @@ from .build_jobs import BuildJobs
 from . import miters_cad, native_runtime
 
 
-def _write_pdf(pages):
-    result = native_runtime.drawing_pdf(pages)
+def _write_binary(result):
     sys.stdout.buffer.write(base64.b64decode(result['content_base64'],validate=True))
+
+
+def _write_pdf(pages):
+    _write_binary(native_runtime.drawing_pdf(pages))
 
 
 def _pdf_pages(manifest):
@@ -60,7 +63,7 @@ def _main():
     p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv'],default='json')
     p=sub.add_parser('annotations', help='Replace drawing annotations from a JSON array')
     p.add_argument('spec',type=Path); p.add_argument('annotations',type=Path)
-    p=sub.add_parser('sheet',help='Render a physical SVG sheet with scale and title block')
+    p=sub.add_parser('sheet',help='Render a physical sheet with scale and title block')
     p.add_argument('spec',type=Path)
     p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--paper',choices=['a4','a3','letter'],default='a4')
@@ -70,11 +73,14 @@ def _main():
     p.add_argument('--title',default='')
     p.add_argument('--subtitle',default='')
     p.add_argument('--grid',action='store_true')
-    p.add_argument('--format',choices=['svg','pdf'],default='svg')
+    p.add_argument('--format',choices=['svg','pdf','png','jpg','bmp'],default='svg')
+    p.add_argument('--dpi',type=int,help='Raster sheet resolution (72–300, default 150)')
     p=sub.add_parser('sheet-pdf',help='Export a multi-project PDF from a page manifest')
     p.add_argument('manifest',type=Path)
-    p=sub.add_parser('draw',help='Render the project to SVG')
+    p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
+    p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
+    p.add_argument('--width-px',type=int,help='Raster image width (default 1600)')
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
     p=sub.add_parser('new',help='Create a generic project as JSON')
@@ -220,17 +226,26 @@ def _main():
         document=json.loads(args.spec.read_text())
         settings = dict(paper=args.paper, orientation=args.orientation, scale=args.scale,
                         units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid)
+        if args.format in ('svg', 'pdf') and args.dpi is not None:
+            raise ValueError('--dpi requires --format png, jpg or bmp.')
         if args.format == 'pdf':
             _write_pdf([{'document':document,'view':args.view,'settings':settings}])
-        else:
+        elif args.format == 'svg':
             print(native_runtime.drawing_sheet(document,args.view,**settings)['svg'])
+        else:
+            _write_binary(native_runtime.drawing_image(document,args.view,args.format,dpi=args.dpi,settings=settings))
         return
     if args.command=='sheet-pdf':
         _write_pdf(_pdf_pages(args.manifest))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())
-        print(native_runtime.preview(document,args.view)['svg'])
+        if args.format == 'svg':
+            if args.width_px is not None:
+                raise ValueError('--width-px requires --format png, jpg or bmp.')
+            print(native_runtime.preview(document,args.view)['svg'])
+        else:
+            _write_binary(native_runtime.drawing_image(document,args.view,args.format,width_px=args.width_px))
         return
     if args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]

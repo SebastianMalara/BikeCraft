@@ -122,3 +122,12 @@ def drawing_sheet(document, view="side", **settings):
 
 def drawing_pdf(pages):
     return run("studio.pdf", {"pages":pages})
+
+
+
+def drawing_image(document, view="side", format="png", *, width_px=None, dpi=None, settings=None):
+    payload = {"document": document, "view": view, "format": format}
+    for key, value in (("width_px", width_px), ("dpi", dpi), ("settings", settings)):
+        if value is not None:
+            payload[key] = value
+    return run("studio.raster", payload)

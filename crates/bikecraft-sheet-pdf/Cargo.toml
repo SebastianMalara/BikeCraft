@@ -12,6 +12,9 @@ crate-type = ["cdylib", "rlib"]
 krilla = "=0.8.2"
 krilla-svg = "=0.8.1"
 usvg = "=0.47.0"
+resvg = { version = "=0.47.0", default-features = false }
+png = "=0.18.1"
+jpeg-encoder = "=0.7.1"
 roxmltree = "0.21"
 ttf-parser = "0.25"
 serde.workspace = true
