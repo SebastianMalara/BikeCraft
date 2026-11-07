@@ -2186,6 +2186,109 @@ async function exerciseConstructionTable(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseDrawingComparison(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const road = path.join(root,'road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  const entry = page.getByRole('button',{name:'Confronta',exact:true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Confronta la vista laterale'});
+  const mode = dialog.getByLabel('Riferimento',{exact:true});
+  const capture = dialog.getByRole('button',{name:'Fissa revisione corrente'});
+  const status = dialog.getByRole('status');
+  const preview = dialog.locator('#comparison-preview');
+  await preview.locator('svg').first().waitFor();
+  await capture.press('Enter');
+  await status.filter({hasText:'Revisione fissata'}).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'gravel.json')));
+  await entry.press('Enter');
+  await dialog.locator('#comparison-legend').filter({hasText:/Corrente.*Gravel.*Riferimento.*Strada/}).waitFor();
+  await dialog.locator('#comparison-differences > summary').press('Enter');
+  assert.match(await dialog.locator('#comparison-delta-list dd').nth(2).textContent(), /70 → 75 mm \(\+5\)/);
+  await dialog.locator('#comparison-differences > summary').press('Enter');
+  const options = dialog.locator('#comparison-revision-options');
+  await options.locator('summary').press('Enter');
+  await options.getByLabel('Punto di allineamento').selectOption('rear_axle');
+  const referenceLayer = preview.locator('[data-comparison-layer=reference]');
+  await referenceLayer.locator('svg').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#comparison-anchor').disabled);
+  await options.getByLabel('Progetto JSON di riferimento').setInputFiles({
+    name:'errore.json', mimeType:'application/json', buffer:Buffer.from('bad'),
+  });
+  await status.filter({hasText:'Il file JSON non è leggibile.'}).waitFor();
+  assert.equal(await referenceLayer.count(),1);
+  await options.locator('summary').press('Enter');
+  const slider = dialog.getByLabel('Opacità riferimento');
+  await slider.fill('35');
+  assert.equal(await referenceLayer.getAttribute('opacity'),'0.35');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-comparison-mobile.png')});
+  const [svg] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Scarica confronto SVG'}).press('Enter')]);
+  assert.match(await fs.readFile(await svg.path(),'utf8'),/data-comparison-layer="reference"[^>]*opacity="0.35"/);
+
+  await mode.selectOption('photo');
+  await preview.locator('svg').waitFor();
+  const photo = dialog.getByLabel('Foto locale (JPG, PNG o WebP)');
+  await photo.setInputFiles({name:'errore.png',mimeType:'image/png',buffer:Buffer.from('not a photo')});
+  await status.filter({hasText:'Scegli una foto JPG, PNG o WebP.'}).waitFor();
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const fixturePhoto = execFileSync(python,['-m','bikecraft.cli','draw',road,'--format','png','--width-px','400']);
+  await photo.setInputFiles({name:'profilo.png',mimeType:'image/png',buffer:fixturePhoto});
+  await status.filter({hasText:'Foto aperta'}).waitFor();
+  const picker = dialog.locator('#comparison-photo-picker');
+  await picker.scrollIntoViewIfNeeded();
+  const screen = await picker.evaluate(el => {
+    const point = new DOMPoint(80,90).matrixTransform(el.getScreenCTM());
+    return {x:point.x,y:point.y};
+  });
+  await page.mouse.click(screen.x,screen.y);
+  const ax = dialog.getByLabel('A · X (px)',{exact:true});
+  const ay = dialog.getByLabel('A · Y (px)',{exact:true});
+  const bx = dialog.getByLabel('B · X (px)',{exact:true});
+  const by = dialog.getByLabel('B · Y (px)',{exact:true});
+  assert.ok(Math.abs(Number(await ax.inputValue()) - 80) < 2);
+  await bx.fill(await ax.inputValue());
+  await by.fill(await ay.inputValue());
+  const apply = dialog.getByRole('button',{name:'Applica calibrazione'});
+  await apply.press('Enter');
+  await status.filter({hasText:'Scegli due punti distanti almeno un pixel.'}).waitFor();
+  await ax.fill('80');
+  await ay.fill('90');
+  await bx.fill('320');
+  await by.fill('90');
+  await dialog.getByLabel('Corrispondenza di A').selectOption('manual');
+  await dialog.getByLabel('A · X (mm)',{exact:true}).fill('-400');
+  await dialog.getByLabel('A · Z (mm)',{exact:true}).fill('75');
+  await dialog.getByLabel('Corrispondenza di B').selectOption('manual');
+  await dialog.getByLabel('B · X (mm)',{exact:true}).fill('600');
+  await dialog.getByLabel('B · Z (mm)',{exact:true}).fill('75');
+  await page.route('**/api/**',route=>route.abort());
+  await apply.press('Enter');
+  await status.filter({hasText:'Foto allineata'}).waitFor();
+  const underlay = preview.locator('image[data-comparison-layer=reference]');
+  const transform = await underlay.getAttribute('transform');
+  assert.match(transform,/matrix\(4\.166666/);
+  assert.equal(await underlay.evaluate(el=>el.getAttribute('href').startsWith('blob:')),true);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-comparison-photo-mobile.png')});
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await entry.press('Enter');
+  await underlay.waitFor();
+  assert.equal(await underlay.getAttribute('transform'),transform);
+  await photo.setInputFiles({name:'altra.png',mimeType:'image/png',buffer:Buffer.from('bad')});
+  await status.filter({hasText:'Scegli una foto JPG, PNG o WebP.'}).waitFor();
+  assert.equal(await underlay.getAttribute('transform'),transform);
+  await dialog.getByRole('button',{name:'Rimuovi foto'}).press('Enter');
+  assert.equal(await underlay.count(),0);
+  await mode.selectOption('revision');
+  await dialog.locator('#comparison-legend').filter({hasText:/Riferimento.*Strada/}).waitFor();
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseAnnotations(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -3376,6 +3479,13 @@ async function run() {
     await waitUntilReady(constructionPage);
     await exerciseConstructionTable(constructionPage);
     await constructionPage.close();
+    const comparisonPage = await browser.newPage({viewport:{width:390,height:844}});
+    comparisonPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(comparisonPage);
+    await comparisonPage.goto(studioUrl.href);
+    await waitUntilReady(comparisonPage);
+    await exerciseDrawingComparison(comparisonPage);
+    await comparisonPage.close();
     const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
     annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(annotationsPage);

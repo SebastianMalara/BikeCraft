@@ -9,6 +9,14 @@ bikecraft calibrate-photo calibrazione.json
 
 Il tool MCP `drawing_compare` accetta `current`, `reference` facoltativo e `anchor` tra `bb`, `rear_axle`, `front_axle` e `head_top`. Restituisce livelli SVG trasparenti, revisioni, punti di riferimento X/Z in millimetri e, quando ci sono due progetti, SVG composto e differenze di quota. Il campo `reference_offset_mm` è la traslazione X/Z del riferimento. Le quote confrontate riguardano telaio e avancorsa. I livelli di confronto omettono griglia, maniglie e annotazioni per lasciare leggibili le sagome. Il comando `compare` continua a esporre le differenze strutturali dei documenti.
 
+## Studio
+
+Apri **Confronta** dalla vista **Laterale**. **Fissa revisione corrente** conserva il progetto risolto come riferimento. Chiudi il dialogo, modifica o apri un progetto e riapri il confronto. Il nome e l’impronta breve identificano entrambe le revisioni. In **Apri un progetto o cambia allineamento** puoi scegliere un JSON locale e il punto comune. **Quote a confronto** mostra riferimento, valore corrente e differenza. L’opacità agisce sul riferimento. **Scarica confronto SVG** esporta la sovrapposizione dei due disegni.
+
+Scegli **Foto calibrata** e apri un JPG, PNG o WebP locale. Nel dettaglio **Allinea con due punti** scegli A e B sulla foto oppure digita i pixel. Per ogni punto puoi scegliere un datum del progetto o inserire coordinate X/Z note. **Applica calibrazione** posiziona la foto dietro al disegno. Modificare i punti conserva visibile l’ultimo allineamento valido finché applichi il nuovo. La scala resta indicata accanto al nome della foto. Il limite è di 12 MB, 16.000 pixel per lato e 40 megapixel.
+
+Riferimento, foto, opacità e calibrazione restano nella scheda di Studio. Il file JSON del progetto conserva la propria geometria. Lo SVG del confronto è disponibile per due revisioni. La foto viene letta e mostrata localmente in Studio.
+
 ## Calibrazione
 
 `photo_calibration` accetta `image_size_px`, `source_points_px` e `target_points_mm`. I primi punti sono misurati in pixel dall’angolo superiore sinistro della foto. I punti di destinazione sono X/Z nel sistema del telaio. La matrice SVG restituita converte i pixel nella vista laterale, il cui asse verticale punta verso il basso. Si ottengono una scala uniforme, una rotazione e una traslazione. I punti devono essere distinti e dentro l’immagine. Prospettiva, distorsione ottica e disallineamento del piano restano fonti di errore.
@@ -21,4 +29,4 @@ Il tool MCP `drawing_compare` accetta `current`, `reference` facoltativo e `anch
 }
 ```
 
-Per Studio, il flusso previsto fissa una revisione o apre un progetto di riferimento. Una foto locale si allinea scegliendo due punti e indicando i corrispondenti riferimenti di progetto o coordinate note. Il motore offre già le operazioni native `studio.compare` e `studio.calibrate_photo`. Il dialogo interattivo resta da completare. [Test BikeCraft](../../tests/test_drawing_comparison.py) · [Snapshot in BikeCAD](https://www.bikecad.ca/snapshot) · [Foto in BikeCAD](https://www.bikecad.ca/import_photo)
+Le operazioni native sono `studio.compare` e `studio.calibrate_photo`. La calibrazione è verificata su un caso sintetico con scala e rotazione note. Il confronto diretto con BikeCAD Pro e le prove su una fotografia misurata restano aperti. [Test BikeCraft](../../tests/test_drawing_comparison.py) · [Snapshot in BikeCAD](https://www.bikecad.ca/snapshot) · [Foto in BikeCAD](https://www.bikecad.ca/import_photo)

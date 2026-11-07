@@ -112,6 +112,7 @@
           </div>
           <div class="actions board-actions">
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled>Quote e note</button>
+            <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled>Confronta</button>
             <button id="open-sheet" type="button" disabled>Tavola in scala</button>
             <button id="open-drawing-export" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
@@ -1155,6 +1156,66 @@
       <button id="workshop-download" class="primary" type="button" disabled>Scarica quote CSV</button>
     </div>
   </dialog>
+  <dialog id="comparison-dialog" aria-labelledby="comparison-title" aria-describedby="comparison-help">
+    <h2 id="comparison-title">Confronta la vista laterale</h2>
+    <p id="comparison-help">Sovrapponi una revisione o una foto al progetto aperto.</p>
+    <label for="comparison-mode">Riferimento</label>
+    <select id="comparison-mode" autofocus>
+      <option value="revision">Revisione del progetto</option>
+      <option value="photo">Foto calibrata</option>
+    </select>
+    <section id="comparison-revision" aria-label="Riferimento di progetto">
+      <div class="actions">
+        <button id="comparison-capture" type="button">Fissa revisione corrente</button>
+        <button id="comparison-clear-reference" type="button" disabled>Rimuovi revisione</button>
+      </div>
+      <details class="advanced-controls" id="comparison-revision-options">
+        <summary>Apri un progetto o cambia allineamento</summary>
+        <label for="comparison-json">Progetto JSON di riferimento</label>
+        <input id="comparison-json" type="file" accept=".json,application/json">
+        <label for="comparison-anchor">Punto di allineamento</label>
+        <select id="comparison-anchor">
+          <option value="bb">Movimento centrale</option>
+          <option value="rear_axle">Asse posteriore</option>
+          <option value="front_axle">Asse anteriore</option>
+          <option value="head_top">Sommità dello sterzo</option>
+        </select>
+      </details>
+    </section>
+    <section id="comparison-photo" aria-label="Riferimento fotografico" hidden>
+      <label for="comparison-image">Foto locale (JPG, PNG o WebP)</label>
+      <input id="comparison-image" type="file" accept="image/jpeg,image/png,image/webp">
+      <p id="comparison-photo-name"></p>
+      <div id="comparison-calibration" hidden>
+        <details class="advanced-controls" id="comparison-points">
+          <summary>Allinea con due punti</summary>
+          <p>Seleziona A e B sulla foto o digita le coordinate in pixel. Associa ciascun punto a un riferimento del progetto o a coordinate X/Z note.</p>
+          <label for="comparison-pick-point">Punto da posizionare</label>
+          <select id="comparison-pick-point"><option value="0">A</option><option value="1">B</option></select>
+          <svg id="comparison-photo-picker" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Foto per scegliere i punti A e B"></svg>
+          <div id="comparison-point-fields" class="input-grid"></div>
+          <p>Usa una foto laterale. Prospettiva e distorsione possono alterare le misure.</p>
+          <button id="comparison-calibrate" type="button">Applica calibrazione</button>
+        </details>
+        <button id="comparison-clear-photo" type="button">Rimuovi foto</button>
+      </div>
+    </section>
+    <p id="comparison-status" role="status"></p>
+    <div id="comparison-preview"></div>
+    <p id="comparison-legend"></p>
+    <label id="comparison-opacity-row" hidden>Opacità riferimento
+      <input id="comparison-opacity" type="range" min="0" max="100" value="55">
+    </label>
+    <details id="comparison-differences" class="advanced-controls" hidden>
+      <summary>Quote a confronto</summary>
+      <dl id="comparison-delta-list"></dl>
+    </details>
+    <div class="actions">
+      <button id="comparison-close" type="button">Chiudi</button>
+      <button id="comparison-download" type="button" disabled>Scarica confronto SVG</button>
+    </div>
+  </dialog>
+
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
     <h2 id="drawing-export-title">Esporta disegno</h2>
     <p id="drawing-export-help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>

@@ -343,3 +343,19 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #construction-projects label[for] { display: block; margin-top: 8px; }
 #construction-projects input[type="file"] { max-width: 100%; }
 #construction-download { margin-top: 10px; }
+
+#comparison-dialog { width: min(760px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#comparison-dialog label { display: block; margin-top: 8px; }
+#comparison-dialog section { margin-top: 10px; }
+#comparison-revision > .actions { justify-content: flex-start; }
+#comparison-dialog input[type="file"] { max-width: 100%; }
+#comparison-preview > svg, #comparison-photo-picker { display: block; width: 100%; max-height: 340px; background: #f7faf6; border: 1px solid var(--line); border-radius: 8px; }
+#comparison-photo-picker { max-height: 230px; cursor: crosshair; }
+#comparison-point-fields > fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 0; }
+#comparison-point-fields .input-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 85px), 1fr)); }
+#comparison-delta-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+#comparison-delta-list dd { margin: 0; }
+#comparison-opacity { accent-color: #24533d; }
+@media (max-width: 460px) {
+  #comparison-point-fields { grid-template-columns: 1fr; }
+}
