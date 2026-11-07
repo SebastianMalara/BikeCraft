@@ -98,7 +98,8 @@ def test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents():
     assert down['finished']['axial_envelope_mm'] == pytest.approx(592.0067, abs=.0001)
     assert down['finished']['axial_envelope_mm'] > down['finished']['pointwise_span_mm'][1]
     assert [c['joint'] for c in down['cuts']] == ['down_bb','down_head']
-    assert len(top['cuts']) == 1 and top['finished'] is None
+    assert [c['joint'] for c in top['cuts']] == ['top_seat','top_head']
+    assert top['cuts'][0]['status'] == 'incomplete' and top['finished'] is None
     assert rows['chainstay_left']['stock']['length_mm'] is None
 
 

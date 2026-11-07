@@ -25,7 +25,7 @@ def _main():
         if name in ('plan', 'build'): miter_options(p)
     p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
     p.add_argument('spec',type=Path)
-    p.add_argument('joint', choices=['top_head','down_head','down_bb'])
+    p.add_argument('joint', choices=['top_head','top_seat','down_head','down_bb'])
     p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
     formats = p.add_mutually_exclusive_group()
     formats.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')

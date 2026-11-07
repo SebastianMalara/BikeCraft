@@ -31,7 +31,7 @@ NUMERIC_GEOMETRY_FIELDS = frozenset({
     'reach', 'stack', 'head_angle', 'head_length', 'seat_angle', 'seat_length',
     'chainstay', 'bb_drop', 'rear_old', 'bb_width', 'bb_od', 'bb_bore',
     'head_od', 'head_id', 'seat_od', 'seat_wall', 'seat_bend_height',
-    'seat_bend_offset', 'top_joint_inset', 'down_joint_inset', 'fork_length',
+    'seat_bend_offset', 'seat_joint_inset', 'top_joint_inset', 'down_joint_inset', 'fork_length',
     'fork_offset', 'lower_headset_stack', 'front_bsd', 'front_tire_height',
     'rear_bsd', 'rear_tire_height', 'rear_tire_width',
 })
@@ -76,7 +76,12 @@ class SpecDocument(StrictModel):
         # Copy first: never mutate an evidence mapping owned by the caller.
         evidence=dict(self.evidence)
         for name in FrameSpec.model_fields:
-            if ((name == 'tube_overrides' and not self.geometry.tube_overrides) or (name == 'rear_triangle' and self.geometry.rear_triangle is None)) and name not in evidence:
+            optional_absent = (
+                (name == 'tube_overrides' and not self.geometry.tube_overrides)
+                or (name == 'rear_triangle' and self.geometry.rear_triangle is None)
+                or (name == 'seat_joint_inset' and self.geometry.seat_joint_inset == 0)
+            )
+            if optional_absent and name not in evidence:
                 continue
             if name not in evidence:
                 explicit=name in self.geometry.model_fields_set

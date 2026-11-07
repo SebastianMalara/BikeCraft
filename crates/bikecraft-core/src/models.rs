@@ -16,6 +16,9 @@ pub struct Tube {
     #[serde(default = "transition")]
     pub transition_model: String,
 }
+fn zero(value: &f64) -> bool {
+    *value == 0.
+}
 fn transition() -> String {
     "linear_assumption".into()
 }
@@ -72,6 +75,8 @@ pub struct FrameSpec {
     pub seat_wall: f64,
     pub seat_bend_height: f64,
     pub seat_bend_offset: f64,
+    #[serde(skip_serializing_if = "zero")]
+    pub seat_joint_inset: f64,
     pub top_joint_inset: f64,
     pub down_joint_inset: f64,
     pub fork_length: f64,
@@ -113,6 +118,7 @@ impl Default for FrameSpec {
             seat_wall: 0.8,
             seat_bend_height: 130.,
             seat_bend_offset: 18.,
+            seat_joint_inset: 0.,
             top_joint_inset: 25.,
             down_joint_inset: 35.,
             fork_length: 410.,
@@ -174,6 +180,7 @@ impl FrameSpec {
         ];
         let inclusive_zero = [
             (self.seat_bend_offset, 70.),
+            (self.seat_joint_inset, 100.),
             (self.top_joint_inset, 100.),
             (self.down_joint_inset, 100.),
             (self.fork_offset, 100.),
@@ -233,6 +240,7 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
             "seat_wall",
             "seat_bend_height",
             "seat_bend_offset",
+            "seat_joint_inset",
             "top_joint_inset",
             "down_joint_inset",
             "fork_length",

@@ -25,8 +25,8 @@ def test_miter_plan_tracks_real_body_and_independent_overlap_witnesses():
     document = load_document(fixture('road'))
     normal = compile_frame(document.geometry, document=document)
     assert 'miter_joints' not in normal
-    plan = compile_frame(document.geometry, document=document, miter_joints=list(reversed(miters_cad.JOINTS)))
-    assert plan['miter_joints'] == list(miters_cad.JOINTS)
+    plan = compile_frame(document.geometry, document=document, miter_joints=['down_bb','down_head','top_head'])
+    assert plan['miter_joints'] == ['top_head','down_head','down_bb']
     normal_index, index = (cad_updates.plan_index(item) for item in (normal, plan))
     assert set(normal_index['bodies']) == set(index['bodies'])
     assert [cut['params']['name'] for cut in index['bodies']['down_tube']['joins']] == ['miter_down_head', 'miter_down_bb']
@@ -79,7 +79,7 @@ def test_miter_roundtrip_keeps_anchored_bounds_volume_and_shell_guards():
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
 def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
     jobs = BuildJobs(tmp_path)
-    joints = list(miters_cad.JOINTS)
+    joints = ['top_head','down_head','down_bb']
 
     def completed(record):
         until = time.monotonic() + 100
@@ -109,13 +109,19 @@ def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
         'stations':[{'s_mm':s,'kind':'round','width_mm':28,'height_mm':28,'wall_mm':w}
                     for s,w in ((0,1.1),(485,.6),(650,.9))],
     }}
-    custom_job = jobs.start(custom, 'custom', miter_joints=['top_head'])
+    custom['geometry']['seat_joint_inset'] = 25
+    custom_job = jobs.start(custom, 'custom', miter_joints=['top_head','top_seat'])
+    assert custom_job['miter_joints'] == ['top_seat','top_head']
+    bent = fixture('bent_seat')
+    bent['geometry'].update(seat_joint_inset=25, seat_od=38)
+    seat_joint = jobs.start(bent, 'seat-joint', miter_joints=['top_head','top_seat'])
     assert jobs.start(document, 'all', miter_joints=joints)['job_id'] == original['job_id']
     with pytest.raises(JobConflict):
         jobs.start(document, 'all', miter_joints=['top_head'])
     original = completed(original)
     completed(assembly)
     completed(custom_job)
+    completed(seat_joint)
     target = deepcopy(document)
     target['geometry']['reach'] += 3
     update = completed(jobs.start(target, 'subset', source_job_id=original['job_id'], miter_joints=['top_head']))

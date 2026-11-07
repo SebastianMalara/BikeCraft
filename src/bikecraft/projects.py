@@ -5,7 +5,7 @@ extension of the BB-to-seat-top chord, consistent with the document convention.
 """
 import math
 
-from .geometry import solve
+from .geometry import solve, top_seat_joint
 from .models import FrameSpec
 from .specifications import FieldEvidence, SpecDocument, from_geometry
 
@@ -51,7 +51,7 @@ def create_project(preset='blank', name=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields}
+                for field in FrameSpec.model_fields if field != 'seat_joint_inset'}
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)
@@ -88,7 +88,7 @@ def geometry_controls(document: SpecDocument, crank_length=None):
     from .rear_gap import measure
     gap = measure(spec)
     sa, ha = math.radians(spec.seat_angle), math.radians(spec.head_angle)
-    sx, sz = -spec.seat_length*math.cos(sa), spec.seat_length*math.sin(sa)
+    sx, _, sz = top_seat_joint(spec)
     jx = spec.reach + spec.top_joint_inset*math.cos(ha)
     jz = spec.stack - spec.top_joint_inset*math.sin(ha)
     height = _bb_height(spec)
@@ -263,8 +263,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             t = math.tan(math.radians(angle)); cot = 1/math.tan(sa)
             denominator = 1+t*cot
             if abs(denominator) < 1e-9: raise ValueError('Top tube angle has no unique solution')
-            length, inset = geometry['seat_length'], geometry['top_joint_inset']
-            stack = (inset*math.sin(ha) + length*math.sin(sa) + t*(values['effective_top_tube'] + inset*math.cos(ha) + length*math.cos(sa)))/denominator
+            sx, _, sz = top_seat_joint(FrameSpec.model_validate(geometry))
+            inset = geometry['top_joint_inset']
+            stack = (inset*math.sin(ha) + sz + t*(values['effective_top_tube'] + inset*math.cos(ha) - sx))/denominator
             geometry.update(stack=stack, reach=values['effective_top_tube']-stack*cot)
         elif mode == 'front_center_head_length':
             geometry['head_length'] = values['head_length']
@@ -312,6 +313,8 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
     if geometry.get('tube_overrides') == {}:
         geometry.pop('tube_overrides', None)
+    if geometry.get('seat_joint_inset') == 0:
+        geometry.pop('seat_joint_inset')
     for key, old in original.items():
         new = geometry.get(key)
         if isinstance(old, (int,float)) and not isinstance(old,bool) and isinstance(new,(int,float)) and not isinstance(new,bool) and math.isclose(old,new,rel_tol=0,abs_tol=1e-9):

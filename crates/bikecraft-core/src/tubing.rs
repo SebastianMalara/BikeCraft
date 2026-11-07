@@ -439,6 +439,11 @@ pub(crate) fn sample_section(stock: &TubeOverride, start: P, end: P, s: f64) -> 
     Ok(evaluate(stock, &segments, s)?.value)
 }
 
+pub(crate) fn terminal_start(stock: &TubeOverride, start: P, end: P) -> CoreResult<P> {
+    let (_, segments, _) = path(start, end, &stock.bends)?;
+    Ok(segments.last().expect("path always ends in a line").start)
+}
+
 pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     stock.validate()?;
     let (points, segments, length) = path(start, end, &stock.bends)?;

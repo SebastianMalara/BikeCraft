@@ -77,6 +77,35 @@ pub(crate) fn seat_points(spec: &FrameSpec) -> (P, P) {
     (st, bend)
 }
 
+pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
+    let (cap, bend) = seat_points(spec);
+    if spec.seat_joint_inset == 0. {
+        return Ok(cap);
+    }
+    let bb = [0.; 3];
+    let start = if let Some(custom) = spec.tube_overrides.get("seat_tube") {
+        crate::tubing::terminal_start(custom, bb, cap)?
+    } else {
+        let path = rounded_path([bb, bend, cap], 80.)?;
+        let samples = path["samples"]
+            .as_array()
+            .expect("rounded path has samples");
+        if path["radius"].is_null() {
+            bb
+        } else {
+            serde_json::from_value(samples[samples.len() - 2].clone())
+                .expect("rounded path samples are points")
+        }
+    };
+    let tangent = sub(cap, start);
+    if spec.seat_joint_inset >= norm(tangent) {
+        return Err(CoreError::geometry(
+            "Seat joint inset must keep the joint on the upper straight section of the seat tube",
+        ));
+    }
+    Ok(sub(cap, scale(unit(tangent)?, spec.seat_joint_inset)))
+}
+
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     spec.validate()?;
     let ha = spec.head_angle.to_radians();
@@ -104,10 +133,11 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     );
     let top = sub(ht, scale(u, spec.top_joint_inset));
     let down = add(hb, scale(u, spec.down_joint_inset));
+    let top_seat = top_seat_joint(spec)?;
     let mut tubes = serde_json::Map::new();
     let mut tubing = serde_json::Map::new();
     for (name, start, end, assignment) in [
-        ("top_tube", st, top, &spec.top_tube),
+        ("top_tube", top_seat, top, &spec.top_tube),
         ("down_tube", bb, down, &spec.down_tube),
     ] {
         let length = norm(sub(end, start));
@@ -164,7 +194,7 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
                 - front_ground[0],
         )
     };
-    let start_ground = ground_xz(st);
+    let start_ground = ground_xz(top_seat);
     let end_ground = ground_xz(top);
     let (tube_dx, tube_dz) = (
         end_ground[0] - start_ground[0],

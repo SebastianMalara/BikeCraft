@@ -126,6 +126,16 @@ fn fixture(
             "setup_offset",
         ),
         datum("seat_top", seat, "tube_end_center"),
+        datum(
+            "top_seat_joint",
+            vector(&frame["tubes"]["top_tube"]["start"])?,
+            "tube_centerline_joint",
+        ),
+        datum(
+            "top_head_joint",
+            vector(&frame["tubes"]["top_tube"]["end"])?,
+            "tube_centerline_joint",
+        ),
     ];
     let mut positions = faces.into_iter().collect::<Vec<_>>();
     for (id, key) in [
@@ -344,7 +354,11 @@ fn custom_stock(spec: &FrameSpec, role: &str, tube: &Value) -> Stock {
 fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
     let mut members = Vec::new();
     for (role, joints, reversed) in [
-        ("top_tube", &["top_head"][..], spec.top_tube.reverse),
+        (
+            "top_tube",
+            &["top_seat", "top_head"][..],
+            spec.top_tube.reverse,
+        ),
         (
             "down_tube",
             &["down_bb", "down_head"][..],
@@ -388,7 +402,7 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                     row.cuts.push(Cut::modeled(joint, &report)?);
                     reports.push(report);
                 }
-                Err(e) if is_custom && e.message.starts_with("Miter development requires") => {
+                Err(e) if e.message.starts_with("Miter development requires") => {
                     row.cuts.push(Cut::unsupported(joint))
                 }
                 Err(e) => return Err(e),
@@ -571,7 +585,11 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             "down_tube" => "down_head",
             _ => "",
         };
-        let start = if m.id == "down_tube" { "down_bb" } else { "" };
+        let start = match m.id {
+            "top_tube" => "top_seat",
+            "down_tube" => "down_bb",
+            _ => "",
+        };
         let fields = [
             project.into(),
             m.id.into(),

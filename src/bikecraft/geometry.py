@@ -2,7 +2,7 @@
 import math
 from .models import FrameSpec
 from .catalog import get_tube, trimmed_profile, tube_volume
-from .tubing import resolve_tube
+from .tubing import resolve_tube, terminal_start
 from . import rear_triangle
 
 
@@ -49,6 +49,23 @@ def seat_points(spec: FrameSpec):
     return top, bend
 
 
+def top_seat_joint(spec: FrameSpec):
+    cap, bend = seat_points(spec)
+    if spec.seat_joint_inset == 0:
+        return cap
+    bb = [0, 0, 0]
+    custom = spec.tube_overrides.get('seat_tube')
+    if custom is not None:
+        start = terminal_start(custom, bb, cap)
+    else:
+        path = rounded_path([bb, bend, cap], 80)
+        start = bb if path['radius'] is None else path['samples'][-2]
+    tangent = sub(cap, start)
+    if spec.seat_joint_inset >= norm(tangent):
+        raise ValueError("Seat joint inset must keep the joint on the upper straight section of the seat tube")
+    return sub(cap, scale(unit(tangent), spec.seat_joint_inset))
+
+
 def solve(spec: FrameSpec):
     ha=math.radians(spec.head_angle)
     u=[-math.cos(ha),0,math.sin(ha)]; f=[math.sin(ha),0,math.cos(ha)]
@@ -61,9 +78,10 @@ def solve(spec: FrameSpec):
             "rear_axle":rear,"fork_crown":crown,"front_axle":axle,
             "top_head_joint":sub(ht,scale(u,spec.top_joint_inset)),
             "down_head_joint":add(hb,scale(u,spec.down_joint_inset))}
+    top_seat=top_seat_joint(spec)
     tubes={}
     tubing={}
-    for name,start,end,assignment in [("top_tube",st,points["top_head_joint"],spec.top_tube),
+    for name,start,end,assignment in [("top_tube",top_seat,points["top_head_joint"],spec.top_tube),
                                        ("down_tube",points["bb"],points["down_head_joint"],spec.down_tube)]:
         length=norm(sub(end,start))
         if name in spec.tube_overrides:
@@ -96,7 +114,7 @@ def solve(spec: FrameSpec):
     steering_z = u[0]*sn+u[2]*cs
     head_ground = ground_xz(ht)
     trail = None if abs(steering_z) < 1e-12 else head_ground[0]+steering_x*(ground_z-head_ground[1])/steering_z-front_ground[0]
-    start_ground, end_ground = ground_xz(st), ground_xz(points['top_head_joint'])
+    start_ground, end_ground = ground_xz(top_seat), ground_xz(points['top_head_joint'])
     tube_dx, tube_dz = (end_ground[0]-start_ground[0], end_ground[1]-start_ground[1])
     tube_length = math.hypot(tube_dx,tube_dz)
     standover = (start_ground[1]+end_ground[1])/2-ground_z + tubes['top_tube']['stock']['od']/2*abs(tube_dx)/tube_length

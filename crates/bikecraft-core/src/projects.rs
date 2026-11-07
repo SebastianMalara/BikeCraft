@@ -51,7 +51,10 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
     geometry::solve(&spec, resources)?;
     let mut d = documents::load_document(&g)?;
     d["origin_format"] = json!("native_v1");
-    for f in documents::FIELDS {
+    for f in documents::FIELDS
+        .iter()
+        .filter(|&&f| f != "seat_joint_inset")
+    {
         d["evidence"][*f] = json!({"basis":"assumed","reference":null,"note":"Illustrative starting value; not a measured dimension."});
     }
     d["evidence"]["name"] =
@@ -422,13 +425,10 @@ pub(crate) fn apply_geometry_with_components(
                 if denom.abs() < 1e-9 {
                     return Err(err("Top tube angle has no unique solution"));
                 }
-                let length = number(g, "seat_length")?;
+                let [sx, _, sz] = geometry::top_seat_joint(&models::frame_spec(g)?)?;
                 let inset = number(g, "top_joint_inset")?;
                 let ett = number(values, "effective_top_tube")?;
-                let stack = (inset * ha.sin()
-                    + length * sa.sin()
-                    + t * (ett + inset * ha.cos() + length * sa.cos()))
-                    / denom;
+                let stack = (inset * ha.sin() + sz + t * (ett + inset * ha.cos() - sx)) / denom;
                 set(g, "stack", stack)?;
                 set(g, "reach", ett - stack * cot)?;
             }
@@ -538,6 +538,12 @@ pub(crate) fn apply_geometry_with_components(
             .as_object_mut()
             .unwrap()
             .remove("tube_overrides");
+    }
+    if d["geometry"]["seat_joint_inset"].as_f64() == Some(0.) {
+        d["geometry"]
+            .as_object_mut()
+            .unwrap()
+            .remove("seat_joint_inset");
     }
     let mut changed = Vec::new();
     for field in documents::FIELDS {

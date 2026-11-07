@@ -4,7 +4,8 @@ const pointLabels = {
   rear_drive: "Battuta mozzo trasmissione (nominale)",
   head_lower: "Centro faccia sterzo inferiore", head_upper: "Centro faccia sterzo superiore",
   head_lower_support: "Appoggio sterzo inferiore", head_upper_support: "Appoggio sterzo superiore",
-  seat_top: "Sommità piantone", dropout_left_reference: "Riferimento forcellino sinistro",
+  seat_top: "Sommità piantone", top_seat_joint: "Giunto orizzontale sul piantone",
+  top_head_joint: "Giunto orizzontale sullo sterzo", dropout_left_reference: "Riferimento forcellino sinistro",
   dropout_drive_reference: "Riferimento forcellino trasmissione",
 };
 
@@ -29,7 +30,7 @@ const basisLabels = {
   declared_dimension: "Dimensione dichiarata", declared_path: "Percorso dichiarato",
 };
 
-const jointLabels = {top_head:"Orizzontale → sterzo", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento"};
+const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale → piantone", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento"};
 const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",

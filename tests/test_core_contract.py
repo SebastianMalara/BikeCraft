@@ -114,6 +114,53 @@ def test_geometry_modes_resolve_to_independent_target(mode):
     assert result['evidence']['seat_angle']['basis'] == 'assumed'
 
 
+def test_seat_joint_inset_preserves_fit_and_drives_top_tube_angle():
+    doc = fixture('bent_seat')
+    target = dict(doc['geometry'], reach=doc['geometry']['reach'] + 3,
+                  stack=doc['geometry']['stack'] + 5)
+    cap = analytic(target)['seat_top']
+    bend_z = target['seat_bend_height']
+    bend_x = target['seat_bend_offset'] - bend_z / math.tan(math.radians(target['seat_angle']))
+    dx, dz = cap[0] - bend_x, cap[2] - bend_z
+    length = math.hypot(dx, dz)
+    joint = [cap[0] - 25 * dx / length, 0, cap[2] - 25 * dz / length]
+    ha = math.radians(target['head_angle'])
+    x = target['reach'] + target['top_joint_inset'] * math.cos(ha)
+    z = target['stack'] - target['top_joint_inset'] * math.sin(ha)
+    controls = {'effective_top_tube':analytic(target)['ett'],
+                'top_tube_angle':math.degrees(math.atan2(z - joint[2], x - joint[0]))}
+    edited = run('project.geometry', {'document':doc, 'changes':{'seat_joint_inset':25},
+                 'mode':'effective_top_tube_angle', 'values':controls})['document']
+    assert edited['geometry']['reach'] == pytest.approx(target['reach'], abs=MM)
+    assert edited['geometry']['stack'] == pytest.approx(target['stack'], abs=MM)
+    result = run('frame.solve', {'document':edited})
+    assert result['points']['seat_top'] == pytest.approx(cap, abs=MM)
+    assert result['tubes']['top_tube']['start'] == pytest.approx(joint, abs=MM)
+    assert result['tubes']['top_tube']['end'] == pytest.approx([x,0,z], abs=MM)
+
+
+def test_seat_joint_inset_stays_on_the_custom_terminal_segment():
+    doc = fixture('road')
+    doc['geometry'].update(seat_joint_inset=15, tube_overrides={'seat_tube':{
+        'source':'Upper tangent witness', 'stock_length_mm':560,
+        'bends':[{'fraction':.90,'offset_mm':10,'radius_mm':100}],
+        'stations':[{'s_mm':s,'kind':'round','width_mm':32,'height_mm':32,'wall_mm':.8}
+                    for s in (0,560)],
+    }})
+    solved = run('frame.solve', {'document':doc})
+    path = solved['tubing']['seat_tube']['path']['segments']
+    terminal = path[-1]
+    assert terminal['kind'] == 'line'
+    cap = terminal['end_mm']
+    start = terminal['start_mm']
+    fraction = 15 / math.dist(start, cap)
+    assert solved['tubes']['top_tube']['start'] == pytest.approx(
+        [end + (begin - end)*fraction for begin,end in zip(start,cap,strict=True)], abs=MM)
+    rejected = execute(request('project.geometry', {'document':doc,'changes':{'seat_joint_inset':80}}))
+    assert rejected['ok'] is False
+    assert 'upper straight section' in rejected['errors'][0]['message']
+
+
 @pytest.mark.parametrize(('rear','bb'), [('chainstay','bb_drop'), ('chainstay','bb_height'),
                                        ('rear_horizontal','bb_drop'), ('rear_horizontal','bb_height')])
 def test_rear_and_bb_modes(rear, bb):

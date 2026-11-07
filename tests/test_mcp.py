@@ -46,6 +46,12 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'spec':created['document']['geometry'], 'miter_joints':['top_head']}))
             assert cad_plan['miter_joints'] == ['top_head']
             assert cad_plan['miter_cuts']['top_tube'][0]['removed_volume_mm3'] > 0
+            revised = decode_result(await s.call_tool('project_geometry',{
+                'document':created['document'], 'changes':{'seat_joint_inset':25,'seat_od':38}}))
+            joint = decode_result(await s.call_tool('frame_miter',{
+                'document':revised['document'],'joint':'top_seat','output':'dxf'}))
+            assert joint['status'] == 'lateral_contact' and joint['template_available']
+            assert joint['template_export']['units'] == 'mm'
             workshop = decode_result(await s.call_tool('frame_workshop',{
                 'document':created['document'],'origin':'rear_axle','tilt_deg':10}))
             assert workshop['setup']['tilt_deg'] == 10

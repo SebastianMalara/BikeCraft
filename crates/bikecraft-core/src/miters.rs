@@ -257,6 +257,7 @@ pub(crate) fn study_resolved(
 ) -> CoreResult<Value> {
     let (role, is_head, label) = match joint {
         "top_head" => ("top_tube", true, "Orizzontale → sterzo"),
+        "top_seat" => ("top_tube", false, "Orizzontale → piantone"),
         "down_head" => ("down_tube", true, "Obliquo → sterzo"),
         "down_bb" => ("down_tube", false, "Obliquo → movimento"),
         _ => return Err(CoreError::validation("Unknown miter joint")),
@@ -318,6 +319,44 @@ pub(crate) fn study_resolved(
             decode_point(&frame["points"]["head_top"]),
             head_diameters.unwrap_or([spec.head_od; 2]),
         )
+    } else if joint == "top_seat" {
+        let end = decode_point(&frame["points"]["seat_top"]);
+        let custom = &frame["tubing"]["seat_tube"];
+        let (start, diameter) = if custom.is_null() {
+            let curve = &frame["seat_curve"];
+            let samples = curve["samples"].as_array().expect("resolved seat samples");
+            let start = if curve["radius"].is_null() {
+                &samples[0]
+            } else {
+                &samples[samples.len() - 2]
+            };
+            (decode_point(start), spec.seat_od)
+        } else {
+            let stations = custom["stations"]
+                .as_array()
+                .expect("resolved seat stations");
+            let diameter = stations[0]["section"]["width_mm"]
+                .as_f64()
+                .expect("resolved width");
+            if stations.iter().any(|station| {
+                let section = &station["section"];
+                section["kind"] != "round"
+                    || (section["width_mm"].as_f64().expect("resolved width") - diameter).abs()
+                        > EPS
+            }) {
+                return Err(CoreError::geometry(
+                    "Miter development requires a round seat target of constant outer diameter",
+                ));
+            }
+            let segments = custom["path"]["segments"]
+                .as_array()
+                .expect("resolved seat segments");
+            (
+                decode_point(&segments.last().expect("seat path ends in a line")["start_mm"]),
+                diameter,
+            )
+        };
+        (start, end, [diameter; 2])
     } else {
         (
             [0., -spec.bb_width / 2., 0.],
