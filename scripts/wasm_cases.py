@@ -41,6 +41,10 @@ def main():
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
+    annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
+        'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
+    add('drawing-annotations', 'project.annotations', {'document':road, 'annotations':annotation_rows})
+    add('drawing-annotations-assembly', 'project.annotations', {'document':assembly, 'annotations':annotation_rows})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
@@ -680,6 +684,12 @@ def main():
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'python':preview(model, view)})
+    # SVG annotations share the production renderer. Independent geometric
+    # witnesses live in test_drawing_annotations.py.
+    from bikecraft.native_runtime import preview as native_preview
+    annotated = by_label['drawing-annotations']['result']['document']
+    previews.append({'label':'annotated-side','document':annotated,'view':'side',
+                     'python':native_preview(annotated,'side')})
     print(json.dumps({'cases': requests, 'previews':previews, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

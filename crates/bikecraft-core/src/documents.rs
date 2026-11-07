@@ -168,6 +168,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "constraints",
                 "evidence",
                 "origin_format",
+                "drawing_annotations",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -250,9 +251,14 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             evidence.insert((*field).into(),json!({"basis":if explicit {"declared"} else {"assumed"},"reference":null,"note":if explicit {"Provided value; not independently verified."} else {"Demonstration default; not a measured dimension."}}));
         }
     }
-    Ok(
-        json!({"schema_version":1,"units":{"length":"mm","angle":"deg"},"conventions":{"coordinates":"bb_origin_x_forward_y_left_z_up","seat_angle_reference":"bb_to_seat_top_chord"},"geometry":geometry,"constraints":cons,"evidence":evidence,"origin_format":origin}),
-    )
+    let mut document = json!({"schema_version":1,"units":{"length":"mm","angle":"deg"},"conventions":{"coordinates":"bb_origin_x_forward_y_left_z_up","seat_angle_reference":"bb_to_seat_top_chord"},"geometry":geometry,"constraints":cons,"evidence":evidence,"origin_format":origin});
+    if let Some(value) = p.get("drawing_annotations") {
+        let rows = crate::annotations::read(value)?;
+        if !rows.is_empty() {
+            document["drawing_annotations"] = json!(rows);
+        }
+    }
+    Ok(document)
 }
 pub fn normalize(payload: &Value) -> CoreResult<Value> {
     let document = load_document(payload)?;
@@ -278,9 +284,11 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
             .collect()
     };
     let geometry_changes = changes("geometry", FIELDS);
-    Ok(
-        json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]}),
-    )
+    let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
+    if a["drawing_annotations"] != b["drawing_annotations"] {
+        report["drawing_annotations_changed"] = true.into();
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

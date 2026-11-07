@@ -17,6 +17,7 @@ from .geometry import solve
 from .interfaces import PlacementRequest, frame_interfaces, place_component
 from .presets import CSVImportPreset, RowIndex, import_with_preset
 from .projects import create_project, list_project_presets
+from .annotations import AnnotationList
 from .specifications import compare_documents, load_document, normalize_document
 
 
@@ -143,6 +144,10 @@ class FrameMiter(DocumentPayload):
     paper: Literal["a4", "a3", "letter"] | None = None
 
 
+class ProjectAnnotations(DocumentPayload):
+    annotations: AnnotationList
+
+
 class TubeCut(ContractModel):
     code: StrictStr
     length: float = Field(strict=True)
@@ -151,7 +156,7 @@ class TubeCut(ContractModel):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
+             'project.annotations': ProjectAnnotations, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
              'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
@@ -189,6 +194,14 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.annotations':
+        doc = load_project(payload.document)
+        if isinstance(doc, AssemblyDocument):
+            frame = doc.frame.model_copy(update={'drawing_annotations':payload.annotations})
+            doc = doc.model_copy(update={'frame':frame})
+        else:
+            doc = doc.model_copy(update={'drawing_annotations':payload.annotations})
+        return {'document':doc.model_dump(mode='json')}
     if operation == 'assembly.rack':
         from .rack import RearRack
         doc = promote_assembly(load_project(payload.document))

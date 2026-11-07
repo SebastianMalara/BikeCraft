@@ -34,6 +34,16 @@
       "comparison": ["exact"]
     },
     {
+      "id": "project.annotations",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "annotations"],
+      "result": "frame or assembly document with its ordered side-view annotations replaced",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Normalize and reopen ordered mixed anchors without modifying geometry. Empty replacement removes the annotation field.",
+      "tests": ["test_annotation_transaction_preserves_document_and_removes_empty_list"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "document.normalize",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

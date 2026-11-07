@@ -27,6 +27,14 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert imported['document']['origin_format'] == 'bikecad_bcad'
             created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
             assert created['document']['geometry']['name']=='Prova'
+            annotated = decode_result(await s.call_tool('project_annotations',{
+                'document':created['document'],'annotations':[{
+                    'id':'reach','kind':'horizontal','label':'Reach dal BB','offset_mm':55,
+                    'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],
+                }]}))
+            drawing = decode_result(await s.call_tool('project_drawing',{'document':annotated['document']}))
+            assert drawing['drawing']['annotations'][0]['value'] == created['document']['geometry']['reach']
+            assert 'Reach dal BB' in drawing['svg']
             assert 'frame_miter' in names
             miter_input = {'document':created['document'], 'joint':'top_head', 'head_diameters_mm':[52,44]}
             cope = decode_result(await s.call_tool('frame_miter',miter_input))

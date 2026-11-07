@@ -1,4 +1,5 @@
 //! SVG presentation of the shared, in-memory geometry engine.
+mod annotations;
 use bikecraft_core::{
     assembly, documents, geometry,
     models::{frame_spec, FrameSpec},
@@ -864,7 +865,7 @@ fn render(
     front: Option<&Value>,
     seating: Option<&Value>,
     mechanical: [Option<&Value>; 8],
-    view: &str,
+    (view, layer): (&str, &annotations::Layer),
 ) -> CoreResult<String> {
     let [drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo] = mechanical;
     if view == "cockpit" {
@@ -1122,6 +1123,8 @@ fn render(
         }
         [x0, -half, x1 - x0, 2. * half]
     };
+    let bounds = layer.extend_viewbox(bounds);
+    m.push_str(&layer.svg);
     let title = if side {
         "Profilo del telaio"
     } else {
@@ -1291,6 +1294,16 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let rack = resolved.as_ref().and_then(|r| r.get("rack"));
     let cables = resolved.as_ref().and_then(|r| r.get("cables"));
     let cargo = resolved.as_ref().and_then(|r| r.get("cargo"));
+    let layer = if view == "side" {
+        let rows = frame
+            .get("drawing_annotations")
+            .map(bikecraft_core::annotations::read)
+            .transpose()?
+            .unwrap_or_default();
+        annotations::build(&rows, &geometry, resolved.as_ref())
+    } else {
+        annotations::Layer::default()
+    };
     let svg = render(
         &spec,
         &geometry,
@@ -1307,7 +1320,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
             cables,
             cargo,
         ],
-        view,
+        (view, &layer),
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
     let fields = metrics.as_object_mut().expect("ground metrics object");
@@ -1325,7 +1338,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"drawing":layer.data,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

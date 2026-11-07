@@ -1936,6 +1936,74 @@ async function exerciseWorkshop(page) {
   assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
 }
 
+async function exerciseAnnotations(page) {
+  const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  const entry = page.getByRole('button',{name:'Quote e note'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Quote e note'});
+  const list = dialog.getByLabel('Annotazione',{exact:true});
+  const kind = dialog.getByLabel('Tipo',{exact:true});
+  const label = dialog.getByLabel('Etichetta o testo');
+  const save = dialog.getByRole('button',{name:'Applica alla vista'});
+  assert.equal(await list.evaluate(el => el === document.activeElement), true);
+  assert.equal(await dialog.locator('#annotation-picker').evaluate(el => el.open), false);
+  await kind.selectOption('horizontal');
+  await label.fill('Reach di prova');
+  await dialog.locator('#annotation-anchor-2').selectOption('bb');
+  await save.press('Enter');
+  await dialog.getByRole('alert').waitFor({state:'visible'});
+  assert.equal(await label.inputValue(), 'Reach di prova');
+  await dialog.locator('#annotation-anchor-2').selectOption('head_top');
+  const applied = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(applied.drawing.annotations[0].value, 385);
+  await dialog.locator('#annotation-value').filter({hasText:'385 mm'}).waitFor();
+  await list.selectOption('');
+  await kind.selectOption('note');
+  await label.fill('Punto fisso di prova');
+  await dialog.locator('#annotation-anchor-1').selectOption('point');
+  const picker = dialog.locator('#annotation-picker');
+  await picker.locator('summary').press('Enter');
+  const pickSvg = dialog.locator('#annotation-pick-view svg');
+  await pickSvg.scrollIntoViewIfNeeded();
+  const position = await pickSvg.evaluate(svg => {
+    const transform = svg.getScreenCTM();
+    const point = new DOMPoint(30, -80).matrixTransform(transform);
+    return {x:point.x, y:point.y, scale:Math.hypot(transform.a,transform.b)};
+  });
+  await page.mouse.click(position.x, position.y);
+  await dialog.locator('#annotation-pick-hint').filter({hasText:'Coordinate del punto fisso aggiornate.'}).waitFor();
+  const anchor = dialog.locator('#annotation-anchors fieldset').first();
+  const chosenX = Number(await anchor.locator('[data-x]').inputValue());
+  const chosenZ = Number(await anchor.locator('[data-z]').inputValue());
+  assert.ok(Math.hypot(chosenX-30, chosenZ-80)*position.scale < 1.5, `Picked ${chosenX}, ${chosenZ}`);
+  await picker.locator('summary').press('Enter');
+  const noted = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(noted.document.drawing_annotations[1].anchors[0].kind, 'point');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-drawing-annotations-mobile.png')});
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement), true);
+  const [svg] = await Promise.all([page.waitForEvent('download'), page.locator('#export-svg').press('Enter')]);
+  assert.match(await fs.readFile(await svg.path(),'utf8'), /Reach di prova/);
+  const [json] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await json.path()));
+  assert.deepEqual(reopened.document.drawing_annotations, noted.document.drawing_annotations);
+  await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Enter'));
+  assert.equal(await entry.isDisabled(), true);
+  assert.equal(await page.locator('#drawing [data-annotation]').count(), 0);
+  await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Enter'));
+  assert.equal(await page.locator('#drawing [data-annotation]').count(), 2);
+  await page.locator('#drawing [data-annotation] text').first().click();
+  await dialog.waitFor({state:'visible'});
+  assert.equal(await label.inputValue(), 'Reach di prova');
+  const removed = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Rimuovi'}).press('Enter'));
+  assert.equal(removed.document.drawing_annotations.length, 1);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+}
+
 async function exerciseMiters(page) {
   const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -3035,6 +3103,13 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
+    annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(annotationsPage);
+    await annotationsPage.goto(studioUrl.href);
+    await waitUntilReady(annotationsPage);
+    await exerciseAnnotations(annotationsPage);
+    await annotationsPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(miterPage);

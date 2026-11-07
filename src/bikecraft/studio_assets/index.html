@@ -110,7 +110,10 @@
             <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
           </div>
-          <button id="export-svg" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta SVG</button>
+          <div class="actions board-actions">
+            <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled>Quote e note</button>
+            <button id="export-svg" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta SVG</button>
+          </div>
         </div>
         <div id="drawing"></div>
         <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
@@ -1151,6 +1154,75 @@
       <button id="workshop-download" class="primary" type="button" disabled>Scarica quote CSV</button>
     </div>
   </dialog>
+  <dialog id="annotation-dialog" aria-labelledby="annotation-title" aria-describedby="annotation-help">
+    <h2 id="annotation-title">Quote e note</h2>
+    <p id="annotation-help">Aggiungi alla vista laterale una quota o una nota. I riferimenti seguono il telaio. I punti fissi usano coordinate X/Z dal movimento centrale.</p>
+    <form id="annotation-form">
+      <label for="annotation-list">Annotazione</label>
+      <select id="annotation-list" autofocus></select>
+      <div class="input-grid">
+        <div>
+          <label for="annotation-kind">Tipo</label>
+          <select id="annotation-kind">
+            <option value="aligned">Distanza diretta</option>
+            <option value="horizontal">Distanza orizzontale</option>
+            <option value="vertical">Distanza verticale</option>
+            <option value="angle">Angolo fra due raggi</option>
+            <option value="inclination">Inclinazione dall’orizzontale</option>
+            <option value="note">Nota</option>
+          </select>
+        </div>
+        <label><span id="annotation-offset-label">Scostamento (mm)</span>
+          <input id="annotation-offset" type="number" step="any" required>
+        </label>
+      </div>
+      <label>Etichetta o testo<input id="annotation-label" maxlength="80"></label>
+      <div id="annotation-anchors">
+        <fieldset class="annotation-anchor">
+          <legend>Punto 1</legend>
+          <label for="annotation-anchor-1">Riferimento</label>
+          <select id="annotation-anchor-1"></select>
+          <div class="input-grid annotation-coordinates" hidden>
+            <label>X (mm)<input type="number" data-x required step="any" min="-3000" max="3000"></label>
+            <label>Z (mm)<input type="number" data-z required step="any" min="-3000" max="3000"></label>
+          </div>
+        </fieldset>
+        <fieldset class="annotation-anchor">
+          <legend>Punto 2</legend>
+          <label for="annotation-anchor-2">Riferimento</label>
+          <select id="annotation-anchor-2"></select>
+          <div class="input-grid annotation-coordinates" hidden>
+            <label>X (mm)<input type="number" data-x required step="any" min="-3000" max="3000"></label>
+            <label>Z (mm)<input type="number" data-z required step="any" min="-3000" max="3000"></label>
+          </div>
+        </fieldset>
+        <fieldset class="annotation-anchor">
+          <legend>Punto 3</legend>
+          <label for="annotation-anchor-3">Riferimento</label>
+          <select id="annotation-anchor-3"></select>
+          <div class="input-grid annotation-coordinates" hidden>
+            <label>X (mm)<input type="number" data-x required step="any" min="-3000" max="3000"></label>
+            <label>Z (mm)<input type="number" data-z required step="any" min="-3000" max="3000"></label>
+          </div>
+        </fieldset>
+      </div>
+      <details id="annotation-picker" class="advanced-controls">
+        <summary>Scegli sul disegno</summary>
+        <label for="annotation-pick-index">Punto da impostare</label>
+        <select id="annotation-pick-index"></select>
+        <div id="annotation-pick-view"></div>
+        <p id="annotation-pick-hint" role="status"></p>
+      </details>
+      <p id="annotation-value" role="status"></p>
+      <p id="annotation-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="annotation-close" type="button">Chiudi</button>
+        <button id="annotation-remove" type="button" disabled>Rimuovi</button>
+        <button id="annotation-save" type="submit" class="primary">Applica alla vista</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
     <h2 id="miter-title">Studio di sgolatura</h2>
     <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti circolari a diametro esterno costante.</p>
