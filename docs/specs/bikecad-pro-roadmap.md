@@ -134,3 +134,7 @@ La #6 resta aperta: mancano altre famiglie, asset vendor autorizzati effettivame
 L’incremento aggiunge un carro opzionale con quattro foderi circolari, piastre generiche, riferimenti distinti dall’OLD e regolazione slider soggetta ai blocchi. Le distanze di studio restituiscono intervalli conservativi e stato esplicito, riferiti a primitive e posa dichiarate. [Contratto e limiti](rear-triangle.md).
 
 L’issue #8 resta aperta per yoke, varianti, standard e verifiche dei componenti reali. Prove dedicate CAD, MCP e browser sono passate nei perimetri descritti dal contratto; la suite complessiva è stata verificata in esecuzioni separate documentate nel rapporto di parità e non viene dichiarata nuova equivalenza numerica BikeCAD.
+
+### Quote e note · avanzamento della quarta tappa
+
+La vista laterale accetta quote lineari, angolari e note, su punti fissi o riferimenti che seguono telaio e componenti. Studio salva le annotazioni nel JSON e le include nello SVG. CLI e MCP usano lo stesso documento. Restano altre viste, cartigli, scala e PDF delle tavole. [Contratto](drawing-annotations.md)

@@ -1,6 +1,7 @@
 //! Pure core: callers supply documents and validated catalog resources in memory.
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 mod accessories;
+pub mod annotations;
 pub mod assembly;
 mod brakes;
 mod cables;
@@ -109,6 +110,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.miter",
     "frame.workshop",
     "project.geometry",
+    "project.annotations",
     "project.rear_triangle",
     "project.steering",
     "project.lean",
@@ -184,6 +186,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             &["document"]
         }
         "document.compare" => &["before", "after"],
+        "project.annotations" => &["document", "annotations"],
         "project.geometry" => &[
             "document",
             "changes",
@@ -289,6 +292,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 documents::normalize(document)
             }
+        }
+        "project.annotations" => {
+            annotations::apply(object_member(p, "document")?, member(p, "annotations")?)
         }
         "document.compare" => {
             documents::compare(object_member(p, "before")?, object_member(p, "after")?)

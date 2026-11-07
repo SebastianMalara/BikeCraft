@@ -290,3 +290,7 @@ Il risalto sposta il giunto lungo il tratto rettilineo superiore e conserva il r
 ## Incremento BC-013 · Sgolatura composta dell’obliquo
 
 BikeCraft sviluppa e può applicare il profilo sul movimento e sul tratto rettilineo inferiore del piantone. Una prova indipendente integra il volume dell’unione, compresa la zona comune che va contata una volta. La distinta usa il profilo composto per l’estremità inferiore. P50, P51 e P52 restano parziali per sezioni, giunzioni e prove fisiche fuori perimetro. Il registro di parità diretta resta a **1/90**. [Contratto e limiti](miter-templates.md#sgolatura-composta-al-movimento-e-al-piantone)
+
+## Incremento BC-017 · Quote e note laterali
+
+P67 e P69 restano parziali. Studio, CLI e MCP supportano quote lineari, angolari e note nella vista laterale, con riferimenti di modello e punti fissi. Il documento conserva i dati e l’SVG laterale include le quote risolte. Sono aperti altre viste, cartigli, scala fisica, PDF e confronti diretti con Pro. Il registro di parità diretta resta a **1/90**. [Contratto e prove](drawing-annotations.md)

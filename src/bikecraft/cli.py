@@ -38,6 +38,8 @@ def _main():
     p.add_argument('--head-lower-extension-mm',type=float,default=0)
     p.add_argument('--head-upper-extension-mm',type=float,default=0)
     p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv'],default='json')
+    p=sub.add_parser('annotations', help='Replace drawing annotations from a JSON array')
+    p.add_argument('spec',type=Path); p.add_argument('annotations',type=Path)
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -174,6 +176,12 @@ def _main():
         from .studio import serve
         document=load_project(json.loads(args.spec.read_text()) if args.spec else native_runtime.run('project.new',{})['document'])
         serve(document,args.port)
+        return
+    if args.command=='annotations':
+        result = native_runtime.run('project.annotations', {
+            'document':json.loads(args.spec.read_text()), 'annotations':json.loads(args.annotations.read_text()),
+        })
+        print(json.dumps(result['document'], ensure_ascii=False, indent=2))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

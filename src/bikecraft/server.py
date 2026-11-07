@@ -14,6 +14,7 @@ from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, output_root
 from .build_jobs import BuildJobs
 from . import native_runtime
+from .annotations import AnnotationList
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
@@ -495,6 +496,21 @@ def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_hea
 def frame_solve(spec: FrameSpec) -> dict:
     """Solve centreline points and tube cuts, without modifying SolidCraft."""
     return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})
+
+@mcp.tool()
+def project_annotations(document: dict, annotations: AnnotationList) -> dict:
+    """Replace the side-view annotation list. An empty list removes all annotations."""
+    return native_runtime.run("project.annotations", {
+        "document":document, "annotations":[item.model_dump(mode="json") for item in annotations],
+    })
+
+
+@mcp.tool()
+def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
+    """Render the saved frame or assembly, with annotation values and SVG on the side view."""
+    result = native_runtime.preview(document, view)
+    return {"view":view,"svg":result["svg"],"drawing":result["drawing"]}
+
 
 @mcp.tool()
 def frame_draw(spec: FrameSpec, view: str = 'side') -> dict:

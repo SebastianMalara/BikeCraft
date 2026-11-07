@@ -78,6 +78,21 @@ def test_frame_witnesses(case):
     if case == 'bent_seat': assert abs(tangent-spec['seat_angle']) > .1
 
 
+def test_annotation_transaction_preserves_document_and_removes_empty_list():
+    rows = [{'id':'a','kind':'horizontal','label':'','offset_mm':55,
+             'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}]}]
+    for name in ('road','assembly_flat'):
+        original = run('document.normalize', {'document':fixture(name)})['document']
+        document = run('project.annotations', {'document':original,'annotations':rows})['document']
+        target = document.get('frame', document)
+        baseline = original.get('frame', original)
+        assert target['drawing_annotations'] == rows
+        assert target['geometry'] == baseline['geometry']
+        assert target['constraints'] == baseline['constraints']
+        assert run('document.normalize', {'document':document})['document'] == document
+        assert run('project.annotations', {'document':document,'annotations':[]})['document'] == original
+
+
 def test_new_and_legacy_normalize_roundtrip():
     for preset in ('road', 'gravel', 'rigid_mtb'):
         result = run('project.new', {'preset':preset, 'name':'Contract fixture'})

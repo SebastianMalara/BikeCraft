@@ -14,11 +14,18 @@ import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
+import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const fields = $("#fields");
+const drawingAnnotations = bindAnnotations({
+  entry: $("#open-annotations"), dialog: $("#annotation-dialog"), board: drawing,
+  getResult: () => lastResult,
+  commit: (annotations, success, failure) => commitProjectEdit(
+    "project.annotations", {annotations}, "Quote e note aggiornate.", success, failure),
+});
 const nameInput = $("#field-name");
 const newDialog = $("#new-project");
 const newForm = $("#new-project-form");
@@ -2153,6 +2160,7 @@ function syncControls() {
   cargo.setReady(ready);
   steering.setReady(ready);
   workshop.setReady(ready);
+  drawingAnnotations.setReady(ready && renderedView === "side");
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);

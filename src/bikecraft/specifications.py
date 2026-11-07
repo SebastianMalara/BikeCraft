@@ -2,6 +2,7 @@
 from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from .models import FrameSpec, StrictModel
+from .annotations import AnnotationList
 
 
 class Units(StrictModel):
@@ -58,6 +59,7 @@ class SpecDocument(StrictModel):
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
     origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv', 'bikecad_bcad'] = 'native_v1'
@@ -123,7 +125,8 @@ def compare_documents(before: dict, after: dict):
                       for key in FrameSpec.model_fields if a.evidence.get(key)!=b.evidence.get(key)]
     ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
     constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
-    return {'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
+    return {**({'drawing_annotations_changed':True} if a.drawing_annotations != b.drawing_annotations else {}),
+            'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
             'constraints_changes':constraints_changes,
             'requires_geometry_rebuild':bool(geometry_changes),
             'origin_format_changed':a.origin_format!=b.origin_format}

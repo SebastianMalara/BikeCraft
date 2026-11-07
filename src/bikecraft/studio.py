@@ -44,6 +44,7 @@ ASSETS = {
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
+    "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),
     "/core-worker.js": ("core-worker.js", "text/javascript; charset=utf-8"),
     "/wasm/bikecraft_wasm.js": ("wasm/bikecraft_wasm.js", "text/javascript; charset=utf-8"),
     "/wasm/bikecraft_wasm_bg.wasm": ("wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
@@ -68,7 +69,9 @@ def reference_preview(document, view="side"):
             saddle = resolved["seating"]["datums"]["extended_saddle_reference"]
             bb_distance, saddle_distance = handlebar_distances(center, saddle)
             controls.update(bb_to_handlebar=bb_distance, saddle_to_handlebar=saddle_distance)
+    from .annotations import preview_datums
     return {
+        "drawing": {"datums":preview_datums(geometry, resolved),"annotations":[]} if view == "side" else None,
         "document": document.model_dump(mode="json"),
         "controls": controls,
         "constraints": (document.frame if resolved else document).constraints.model_dump(mode="json"),
