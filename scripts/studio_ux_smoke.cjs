@@ -496,6 +496,46 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseLean(page) {
+  const ground = page.locator('.ground-metrics');
+  await ground.locator('summary').press('Enter');
+  const entry = ground.getByRole('button', {name: 'Studia l’inclinazione'});
+  const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
+  await entry.press('Enter');
+  await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
+  await dialog.getByRole('button', {name: 'Configura trasmissione'}).press('Enter');
+  await assertOpenPanel(page, 'panel-drivetrain');
+  const mount = page.locator('#attach-drivetrain');
+  assert.equal(await mount.evaluate((button) => button === document.activeElement), true);
+  const mounted = await editAndReadPreview(page, () => mount.press('Enter'));
+
+  await entry.press('Enter');
+  const angle = dialog.getByLabel('Angolo di inclinazione (°)', {exact: true});
+  await dialog.getByText(/Primo contatto · Pedale destro/).waitFor();
+  assert.equal(await angle.evaluate((input) => input === document.activeElement), true);
+  await angle.fill('81');
+  await dialog.getByText('Scegli un angolo da 0° a 80°.').waitFor();
+  assert.equal(await angle.getAttribute('aria-invalid'), 'true');
+  await angle.fill('20');
+  await dialog.getByText('Posa a 20°.', {exact: true}).waitFor();
+  await dialog.getByLabel('Lato interno').selectOption('left');
+  await dialog.getByText(/Primo contatto · Pedale sinistro/).waitFor();
+  await dialog.getByRole('button', {name: 'Vai al primo contatto'}).press('Enter');
+  await dialog.getByText(/Contatto con il suolo/).waitFor();
+  assert.equal(await angle.evaluate((input) => input === document.activeElement), true);
+  assert.equal(await dialog.locator('[data-lean-part="pedal_left"]').isVisible(), true);
+  await dialog.getByLabel('Posa delle pedivelle').selectOption('current');
+  await dialog.locator('#lean-status').filter({hasText: /^Posa a [\d,]+°\.$/}).waitFor();
+  await angle.fill('75');
+  await dialog.getByText(/Posa a 75°/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-lean-mobile.png')});
+  await angle.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((button) => button === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
+}
+
 async function exerciseDriveSizing(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
   const mounted = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
@@ -2320,6 +2360,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const leanPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    leanPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(leanPage);
+    await leanPage.goto(studioUrl.href);
+    await waitUntilReady(leanPage);
+    await exerciseLean(leanPage);
 
     const sizingPage = await browser.newPage({viewport: {width: 390, height: 844}});
     sizingPage.on('pageerror', (error) => pageErrors.push(error.message));

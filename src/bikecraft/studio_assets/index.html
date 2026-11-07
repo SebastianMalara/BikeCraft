@@ -133,6 +133,7 @@
           </dl>
           <p>Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
           <p>L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+          <button id="open-lean" type="button" disabled>Studia l’inclinazione</button>
         </details>
       </section>
       <aside class="inspector" aria-labelledby="geometry-title">
@@ -485,6 +486,45 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
+    <h2 id="lean-title">Inclinazione e luce a terra</h2>
+    <p id="lean-help">Inclina la bici su un piano con entrambe le gomme a contatto. Lo studio usa sterzo dritto e ingombri rigidi di pedivelle e pedali.</p>
+    <div class="input-grid">
+      <div>
+        <label for="lean-side">Lato interno</label>
+        <select id="lean-side"><option value="right">Destro</option><option value="left">Sinistro</option></select>
+      </div>
+      <div>
+        <label for="lean-phase">Posa delle pedivelle</label>
+        <select id="lean-phase"><option value="lowest">Interna in basso</option><option value="current">Fase del progetto</option></select>
+      </div>
+    </div>
+    <label>Angolo di inclinazione (°)
+      <input id="lean-angle" type="number" min="0" max="80" step="any" value="0" required autofocus>
+    </label>
+    <label>Inclina la bici
+      <input id="lean-slider" type="range" min="0" max="80" step="any" value="0">
+    </label>
+    <p id="lean-status" role="status"></p>
+    <div id="lean-result" hidden>
+      <svg id="lean-plot" role="img" aria-label="Vista frontale di pneumatici, pedali e piano del suolo"></svg>
+      <p>La linea indica il suolo e il punto il movimento centrale. I contorni sovrapposti a terra sono le due gomme.</p>
+      <p id="lean-contact"></p>
+      <button id="lean-jump" type="button" hidden>Vai al primo contatto</button>
+      <div id="lean-missing" hidden>
+        <p>Aggiungi la trasmissione per controllare pedivelle e pedali.</p>
+        <button id="lean-drivetrain" type="button">Configura trasmissione</button>
+      </div>
+      <details>
+        <summary>Distanze dal suolo</summary>
+        <dl id="lean-clearances"></dl>
+      </details>
+    </div>
+    <div class="actions">
+      <button id="lean-retry" type="button" hidden>Riprova il calcolo</button>
+      <button id="lean-close" type="button">Chiudi</button>
+    </div>
+  </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>

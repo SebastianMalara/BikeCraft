@@ -227,6 +227,13 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    add('lean-bare', 'project.lean', {'document': road, 'angle_deg': 25})
+    add('lean-lowest', 'project.lean', {'document': driven, 'angle_deg': 38})
+    lean_mixed = seat_control_step('lean-mixed-wheels', 'project.geometry', {
+        'document': driven, 'wheel_changes': {'front': {'tire_width_mm': 53, 'tire_height_mm': 48}}})
+    add('lean-current-mixed', 'project.lean', {
+        'document': lean_mixed, 'angle_deg': 59, 'phase': 'current', 'side': 'left'})
+    add('lean-out-of-range', 'project.lean', {'document': driven, 'angle_deg': -1})
     add('steering-bare-frame', 'project.steering', {'document': road, 'angle_deg': -30})
     add('steering-with-shoes', 'project.steering', {'document': shoes, 'angle_deg': 20, 'step_deg': 10})
     mounted_steering = seat_control_step('steering-front-mounted', 'assembly.front_end', {'document': road})

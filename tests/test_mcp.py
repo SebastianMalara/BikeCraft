@@ -66,6 +66,10 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert front_clearance['angle_deg'] == 110
             assert len(front_clearance['sweep']['samples']) == 11
             assert 'tire_to_down_tube' in front_clearance['front_clearances']
+            lean = decode_result(await s.call_tool('project_lean', {
+                'document': shoes['document'], 'side': 'left', 'angle_deg': 40}))
+            assert lean['first_contact']['part'] == 'pedal_left'
+            assert lean['has_drivetrain'] and lean['angle_deg'] == 40
 
 
 

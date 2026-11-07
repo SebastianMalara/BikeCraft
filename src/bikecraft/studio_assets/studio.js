@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
@@ -154,6 +155,23 @@ const steering = bindSteering({
     openInspector("panel-drivetrain");
     if (documentState.drivetrain) selectDrivetrain("pedals", true);
     else attachDrivetrain.focus();
+  },
+});
+const lean = bindLean({
+  entry: $("#open-lean"),
+  dialog: $("#lean-dialog"),
+  currentDocument: () => documentState,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.lean", payload, resultOnly: true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  openDrivetrain: () => {
+    openInspector("panel-drivetrain");
+    attachDrivetrain.focus();
   },
 });
 const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
@@ -1876,6 +1894,7 @@ function syncControls() {
   attachDrivetrain.disabled = !ready;
   brakes.setReady(ready);
   steering.setReady(ready);
+  lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");

@@ -222,6 +222,10 @@ P27 e P28 hanno una prima implementazione di studio. Le prove verificano la rota
 
 P29 passa da assente a parziale nell’implementazione BikeCraft. Lo studio calcola intervalli su pose rigide fino a ±110° e distingue una corona generica mancante da un risultato indeterminato. I test controllano la transizione separazione–sovrapposizione sul preset strada e l’invarianza della coppia corona–pneumatico. Restano forma reale della corona, sospensione, altri componenti e confronto diretto con Pro. **Il registro rimane a 1/90.** [Contratto e prove](steering-study.md) · [Guida BikeCAD](https://www.bikecad.ca/fork_crown_clearance).
 
+## Incremento BC-010 · Inclinazione e luce a terra
+
+P30 ha ora una capacità di studio. BikeCraft risolve il piano tangente a entrambe le gomme, anche con profili diversi, e trova il primo contatto delle pedivelle o dei pedali fino a 80°. Le prove verificano la tangenza con pneumatici diversi, la simmetria e il cambio di segno della distanza al contatto. La fase può essere quella del progetto o quella con pedivella interna in basso. L’implementazione usa ingombri generici e il confronto numerico diretto con Pro è ancora da eseguire. **Il registro resta a 1/90.** [Contratto e prove](lean-study.md) · [Guida BikeCAD](https://www.bikecad.ca/lean_angle).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

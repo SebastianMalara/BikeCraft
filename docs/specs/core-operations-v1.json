@@ -108,6 +108,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.lean",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["side", "angle_deg", "phase"],
+      "result": "read-only rigid lean with two tire contacts, crank and pedal clearance and first contact angle",
+      "fixtures": [],
+      "independent_proof": "Upright pedal envelope, mirrored first contact with sign change and independent two-tire support plane and oriented-box distance with unequal tires.",
+      "proof_suite": "tests/test_lean.py",
+      "tests": ["test_first_contact_and_mirror", "test_mixed_tire_tangency_and_current_phase", "test_bare_and_invalid_options"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.steering",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

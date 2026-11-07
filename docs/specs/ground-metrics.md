@@ -26,6 +26,8 @@ In MCP usare `project_geometry` con un assieme e `values.pedal_axle_height` in m
 
 Il comportamento è documentato in BikeCAD Pro 23.2. Il registro P42 attende un confronto diretto. [Definizione BikeCAD](https://www.bikecad.ca/pedal_axle_height) · [Note di versione](https://www.bikecad.ca/version_23).
 
+Lo [studio dell’inclinazione](lean-study.md) usa la geometria del corpo pedale e delle pedivelle per misurare la luce a terra durante il rollio.
+
 ## Sterzo e scavalco
 
 L'asse sterzo nel telaio è `u = (-cos h, sin h)` nel piano XZ, con `h` angolo sterzo dichiarato. Dopo la rotazione si ottiene `u'`. `effective_head_angle_deg = atan2(u'_z, -u'_x)` è riferito al suolo. L'avancorsa `trail_mm` è la coordinata X dell'intersezione tra asse sterzo e suolo meno la X del contatto anteriore: è positiva quando l'intersezione è davanti al contatto. Se l'asse è parallelo al suolo entro `|u'_z| < 1e-12`, l'intersezione non è definita e `trail_mm` è `null`. La lunghezza forcella resta la distanza rettilinea **crown-to-axle**, mentre l'offset è perpendicolare all'asse sterzo; non va confusa con la componente assiale della forcella. [BikeCAD: fork offset](https://www.bikecad.ca/fork_offset) · [BikeCAD: lock frame e ruote](https://www.bikecad.ca/lock_frame).

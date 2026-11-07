@@ -62,6 +62,22 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def project_lean(document: dict, side: Literal["left", "right"] = "right",
+                 angle_deg: float = 0, phase: Literal["lowest", "current"] = "lowest") -> dict:
+    """Study rigid lean from 0 to 80 degrees and first crank or pedal ground contact.
+
+    Both modeled tires remain tangent to level ground at zero steering.
+    Use "lowest" for the inside crank down in the upright ground reference,
+    or "current" to hold the document's crank phase. Only cranks and pedals
+    are checked for contact. A null first_contact means no contact in the
+    study range or no drivetrain, as reported by has_drivetrain.
+    """
+    return native_runtime.run("project.lean", {
+        "document": document, "side": side, "angle_deg": angle_deg, "phase": phase,
+    })
+
+
+@mcp.tool()
 def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
                      tolerance_mm: float = 1, analysis: Literal["toe", "front"] = "toe") -> dict:
     """Study rigid steering around the head axis without editing the project.
