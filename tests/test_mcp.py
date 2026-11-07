@@ -37,6 +37,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert template['template_svg'].startswith('<svg') and 'samples' not in template
             profile = decode_result(await s.call_tool('frame_miter',{**miter_input,'output':'profile'}))
             assert len(profile['samples']) == 721 and 'template_svg' not in profile
+            cad_plan = decode_result(await s.call_tool('frame_plan',{
+                'spec':created['document']['geometry'], 'miter_joints':['top_head']}))
+            assert cad_plan['miter_joints'] == ['top_head']
+            assert cad_plan['miter_cuts']['top_tube'][0]['removed_volume_mm3'] > 0
+
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {
                 'document': created['document'], 'changes': {

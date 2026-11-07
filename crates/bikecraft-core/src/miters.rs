@@ -125,6 +125,61 @@ impl Source {
         self.profile.last().unwrap()[0]
     }
 
+    fn wall_volume_on_ray(&self, radial: Point, target: &Target, depth: f64) -> f64 {
+        let mut total = 0.;
+        let mut hits = Vec::new();
+        for pair in self.profile.windows(2) {
+            let [[s0, w0], [s1, w1]] = [pair[0], pair[1]];
+            let slope = (w1 - w0) / (s1 - s0);
+            let point = add(
+                self.origin,
+                scale(radial, self.radius - depth * (w0 - slope * s0)),
+            );
+            let direction = sub(self.axis, scale(radial, depth * slope));
+            target.intersection(point, direction, s0..s1, &mut hits);
+            let jacobian = |s| {
+                let wall = w0 + slope * (s - s0);
+                (self.radius - depth * wall) * wall
+            };
+            for span in hits.drain(..) {
+                let mid = (span.start + span.end) / 2.;
+                // The polar wall Jacobian is quadratic on each stock interval.
+                total += (span.end - span.start)
+                    * (jacobian(span.start) + 4. * jacobian(mid) + jacobian(span.end))
+                    / 6.;
+            }
+        }
+        total
+    }
+
+    fn overlap_volume(
+        &self,
+        target: &Target,
+        up: Point,
+        side: Point,
+        angles: u32,
+        depths: u32,
+    ) -> f64 {
+        let step = TAU / f64::from(angles);
+        let mut volume = 0.;
+        for i in 0..angles {
+            let (sin, cos) = ((f64::from(i) + 0.5) * step).sin_cos();
+            let radial = add(scale(up, cos), scale(side, sin));
+            for j in 0..=depths {
+                let weight = if j == 0 || j == depths {
+                    1.
+                } else if j % 2 == 1 {
+                    4.
+                } else {
+                    2.
+                };
+                volume += weight
+                    * self.wall_volume_on_ray(radial, target, f64::from(j) / f64::from(depths));
+            }
+        }
+        volume * step / (3. * f64::from(depths))
+    }
+
     fn cut(&self, radial: Point, target: &Target, inner: bool) -> Option<Cut> {
         let mut hits = Vec::new();
         for pair in self.profile.windows(2) {
@@ -175,6 +230,7 @@ pub(crate) fn study(
     resources: &Resources,
     joint: &str,
     head_diameters: Option<[f64; 2]>,
+    measure_volume: bool,
 ) -> CoreResult<Value> {
     let (role, is_head, label) = match joint {
         "top_head" => ("top_tube", true, "Orizzontale → sterzo"),
@@ -294,7 +350,7 @@ pub(crate) fn study(
         min.zip(max).map(|(min, max)| [min, max])
     };
     let svg = (missing == 0).then(|| template(label, status, circumference, &samples));
-    Ok(json!({
+    let mut result = json!({
         "joint": joint, "status":status, "sample_step_deg":360. / STEPS as f64,
         "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":2. * radius,
             "center_to_center_mm":length, "stock_length_mm":tube["stock"]["length"],
@@ -309,7 +365,26 @@ pub(crate) fn study(
         "limitations":["Sampled curves for one joint; verify on actual stock and print at 100%.",
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
             "No secondary notch, weld allowance, structural assessment or change to the STEP model."]
-    }))
+    });
+    if measure_volume {
+        let coarse = source.overlap_volume(&target, up, side, 360, 4);
+        let volume = source.overlap_volume(&target, up, side, 1440, 8);
+        // Project the entire finite envelope on the original tube direction.
+        // This conservative interval is used to reject competing cuts.
+        let axis = unit(sub(b, a))?;
+        let radial_projection = (1. - dot(axis, target.axis).powi(2)).max(0.).sqrt();
+        let [lower, upper] = [start, end].map(|point| dot(sub(point, a), axis));
+        let max_radius = diameters[0].max(diameters[1]) / 2.;
+        result["solid_overlap"] = json!({
+            "volume_mm3":volume,
+            "refinement_delta_mm3":(volume - coarse).abs(),
+            "source_axis_interval_mm":[
+                (lower.min(upper) - max_radius * radial_projection).clamp(0., length),
+                (lower.max(upper) + max_radius * radial_projection).clamp(0., length)
+            ]
+        });
+    }
+    Ok(result)
 }
 
 fn template(label: &str, status: &str, width: f64, samples: &[Sample]) -> String {
@@ -373,6 +448,20 @@ fn template(label: &str, status: &str, width: f64, samples: &[Sample]) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coaxial_overlap_integrates_a_known_annular_volume() {
+        let target = Target::new([20., 0., 0.], [35., 0., 0.], [40.; 2]).unwrap();
+        let source = Source {
+            origin: [0.; 3],
+            axis: [1., 0., 0.],
+            radius: 12.,
+            profile: vec![[0., 1.], [24., 1.], [80., 1.]],
+        };
+        let actual = source.overlap_volume(&target, [0., 0., 1.], [0., 1., 0.], 360, 4);
+        let expected = 15. * std::f64::consts::PI * (12_f64.powi(2) - 11_f64.powi(2));
+        assert!((actual - expected).abs() < EPS);
+    }
 
     #[test]
     fn perpendicular_cylinders_have_known_extrema() {

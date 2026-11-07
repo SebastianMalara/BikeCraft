@@ -17,10 +17,14 @@ from . import native_runtime
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
+MiterJoints = list[Literal['top_head', 'down_head', 'down_bb']]
+
+
 @mcp.tool()
-def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None) -> dict:
-    """Start an isolated persistent CAD build; repeat a key only with the same input and engine."""
-    return BuildJobs().start(document, idempotency_key, source_job_id=source_job_id)
+def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None,
+                    miter_joints: MiterJoints | None = None) -> dict:
+    """Start an isolated persistent CAD build; repeat a key only with the same input, miter selection and engine."""
+    return BuildJobs().start(document, idempotency_key, source_job_id=source_job_id, miter_joints=miter_joints)
 
 @mcp.tool()
 def build_job_status(job_id: str) -> dict:
@@ -486,19 +490,19 @@ def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
     return {'view':view,'svg':native_runtime.preview(document.model_dump(mode='json'),view)['svg']}
 
 @mcp.tool()
-async def assembly_build(document: AssemblyDocument) -> dict:
+async def assembly_build(document: AssemblyDocument, miter_joints: MiterJoints | None = None) -> dict:
     """Export a new SolidCraft and STEP assembly with dimensional checks."""
-    return await build_assembly(document)
+    return await build_assembly(document, miter_joints=miter_joints)
 
 @mcp.tool()
-def frame_plan(spec: FrameSpec) -> dict:
+def frame_plan(spec: FrameSpec, miter_joints: MiterJoints | None = None) -> dict:
     """Preview deterministic SolidCraft commands and limitations; no CAD changes."""
-    return compile_frame(spec)
+    return compile_frame(spec, miter_joints=miter_joints)
 
 @mcp.tool()
-async def frame_build(spec: FrameSpec) -> dict:
+async def frame_build(spec: FrameSpec, miter_joints: MiterJoints | None = None) -> dict:
     """Build a NEW isolated frame document, STEP and validation reports in the configured output directory."""
-    return await build_frame(spec)
+    return await build_frame(spec, miter_joints=miter_joints)
 
 @mcp.tool()
 def catalog_export_database() -> dict:
@@ -548,9 +552,9 @@ def spec_compare(before: dict, after: dict) -> dict:
     return native_runtime.run("document.compare", {"before": before, "after": after})
 
 @mcp.tool()
-async def document_build(document: SpecDocument) -> dict:
+async def document_build(document: SpecDocument, miter_joints: MiterJoints | None = None) -> dict:
     """Build a versioned document through SolidCraft and preserve its evidence beside the artifacts."""
-    return await build_frame(document.geometry,document=document)
+    return await build_frame(document.geometry,document=document, miter_joints=miter_joints)
 
 
 @mcp.tool()

@@ -44,7 +44,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
-| `build_job_start` | document, idempotency_key e source_job_id opzionali | Job persistente nuovo o aggiornamento da una sorgente verificata; [contratto](specs/cad-revision-updates.md) |
+| `build_job_start` | document, idempotency_key, source_job_id e miter_joints opzionali | Job persistente nuovo o aggiornamento da una sorgente verificata, con [tagli opzionali](specs/miter-templates.md#tagli-opzionali-nel-modello-cad); [contratto](specs/cad-revision-updates.md) |
 | `build_job_status` | job_id | Stato del job e verifica degli artefatti |
 | `build_job_cancel` | job_id | Richiesta di annullamento; attendere lo stato terminale |
 | `build_job_retry` | job_id | Nuovo tentativo con lo stesso ID, se motore e input coincidono |

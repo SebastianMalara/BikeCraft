@@ -67,7 +67,7 @@
       "id": "frame.miter",
       "boundary": "core-target",
       "required_payload_fields": ["document", "joint"],
-      "optional_payload_fields": ["head_diameters_mm"],
+      "optional_payload_fields": ["head_diameters_mm", "measure_volume"],
       "result": "read-only sampled outer and inner cuts, finite mating envelope, stock profile and physical SVG template",
       "fixtures": ["road.json", "assembly_flat.json"],
       "proof_suite": "tests/test_rust_miters.py",

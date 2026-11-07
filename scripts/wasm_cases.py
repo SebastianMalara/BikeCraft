@@ -42,7 +42,7 @@ def main():
     add('presets', 'project.presets', {})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
-    add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head'})
+    add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})

@@ -1,0 +1,125 @@
+"""Scope, identity and native/STEP integrity for optional CAD miters."""
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import time
+
+import pytest
+
+from bikecraft import cad_updates, miters_cad, native_runtime
+from bikecraft.assembly import AssemblyDocument
+from bikecraft.build_jobs import BuildJobs, JobConflict
+from bikecraft.solidcraft import BuildValidationError, compile_assembly, compile_frame, validate_step_roundtrip
+from bikecraft.specifications import load_document
+
+
+FIXTURES = Path(__file__).parent / 'fixtures/core_contract/v1'
+
+
+def fixture(name):
+    return json.loads((FIXTURES / f'{name}.json').read_text())
+
+
+def test_miter_plan_tracks_real_body_and_independent_overlap_witnesses():
+    document = load_document(fixture('road'))
+    normal = compile_frame(document.geometry, document=document)
+    assert 'miter_joints' not in normal
+    plan = compile_frame(document.geometry, document=document, miter_joints=list(reversed(miters_cad.JOINTS)))
+    assert plan['miter_joints'] == list(miters_cad.JOINTS)
+    normal_index, index = (cad_updates.plan_index(item) for item in (normal, plan))
+    assert set(normal_index['bodies']) == set(index['bodies'])
+    assert [cut['params']['name'] for cut in index['bodies']['down_tube']['joins']] == ['miter_down_head', 'miter_down_bb']
+    # Independent quadrature of the physical overlap for the Road fixture.
+    top = plan['miter_cuts']['top_tube'][0]
+    down = plan['miter_cuts']['down_tube'][0]
+    assert top['removed_volume_mm3'] == pytest.approx(1634.313812, abs=.05)
+    assert down['removed_volume_mm3'] == pytest.approx(2092.167654, abs=.05)
+    for bad in (['down_head','down_head'], ['seat_head'], 'top_head'):
+        with pytest.raises(ValueError, match='giunzioni'):
+            compile_frame(document.geometry, document=document, miter_joints=bad)
+
+
+def test_miter_plan_rejects_overlapping_port_and_keeps_disjoint_cuts():
+    document = fixture('road')
+
+    def with_port(distance):
+        result = native_runtime.run('assembly.cables', {'document':document, 'changes':{'guides':[
+            {'id':'test-port','kind':'port','tube':'top_tube','reference':'end','distance_mm':distance},
+        ]}})
+        return AssemblyDocument.model_validate(result['document'])
+
+    with pytest.raises(ValueError, match='sovrapposizione'):
+        compile_assembly(with_port(28), miter_joints=['top_head'])
+    plan = compile_assembly(with_port(220), miter_joints=['top_head'])
+    assert plan['cable_port_cuts']['top_tube'] and plan['miter_cuts']['top_tube']
+
+
+def test_miter_roundtrip_keeps_anchored_bounds_volume_and_shell_guards():
+    tube = {'start':[0,0,0],'end':[100,0,0],'stock':{'od':20}}
+    bounds = {'top_tube':miters_cad.stock_bounds(tube,[{'source_axis_interval_mm':[70,100]}])}
+    body = {'name':'top_tube','volume_mm3':4700,'closed':True,'kernel':{'shells':1},
+            'bbox':{'min':[0,-10,-10],'max':[88,10,10]}}
+    candidate = deepcopy(body)
+    candidate['bbox']['max'][0] = 90
+    args = {'single_shell_bodies':{'top_tube'},'miter_bounds':bounds}
+    result = validate_step_roundtrip({'bodies':[body]}, {'bodies':[candidate]}, **args)
+    assert result['body_checks'][0]['max_bbox_error_mm'] == 2
+    assert result['body_checks'][0]['max_stock_bound_error_mm'] == 0
+    for side,index,value in (('min',0,2), ('max',0,101), ('max',1,8)):
+        bad = deepcopy(candidate)
+        bad['bbox'][side][index] = value
+        with pytest.raises(BuildValidationError):
+            validate_step_roundtrip({'bodies':[body]}, {'bodies':[bad]}, **args)
+    for bad in (dict(candidate,kernel={'shells':2}), dict(candidate,volume_mm3=4500)):
+        with pytest.raises(BuildValidationError):
+            validate_step_roundtrip({'bodies':[body]}, {'bodies':[bad]}, **args)
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
+    jobs = BuildJobs(tmp_path)
+    joints = list(miters_cad.JOINTS)
+
+    def completed(record):
+        until = time.monotonic() + 100
+        while time.monotonic() < until:
+            result = jobs.status(record['job_id'])
+            if result['status'] == 'complete':
+                directory = Path(result['result']['directory'])
+                proof = json.loads((directory/'validation.json').read_text())
+                assert proof['miter_joints'] == result['miter_joints']
+                for stage in ('native_roundtrip','step_roundtrip'):
+                    checks = {check['body']:check for check in proof[stage]['body_checks']}
+                    for check in proof['tube_checks']:
+                        if check.get('miter_cuts'):
+                            assert checks[check['body']]['shells'] == 1
+                            assert checks[check['body']]['miter_topology_passed']
+                return result
+            assert result['status'] in ('queued','running','cancelling'), result
+            time.sleep(.1)
+        pytest.fail(f"Timed out waiting for {record['job_id']}")
+
+    document = fixture('road')
+    assembly = jobs.start(fixture('assembly_flat'), 'assembly', miter_joints=joints)
+    original = jobs.start(document, 'all', miter_joints=list(reversed(joints)))
+    custom = deepcopy(document)
+    custom['geometry']['tube_overrides'] = {'top_tube': {
+        'source':'SolidCraft witness', 'stock_length_mm':650,
+        'stations':[{'s_mm':s,'kind':'round','width_mm':28,'height_mm':28,'wall_mm':w}
+                    for s,w in ((0,1.1),(485,.6),(650,.9))],
+    }}
+    custom_job = jobs.start(custom, 'custom', miter_joints=['top_head'])
+    assert jobs.start(document, 'all', miter_joints=joints)['job_id'] == original['job_id']
+    with pytest.raises(JobConflict):
+        jobs.start(document, 'all', miter_joints=['top_head'])
+    original = completed(original)
+    completed(assembly)
+    completed(custom_job)
+    target = deepcopy(document)
+    target['geometry']['reach'] += 3
+    update = completed(jobs.start(target, 'subset', source_job_id=original['job_id'], miter_joints=['top_head']))
+    assert update['result']['update_summary']['replaced'] == ['down_tube']
+    assert 'top_tube' in update['result']['update_summary']['preserved']
+    (tmp_path/update['job_id']/'build-options.json').write_text('{"miter_joints":["down_bb"]}')
+    assert jobs.status(update['job_id'])['error']['code'] == 'artifact_corrupt'

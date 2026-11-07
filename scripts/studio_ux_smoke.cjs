@@ -1929,7 +1929,29 @@ async function exerciseMiters(page) {
   await compute.press('Enter');
   await dialog.locator('#miter-result-title').waitFor({state:'visible'});
   assert.equal(await save.isEnabled(), true);
-  await page.keyboard.press('Escape');
+  const options = dialog.locator('#miter-build-options');
+  assert.equal(await options.evaluate(node => node.open), false);
+  await options.locator('summary').press('Enter');
+  assert.equal(await options.locator('input[value="down_bb"]').isChecked(), true);
+  const build = options.getByRole('button', {name:'Genera 3D con sgolature'});
+  await options.locator('input[value="down_bb"]').press('Space');
+  assert.equal(await build.isDisabled(), true);
+  await options.locator('input[value="down_head"]').press('Space');
+  await options.locator('input[value="down_bb"]').press('Space');
+  await assertNoHorizontalOverflow(page);
+  await options.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-build-mobile.png')});
+  let request;
+  await page.route('**/api/build/start', async route => {
+    request = route.request().postDataJSON();
+    await route.fulfill({json:{job_id:'e'.repeat(32),status:'complete',input_sha256:'hash',
+      attempt:1,error:null,miter_joints:request.miter_joints,body_count:9,download:{}}});
+  });
+  await build.press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#build-status').filter({hasText:'Sgolature selezionate: 2'}).waitFor();
+  assert.deepEqual(request.miter_joints, ['down_head','down_bb']);
+  assert.equal(request.source_job_id, undefined);
+  assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
 }
 
 async function exerciseTubeProfiles(page) {

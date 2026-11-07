@@ -351,3 +351,9 @@ Le prove nel browser a 390 px coprono errore e recupero, apertura del dettaglio,
 In **Tubi e costruzione → Sgolature**, il comando **Studia una giunzione** apre il selettore. Il calcolo mostra profondità, contorni e istruzioni di scala. Il download si abilita quando il profilo è completo. Cambiando giunzione si azzera l’anteprima precedente. L’avviso di contatto sul bordo compare accanto al risultato. L’operazione non modifica il progetto.
 
 Verificati a 390 px tastiera, cambio giunzione, avviso di bordo, download, gestione di un profilo ovale fuori perimetro e recupero scegliendo un’altra giunzione. In Chrome al 200% reale, verifica, download ed Escape da tastiera senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Mobile](../images/miter-mobile.png) · [Zoom 200%](../images/miter-zoom200.png) · [Contratto](miter-templates.md)
+
+## Generazione 3D con sgolature
+
+Nel dialogo di sgolatura, la sezione **Applica sgolature al modello 3D** è chiusa all’apertura. Dopo una dima valida, la giunzione esaminata è preselezionata. Si possono scegliere gli altri tagli e il comando rimane disabilitato senza selezione. Il job mostra il numero di sgolature e il progetto resta modificabile. L’aggiornamento da un modello precedente indica le sgolature conservate. La generazione da zero senza sgolature rimane un’azione distinta.
+
+A 390 px sono stati verificati selezione e deselezione da tastiera, recupero dopo un tubo fuori perimetro e richiesta con le sole giunzioni selezionate. A zoom reale 200% in Chrome sono stati completati selezione da tastiera, job SolidCraft effettivo con tre sgolature e download STEP, senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/cad-miter-mobile.png) · [Zoom 200%](../images/cad-miter-zoom200.png)

@@ -350,6 +350,20 @@ const miterDownload = $("#download-miter");
 const miterStatus = $("#miter-status");
 const miterResult = $("#miter-result");
 const miterPreview = $("#miter-preview");
+const miterBuildOptions = $("#miter-build-options");
+const miterBuild = $("#start-miter-build");
+const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
+const selectedMiters = () => miterChoices.filter(choice => choice.checked).map(choice => choice.value);
+function syncMiterBuild() {
+  miterBuild.disabled = !currentMiter || $("#build").disabled || selectedMiters().length === 0;
+}
+$("#miter-build-selection").addEventListener("change", syncMiterBuild);
+miterBuild.addEventListener("click", () => {
+  if (miterBuild.disabled) return;
+  const joints = selectedMiters();
+  miterDialog.close();
+  startBuild(null, joints);
+});
 let miterRevision = 0;
 let currentMiter;
 
@@ -361,8 +375,11 @@ function clearMiter() {
   miterPreview.replaceChildren();
   miterButton.disabled = false;
   miterDownload.disabled = true;
+  syncMiterBuild();
 }
 miterEntry.addEventListener("click", () => {
+  miterBuildOptions.open = false;
+  for (const choice of miterChoices) choice.checked = false;
   clearMiter();
   miterDialog.showModal();
 });
@@ -387,6 +404,10 @@ $("#miter-form").addEventListener("submit", async (event) => {
       return;
     }
     currentMiter = result;
+    if (!selectedMiters().length) {
+      miterChoices.find(choice => choice.value === result.joint).checked = true;
+    }
+    syncMiterBuild();
     miterStatus.textContent = result.status === "target_end_contact"
       ? "La sgolatura raggiunge il bordo del tubo bersaglio. Verifica la giunzione sul pezzo reale."
       : "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.";
@@ -3147,6 +3168,7 @@ function syncBuild(ready) {
   const active = buildIsActive(record);
   const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
   $("#build").disabled = !canStart;
+  syncMiterBuild();
   $("#build-action-label").textContent = updateSource() ? "Aggiorna 3D" : "Genera 3D";
   $("#build-feedback").hidden = !buildJob;
   if (!buildJob) return;
@@ -3162,6 +3184,8 @@ function syncBuild(ready) {
   const currentMessage = [
     message,
     origin?.input_sha256 ? "Revisione di origine " + origin.input_sha256.slice(0, 12) + "." : null,
+    (record?.miter_joints?.length || buildJob.payload?.miter_joints?.length)
+      ? "Sgolature selezionate: " + (record?.miter_joints?.length || buildJob.payload.miter_joints.length) + "." : null,
     buildIsStale(buildJob) ? "Operazione riferita a una revisione precedente." : null,
   ].filter(Boolean).join(" ");
   if (feedback.textContent !== currentMessage) feedback.textContent = currentMessage;
@@ -3184,6 +3208,7 @@ function syncBuild(ready) {
     $("#build-revision").textContent = [
       completedBuild.name, result.input_sha256?.slice(0, 12),
       Number.isInteger(result.body_count) ? result.body_count + " solidi verificati" : null,
+      result.miter_joints?.length ? result.miter_joints.length + " sgolature" : null,
     ].filter(Boolean).join(" · ");
     $("#build-artifact-state").textContent = stale
       ? "Risultati di una revisione precedente." : "Risultati dell’ultima revisione valida.";
@@ -3326,13 +3351,14 @@ async function runBuildCommand(path, payload) {
   }
 }
 
-function startBuild(source = null) {
+function startBuild(source = null, joints = source?.record.miter_joints ?? []) {
   buildJob = {
     key: documentKey, projectKey, projectGeneration, name: lastResult.effective_geometry.name,
     source: source ? {job_id: source.id, input_sha256: source.record.input_sha256} : null,
     payload: {
       document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID(),
       ...(source && {source_job_id: source.id}),
+      ...(joints.length && {miter_joints: joints}),
     },
   };
   runBuildCommand("/api/build/start", buildJob.payload);
@@ -3346,7 +3372,9 @@ $("#build").addEventListener("click", () => {
   }
   $("#build-source-description").textContent = [
     "Modello di origine", source.name, source.record.input_sha256?.slice(0, 12),
+    source.record.miter_joints?.length ? source.record.miter_joints.length + " sgolature da mantenere" : null,
   ].filter(Boolean).join(" · ");
+  $("#start-fresh-build").textContent = source.record.miter_joints?.length ? "Genera da zero senza sgolature" : "Genera da zero";
   buildOptions.showModal();
 });
 $("#close-build-options").addEventListener("click", () => buildOptions.close());
@@ -3360,7 +3388,8 @@ $("#start-update-build").addEventListener("click", () => {
   buildOptions.close();
   startBuild(source);
 });
-$("#fresh-build-recovery").addEventListener("click", () => startBuild());
+$("#fresh-build-recovery").addEventListener("click", () =>
+  startBuild(null, buildJob?.record?.miter_joints ?? buildJob?.payload?.miter_joints ?? []));
 $("#cancel-build").addEventListener("click", () =>
   runBuildCommand("/api/build/cancel", {job_id: buildJob.record.job_id}));
 $("#retry-build").addEventListener("click", () => {

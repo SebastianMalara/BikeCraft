@@ -16,7 +16,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import sub, unit, cross, norm, radial_axis
 from . import native_runtime
-from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad
+from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad, miters_cad
 
 
 class BuildValidationError(RuntimeError):
@@ -129,12 +129,16 @@ def _native_resolve(operation, document):
     return response, before
 
 
-def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None):
+def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, miter_joints=None):
     document = document or from_geometry(spec, origin_format='legacy_v0.1')
     if document.geometry != spec:
         raise ValueError('Document geometry does not match the requested build')
-    response, binary_sha256 = _native_resolve('frame.solve', document.model_dump(mode='json'))
-    return _compile_frame(spec, response['result'], response, binary_sha256)
+    if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
+    raw = document.model_dump(mode='json')
+    response, binary_sha256 = _native_resolve('frame.solve', raw)
+    plan = _compile_frame(spec, response['result'], response, binary_sha256)
+    miters_cad.apply_to_plan(plan, raw, miters_cad.selection(miter_joints), command)
+    return plan
 
 
 def _compile_frame(spec, geometry, response, binary_sha256):
@@ -234,13 +238,13 @@ def output_root():
     return Path(os.environ.get('BIKECRAFT_OUTPUT_DIR','build/bikecraft')).expanduser().resolve()
 
 
-async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None, source_bundle: Path | None = None):
+async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None, source_bundle: Path | None = None, miter_joints=None):
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
-    return await build_plan(spec, compile_frame(spec, document=document), document, root=root, source_bundle=source_bundle)
+    return await build_plan(spec, compile_frame(spec, document=document, miter_joints=miter_joints), document, root=root, source_bundle=source_bundle)
 
 
-def compile_assembly(document):
+def compile_assembly(document, *, miter_joints=None):
     raw = document.model_dump(mode='json')
     response, binary_sha256 = _native_resolve('assembly.solve', raw)
     assembly = response['result']
@@ -370,20 +374,22 @@ def compile_assembly(document):
             else: raise ValueError('Unsupported mechanical primitive')
             color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b', 'cargo': '#b28055'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
+    miters_cad.apply_to_plan(plan, raw, miters_cad.selection(miter_joints), command)
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
 
 
-async def build_assembly(document, *, root=None, source_bundle: Path | None = None):
-    plan = compile_assembly(document)
+async def build_assembly(document, *, root=None, source_bundle: Path | None = None, miter_joints=None):
+    plan = compile_assembly(document, miter_joints=miter_joints)
     return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root, source_bundle=source_bundle)
 
 
-def validate_custom_tubes(geometry, measurements):
+def validate_custom_tubes(geometry, measurements, *, excluded=()):
     """Reject solid bores, incorrect thickness lofts and misplaced custom tubes."""
     by_name = {body['name']: body for body in measurements['bodies']}
     checks = []
     for role, tube in (geometry.get('tubing') or {}).items():
+        if role in excluded: continue
         name = tubing_cad.body_name(role)
         body = by_name.get(name)
         if body is None or not body.get('closed'):
@@ -468,12 +474,13 @@ def validate_dropout_openings(rear, topologies):
     return checks
 
 
-def validate_frame_bounds(spec, geometry, measurements):
+def validate_frame_bounds(spec, geometry, measurements, *, miter_bounds=None):
     """Check straight tube envelopes against native-core frame datums, in mm."""
     points = geometry['points']
     bodies = {body['name']:body for body in measurements['bodies']}
+    miter_bounds = miter_bounds or {}
     cylinders = [(name, tube['start'], tube['end'], tube['stock']['od'])
-                 for name, tube in geometry['tubes'].items() if name not in (geometry.get('tubing') or {})]
+                 for name, tube in geometry['tubes'].items() if name not in (geometry.get('tubing') or {}) or name in miter_bounds]
     cylinders.extend([('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od),
                       ('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od)])
     checks=[]
@@ -483,10 +490,14 @@ def validate_frame_bounds(spec, geometry, measurements):
         expected={'min':[min(a,b)-r for a,b,r in zip(start,end,extents)],
                   'max':[max(a,b)+r for a,b,r in zip(start,end,extents)]}
         actual=bodies[name]['bbox']
-        error=max(abs(a-b) for edge in ('min','max') for a,b in zip(actual[edge],expected[edge]))
+        if name in miter_bounds:
+            error=miters_cad.stock_bound_error(actual, miter_bounds[name])
+        else:
+            error=max(abs(a-b) for edge in ('min','max') for a,b in zip(actual[edge],expected[edge]))
         if not math.isfinite(error) or error > .1:
             raise BuildValidationError(f'{name}: frame datum envelope differs by {error:g} mm')
-        checks.append({'body':name, 'expected_bbox_mm':expected, 'max_error_mm':error, 'passed':True})
+        checks.append({'body':name, 'expected_bbox_mm':expected, 'max_error_mm':error, 'passed':True,
+                       **({'method':'uncut_envelope_and_anchored_extrema'} if name in miter_bounds else {})})
     return checks
 
 
@@ -610,7 +621,7 @@ def _validate_mechanical_bounds(assembly, measurements, family):
     return checks
 
 
-def validate_step_roundtrip(original, reopened, *, single_shell_bodies=()):
+def validate_step_roundtrip(original, reopened, *, single_shell_bodies=(), miter_bounds=None):
     """Match reopened bodies geometrically; STEP import may rename bodies."""
     def valid_body(body):
         if (not isinstance(body, dict) or body.get('closed') is not True or
@@ -636,7 +647,11 @@ def validate_step_roundtrip(original, reopened, *, single_shell_bodies=()):
         raise BuildValidationError('STEP or native body has invalid bounds, volume or closure')
     remaining = list(imported)
     checks = []
+    miter_bounds = miter_bounds or {}
     for body in source:
+        bounds = miter_bounds.get(body['name'])
+        if bounds and miters_cad.stock_bound_error(body['bbox'], bounds) > .1:
+            raise BuildValidationError(f"{body['name']}: native bounds violate the uncut stock envelope")
         def errors(candidate):
             bbox_error = max(abs(a-b) for edge in ('min', 'max')
                              for a, b in zip(body['bbox'][edge], candidate['bbox'][edge]))
@@ -645,7 +660,8 @@ def validate_step_roundtrip(original, reopened, *, single_shell_bodies=()):
         candidates = [(errors(candidate), index, candidate) for index, candidate in enumerate(remaining)
                       if candidate.get('closed') is True]
         matches = [(err, index, candidate) for err, index, candidate in candidates
-                   if all(math.isfinite(value) for value in err) and err[0] <= .1 and err[1] <= .001
+                   if all(math.isfinite(value) for value in err) and err[1] <= .001
+                   and (miters_cad.stock_bound_error(candidate['bbox'], bounds) <= .1 if bounds else err[0] <= .1)
                    and (body['name'] not in single_shell_bodies or candidate.get('kernel', {}).get('shells') == 1)]
         if not matches:
             raise BuildValidationError(f"{body['name']}: no closed STEP body matches its bounds, volume and required shell count")
@@ -653,6 +669,9 @@ def validate_step_roundtrip(original, reopened, *, single_shell_bodies=()):
         remaining.pop(index)
         checks.append({'body':body['name'], 'step_body':candidate['name'], 'max_bbox_error_mm':err[0],
                        'relative_volume_error':err[1], 'closed':True, 'passed':True})
+        if bounds:
+            checks[-1]['bounds_method'] = 'uncut_envelope_and_anchored_extrema'
+            checks[-1]['max_stock_bound_error_mm'] = miters_cad.stock_bound_error(candidate['bbox'], bounds)
         if body['name'] in single_shell_bodies:
             checks[-1]['shells'] = candidate['kernel']['shells']
     return {'units':'mm', 'body_checks':checks, 'bbox_tolerance_mm':.1,
@@ -684,7 +703,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
         (folder/name).write_text(json.dumps(value,indent=2,allow_nan=False)+'\n')
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
-    write('document.json',document.model_dump())
+    write('document.json',document.model_dump(mode='json'))
     write('interfaces.json',native_runtime.run('frame.interfaces', {'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')}))
     if _binary_identity() != plan['engine_metadata']['binary_sha256']:
         raise native_runtime.NativeCoreUnavailable('Il binario del motore è cambiato durante la preparazione CAD.')
@@ -721,35 +740,58 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     if not measurements.get('bodies') or not all(b.get('closed') for b in measurements['bodies']):
                         raise BuildValidationError('One or more frame bodies are not closed')
                     checks=[]
+                    miter_cuts = plan.get('miter_cuts', {})
+                    miter_bounds = {name:miters_cad.stock_bounds(plan['geometry']['tubes'][name], cuts)
+                                    for name,cuts in miter_cuts.items()}
                     for name,tube in plan['geometry']['tubes'].items():
-                        if name in (plan['geometry'].get('tubing') or {}): continue
+                        if name in (plan['geometry'].get('tubing') or {}) and name not in miter_cuts: continue
                         measured=await call('measure',{'body':name})
                         write(name+'-measure.json',measured)
                         actual=measured['total']['volume_mm3']
                         cuts = plan.get('cable_port_cuts', {}).get(name, [])
-                        removed = sum(cut['removed_volume_mm3'] for cut in cuts)
+                        miters = miter_cuts.get(name, [])
+                        removed = sum(cut['removed_volume_mm3'] for cut in cuts + miters)
                         expected = tube['volume_mm3'] - removed
+                        if expected <= 0:
+                            raise BuildValidationError(f'{name}: cuts consume the entire tube')
                         relative_error = abs(actual - expected) / expected
                         closed = all(b.get('closed') is True for b in measured['bodies'])
-                        if cuts:
+                        if cuts or miters:
                             topology = await call('body_topology', {'body': name, 'faces': 'cylinders'})
+                        if miters and (not miters_cad.has_cut_faces(miters, topology) or
+                                       len(measured['bodies']) != 1 or measured['bodies'][0].get('kernel', {}).get('shells') != 1):
+                            raise BuildValidationError(f'{name}: miter cylinder topology or shell count failed')
+                        if cuts:
                             failed_port = cables_cad.validate_topology(tube, cuts, topology)
                             if failed_port or len(measured['bodies']) != 1 or measured['bodies'][0].get('kernel', {}).get('shells') != 1:
                                 raise BuildValidationError(f'{name}: one-wall cable port topology failed for {failed_port or "host"}')
-                        if not math.isfinite(actual) or relative_error > .001 or not closed:
+                        if (not math.isfinite(actual) or relative_error > .001 or not closed
+                                or (miters and actual >= tube['volume_mm3'])):
                             raise BuildValidationError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
                         if cuts:
                             checks[-1]['cable_ports'] = cuts
                             checks[-1]['cable_port_topology_passed'] = True
-                    checks.extend(validate_custom_tubes(plan['geometry'], measurements))
+                        if miters:
+                            checks[-1]['miter_cuts'] = miters
+                            checks[-1]['miter_topology_passed'] = True
+                    if miter_cuts:
+                        volumes = {body['name']:body['volume_mm3'] for body in measurements['bodies']}
+                        for name, expected in miters_cad.mating_shells(spec, plan['geometry']).items():
+                            actual = volumes[name]
+                            relative_error = abs(actual - expected) / expected
+                            if not math.isfinite(relative_error) or relative_error > .001:
+                                raise BuildValidationError(f'{name}: mating body volume changed')
+                            checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
+                                'relative_error':relative_error,'tolerance':.001,'closed':True,'passed':True})
+                    checks.extend(validate_custom_tubes(plan['geometry'], measurements, excluded=miter_cuts))
                     rear_checks = validate_rear_triangle(plan['geometry'], measurements)
                     if rear_checks:
                         topologies = {side: await call('body_topology', {'body':'rear_dropout_'+side, 'faces':'cylinders'})
                                       for side in ('left', 'drive')}
                         rear_checks.extend(validate_dropout_openings(plan['geometry']['rear_triangle'], topologies))
-                    frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements)
+                    frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements, miter_bounds=miter_bounds)
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
@@ -769,9 +811,23 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     native_reopened = await call('measure', {})
                     write('native-measurements.json', native_reopened)
                     single_shell_bodies = {tubing_cad.body_name(role) for role in plan['geometry'].get('tubing', {})}
+                    single_shell_bodies.update(miter_cuts)
+                    if miter_cuts:
+                        single_shell_bodies.update(('Head_tube_PROXY','BB_shell_PROXY'))
                     if plan['geometry'].get('rear_triangle'):
                         single_shell_bodies.update(rear_triangle_cad.expected_bodies(plan['geometry']['rear_triangle']))
-                    native_check = validate_step_roundtrip(measurements, native_reopened, single_shell_bodies=single_shell_bodies)
+                    async def verify_roundtrip(reopened):
+                        roundtrip = validate_step_roundtrip(measurements, reopened,
+                            single_shell_bodies=single_shell_bodies, miter_bounds=miter_bounds)
+                        for check in roundtrip['body_checks']:
+                            miters = miter_cuts.get(check['body'])
+                            if not miters: continue
+                            topology = await call('body_topology', {'body':check['step_body'], 'faces':'cylinders'})
+                            if not miters_cad.has_cut_faces(miters, topology):
+                                raise BuildValidationError(f"{check['body']}: reopened miter topology does not match")
+                            check['miter_topology_passed'] = True
+                        return roundtrip
+                    native_check = await verify_roundtrip(native_reopened)
                     after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if before_map != after_map: raise BuildValidationError('Native semantic identity changed after reopening')
                     write('semantic-map.json',after_map)
@@ -782,8 +838,10 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     await call('open', {'path':str(step_path)})
                     reopened = await call('measure', {})
                     write('step-measurements.json', reopened)
-                    step_check = validate_step_roundtrip(measurements, reopened, single_shell_bodies=single_shell_bodies)
+                    step_check = await verify_roundtrip(reopened)
                     validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
+                    if miter_cuts:
+                        validation['miter_joints'] = plan['miter_joints']
                     if rear_checks:
                         validation['rear_triangle_checks'] = rear_checks
                     if wheel_checks:
@@ -828,9 +886,13 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     'artifacts':{name:{'sha256':_sha256(folder/name), 'bytes':(folder/name).stat().st_size}
                                  for name in artifact_names},
                     'scope':'Study proxies and envelopes; not manufacturing-qualified.'}
+        if plan.get('miter_joints'):
+            manifest['miter_joints'] = plan['miter_joints']
         write('manifest.json',manifest)
         report={'status':'complete','directory':str(folder),'native':str(folder/'frame.solidcraft'),'step':str(folder/'frame.step'),
                 'body_count':len(design.get('bodies',[])),'limitations':plan['limitations'],'warnings':plan['geometry']['warnings']}
+        if plan.get('miter_joints'):
+            report['miter_joints'] = plan['miter_joints']
         if update_summary is not None:
             report['update_summary'] = update_summary
             report['update_report'] = str(folder/'update-report.json')
