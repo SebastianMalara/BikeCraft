@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindSteering} from "./steering.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -131,6 +132,30 @@ const geometryPanel = disclosure("panel-geometry", "Geometria telaio", "Posizion
 const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, piantone, giunzioni e movimento", "tubes");
 const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
+const steeringEntry = document.createElement("button");
+steeringEntry.id = "open-steering";
+steeringEntry.type = "button";
+steeringEntry.textContent = "Studia la sterzata";
+steeringEntry.disabled = true;
+cockpitPanel.append(steeringEntry);
+const steering = bindSteering({
+  entry: steeringEntry,
+  dialog: $("#steering-dialog"),
+  currentDocument: () => documentState,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.steering", payload, resultOnly: true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  openShoes: () => {
+    openInspector("panel-drivetrain");
+    if (documentState.drivetrain) selectDrivetrain("pedals", true);
+    else attachDrivetrain.focus();
+  },
+});
 const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, rapporti e freni", "drivetrain");
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
@@ -1850,6 +1875,7 @@ function syncControls() {
   seatingPositionMode.disabled = !ready || !documentState.seating;
   attachDrivetrain.disabled = !ready;
   brakes.setReady(ready);
+  steering.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");

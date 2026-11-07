@@ -6,11 +6,11 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 Interrogazione GitHub `gh issue list --state all --limit 100 --json number,title,state`, 6 novembre 2026, circa 21:44–21:46 UTC: 29 issue totali, 10 chiuse e 19 aperte. Include 22 issue BC, sei issue di architettura/epic e una issue di incremento R2; non include pull request. Cinque delle 22 issue BC sono chiuse: #1, #2, #4, #5 e #9. Sono **5/22 ≈ 23% delle issue BC** e **10/29 ≈ 34% di tutte le issue**: indicano solo lo stato amministrativo degli insiemi indicati, non lavoro svolto, parità o percentuale di prodotto completato. La lista è una fotografia e va aggiornata dopo chiusure o nuove issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
 
-Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie assenti per la capacità richiesta: BC-010, 011, 013, 020 e 022. Le altre 17 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. **17 famiglie parziali non significa 17 funzionalità complete né una percentuale di parità.** La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
+Il rapporto di parità raggruppa 22 famiglie BC e considera quattro famiglie assenti per la capacità richiesta (BC-011, 013, 020 e 022). Le altre 18 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. Il numero di famiglie con capacità parziali misura l’ampiezza del lavoro avviato. La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
 
 ## Come leggere la tabella
 
-Il campione comprende **33 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **34 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -38,7 +38,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S14 · BC-014 | Configurare corone/pignoni generici e calcolare rapporti | V | V | V | ? | [Trasmissione](drivetrain-assembly.md); freni, denti e catena reale restano aperti. |
 | S15 · BC-015 | Calcolare massa e baricentro con basi, mancanti e limiti dichiarati | V | V | V | ? | [Testimoni](../../tests/test_mass_bounds.py) · [contratto](mass-bom.md); tolleranze geometriche degli appoggi non propagate. |
 | S16 · BC-016 | Applicare formule Fit Advisor e modello completo del rider | N | N | N | ? | [Matrice](bikecad-coverage.md): sella/reggisella generici sono solo prerequisiti. |
-| S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | N | N | N | ? | [Matrice](bikecad-coverage.md): nessuna certificazione di collisione continua. |
+| S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | P | P | P | ? | [Contratto](steering-study.md). Disponibile la coppia scarpa–gomma; restano gli altri componenti. |
 | S18 · BC-017 | Confrontare due configurazioni e quote cambiate | P | ? | V | ? | [Confronto documenti](../../tests/test_core_contract.py); la vista grafica e il pacchetto tavole completo restano aperti. |
 | S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
 | S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | N | N | N | ? | [Backlog](../planning/BACKLOG.md): un output CNC produttivo richiede postprocessor e profilo macchina verificati. |
@@ -55,6 +55,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S31 · BC-014 | Configurare attacco e gabbia del cambio anteriore e seguire la corona attiva | V | V | V | ? | [Contratto](drivetrain-assembly.md#deragliatore-anteriore-di-studio) · [Prove](../../tests/test_front_derailleur.py). Il modello rappresenta ingombri e pose generiche. |
 | S32 · BC-014 | Configurare il freno a pattino a foro centrale o due perni e misurare portata e sporgenza | V | V | V | ? | [Contratto](disc-brake-assembly.md#freni-a-pattino) · [Prove](../../tests/test_rim_brakes.py). Pista frenante e accoppiamento reale da verificare. |
 | S33 · BC-014 | Configurare piede e tacchetta per lato e misurare punta e tallone dal pedale | V | V | V | ? | [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Prove](../../tests/test_pedal_fit.py). Ritenzione e interferenze in movimento restano aperte. |
+| S34 · BC-010 | Ruotare l’avantreno e misurare i limiti scarpa–pneumatico da −70° a +70° | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Profilo parametrico alla fase impostata. |
 
 ## Maturità e prossima rilevazione
 

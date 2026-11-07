@@ -278,3 +278,10 @@ In **Trasmissione**, il pulsante **Pedali** apre il dettaglio, inizialmente chiu
 La prova include inserimento, conversione del riferimento, recupero da una distanza oltre il profilo, cambio piattaforma/aggancio, selezione contestuale e riapertura JSON. [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette).
 
 Verificati desktop, mobile a 390 px, reflow e zoom reale al 200% in Chrome, con focus mantenuto durante la modifica. Screen reader da verificare. [Vista in pianta](../images/pedal-fit-top-view.png) · [Controlli al 200%](../images/pedal-fit-zoom200.png).
+
+
+## Sterzo e distanza scarpa–pneumatico
+
+In **Forcella e cockpit**, **Studia la sterzata** apre una finestra di sola analisi. Angolo numerico e cursore condividono la posa. Il passo e **Analizza intervallo** danno una scansione su richiesta. La vista in pianta e lo stato distinguono posa, distanza e indeterminazione. **Vai alla posa peggiore di studio** apre l’angolo osservato. Senza scarpe, il collegamento **Configura scarpe** porta alla trasmissione. La chiusura con Escape restituisce il focus al comando di apertura e lascia intatto il documento. [Contratto](steering-study.md).
+
+Verificati desktop, mobile a 390 px, reflow, focus e zoom reale al 200%. La prova copre input non valido, recupero, scansione, vista visibile, posa peggiore e chiusura senza modifiche. Screen reader da verificare. [Vista dello studio](../images/steering-study.png) · [Controlli al 200%](../images/steering-zoom200.png).

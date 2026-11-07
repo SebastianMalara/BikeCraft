@@ -62,6 +62,23 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
+                     tolerance_mm: float = 1) -> dict:
+    """Study rigid steering around the head axis without editing the project.
+
+    Angle is in degrees, positive by the right-hand rule about the upward
+    steering axis. Supply step_deg to sweep -70 to +70 degrees at that
+    maximum interval. Optional shoes use the current crank phase. Returned
+    signed distance bounds compare the shoe envelope with the revolved tire
+    profile. Negative witness values indicate overlap of the study solids.
+    No shoes yields empty clearance results. Fender, exact components and
+    changes of crank phase during steering are outside this analysis.
+    """
+    return native_runtime.run("project.steering", {"document": document, "angle_deg": angle_deg,
+        "step_deg": step_deg, "tolerance_mm": tolerance_mm})
+
+
+@mcp.tool()
 def project_rear_triangle(document: dict, configuration: dict | None = None) -> dict:
     """Return a project with explicit generic stays and dropout plates.
 

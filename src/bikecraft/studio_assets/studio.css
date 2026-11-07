@@ -197,3 +197,15 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 @media(min-width: 1000px) { .board { position: sticky; top: 16px; } }
 
 .hand-contact-link { margin-top: .55rem; }
+
+#steering-dialog { width: min(720px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#open-steering { margin-bottom: 10px; }
+#steering-slider { width: 100%; accent-color: #2c654a; }
+#steering-plot { display: block; width: 100%; height: 210px; background: #f4f8f3; border: 1px solid var(--line); border-radius: 8px; }
+#steering-plot[hidden] { display: none; }
+#steering-plot polygon { fill: #d9c09e; stroke: #78512e; stroke-width: 2; }
+#steering-plot [data-steering-part="tire"] { fill: #c6d9cc; stroke: #2c654a; }
+#steering-plot line { stroke: #4d6d5a; stroke-width: 3; }
+#steering-plot circle { fill: #693d23; }
+#steering-summary li { margin: 8px 0; }
+#steering-summary li button { margin-top: 4px; white-space: normal; }

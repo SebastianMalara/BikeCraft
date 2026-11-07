@@ -85,6 +85,12 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
+class SteeringPayload(DocumentPayload):
+    angle_deg: float = Field(default=0, ge=-70, le=70, strict=True)
+    step_deg: float | None = Field(default=None, ge=1, le=35, strict=True)
+    tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
+
+
 class TubeCut(ContractModel):
     code: StrictStr
     length: float = Field(strict=True)
@@ -93,7 +99,7 @@ class TubeCut(ContractModel):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.rear_triangle': RearTrianglePayload,
+             'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -130,6 +136,10 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.steering':
+        from .steering import analyze
+        solved = resolve_assembly(promote_assembly(load_project(payload.document)))
+        return analyze(solved, payload.angle_deg, payload.step_deg, payload.tolerance_mm)
     if operation == 'project.rear_triangle':
         from .rear_triangle import RearTriangle, defaults
         from .assembly import effective_frame
