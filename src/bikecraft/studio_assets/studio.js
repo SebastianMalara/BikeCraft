@@ -12,6 +12,7 @@ import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
+import {bindTandem} from "./tandem.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
@@ -225,6 +226,21 @@ const bakfiets = bindBakfiets({
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+const tandemEntry = document.createElement("details");
+tandemEntry.className = "advanced-controls";
+tandemEntry.innerHTML = '<summary>Tandem</summary><button type="button" id="open-tandem" disabled>Studia due postazioni</button>';
+cockpitPanel.append(tandemEntry);
+const tandem = bindTandem({
+  entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
     } catch (error) {
       onExportCoreError(error);
       throw error;
@@ -2234,6 +2250,7 @@ function syncControls() {
   cargo.setReady(ready);
   steering.setReady(ready);
   bakfiets.setReady(ready);
+  tandem.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingComparison.setReady(ready && renderedView === "side");

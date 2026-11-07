@@ -134,6 +134,19 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .topology-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .topology-toggle input { width: auto; margin: 0; }
 #drawing [data-extra-tube] { cursor: pointer; }
+#tandem-dialog { width: min(680px, calc(100% - 24px)); }
+#tandem-dialog .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#tandem-dialog .metrics div { border-left: 0; }
+#tandem-dialog .metrics div:nth-child(even) { border-left: 1px solid var(--line); }
+#tandem-dialog .metrics div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+#tandem-status:empty, #tandem-error:empty, #tandem-freshness:empty { display: none; }
+#tandem-plot { display: block; width: 100%; height: clamp(140px, 27vh, 225px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#tandem-plot > * { fill: none; stroke: #536d5f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#tandem-plot .member { stroke: #385947; stroke-width: 4; stroke-linecap: round; }
+#tandem-plot :is(.saddle, .bar, .bb) { stroke: #24392d; stroke-width: 3; }
+#tandem-plot :is(.timing, .final-drive) { stroke: #935424; }
+#tandem-plot .chain.timing { stroke-dasharray: 6 4; }
+#tandem-plot .ground { stroke: #9cae9f; }
 #bakfiets-dialog { width: min(650px, calc(100% - 24px)); }
 #bakfiets-status:empty, #bakfiets-error:empty { display: none; }
 #bakfiets-plot { display: block; width: 100%; height: clamp(140px, 32vh, 250px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }

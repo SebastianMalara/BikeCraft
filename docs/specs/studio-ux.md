@@ -446,6 +446,12 @@ A 390 px sono stati verificati aggiunta, errore e correzione, rimozione, annulla
 
 Le prove coprono cambio di proiezione, posa irraggiungibile e recupero, dati invalidi, download dei parametri, 390 px e zoom effettivo al 200%. Resta la prova con screen reader. [Dialogo a 390 px](../images/bakfiets-mobile.png) · [Zoom al 200%](../images/bakfiets-zoom200.png)
 
+### Contratto BC-020 · Studio tandem
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Tandem**. Distanza e dislivello dei movimenti sono subito disponibili. Le regolazioni delle due postazioni e dei due circuiti si aprono su richiesta. Il risultato precedente viene identificato quando cambiano i parametri e il dialogo riporta il focus al comando. [Contratto](tandem-study.md)
+
+Verificati a 390 px modifica della geometria, segnalazione fuori piano, ripristino, download e ritorno del focus. Al 200% reale sono stati verificati modifica da tastiera, lettura del risultato e chiusura. Resta la prova con screen reader. [Dialogo a 390 px](../images/tandem-mobile.png) · [Zoom al 200%](../images/tandem-zoom200.png)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

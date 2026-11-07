@@ -895,6 +895,39 @@
       <button id="lean-close" type="button">Chiudi</button>
     </div>
   </dialog>
+  <dialog id="tandem-dialog" aria-labelledby="tandem-title">
+    <form>
+      <h2 id="tandem-title">Studio tandem</h2>
+      <p>Il progetto aperto fornisce l’avantreno e il riferimento del carro. Qui puoi aggiungere e regolare la seconda postazione.</p>
+      <div id="tandem-layout" class="input-grid"></div>
+      <details class="advanced-controls">
+        <summary>Selle e manubrio posteriore</summary>
+        <div id="tandem-fit" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Sincronizzazione e trasmissione finale</summary>
+        <div id="tandem-chains" class="input-grid"></div>
+      </details>
+      <div class="actions"><button type="submit" id="tandem-calculate" class="primary">Calcola tandem</button></div>
+      <p id="tandem-status" role="status"></p>
+      <p id="tandem-error" role="alert" class="dialog-error"></p>
+      <section id="tandem-result" hidden>
+        <svg id="tandem-plot" role="img" aria-label="Profilo del tandem con le due catene"></svg>
+        <p>Il tratteggio indica la catena di sincronizzazione. Il tratto continuo indica la trasmissione finale.</p>
+        <p id="tandem-freshness" aria-live="polite"></p>
+        <dl class="metrics">
+          <div><dt>Interasse</dt><dd id="tandem-wheelbase">—</dd></div>
+          <div><dt>Catena di sincronizzazione</dt><dd id="tandem-timing">—</dd></div>
+          <div><dt>Catena finale</dt><dd id="tandem-drive">—</dd></div>
+          <div><dt>Rapporto teorico di cadenza</dt><dd id="tandem-ratio">—</dd></div>
+        </dl>
+      </section>
+      <div class="actions">
+        <button id="tandem-close" type="button">Chiudi</button>
+        <button id="tandem-export" type="button" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
     <form>
       <h2 id="bakfiets-title">Studio cargo a passo lungo</h2>

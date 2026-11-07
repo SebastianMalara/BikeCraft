@@ -42,7 +42,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste, annotazioni laterali e tavole SVG/PDF in scala anche multiprogetto. Include immagini PNG, JPG e BMP, un archivio ZIP di tavole SVG o PDF separate e CSV di costruzione configurabile. Include confronto laterale con revisioni e foto calibrata. Include morph laterale in GIF. Include GIF delle pose di sterzo. Restano sezioni e animazione del rider. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
-| BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo, tubi aggiuntivi e sterzo cargo a due assi. Telaio cargo completo, tandem ed e-bike dedicati restano aperti. | [Topologia](frame-topology.md) · [Cargo](bakfiets-study.md) |
+| BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo, tubi aggiuntivi, sterzo cargo a due assi e studio tandem. Restano documenti CAD cargo e tandem completi ed e-bike dedicate. | [Topologia](frame-topology.md) · [Cargo](bakfiets-study.md) · [Tandem](tandem-study.md) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
 | BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 
@@ -161,6 +161,10 @@ BC-008 resta **parziale e aperta**: yoke mono/bilaterali, dimples, altre variant
 ## Incremento BC-020 · Sterzo remoto cargo
 
 P82 passa a parziale nel report di implementazione. Il modello risolve separatamente asse manubrio e asse forcella, chiusura del tirante, posa della ruota e appoggio neutro delle due gomme. Studio espone pianta, laterale e configurazione scaricabile. CLI e MCP restituiscono lo stesso risultato del core. Restano telaio cargo completo in 3D, cinematica con finecorsa e collisioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](bakfiets-study.md) · [Guida BikeCAD](https://www.bikecad.ca/bakfiets)
+
+## Incremento BC-020 · Tandem a due postazioni
+
+P83 passa a parziale nel report di implementazione. Studio, CLI e MCP calcolano due postazioni, assetto delle ruote e circuiti indipendenti di sincronizzazione e trasmissione finale. Studio mostra il profilo, il rapporto di cadenza e le linee fuori piano. Restano documento CAD tandem, più di due postazioni, interferenze e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](tandem-study.md) · [Guida BikeCAD](https://www.bikecad.ca/tandems)
 
 ## Incremento BC-012 · Distanza ruota–piantone
 

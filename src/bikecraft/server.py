@@ -179,6 +179,15 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
 
 
 @mcp.tool()
+def project_tandem(document: dict, configuration: dict | None = None) -> dict:
+    """Study two tandem stations, wheelbase and both theoretical chain circuits."""
+    payload = {"document": document}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.tandem", payload)
+
+
+@mcp.tool()
 def project_bakfiets(document: dict, handlebar_deg: float = 0,
                      configuration: dict | None = None) -> dict:
     """Solve a long-john cargo study with separate handlebar and fork axes.

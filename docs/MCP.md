@@ -163,3 +163,5 @@ Per un protocollo versionato con errori strutturati, `core_execute` riceve l'ogg
 Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topology` a `project_geometry`. Gli attacchi seguono una frazione della lunghezza sviluppata dei tubi ospiti. Passa `topology: null` per ripristinare la configurazione standard. [Campi, esempio e limiti](specs/frame-topology.md#automazione-e-salvataggio)
 
 `project_bakfiets` usa il progetto come riferimento per carro e asse manubrio. Risolve il tirante fra i due assi, la posa della forcella e l’assetto neutro. Accetta `handlebar_deg` e `configuration` e lascia invariato il progetto. [Parametri, CLI e limiti](specs/bakfiets-study.md#cli-e-mcp)
+
+`project_tandem` risolve due postazioni e i circuiti di sincronizzazione e trasmissione finale. Accetta il progetto di riferimento e una configurazione facoltativa separata. [Parametri, CLI e limiti](specs/tandem-study.md#cli-e-mcp)

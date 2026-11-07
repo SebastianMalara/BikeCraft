@@ -1,5 +1,5 @@
 const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
-const readOnlyOperations = [...libraryOperations, "project.steering", "project.lean", "project.bakfiets", "frame.miter", "frame.workshop"];
+const readOnlyOperations = [...libraryOperations, "project.steering", "project.lean", "project.bakfiets", "project.tandem", "frame.miter", "frame.workshop"];
 const operations = ["project.new", "project.geometry", "project.annotations", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.accessories", "assembly.fenders", "assembly.pump", "assembly.rack", "assembly.cables", "assembly.cargo", "assembly.mass_properties", ...readOnlyOperations];
 const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "cargo", "mass_properties", "component_library"];
 const views = ["side", "top", "cockpit"];

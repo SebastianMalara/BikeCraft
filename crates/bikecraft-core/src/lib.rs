@@ -28,6 +28,7 @@ pub mod rear_gap;
 pub mod rear_triangle;
 mod seating;
 mod steering;
+mod tandem;
 pub mod topology;
 pub mod tubing;
 mod workshop;
@@ -118,6 +119,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.steering",
     "project.lean",
     "project.bakfiets",
+    "project.tandem",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -207,6 +209,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
+        "project.tandem" => &["document", "configuration"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -263,6 +266,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     check_payload(p, fields)?;
     match operation {
         "project.bakfiets" => bakfiets::study(p, resources),
+        "project.tandem" => tandem::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);

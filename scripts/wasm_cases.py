@@ -49,6 +49,14 @@ def main():
         ('cargo-steering-invalid', road, 71, {}),
     ]:
         add(label, 'project.bakfiets', {'document':document, 'handlebar_deg':angle, 'configuration':options})
+    for label, document, options in [
+        ('tandem-standard', road, {}),
+        ('tandem-mounted', assembly, {'stoker_bb_z_mm':26,'timing_captain_teeth':44}),
+        ('tandem-step-through', documents['step_through'], {'boom_x_mm':780}),
+        ('tandem-off-plane', road, {'timing_stoker_line_mm':49}),
+        ('tandem-invalid', road, {'boom_x_mm':0}),
+    ]:
+        add(label, 'project.tandem', {'document':document, 'configuration':options})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
@@ -603,7 +611,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

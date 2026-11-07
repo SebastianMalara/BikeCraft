@@ -110,6 +110,10 @@ class LeanPayload(DocumentPayload):
     phase: Literal["lowest", "current"] = "lowest"
 
 
+class TandemPayload(DocumentPayload):
+    configuration: dict = Field(default_factory=dict)
+
+
 class BakfietsPayload(DocumentPayload):
     configuration: dict = Field(default_factory=dict)
     handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
@@ -162,7 +166,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.annotations': ProjectAnnotations, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -381,6 +385,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
+    if parsed.operation == 'project.tandem':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Tandem studies require the native or WASM core'}])
     if parsed.operation == 'project.bakfiets':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.workshop'):

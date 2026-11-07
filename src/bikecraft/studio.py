@@ -32,6 +32,7 @@ ASSETS = {
     "/fenders.js": ("fenders.js", "text/javascript; charset=utf-8"),
     "/accessories.js": ("accessories.js", "text/javascript; charset=utf-8"),
     "/lean.js": ("lean.js", "text/javascript; charset=utf-8"),
+    "/tandem.js": ("tandem.js", "text/javascript; charset=utf-8"),
     "/bakfiets.js": ("bakfiets.js", "text/javascript; charset=utf-8"),
     "/steering.js": ("steering.js", "text/javascript; charset=utf-8"),
     "/workshop.js": ("workshop.js", "text/javascript; charset=utf-8"),

@@ -232,12 +232,22 @@ impl Drivetrain {
         Ok(())
     }
 }
+pub(crate) fn pitch_radius(pitch_mm: f64, teeth: u32) -> f64 {
+    pitch_mm / (2. * (std::f64::consts::PI / f64::from(teeth)).sin())
+}
+
+pub(crate) fn open_loop_length(distance: f64, r1: f64, r2: f64) -> f64 {
+    let diff = r1 - r2;
+    2. * (distance * distance - diff * diff).sqrt()
+        + std::f64::consts::PI * (r1 + r2)
+        + 2. * diff * (diff / distance).asin()
+}
+
 pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> CoreResult<Value> {
     s.validate()?;
     let rear = vector(&geometry["points"]["rear_axle"])?;
     let radius = frame.rear_bsd / 2. + frame.rear_tire_height;
-    let pitch_radius =
-        |teeth: u32| s.chain_pitch_mm / (2. * (std::f64::consts::PI / f64::from(teeth)).sin());
+    let pitch_radius = |teeth: u32| pitch_radius(s.chain_pitch_mm, teeth);
     let rings: Vec<Vector> = s
         .chainrings
         .iter()
@@ -288,11 +298,7 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
     let r2 = pitch_radius(cog.teeth);
     let diff = r1 - r2;
     let ideal = if offset.abs() <= 1e-6 && distance > diff.abs() {
-        Some(
-            2. * (distance * distance - diff * diff).sqrt()
-                + std::f64::consts::PI * (r1 + r2)
-                + 2. * diff * (diff / distance).asin(),
-        )
+        Some(open_loop_length(distance, r1, r2))
     } else {
         None
     };

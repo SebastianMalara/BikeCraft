@@ -184,6 +184,9 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
     p=sub.add_parser('bakfiets', help='Solve a two-axis cargo steering study')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
@@ -417,6 +420,11 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='tandem':
+        payload = {'document':json.loads(args.spec.read_text())}
+        if args.configuration is not None:
+            payload['configuration'] = json.loads(args.configuration.read_text())
+        result = native_runtime.run('project.tandem',payload)
     elif args.command=='bakfiets':
         payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
         if args.configuration is not None:

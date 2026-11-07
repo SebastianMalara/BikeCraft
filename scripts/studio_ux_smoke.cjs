@@ -1016,6 +1016,51 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseTandem(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Tandem',{exact:true}).press('Enter');
+  const entry = page.locator('#open-tandem');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio tandem'});
+  const solve = dialog.getByRole('button',{name:'Calcola tandem'});
+  const plot = dialog.locator('#tandem-plot');
+  const loop = dialog.locator('#tandem-timing');
+  const drive = dialog.locator('#tandem-drive');
+  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  await plot.waitFor();
+  const previous = await loop.innerText();
+  const initialDrive = await drive.innerText();
+  const sequence = await page.evaluate(()=>window.__previewSequence);
+  assert.equal(await plot.locator('.bb').count(),2);
+  assert.equal(await plot.locator('.chain').count(),2);
+  await boom.fill('0');
+  assert.equal(await boom.evaluate(el=>el.validity.rangeUnderflow),true);
+  assert.equal(await dialog.getByRole('button',{name:'Scarica parametri JSON'}).isDisabled(),true);
+  await boom.fill('805');
+  await solve.press('Enter');
+  await dialog.locator('#tandem-freshness').waitFor({state:'hidden'});
+  assert.notEqual(await loop.innerText(),previous);
+  assert.equal(await drive.innerText(),initialDrive);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-tandem-mobile.png')});
+  await dialog.getByText('Sincronizzazione e trasmissione finale',{exact:true}).press('Enter');
+  const line = dialog.getByLabel('Linea sincronizzazione posteriore (mm)');
+  await line.fill('49');
+  await solve.press('Enter');
+  await loop.filter({hasText:'Fuori piano di 4 mm'}).waitFor();
+  assert.equal(await plot.locator('.chain.timing').count(),0);
+  assert.equal(await plot.locator('.chain.final-drive').count(),1);
+  await line.fill('45');
+  await solve.press('Enter');
+  await plot.locator('.chain.timing').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica parametri JSON'}).press('Enter')]);
+  assert.equal(JSON.parse(await fs.readFile(await file.path(),'utf8')).boom_x_mm,805);
+  assert.equal(await page.evaluate(()=>window.__previewSequence),sequence);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
+}
+
 async function exerciseBakfiets(page) {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
@@ -3709,6 +3754,13 @@ async function run() {
     await waitUntilReady(cargoSteeringPage);
     await exerciseBakfiets(cargoSteeringPage);
     await cargoSteeringPage.close();
+    const tandemPage = await browser.newPage({viewport:{width:390,height:844}});
+    tandemPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(tandemPage);
+    await tandemPage.goto(studioUrl.href);
+    await waitUntilReady(tandemPage);
+    await exerciseTandem(tandemPage);
+    await tandemPage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

@@ -178,6 +178,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.tandem",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration"],
+      "result": "read-only two-station tandem geometry, grounded wheelbase and independent timing and final-drive chain circuits",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Two wheel contacts, relative BB positions, equal-sprocket loop length, unequal-circle tangency and rejected noncoplanar loops.",
+      "proof_suite": "tests/test_tandem.py",
+      "tests": ["test_stations_and_neutral_ground", "test_independent_chain_loops_and_disjoint_planes", "test_invalid_dimensions_and_step_through_reference"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
