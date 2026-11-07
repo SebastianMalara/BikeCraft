@@ -267,7 +267,10 @@ pub(crate) fn apply_geometry_with_components(
         return Err(err("Mode and values must be supplied together"));
     }
     let front_mode = mode.unwrap_or(&d["constraints"]["mode"]);
-    if front_mode == "handlebar_xy" || front_mode == "handlebar_distances" {
+    if ["handlebar_xy", "handlebar_distances", "hand_polar"]
+        .iter()
+        .any(|mode| front_mode == *mode)
+    {
         if front_mode == "handlebar_distances" && saddle_references.is_none() {
             return Err(err(
                 "Handlebar distances require a mounted cockpit and saddle",
@@ -305,6 +308,27 @@ pub(crate) fn apply_geometry_with_components(
             crate::frontend::handlebar_from_distances(
                 previous, old_saddle, saddle, lengths.0, lengths.1,
             )?
+        } else if front_mode == "hand_polar" {
+            let old_contact = crate::frontend::hand_offset(old_front);
+            let contact = crate::frontend::hand_offset(front);
+            let (x, z) = if let Some(target) = values {
+                let distance = number(target, "bb_to_hands")?;
+                let angle = number(target, "bb_to_hands_angle")?;
+                if distance <= 1e-8 || angle <= -180. || angle > 180. {
+                    return Err(err(
+                        "Hand distance must be positive and angle in (-180, 180]",
+                    ));
+                }
+                let (sin, cos) = angle.to_radians().sin_cos();
+                (distance * cos, distance * sin)
+            } else {
+                let (x, z) = (previous[0] + old_contact[0], previous[2] + old_contact[2]);
+                if x.hypot(z) <= 1e-8 {
+                    return Err(err("Hand position must be away from the bottom bracket"));
+                }
+                (x, z)
+            };
+            (x - contact[0], z - contact[2])
         } else if let Some(target) = values {
             let coordinate = |key| {
                 number(target, key).map_err(|_| {
@@ -329,6 +353,7 @@ pub(crate) fn apply_geometry_with_components(
             "front_center_head_length" => &["front_center", "head_length"],
             "handlebar_xy" => &["handlebar_x", "handlebar_z"],
             "handlebar_distances" => &["bb_to_handlebar", "saddle_to_handlebar"],
+            "hand_polar" => &["bb_to_hands", "bb_to_hands_angle"],
             _ => return Err(err("Unknown geometry control mode")),
         };
         let v = values
@@ -407,7 +432,7 @@ pub(crate) fn apply_geometry_with_components(
                 set(g, "stack", stack)?;
                 set(g, "reach", ett - stack * cot)?;
             }
-            "handlebar_xy" | "handlebar_distances" => {}
+            "handlebar_xy" | "handlebar_distances" | "hand_polar" => {}
             _ => {
                 set(g, "head_length", number(values, "head_length")?)?;
                 let reach = number(g, "reach")? + number(values, "front_center")? - axle(g)?.0;

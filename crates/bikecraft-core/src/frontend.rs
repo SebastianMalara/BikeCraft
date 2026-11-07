@@ -19,7 +19,7 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
         .as_object_mut()
         .ok_or_else(|| CoreError::validation("Front end must be an object or null"))?;
     for (field, parameter) in parameters {
-        if field != "handlebar_kind" {
+        if !["handlebar_kind", "drop_hand_position"].contains(&field.as_str()) {
             coerce_number(parameter);
         }
     }
@@ -31,6 +31,24 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 enum BarKind {
     Flat,
     Drop,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DropHandPosition {
+    Tops,
+    Hoods,
+    Drops,
+}
+
+impl DropHandPosition {
+    fn is_hoods(&self) -> bool {
+        matches!(self, Self::Hoods)
+    }
+}
+
+fn is_zero(value: &f64) -> bool {
+    *value == 0.
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -46,6 +64,12 @@ pub(crate) struct FrontEnd {
     stem_bar_clamp_diameter_mm: f64,
     handlebar_clamp_diameter_mm: f64,
     handlebar_kind: BarKind,
+    #[serde(skip_serializing_if = "DropHandPosition::is_hoods")]
+    drop_hand_position: DropHandPosition,
+    #[serde(skip_serializing_if = "is_zero")]
+    hand_offset_x_mm: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    hand_offset_z_mm: f64,
     drop_width_mm: f64,
     drop_reach_mm: f64,
     drop_depth_mm: f64,
@@ -72,6 +96,9 @@ impl Default for FrontEnd {
             stem_bar_clamp_diameter_mm: 31.8,
             handlebar_clamp_diameter_mm: 31.8,
             handlebar_kind: BarKind::Flat,
+            drop_hand_position: DropHandPosition::Hoods,
+            hand_offset_x_mm: 0.,
+            hand_offset_z_mm: 0.,
             drop_width_mm: 420.,
             drop_reach_mm: 75.,
             drop_depth_mm: 120.,
@@ -130,6 +157,12 @@ impl FrontEnd {
                 "Front-end dimensions are out of bounds",
             ));
         }
+        if [self.hand_offset_x_mm, self.hand_offset_z_mm]
+            .iter()
+            .any(|offset| !(-150. ..=150.).contains(offset))
+        {
+            return Err(CoreError::validation("Hand offsets are out of bounds"));
+        }
         if self
             .fork_axle_diameter_mm
             .is_some_and(|value| !(1. < value && value < 50.))
@@ -175,6 +208,45 @@ pub(crate) fn handlebar_offset(front: &FrontEnd, steering: Vector) -> Vector {
         scale(steering, height),
         scale(direction, front.stem_length_mm),
     )
+}
+
+fn flat_grip_offset(front: &FrontEnd) -> Vector {
+    let half = front.handlebar_width_mm / 2.;
+    [
+        -half * front.handlebar_sweep_deg.to_radians().tan(),
+        half,
+        front.handlebar_rise_mm,
+    ]
+}
+
+fn drop_contact_offsets(front: &FrontEnd) -> (Vector, Vector, Vector) {
+    let half = front.drop_width_mm / 2.;
+    let x = 0.8 * front.drop_reach_mm;
+    let z = -front.drop_depth_mm;
+    let outward = -z * front.drop_flare_deg.to_radians().tan();
+    ([0., half, 0.], [x, half, 0.], [x, half + outward, z])
+}
+
+pub(crate) fn hand_offset(front: &FrontEnd) -> Vector {
+    let contact = match front.handlebar_kind {
+        BarKind::Flat => flat_grip_offset(front),
+        BarKind::Drop => {
+            let (tops, hoods, drops) = drop_contact_offsets(front);
+            match front.drop_hand_position {
+                DropHandPosition::Tops => tops,
+                DropHandPosition::Hoods => hoods,
+                DropHandPosition::Drops => drops,
+            }
+        }
+    };
+    add(
+        contact,
+        [front.hand_offset_x_mm, 0., front.hand_offset_z_mm],
+    )
+}
+
+pub fn hand_polar(hand: Vector) -> (f64, f64) {
+    (hand[0].hypot(hand[2]), hand[2].atan2(hand[0]).to_degrees())
 }
 
 pub fn handlebar_distances(bar: Vector, saddle: Vector) -> (f64, f64) {
@@ -295,14 +367,10 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
     ];
     match front.handlebar_kind {
         BarKind::Flat => {
-            let half = front.handlebar_width_mm / 2.;
-            let sweep = front.handlebar_sweep_deg.to_radians().tan();
+            let [x, y, z] = flat_grip_offset(front);
             for (side, sign) in sides {
                 let id = format!("handlebar_{side}");
-                let end = add(
-                    bar_center,
-                    [-half * sweep, sign * half, front.handlebar_rise_mm],
-                );
+                let end = add(bar_center, [x, sign * y, z]);
                 cylinder(&id, bar_center, end, bar_diameter);
                 datums.insert(id, end);
             }
@@ -312,10 +380,11 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
             let reach = front.drop_reach_mm;
             let depth = front.drop_depth_mm;
             let outward = depth * front.drop_flare_deg.to_radians().tan();
+            let (tops, hoods, _) = drop_contact_offsets(front);
             for (side, sign) in sides {
                 let point = |x, y, z| add(bar_center, [x, sign * y, z]);
-                let shoulder = point(0., half, 0.);
-                let hood = point(0.8 * reach, half, 0.);
+                let shoulder = point(tops[0], tops[1], tops[2]);
+                let hood = point(hoods[0], hoods[1], hoods[2]);
                 // A half ellipse joins the horizontal hood and tail tangentially.
                 let curve: [Vector; 9] = std::array::from_fn(|i| {
                     let (sin, cos) = (std::f64::consts::PI * i as f64 / 8.).sin_cos();
@@ -347,6 +416,10 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
             }
             warnings.push("Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.");
         }
+    }
+    let [x, y, z] = hand_offset(front);
+    for (side, sign) in sides {
+        datums.insert(format!("hand_{side}"), add(bar_center, [x, sign * y, z]));
     }
     if datums
         .values()

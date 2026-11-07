@@ -319,7 +319,11 @@ impl Assembly {
                 "Handlebar distances require a mounted cockpit and saddle",
             ));
         }
-        if self.frame["constraints"]["mode"] == "handlebar_xy" && self.front_end.is_none() {
+        if ["handlebar_xy", "hand_polar"]
+            .iter()
+            .any(|mode| self.frame["constraints"]["mode"] == *mode)
+            && self.front_end.is_none()
+        {
             return Err(CoreError::geometry(
                 "Handlebar coordinates require a mounted cockpit",
             ));
@@ -805,7 +809,7 @@ fn apply_assembly_changes(
                         "effective_top_tube_angle" => {
                             json!({"effective_top_tube":ett,"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees()})
                         }
-                        "handlebar_xy" => {
+                        "handlebar_xy" | "hand_polar" => {
                             let front = assembly.front_end.as_ref().ok_or_else(|| {
                                 CoreError::geometry(
                                     "Handlebar coordinates require a mounted cockpit",
@@ -813,7 +817,15 @@ fn apply_assembly_changes(
                             })?;
                             let offset =
                                 frontend::handlebar_offset(front, [-ha.cos(), 0., ha.sin()]);
-                            json!({"handlebar_x":spec.reach + offset[0],"handlebar_z":spec.stack + offset[2]})
+                            let (x, z) = (spec.reach + offset[0], spec.stack + offset[2]);
+                            if mode == "hand_polar" {
+                                let contact = frontend::hand_offset(front);
+                                let (distance, angle) =
+                                    frontend::hand_polar([x + contact[0], 0., z + contact[2]]);
+                                json!({"bb_to_hands":distance,"bb_to_hands_angle":angle})
+                            } else {
+                                json!({"handlebar_x":x,"handlebar_z":z})
+                            }
                         }
                         "front_center_head_length" => {
                             json!({"front_center":geom["points"]["front_axle"][0],"head_length":spec.head_length})

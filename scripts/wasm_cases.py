@@ -204,6 +204,14 @@ def main():
         'front_end_changes':{'stem_length_mm':105}})
     add('bar-distances-unreachable', 'project.geometry', {'document':fitted_bar,
         'mode':'handlebar_distances','values':{'bb_to_handlebar':1,'saddle_to_handlebar':1}})
+    hands = seat_control_step('assembly_hands_driven', 'project.geometry', {'document':seated,
+        'mode':'hand_polar','values':{'bb_to_hands':740,'bb_to_hands_angle':58}})
+    seat_control_step('assembly_hands_drop_edit', 'project.geometry', {'document':hands,
+        'front_end_changes':{'handlebar_kind':'drop','drop_hand_position':'drops','drop_depth_mm':75,
+                             'stem_length_mm':65,'hand_offset_x_mm':7,'hand_offset_z_mm':-4},
+        'seating_changes':{'position_control':{'mode':'clamp_xy','x_mm':-215,'z_mm':680}}})
+    add('hands-invalid-angle', 'project.geometry', {'document':hands, 'mode':'hand_polar',
+        'values':{'bb_to_hands':740,'bb_to_hands_angle':181}})
     add('bar-without-cockpit', 'project.geometry', {'document':road, 'constraints':{'mode':'handlebar_xy'}})
     add('drivetrain-select', 'project.geometry', {'document': driven,
         'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})

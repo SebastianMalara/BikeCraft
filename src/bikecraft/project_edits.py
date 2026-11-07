@@ -107,11 +107,17 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
             keys={'reach_stack':('reach','stack'), 'effective_top_tube_stack':('effective_top_tube','stack'),
                   'effective_top_tube_angle':('effective_top_tube','top_tube_angle'),
                   'front_center_head_length':('front_center','head_length'),
-                  'handlebar_xy':('handlebar_x','handlebar_z')}[selected]
+                  'handlebar_xy':('handlebar_x','handlebar_z'),
+                  'hand_polar':('bb_to_hands','bb_to_hands_angle')}[selected]
             if selected == 'handlebar_xy':
                 from .frontend import handlebar_center
                 x, _, z = handlebar_center(front_end, updated.geometry)
                 controls.update(handlebar_x=x, handlebar_z=z)
+            elif selected == 'hand_polar':
+                from .frontend import hand_offset, hand_polar, handlebar_center
+                from .geometry import add
+                length, hand_angle = hand_polar(add(handlebar_center(front_end, updated.geometry), hand_offset(front_end)))
+                controls.update(bb_to_hands=length, bb_to_hands_angle=hand_angle)
             selected_values={key:controls[key] for key in keys}
             rear=updated.constraints.rear_mode; bb=updated.constraints.bb_mode
             selected_values[rear]=controls[rear]

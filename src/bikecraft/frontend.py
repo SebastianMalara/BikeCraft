@@ -23,6 +23,9 @@ class FrontEndSpec(StrictModel):
     stem_bar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
     handlebar_clamp_diameter_mm: float = Field(default=31.8, gt=15, lt=50)
     handlebar_kind: Literal['flat', 'drop'] = 'flat'
+    drop_hand_position: Literal['tops', 'hoods', 'drops'] = Field(default='hoods', exclude_if=lambda value: value == 'hoods')
+    hand_offset_x_mm: float = Field(default=0, ge=-150, le=150, exclude_if=lambda value: value == 0)
+    hand_offset_z_mm: float = Field(default=0, ge=-150, le=150, exclude_if=lambda value: value == 0)
     drop_width_mm: float = Field(default=420, gt=200, lt=800)
     drop_reach_mm: float = Field(default=75, gt=10, lt=250)
     drop_depth_mm: float = Field(default=120, gt=20, lt=300)
@@ -58,6 +61,27 @@ def handlebar_center(front_end: FrontEndSpec, frame):
     angle = math.radians(frame.head_angle)
     offset = handlebar_offset(front_end, [-math.cos(angle), 0, math.sin(angle)])
     return add([frame.reach, 0, frame.stack], offset)
+
+
+def flat_grip_offset(front):
+    half = front.handlebar_width_mm / 2
+    return [-half*math.tan(math.radians(front.handlebar_sweep_deg)), half, front.handlebar_rise_mm]
+
+
+def drop_contact_offsets(front):
+    half = front.drop_width_mm / 2
+    x, z = .8 * front.drop_reach_mm, -front.drop_depth_mm
+    outward = -z * math.tan(math.radians(front.drop_flare_deg))
+    return {'tops': [0, half, 0], 'hoods': [x, half, 0], 'drops': [x, half + outward, z]}
+
+
+def hand_offset(front):
+    contact = flat_grip_offset(front) if front.handlebar_kind == 'flat' else drop_contact_offsets(front)[front.drop_hand_position]
+    return add(contact, [front.hand_offset_x_mm, 0, front.hand_offset_z_mm])
+
+
+def hand_polar(hand):
+    return math.hypot(hand[0], hand[2]), math.degrees(math.atan2(hand[2], hand[0]))
 
 
 def handlebar_distances(bar, saddle):
@@ -113,10 +137,9 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     warnings = ['Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.',
                 'Fork/tire clearance, steering and component compatibility have not been verified.']
     if front_end.handlebar_kind == 'flat':
-        half = front_end.handlebar_width_mm/2
-        sweep = math.radians(front_end.handlebar_sweep_deg)
-        left = add(bar_center, [-half*math.tan(sweep), half, front_end.handlebar_rise_mm])
-        right = add(bar_center, [-half*math.tan(sweep), -half, front_end.handlebar_rise_mm])
+        x, y, z = flat_grip_offset(front_end)
+        left = add(bar_center, [x, y, z])
+        right = add(bar_center, [x, -y, z])
         for side, end in [('left', left), ('right', right)]:
             cylinder('handlebar_'+side, bar_center, end, front_end.handlebar_clamp_diameter_mm)
             datums['handlebar_'+side] = end
@@ -129,10 +152,11 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
         reach = front_end.drop_reach_mm
         depth = front_end.drop_depth_mm
         outward = depth*math.tan(math.radians(front_end.drop_flare_deg))
+        contacts = drop_contact_offsets(front_end)
         for side, sign in [('left', 1), ('right', -1)]:
             def point(x, y, z): return add(bar_center, [x, sign*y, z])
-            shoulder = point(0, half, 0)
-            hood = point(.8*reach, half, 0)
+            shoulder = point(*contacts['tops'])
+            hood = point(*contacts['hoods'])
             # A half ellipse joins the horizontal hood and tail tangentially
             # in the X/Z plane; flare grows with the vertical drop.
             curve = [point(reach*(.8 + .2*math.sin(math.pi*i/8)),
@@ -146,4 +170,6 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
                            f'handlebar_{side}_hood': hood, f'handlebar_{side}_nose': curve[4],
                            f'handlebar_{side}_drop': curve[-1]})
         warnings.append('Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.')
+    x, y, z = hand_offset(front_end)
+    datums.update(hand_left=add(bar_center, [x, y, z]), hand_right=add(bar_center, [x, -y, z]))
     return {'datums': datums, 'primitives': primitives, 'warnings': warnings}

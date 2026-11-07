@@ -174,7 +174,8 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
                 'effective_top_tube_angle': {'effective_top_tube', 'top_tube_angle'},
                 'front_center_head_length': {'front_center', 'head_length'},
                 'handlebar_xy': {'handlebar_x', 'handlebar_z'},
-                'handlebar_distances': {'bb_to_handlebar', 'saddle_to_handlebar'}}
+                'handlebar_distances': {'bb_to_handlebar', 'saddle_to_handlebar'},
+                'hand_polar': {'bb_to_hands', 'bb_to_hands_angle'}}
     if changes is None: changes = {}
     if not isinstance(changes, dict) or set(changes)-set(FrameSpec.model_fields):
         raise ValueError('Unknown geometry changes')
@@ -216,14 +217,14 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values.values()):
             raise ValueError('Geometry controls must be finite numbers')
     front_mode = mode or data['constraints']['mode']
-    if front_mode in ('handlebar_xy', 'handlebar_distances'):
+    if front_mode in ('handlebar_xy', 'handlebar_distances', 'hand_polar'):
         if front_mode == 'handlebar_distances' and saddle_references is None:
             raise ValueError('Handlebar distances require a mounted cockpit and saddle')
         if front_ends is None:
             raise ValueError('Handlebar coordinates require a mounted cockpit')
         if {'reach', 'stack'}.intersection(changes):
             raise ValueError('Reach and stack are derived when handlebar coordinates drive the geometry')
-        from .frontend import handlebar_center, handlebar_distances, handlebar_from_distances, handlebar_offset
+        from .frontend import hand_offset, handlebar_center, handlebar_distances, handlebar_from_distances, handlebar_offset
         old_front, front = front_ends
         angle = math.radians(geometry['head_angle'])
         offset = handlebar_offset(front, [-math.cos(angle), 0, math.sin(angle)])
@@ -232,6 +233,19 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             old_saddle, saddle = saddle_references
             lengths = (values['bb_to_handlebar'], values['saddle_to_handlebar']) if mode else handlebar_distances(previous, old_saddle)
             x, z = handlebar_from_distances(previous, old_saddle, saddle, *lengths)
+        elif front_mode == 'hand_polar':
+            old_contact, contact = hand_offset(old_front), hand_offset(front)
+            if mode is None:
+                x, z = previous[0] + old_contact[0], previous[2] + old_contact[2]
+                if math.hypot(x, z) <= 1e-8:
+                    raise ValueError('Hand position must be away from the bottom bracket')
+            else:
+                length, angle_deg = values['bb_to_hands'], values['bb_to_hands_angle']
+                if length <= 1e-8 or not -180 < angle_deg <= 180:
+                    raise ValueError('Hand distance must be positive and angle in (-180, 180]')
+                angle = math.radians(angle_deg)
+                x, z = length * math.cos(angle), length * math.sin(angle)
+            x, z = x-contact[0], z-contact[2]
         elif mode is None:
             x, _, z = previous
         else:

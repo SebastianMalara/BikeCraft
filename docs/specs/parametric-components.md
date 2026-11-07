@@ -73,7 +73,17 @@ L’intersezione dei due cerchi determina il punto del manubrio. Fra le soluzion
 
 In MCP, usare `project_geometry` con `mode: "handlebar_distances"` e i campi `values.bb_to_handlebar` e `values.saddle_to_handlebar` in mm. Passare il documento aggiornato e omettere la coppia negli edit successivi per conservare i valori. In CLI usare `geometry --mode handlebar_distances --values …` e poi `front-end` o `seating`. Le normali regole delle quote BB e carro continuano ad applicarsi. La preview include le distanze quando sono montati entrambi i componenti.
 
-Il modo è descritto a partire da BikeCAD Pro 16. La scelta della soluzione speculare e il riferimento a piena estensione sono convenzioni BikeCraft da confrontare con Pro. Il modo distanza e angolo BB–mani resta distinto. [Guida BikeCAD](https://www.bikecad.ca/front_end_6_ways) · [Riferimento sella](https://www.bikecad.ca/rider_compartment).
+Il modo è descritto a partire da BikeCAD Pro 16. La scelta della soluzione speculare e il riferimento a piena estensione sono convenzioni BikeCraft da confrontare con Pro. La posizione delle mani ha il proprio modo, descritto nella sezione seguente. [Guida BikeCAD](https://www.bikecad.ca/front_end_6_ways) · [Riferimento sella](https://www.bikecad.ca/rider_compartment).
+
+### Distanza e angolo BB–mani
+
+Con il cockpit montato, scegliere **Posizione mani dal BB** in **Geometria telaio → Posizione → Modalità e quote calcolate**. Distanza e angolo determinano il punto di presa nella vista laterale. L’origine è al centro del BB. L’angolo è misurato dall’asse X rivolto verso l’anteriore, positivo verso l’alto. La distanza deve essere positiva e l’angolo è espresso in gradi in `(-180, 180]`. Reach e stack si adattano per mantenere la posizione, nel rispetto dei blocchi.
+
+Il manubrio piatto usa le estremità del modello generico come riferimento per le manopole. Per il drop si può scegliere **Presa alta**, **Sulle leve** o **Presa bassa**, rispettivamente spalla, inizio della curva superiore e inizio della presa bassa del profilo generico. Le correzioni X e Z, da −150 a +150 mm, si sommano a quel riferimento. I due punti sono speculari in Y e la distanza usa solo X e Z. Le correzioni seguono gli assi dei profili generici, allineati al telaio. Il riferimento sulle leve è un punto di studio sul manubrio.
+
+Via MCP, passare l’assieme a `project_geometry` con `mode: "hand_polar"` e `values.bb_to_hands` e `values.bb_to_hands_angle`. La preview espone la coppia e i datumi `front_end.datums.hand_left` e `hand_right`. Omettere la coppia negli edit successivi per mantenere la posizione. `front_end_changes` accetta `drop_hand_position` (`tops`, `hoods`, `drops`) e `hand_offset_x_mm` / `hand_offset_z_mm`. In CLI usare `geometry --mode hand_polar --values …` e `front-end --changes …`. Il modo, il cockpit e la geometria risolta si salvano nel JSON. Il valore predefinito sul drop è `hoods` e le correzioni predefinite sono zero, anche nei file precedenti.
+
+BikeCAD Pro 16 documenta un modo polare con prese selezionabili e correzioni relative all’angolo del manubrio. I riferimenti di contatto generici, gli assi di correzione e le misure BikeCraft restano da confrontare direttamente con Pro. [Modo BB–mani](https://www.bikecad.ca/front_end_6_ways) · [Correzioni di presa](https://www.bikecad.ca/hand_position).
 
 ## Famiglie e campi minimi
 

@@ -39,7 +39,7 @@ NUMERIC_GEOMETRY_FIELDS = frozenset({
 
 class GeometryConstraints(StrictModel):
     mode: Literal['reach_stack', 'effective_top_tube_stack', 'effective_top_tube_angle',
-                  'front_center_head_length', 'handlebar_xy', 'handlebar_distances'] = 'reach_stack'
+                  'front_center_head_length', 'handlebar_xy', 'handlebar_distances', 'hand_polar'] = 'reach_stack'
     locked_fields: list[str] = Field(default_factory=list)
     frame_locked: bool = False
     rear_mode: Literal['chainstay', 'rear_horizontal', 'rear_wheel_gap'] = 'chainstay'

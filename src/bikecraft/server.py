@@ -216,6 +216,11 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     With seating mounted as well, mode="handlebar_distances" uses bb_to_handlebar
     and saddle_to_handlebar (mm) to the same clamp center. The saddle reference
     is the configured point at full extension. Omit the pair to preserve both lengths.
+    With a cockpit, mode="hand_polar" takes bb_to_hands (mm) and
+    bb_to_hands_angle (degrees above frame +X) in the side plane. Omit the pair
+    to preserve the hand point when changing bar, stem or contact settings.
+    Set drop_hand_position (tops/hoods/drops) and hand_offset_x_mm/hand_offset_z_mm
+    via front_end_changes. Flat bars use the grip reference.
     """
     payload = {"document": document.model_dump(mode="json"), "mode": mode,
                "values": values, "changes": changes, "constraints": constraints}

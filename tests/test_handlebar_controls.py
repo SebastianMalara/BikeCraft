@@ -12,7 +12,7 @@ def core(request):
         if error:
             assert not response['ok'] and error in response['errors'][0]['message'], response
             return None
-        assert response['ok'], response
+        assert response['ok'], response.get('errors', response)
         return response['result']
     return call
 
@@ -133,3 +133,55 @@ def test_distances_reject_missing_components_tangency_and_locks(core):
     core('assembly.seating', {'document': locked, 'changes': {'saddle_fore_aft_mm': 10}}, 'Locked geometry')
     released = core('project.geometry', {'document': locked, 'constraints': {'mode': 'reach_stack'}})['document']
     assert released['frame']['geometry'] == locked['frame']['geometry']
+
+
+def test_hand_polar_preserves_side_plane_point_through_contact_and_cockpit_edits(core):
+    frame = core('project.new', {'preset': 'gravel'})['document']
+    doc = core('assembly.front_end', {'document': frame})['document']
+    doc = core('assembly.seating', {'document': doc})['document']
+    original = core('assembly.solve', {'document': doc})['front_end']['datums']
+    assert original['hand_left'] == original['handlebar_left']
+    assert original['hand_right'] == original['handlebar_right']
+    assert 'drop_hand_position' not in doc['front_end']
+    chosen = core('project.geometry', {'document': doc, 'constraints': {'mode': 'hand_polar'}})['document']
+    assert chosen['frame']['geometry'] == doc['frame']['geometry']
+
+    target_x = original['hand_left'][0] + 9
+    target_z = original['hand_left'][2] - 6
+    values = {'bb_to_hands': math.hypot(target_x, target_z),
+              'bb_to_hands_angle': math.degrees(math.atan2(target_z, target_x))}
+    driven = core('project.geometry', {'document': chosen, 'mode': 'hand_polar', 'values': values})['document']
+    # The new contact changes both coordinates of the clamp relative to the target.
+    revised = core('project.geometry', {'document': driven, 'changes': {'head_angle': 72},
+        'front_end_changes': {'handlebar_kind': 'drop', 'drop_hand_position': 'tops', 'stem_length_mm': 60,
+                              'hand_offset_x_mm': 7, 'hand_offset_z_mm': -4},
+        'seating_changes': {'position_control': {'mode': 'clamp_xy', 'x_mm': -215, 'z_mm': 680}}})['document']
+    reopened = core('document.normalize', {'document': revised})['document']
+    assert reopened == revised
+    assert revised['frame']['geometry']['seat_angle'] != driven['frame']['geometry']['seat_angle']
+    for contact, landmark in [('tops', 'shoulder'), ('hoods', 'hood'), ('drops', 'drop')]:
+        # Use a short reach and shallow drop so each contact fits the frame domain.
+        reopened = core('assembly.front_end', {'document': reopened, 'changes': {
+            'drop_hand_position': contact, 'drop_reach_mm': 45, 'drop_depth_mm': 55}})['document']
+        datums = core('assembly.solve', {'document': reopened})['front_end']['datums']
+        x, y, z = datums['hand_left']
+        assert (x, z) == pytest.approx((target_x, target_z), abs=1e-8)
+        assert datums['hand_right'] == pytest.approx((x, -y, z), abs=1e-8)
+        assert math.dist(datums['hand_left'], datums[f'handlebar_left_{landmark}']) == pytest.approx(math.hypot(7, -4))
+
+
+def test_hand_polar_requires_cockpit_valid_controls_and_original_locks(core):
+    frame = core('project.new', {'preset': 'road'})['document']
+    core('project.geometry', {'document': frame, 'constraints': {'mode': 'hand_polar'}}, 'require a mounted cockpit')
+    doc = core('assembly.front_end', {'document': frame})['document']
+    for length, angle in [(0, 60), (700, 181)]:
+        core('project.geometry', {'document': doc, 'mode': 'hand_polar',
+            'values': {'bb_to_hands': length, 'bb_to_hands_angle': angle}}, 'Hand distance must be positive')
+    locked = core('project.geometry', {'document': doc,
+        'constraints': {'mode': 'hand_polar', 'locked_fields': ['stack']}})['document']
+    core('assembly.front_end', {'document': locked, 'changes': {'hand_offset_z_mm': 10}}, 'Locked geometry')
+    released = core('project.geometry', {'document': locked, 'constraints': {'mode': 'reach_stack'}})['document']
+    assert released['frame']['geometry'] == locked['frame']['geometry']
+    moved = core('assembly.front_end', {'document': released, 'changes': {'hand_offset_z_mm': 10}})['document']
+    assert moved['frame']['geometry'] == released['frame']['geometry']
+    assert moved['front_end']['hand_offset_z_mm'] == 10
