@@ -243,6 +243,8 @@ struct Assembly {
     front_end: Option<FrontEnd>,
     seating: Option<Seating>,
     drivetrain: Option<Drivetrain>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    brakes: Option<crate::brakes::DiscBrakes>,
     mass_properties: Option<MassProperties>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
@@ -282,6 +284,9 @@ impl Assembly {
         if !value["drivetrain"].is_null() {
             drivetrain::coerce_numbers(&mut value["drivetrain"])?;
         }
+        if !value["brakes"].is_null() {
+            crate::brakes::DiscBrakes::coerce(&mut value["brakes"]);
+        }
         if !value["mass_properties"].is_null() {
             mass_properties::coerce_numbers(&mut value["mass_properties"])?;
         }
@@ -304,6 +309,7 @@ impl Assembly {
             front_end: None,
             seating: None,
             drivetrain: None,
+            brakes: None,
             mass_properties: None,
             component_presets: Default::default(),
         };
@@ -339,6 +345,10 @@ impl Assembly {
         }
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
+        if let Some(brakes) = &self.brakes {
+            brakes.validate()?;
+            brakes.validate_hubs(self.wheels.front.hub_old_mm, self.wheels.rear.hub_old_mm)?;
+        }
         let spec = frame_spec(&self.frame["geometry"])?;
         if self.wheels.rear.hub_old_mm != spec.rear_old {
             return Err(CoreError::validation(
@@ -489,7 +499,19 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     } else {
         Value::Null
     };
+    let brakes = assembly
+        .brakes
+        .as_ref()
+        .map(|brakes| {
+            brakes.resolve(
+                &geometry,
+                assembly.wheels.front.hub_old_mm,
+                assembly.wheels.rear.hub_old_mm,
+            )
+        })
+        .transpose()?;
     Ok(json!({
+        "brakes": brakes,
         "front_end": front_end,
         "seating": resolved_seating,
         "drivetrain": drivetrain,
@@ -569,6 +591,28 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn add_brakes(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    let edits = changes
+        .as_object()
+        .ok_or_else(|| CoreError::validation("Brake changes must be an object"))?;
+    if edits.is_empty() {
+        if assembly.brakes.is_some() {
+            return Ok(json!(assembly));
+        }
+        return apply_assembly_changes(
+            assembly,
+            &json!({"brake_changes":{"front":{},"rear":{}}}),
+            resources,
+        );
+    }
+    apply_assembly_changes(assembly, &json!({"brake_changes":changes}), resources)
+}
+
 pub fn add_mass_properties(
     document: &Value,
     changes: &Value,
@@ -619,6 +663,7 @@ pub fn apply_geometry(
         || !optional_edits(payload, "front_end_changes")?.is_empty()
         || !optional_edits(payload, "seating_changes")?.is_empty()
         || !optional_edits(payload, "drivetrain_changes")?.is_empty()
+        || !optional_edits(payload, "brake_changes")?.is_empty()
         || !optional_edits(payload, "mass_properties_changes")?.is_empty()
     {
         return Err(CoreError::geometry("Component edits require an assembly"));
@@ -637,6 +682,14 @@ fn apply_assembly_changes(
     let seating_changes = optional_edits(payload, "seating_changes")?;
     let drivetrain_changes = optional_edits(payload, "drivetrain_changes")?;
     let mass_changes = optional_edits(payload, "mass_properties_changes")?;
+    let brake_changes = optional_edits(payload, "brake_changes")?;
+    if !brake_changes.is_empty() {
+        assembly.brakes = assembly
+            .brakes
+            .take()
+            .unwrap_or_default()
+            .apply(brake_changes)?;
+    }
     let old_front = assembly.front_end.clone();
     if !front_end_changes.is_empty() {
         let front_end = assembly

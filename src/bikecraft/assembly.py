@@ -8,6 +8,7 @@ from .geometry import solve
 from .frontend import FrontEndSpec, resolve_front_end
 from .seating import SeatingSpec, resolve_seating
 from .drivetrain import DrivetrainSpec, resolve_drivetrain
+from .brakes import DiscBrakes, resolve_brakes
 from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
 from .specifications import SpecDocument, load_document
@@ -53,6 +54,7 @@ class AssemblyDocument(StrictModel):
     front_end: FrontEndSpec | None = None
     seating: SeatingSpec | None = None
     drivetrain: DrivetrainSpec | None = None
+    brakes: DiscBrakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
@@ -64,6 +66,12 @@ class AssemblyDocument(StrictModel):
             raise ValueError('Handlebar coordinates require a mounted cockpit')
         if self.frame.constraints.bb_mode == 'pedal_axle_height' and self.drivetrain is None:
             raise ValueError('Pedal axle height requires a mounted drivetrain')
+        if self.brakes:
+            for side in ("front", "rear"):
+                brake = getattr(self.brakes, side)
+                half_old = getattr(self.wheels, side).hub_old_mm / 2
+                if brake and max(brake.rotor_inset_mm + brake.rotor_thickness_mm/2, brake.mount_inset_mm) >= half_old:
+                    raise ValueError("Brake rotor and mount must remain left of the wheel center")
         if self.wheels.rear.hub_old_mm != self.frame.geometry.rear_old:
             raise ValueError("Rear hub OLD differs from the frame rear OLD")
         if self.front_end is not None and self.front_end.steerer_diameter_mm >= self.frame.geometry.head_id:
@@ -201,6 +209,7 @@ def resolve_assembly(document, *, geometry=None):
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": drivetrain,
+        "brakes": resolve_brakes(document.brakes, geometry, document.wheels),
         "mass_properties": resolve_mass_properties(document, geometry),
         "geometry": geometry,
         "wheels": wheels,

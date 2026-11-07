@@ -24,6 +24,7 @@ from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 
 ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
+    "/brakes.js": ("brakes.js", "text/javascript; charset=utf-8"),
     "/rear-triangle.js": ("rear-triangle.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -64,6 +65,7 @@ def reference_preview(document, view="side"):
         "front_hub_fit": resolved.get("front_hub_fit") if resolved else "not_evaluated",
         "seating": resolved.get("seating") if resolved else None,
         "drivetrain": resolved.get("drivetrain") if resolved else None,
+        "brakes": resolved.get("brakes") if resolved else None,
         "tubing": geometry.get("tubing"),
         "rear_triangle": geometry.get("rear_triangle"),
         "mass_properties": resolved.get("mass_properties") if resolved else None,
@@ -259,6 +261,7 @@ def make_server(document, port):
                     "wheel_changes": wheel_changes, "mode": payload.get("control_mode"),
                     "values": payload.get("controls"), "constraints": payload.get("constraints"),
                     "front_end_changes": payload.get("front_end_changes", {}),
+                    "brake_changes": payload.get("brake_changes", {}),
                 })["document"]
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))

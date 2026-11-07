@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **27 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **28 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -49,6 +49,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S25 · BC-012 | Pilotare X e Z del manubrio dal BB e mantenerle cambiando l’attacco | V | V | V | ? | [Contratto](parametric-components.md#coordinate-pilotanti-del-manubrio) · [Prove di transazione](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
 | S26 · BC-012 | Pilotare le due distanze dirette al manubrio dal BB e dal riferimento sella | V | V | V | ? | [Contratto](parametric-components.md#distanze-pilotanti-sellamanubrio-e-bbmanubrio) · [Prove](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
 | S27 · BC-012 | Pilotare distanza e angolo BB–mani conservando il punto di presa laterale | V | V | V | ? | [Contratto](parametric-components.md#distanza-e-angolo-bbmani) · [Prove](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
+| S28 · BC-014 | Configurare un freno a disco di studio su ciascuna ruota con interasse nominale e pose legate agli assi | V | V | V | ? | [Contratto](disc-brake-assembly.md) · [Prove e CAD](../../tests/test_brakes.py). |
 
 ## Maturità e prossima rilevazione
 

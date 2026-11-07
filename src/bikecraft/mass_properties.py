@@ -99,7 +99,7 @@ class MassProperties(StrictModel):
 
 
 ALL_IDS=('frame','front_wheel','rear_wheel','fork','headset','spacers','stem','handlebar','seatpost','saddle','crankset','cassette','pedal_left','pedal_right')
-LABELS={'frame':'Frame','front_wheel':'Front wheel','rear_wheel':'Rear wheel','fork':'Fork','headset':'Headset','spacers':'Spacers','stem':'Stem','handlebar':'Handlebar','seatpost':'Seatpost','saddle':'Saddle','crankset':'Crankset','cassette':'Cassette','pedal_left':'Left pedal','pedal_right':'Right pedal'}
+LABELS={'frame':'Frame','front_wheel':'Front wheel','rear_wheel':'Rear wheel','fork':'Fork','headset':'Headset','spacers':'Spacers','stem':'Stem','handlebar':'Handlebar','seatpost':'Seatpost','saddle':'Saddle','crankset':'Crankset','cassette':'Cassette','pedal_left':'Left pedal','pedal_right':'Right pedal','front_brake':'Front brake','rear_brake':'Rear brake'}
 
 
 def modeled_ids(document):
@@ -110,6 +110,8 @@ def modeled_ids(document):
         ids+=['stem','handlebar']
     if document.seating is not None: ids+=['seatpost','saddle']
     if document.drivetrain is not None: ids+=['crankset','cassette','pedal_left','pedal_right']
+    if document.brakes:
+        ids.extend(f'{side}_brake' for side in ('front', 'rear') if getattr(document.brakes, side))
     return ids
 
 
@@ -124,6 +126,9 @@ def snapshot(document, identifier):
         result['seating']=data['seating']; result['generator_revisions']['seating']='0.3.0'
     if identifier in ('crankset','cassette','pedal_left','pedal_right'):
         result['drivetrain']=data['drivetrain']; result['generator_revisions']['drivetrain']='0.1.0'
+    if identifier in ('front_brake', 'rear_brake'):
+        result['brake'] = data['brakes'][identifier.removesuffix('_brake')]
+        result['generator_revisions']['brakes'] = '0.1.0'
     return result
 
 

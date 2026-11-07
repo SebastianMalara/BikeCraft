@@ -174,6 +174,21 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     return result
 
 @mcp.tool()
+def assembly_brakes(document: dict, changes: dict | None = None) -> dict:
+    """Add or edit disc brakes in the assembly as study envelopes.
+
+    Empty changes install generic defaults on both wheels if no brakes exist.
+    Pass front and/or rear objects with changed fields, or null to remove a side.
+    Mount families: flat_mount, flat_thru (front only), post_mount, is_mount.
+    Rotor inset is inboard from the left hub face. The caliper angle is measured
+    from forward (+X) towards up (+Z). Bolt pitch is nominal; fit is not evaluated.
+    """
+    result = native_runtime.run("assembly.brakes", {"document": document, "changes": changes or {}})
+    result["brakes"] = native_runtime.run("assembly.solve", {"document": result["document"]})["brakes"]
+    return result
+
+
+@mcp.tool()
 def assembly_mass_properties(document: dict, changes: dict | None = None) -> dict:
     """Add or edit explicit mass evidence and return the resulting analysis.
 
@@ -195,7 +210,7 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
 def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None,
                      seating_changes: dict | None = None, drivetrain_changes: dict | None = None,
-                     front_end_changes: dict | None = None) -> dict:
+                     front_end_changes: dict | None = None, brake_changes: dict | None = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -230,6 +245,8 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
         payload["drivetrain_changes"] = drivetrain_changes
     if front_end_changes is not None:
         payload["front_end_changes"] = front_end_changes
+    if brake_changes is not None:
+        payload["brake_changes"] = brake_changes
     result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result

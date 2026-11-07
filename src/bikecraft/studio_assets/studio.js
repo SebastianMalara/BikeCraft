@@ -1,5 +1,6 @@
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
+import {bindBrakes} from "./brakes.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -127,7 +128,7 @@ const tubesPanel = disclosure("panel-tubes", "Tubi e costruzione", "Catalogo, pi
 const wheelsPanel = disclosure("panel-wheels", "Ruote", "Pneumatici, cerchi e mozzi", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "Forcella e cockpit", "Forcella, serie sterzo, attacco e manubrio", "cockpit");
 const seatingInspector = disclosure("panel-seating", "Sella", "Posizione, reggisella e inserimento", "saddle");
-const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, cassetta e rapporti", "drivetrain");
+const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guarnitura, rapporti e freni", "drivetrain");
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
@@ -216,6 +217,11 @@ let selectedSeating = "post";
 let lastDropperSettings;
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
+const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
+  brakes.setError();
+  commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
+    changes === null ? "Freno rimosso." : "Freno aggiunto.", undefined, (error) => brakes.setError(error.message));
+});
 const drivetrainDetails = $("#drivetrain-details");
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -940,6 +946,7 @@ const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da ri
 const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
 const massLabels = {
   frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
+  front_brake: "Freno anteriore", rear_brake: "Freno posteriore",
   fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
   seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
   pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
@@ -1815,6 +1822,7 @@ function syncControls() {
   attachSeating.disabled = !ready;
   seatingPositionMode.disabled = !ready || !documentState.seating;
   attachDrivetrain.disabled = !ready;
+  brakes.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
@@ -2028,6 +2036,7 @@ function render(result, resetInputs) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
+  brakes.sync(documentState.brakes, result.brakes, resetInputs);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
@@ -2118,6 +2127,7 @@ function previewPayload() {
     Object.assign(seatingChanges, {dropper_travel_mm: 0, dropper_compression_mm: 0});
   }
   const gearChanges = drivetrainChanges();
+  const brakeChanges = brakes.changes();
   return {
     document: documentState,
     changes,
@@ -2128,6 +2138,7 @@ function previewPayload() {
     }),
     ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
     ...(Object.keys(gearChanges).length && {drivetrain_changes: gearChanges}),
+    ...(Object.keys(brakeChanges).length && {brake_changes: brakeChanges}),
     view,
   };
 }
@@ -2216,12 +2227,13 @@ function invalidPreview(error, editPanel, control) {
   previewState = "invalid";
   view = renderedView;
   syncControls();
-  const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel") ?? editPanel;
+  const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel") ?? editPanel;
   const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
   status(message, true);
   if (panel === frontEndPanel) setFrontEndError(message);
   if (panel === seatingPanel) setSeatingError(message);
   if (panel === drivetrainPanel) setDrivetrainError(message);
+  if (panel === brakes.panel) brakes.setError(message);
 }
 
 async function update(ticket, payload, editPanel, control) {
@@ -2258,12 +2270,13 @@ function scheduleUpdate(changed, control = null) {
   setFrontEndError();
   setSeatingError();
   setDrivetrainError();
+  brakes.setError();
   for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
-  const editPanel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel");
+  const editPanel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel");
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
-    const draftPanel = payload.drivetrain_changes ? drivetrainPanel
+    const draftPanel = payload.brake_changes ? brakes.panel : payload.drivetrain_changes ? drivetrainPanel
       : payload.seating_changes ? seatingPanel : hasFrontEndChanges ? frontEndPanel : null;
     previewState = "pending";
     syncControls();
@@ -2449,6 +2462,12 @@ drawing.addEventListener("click", event => {
     openInspector("panel-tubes");
     syncTubeInspector();
     rearTriangle.syncSelection();
+    return;
+  }
+  const brake = event.target.closest("[data-brake]");
+  if (brake) {
+    openInspector("panel-drivetrain");
+    brakes.select(brake.dataset.brake);
     return;
   }
   const drivetrain = event.target.closest("[data-drivetrain]");
@@ -2729,7 +2748,7 @@ $("#save").addEventListener("click", () => {
 $("#export-svg").addEventListener("click", () => {
   const svg = drawing.querySelector("svg").cloneNode(true);
   if (drawing.dataset.rearClearPlan === "true") {
-    for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain]")) overlay.remove();
+    for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain], [data-brake]")) overlay.remove();
   }
   download(svg.outerHTML, "image/svg+xml", "bikecraft-" + renderedView + ".svg");
 });

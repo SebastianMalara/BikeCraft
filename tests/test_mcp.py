@@ -21,6 +21,15 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb'}
             created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
             assert created['document']['geometry']['name']=='Prova'
+            assert 'assembly_brakes' in names
+            braking = decode_result(await s.call_tool('assembly_brakes', {
+                'document': created['document'], 'changes': {'front': {'rotor_diameter_mm': 180}}}))
+            assert braking['brakes']['sides']['front']['bolt_spacing_mm'] == 70
+            changed = decode_result(await s.call_tool('project_geometry', {
+                'document': braking['document'], 'brake_changes': {'rear': {'mount_family': 'post_mount'}}}))
+            resolved_brakes = decode_result(await s.call_tool('assembly_solve', {'document': changed['document']}))
+            assert resolved_brakes['brakes']['sides']['rear']['bolt_spacing_mm'] == 74
+
             controls=created['controls']
             moved=decode_result(await s.call_tool('project_geometry',{
                 'document':created['document'],'mode':'effective_top_tube_stack',
