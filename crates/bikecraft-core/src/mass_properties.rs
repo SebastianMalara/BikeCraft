@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const IDS: [(&str, &str); 17] = [
+const IDS: [(&str, &str); 18] = [
     ("frame", "Frame"),
     ("front_wheel", "Front wheel"),
     ("rear_wheel", "Rear wheel"),
@@ -21,6 +21,7 @@ const IDS: [(&str, &str); 17] = [
     ("front_brake", "Front brake"),
     ("rear_brake", "Rear brake"),
     ("rear_derailleur", "Rear derailleur"),
+    ("front_derailleur", "Front derailleur and mount"),
     ("pedal_right", "Right pedal"),
 ];
 fn one() -> u32 {
@@ -305,6 +306,9 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
         if !doc["drivetrain"]["rear_derailleur"].is_null() {
             ids.push("rear_derailleur");
         }
+        if !doc["drivetrain"]["front_derailleur"].is_null() {
+            ids.push("front_derailleur");
+        }
     }
     for (side, id) in [("front", "front_brake"), ("rear", "rear_brake")] {
         if !doc["brakes"][side].is_null() {
@@ -346,8 +350,17 @@ fn snapshot(doc: &Value, id: &str) -> Value {
         if let Some(parameters) = result["drivetrain"].as_object_mut() {
             parameters.remove("sizing");
             parameters.remove("rear_derailleur");
+            parameters.remove("front_derailleur");
         }
         result["generator_revisions"]["drivetrain"] = json!("0.1.0");
+    }
+    if id == "front_derailleur" {
+        let drive = &doc["drivetrain"];
+        result["front_derailleur"] = json!({
+            "pose":drive["front_derailleur"], "chain_pitch_mm":drive["chain_pitch_mm"],
+            "chainrings":drive["chainrings"], "selected_chainring":drive["selected_chainring"]
+        });
+        result["generator_revisions"]["front_derailleur"] = json!("0.1.0");
     }
     if id == "rear_derailleur" {
         let drive = &doc["drivetrain"];

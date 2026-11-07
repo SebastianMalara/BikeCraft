@@ -4,6 +4,7 @@ from pydantic import Field, StrictInt, field_validator, model_validator
 from .models import StrictModel
 from .drive_sizing import DriveSizing, resolve_sizing
 from .rear_derailleur import RearDerailleurSpec, resolve_rear_derailleur
+from .front_derailleur import FrontDerailleurSpec, resolve_front_derailleur
 
 
 class SprocketSpec(StrictModel):
@@ -37,6 +38,7 @@ class DrivetrainSpec(StrictModel):
     chain_pitch_mm: float = Field(default=12.7, gt=5, lt=30)
     sizing: DriveSizing | None = Field(default=None, exclude_if=lambda value: value is None)
     rear_derailleur: RearDerailleurSpec | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_derailleur: FrontDerailleurSpec | None = Field(default=None, exclude_if=lambda value: value is None)
     chainrings: list[SprocketSpec] = Field(default_factory=_chainrings, min_length=1, max_length=3)
     cassette: list[SprocketSpec] = Field(default_factory=_cassette, min_length=1, max_length=14)
     selected_chainring: StrictInt = Field(default=0, ge=0)
@@ -111,6 +113,11 @@ def resolve_drivetrain(spec, geometry, frame):
         pose, solids = resolve_rear_derailleur(spec.rear_derailleur,
             ring_centers[spec.selected_chainring], cog_centers[spec.selected_cog], r1, r2, pitch_radius)
         derailleur['rear_derailleur'] = pose
+        primitives.extend(solids)
+    if spec.front_derailleur is not None:
+        pose, solids = resolve_front_derailleur(spec.front_derailleur, geometry, frame.seat_od,
+            spec.chainrings, spec.selected_chainring, pitch_radius)
+        derailleur['front_derailleur'] = pose
         primitives.extend(solids)
     return {**derailleur, 'parameters':spec.model_dump(mode='json'),
             'datums':{'bb_origin':[0,0,0],'spindle_axis':[0,1,0],'rear_axle':rear,

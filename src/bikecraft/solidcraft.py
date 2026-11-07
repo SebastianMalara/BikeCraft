@@ -302,6 +302,8 @@ def compile_assembly(document):
         plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
     if (assembly.get('drivetrain') or {}).get('rear_derailleur'):
         plan['limitations'].append('The rear derailleur uses generic pulley and cage solids. The derailleur body, hanger interface and chain route are not CAD solids.')
+    if (assembly.get('drivetrain') or {}).get('front_derailleur'):
+        plan['limitations'].append('The front derailleur uses cage and seat-tube mounting study solids. Fasteners, clamp splits, actuator and the interface to the cage are not modeled.')
     if assembly.get('brakes'):
         plan['limitations'].append('Disc brake track, caliper, mount and adapter are study envelopes. Mount spacing is nominal. Brake fit, threads and load capacity are not evaluated.')
     for family in ('drivetrain', 'brakes'):
@@ -309,10 +311,10 @@ def compile_assembly(document):
             name=family+'_'+primitive['id']
             if primitive['kind'] == 'annulus':
                 axis=primitive['axis']; center=primitive['center_mm']
-                if any(abs(a-b)>1e-8 for a,b in zip(axis,[0,1,0])): raise ValueError('Unsupported mechanical annulus axis')
+                radial = [1, 0, 0] if axis == [0, 1, 0] else unit(cross(axis, [0, 1, 0]))
                 half=primitive['thickness_mm']/2
                 inner,outer=primitive['inner_radius_mm'],primitive['outer_radius_mm']
-                plan['commands'] += revolve_profile(name,center,axis,[1,0,0],
+                plan['commands'] += revolve_profile(name,center,axis,radial,
                     [[-half,inner],[-half,outer],[half,outer],[half,inner]])
             elif primitive['kind'] == 'cylinder':
                 start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start)
@@ -534,7 +536,8 @@ def _validate_mechanical_bounds(assembly, measurements, family):
         kind=primitive['kind']
         if kind == 'annulus':
             center=primitive['center_mm']; r=primitive['outer_radius_mm']; inner=primitive['inner_radius_mm']; t=primitive['thickness_mm']
-            ext=[r,t/2,r]; lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
+            ext=[r*math.sqrt(max(0,1-a*a)) + t/2*abs(a) for a in primitive['axis']]
+            lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
             expected_volume=math.pi*(r*r-inner*inner)*t
         elif kind == 'cylinder':
             start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start); axis=unit(delta); radius=primitive['diameter_mm']/2

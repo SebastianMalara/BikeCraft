@@ -2,6 +2,7 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
+import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindBrakes} from "./brakes.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
@@ -226,6 +227,7 @@ const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
 });
 const drivetrainDetails = $("#drivetrain-details");
 const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));
+const frontDerailleur = bindFrontDerailleur($("#drivetrain-front-derailleur"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -761,13 +763,15 @@ function selectDrivetrain(component, reveal = false) {
     const part = component === "crankset" ? "chainrings" : component;
     const section = $("#drivetrain-" + part);
     section.open = true;
-    if (component === "rear-derailleur") section.querySelector(":scope > summary").focus();
+    if (component.endsWith("-derailleur")) section.querySelector(":scope > summary").focus();
   }
 }
 
-$("#drivetrain-rear-derailleur").addEventListener("toggle", (event) => {
-  if (event.target.open) selectDrivetrain("rear-derailleur");
-});
+for (const component of ["rear-derailleur", "front-derailleur"]) {
+  $("#drivetrain-" + component).addEventListener("toggle", (event) => {
+    if (event.target.open) selectDrivetrain(component);
+  });
+}
 for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
   button.addEventListener("click", () => selectDrivetrain(button.dataset.selectDrivetrain, true));
 }
@@ -953,6 +957,8 @@ function drivetrainChanges() {
   if (sizing !== undefined) changes.sizing = sizing;
   const derailleur = rearDerailleur.changes(current.rear_derailleur);
   if (derailleur !== undefined) changes.rear_derailleur = derailleur;
+  const front = frontDerailleur.changes(current.front_derailleur);
+  if (front !== undefined) changes.front_derailleur = front;
   return changes;
 }
 
@@ -963,6 +969,7 @@ const massLabels = {
   front_brake: "Freno anteriore", rear_brake: "Freno posteriore", rear_derailleur: "Deragliatore posteriore",
   fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
   seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
+  front_derailleur: "Deragliatore anteriore e attacco",
   pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
 };
 
@@ -2052,6 +2059,7 @@ function render(result, resetInputs) {
   syncDrivetrain(result.drivetrain, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
+  frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
