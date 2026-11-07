@@ -440,6 +440,12 @@ In **Tubi e costruzione**, **Topologia del telaio** parte chiuso. Il dialogo riu
 
 A 390 px sono stati verificati aggiunta, errore e correzione, rimozione, annulla e ripeti, salvataggio e riapertura. Al 200% reale sono stati verificati ordine del focus, ripristino dell’orizzontale e ritorno al comando. Resta la prova con screen reader. [Dialogo a 390 px](../images/frame-topology-mobile.png) · [Zoom al 200%](../images/frame-topology-zoom200.png)
 
+### Contratto BC-020 · Sterzo remoto cargo
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Cargo a passo lungo**. Nel dialogo si parte da una posa neutra. Angolo e distanza fra le basi sono in primo piano. Forcella, leve e cassone si aprono su richiesta. Il risultato precedente viene etichettato se i valori cambiano. Il progetto resta disponibile dopo la chiusura e il focus torna al comando. [Contratto](bakfiets-study.md)
+
+Le prove coprono cambio di proiezione, posa irraggiungibile e recupero, dati invalidi, download dei parametri, 390 px e zoom effettivo al 200%. Resta la prova con screen reader. [Dialogo a 390 px](../images/bakfiets-mobile.png) · [Zoom al 200%](../images/bakfiets-zoom200.png)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

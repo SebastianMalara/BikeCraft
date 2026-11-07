@@ -184,6 +184,10 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('bakfiets', help='Solve a two-axis cargo steering study')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
+    p.add_argument('--angle-deg', type=float, default=0)
     p=sub.add_parser('steering', help='Study rigid steering and clearance around the front wheel')
     p.add_argument('spec', type=Path)
     p.add_argument('--analysis', choices=['toe', 'front'], default='toe')
@@ -413,6 +417,11 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='bakfiets':
+        payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
+        if args.configuration is not None:
+            payload['configuration'] = json.loads(args.configuration.read_text())
+        result = native_runtime.run('project.bakfiets',payload)
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})

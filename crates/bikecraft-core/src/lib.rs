@@ -3,6 +3,7 @@
 mod accessories;
 pub mod annotations;
 pub mod assembly;
+mod bakfiets;
 mod brakes;
 mod cables;
 mod cargo;
@@ -116,6 +117,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.rear_triangle",
     "project.steering",
     "project.lean",
+    "project.bakfiets",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -204,6 +206,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -259,6 +262,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     };
     check_payload(p, fields)?;
     match operation {
+        "project.bakfiets" => bakfiets::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);

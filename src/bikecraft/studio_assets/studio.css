@@ -134,6 +134,17 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .topology-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .topology-toggle input { width: auto; margin: 0; }
 #drawing [data-extra-tube] { cursor: pointer; }
+#bakfiets-dialog { width: min(650px, calc(100% - 24px)); }
+#bakfiets-status:empty, #bakfiets-error:empty { display: none; }
+#bakfiets-plot { display: block; width: 100%; height: clamp(140px, 32vh, 250px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#bakfiets-plot :is(polyline, polygon) { fill: none; stroke: #536d5f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#bakfiets-plot .bucket { fill: #dce7d1; stroke: #536745; }
+#bakfiets-plot[data-projection="top"] .tire { stroke-width: 3.5; }
+#bakfiets-plot .front { stroke: #2d5e49; }
+#bakfiets-plot .axis { stroke: #293e31; stroke-width: 4; }
+#bakfiets-plot .tie-rod, #bakfiets-plot .lever { stroke: #975e2c; stroke-width: 2.5; }
+#bakfiets-plot .tie-rod { stroke-dasharray: 7 4; }
+#bakfiets-plot .ground { stroke: #9cae9f; }
 #tube-editor { width: min(520px, calc(100% - 24px)); }
 #rear-triangle-editor { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 .rear-grid { margin-top: 8px; }

@@ -41,6 +41,14 @@ def main():
     add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
+    for label, document, angle, options in [
+        ('cargo-steering-neutral', road, 0, {}),
+        ('cargo-steering-step-through', documents['step_through'], 22, {}),
+        ('cargo-steering-turned', assembly, -43, {'handlebar_arm_mm':66, 'fork_arm_mm':92}),
+        ('cargo-steering-unreachable', road, 65, {'handlebar_arm_mm':150, 'fork_arm_mm':25}),
+        ('cargo-steering-invalid', road, 71, {}),
+    ]:
+        add(label, 'project.bakfiets', {'document':document, 'handlebar_deg':angle, 'configuration':options})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
@@ -595,7 +603,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

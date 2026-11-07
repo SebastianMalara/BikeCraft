@@ -1016,6 +1016,56 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseBakfiets(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  const entry = page.locator('#open-bakfiets');
+  const details = page.getByText('Cargo a passo lungo',{exact:true});
+  await details.press('Enter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio cargo a passo lungo'});
+  const angle = dialog.getByLabel('Angolo manubrio (°)',{exact:true});
+  const plot = dialog.locator('#bakfiets-plot');
+  const solve = dialog.getByRole('button',{name:'Calcola posa'});
+  const save = dialog.getByRole('button',{name:'Scarica parametri JSON'});
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  const before = await page.evaluate(() => window.__previewSequence);
+  assert.equal(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
+  assert.equal(await plot.getAttribute('aria-label'),'Pianta della cinematica cargo');
+  const neutral = await plot.locator('.tie-rod').getAttribute('points');
+  await angle.fill('71');
+  assert.equal(await angle.evaluate(el=>el.validity.rangeOverflow),true);
+  assert.equal(await save.isDisabled(),true);
+  await angle.fill('30');
+  await solve.press('Enter');
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  assert.notEqual(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
+  assert.notEqual(await plot.locator('.tie-rod').getAttribute('points'),neutral);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-bakfiets-mobile.png')});
+  await dialog.getByLabel('Vista dello studio').selectOption('side');
+  assert.equal(await plot.getAttribute('aria-label'),'Profilo laterale dello studio cargo');
+  assert.equal(await plot.locator('.ground').count(),1);
+  const [download] = await Promise.all([page.waitForEvent('download'),save.press('Enter')]);
+  const config = JSON.parse(await fs.readFile(await download.path(),'utf8'));
+  assert.equal(config.front_offset_x_mm,720);
+  assert.equal(config.fork_arm_mm,75);
+  await dialog.getByText('Forcella, tirante e cassone',{exact:true}).press('Enter');
+  await dialog.getByLabel('Leva manubrio (mm)').fill('150');
+  await dialog.getByLabel('Leva forcella (mm)').fill('25');
+  await angle.fill('65');
+  await solve.press('Enter');
+  await dialog.getByText(/Posa irraggiungibile/).waitFor();
+  assert.equal(await plot.locator('.tie-rod').count(),0);
+  await dialog.getByLabel('Leva manubrio (mm)').fill('75');
+  await dialog.getByLabel('Leva forcella (mm)').fill('75');
+  await angle.fill('20');
+  await solve.press('Enter');
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(() => window.__previewSequence),before);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
+}
+
 async function exerciseLean(page) {
   const ground = page.locator('.ground-metrics');
   await ground.locator('summary').press('Enter');
@@ -3652,6 +3702,13 @@ async function run() {
     await waitUntilReady(topologyPage);
     await exerciseFrameTopology(topologyPage);
     await topologyPage.close();
+    const cargoSteeringPage = await browser.newPage({viewport:{width:390,height:844}});
+    cargoSteeringPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cargoSteeringPage);
+    await cargoSteeringPage.goto(studioUrl.href);
+    await waitUntilReady(cargoSteeringPage);
+    await exerciseBakfiets(cargoSteeringPage);
+    await cargoSteeringPage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

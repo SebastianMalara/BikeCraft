@@ -166,6 +166,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.bakfiets",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration", "handlebar_deg"],
+      "result": "read-only two-axis cargo steering, fixed tie rod, neutral ground geometry and bucket envelope",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Equal parallel levers have a one-to-one response. Check the solved nonparallel pose against the rod length and front axis and verify both neutral tire contacts.",
+      "proof_suite": "tests/test_bakfiets.py",
+      "tests": ["test_parallel_axes_with_equal_arms", "test_nonparallel_pose_and_ground_geometry", "test_unreachable_pose_and_invalid_options"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

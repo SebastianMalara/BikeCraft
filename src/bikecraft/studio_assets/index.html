@@ -895,6 +895,36 @@
       <button id="lean-close" type="button">Chiudi</button>
     </div>
   </dialog>
+  <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
+    <form>
+      <h2 id="bakfiets-title">Studio cargo a passo lungo</h2>
+      <p>Usa il telaio aperto come riferimento per il carro e l’asse centrale. Questo studio ha una ruota anteriore e uno sterzo propri.</p>
+      <label>Angolo manubrio (°)<input id="bakfiets-angle" type="number" min="-70" max="70" step="any" value="0" required></label>
+      <div id="bakfiets-geometry" class="input-grid"></div>
+      <details id="bakfiets-details" class="advanced-controls">
+        <summary>Forcella, tirante e cassone</summary>
+        <div id="bakfiets-details-grid" class="input-grid"></div>
+      </details>
+      <div class="actions"><button type="submit" id="bakfiets-calculate" class="primary">Calcola posa</button></div>
+      <p id="bakfiets-status" role="status"></p>
+      <p id="bakfiets-error" role="alert" class="dialog-error"></p>
+      <section id="bakfiets-result" hidden>
+        <label>Vista dello studio<select id="bakfiets-view"><option value="top">Pianta</option><option value="side">Laterale</option></select></label>
+        <svg id="bakfiets-plot" role="img"></svg>
+        <p>Il tratteggio indica il tirante. L’area piena rappresenta il cassone.</p>
+        <p id="bakfiets-pose-state" aria-live="polite"></p>
+        <dl class="metrics">
+          <div><dt>Angolo forcella</dt><dd id="bakfiets-fork-angle">—</dd></div>
+          <div><dt>Lunghezza tirante</dt><dd id="bakfiets-rod">—</dd></div>
+          <div><dt>Interasse in assetto neutro</dt><dd id="bakfiets-wheelbase">—</dd></div>
+        </dl>
+      </section>
+      <div class="actions">
+        <button id="bakfiets-close" type="button">Chiudi</button>
+        <button id="bakfiets-export" type="button" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>

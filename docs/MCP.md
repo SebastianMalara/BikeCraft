@@ -161,3 +161,5 @@ Per un protocollo versionato con errori strutturati, `core_execute` riceve l'ogg
 `project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py). La suite complessiva è documentata nel [rapporto di parità](specs/bikecad-parity-report.md).
 
 Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topology` a `project_geometry`. Gli attacchi seguono una frazione della lunghezza sviluppata dei tubi ospiti. Passa `topology: null` per ripristinare la configurazione standard. [Campi, esempio e limiti](specs/frame-topology.md#automazione-e-salvataggio)
+
+`project_bakfiets` usa il progetto come riferimento per carro e asse manubrio. Risolve il tirante fra i due assi, la posa della forcella e l’assetto neutro. Accetta `handlebar_deg` e `configuration` e lascia invariato il progetto. [Parametri, CLI e limiti](specs/bakfiets-study.md#cli-e-mcp)

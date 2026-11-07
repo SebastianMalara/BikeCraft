@@ -179,6 +179,21 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
 
 
 @mcp.tool()
+def project_bakfiets(document: dict, handlebar_deg: float = 0,
+                     configuration: dict | None = None) -> dict:
+    """Solve a long-john cargo study with separate handlebar and fork axes.
+
+    The tie rod keeps its neutral length. Report the fork pose or an
+    unreachable state, the neutral wheelbase and bucket envelope. The
+    input document is a rear-frame reference and remains unchanged.
+    """
+    payload = {"document": document, "handlebar_deg": handlebar_deg}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.bakfiets", payload)
+
+
+@mcp.tool()
 def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
                      tolerance_mm: float = 1, analysis: Literal["toe", "front"] = "toe") -> dict:
     """Study rigid steering around the head axis without editing the project.

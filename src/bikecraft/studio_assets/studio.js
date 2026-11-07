@@ -12,6 +12,7 @@ import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
+import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
@@ -213,6 +214,21 @@ const steering = bindSteering({
     openInspector("panel-drivetrain");
     if (documentState.drivetrain) selectDrivetrain("pedals", true);
     else attachDrivetrain.focus();
+  },
+});
+const bakfietsEntry = document.createElement("details");
+bakfietsEntry.className = "advanced-controls";
+bakfietsEntry.innerHTML = '<summary>Cargo a passo lungo</summary><button type="button" id="open-bakfiets" disabled>Studia lo sterzo remoto</button>';
+cockpitPanel.append(bakfietsEntry);
+const bakfiets = bindBakfiets({
+  entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
   },
 });
 const lean = bindLean({
@@ -2217,6 +2233,7 @@ function syncControls() {
   cables.setReady(ready);
   cargo.setReady(ready);
   steering.setReady(ready);
+  bakfiets.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingComparison.setReady(ready && renderedView === "side");
