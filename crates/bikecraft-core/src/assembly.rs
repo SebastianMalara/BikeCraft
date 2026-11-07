@@ -312,6 +312,11 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.frame["constraints"]["mode"] == "handlebar_xy" && self.front_end.is_none() {
+            return Err(CoreError::geometry(
+                "Handlebar coordinates require a mounted cockpit",
+            ));
+        }
         if self.frame["constraints"]["bb_mode"] == "pedal_axle_height" && self.drivetrain.is_none()
         {
             return Err(CoreError::geometry(
@@ -621,6 +626,19 @@ fn apply_assembly_changes(
     let seating_changes = optional_edits(payload, "seating_changes")?;
     let drivetrain_changes = optional_edits(payload, "drivetrain_changes")?;
     let mass_changes = optional_edits(payload, "mass_properties_changes")?;
+    let old_front = assembly.front_end.clone();
+    if !front_end_changes.is_empty() {
+        let front_end = assembly
+            .front_end
+            .as_ref()
+            .ok_or_else(|| CoreError::geometry("Aggiungi prima forcella e cockpit."))?;
+        let mut revised = json!(front_end);
+        if let Some(parameters) = revised.as_object_mut() {
+            parameters.extend(front_end_changes);
+        }
+        frontend::coerce_numbers(&mut revised)?;
+        assembly.front_end = Some(parse(revised)?);
+    }
     let old_crank = assembly.drivetrain.as_ref().map(|d| d.crank_length_mm);
     if !drivetrain_changes.is_empty() {
         let current = assembly
@@ -667,11 +685,12 @@ fn apply_assembly_changes(
     effective["geometry"] = before;
     let mut transaction = payload.clone();
     transaction["changes"] = Value::Object(changes);
-    let mut updated = projects::apply_geometry_with_crank(
+    let mut updated = projects::apply_geometry_with_components(
         &effective,
         &transaction,
         resources,
         old_crank.zip(crank),
+        old_front.as_ref().zip(assembly.front_end.as_ref()),
     )?;
     // Preserve the standalone frame values and evidence even when its mounted tires change.
     for field in WHEEL_DRIVEN {
@@ -680,18 +699,6 @@ fn apply_assembly_changes(
     }
     assembly.frame = updated;
     assembly.wheels = wheels;
-    if !front_end_changes.is_empty() {
-        let front_end = assembly
-            .front_end
-            .as_ref()
-            .ok_or_else(|| CoreError::geometry("Aggiungi prima forcella e cockpit."))?;
-        let mut revised = json!(front_end);
-        if let Some(parameters) = revised.as_object_mut() {
-            parameters.extend(front_end_changes);
-        }
-        frontend::coerce_numbers(&mut revised)?;
-        assembly.front_end = Some(parse(revised)?);
-    }
     if !seating_changes.is_empty() {
         let current = assembly
             .seating
@@ -745,6 +752,16 @@ fn apply_assembly_changes(
                         "effective_top_tube_angle" => {
                             json!({"effective_top_tube":ett,"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees()})
                         }
+                        "handlebar_xy" => {
+                            let front = assembly.front_end.as_ref().ok_or_else(|| {
+                                CoreError::geometry(
+                                    "Handlebar coordinates require a mounted cockpit",
+                                )
+                            })?;
+                            let offset =
+                                frontend::handlebar_offset(front, [-ha.cos(), 0., ha.sin()]);
+                            json!({"handlebar_x":spec.reach + offset[0],"handlebar_z":spec.stack + offset[2]})
+                        }
                         "front_center_head_length" => {
                             json!({"front_center":geom["points"]["front_axle"][0],"head_length":spec.head_length})
                         }
@@ -780,11 +797,12 @@ fn apply_assembly_changes(
                         original_constraints["locked_fields"].clone();
                     effective["constraints"]["frame_locked"] =
                         original_constraints["frame_locked"].clone();
-                    let mut adjusted = projects::apply_geometry_with_crank(
+                    let mut adjusted = projects::apply_geometry_with_components(
                         &effective,
                         &json!({"changes":{"seat_angle":angle},"mode":mode,"values":values}),
                         resources,
                         crank.zip(crank),
+                        assembly.front_end.as_ref().zip(assembly.front_end.as_ref()),
                     )?;
                     adjusted["constraints"] = desired_constraints;
                     for field in WHEEL_DRIVEN {

@@ -178,6 +178,10 @@ Studio, CLI e MCP possono usare l’altezza minima dell’asse pedale per determ
 
 Verificati i casi con raggi ruota diversi, cambio pedivella, blocchi e quote concorrenti in Python e Rust, le chiamate MCP reali e il controllo in Studio. Il confronto fra i motori BikeCraft copre 133 casi WASM e 80 anteprime. La funzione è documentata da BikeCAD Pro 23.2. **P42 resta da confrontare direttamente con Pro**. [Definizione](https://www.bikecad.ca/pedal_axle_height) · [Versione 23.2](https://www.bikecad.ca/version_23).
 
+## Incremento BC-012 · Coordinate manubrio dal BB
+
+Studio, CLI e MCP ora pilotano l’avantreno dal centro del morsetto manubrio con X e Z rispetto al BB. Le quote persistono al variare dell’attacco, degli spessori e dell’angolo sterzo. Le prove coprono anche blocchi, riapertura e modifiche concorrenti a sella e altezza minima asse pedale. Il comportamento di mantenimento è descritto nella guida pubblica. Restano da verificare in Pro il riferimento esatto e le misure con gli stessi dati. **P38 resta aperto nel registro dei confronti diretti.** [Guida BikeCAD](https://www.bikecad.ca/toptube_frontcenter) · [Contratto](parametric-components.md#coordinate-pilotanti-del-manubrio) · [Prove](../../tests/test_handlebar_controls.py).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

@@ -166,13 +166,14 @@ def _inverse_bb_height(data, target, rear_horizontal):
 
 
 def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=None, values=None, constraints=None,
-                               crank_lengths=None) -> SpecDocument:
+                               crank_lengths=None, front_ends=None) -> SpecDocument:
     """Apply geometry and state changes atomically, enforcing the original locks."""
     from types import SimpleNamespace
     expected = {'reach_stack': {'reach', 'stack'},
                 'effective_top_tube_stack': {'effective_top_tube', 'stack'},
                 'effective_top_tube_angle': {'effective_top_tube', 'top_tube_angle'},
-                'front_center_head_length': {'front_center', 'head_length'}}
+                'front_center_head_length': {'front_center', 'head_length'},
+                'handlebar_xy': {'handlebar_x', 'handlebar_z'}}
     if changes is None: changes = {}
     if not isinstance(changes, dict) or set(changes)-set(FrameSpec.model_fields):
         raise ValueError('Unknown geometry changes')
@@ -213,6 +214,21 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             raise ValueError('Rear wheel gap and BB height cannot be controlled together')
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values.values()):
             raise ValueError('Geometry controls must be finite numbers')
+    if (mode or data['constraints']['mode']) == 'handlebar_xy':
+        if front_ends is None:
+            raise ValueError('Handlebar coordinates require a mounted cockpit')
+        if {'reach', 'stack'}.intersection(changes):
+            raise ValueError('Reach and stack are derived when handlebar coordinates drive the geometry')
+        from .frontend import handlebar_center, handlebar_offset
+        old_front, front = front_ends
+        angle = math.radians(geometry['head_angle'])
+        offset = handlebar_offset(front, [-math.cos(angle), 0, math.sin(angle)])
+        if mode is None:
+            x, _, z = handlebar_center(old_front, document.geometry)
+        else:
+            x, z = values['handlebar_x'], values['handlebar_z']
+        geometry.update(reach=x-offset[0], stack=z-offset[2])
+    if mode is not None:
         sa, ha = math.radians(geometry['seat_angle']), math.radians(geometry['head_angle'])
         if mode == 'reach_stack':
             geometry.update(reach=values['reach'], stack=values['stack'])
@@ -227,7 +243,7 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             length, inset = geometry['seat_length'], geometry['top_joint_inset']
             stack = (inset*math.sin(ha) + length*math.sin(sa) + t*(values['effective_top_tube'] + inset*math.cos(ha) + length*math.cos(sa)))/denominator
             geometry.update(stack=stack, reach=values['effective_top_tube']-stack*cot)
-        else:
+        elif mode == 'front_center_head_length':
             geometry['head_length'] = values['head_length']
             # Axle X is linear in reach; stack is held fixed.
             geometry['reach'] += values['front_center'] - _axle(SimpleNamespace(**geometry))[0]

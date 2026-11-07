@@ -193,6 +193,11 @@ def main():
         'drivetrain_changes':{'crank_length_mm':175}, 'wheel_changes':{'rear':{'tire_height_mm':49}}})
     add('pedal-height-without-drivetrain', 'project.geometry', {'document':road,
         'constraints':{'bb_mode':'pedal_axle_height'}})
+    bar_driven = seat_control_step('assembly_bar_driven', 'project.geometry', {'document':assembly,
+        'mode':'handlebar_xy','values':{'handlebar_x':465.25,'handlebar_z':638.75}})
+    seat_control_step('assembly_bar_stem_edit', 'project.geometry', {'document':bar_driven,
+        'changes':{'head_angle':71},'front_end_changes':{'stem_length_mm':110,'spacer_stack_mm':24}})
+    add('bar-without-cockpit', 'project.geometry', {'document':road, 'constraints':{'mode':'handlebar_xy'}})
     add('drivetrain-select', 'project.geometry', {'document': driven,
         'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})
     add('drivetrain-invalid-index', 'project.geometry', {'document': driven,
