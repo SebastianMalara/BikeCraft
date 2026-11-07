@@ -258,6 +258,14 @@ def main():
         'rack_load': {'length_mm': 200, 'offset_mm': 100},
         'frame_bag': {'outline_mm': [[75,145],[145,275],[-10,280]]}}})
     add('cargo-no-rack', 'assembly.cargo', {'document': road, 'changes': {'rack_load': {}}})
+    pannier_drivetrain = seat_control_step('cargo-pannier-shoe', 'assembly.drivetrain', {
+        'document': rack_for_load, 'changes': {'crank_length_mm': 170, 'q_factor_mm': 150,
+            'pedal_fit': {'right': {'length_mm': 280, 'width_mm': 98}}}})
+    panniers = seat_control_step('cargo-pannier-pair', 'assembly.cargo', {'document': pannier_drivetrain,
+        'changes': {'pannier_left': {}, 'pannier_right': {'offset_mm': 65}}})
+    seat_control_step('cargo-pannier-outer', 'assembly.cargo', {'document': panniers,
+        'changes': {'pannier_right': {'rail_gap_mm': 120}}})
+    add('cargo-pannier-solve', 'assembly.solve', {'document': panniers})
     cables = seat_control_step('cables-guides-routes', 'assembly.cables', {'document': road, 'changes': {
         'guides': [{'id': 'four', 'channels': 4, 'clock_deg': -25},
                    {'id': 'port', 'kind': 'port', 'tube': 'seat_tube', 'reference': 'end', 'distance_mm': 60}],

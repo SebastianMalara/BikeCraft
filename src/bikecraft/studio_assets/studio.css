@@ -275,3 +275,4 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #bag-points .actions { margin-top: 6px; }
 #cargo-summary ul { margin-block: 6px; padding-left: 20px; }
 [data-cargo] { cursor: pointer; }
+#panniers-summary ul { margin-block: 6px; padding-left: 20px; }

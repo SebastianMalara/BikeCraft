@@ -114,8 +114,11 @@ def assembly_cargo(document: dict, changes: dict | None) -> dict:
     width_mm, gap_mm, offset_x_mm, offset_z_mm and optional convex outline_mm
     in BB-relative [x,z] coordinates. Null outline generates an inset again.
     Rack load uses length_mm, width_mm, height_mm, offset_mm and lateral_mm,
-    and requires a rear rack. Null removes a part or the whole configuration.
-    Returns bounded nominal clearances and rack-deck footprint coverage.
+    and requires a rear rack. Add pannier_left and/or pannier_right with
+    length_mm, width_mm (lateral depth), height_mm, offset_mm, drop_mm and
+    rail_gap_mm. Panniers require a rear rack. A shoe configured on that
+    side enables a bounded full-crank sweep. Null removes the relevant part.
+    Returns nominal clearances and rack-deck footprint coverage.
     """
     updated = native_runtime.run("assembly.cargo", {"document": document, "changes": changes})["document"]
     result = native_runtime.run("assembly.solve", {"document": updated})

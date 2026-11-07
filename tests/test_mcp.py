@@ -104,6 +104,10 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert cargo['cargo']['rack_load']['support'] == 'contained'
             assert cargo['cargo']['frame_bag']['outline_basis'] == 'generated'
             assert cargo['document']['cables'] == cables['document']['cables']
+            pannier = decode_result(await s.call_tool('assembly_cargo', {
+                'document': cargo['document'], 'changes': {'pannier_left': {}}}))
+            assert pannier['cargo']['pannier_left']['shoe_sweep']['status'] == 'not_evaluated'
+            assert pannier['cargo']['pannier_left']['mount_basis'] == 'platform_edge'
 
 
 

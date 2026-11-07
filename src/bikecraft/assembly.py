@@ -73,7 +73,7 @@ class AssemblyDocument(StrictModel):
     @model_validator(mode="after")
     def check_rear_spacing(self):
         validate_mounts(self.accessories)
-        if self.cargo and self.cargo.rack_load and not self.rack:
+        if self.cargo and self.cargo.requires_rack() and not self.rack:
             raise ValueError("Rack cargo requires a configured rear rack.")
         if self.frame.constraints.mode == 'handlebar_distances' and (self.front_end is None or self.seating is None):
             raise ValueError('Handlebar distances require a mounted cockpit and saddle')
@@ -224,7 +224,7 @@ def resolve_assembly(document, *, geometry=None):
     accessories = resolve_accessories(document.accessories, geometry, spec, front_end) if document.accessories else None
     rack = resolve_rack(document.rack, geometry, wheels["rear"], fenders) if document.rack else None
     return {
-        **({"cargo": resolve_cargo(document.cargo, geometry, spec, accessories, rack, wheels["rear"], fenders)}
+        **({"cargo": resolve_cargo(document.cargo, geometry, spec, accessories, rack, wheels["rear"], fenders, drivetrain)}
            if document.cargo else {}),
         **({"cables": resolve_cables(document.cables, geometry, spec)} if document.cables else {}),
         **({"rack": rack} if rack is not None else {}),

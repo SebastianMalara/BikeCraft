@@ -496,6 +496,76 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exercisePanniers(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  await page.locator('#cargo-panel > summary').press('Enter');
+  const section = page.locator('#panniers-panel');
+  await section.locator(':scope > summary').press('Enter');
+  const leftEntry = section.getByRole('button', {name:'Borsa sinistra'});
+  const rightEntry = section.getByRole('button', {name:'Borsa destra'});
+  assert.equal(await rightEntry.isDisabled(), true);
+  await page.locator('#rack-open').press('Enter');
+  const rack = page.locator('#rack-dialog');
+  await editAndReadPreview(page, () => rack.getByRole('button',{name:'Salva portapacchi'}).press('Enter'));
+  await rack.waitFor({state:'hidden'});
+  await rightEntry.press('Enter');
+  const right = page.locator('#pannier-right-dialog');
+  const save = right.getByRole('button', {name:'Salva borsa laterale'});
+  assert.equal(await right.getByLabel('Lunghezza (mm)').evaluate(el => el === document.activeElement), true);
+  const advanced = right.locator('summary');
+  await advanced.press('Enter');
+  const gap = right.getByLabel('Distanza dal bordo (mm)');
+  await gap.fill('121');
+  await advanced.press('Enter');
+  await save.press('Enter');
+  assert.equal(await gap.isVisible(), true);
+  assert.equal(await gap.inputValue(), '121');
+  await gap.fill('12');
+  await right.getByLabel('Spostamento avanti (mm)').fill('65');
+  await editAndReadPreview(page, () => save.press('Enter'));
+  await right.waitFor({state:'hidden'});
+  await section.getByText(/Scarpa non valutata/).waitFor();
+  assert.equal(await rightEntry.evaluate(el => el === document.activeElement), true);
+  await leftEntry.press('Enter');
+  const left = page.locator('#pannier-left-dialog');
+  await left.getByRole('button', {name:'Copia misure dall’altro lato'}).press('Enter');
+  await left.locator('summary').press('Enter');
+  assert.equal(await left.getByLabel('Spostamento avanti (mm)').inputValue(), '65');
+  await assertNoHorizontalOverflow(page);
+  await left.screenshot({path:path.join(artifacts, 'bikecraft-ux-pannier-mobile.png')});
+  const pair = await editAndReadPreview(page, () => left.getByRole('button',{name:'Salva borsa laterale'}).press('Enter'));
+  assert.deepEqual(pair.document.cargo.pannier_left, pair.document.cargo.pannier_right);
+
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await page.getByRole('button', {name:'Pedali',exact:true}).press('Space');
+  const shoe = page.locator('#shoe-right');
+  await shoe.locator(':scope > summary').press('Enter');
+  const withShoe = await editAndReadPreview(page, () =>
+    shoe.getByLabel('Contatto scarpa destra',{exact:true}).selectOption('clipless'));
+  assert.equal(withShoe.cargo.pannier_right.shoe_sweep.status,'overlap');
+  assert.equal(withShoe.cargo.pannier_left.shoe_sweep.status,'not_evaluated');
+  await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Space'));
+  await page.locator('[data-cargo="pannier_right"] polygon').click();
+  await right.waitFor();
+  await advanced.press('Enter');
+  await gap.fill('120');
+  const moved = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(moved.cargo.pannier_right.shoe_sweep.status, 'separated');
+  await section.getByText(/Scarpa · Almeno .* mm di luce sul giro/).waitFor();
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.cargo.pannier_right.shoe_sweep.status,'overlap');
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
+  }));
+  assert.deepEqual(reopened.document.cargo, undone.document.cargo);
+}
+
 async function exerciseCargo(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   await page.locator('#accessories-panel > summary').press('Enter');
@@ -2721,6 +2791,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const pannierPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    pannierPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(pannierPage);
+    await pannierPage.goto(studioUrl.href);
+    await waitUntilReady(pannierPage);
+    await exercisePanniers(pannierPage);
 
     const cargoPage = await browser.newPage({viewport: {width: 390, height: 844}});
     cargoPage.on('pageerror', (error) => pageErrors.push(error.message));
