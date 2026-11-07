@@ -179,6 +179,12 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
 
 
 @mcp.tool()
+def project_appearance(document: dict, appearance: dict) -> dict:
+    """Replace frame colors and tube-relative decals. An empty object clears the appearance."""
+    return native_runtime.run("project.appearance", {"document":document, "appearance":appearance})
+
+
+@mcp.tool()
 def project_power_unit(document: dict, configuration: dict | None = None) -> dict:
     """Study a crank-referenced motor or gearbox, battery, and declared mount points."""
     payload = {"document": document}

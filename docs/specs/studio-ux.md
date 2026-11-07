@@ -469,3 +469,9 @@ Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file
 **Inquadratura** parte chiusa sopra il disegno. I comandi adattano, ingrandiscono e spostano la proiezione. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
 
 Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)
+
+### Livrea del telaio
+
+**Progetto → Colori e decal** apre un editor con il colore base in primo piano. Le eccezioni per parte e le decal sono in gruppi richiudibili. Per ogni decal, tubo, colore, posizione e dimensione sono visibili. Rotazione e scostamento si aprono quando servono. L’importazione non valida lascia intatta la bozza. Applica registra una sola modifica annullabile e riporta il focus al comando.
+
+Verificati apertura e applicazione da tastiera, importazione e correzione di un logo, annulla/ripeti, riapertura JSON, desktop, 390 px e zoom browser effettivo al 200%. La prova con screen reader resta aperta. [Contratto](frame-appearance.md) · [Dialogo a 390 px](../images/frame-appearance-mobile.png) · [Disegno su desktop](../images/frame-appearance-desktop.png)

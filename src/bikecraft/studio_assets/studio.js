@@ -24,6 +24,7 @@ import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
+import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameTopology} from "./frame-topology.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -285,6 +286,13 @@ const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guar
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
+projectPanel.append($("#open-frame-appearance"));
+const frameAppearance = bindFrameAppearance({
+  entry: $("#open-frame-appearance"), dialog: $("#appearance-dialog"),
+  current: () => (documentState?.frame ?? documentState)?.appearance,
+  apply: (appearance, success, failure) => commitProjectEdit(
+    "project.appearance", {appearance}, "Livrea aggiornata.", success, failure),
+});
 const componentLibrary = bindComponentLibrary({
   currentDocument: () => documentState,
   request: async (operation, payload) => {
@@ -2277,6 +2285,7 @@ function syncControls() {
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
+  frameAppearance.setReady(ready);
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
@@ -2359,7 +2368,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {

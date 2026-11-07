@@ -136,7 +136,7 @@ def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, mite
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
     raw = document.model_dump(mode='json')
     response, binary_sha256 = _native_resolve('frame.solve', raw)
-    plan = _compile_frame(spec, response['result'], response, binary_sha256)
+    plan = _compile_frame(spec, response['result'], response, binary_sha256, look=raw.get('appearance'))
     miters_cad.apply_to_plan(plan, raw, miters_cad.selection(miter_joints), command)
     return plan
 
@@ -145,7 +145,27 @@ def extra_tube_name(tube):
     return 'extra_tube_' + tube['id'].replace('-', '_')
 
 
-def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True):
+def frame_color_commands(bodies, geometry, look):
+    if not look:
+        return []
+    commands = []
+    if look.get('base'):
+        commands.append(command('appearance.assign',bodies=bodies,color=look['base']))
+    groups = {
+        role:[tubing_cad.body_name(role) if role in geometry.get('tubing',{}) else standard]
+        for role,standard in [('top_tube','top_tube'),('down_tube','down_tube'),('seat_tube','Bent_seat_tube_PROXY')]
+    }
+    groups.update(head_tube=['Head_tube_PROXY'],bb_shell=['BB_shell_PROXY'],
+                  seat_stays=['Left_seatstay_PROXY','Drive_seatstay_PROXY','rear_seat_left','rear_seat_drive'],
+                  chain_stays=['Left_chainstay_PROXY','Drive_chainstay_PROXY','rear_chain_left','rear_chain_drive'])
+    for role,color in look.get('colors',{}).items():
+        selected = [body for body in groups.get(role,[]) if body in bodies]
+        if selected:
+            commands.append(command('appearance.assign',bodies=selected,color=color))
+    return commands
+
+
+def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, look=None):
     p=geometry['points']
     proxies = geometry['study_proxies']
     custom_tubes = geometry.get('tubing') or {}
@@ -223,6 +243,7 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True):
              command('material.assign',bodies=bodies,material='Steel'),
              command('appearance.assign',bodies=bodies,color='#b9c98e'),
              command('appearance.assign',bodies=[name for name in ('top_tube', 'down_tube') if name in geometry['tubes']],color='#8cb65a')]
+    cmds += frame_color_commands(bodies, geometry, look)
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Legacy top/down tube assignments use catalogued stock. Custom sections use user-declared stock and piecewise lofts; unmodeled remaining parts are proxies.',
@@ -280,7 +301,8 @@ async def build_power_unit(document, configuration=None, *, root=None):
     response, binary_sha256 = _native_resolve('project.power_unit', raw, **options)
     report = response['result']
     spec = FrameSpec.model_validate(report['effective_geometry'])
-    plan = _compile_frame(spec, report['frame_geometry'], response, binary_sha256, include_bb=False)
+    frame = raw.get('frame', raw)
+    plan = _compile_frame(spec, report['frame_geometry'], response, binary_sha256, include_bb=False, look=frame.get('appearance'))
     plan['power_unit'] = {key:value for key,value in report.items() if key not in ('frame_geometry','effective_geometry')}
     for primitive in report['primitives']:
         name = 'power_unit_' + primitive['id']
@@ -297,7 +319,8 @@ def compile_assembly(document, *, miter_joints=None):
     response, binary_sha256 = _native_resolve('assembly.solve', raw)
     assembly = response['result']
     spec = FrameSpec.model_validate(native_runtime.preview(raw, 'side')['effective_geometry'])
-    plan = _compile_frame(spec, assembly['geometry'], response, binary_sha256)
+    look = raw['frame'].get('appearance') or {}
+    plan = _compile_frame(spec, assembly['geometry'], response, binary_sha256, look=look)
     plan['assembly'] = assembly
     plan['limitations'][-1:] = [
         'Wheels use simplified, axisymmetric tire, rim and hub solids. Spokes, bearings and drive/brake interfaces are omitted.',
@@ -320,7 +343,8 @@ def compile_assembly(document, *, miter_joints=None):
             name = 'front_end_' + primitive['id']
             plan['commands'].append(command('solid.cylinder', diameter=primitive['diameter_mm'],
                 height=norm(delta), base=start, axis=unit(delta), operation='new', body_name=name, name=name))
-            plan['commands'].append(command('appearance.assign', bodies=[name], color='#718b7b'))
+            color = look.get('colors', {}).get('fork', '#718b7b') if primitive['id'].startswith('fork_') else '#718b7b'
+            plan['commands'].append(command('appearance.assign', bodies=[name], color=color))
     if assembly.get('seating'):
         plan['limitations'].append('Saddle shell is a loft through the resolved generic profile sections; end caps are flat. Bounds are checked against those sections within 0.5 mm; this does not verify the entire loft surface. Saddle, rails and seatpost are generic study proxies, not vendor geometry or fit or strength certification.')
         for primitive in assembly['seating']['primitives']:

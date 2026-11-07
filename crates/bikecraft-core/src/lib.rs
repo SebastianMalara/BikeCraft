@@ -2,6 +2,7 @@
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 mod accessories;
 pub mod annotations;
+pub mod appearance;
 pub mod assembly;
 mod bakfiets;
 mod brakes;
@@ -116,6 +117,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.workshop",
     "project.geometry",
     "project.annotations",
+    "project.appearance",
     "project.rear_triangle",
     "project.steering",
     "project.lean",
@@ -195,6 +197,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
+        "project.appearance" => &["document", "appearance"],
         "project.geometry" => &[
             "document",
             "changes",
@@ -306,6 +309,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::normalize(document)
             }
         }
+        "project.appearance" => appearance::apply(
+            object_member(p, "document")?,
+            object_member(p, "appearance")?,
+        ),
         "project.annotations" => {
             annotations::apply(object_member(p, "document")?, member(p, "annotations")?)
         }

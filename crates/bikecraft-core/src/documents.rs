@@ -170,6 +170,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "evidence",
                 "origin_format",
                 "drawing_annotations",
+                "appearance",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -265,6 +266,12 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             document["drawing_annotations"] = json!(rows);
         }
     }
+    if let Some(value) = p.get("appearance") {
+        let look = crate::appearance::read(value)?;
+        if !look.is_empty() {
+            document["appearance"] = json!(look);
+        }
+    }
     Ok(document)
 }
 pub fn normalize(payload: &Value) -> CoreResult<Value> {
@@ -294,6 +301,9 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
     let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
     if a["drawing_annotations"] != b["drawing_annotations"] {
         report["drawing_annotations_changed"] = true.into();
+    }
+    if a["appearance"] != b["appearance"] {
+        report["appearance_changed"] = true.into();
     }
     Ok(report)
 }

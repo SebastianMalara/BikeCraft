@@ -1016,6 +1016,50 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseAppearance(page) {
+  await openPanel(page,'panel-project','Enter');
+  const entry = page.locator('#open-frame-appearance');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Colori e decal'});
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'appearance-base-on');
+  await dialog.getByLabel('Colore base telaio').press('Space');
+  await dialog.getByLabel('Colore base',{exact:true}).fill('#9c432f');
+  await dialog.getByText('Scritte e loghi',{exact:true}).press('Enter');
+  await dialog.getByRole('button',{name:'Aggiungi scritta'}).press('Enter');
+  await dialog.getByLabel('Testo decal').fill('Studio & prova');
+  const logo = data => dialog.locator('#appearance-import').setInputFiles({
+    name:'logo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await logo({polygons:[[[1,0],[0,-.4],[.4,.3]]]});
+  await dialog.getByRole('alert').filter({hasText:'poligoni normalizzati'}).waitFor();
+  await logo({polygons:[[[-.4,0],[0,-.4],[.4,.3]]]});
+  await dialog.getByText('Logo decal-2',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-frame-appearance-mobile.png')});
+  const painted = await editAndReadPreview(page, () =>
+    dialog.getByRole('button',{name:'Applica livrea'}).press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
+  assert.equal(painted.document.appearance.base,'#9c432f');
+  assert.equal(painted.document.appearance.marks.length,2);
+  assert.match(painted.svg,/Studio &amp; prova/);
+  assert.equal(await page.locator('#drawing [data-artwork]').count(),2);
+  if (page.viewportSize()?.width >= 1366) {
+    await page.evaluate(() => window.scrollTo(0,0));
+    await page.screenshot({path:path.join(artifacts,'frame-appearance-desktop.png')});
+  }
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.document.appearance,undefined);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document.appearance,painted.document.appearance);
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/json',buffer:bytes,
+  }));
+  assert.deepEqual(reopened.document.appearance,painted.document.appearance);
+}
+
 async function exercisePowerUnit(page) {
   await openPanel(page,'panel-cockpit','Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
@@ -3814,6 +3858,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const appearancePage = await browser.newPage({viewport:{width:390,height:844}});
+    appearancePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(appearancePage);
+    await appearancePage.goto(studioUrl.href);
+    await waitUntilReady(appearancePage);
+    await exerciseAppearance(appearancePage);
+    await appearancePage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

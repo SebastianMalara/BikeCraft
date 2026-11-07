@@ -66,6 +66,9 @@ def main():
         ('power-unit-missing-rack', road, {'battery_mount':'rear_rack'}),
     ]:
         add(label, 'project.power_unit', {'document':document, 'configuration':options})
+    look = json.loads((ROOT / 'examples/appearance-study.json').read_text())
+    add('appearance-road', 'project.appearance', {'document':road,'appearance':look})
+    add('appearance-assembly', 'project.appearance', {'document':assembly,'appearance':look})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
@@ -729,31 +732,40 @@ def main():
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'python':native_preview(annotated,'side')})
+    painted = by_label['appearance-assembly']['result']['document']
+    for view in ('side', 'top'):
+        previews.append({'label':'painted-'+view,'document':painted,'view':view,
+                         'python':native_preview(painted,view)})
     sheets = []
     for label, document, view, settings in [
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
+        ('painted-side', painted, 'side', {}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
     ]:
         payload = {'document':document,'view':view,'settings':settings}
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
-    pdf_pages = [sheets[0]['payload'], sheets[1]['payload']]
+    pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
+    pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
     assert pdf_result['ok'], pdf_result
     pdf = {
         'sheets':[{'svg':case['native']['result']['svg'],'page_mm':case['native']['result']['sheet']['page_mm']}
-                  for case in sheets[:2]],
+                  for case in pdf_cases],
         'base64':pdf_result['result']['content_base64'],
     }
     images = []
-    for format, width in [('png', 640), ('jpg', 320), ('bmp', 260)]:
-        payload = {'document': annotated, 'view': 'side', 'format': format, 'width_px': width}
+    for document, format, width in [
+        (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
+        (painted, 'png', 640),
+    ]:
+        payload = {'document': document, 'view': 'side', 'format': format, 'width_px': width}
         native = native_execute({'contract_version':1,'operation':'studio.raster','payload':payload})
         assert native['ok'], native
         images.append({
-            'svg':previews[-1]['python']['svg'],
+            'svg':native_preview(document,'side')['svg'],
             'settings':{'format':format,'size':{'kind':'width','width_px':width}},
             'base64':native['result']['content_base64'],
         })

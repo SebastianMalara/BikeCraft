@@ -202,6 +202,17 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.appearance",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "appearance"],
+      "result": "normalized project with atomic paint and artwork replacement, independent of geometry",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Compare neutral geometry, inspect transformed SVG artwork, and reject invalid paint and artwork.",
+      "proof_suite": "tests/test_appearance.py",
+      "tests": ["test_appearance_roundtrip_and_layer", "test_assembly_paint_and_validation"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

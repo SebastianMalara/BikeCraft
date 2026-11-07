@@ -1648,6 +1648,34 @@
     </div>
   </dialog>
 
+  <button id="open-frame-appearance" type="button" disabled>Colori e decal</button>
+  <dialog id="appearance-dialog" aria-labelledby="appearance-title">
+    <form>
+      <h2 id="appearance-title">Colori e decal</h2>
+      <p>Modifica la livrea del telaio. Scritte e loghi sono visibili nella vista laterale.</p>
+      <fieldset id="appearance-controls">
+        <div class="appearance-color">
+          <label><input type="checkbox" id="appearance-base-on"> Colore base telaio</label>
+          <input type="color" id="appearance-base" aria-label="Colore base" value="#375d49" disabled>
+        </div>
+        <details id="appearance-tube-colors" class="advanced-controls">
+          <summary>Colori per parte</summary>
+          <div id="appearance-colors"></div>
+        </details>
+        <details id="appearance-mark-controls" class="advanced-controls">
+          <summary>Scritte e loghi</summary>
+          <div id="appearance-marks"></div>
+          <button type="button" id="appearance-add-text">Aggiungi scritta</button>
+          <label>Importa logo JSON<input type="file" id="appearance-import" accept=".json,application/json"></label>
+        </details>
+      </fieldset>
+      <p id="appearance-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="appearance-cancel">Annulla</button>
+        <button type="submit" id="appearance-apply" class="primary">Applica livrea</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="topology-dialog" aria-labelledby="topology-title">
     <form>
       <h2 id="topology-title">Topologia del telaio</h2>

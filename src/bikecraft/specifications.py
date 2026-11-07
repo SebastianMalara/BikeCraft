@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from .models import FrameSpec, StrictModel
 from .annotations import AnnotationList
+from .appearance import Appearance
 
 
 class Units(StrictModel):
@@ -59,6 +60,7 @@ class SpecDocument(StrictModel):
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
     drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
@@ -127,6 +129,7 @@ def compare_documents(before: dict, after: dict):
     ca,cb=a.constraints.model_dump(),b.constraints.model_dump()
     constraints_changes=[{'field':key,'before':ca[key],'after':cb[key]} for key in ca if ca[key]!=cb[key]]
     return {**({'drawing_annotations_changed':True} if a.drawing_annotations != b.drawing_annotations else {}),
+            **({'appearance_changed':True} if a.appearance != b.appearance else {}),
             'geometry_changes':geometry_changes,'evidence_changes':evidence_changes,
             'constraints_changes':constraints_changes,
             'requires_geometry_rebuild':bool(geometry_changes),

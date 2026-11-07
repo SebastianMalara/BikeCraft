@@ -157,6 +157,10 @@ class FrameMiter(DocumentPayload):
     paper: Literal["a4", "a3", "letter"] | None = None
 
 
+class ProjectAppearance(DocumentPayload):
+    appearance: dict
+
+
 class ProjectAnnotations(DocumentPayload):
     annotations: AnnotationList
 
@@ -169,7 +173,7 @@ class TubeCut(ContractModel):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.annotations': ProjectAnnotations, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
+             'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
@@ -207,6 +211,15 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.appearance':
+        from .appearance import Appearance
+        doc = load_project(payload.document)
+        look = Appearance.model_validate(payload.appearance)
+        if isinstance(doc, AssemblyDocument):
+            doc = doc.model_copy(update={'frame':doc.frame.model_copy(update={'appearance':look})})
+        else:
+            doc = doc.model_copy(update={'appearance':look})
+        return {'document':doc.model_dump(mode='json')}
     if operation == 'project.annotations':
         doc = load_project(payload.document)
         if isinstance(doc, AssemblyDocument):

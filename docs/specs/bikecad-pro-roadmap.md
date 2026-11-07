@@ -18,6 +18,8 @@ BC-010 dispone della [sterzata rigida con analisi degli ingombri](steering-study
 
 BC-011 include [boss, gabbie e borracce](accessory-mounts.md) con posizione parametrica e controllo dell’allineamento. I [parafanghi](fenders.md) includono profilo, arco, aste di studio e controllo della luce dalla gomma. La [pompa da telaio](frame-pump.md) segue il tubo e verifica la corsa. Il [portapacchi posteriore](rear-rack.md) distingue gli attacchi su foderi e forcellini dalla piattaforma riferita alla ruota e verifica la luce da gomma e guscio del parafango. Le [guide cavo](cable-routing.md) includono punti sui canali, percorsi con archi tangenti e asole su una parete dei tubi tondi standard obliquo e orizzontale. Gli [ingombri di borsa e carico](cargo-envelopes.md) includono la sagoma del triangolo, il volume sulla piattaforma e i controlli di luce. Le borse laterali seguono il portapacchi e includono una verifica continua di studio rispetto alla scarpa. Restano portapacchi anteriori, supporti reali, carichi deformabili, aperture sugli altri tubi e interferenze dei cavi.
 
+BC-021 include la [livrea del telaio](frame-appearance.md) con colori per parte e decal relative ai tubi, persistenti nel progetto ed esportabili nella vista laterale. P85 resta parziale.
+
 Per Studio, il backlog include la [revisione ergonomica e di usabilità (#68)](https://github.com/SebastianMalara/BikeCraft/issues/68) e la [revisione visiva della GUI (#69)](https://github.com/SebastianMalara/BikeCraft/issues/69), collegate alla scheda [#18](https://github.com/SebastianMalara/BikeCraft/issues/18). Entrambe seguono la UX-SOP e hanno criteri propri, separati dal conteggio di parità.
 
 ## Direzione architetturale: bikecraft-core

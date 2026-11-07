@@ -184,6 +184,9 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('appearance', help='Apply frame colors and tube-relative artwork')
+    p.add_argument('spec', type=Path)
+    p.add_argument('configuration', type=Path, help='Appearance JSON')
     p=sub.add_parser('power-unit', help='Study mid-drive, gearbox and battery placement')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional drive study parameters in JSON')
@@ -424,6 +427,9 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='appearance':
+        result = native_runtime.run('project.appearance', {'document':json.loads(args.spec.read_text()),
+            'appearance':json.loads(args.configuration.read_text())})['document']
     elif args.command=='power-unit':
         document = json.loads(args.spec.read_text())
         configuration = json.loads(args.configuration.read_text()) if args.configuration else None
