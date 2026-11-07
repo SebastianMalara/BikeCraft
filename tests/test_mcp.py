@@ -75,6 +75,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert mounts['document']['accessories'][0]['count'] == 3
             assert len(mounts['accessories']['mounts'][0]['bosses']) == 3
             assert mounts['accessories']['mounts'][0]['equipment_status'] == 'aligned'
+            fenders = decode_result(await s.call_tool('assembly_fenders', {
+                'document': mounts['document'], 'changes': {'front': {'inner_width_mm': 100, 'stay': {}}}}))
+            assert len(fenders['fenders']['sides']['front']['stays']) == 2
+            assert fenders['fenders']['sides']['front']['shell_clearance']['minimum_mm'] == pytest.approx(10)
+            assert fenders['document']['accessories'] == mounts['document']['accessories']
 
 
 

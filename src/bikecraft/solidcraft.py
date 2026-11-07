@@ -70,12 +70,12 @@ def round_tube(name, start, end, od, profile):
     return revolve_profile(name, start, axis, radial, poly)
 
 
-def revolve_profile(name, origin, axis, radial, poly):
+def revolve_profile(name, origin, axis, radial, poly, *, angle="360 deg"):
     return [command('sketch.create', plane={'origin': origin, 'x_dir': axis, 'y_dir': radial}, name=name+'_wall_profile'),
             command('sketch.line', points=poly, closed=True, infer=False),
             command('sketch.constraint.fix', entities=['l'+str(i+1) for i in range(len(poly))], fixed=True),
             command('sketch.finish'),
-            command('solid.revolve', sketch=name+'_wall_profile', axis='x', angle='360 deg', operation='new', body_name=name, name=name+'_revolve')]
+            command('solid.revolve', sketch=name+'_wall_profile', axis='x', angle=angle, operation='new', body_name=name, name=name+'_revolve')]
 
 
 def bent_tube(name, curve, od, wall):
@@ -313,10 +313,18 @@ def compile_assembly(document):
         plan['limitations'].append('Rim brake pads, arms and mounts are study envelopes. The rim band is a geometric proxy. Crown and bridge holes, cable routing and actual fit are not evaluated.')
     if assembly.get('accessories'):
         plan['limitations'].append('Accessory bosses, cages and bottles are study solids. Boss bores are nominal, with no threads or cutouts in the host tube. Cage hardware, installation access and load rating are not evaluated.')
-    for family in ('drivetrain', 'brakes', 'accessories'):
+    if assembly.get('fenders'):
+        plan['limitations'].append('Fender shells and optional stays use generic geometry. Clearance compares shell and tire only. Eyelets are nominal; mounting hardware, frame fit and dynamic clearance are not evaluated.')
+    for family in ('drivetrain', 'brakes', 'accessories', 'fenders'):
         for primitive in (assembly.get(family) or {}).get('primitives', []):
             name=family+'_'+primitive['id']
-            if primitive['kind'] == 'annulus':
+            if primitive['kind'] == 'fender_shell':
+                start = math.radians(primitive['start_deg'])
+                radial = [math.cos(start), 0, math.sin(start)]
+                plan['commands'] += revolve_profile(name, primitive['center_mm'], [0, -1, 0],
+                    radial, [[-y, r] for y, r in primitive['profile_mm']],
+                    angle=f"{primitive['sweep_deg']} deg")
+            elif primitive['kind'] == 'annulus':
                 axis=primitive['axis']; center=primitive['center_mm']
                 radial = radial_axis(axis)
                 half=primitive['thickness_mm']/2
@@ -349,7 +357,7 @@ def compile_assembly(document):
                     command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
                         operation='new',body_name=name,name=name)]
             else: raise ValueError('Unsupported mechanical primitive')
-            color = {'brakes': '#805d46', 'accessories': '#ac8657'}.get(family, '#63766a')
+            color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
@@ -553,7 +561,10 @@ def _validate_mechanical_bounds(assembly, measurements, family):
     bodies={body['name']:body for body in measurements['bodies']}; checks=[]
     for primitive in (assembly.get(family) or {}).get('primitives',[]):
         kind=primitive['kind']
-        if kind == 'annulus':
+        if kind == 'fender_shell':
+            from .fenders import shell_bounds
+            lower, upper, expected_volume = shell_bounds(primitive)
+        elif kind == 'annulus':
             center=primitive['center_mm']; r=primitive['outer_radius_mm']; inner=primitive['inner_radius_mm']; t=primitive['thickness_mm']
             ext=[r*math.sqrt(max(0,1-a*a)) + t/2*abs(a) for a in primitive['axis']]
             lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
@@ -724,6 +735,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     drivetrain_checks = validate_drivetrain_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     brake_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'brakes') if 'assembly' in plan else []
                     accessory_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'accessories') if 'assembly' in plan else []
+                    fender_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'fenders') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
                         raise BuildValidationError('Native semantic identity changed during validation')
@@ -761,6 +773,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['brake_checks'] = brake_checks
                     if accessory_checks:
                         validation['accessory_checks'] = accessory_checks
+                    if fender_checks:
+                        validation['fender_checks'] = fender_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

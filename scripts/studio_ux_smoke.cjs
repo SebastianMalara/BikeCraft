@@ -496,6 +496,66 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseFenders(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const section = page.locator('#accessories-panel');
+  await section.locator('summary').press('Enter');
+  const front = section.getByRole('button', {name: 'Parafango anteriore', exact: true});
+  await front.press('Enter');
+  const editor = page.locator('#fender-dialog');
+  const save = editor.getByRole('button', {name: 'Salva parafango'});
+  const gap = editor.getByLabel('Luce sopra il battistrada (mm)');
+  const arc = editor.getByLabel('Ampiezza arco (°)');
+  assert.equal(await gap.evaluate((el) => el === document.activeElement), true);
+  await editor.locator('summary').press('Enter');
+  await editor.getByRole('checkbox', {name: 'Aggiungi due aste di studio'}).press('Space');
+  await arc.fill('50');
+  await save.press('Enter');
+  await editor.getByText(/L’asta deve incontrare il parafango/).waitFor();
+  const anchor = editor.getByLabel('Angolo di contatto (°)');
+  assert.equal(await anchor.evaluate((el) => el === document.activeElement), true);
+  await anchor.fill('65');
+  const saved = await editAndReadPreview(page, () => save.press('Enter'));
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(saved.document.fenders.front.stay.angle_deg, 65);
+  assert.equal(await front.evaluate((el) => el === document.activeElement), true);
+  await section.getByText(/Luce minima dalla gomma/).waitFor();
+
+  const rear = section.getByRole('button', {name: 'Parafango posteriore', exact: true});
+  await rear.press('Enter');
+  await editor.locator('summary').press('Enter');
+  await editor.getByLabel(/Raggio interno fisso/).fill('320');
+  assert.equal(await gap.isDisabled(), true);
+  await editor.getByText(/Il raggio fisso sostituisce la luce/).waitFor();
+  const both = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(both.document.fenders.rear.fixed_inner_radius_mm, 320);
+  await section.getByText(/Parafango posteriore · Gomma e parafango si sovrappongono/).waitFor();
+  const shape = page.locator('[data-fender-part="rear_shell"] polygon');
+  await shape.scrollIntoViewIfNeeded();
+  const target = await shape.evaluate((node) => {
+    const a = node.points.getItem(12);
+    const b = node.points.getItem(node.points.numberOfItems - 13);
+    const point = new DOMPoint((a.x + b.x) / 2, (a.y + b.y) / 2).matrixTransform(node.getScreenCTM());
+    return {x: point.x, y: point.y};
+  });
+  await page.mouse.click(target.x, target.y);
+  await editor.getByRole('heading', {name: 'Parafango posteriore'}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path: path.join(artifacts, 'bikecraft-ux-fenders-mobile.png')});
+  const removed = await editAndReadPreview(page, () => editor.getByRole('button', {name: 'Rimuovi parafango'}).press('Enter'));
+  assert.equal(removed.document.fenders.rear, null);
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(restored.document.fenders, both.document.fenders);
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.fenders, both.document.fenders);
+}
+
 async function exerciseAccessories(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
@@ -2409,6 +2469,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const fendersPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    fendersPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(fendersPage);
+    await fendersPage.goto(studioUrl.href);
+    await waitUntilReady(fendersPage);
+    await exerciseFenders(fendersPage);
 
     const accessoriesPage = await browser.newPage({viewport: {width: 390, height: 844}});
     accessoriesPage.on('pageerror', (error) => pageErrors.push(error.message));

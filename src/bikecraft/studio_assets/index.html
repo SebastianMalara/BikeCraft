@@ -486,6 +486,42 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="fender-dialog" aria-labelledby="fender-title" aria-describedby="fender-help">
+    <h2 id="fender-title">Parafango</h2>
+    <p id="fender-help">Le quote seguono la ruota. Nel disegno laterale 0° punta in avanti e 90° verso l’alto.</p>
+    <form id="fender-form">
+      <div class="input-grid">
+        <label>Luce sopra il battistrada (mm)<input name="gap_mm" type="number" min="-12" max="75" step="any" required autofocus></label>
+        <label>Larghezza interna (mm)<input name="inner_width_mm" type="number" min="20" max="180" step="any" required></label>
+        <label>Inizio arco (°)<input name="start_deg" type="number" min="-180" max="180" step="any" required></label>
+        <label>Ampiezza arco (°)<input name="sweep_deg" type="number" min="20" max="270" step="any" required></label>
+      </div>
+      <p id="fender-fixed-note" hidden>Il raggio fisso sostituisce la luce pilotante. Puoi modificarlo in Profilo e aste.</p>
+      <details>
+        <summary>Profilo e aste</summary>
+        <div class="input-grid">
+          <label>Profondità bordi (mm)<input name="lip_depth_mm" type="number" min="0" max="45" step="any" required></label>
+          <label>Raggio interno fisso (mm, facoltativo)<input name="fixed_inner_radius_mm" type="number" min="50" max="800" step="any"></label>
+          <label>Spessore (mm)<input name="thickness_mm" type="number" min=".5" max="5" step="any" required></label>
+        </div>
+        <label><input name="with_stays" type="checkbox"> Aggiungi due aste di studio</label>
+        <fieldset id="fender-stay-fields" class="input-grid" hidden disabled>
+          <legend>Aste e occhielli</legend>
+          <label>Angolo di contatto (°)<input name="angle_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label>Diametro asta (mm)<input name="diameter_mm" type="number" min="2" max="8" step="any" required></label>
+          <label>Occhiello avanti dall’asse (mm)<input name="eyelet_x_mm" type="number" min="-40" max="40" step="any" required></label>
+          <label>Occhiello sopra l’asse (mm)<input name="eyelet_z_mm" type="number" min="-40" max="40" step="any" required></label>
+          <label>Occhiello oltre il mozzo (mm)<input name="eyelet_outboard_mm" type="number" min="0" max="30" step="any" required></label>
+        </fieldset>
+      </details>
+      <p id="fender-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="fender-remove" type="button">Rimuovi parafango</button>
+        <button id="fender-close" type="button">Annulla</button>
+        <button id="fender-save" type="submit" class="primary">Salva parafango</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="accessory-dialog" aria-labelledby="accessory-title" aria-describedby="accessory-help">
     <h2 id="accessory-title">Attacco sul tubo</h2>
     <p id="accessory-help">Posiziona fino a tre boss M5 sulla superficie del tubo. Il controllo della gabbia riguarda l’allineamento dei fori.</p>
@@ -546,6 +582,12 @@
     <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
     <button id="accessory-new" type="button" disabled>Aggiungi attacco</button>
     <ul id="accessory-list"></ul>
+    <h3>Parafanghi</h3>
+    <div class="actions">
+      <button id="fender-front" type="button" disabled>Parafango anteriore</button>
+      <button id="fender-rear" type="button" disabled>Parafango posteriore</button>
+    </div>
+    <ul id="fender-summary"></ul>
   </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
     <h2 id="lean-title">Inclinazione e luce a terra</h2>
