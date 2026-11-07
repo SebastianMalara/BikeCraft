@@ -413,3 +413,9 @@ Le prove coprono formati PNG, JPG e BMP, recupero dopo un caricamento fallito, s
 La raccolta esistente accetta una cartella di progetti JSON oltre alla selezione di file. Gli elementi importati mantengono vista, formato, scala e revisione. **File separati in ZIP** apre le sole opzioni di formato e download. Il PDF unico resta accessibile dallo stesso gruppo. Un file invalido conserva le tavole già presenti. Il focus torna al comando dopo il download o la chiusura. [Contratto](drawing-sheet.md#esportazione-in-blocco)
 
 A 390 px sono stati verificati import di cartella, ordine, esclusione dei file estranei e delle sottocartelle e download del ZIP. L’archivio scaricato si apre con un lettore indipendente. A zoom reale del 200% sono stati verificati tastiera e download offline dopo il primo caricamento. La prova con screen reader resta aperta. [Raccolta a 390 px](../images/drawing-batch-mobile.png) · [Zoom al 200%](../images/drawing-batch-zoom200.png)
+
+### Contratto BC-017 · Tabella di costruzione CSV
+
+**Esporta disegno** raggruppa il CSV con gli altri formati. **Tabella di costruzione CSV** parte chiusa e permette di esportare il progetto corrente appena caricate le quote. **Scegli colonne** e **Altri progetti** aprono le opzioni quando servono. I gruppi di quote sono richiudibili. Il riepilogo indica progetti e colonne prima dell’export. Le colonne si conservano nel browser e i file di confronto si svuotano alla chiusura. [Contratto](construction-table.md)
+
+A 390 px sono stati verificati selezione da tastiera, recupero da JSON invalido, cartella locale, download con due revisioni, ripristino del focus e persistenza delle colonne dopo il riavvio della pagina. A zoom reale del 200% sono stati verificati selezione e download offline dopo l’avvio di Studio. La prova con screen reader resta aperta. [Dialogo a 390 px](../images/construction-mobile.png) · [Zoom al 200%](../images/construction-zoom200.png)

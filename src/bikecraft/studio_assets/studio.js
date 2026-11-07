@@ -14,6 +14,7 @@ import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
+import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
@@ -23,12 +24,25 @@ const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const fields = $("#fields");
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
-const makeRaster = (svg, settings) => core.request(++revision, {
-  operation: "studio.raster", payload: {svg, settings},
-});
+let drawingRequestPending = false;
+async function drawingRequest(operation, payload) {
+  if (drawingRequestPending) throw new Error("Un’altra esportazione è in preparazione. Riprova tra poco.");
+  drawingRequestPending = true;
+  try {
+    return await core.request(++revision, {operation, payload});
+  } finally {
+    drawingRequestPending = false;
+  }
+}
+const makeRaster = (svg, settings) => drawingRequest("studio.raster", {svg, settings});
 const drawingExport = bindDrawingExport({
   entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
   download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
+});
+bindConstructionExport({
+  dialog: $("#drawing-export-dialog"), current: () => documentState, download,
+  request: drawingRequest,
+  onCoreError: onExportCoreError,
 });
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,

@@ -718,6 +718,16 @@ def main():
             'settings':{'format':format,'size':{'kind':'width','width_px':width}},
             'base64':native['result']['content_base64'],
         })
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    construction = {
+        'documents':[road, gravel, assembly],
+        'fields':['bb_drop_mm', 'reach_mm', 'wheelbase_frame_mm', 'wheelbase_ground_mm', 'head_angle_ground_deg'],
+    }
+    construction = {'payload':construction, 'native':native_execute({
+        'contract_version':1,'operation':'studio.construction','payload':construction,
+    }), 'catalog':native_execute({
+        'contract_version':1,'operation':'studio.construction_fields','payload':{},
+    })['result']}
+    assert construction['native']['ok'], construction['native']
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

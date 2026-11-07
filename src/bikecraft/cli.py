@@ -63,6 +63,34 @@ def _batch_pages(args):
     return pages
 
 
+def _construction_documents(sources):
+    paths = []
+    for source in sources:
+        if source.is_dir():
+            paths.extend(sorted((path for path in source.iterdir()
+                                 if path.is_file() and path.suffix.lower() == '.json'),
+                                key=lambda path: (path.name.casefold(), path.name)))
+        else:
+            paths.append(source)
+    if not 1 <= len(paths) <= 1000:
+        raise ValueError('Scegli da 1 a 1000 progetti JSON.')
+    documents = []
+    size = 0
+    for path in paths:
+        try:
+            with path.open('rb') as file:
+                raw = file.read(512_001)
+            if len(raw) > 512_000:
+                raise ValueError('Il file supera 512 kB.')
+            size += len(raw)
+            if size > 32_000_000:
+                raise ValueError('I progetti superano il limite complessivo di 32 MB.')
+            documents.append(json.loads(raw.decode('utf-8-sig')))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f'{path.name}. {exc}') from exc
+    return documents
+
+
 def _main():
     parser=argparse.ArgumentParser(prog='bikecraft')
     sub=parser.add_subparsers(dest='command',required=True)
@@ -110,6 +138,10 @@ def _main():
     p.add_argument('--paper',choices=['a4','a3','letter'],help='Sheet format for folder input')
     p.add_argument('--orientation',choices=['landscape','portrait'],help='Sheet orientation for folder input')
     p.add_argument('--scale',type=int,help='Scale denominator for folder input')
+    p=sub.add_parser('construction',help='Export a configurable construction CSV for local projects')
+    p.add_argument('sources',type=Path,nargs='*',help='Project JSON files or folders')
+    p.add_argument('--fields',help='Comma-separated field IDs in output order')
+    p.add_argument('--list-fields',action='store_true',help='List available field IDs and defaults as JSON')
     p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
@@ -273,6 +305,16 @@ def _main():
         return
     if args.command=='sheet-batch':
         _write_binary(native_runtime.drawing_batch(_batch_pages(args), args.format))
+        return
+    if args.command=='construction':
+        if args.list_fields:
+            if args.sources or args.fields is not None:
+                raise ValueError('--list-fields is used without projects or --fields.')
+            print(json.dumps(native_runtime.construction_fields(), ensure_ascii=False, indent=2))
+        else:
+            fields = None if args.fields is None else [field.strip() for field in args.fields.split(',')]
+            result = native_runtime.construction_table(_construction_documents(args.sources), fields)
+            sys.stdout.buffer.write(result['csv'].encode('utf-8'))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

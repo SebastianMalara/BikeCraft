@@ -29,6 +29,7 @@ mod seating;
 mod steering;
 pub mod tubing;
 mod workshop;
+pub use workshop::write_csv_row;
 
 use serde::Serialize;
 use serde_json::{json, Value};

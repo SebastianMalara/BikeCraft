@@ -1182,6 +1182,28 @@
         <p id="drawing-export-status" role="status"></p>
       </form>
     </details>
+    <details id="construction-export" class="advanced-controls">
+      <summary>Tabella di costruzione CSV</summary>
+      <p>Esporta una riga per progetto, con le quote selezionate e la revisione.</p>
+      <details id="construction-fields" class="advanced-controls">
+        <summary id="construction-fields-title">Scegli colonne</summary>
+        <div id="construction-field-groups"></div>
+        <button id="construction-reset" type="button" disabled>Ripristina colonne predefinite</button>
+      </details>
+      <details id="construction-projects" class="advanced-controls">
+        <summary>Altri progetti</summary>
+        <label class="choice"><input id="construction-current" type="checkbox" checked> Includi il progetto aperto</label>
+        <label for="construction-files">Seleziona progetti JSON</label>
+        <input id="construction-files" type="file" accept=".json,application/json" multiple>
+        <label for="construction-folder">Seleziona una cartella di progetti</label>
+        <input id="construction-folder" type="file" webkitdirectory multiple>
+        <p id="construction-selection">Nessun altro progetto selezionato.</p>
+        <button id="construction-clear" type="button" disabled>Svuota selezione</button>
+      </details>
+      <p id="construction-plan"></p>
+      <button aria-describedby="construction-plan" id="construction-download" class="primary" type="button" disabled>Scarica CSV di costruzione</button>
+      <p id="construction-status" role="status"></p>
+    </details>
     <div class="actions"><button id="drawing-export-close" type="button">Chiudi</button></div>
   </dialog>
 
