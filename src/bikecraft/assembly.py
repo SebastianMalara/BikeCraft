@@ -14,6 +14,7 @@ from .brakes import Brakes, DiscBrake, resolve_brakes
 from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
 from .pump import FramePump, resolve_pump
+from .rack import RearRack, resolve_rack
 from .specifications import SpecDocument, load_document
 
 
@@ -59,6 +60,7 @@ class AssemblyDocument(StrictModel):
     drivetrain: DrivetrainSpec | None = None
     brakes: Brakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
+    rack: RearRack | None = Field(default=None, exclude_if=lambda value: value is None)
     pump: FramePump | None = Field(default=None, exclude_if=lambda value: value is None)
     fenders: Fenders | None = Field(default=None, exclude_if=lambda value: value is None)
     accessories: list[AccessoryMount] = Field(default_factory=list, exclude_if=lambda value: not value)
@@ -212,9 +214,11 @@ def resolve_assembly(document, *, geometry=None):
         geometry['rear_triangle']['clearance']=analyze(geometry['rear_triangle'],wheels['rear'],drivetrain)
         d=geometry['rear_triangle']['dropouts']
         d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
+    fenders = resolve_fenders(document.fenders, wheels) if document.fenders else None
     return {
+        **({"rack": resolve_rack(document.rack, geometry, wheels["rear"], fenders)} if document.rack else {}),
         **({"pump": resolve_pump(document.pump, geometry, spec)} if document.pump else {}),
-        **({"fenders": resolve_fenders(document.fenders, wheels)} if document.fenders else {}),
+        **({"fenders": fenders} if fenders is not None else {}),
         **({"accessories": resolve_accessories(document.accessories, geometry, spec, front_end)}
            if document.accessories else {}),
         "front_end": front_end,

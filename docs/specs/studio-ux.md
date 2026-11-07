@@ -315,3 +315,9 @@ Smoke su desktop, mobile a 390 px e reflow a 720 px. Verificati tastiera, recupe
 In **Tubi e costruzione → Attacchi e accessori**, **Configura pompa** apre tubo, riferimento, distanza, offset, lunghezza e compressione. Corsa, diametro e orientamento si aprono a richiesta. Un errore di corsa conserva la bozza e rende visibili le quote che lo spiegano. Il risultato distingue la posa montata, quella estesa e l’intera corsa. Il comando nell’elenco e la selezione nel disegno aprono lo stesso editor. Il salvataggio è annullabile e, come Escape, restituisce il focus al comando. [Contratto](frame-pump.md)
 
 Smoke su desktop, mobile a 390 px e reflow a 720 px. Verificati errore e recupero, selezione, caso montato libero con sovrapposizione durante la corsa, rimozione, annullamento e riapertura JSON. A zoom reale 200% in Chrome, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/pump-mobile.png) · [Zoom 200%](../images/pump-zoom200.png).
+
+## Portapacchi posteriore
+
+In **Tubi e costruzione → Attacchi e accessori**, **Configura portapacchi** apre le quattro quote principali della piattaforma. Attacchi, aste e inclinazione sono in un dettaglio che si apre anche quando un campo nascosto impedisce il salvataggio. La selezione della piattaforma nel disegno apre lo stesso editor. L’ispettore distingue luce garantita, sovrapposizione e luce indeterminata per gomma e guscio. Salvataggio ed Escape restituiscono il focus al comando. [Contratto](rear-rack.md)
+
+Prove a 390 px per correzione di un campo, selezione nel disegno, avvisi indipendenti, rimozione, annullamento e riapertura JSON. A zoom reale 200% in Chrome, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/rack-mobile.png) · [Zoom 200%](../images/rack-zoom200.png).

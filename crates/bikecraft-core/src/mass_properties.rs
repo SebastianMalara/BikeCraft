@@ -327,11 +327,16 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
     if !doc["pump"].is_null() {
         ids.push("frame_pump");
     }
+    if !doc["rack"].is_null() {
+        ids.push("rear_rack");
+    }
     ids
 }
 fn component_label(id: &str) -> &str {
     if id == "accessory_mounts" {
         "Accessory mounts and equipment"
+    } else if id == "rear_rack" {
+        "Rear rack"
     } else if id == "frame_pump" {
         "Frame pump"
     } else if id == "fender_set" {
@@ -421,6 +426,10 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     if id == "frame_pump" {
         result["pump"] = doc["pump"].clone();
         result["generator_revisions"]["pump"] = json!("0.1.0");
+    }
+    if id == "rear_rack" {
+        result["rack"] = doc["rack"].clone();
+        result["generator_revisions"]["rack"] = json!("0.1.0");
     }
     result
 }
@@ -669,7 +678,7 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
     properties.validate()?;
     let ids = modeled_ids(doc);
     if properties.loads.iter().any(|load| {
-        ["accessory_mounts", "fender_set", "frame_pump"].contains(&load.id.as_str())
+        ["accessory_mounts", "fender_set", "frame_pump", "rear_rack"].contains(&load.id.as_str())
             && ids.contains(&load.id.as_str())
     }) {
         return Err(CoreError::geometry(

@@ -166,6 +166,17 @@
       "proof_suite": "tests/test_mass_properties.py"
     },
     {
+      "id": "assembly.rack",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "changes"],
+      "result": "updated assembly with a rear rack, mount datums and tire/fender clearance",
+      "fixtures": [],
+      "independent_proof": "Deck height and radial tire gap, rigid slider movement of lower datums, axle opening and plate margins, and distances to angular fender caps.",
+      "proof_suite": "tests/test_rack.py",
+      "tests": ["test_rack_deck_and_separate_tire_fender_clearance", "test_rack_carrier_slider_and_mount_site", "test_partial_fender_cap_distance", "test_rack_feeds_svg_cad_and_mass"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.pump",
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],

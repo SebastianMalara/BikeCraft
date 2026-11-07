@@ -227,6 +227,12 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    rack_doc = seat_control_step('rack-mount', 'assembly.rack', {'document': road, 'changes': {}})
+    add('rack-resolve', 'assembly.solve', {'document': rack_doc})
+    rack_fender = seat_control_step('rack-fender', 'assembly.fenders', {'document': rack_doc, 'changes': {'rear': {}}})
+    rack_low = seat_control_step('rack-deck-low', 'assembly.rack', {'document': rack_fender, 'changes': {'deck_height_mm': 348}})
+    add('rack-fender-clearance', 'assembly.solve', {'document': rack_low})
+    seat_control_step('rack-remove', 'assembly.rack', {'document': rack_low, 'changes': None})
     pump_doc = seat_control_step('pump-mount', 'assembly.pump', {'document': road, 'changes': {}})
     add('pump-resolve', 'assembly.solve', {'document': pump_doc})
     stroke_pump = seat_control_step('pump-stroke', 'assembly.pump', {'document': pump_doc,
@@ -369,6 +375,9 @@ def main():
         return response['result']['document']
 
     seeded_rear = rear_document('project.rear_triangle', {'document':road})
+    rack_carrier = seat_control_step('rack-carrier', 'assembly.rack', {'document': seeded_rear,
+        'changes': {'lower_radius_mm': 0}})
+    add('rack-slot-site', 'assembly.solve', {'document': rack_carrier})
     add('rear-defaults', 'project.rear_triangle', {'document':road})
     rear_config = copy.deepcopy(seeded_rear['geometry']['rear_triangle'])
     rear_config['dropouts'].update(mode='slider', left_reference_y_mm=67.5, drive_reference_y_mm=-67.5,

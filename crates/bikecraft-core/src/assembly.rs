@@ -252,6 +252,8 @@ struct Assembly {
     fenders: Option<crate::fenders::Fenders>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pump: Option<crate::pump::FramePump>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rack: Option<crate::rack::RearRack>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
 }
@@ -320,6 +322,7 @@ impl Assembly {
             accessories: vec![],
             fenders: None,
             pump: None,
+            rack: None,
             component_presets: Default::default(),
         };
         assembly.validate()?;
@@ -355,6 +358,9 @@ impl Assembly {
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         crate::accessories::validate(&self.accessories)?;
+        if let Some(rack) = &self.rack {
+            rack.validate()?;
+        }
         if let Some(pump) = &self.pump {
             pump.validate()?;
         }
@@ -544,6 +550,10 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     if let Some(fenders) = &assembly.fenders {
         result["fenders"] = fenders.resolve(&wheels)?;
     }
+    if let Some(rack) = &assembly.rack {
+        result["rack"] =
+            crate::rack::resolve(rack, &geometry, &wheels["rear"], &result["fenders"])?;
+    }
     if !accessories.is_null() {
         result["accessories"] = accessories;
     }
@@ -615,6 +625,20 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn set_rack(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    assembly.rack = crate::rack::RearRack::apply(assembly.rack.as_ref(), changes)?;
+    let updated = json!(assembly);
+    if assembly.rack.is_some() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
+}
+
 pub fn set_pump(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
     let mut assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
@@ -660,7 +684,11 @@ pub fn set_accessories(
         .collect::<CoreResult<_>>()?;
     assembly.validate()?;
     let updated = json!(assembly);
-    if !assembly.accessories.is_empty() || assembly.fenders.is_some() || assembly.pump.is_some() {
+    if !assembly.accessories.is_empty()
+        || assembly.fenders.is_some()
+        || assembly.pump.is_some()
+        || assembly.rack.is_some()
+    {
         solve(&updated, resources)?;
     }
     Ok(updated)
@@ -1016,7 +1044,11 @@ fn apply_assembly_changes(
     }
     assembly.validate()?;
     let updated = json!(assembly);
-    if !assembly.accessories.is_empty() || assembly.fenders.is_some() || assembly.pump.is_some() {
+    if !assembly.accessories.is_empty()
+        || assembly.fenders.is_some()
+        || assembly.pump.is_some()
+        || assembly.rack.is_some()
+    {
         solve(&updated, resources)?;
     }
     Ok(updated)

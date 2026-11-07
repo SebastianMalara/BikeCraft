@@ -540,7 +540,7 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "accessory" {
             c["mount_id"].as_str().unwrap()
-        } else if family == "pump" {
+        } else if matches!(family, "pump" | "rack") {
             "frame"
         } else if matches!(family, "brake" | "fender") {
             id.split('_').next().unwrap()
@@ -613,7 +613,9 @@ fn mechanical_projection(
                 write!(m, "<polygon points=\"{coords}\" fill=\"#cfab88\" fill-opacity=\".72\" stroke=\"#7a573c\" stroke-width=\"1.2\"/>").unwrap();
                 extent.extend(vertices);
             }
-            Some(kind @ ("annulus" | "cylinder")) if matches!(family, "accessory" | "pump") => {
+            Some(kind @ ("annulus" | "cylinder"))
+                if matches!(family, "accessory" | "pump" | "rack") =>
+            {
                 let (axis, ends, radius) = if kind == "annulus" {
                     let axis = p(&c["axis"]);
                     let center = p(&c["center_mm"]);
@@ -805,10 +807,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    mechanical: [Option<&Value>; 5],
+    mechanical: [Option<&Value>; 6],
     view: &str,
 ) -> CoreResult<String> {
-    let [drivetrain, brakes, accessories, fenders, pump] = mechanical;
+    let [drivetrain, brakes, accessories, fenders, pump, rack] = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -989,6 +991,7 @@ fn render(
             )?)
             .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
+            .chain(mechanical_projection(&mut m, rack, true, "rack")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1051,6 +1054,7 @@ fn render(
             )?)
             .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
+            .chain(mechanical_projection(&mut m, rack, false, "rack")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1227,13 +1231,14 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let accessories = resolved.as_ref().and_then(|r| r.get("accessories"));
     let fenders = resolved.as_ref().and_then(|r| r.get("fenders"));
     let pump = resolved.as_ref().and_then(|r| r.get("pump"));
+    let rack = resolved.as_ref().and_then(|r| r.get("rack"));
     let svg = render(
         &spec,
         &geometry,
         wheels,
         front_end,
         seating,
-        [drivetrain, brakes, accessories, fenders, pump],
+        [drivetrain, brakes, accessories, fenders, pump, rack],
         view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -1252,7 +1257,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

@@ -85,6 +85,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert pump['pump']['installed_length_mm'] == 375
             assert pump['pump']['clearance']['travel']['status'] == 'separated'
             assert pump['document']['fenders'] == fenders['document']['fenders']
+            rack = decode_result(await s.call_tool('assembly_rack', {
+                'document': pump['document'], 'changes': {'deck_height_mm': 400}}))
+            assert rack['rack']['mount_basis']['lower'] == 'axle_proxy'
+            assert rack['rack']['clearance']['tire']['status'] == 'separated'
+            assert rack['document']['pump'] == pump['document']['pump']
 
 
 

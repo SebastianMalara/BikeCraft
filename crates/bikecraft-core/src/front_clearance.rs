@@ -11,7 +11,14 @@ fn norm(v: Vector) -> f64 {
     distance(v, [0.; 3])
 }
 
-fn elliptical_prism(start: Vector, end: Vector, u: Vector, v: Vector, a: f64, b: f64) -> Prism {
+pub(crate) fn elliptical_prism(
+    start: Vector,
+    end: Vector,
+    u: Vector,
+    v: Vector,
+    a: f64,
+    b: f64,
+) -> Prism {
     let delta = sub(end, start);
     let height = norm(delta);
     Prism {
@@ -76,7 +83,7 @@ fn number(v: &Value) -> CoreResult<f64> {
         .ok_or_else(|| CoreError::geometry("Invalid resolved front clearance dimension"))
 }
 
-fn bounded_prism(
+pub(crate) fn bounded_prism(
     prism: &Prism,
     target: impl Fn(Vector) -> f64,
     tolerance: f64,
