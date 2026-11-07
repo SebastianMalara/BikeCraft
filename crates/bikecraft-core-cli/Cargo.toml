@@ -12,3 +12,5 @@ bikecraft-presentation = { path = "../bikecraft-presentation" }
 serde_json.workspace = true
 sha2 = "0.10"
 
+bikecraft-sheet-pdf = { path = "../bikecraft-sheet-pdf" }
+base64 = "0.22"

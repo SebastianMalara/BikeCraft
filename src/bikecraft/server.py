@@ -517,6 +517,12 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
 
 
 @mcp.tool()
+def drawing_pdf(pages: list[dict]) -> dict:
+    """Export 1–20 ordered vector PDF pages. Each page has document, optional view, and optional drawing_sheet settings."""
+    return native_runtime.drawing_pdf(pages)
+
+
+@mcp.tool()
 def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
     """Render the saved frame or assembly, with annotation values and SVG on the side view."""
     result = native_runtime.preview(document, view)

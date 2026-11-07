@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/bikecraft-core", "crates/bikecraft-core-cli", "crates/bikecraft-presentation", "crates/bikecraft-wasm"]
+members = ["crates/bikecraft-core", "crates/bikecraft-core-cli", "crates/bikecraft-presentation", "crates/bikecraft-wasm", "crates/bikecraft-sheet-pdf"]
 resolver = "2"
 
 [workspace.package]

@@ -19,13 +19,17 @@ def main():
     version = subprocess.check_output([candidate, "--version"], text=True).strip()
     if version != f"wasm-bindgen {VERSION}":
         raise SystemExit(f"Expected wasm-bindgen {VERSION}, got {version}")
-    subprocess.run(["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown", "-p", "bikecraft-wasm"], cwd=ROOT, check=True)
+    subprocess.run(["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown",
+                    "-p", "bikecraft-wasm", "-p", "bikecraft-sheet-pdf"], cwd=ROOT, check=True)
     output = ROOT / "src" / "bikecraft" / "studio_assets" / "wasm"
     output.mkdir(parents=True, exist_ok=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     if not target.is_absolute():
         target = ROOT / target
-    subprocess.run([candidate, "--target", "web", "--out-dir", str(output), "--out-name", "bikecraft_wasm", str(target / "wasm32-unknown-unknown" / "release" / "bikecraft_wasm.wasm")], cwd=ROOT, check=True)
+    for name in ("bikecraft_wasm", "bikecraft_sheet_pdf"):
+        binary = target / "wasm32-unknown-unknown" / "release" / f"{name}.wasm"
+        subprocess.run([candidate, "--target", "web", "--out-dir", str(output),
+                        "--out-name", name, str(binary)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

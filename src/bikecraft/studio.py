@@ -47,6 +47,8 @@ ASSETS = {
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),
     "/core-worker.js": ("core-worker.js", "text/javascript; charset=utf-8"),
+    "/wasm/bikecraft_sheet_pdf.js": ("wasm/bikecraft_sheet_pdf.js", "text/javascript; charset=utf-8"),
+    "/wasm/bikecraft_sheet_pdf_bg.wasm": ("wasm/bikecraft_sheet_pdf_bg.wasm", "application/wasm"),
     "/wasm/bikecraft_wasm.js": ("wasm/bikecraft_wasm.js", "text/javascript; charset=utf-8"),
     "/wasm/bikecraft_wasm_bg.wasm": ("wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
 }

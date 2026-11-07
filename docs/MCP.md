@@ -37,6 +37,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `frame_miter` | document, joint, head_diameters_mm, output e paper opzionali | Riepilogo compatto. `top_seat` studia il giunto dell’orizzontale sul piantone e usa `seat_joint_inset` dal progetto. `down_bb_seat` combina movimento e tratto inferiore del piantone. `svg`, `pdf` o `dxf` per la dima 1:1. `profile` per i punti campionati. [Convenzioni](specs/miter-templates.md) |
 | `project_annotations` | document, annotations | Sostituisce quote e note della vista laterale. [Contratto](specs/drawing-annotations.md) |
 | `drawing_sheet` | document e impostazioni facoltative | Tavola SVG fisica con cartiglio, scala e revisione. [Contratto](specs/drawing-sheet.md) |
+| `drawing_pdf` | pages (document, vista e impostazioni per pagina) | PDF vettoriale in Base64 e metadati ordinati per pagina. [Contratto](specs/drawing-sheet.md#pdf-vettoriale) |
 | `project_drawing` | document, view opzionale | SVG, riferimenti e valori delle annotazioni laterali |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |

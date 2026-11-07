@@ -93,6 +93,13 @@ async function main() {
         }
         return {response,svgError};
       });
+      const pdfModule = await import('/wasm/bikecraft_sheet_pdf.js');
+      await pdfModule.default();
+      const pdf = pdfModule.encode_pdf(JSON.stringify(cases.pdf.sheets));
+      const referencePdf = Uint8Array.from(atob(cases.pdf.base64), c => c.charCodeAt(0));
+      if (pdf.length !== referencePdf.length || !pdf.every((byte,i) => byte === referencePdf[i])) {
+        throw Error('Native/WASM PDF bytes differ');
+      }
       const fixture = cases.cases.find(c => c.label === 'road');
       const previewCase = cases.previews.find(c => c.label === 'road-side');
       const req = fixture.request, doc = previewCase.document;
@@ -127,7 +134,7 @@ async function main() {
     const operations = [...new Set(cases.cases.map(c=>c.request.operation))].sort();
     if (operations.join('\0') !== expectedOperations.join('\0')) throw Error('Domain operation coverage is incomplete');
     const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
-    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,
+    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,pdf_pages:cases.pdf.sheets.length,
       revision:{head:git('rev-parse','HEAD'), dirty:!!git('status','--porcelain')},
       environment:{platform:os.platform(), os_release:os.release(), architecture:os.arch(), logical_cpus:os.cpus().length, node:process.version, playwright:require('playwright/package.json').version},
       asset_sha256:assetSha256,

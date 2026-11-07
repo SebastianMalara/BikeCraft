@@ -1974,9 +1974,45 @@ async function exerciseDrawingSheet(page) {
   assert.match(content,/Tavola collaudo/);
   assert.match(content,/paper-ruler-50mm/);
   assert.doesNotMatch(content,/data-drag=/);
+  const pdfTransfers = [];
+  page.on('request', request => {
+    if (request.url().includes('/wasm/bikecraft_sheet_pdf')) pdfTransfers.push(request.url());
+  });
+  const downloadPdf = dialog.getByRole('button',{name:'Scarica PDF',exact:true});
+  const [single] = await Promise.all([page.waitForEvent('download'), downloadPdf.press('Enter')]);
+  assert.equal(single.suggestedFilename(),'tavola-side.pdf');
+  assert.match(await fs.readFile(await single.path(),'latin1'),/^%PDF-1.7/);
+  assert.equal(pdfTransfers.length,2);
+  const multipage = dialog.locator('#sheet-pdf-batch');
+  assert.equal(await multipage.evaluate(el => el.open),false);
+  await multipage.locator('summary').press('Enter');
+  await multipage.getByRole('button',{name:'Aggiungi la tavola corrente'}).press('Enter');
   await format.selectOption('letter');
   assert.equal(await save.isDisabled(),true);
+  assert.equal(await downloadPdf.isDisabled(),true);
   assert.equal(await dialog.locator('#sheet-result').isVisible(),false);
+  await dialog.getByLabel('Orientamento',{exact:true}).selectOption('portrait');
+  const json = multipage.getByLabel('Aggiungi progetti JSON',{exact:true});
+  await json.setInputFiles({name:'errore.json',mimeType:'application/json',buffer:Buffer.from('bad')});
+  await dialog.locator('#sheet-pdf-status').filter({hasText:'Il file JSON non è leggibile.'}).waitFor();
+  assert.equal(await multipage.locator('li').count(),1);
+  const gravel = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/gravel.json');
+  await page.route('**/wasm/bikecraft_sheet_pdf*', route => route.abort());
+  await json.setInputFiles(gravel);
+  await multipage.locator('li').nth(1).filter({hasText:'gravel.json'}).waitFor();
+  await multipage.getByRole('button',{name:'Sposta su pagina 2'}).press('Enter');
+  assert.match(await multipage.locator('li').first().textContent(), /gravel.json.*Letter/);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-sheet-pdf-mobile.png')});
+  const [multi] = await Promise.all([page.waitForEvent('download'),
+    multipage.getByRole('button',{name:'Scarica PDF multiprogetto'}).press('Enter')]);
+  assert.equal(multi.suggestedFilename(),'tavole-bikecraft.pdf');
+  const bytes = await fs.readFile(await multi.path(),'latin1');
+  const pageSizes = [...bytes.matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)]
+    .map(([, width, height]) => [Math.round(Number(width)), Math.round(Number(height))]);
+  assert.deepEqual(pageSizes, [[612, 792], [842, 595]]);
+  await multipage.getByRole('button',{name:'Rimuovi pagina 1'}).press('Enter');
+  assert.equal(await multipage.locator('li').count(),1);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);

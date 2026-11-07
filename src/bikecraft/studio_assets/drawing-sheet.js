@@ -1,6 +1,8 @@
 const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
+const maxPages = 20;
+const viewNames = {side:"Laterale", top:"Pianta carro", cockpit:"Pianta cockpit"};
 
-export function bindDrawingSheet({entry, dialog, render, download, onCoreError}) {
+export function bindDrawingSheet({entry, dialog, current, render, makePdf, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
   const status = $("#sheet-status");
@@ -8,10 +10,46 @@ export function bindDrawingSheet({entry, dialog, render, download, onCoreError})
   const preview = $("#sheet-preview");
   const calculate = $("#sheet-calculate");
   const save = $("#sheet-download");
+  const savePdf = $("#sheet-download-pdf");
   const advanced = $("#sheet-advanced");
+  const batch = $("#sheet-pdf-batch");
+  const files = $("#sheet-pdf-files");
+  const addCurrent = $("#sheet-pdf-add-current");
+  const saveBatch = $("#sheet-pdf-download-batch");
+  const pdfStatus = $("#sheet-pdf-status");
+  const pageList = $("#sheet-pdf-pages");
+  const pages = [];
   let ticket = 0;
+  let opening = 0;
   let pending = false;
   let sheet;
+
+  function settings() {
+    const scale = $("#sheet-scale").valueAsNumber;
+    return {
+      paper: $("#sheet-paper").value,
+      orientation: $("#sheet-orientation").value,
+      scale: Number.isFinite(scale) ? scale : null,
+      units: $("#sheet-units").value,
+      title: $("#sheet-title").value,
+      subtitle: $("#sheet-subtitle").value,
+      grid: $("#sheet-grid").checked,
+    };
+  }
+
+  function sync() {
+    calculate.disabled = pending;
+    save.disabled = !sheet;
+    savePdf.disabled = pending || !sheet;
+    addCurrent.disabled = pending || !sheet || pages.length >= maxPages;
+    files.disabled = pending || pages.length >= maxPages;
+    saveBatch.disabled = pending || !pages.length;
+    for (const button of pageList.querySelectorAll("button")) {
+      button.disabled = pending || button.dataset.unavailable === "true";
+    }
+    $("#sheet-pdf-summary").textContent = pages.length
+      ? `PDF multiprogetto · ${pages.length} pagine` : "PDF multiprogetto";
+  }
 
   function invalidate() {
     ticket++;
@@ -19,16 +57,72 @@ export function bindDrawingSheet({entry, dialog, render, download, onCoreError})
     output.hidden = true;
     preview.replaceChildren();
     status.textContent = pending ? "Impostazioni cambiate. Ricalcola la tavola." : "";
-    save.disabled = true;
+    sync();
+  }
+
+  function refreshPages(focusIndex, action) {
+    pageList.replaceChildren();
+    pages.forEach(({label, result}, index) => {
+      const row = document.createElement("li");
+      const heading = document.createElement("span");
+      heading.textContent = `${label} · ${viewNames[result.sheet.view]} · ${result.sheet.paper} · 1:${result.sheet.scale}`;
+      const buttons = document.createElement("div");
+      buttons.className = "actions";
+      for (const [name, text, unavailable] of [
+        ["up", "Sposta su", index === 0], ["down", "Sposta giù", index === pages.length-1], ["remove", "Rimuovi", false],
+      ]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.setAttribute("aria-label", `${text} pagina ${index+1}`);
+        button.dataset.action = name;
+        button.dataset.unavailable = String(unavailable);
+        button.addEventListener("click", () => {
+          const [item] = pages.splice(index, 1);
+          const next = name === "remove" ? Math.min(index, pages.length-1)
+            : index + (name === "up" ? -1 : 1);
+          if (name !== "remove") pages.splice(next, 0, item);
+          pdfStatus.textContent = name === "remove" ? "Pagina rimossa." : "Ordine delle pagine aggiornato.";
+          refreshPages(next, name);
+        });
+        buttons.append(button);
+      }
+      row.append(heading, buttons);
+      pageList.append(row);
+    });
+    sync();
+    if (focusIndex !== undefined) {
+      const row = pageList.children[focusIndex];
+      (row?.querySelector(`button[data-action="${action}"]:not(:disabled)`)
+        ?? row?.querySelector("button:not(:disabled)") ?? files).focus();
+    }
+  }
+
+  function startWork() {
+    pending = true;
+    sync();
+    return opening;
+  }
+
+  function finishWork() {
+    pending = false;
+    sync();
+  }
+
+  function active(session) {
+    return dialog.open && session === opening;
   }
 
   entry.addEventListener("click", () => {
     invalidate();
     advanced.open = false;
+    batch.open = false;
+    pdfStatus.textContent = "";
     dialog.showModal();
   });
   $("#sheet-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    opening++;
     invalidate();
     entry.focus();
   });
@@ -39,23 +133,14 @@ export function bindDrawingSheet({entry, dialog, render, download, onCoreError})
     if (pending) return;
     invalidate();
     const request = ticket;
-    const scale = $("#sheet-scale").valueAsNumber;
-    const settings = {
-      paper: $("#sheet-paper").value,
-      orientation: $("#sheet-orientation").value,
-      scale: Number.isFinite(scale) ? scale : null,
-      units: $("#sheet-units").value,
-      title: $("#sheet-title").value,
-      subtitle: $("#sheet-subtitle").value,
-      grid: $("#sheet-grid").checked,
-    };
-    pending = true;
-    calculate.disabled = true;
+    const options = settings();
+    const source = current();
+    const session = startWork();
     status.textContent = "Preparazione della tavola…";
     try {
-      const result = await render(settings);
-      if (!dialog.open || request !== ticket) return;
-      sheet = result;
+      const result = await render(source.document, source.view, options);
+      if (!active(session) || request !== ticket) return;
+      sheet = {label:options.title.trim() || source.name, result};
       const data = result.sheet;
       const [w, h] = data.page_mm.map(number.format);
       $("#sheet-measures").textContent = `${data.paper} ${data.orientation} · ${w} × ${h} mm · Scala 1:${data.scale} · Quote in ${data.units === "in" ? "pollici" : "mm"}`;
@@ -65,21 +150,91 @@ export function bindDrawingSheet({entry, dialog, render, download, onCoreError})
         : "Tavola pronta. Stampa a dimensioni effettive e misura il riferimento da 50 mm.";
       preview.innerHTML = result.svg; // The shared renderer escapes project and title text.
       output.hidden = false;
-      save.disabled = false;
       $("#sheet-result-title").focus();
     } catch (error) {
-      if (!dialog.open || request !== ticket) return;
+      if (!active(session) || request !== ticket) return;
       status.textContent = error.message;
       onCoreError(error);
     } finally {
-      pending = false;
-      calculate.disabled = false;
-      if (!sheet && dialog.open && document.activeElement === document.body) calculate.focus();
+      finishWork();
+      if (!sheet && active(session) && document.activeElement === document.body) calculate.focus();
     }
   });
 
   save.addEventListener("click", () => {
-    if (sheet) download(sheet.svg, "image/svg+xml", `tavola-${sheet.sheet.view}.svg`);
+    if (sheet) download(sheet.result.svg, "image/svg+xml", `tavola-${sheet.result.sheet.view}.svg`);
   });
+
+  async function exportPdf(selection, filename, trigger) {
+    if (pending || !selection.length) return;
+    const session = startWork();
+    pdfStatus.textContent = "Preparazione del PDF…";
+    try {
+      const bytes = await makePdf(selection.map(({result}) => ({
+        svg:result.svg, page_mm:result.sheet.page_mm,
+      })));
+      if (!active(session)) return;
+      download(bytes, "application/pdf", filename);
+      pdfStatus.textContent = `PDF pronto · ${selection.length} ${selection.length === 1 ? "pagina" : "pagine"}.`;
+    } catch (error) {
+      if (!active(session)) return;
+      pdfStatus.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      finishWork();
+      if (active(session) && document.activeElement === document.body) trigger.focus();
+    }
+  }
+
+  savePdf.addEventListener("click", () => {
+    if (sheet) exportPdf([sheet], `tavola-${sheet.result.sheet.view}.pdf`, savePdf);
+  });
+  saveBatch.addEventListener("click", () => exportPdf([...pages], "tavole-bikecraft.pdf", saveBatch));
+  addCurrent.addEventListener("click", () => {
+    if (!sheet || pending || pages.length >= maxPages) return;
+    pages.push(sheet);
+    refreshPages();
+    pdfStatus.textContent = "Tavola corrente aggiunta al PDF.";
+  });
+  files.addEventListener("change", async () => {
+    const selected = [...files.files];
+    files.value = "";
+    if (pending || !selected.length || !form.reportValidity()) return;
+    if (pages.length + selected.length > maxPages) {
+      pdfStatus.textContent = `Il PDF può contenere fino a ${maxPages} tavole.`;
+      return;
+    }
+    const options = settings();
+    const view = $("#sheet-pdf-view").value;
+    const session = startWork();
+    const imported = [];
+    let activeFile;
+    try {
+      for (const file of selected) {
+        activeFile = file.name;
+        pdfStatus.textContent = "Preparazione di " + activeFile + "…";
+        if (file.size > 512_000) throw new Error("Il file supera 512 kB.");
+        let document;
+        try {
+          document = JSON.parse(await file.text());
+        } catch {
+          throw new Error("Il file JSON non è leggibile.");
+        }
+        if (!active(session)) return;
+        imported.push({label:file.name, result:await render(document, view, options)});
+        if (!active(session)) return;
+      }
+      pages.push(...imported);
+      refreshPages();
+      pdfStatus.textContent = `${imported.length} ${imported.length === 1 ? "pagina aggiunta" : "pagine aggiunte"}.`;
+    } catch (error) {
+      if (!active(session)) return;
+      pdfStatus.textContent = activeFile + " · " + error.message;
+      onCoreError(error);
+    } finally {
+      finishWork();
+    }
+  });
+
   return {setReady(ready) { entry.disabled = !ready; }};
 }

@@ -40,7 +40,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
-| BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
+| BC-017, 018 | Quote, tavole e viste | **Parziale**: viste, annotazioni laterali e tavole SVG/PDF in scala anche multiprogetto. Restano sezioni, altri formati e confronto interattivo. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
@@ -298,3 +298,7 @@ P67 e P69 restano parziali. Studio, CLI e MCP supportano quote lineari, angolari
 ## Incremento BC-017 · Cartiglio e scala della tavola SVG
 
 P68 e P69 restano parziali. Studio, CLI e MCP impaginano la vista su A4, A3 o Letter, con scala effettiva, unità delle quote, cartiglio, impronta della revisione e controllo da 50 mm. Le verifiche riguardano le dimensioni fisiche dell’SVG e la concordanza nativo–WebAssembly. Restano PDF, tavole multiprogetto, personalizzazione estesa e stampa fisica. Il registro di parità diretta resta **1/90**. [Contratto](drawing-sheet.md)
+
+## Incremento BC-017 · PDF vettoriale multiprogetto
+
+P70 passa a parziale nel report di implementazione. Studio, CLI e MCP esportano una tavola oppure un PDF con pagine ordinate di progetti diversi. Poppler ha verificato formato misto A4 e Letter, revisioni distinte, testo selezionabile, font incorporato e assenza di immagini raster nel caso provato. Il PDF nativo e quello WASM coincidono sul caso di regressione. Restano stampa fisica e confronto diretto con BikeCAD Pro. Il registro diretto resta a **1/90**. [Contratto](drawing-sheet.md#pdf-vettoriale)

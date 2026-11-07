@@ -7,6 +7,7 @@ const contractVersion = 1;
 const engineId = "rust-wasm";
 let engine;
 let expected;
+let pdfModule;
 
 class InputError extends Error {}
 class StartupError extends Error {}
@@ -52,8 +53,28 @@ function unwrap(json, requestId) {
   return envelope.result;
 }
 
-function preview({operation, payload, documentJson, view, resultOnly}, id) {
+async function exportPdf(pages) {
+  if (!pdfModule) {
+    try {
+      const module = await import("/wasm/bikecraft_sheet_pdf.js");
+      await module.default();
+      pdfModule = module;
+    } catch {
+      // Resetting the worker via the recovery flow also allows a failed
+      // dynamic import to be retried when the local assets are reachable.
+      throw new StartupError("Modulo PDF non disponibile. Riprova con Studio collegato al server locale.");
+    }
+  }
+  try {
+    return pdfModule.encode_pdf(JSON.stringify(pages));
+  } catch (error) {
+    throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare il PDF.");
+  }
+}
+
+async function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
+  if (operation === "studio.pdf") return exportPdf(payload.pages);
   let {document} = payload;
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
@@ -74,7 +95,7 @@ self.addEventListener("message", async ({data: {id, revision, type, payload}}) =
       await initialize(payload);
       reply = {type: "success"};
     } else {
-      reply = {type: "success", result: preview(payload, id)};
+      reply = {type: "success", result: await preview(payload, id)};
     }
   } catch (error) {
     if (error instanceof InputError) {
@@ -84,5 +105,6 @@ self.addEventListener("message", async ({data: {id, revision, type, payload}}) =
       reply = {type: "unavailable", message: error instanceof StartupError ? error.message : message};
     }
   }
-  self.postMessage({id, revision, ...reply});
+  const transfer = reply.result instanceof Uint8Array ? [reply.result.buffer] : [];
+  self.postMessage({id, revision, ...reply}, transfer);
 });

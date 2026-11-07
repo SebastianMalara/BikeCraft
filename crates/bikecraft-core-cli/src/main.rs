@@ -31,6 +31,57 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
     bikecraft_presentation::preview(document, view, resources)
 }
 
+fn pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use bikecraft_sheet_pdf::{Sheet, MAX_PAGES};
+
+    if payload.as_object().is_none_or(|object| object.len() != 1) {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected only pages",
+        ));
+    }
+    let pages = payload["pages"]
+        .as_array()
+        .filter(|pages| (1..=MAX_PAGES).contains(&pages.len()))
+        .ok_or_else(|| {
+            CoreError::new(
+                "validation_error",
+                "/payload/pages",
+                format!("Expected 1–{MAX_PAGES} pages"),
+            )
+        })?;
+    let mut sheets = Vec::with_capacity(pages.len());
+    let mut metadata = Vec::with_capacity(pages.len());
+    for (index, page) in pages.iter().enumerate() {
+        let mut result =
+            bikecraft_presentation::sheet::from_payload(page, resources).map_err(|error| {
+                let suffix = error.path.strip_prefix("/payload").unwrap_or(&error.path);
+                CoreError::new(
+                    error.code,
+                    format!("/payload/pages/{index}{suffix}"),
+                    format!("Pagina {}. {}", index + 1, error.message),
+                )
+            })?;
+        let svg = result["svg"].take();
+        let meta = result["sheet"].take();
+        let page_mm =
+            serde_json::from_value(meta["page_mm"].clone()).expect("physical sheet dimensions");
+        sheets.push(Sheet {
+            svg: svg.as_str().expect("generated SVG").to_owned(),
+            page_mm,
+        });
+        metadata.push(meta);
+    }
+    let pdf = bikecraft_sheet_pdf::encode(&sheets)
+        .map_err(|message| CoreError::new("pdf_export_error", "/payload/pages", message))?;
+    Ok(
+        json!({"content_type":"application/pdf","filename":"tavole-bikecraft.pdf",
+        "content_base64":STANDARD.encode(pdf),"pages":metadata}),
+    )
+}
+
 // Host presentation extension, separate from the pure domain operation list.
 fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let mut response = execute_json_bytes(input, resources);
@@ -39,15 +90,15 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     };
     if !matches!(
         request["operation"].as_str(),
-        Some("studio.preview" | "studio.sheet")
+        Some("studio.preview" | "studio.sheet" | "studio.pdf")
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
         return response;
     }
-    let render = if request["operation"] == "studio.sheet" {
-        bikecraft_presentation::sheet::from_payload
-    } else {
-        preview_payload
+    let render = match request["operation"].as_str() {
+        Some("studio.pdf") => pdf_payload,
+        Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
+        _ => preview_payload,
     };
     match render(&request["payload"], resources) {
         Ok(result) => {
@@ -68,7 +119,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }
