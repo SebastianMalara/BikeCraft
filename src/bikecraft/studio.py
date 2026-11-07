@@ -21,6 +21,7 @@ from .solidcraft import build_assembly, build_frame
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime
 from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
+from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
@@ -45,6 +46,7 @@ ASSETS = {
     "/rear-triangle.js": ("rear-triangle.js", "text/javascript; charset=utf-8"),
     "/frame-appearance.js": ("frame-appearance.js", "text/javascript; charset=utf-8"),
     "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"),
+    "/project-archive.js": ("project-archive.js", "text/javascript; charset=utf-8"),
     "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -118,6 +120,13 @@ def reference_preview(document, view="side"):
 def preview(document, view="side"):
     payload = document.model_dump(mode="json") if hasattr(document, "model_dump") else document
     return native_runtime.preview(payload, view)
+
+
+_ARCHIVE_ROUTES = {
+    "/api/archive/save": ("save", {"document"}, {"document"}),
+    "/api/archive/list": ("list", {"query", "limit", "before"}, set()),
+    "/api/archive/get": ("get", {"revision"}, {"revision"}),
+}
 
 
 def make_server(document, port):
@@ -240,7 +249,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end"}:
+            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -252,6 +261,12 @@ def make_server(document, port):
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
+                if self.path in _ARCHIVE_ROUTES:
+                    method, allowed, required = _ARCHIVE_ROUTES[self.path]
+                    if payload.keys() - allowed or required - payload.keys():
+                        raise ValueError('Richiesta archivio non valida.')
+                    self.reply(200, getattr(ProjectArchive(), method)(**payload))
+                    return
                 if self.path in {"/api/build/cancel", "/api/build/retry"}:
                     if set(payload) != {'job_id'}: raise ValueError('Richiesta job non valida.')
                     action = jobs.cancel if self.path.endswith('/cancel') else jobs.retry
@@ -351,6 +366,10 @@ def make_server(document, port):
                 self.reply(404, {"error": str(exc)})
             except native_runtime.NativeCoreUnavailable:
                 self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
+            except ArchiveNotFound as exc:
+                self.reply(404, {"error": str(exc)})
+            except ArchiveUnavailable as exc:
+                self.reply(503, {"error": str(exc)})
             except native_runtime.NativeCoreError as exc:
                 self.reply(422, {"error": str(exc), "errors": exc.errors})
             except RecursionError:

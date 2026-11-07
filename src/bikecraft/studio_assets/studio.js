@@ -25,6 +25,7 @@ import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
+import {bindProjectArchive} from "./project-archive.js";
 import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameTopology} from "./frame-topology.js";
@@ -291,7 +292,28 @@ const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guar
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
-projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"));
+const projectArchive = bindProjectArchive({
+  entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
+  current: () => documentState,
+  request: (action, payload) => api("/api/archive/" + action, payload),
+  saved: document => {
+    if (document !== documentState) return;
+    savedDocumentKey = documentKey;
+    syncDocumentDirty();
+    syncControls();
+    status("Revisione archiviata.");
+  },
+  openRevision: async (revision, reportError) => {
+    if (dirty && !window.confirm("Scartare le modifiche e aprire la revisione archiviata?")) return;
+    await replaceProject(async (view, ticket) => {
+      const {document} = await api("/api/archive/get", {revision});
+      return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
+    }, {unsaved: false, message: "Revisione aperta dall’archivio.", dialog: projectArchive.dialog, reportError});
+    if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
+  },
+  download,
+});
 const projectTemplates = bindProjectTemplates({
   entry: $("#open-project-templates"), dialog: $("#project-templates-dialog"),
   isAssembly: () => Boolean(documentState?.assembly_version),
@@ -2308,6 +2330,7 @@ function syncControls() {
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
   projectTemplates.setReady(ready);
+  projectArchive.setReady(ready);
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
@@ -2377,7 +2400,8 @@ async function api(path, payload) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
+  if (path.startsWith("/api/archive/")) options.signal = AbortSignal.timeout(25_000);
+  else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) {
@@ -2390,7 +2414,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {

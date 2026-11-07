@@ -1016,6 +1016,79 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseProjectArchive(page) {
+  const entry = page.locator('#open-project-archive');
+  const archive = page.getByRole('dialog',{name:'Archivio progetti'});
+  const status = archive.getByRole('status');
+  const save = archive.getByRole('button',{name:'Archivia revisione corrente'});
+  const query = archive.getByRole('searchbox',{name:'Cerca per nome'});
+  const name = 'Gravel officina · ' + Date.now().toString(36).slice(-5);
+  const open = async () => {
+    if (await page.locator('#panel-project').getAttribute('open') === null) {
+      await openPanel(page,'panel-project','Enter');
+    }
+    await entry.press('Enter');
+    await status.filter({hasText:/visualizzate|archivio è vuoto/}).waitFor();
+  };
+  const search = async text => {
+    await query.fill(text);
+    await archive.getByRole('button',{name:'Cerca',exact:true}).press('Enter');
+  };
+  await openPanel(page,'panel-project','Enter');
+  const original = await editAndReadPreview(page, () => page.locator('#field-name').fill(name));
+  await open();
+  assert.equal(await archive.locator(':focus').getAttribute('id'),'archive-query');
+  await save.press('Enter');
+  await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  await page.locator('#project-state').waitFor({state:'hidden'});
+  const rows = archive.getByRole('listitem').filter({hasText:name});
+  assert.equal(await rows.count(),1);
+  await save.press('Enter');
+  await status.filter({hasText:'già archiviata'}).waitFor();
+  assert.equal(await rows.count(),1);
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    rows.getByRole('button',{name:/^Scarica JSON/}).press('Enter')]);
+  const shared = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.deepEqual(shared,original.document);
+  const reference = file.suggestedFilename().match(/([0-9a-f]{12})\.json$/)[1];
+  await assertNoHorizontalOverflow(page);
+  await archive.getByRole('button',{name:'Chiudi'}).press('Enter');
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  await openPanel(page,'panel-geometry','Enter');
+  const updated = await editAndReadPreview(page, () => page.locator('#field-reach').fill('413'));
+  assert.notEqual(original.effective_geometry.reach,updated.effective_geometry.reach);
+  await open();
+  await save.press('Enter');
+  await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  assert.equal(await rows.count(),2);
+  await archive.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.reload();
+  await waitUntilReady(page);
+  const unsaved = await editAndReadPreview(page, () => page.locator('#field-reach').fill('407'));
+  await open();
+  await page.route('**/api/archive/list', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
+  await search(name);
+  await archive.getByRole('alert').filter({hasText:'Archivio non disponibile'}).waitFor();
+  await search(name);
+  await status.filter({hasText:'2 revisioni visualizzate.'}).waitFor();
+  await archive.screenshot({path:path.join(artifacts,'bikecraft-ux-project-archive-mobile.png')});
+  const earlier = rows.getByRole('button',{name:new RegExp('^Apri.*' + reference)});
+  page.once('dialog', confirmation => confirmation.dismiss());
+  await earlier.press('Enter');
+  await earlier.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),unsaved.document);
+  page.once('dialog', confirmation => confirmation.accept());
+  const reopened = await editAndReadPreview(page, () => earlier.press('Enter'));
+  assert.deepEqual(reopened.document,original.document);
+  await archive.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#panel-geometry > summary'));
+  await page.locator('#project-state').waitFor({state:'hidden'});
+  const fromFile = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shared)),
+  }));
+  assert.deepEqual(fromFile.document,original.document);
+}
+
 async function exercisePreferences(page) {
   const button = page.getByRole('button',{name:'Preferenze',exact:true});
   const dialog = page.getByRole('dialog',{name:'Preferenze di Studio'});
@@ -3983,6 +4056,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const archivePage = await browser.newPage({viewport:{width:390,height:844}});
+    archivePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(archivePage);
+    await archivePage.goto(studioUrl.href);
+    await waitUntilReady(archivePage);
+    await exerciseProjectArchive(archivePage);
+    await archivePage.close();
     const preferencesPage = await browser.newPage({viewport:{width:390,height:844}});
     preferencesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(preferencesPage);

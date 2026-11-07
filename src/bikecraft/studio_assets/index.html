@@ -1690,6 +1690,23 @@
       </div>
     </form>
   </dialog>
+  <button id="open-project-archive" type="button" disabled>Archivio progetti</button>
+  <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
+    <h2 id="archive-heading">Archivio progetti</h2>
+    <p>Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
+    <fieldset id="archive-controls">
+      <button id="archive-save" class="primary" type="button">Archivia revisione corrente</button>
+      <form id="archive-search" class="archive-search">
+        <label>Cerca per nome<input id="archive-query" type="search" maxlength="120"></label>
+        <button type="submit">Cerca</button>
+      </form>
+      <ul id="archive-list" class="archive-list" aria-label="Revisioni salvate"></ul>
+      <button id="archive-more" type="button" hidden>Mostra altre revisioni</button>
+    </fieldset>
+    <p id="archive-status" role="status"></p>
+    <p id="archive-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <div class="actions"><button id="archive-close" type="button">Chiudi</button></div>
+  </dialog>
   <button id="open-project-templates" type="button" disabled>Template riutilizzabili</button>
   <dialog id="project-templates-dialog" aria-labelledby="template-title">
     <form>

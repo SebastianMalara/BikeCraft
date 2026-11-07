@@ -32,6 +32,9 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `catalog_sources` | nessuno | Fonti e criteri di cura |
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
+| `project_archive_save` | document | Archiviazione locale idempotente, con nome, tipo, data e identificatore della revisione. [Contratto](specs/project-archive.md) |
+| `project_archive_list` | query, limit, before facoltativi | Metadati filtrati per nome, dal più recente, con cursore per la pagina successiva. |
+| `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |

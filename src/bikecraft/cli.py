@@ -11,6 +11,7 @@ from .presets import CSVImportPreset, save_preset, list_presets, import_with_pre
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
+from .project_archive import ArchiveUnavailable, ProjectArchive
 from . import miters_cad, native_runtime
 
 
@@ -186,6 +187,16 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('archive', help='Save and reopen private local project snapshots')
+    archive_commands=p.add_subparsers(dest='archive_command', required=True)
+    archive_save=archive_commands.add_parser('save', help='Archive a project JSON')
+    archive_save.add_argument('spec', type=Path)
+    archive_list=archive_commands.add_parser('list', help='Search archived revisions')
+    archive_list.add_argument('--query', default='')
+    archive_list.add_argument('--limit', type=int, default=20)
+    archive_list.add_argument('--before', type=int)
+    archive_get=archive_commands.add_parser('get', help='Write the archived project as a reusable JSON')
+    archive_get.add_argument('revision')
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -438,6 +449,14 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='archive':
+        archive = ProjectArchive()
+        if args.archive_command=='save':
+            result = archive.save(json.loads(args.spec.read_text(encoding='utf-8')))
+        elif args.archive_command=='list':
+            result = archive.list(args.query, args.limit, args.before)
+        else:
+            result = archive.get(args.revision)['document']
     elif args.command=='template':
         document = json.loads(args.spec.read_text())
         if args.template_command=='export':
@@ -556,6 +575,9 @@ def main():
         raise SystemExit(2) from None
     except ValueError as exc:
         print(f'Invalid input: {exc}', file=sys.stderr)
+        raise SystemExit(2) from None
+    except ArchiveUnavailable as exc:
+        print(str(exc), file=sys.stderr)
         raise SystemExit(2) from None
     except OSError as exc:
         print(f'File access failed: {exc}', file=sys.stderr)

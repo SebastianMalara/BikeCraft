@@ -1,0 +1,140 @@
+"""Private, immutable project snapshots shared by the local Studio, CLI and MCP."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+
+from . import native_runtime
+from .solidcraft import output_root
+
+MAX_DOCUMENT_BYTES = 512_000
+MAX_PAGE = 50
+_REVISION = re.compile(r'[0-9a-f]{64}')
+
+
+class ArchiveNotFound(ValueError):
+    pass
+
+
+class ArchiveUnavailable(RuntimeError):
+    pass
+
+
+def _encode(document):
+    raw = json.dumps(document, ensure_ascii=False, sort_keys=True,
+                     separators=(',', ':'), allow_nan=False).encode('utf-8')
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise ValueError('Il progetto supera il limite di 512 kB dell’archivio.')
+    return raw
+
+
+def _revision(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _entry(row):
+    return {key: row[key] for key in ('revision', 'name', 'archived_at', 'kind')}
+
+
+class ProjectArchive:
+    def __init__(self, root=None):
+        self.path = Path(root if root is not None else output_root()) / 'project-archive-v1.sqlite'
+
+    @contextmanager
+    def _database(self, *, create=False):
+        db = None
+        try:
+            if create:
+                self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                try:
+                    fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(fd)
+            if not self.path.exists():
+                yield None
+                return
+            db = sqlite3.connect(self.path, timeout=5)
+            db.row_factory = sqlite3.Row
+            with db:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS revisions (
+                        sequence INTEGER PRIMARY KEY,
+                        revision TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL,
+                        name_search TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        archived_at TEXT NOT NULL,
+                        document BLOB NOT NULL
+                    )
+                """)
+                yield db
+        except (OSError, sqlite3.Error) as exc:
+            raise ArchiveUnavailable('Archivio locale non disponibile. Riprova.') from exc
+        finally:
+            if db is not None:
+                db.close()
+
+    def save(self, document):
+        """Archive the resolved, normalized document. Repeating a save returns the same entry."""
+        if not isinstance(document, dict):
+            raise ValueError('Il progetto da archiviare deve essere un oggetto JSON.')
+        _encode(document)
+        normalized = native_runtime.preview(document)['document']
+        raw = _encode(normalized)
+        revision = _revision(raw)
+        frame = normalized.get('frame', normalized)
+        name = frame['geometry']['name']
+        kind = 'assembly' if 'assembly_version' in normalized else 'frame'
+        archived_at = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+        with self._database(create=True) as db:
+            cursor = db.execute("""
+                INSERT INTO revisions(revision,name,name_search,kind,archived_at,document)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(revision) DO NOTHING
+            """, (revision, name, name.casefold(), kind, archived_at, raw))
+            row = db.execute("SELECT * FROM revisions WHERE revision = ?", (revision,)).fetchone()
+            if row['document'] != raw:
+                raise ArchiveUnavailable('La revisione archiviata non supera la verifica di integrità.')
+            return {'entry': _entry(row), 'created': cursor.rowcount == 1}
+
+    def list(self, query='', limit=20, before=None):
+        """List metadata only, newest first. Use next_before for the next page."""
+        if not isinstance(query, str) or len(query) > 120:
+            raise ValueError('La ricerca può contenere fino a 120 caratteri.')
+        if type(limit) is not int or not 1 <= limit <= MAX_PAGE:
+            raise ValueError(f'La pagina deve contenere da 1 a {MAX_PAGE} revisioni.')
+        if before is not None and (type(before) is not int or not 1 <= before < 2**63):
+            raise ValueError('Pagina dell’archivio non valida.')
+        with self._database() as db:
+            if db is None:
+                return {'entries': [], 'next_before': None}
+            rows = db.execute("""
+                SELECT sequence,revision,name,kind,archived_at FROM revisions
+                WHERE (? IS NULL OR sequence < ?) AND instr(name_search, ?) > 0
+                ORDER BY sequence DESC LIMIT ?
+            """, (before, before, query.strip().casefold(), limit + 1)).fetchall()
+            return {'entries': [_entry(row) for row in rows[:limit]],
+                    'next_before': rows[limit - 1]['sequence'] if len(rows) > limit else None}
+
+    def get(self, revision):
+        """Read a snapshot by exact content fingerprint and verify its stored bytes."""
+        if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
+            raise ValueError('Identificatore di revisione non valido.')
+        with self._database() as db:
+            row = None if db is None else db.execute(
+                "SELECT * FROM revisions WHERE revision = ?", (revision,)).fetchone()
+        if row is None:
+            raise ArchiveNotFound('Revisione non trovata nell’archivio.')
+        raw = row['document']
+        if not isinstance(raw, bytes) or _revision(raw) != revision:
+            raise ArchiveUnavailable('La revisione archiviata non supera la verifica di integrità.')
+        try:
+            document = json.loads(raw)
+        except ValueError as exc:
+            raise ArchiveUnavailable('La revisione archiviata non è leggibile.') from exc
+        return {'entry': _entry(row), 'document': document}

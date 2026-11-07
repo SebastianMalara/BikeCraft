@@ -495,3 +495,25 @@ def test_bcad_import_preview_is_authenticated_and_does_not_replace_project(studi
     assert unchanged['document'] == initial['document']
     payload['bcad_text'] = '<!DOCTYPE properties SYSTEM "https://invalid.example/test"><properties/>'
     assert request(studio, 'POST', '/api/import-bcad', payload, initial['token'])[0] == 422
+
+
+def test_project_archive_requires_token_and_valid_host(studio, monkeypatch, tmp_path):
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
+    _, project = request(studio, 'GET', '/api/project')
+    token, document = project['token'], project['document']
+    payloads = {'save': {'document': document}, 'list': {}, 'get': {'revision': '0' * 64}}
+    for action, payload in payloads.items():
+        route = '/api/archive/' + action
+        assert request(studio, 'POST', route, payload)[0] == 403
+        assert request(studio, 'POST', route, payload, 'wrong')[0] == 403
+        assert request(studio, 'POST', route, payload, token, host='localhost')[0] == 403
+        assert request(studio, 'GET', route, token=token)[0] == 404
+    assert not (tmp_path / 'project-archive-v1.sqlite').exists()
+    assert request(studio, 'POST', '/api/archive/get', payloads['get'], token)[0] == 404
+    assert request(studio, 'POST', '/api/archive/list', {'path': '/'}, token)[0] == 422
+    status, result = request(studio, 'POST', '/api/archive/save', payloads['save'], token)
+    assert status == 200 and result['created'] is True
+    revision = result['entry']['revision']
+    assert request(studio, 'POST', '/api/archive/list', {}, token)[1]['entries'] == [result['entry']]
+    status, reopened = request(studio, 'POST', '/api/archive/get', {'revision': revision}, token)
+    assert status == 200 and reopened['document'] == document

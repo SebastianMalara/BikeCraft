@@ -13,12 +13,31 @@ from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
+from .project_archive import ProjectArchive
 from . import native_runtime
 from .annotations import AnnotationList
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 MiterJoints = list[Literal['top_head', 'down_head', 'down_bb', 'top_seat', 'down_bb_seat']]
+
+
+@mcp.tool()
+def project_archive_save(document: dict) -> dict:
+    """Archive a private local snapshot. Saving the same normalized document is idempotent."""
+    return ProjectArchive().save(document)
+
+
+@mcp.tool()
+def project_archive_list(query: str = "", limit: int = 20, before: int | None = None) -> dict:
+    """Search local revision metadata by project name, newest first. Continue with next_before."""
+    return ProjectArchive().list(query, limit, before)
+
+
+@mcp.tool()
+def project_archive_get(revision: str) -> dict:
+    """Retrieve a complete local document by the exact revision returned by the archive."""
+    return ProjectArchive().get(revision)
 
 
 @mcp.tool()

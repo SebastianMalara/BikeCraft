@@ -487,3 +487,9 @@ Verificati download, apertura, errore di versione, rifiuto di quote incomplete, 
 **Preferenze** si trova nella testata perché riguarda il browser. Vista iniziale, griglia del disegno e testo dell’editor sono in primo piano. I valori delle tavole e il trasferimento JSON sono in gruppi richiudibili. L’importazione prepara una bozza. Salva rende attive le modifiche e riporta il focus alla testata. Un file non valido lascia la bozza intatta e il messaggio raggiungibile.
 
 Verificati tastiera, ricarica, import non valido e recupero, annullamento, esportazione JSON, griglia del disegno separata da quella della tavola, desktop, 390 px e zoom browser reale al 200%. Screen reader da verificare. [Contratto](studio-preferences.md) · [Dialogo a 390 px](../images/studio-preferences-mobile.png)
+
+### Archivio locale
+
+**Progetto → Archivio progetti** apre le revisioni locali. **Archivia revisione corrente** è l’azione principale. Ricerca e paginazione mostrano le voci senza aprire un progetto. Ogni riga distingue revisione, data e tipo e offre **Apri** e **Scarica JSON**. Apri rispetta la conferma sulle modifiche non salvate. Dopo l’apertura il focus va alla Geometria telaio. Un errore di ricerca lascia disponibili le voci già lette e permette di riprovare.
+
+Verificati tastiera, recupero dopo un errore del servizio, persistenza dopo ricarica, doppio salvataggio, riapertura di una revisione precedente, riapertura del JSON scaricato, desktop, 390 px e zoom reale al 200%. Screen reader da verificare. [Contratto](project-archive.md) · [Dialogo a 390 px](../images/project-archive-mobile.png)
