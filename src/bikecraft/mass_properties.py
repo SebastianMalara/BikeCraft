@@ -125,7 +125,8 @@ def snapshot(document, identifier):
     if identifier in ('seatpost','saddle'):
         result['seating']=data['seating']; result['generator_revisions']['seating']='0.3.0'
     if identifier in ('crankset','cassette','pedal_left','pedal_right'):
-        result['drivetrain']=data['drivetrain']; result['generator_revisions']['drivetrain']='0.1.0'
+        result['drivetrain'] = {key: value for key, value in data['drivetrain'].items() if key != 'sizing'}
+        result['generator_revisions']['drivetrain'] = '0.1.0'
     if identifier in ('front_brake', 'rear_brake'):
         result['brake'] = data['brakes'][identifier.removesuffix('_brake')]
         result['generator_revisions']['brakes'] = '0.1.0'

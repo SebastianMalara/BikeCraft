@@ -21,6 +21,14 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert {p['id'] for p in presets} == {'blank','road','gravel','rigid_mtb'}
             created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
             assert created['document']['geometry']['name']=='Prova'
+            transmission = decode_result(await s.call_tool('assembly_drivetrain', {
+                'document': created['document'], 'changes': {
+                    'chainrings': [{'teeth': 20, 'chainline_mm': 45, 'thickness_mm': 2}],
+                    'cassette': [{'teeth': 20, 'chainline_mm': 45, 'thickness_mm': 2}], 'selected_cog': 0,
+                    'sizing': {'mode': 'belt', 'belt_teeth': [100]}}}))
+            candidate = transmission['drivetrain']['metrics']['sizing']['candidates'][0]
+            assert candidate['length_mm'] == 1100
+            assert candidate['center_distance_mm'] == pytest.approx(440)
             assert 'assembly_brakes' in names
             braking = decode_result(await s.call_tool('assembly_brakes', {
                 'document': created['document'], 'changes': {'front': {'rotor_diameter_mm': 180}}}))

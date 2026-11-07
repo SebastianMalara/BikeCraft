@@ -24,6 +24,7 @@ from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 
 ASSETS = {
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
+    "/drive-sizing.js": ("drive-sizing.js", "text/javascript; charset=utf-8"),
     "/brakes.js": ("brakes.js", "text/javascript; charset=utf-8"),
     "/rear-triangle.js": ("rear-triangle.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),

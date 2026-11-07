@@ -2,6 +2,7 @@
 import math
 from pydantic import Field, StrictInt, field_validator, model_validator
 from .models import StrictModel
+from .drive_sizing import DriveSizing, resolve_sizing
 
 
 class SprocketSpec(StrictModel):
@@ -33,6 +34,7 @@ class DrivetrainSpec(StrictModel):
     spindle_diameter_mm: float = Field(default=24, gt=5, lt=50)
     crank_phase_deg: float = Field(default=0, ge=-360, le=360)
     chain_pitch_mm: float = Field(default=12.7, gt=5, lt=30)
+    sizing: DriveSizing | None = Field(default=None, exclude_if=lambda value: value is None)
     chainrings: list[SprocketSpec] = Field(default_factory=_chainrings, min_length=1, max_length=3)
     cassette: list[SprocketSpec] = Field(default_factory=_cassette, min_length=1, max_length=14)
     selected_chainring: StrictInt = Field(default=0, ge=0)
@@ -113,7 +115,8 @@ def resolve_drivetrain(spec, geometry, frame):
                        'front_chainline_mean_mm':sum(x.chainline_mm for x in spec.chainrings)/len(spec.chainrings),
                        'rear_chainline_mean_mm':sum(x.chainline_mm for x in spec.cassette)/len(spec.cassette),
                        'front_chainline_selected_mm':ring.chainline_mm,'rear_chainline_selected_mm':cog.chainline_mm,
-                       'chainline_offset_mm':offset,'ideal_loop_length_mm':length},
+                       'chainline_offset_mm':offset,'ideal_loop_length_mm':length,
+                       'sizing':resolve_sizing(spec, frame, rear)},
             'warnings':['Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.',
                         'Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.',
                         'Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown.']}

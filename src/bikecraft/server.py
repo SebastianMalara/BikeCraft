@@ -168,6 +168,10 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
 
     Positive chainline is towards the drive side (-Y); Q-factor measures
     pedal mounting faces. Parts are study proxies, not compatibility data.
+    Set changes.sizing to {mode: derailleur|single_speed|belt, extra_pairs,
+    belt_pitch_mm, belt_teeth}. The sizing metric estimates discrete links or
+    evaluates supplied belt tooth counts and the modeled axle travel.
+    Null sizing restores the default derailleur estimate.
     """
     result = native_runtime.run("assembly.drivetrain", {"document": document, "changes": changes or {}})
     result["drivetrain"] = native_runtime.run("assembly.solve", {"document": result["document"]})["drivetrain"]

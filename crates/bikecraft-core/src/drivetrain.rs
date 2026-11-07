@@ -6,6 +6,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+#[path = "drive_sizing.rs"]
+mod drive_sizing;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +26,8 @@ pub(crate) struct Drivetrain {
     spindle_diameter_mm: f64,
     crank_phase_deg: f64,
     chain_pitch_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sizing: Option<drive_sizing::DriveSizing>,
     chainrings: Vec<Sprocket>,
     cassette: Vec<Sprocket>,
     selected_chainring: usize,
@@ -43,6 +47,7 @@ impl Default for Drivetrain {
             spindle_diameter_mm: 24.,
             crank_phase_deg: 0.,
             chain_pitch_mm: 12.7,
+            sizing: None,
             chainrings: vec![
                 Sprocket {
                     teeth: 40,
@@ -95,6 +100,16 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                     }
                 }
             }
+        } else if key == "sizing" {
+            if let Some(pitch) = v
+                .as_object_mut()
+                .and_then(|data| data.get_mut("belt_pitch_mm"))
+            {
+                if pitch.is_boolean() {
+                    return Err(CoreError::validation("Belt pitch must be numeric"));
+                }
+                coerce_number(pitch);
+            }
         } else if key != "selected_chainring" && key != "selected_cog" {
             if v.is_boolean() {
                 return Err(CoreError::validation(
@@ -108,6 +123,9 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 }
 impl Drivetrain {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(sizing) = &self.sizing {
+            sizing.validate()?;
+        }
         let exclusive = [
             (self.crank_length_mm, 50., 260.),
             (self.q_factor_mm, 40., 300.),
@@ -221,7 +239,7 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
         |list: &Vec<Sprocket>| list.iter().map(|p| p.chainline_mm).sum::<f64>() / list.len() as f64;
     Ok(
         json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
-        "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal},
+        "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]}),
     )
 }

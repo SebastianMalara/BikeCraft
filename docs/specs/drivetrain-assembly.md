@@ -39,7 +39,26 @@ L = 2 sqrt(C² − (r₁−r₂)²) + π(r₁+r₂)
     + 2(r₁−r₂) asin((r₁−r₂)/C)
 ```
 
-Questa misura non dimensiona una catena reale: mancano articolazioni discrete, pulegge, gabbia, tensionamento, maglie aggiuntive e condizioni del produttore. Non è una lunghezza cinghia. Con linee catena diverse il valore è sconosciuto (`null`), non una falsa soluzione planare. Il metodo BikeCAD documentato include anche il percorso del deragliatore e la gestione delle maglie: non si dichiara equivalenza. [BikeCAD: catena e cinghia](https://www.bikecad.ca/chain_or_belt_drive).
+Il valore precedente descrive solo l’anello continuo della marcia selezionata. Con linee catena diverse resta `null`. Il dimensionamento discreto usa il calcolo separato descritto qui sotto.
+
+## Dimensionamento di catena e cinghia
+
+Aprire **Trasmissione → Catena e cinghia** con la trasmissione montata. **Catena con deragliatore** usa le dentature maggiori a prescindere dalla marcia visualizzata. **Catena monomarcia** e **Cinghia** usano la coppia selezionata. Il risultato riporta le dentature, la distanza diretta fra BB e asse posteriore e lo scarto laterale della coppia calcolata.
+
+Per la catena, il modello usa il raggio primitivo a corde `p/(2 sin(π/N))`. Stima i passi sommando i due tratti rettilinei, allungati per lo scarto laterale, e il numero di denti corrispondente agli angoli di avvolgimento. Nella formula seguente, `δ = r₁−r₂`, `o` è lo scarto laterale e `p` è il passo.
+
+```text
+t = sqrt(C² − δ²)
+passi = 2 hypot(t, o) / p + (N₁ + N₂) / 2 + (N₁ − N₂) asin(δ/C) / π
+```
+
+Il minimo è la prima quantità pari di passi che raggiunge la stima, entro `10⁻¹⁰` passi per arrotondamento numerico. Una coppia aggiunge due passi. Il valore implicito è una coppia per il deragliatore e zero per la monomarcia. Un valore negativo permette di esplorare una catena più corta e viene segnalato. Per una monomarcia con piani coincidenti, il calcolo inverso stima l’interasse richiesto dal numero di maglie scelto. Il metodo stima l’avvolgimento su due ruote dentate. Restano da verificare il percorso della gabbia, la fase delle articolazioni, la compatibilità e le indicazioni del produttore. [Guida BikeCAD](https://www.bikecad.ca/chain_or_belt_drive) · [Metodo Renold, p. 29](https://www.renold.com/media/165418/transmission-i-and-m-ren12-eng-10-10.pdf) · [Manuale Shimano](https://si.shimano.com/en/pdfs/dm/RARD010/DM-RARD010-06-ENG.pdf)
+
+Per la cinghia, il passo predefinito è 11 mm. I raggi della linea primitiva sono `N p/(2π)`. Il calcolo richiede due piani coincidenti entro `10⁻⁶` mm e ruote dentate separate. Si possono inserire i conteggi effettivamente disponibili, oppure leggere i due conteggi teorici a cavallo della stima. Ogni riga riporta lunghezza nominale e interasse richiesto, trovato invertendo la funzione con bisezione. Il valore teorico è distinto dalle lunghezze dichiarate disponibili. [Manuale tecnico Gates](https://www.gatescarbondrive.com/~/media/files/gcd/gates-tech-manual-en.pdf?la=en)
+
+Con uno slider modellato, l’interasse minimo e massimo derivano dalla sua corsa orizzontale e dal BB drop. Per ogni soluzione risolvibile, il risultato espone la differenza dall’interasse corrente e la corsa residua verso l’interasse più corto e quello più lungo. I valori possono essere negativi quando la soluzione è fuori corsa. Senza slider l’interasse è fisso. Rientrare nella corsa misura la raggiungibilità geometrica. Montaggio, tensione, tolleranze e disponibilità commerciale richiedono verifiche specifiche.
+
+Via MCP, passare `changes.sizing` a `assembly_drivetrain` oppure `drivetrain_changes.sizing` a `project_geometry`. Il valore è un oggetto con `mode` (`derailleur`, `single_speed` o `belt`), `extra_pairs`, `belt_pitch_mm` e `belt_teeth`. Sostituire l’oggetto per cambiare le impostazioni. `null` ripristina il comportamento implicito dei documenti precedenti. `assembly_solve` espone `drivetrain.metrics.sizing`, e la CLI usa `bikecraft drivetrain --changes …` e `assembly-solve`. [Prove](../../tests/test_drive_sizing.py)
 
 ## Canali e UX
 

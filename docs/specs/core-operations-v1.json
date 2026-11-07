@@ -158,7 +158,7 @@
       "boundary": "core-target",
       "required_payload_fields": ["document"],
       "optional_payload_fields": ["changes"],
-      "result": "assembly document with generic cranks, chainrings, cassette and pedals, datums and gearing metrics",
+      "result": "assembly document with generic cranks, chainrings, cassette and pedals, datums, gearing metrics and discrete chain/belt sizing",
       "fixtures": ["road.json", "assembly_flat.json"],
       "independent_proof": "Q-factor pedal faces, opposite crank phases, pitch radii, selected and all gearing combinations, rear axle following and atomic rejection.",
       "tests": ["test_drivetrain_gearing_and_datums", "test_drivetrain_coplanar_loop_and_wheel_following", "test_drivetrain_validation_and_atomic_edits", "test_drivetrain_three_by_fourteen_and_legacy_roundtrip"],

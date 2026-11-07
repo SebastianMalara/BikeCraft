@@ -367,6 +367,53 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exerciseDriveSizing(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  const mounted = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const panel = page.locator('#drive-sizing');
+  assert.equal(await panel.getAttribute('open'), null);
+  await panel.locator(':scope > summary').press('Enter');
+  const output = page.locator('#drive-sizing-result');
+  assert.match(await output.innerText(), /40 × 36 denti/);
+  const extra = page.getByLabel('Coppie di maglie aggiuntive', {exact: true});
+  const noExtra = await editAndReadPreview(page, () => extra.fill('0'));
+  assert.equal(noExtra.drivetrain.metrics.sizing.links, mounted.drivetrain.metrics.sizing.links - 2);
+  const mode = page.getByLabel('Tipo di trasmissione per il calcolo', {exact: true});
+  const belt = await editAndReadPreview(page, () => mode.selectOption('belt'));
+  assert.equal(belt.drivetrain.metrics.sizing.status, 'not_coplanar');
+  assert.match(await output.innerText(), /Allinea le linee/);
+  assert.equal(await extra.isVisible(), false);
+  const counts = page.locator('#drive-sizing-teeth');
+  await counts.fill('110, 110');
+  await page.locator('#drive-sizing-teeth[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(), /numeri interi distinti/);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await counts.inputValue(), '');
+
+  await page.locator('#drivetrain-chainrings summary').press('Enter');
+  await editAndReadPreview(page, () => page.locator('#drivetrain-chainrings-0-chainline_mm').fill('54'));
+  const aligned = await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('1'));
+  assert.equal(aligned.drivetrain.metrics.sizing.status, 'estimate');
+  assert.equal(aligned.drivetrain.metrics.sizing.candidate_basis, 'theoretical');
+  const supplied = await editAndReadPreview(page, () => counts.fill('104, 110'));
+  assert.equal(supplied.drivetrain.metrics.sizing.candidate_basis, 'supplied');
+  assert.deepEqual(supplied.drivetrain.metrics.sizing.candidates.map(({teeth}) => teeth), [104, 110]);
+  assert.match(await page.locator('#drive-sizing-candidates').innerText(), /interasse/);
+  await assertNoHorizontalOverflow(page);
+  await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-drive-sizing-mobile.png')});
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.deepEqual(JSON.parse(bytes).drivetrain.sizing.belt_teeth, [104, 110]);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.drivetrain.metrics.sizing, supplied.drivetrain.metrics.sizing);
+}
+
 async function exerciseDiscBrakes(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
   const panel = page.locator('#brake-panel');
@@ -1951,6 +1998,13 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+
+    const sizingPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    sizingPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(sizingPage);
+    await sizingPage.goto(studioUrl.href);
+    await waitUntilReady(sizingPage);
+    await exerciseDriveSizing(sizingPage);
 
     const brakePage = await browser.newPage({viewport: {width: 390, height: 844}});
     brakePage.on('pageerror', (error) => pageErrors.push(error.message));
