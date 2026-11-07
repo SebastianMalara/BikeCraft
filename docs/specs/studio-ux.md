@@ -452,6 +452,12 @@ Le prove coprono cambio di proiezione, posa irraggiungibile e recupero, dati inv
 
 Verificati a 390 px modifica della geometria, segnalazione fuori piano, ripristino, download e ritorno del focus. Al 200% reale sono stati verificati modifica da tastiera, lettura del risultato e chiusura. Resta la prova con screen reader. [Dialogo a 390 px](../images/tandem-mobile.png) · [Zoom al 200%](../images/tandem-zoom200.png)
 
+### Contratto BC-020 · Gruppo motore e batteria
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Motore e gearbox**. Tipo e rotazione sono in primo piano. Corpo, uscita, batteria e import si aprono su richiesta. Gli scostamenti sono disponibili dopo il caricamento di punti corrispondenti. Un errore conserva il risultato precedente e i parametri da correggere. [Contratto](power-unit-study.md)
+
+A 390 px sono stati verificati rotazione, portapacchi assente, recupero, import e download. Al 200% reale sono stati verificati modifica, lettura del risultato e ritorno del focus. Resta la prova con screen reader. [Dialogo a 390 px](../images/power-unit-mobile.png) · [Zoom al 200%](../images/power-unit-zoom200.png)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

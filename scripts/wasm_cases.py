@@ -57,6 +57,15 @@ def main():
         ('tandem-invalid', road, {'boom_x_mm':0}),
     ]:
         add(label, 'project.tandem', {'document':document, 'configuration':options})
+    for label, document, options in [
+        ('power-unit-default', road, {}),
+        ('power-unit-step-through', documents['step_through'], {'battery_mount':'downtube_outer'}),
+        ('power-unit-gearbox', road, {'kind':'gearbox','rotation_deg':31,'battery_mount':'none'}),
+        ('power-unit-mount', road, {'mount_pairs':[
+            {'unit_mm':[20,0,0],'frame_mm':[20,0,0]}, {'unit_mm':[-20,0,0],'frame_mm':[-18,0,0]}]}),
+        ('power-unit-missing-rack', road, {'battery_mount':'rear_rack'}),
+    ]:
+        add(label, 'project.power_unit', {'document':document, 'configuration':options})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
@@ -611,7 +620,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

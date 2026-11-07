@@ -11,7 +11,7 @@ from .models import FrameSpec
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
-from .solidcraft import compile_frame, build_frame, build_assembly, output_root
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
 from . import native_runtime
 from .annotations import AnnotationList
@@ -176,6 +176,21 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
     return native_runtime.run("project.lean", {
         "document": document, "side": side, "angle_deg": angle_deg, "phase": phase,
     })
+
+
+@mcp.tool()
+def project_power_unit(document: dict, configuration: dict | None = None) -> dict:
+    """Study a crank-referenced motor or gearbox, battery, and declared mount points."""
+    payload = {"document": document}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.power_unit", payload)
+
+
+@mcp.tool()
+async def power_unit_build(document: dict, configuration: dict | None = None) -> dict:
+    """Build the frame with rectangular power-unit and battery envelopes in SolidCraft and STEP."""
+    return await build_power_unit(document, configuration)
 
 
 @mcp.tool()

@@ -134,6 +134,17 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .topology-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .topology-toggle input { width: auto; margin: 0; }
 #drawing [data-extra-tube] { cursor: pointer; }
+#power-unit-dialog { width: min(650px, calc(100% - 24px)); }
+#power-unit-status:empty, #power-unit-error:empty, #power-unit-freshness:empty { display: none; }
+#power-unit-plot { display: block; width: 100%; height: clamp(145px, 27vh, 225px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#power-unit-plot > * { fill: none; stroke: #526b5e; stroke-width: 2; vector-effect: non-scaling-stroke; }
+#power-unit-plot .frame { stroke-width: 4; stroke-linecap: round; }
+#power-unit-plot .housing { fill: #d9baa0; stroke: #795235; }
+#power-unit-plot .battery { fill: #bdcfd8; stroke: #4e6776; }
+#power-unit-plot .crank { stroke: #263f34; stroke-width: 3; }
+#power-unit-plot .output { fill: #795235; stroke: #fff; }
+#power-unit-plot .mount, #power-unit-plot .mount-offset { stroke: #91631d; }
+#power-unit-dialog .metrics { grid-template-columns: 1fr; }
 #tandem-dialog { width: min(680px, calc(100% - 24px)); }
 #tandem-dialog .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
 #tandem-dialog .metrics div { border-left: 0; }

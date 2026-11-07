@@ -118,10 +118,10 @@ def _binary_identity():
         raise native_runtime.NativeCoreUnavailable('Il binario del motore nativo non è leggibile.') from exc
 
 
-def _native_resolve(operation, document):
+def _native_resolve(operation, document, **options):
     before = _binary_identity()
     response = native_runtime.execute({'contract_version': 1, 'operation': operation,
-                                       'payload': {'document': document}})
+                                       'payload': {'document': document, **options}})
     if not response['ok']:
         raise native_runtime.NativeCoreError(response)
     if _binary_identity() != before:
@@ -145,7 +145,7 @@ def extra_tube_name(tube):
     return 'extra_tube_' + tube['id'].replace('-', '_')
 
 
-def _compile_frame(spec, geometry, response, binary_sha256):
+def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True):
     p=geometry['points']
     proxies = geometry['study_proxies']
     custom_tubes = geometry.get('tubing') or {}
@@ -176,7 +176,8 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
     # The shell bore represents an envelope. Threading is a separate operation.
     bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else proxies['bb_default_wall']
-    cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,bb_wall),(spec.bb_width,bb_wall)])
+    if include_bb:
+        cmds += round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,bb_wall),(spec.bb_width,bb_wall)])
     seat_radius = geometry['seat_curve'].get('radius') or proxies['seat_straight_radius_parameter']
     # Keep the legacy parameter names present even while a custom seat tube
     # owns the geometry, so restoring the standard tube is a valid CAD revision.
@@ -253,6 +254,42 @@ async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: Sp
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
     return await build_plan(spec, compile_frame(spec, document=document, miter_joints=miter_joints), document, root=root, source_bundle=source_bundle)
+
+
+def compile_oriented_box(name, primitive):
+    x, y, z = (primitive[key] for key in ('x_axis', 'y_axis', 'z_axis'))
+    if norm(sub(cross(x, y), z)) > 1e-7:
+        raise ValueError('Invalid mechanical box axes')
+    length, width, height = primitive['dimensions_mm']
+    sketch = name + '_profile'
+    return [
+        command('sketch.create', plane={'origin':primitive['center_mm'],'x_dir':x,'y_dir':y}, name=sketch),
+        command('sketch.line', points=[[-length/2,-width/2],[length/2,-width/2],[length/2,width/2],[-length/2,width/2]], closed=True, infer=False),
+        command('sketch.constraint.fix', entities=['l1','l2','l3','l4'], fixed=True),
+        command('sketch.finish'),
+        command('solid.extrude', sketch=sketch, distance=height, direction='symmetric',
+                operation='new', body_name=name, name=name),
+    ]
+
+
+async def build_power_unit(document, configuration=None, *, root=None):
+    from .assembly import load_project
+    source = load_project(document)
+    raw = source.model_dump(mode='json')
+    options = {} if configuration is None else {'configuration':configuration}
+    response, binary_sha256 = _native_resolve('project.power_unit', raw, **options)
+    report = response['result']
+    spec = FrameSpec.model_validate(report['effective_geometry'])
+    plan = _compile_frame(spec, report['frame_geometry'], response, binary_sha256, include_bb=False)
+    plan['power_unit'] = {key:value for key,value in report.items() if key not in ('frame_geometry','effective_geometry')}
+    for primitive in report['primitives']:
+        name = 'power_unit_' + primitive['id']
+        plan['commands'] += compile_oriented_box(name, primitive)
+        plan['commands'].append(command('appearance.assign', bodies=[name],
+            color='#8e684c' if primitive['id']=='housing' else '#516976'))
+    plan['limitations'].append(
+        'Drive and battery solids are declared rectangular envelopes. Mounting points are a study comparison without holes or a manufactured bracket.')
+    return await build_plan(spec, plan, source, root=root)
 
 
 def compile_assembly(document, *, miter_joints=None):
@@ -374,14 +411,7 @@ def compile_assembly(document, *, miter_joints=None):
                             direction='positive', operation='new', body_name=name, name=name),
                 ]
             elif primitive['kind'] == 'oriented_box':
-                x,y,z=(primitive[key] for key in ('x_axis','y_axis','z_axis'))
-                if norm(sub(cross(x,y),z)) > 1e-7: raise ValueError('Invalid mechanical box axes')
-                length,width,height=primitive['dimensions_mm']; sketch=name+'_profile'
-                plan['commands'] += [command('sketch.create',plane={'origin':primitive['center_mm'],'x_dir':x,'y_dir':y},name=sketch),
-                    command('sketch.line',points=[[-length/2,-width/2],[length/2,-width/2],[length/2,width/2],[-length/2,width/2]],closed=True,infer=False),
-                    command('sketch.constraint.fix',entities=['l1','l2','l3','l4'],fixed=True),
-                    command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
-                        operation='new',body_name=name,name=name)]
+                plan['commands'] += compile_oriented_box(name, primitive)
             else: raise ValueError('Unsupported mechanical primitive')
             color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b', 'cargo': '#b28055'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
@@ -485,15 +515,16 @@ def validate_dropout_openings(rear, topologies):
     return checks
 
 
-def validate_frame_bounds(spec, geometry, measurements, *, miter_bounds=None):
+def validate_frame_bounds(spec, geometry, measurements, *, miter_bounds=None, include_bb=True):
     """Check straight tube envelopes against native-core frame datums, in mm."""
     points = geometry['points']
     bodies = {body['name']:body for body in measurements['bodies']}
     miter_bounds = miter_bounds or {}
     cylinders = [(name, tube['start'], tube['end'], tube['stock']['od'])
                  for name, tube in geometry['tubes'].items() if name not in (geometry.get('tubing') or {}) or name in miter_bounds]
-    cylinders.extend([('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od),
-                      ('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od)])
+    cylinders.append(('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od))
+    if include_bb:
+        cylinders.append(('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od))
     checks=[]
     for name,start,end,diameter in cylinders:
         axis=unit(sub(end,start))
@@ -804,7 +835,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         topologies = {side: await call('body_topology', {'body':'rear_dropout_'+side, 'faces':'cylinders'})
                                       for side in ('left', 'drive')}
                         rear_checks.extend(validate_dropout_openings(plan['geometry']['rear_triangle'], topologies))
-                    frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements, miter_bounds=miter_bounds)
+                    frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements, miter_bounds=miter_bounds,
+                                                        include_bb='power_unit' not in plan)
+                    power_unit_checks = _validate_mechanical_bounds(plan, measurements, 'power_unit')
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
@@ -877,6 +910,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['rack_checks'] = rack_checks
                     if cable_checks:
                         validation['cable_checks'] = cable_checks
+                    if power_unit_checks:
+                        validation['power_unit_checks'] = power_unit_checks
                     if cargo_checks:
                         validation['cargo_checks'] = cargo_checks
                     write('validation.json',validation)

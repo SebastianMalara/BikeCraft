@@ -190,6 +190,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.power_unit",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration"],
+      "result": "crank-referenced power-unit and battery envelopes, declared mount comparison, output datum and clearance intervals",
+      "fixtures": ["road.json"],
+      "independent_proof": "Known 90-degree rotation, radial and axial mount mismatch, battery translation across a straight tube and known rack deck datum.",
+      "proof_suite": "tests/test_power_unit.py",
+      "tests": ["test_rotation_keeps_crank_datum_and_compares_mounts", "test_battery_uses_tube_surface_and_optional_rack"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

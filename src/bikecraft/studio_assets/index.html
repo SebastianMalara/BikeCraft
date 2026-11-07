@@ -895,6 +895,58 @@
       <button id="lean-close" type="button">Chiudi</button>
     </div>
   </dialog>
+  <dialog id="power-unit-dialog" aria-labelledby="power-unit-title">
+    <form>
+      <h2 id="power-unit-title">Studio gruppo motore e batteria</h2>
+      <p>Il gruppo ruota attorno all’asse pedivelle. Il disegno mostra l’ingombro sul telaio di riferimento.</p>
+      <div class="input-grid">
+        <label>Tipo di gruppo<select data-power-field="kind" disabled>
+          <option value="mid_drive">Motore centrale</option><option value="gearbox">Gearbox</option><option value="motor_gearbox">Motore con gearbox</option>
+        </select></label>
+        <label>Rotazione gruppo (°)<input data-power-field="rotation_deg" type="number" min="-90" max="90" step="any" required disabled></label>
+      </div>
+      <details class="advanced-controls">
+        <summary>Corpo e uscita</summary>
+        <div id="power-unit-housing" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Posizione e ingombro della batteria</summary>
+        <label>Supporto batteria<select data-power-field="battery_mount" disabled>
+          <option value="none">Senza batteria</option><option value="downtube_inner">Obliquo, lato interno</option>
+          <option value="downtube_outer">Obliquo, lato esterno</option><option value="rear_rack">Portapacchi posteriore</option>
+        </select></label>
+        <div id="power-unit-battery" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Carica parametri e punti di attacco</summary>
+        <label>Configurazione JSON<input id="power-unit-import" type="file" accept=".json,application/json"></label>
+        <p>Il file può includere punti corrispondenti sul gruppo e sul telaio, con fonte e tolleranza.</p>
+      </details>
+      <div class="actions"><button type="submit" id="power-unit-calculate" class="primary">Calcola ingombri</button></div>
+      <p id="power-unit-status" role="status"></p>
+      <p id="power-unit-error" role="alert" class="dialog-error"></p>
+      <section id="power-unit-result" hidden>
+        <svg id="power-unit-plot" role="img" aria-label="Profilo del gruppo motore e della batteria sul telaio"></svg>
+        <p>Il cerchio scuro indica l’asse pedivelle. Il punto indica l’uscita.</p>
+        <p id="power-unit-freshness" aria-live="polite"></p>
+        <p id="power-unit-source"></p>
+        <p id="power-unit-mounting"></p>
+        <details id="power-unit-mount-details" class="advanced-controls" hidden>
+          <summary>Scostamenti dei punti</summary>
+          <dl id="power-unit-mounts"></dl>
+        </details>
+        <dl class="metrics"><div><dt>Distanza proiettata uscita–asse posteriore</dt><dd id="power-unit-offset">—</dd></div></dl>
+        <details class="advanced-controls">
+          <summary>Intervalli di distanza</summary>
+          <dl id="power-unit-clearances"></dl>
+        </details>
+      </section>
+      <div class="actions">
+        <button type="button" id="power-unit-close">Chiudi</button>
+        <button type="button" id="power-unit-export" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="tandem-dialog" aria-labelledby="tandem-title">
     <form>
       <h2 id="tandem-title">Studio tandem</h2>

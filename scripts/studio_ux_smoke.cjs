@@ -1016,6 +1016,52 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exercisePowerUnit(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
+  await page.locator('#open-power-unit').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
+  const plot = dialog.locator('#power-unit-plot');
+  const solve = dialog.getByRole('button',{name:'Calcola ingombri'});
+  const angle = dialog.getByLabel('Rotazione gruppo (°)');
+  await plot.waitFor();
+  const sequence = await page.evaluate(()=>window.__previewSequence);
+  const neutral = await plot.locator('.housing').getAttribute('points');
+  assert.equal(await plot.locator('.battery').count(),1);
+  await angle.fill('30');
+  await solve.press('Enter');
+  await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  assert.notEqual(await plot.locator('.housing').getAttribute('points'),neutral);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-power-unit-mobile.png')});
+  await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
+  const mount = dialog.getByLabel('Supporto batteria');
+  await mount.selectOption('rear_rack');
+  await solve.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Configura un portapacchi'}).waitFor();
+  assert.equal(await plot.locator('.battery').count(),1);
+  await mount.selectOption('none');
+  await solve.press('Enter');
+  await plot.locator('.battery').waitFor({state:'detached'});
+  await dialog.getByText('Carica parametri e punti di attacco',{exact:true}).press('Enter');
+  const config = {kind:'gearbox',battery_mount:'none',source:'Dima di prova',mount_pairs:[
+    {unit_mm:[20,0,0],frame_mm:[20,0,0]}, {unit_mm:[-20,0,0],frame_mm:[-20,0,0]},
+  ]};
+  await dialog.getByLabel('Configurazione JSON').setInputFiles({
+    name:'drive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(config)),
+  });
+  await dialog.getByText('Punti dichiarati entro la tolleranza impostata.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByLabel('Tipo di gruppo').inputValue(),'gearbox');
+  await dialog.getByText('Scostamenti dei punti',{exact:true}).press('Enter');
+  assert.equal(await dialog.locator('#power-unit-mounts dd').count(),2);
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica parametri JSON'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')).mount_pairs,config.mount_pairs);
+  assert.equal(await page.evaluate(()=>window.__previewSequence),sequence);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
+}
+
 async function exerciseTandem(page) {
   await openPanel(page,'panel-cockpit','Enter');
   await page.getByText('Tandem',{exact:true}).press('Enter');
@@ -3761,6 +3807,13 @@ async function run() {
     await waitUntilReady(tandemPage);
     await exerciseTandem(tandemPage);
     await tandemPage.close();
+    const powerUnitPage = await browser.newPage({viewport:{width:390,height:844}});
+    powerUnitPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(powerUnitPage);
+    await powerUnitPage.goto(studioUrl.href);
+    await waitUntilReady(powerUnitPage);
+    await exercisePowerUnit(powerUnitPage);
+    await powerUnitPage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

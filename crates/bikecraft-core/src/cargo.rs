@@ -257,7 +257,7 @@ fn cylinder(prism: &Prism, start: Vector, end: Vector, radius: f64) -> CoreResul
     ))
 }
 
-fn shape_distance(p: Vector, prism: &Prism) -> f64 {
+pub(crate) fn shape_distance(p: Vector, prism: &Prism) -> f64 {
     let delta = sub(p, prism.origin);
     let [x, z, y] = prism.axes.map(|axis| dot(delta, axis));
     let section = signed_section_distance([x, z], &prism.outline);
@@ -309,7 +309,7 @@ fn section_radius(section: &Value) -> CoreResult<f64> {
     )
 }
 
-fn tube_clearance(
+pub(crate) fn tube_clearance(
     prism: &Prism,
     role: &str,
     radius: f64,
@@ -476,14 +476,14 @@ fn profile(value: &Value) -> CoreResult<Vec<Point>> {
         .map_err(|_| CoreError::geometry("Missing cargo clearance target profile."))
 }
 
-struct RackDeck {
-    center: Vector,
-    axes: [Vector; 3],
-    dimensions: Vector,
+pub(crate) struct RackDeck {
+    pub(crate) center: Vector,
+    pub(crate) axes: [Vector; 3],
+    pub(crate) dimensions: Vector,
 }
 
 impl RackDeck {
-    fn parse(rack: &Value) -> CoreResult<Self> {
+    pub(crate) fn parse(rack: &Value) -> CoreResult<Self> {
         if rack.is_null() {
             return Err(CoreError::geometry(
                 "Rack cargo requires a configured rear rack.",
@@ -502,7 +502,12 @@ impl RackDeck {
     }
 }
 
-fn box_prism(id: &str, base: Vector, axes: [Vector; 3], dimensions: Vector) -> (Value, Prism) {
+pub(crate) fn box_prism(
+    id: &str,
+    base: Vector,
+    axes: [Vector; 3],
+    dimensions: Vector,
+) -> (Value, Prism) {
     let [x, y, z] = axes;
     let [a, b, h] = dimensions;
     let (a, b) = (a / 2., b / 2.);

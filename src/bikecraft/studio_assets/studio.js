@@ -12,6 +12,7 @@ import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
+import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
@@ -241,6 +242,21 @@ const tandem = bindTandem({
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+const powerUnitEntry = document.createElement("details");
+powerUnitEntry.className = "advanced-controls";
+powerUnitEntry.innerHTML = '<summary>Motore e gearbox</summary><button type="button" id="open-power-unit" disabled>Studia gruppo e batteria</button>';
+cockpitPanel.append(powerUnitEntry);
+const powerUnit = bindPowerUnit({
+  entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.power_unit", payload, resultOnly:true});
     } catch (error) {
       onExportCoreError(error);
       throw error;
@@ -2251,6 +2267,7 @@ function syncControls() {
   steering.setReady(ready);
   bakfiets.setReady(ready);
   tandem.setReady(ready);
+  powerUnit.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingComparison.setReady(ready && renderedView === "side");

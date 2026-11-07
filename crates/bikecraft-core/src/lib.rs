@@ -20,6 +20,7 @@ mod mass_properties;
 mod miter_exports;
 mod miters;
 pub mod models;
+mod power_unit;
 pub mod projects;
 mod pump;
 mod rack;
@@ -120,6 +121,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.lean",
     "project.bakfiets",
     "project.tandem",
+    "project.power_unit",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -209,7 +211,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
-        "project.tandem" => &["document", "configuration"],
+        "project.tandem" | "project.power_unit" => &["document", "configuration"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -267,6 +269,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     match operation {
         "project.bakfiets" => bakfiets::study(p, resources),
         "project.tandem" => tandem::study(p, resources),
+        "project.power_unit" => power_unit::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);

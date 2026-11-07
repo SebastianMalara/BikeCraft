@@ -8,7 +8,7 @@ from .specifications import SpecDocument, load_document
 from .catalog import search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
-from .solidcraft import compile_frame, build_frame, build_assembly
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
 from . import miters_cad, native_runtime
@@ -184,6 +184,10 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('power-unit', help='Study mid-drive, gearbox and battery placement')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional drive study parameters in JSON')
+    p.add_argument('--build', action='store_true', help='Build a frame and housing study in SolidCraft and STEP')
     p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
@@ -420,6 +424,16 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='power-unit':
+        document = json.loads(args.spec.read_text())
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        if args.build:
+            result = asyncio.run(build_power_unit(document,configuration))
+        else:
+            payload = {'document':document}
+            if configuration is not None:
+                payload['configuration'] = configuration
+            result = native_runtime.run('project.power_unit',payload)
     elif args.command=='tandem':
         payload = {'document':json.loads(args.spec.read_text())}
         if args.configuration is not None:

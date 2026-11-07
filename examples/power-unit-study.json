@@ -1,0 +1,13 @@
+{
+  "kind": "motor_gearbox",
+  "rotation_deg": 0,
+  "output_x_mm": -38,
+  "output_z_mm": 8,
+  "battery_mount": "downtube_inner",
+  "source": "Dima sintetica BikeCraft per esercitare il confronto dei punti",
+  "mount_tolerance_mm": 0.5,
+  "mount_pairs": [
+    {"unit_mm": [50, 38, 12], "frame_mm": [50, 38, 12]},
+    {"unit_mm": [-42, 38, 8], "frame_mm": [-42, 38, 8]}
+  ]
+}
