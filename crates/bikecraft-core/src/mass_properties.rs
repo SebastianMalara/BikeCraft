@@ -351,6 +351,7 @@ fn snapshot(doc: &Value, id: &str) -> Value {
             parameters.remove("sizing");
             parameters.remove("rear_derailleur");
             parameters.remove("front_derailleur");
+            parameters.remove("pedal_fit");
         }
         result["generator_revisions"]["drivetrain"] = json!("0.1.0");
     }

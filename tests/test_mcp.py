@@ -50,6 +50,13 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document': smaller['document']}))['drivetrain']['front_derailleur']
             assert front_pose['active_chainring_index'] == 1
             assert front_pose['mount'] == front['drivetrain']['front_derailleur']['mount']
+            shoes = decode_result(await s.call_tool('assembly_drivetrain', {
+                'document': smaller['document'], 'changes': {'pedal_fit': {'right': {
+                    'mounting': 'platform', 'fore_aft_reference': 'heel', 'fore_aft_mm': 170}}}}))
+            foot = shoes['drivetrain']['pedal_fit']['feet']['right']
+            assert foot['axle_to_heel_mm'] == 170 and foot['axle_to_toe_mm'] == 100
+            assert foot['sole_reference_mm'] == foot['pedal_contact_mm']
+
 
 
             assert 'assembly_brakes' in names

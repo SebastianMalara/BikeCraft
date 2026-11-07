@@ -367,6 +367,61 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exercisePedalFit(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const panel = page.locator('#drivetrain-pedals');
+  assert.equal(await panel.getAttribute('open'), null);
+  await page.getByRole('button', {name: 'Pedali', exact: true}).press('Space');
+  const right = page.locator('#shoe-right');
+  await right.locator(':scope > summary').press('Enter');
+  const mounting = right.getByLabel('Contatto scarpa destra', {exact: true});
+  const added = await editAndReadPreview(page, () => mounting.selectOption('clipless'));
+  assert.equal(added.drivetrain.pedal_fit.feet.right.axle_to_toe_mm, 95);
+  assert.equal(await page.locator('#drawing [data-drivetrain-part="cleat_right"]').count(), 1);
+  const ref = right.getByLabel('Riferimento misura', {exact: true});
+  const heel = await editAndReadPreview(page, () => ref.selectOption('heel'));
+  assert.deepEqual(heel.drivetrain.pedal_fit, added.drivetrain.pedal_fit);
+  const distance = right.getByLabel('Distanza asse–tallone (mm)', {exact: true});
+  assert.equal(await distance.inputValue(), '175');
+  await distance.fill('280');
+  await page.locator('#shoe-right-fore_aft_mm[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(), /minore della lunghezza/);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await distance.inputValue(), '175');
+
+  await right.getByText('Posa e ingombro', {exact: true}).press('Space');
+  const stack = right.getByLabel('Spessore tacchetta (mm)', {exact: true});
+  await editAndReadPreview(page, () => stack.fill('8'));
+  const platform = await editAndReadPreview(page, () => mounting.selectOption('platform'));
+  assert.equal(await stack.isVisible(), false);
+  assert.equal(await page.locator('#drawing [data-drivetrain-part="cleat_right"]').count(), 0);
+  assert.deepEqual(platform.drivetrain.pedal_fit.feet.right.sole_reference_mm, platform.drivetrain.pedal_fit.feet.right.pedal_contact_mm);
+  const clipless = await editAndReadPreview(page, () => mounting.selectOption('clipless'));
+  assert.equal(await stack.inputValue(), '8');
+
+  const left = page.locator('#shoe-left');
+  await left.locator(':scope > summary').press('Enter');
+  const both = await editAndReadPreview(page, () => left.getByLabel('Contatto scarpa sinistra', {exact: true}).selectOption('platform'));
+  assert.deepEqual(both.drivetrain.pedal_fit.feet.right, clipless.drivetrain.pedal_fit.feet.right);
+  await page.locator('#drawing [data-drivetrain-part="shoe_right"] polygon').dispatchEvent('click');
+  assert.notEqual(await right.getAttribute('open'), null);
+  assert.equal(await right.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
+  await assertNoHorizontalOverflow(page);
+  await right.screenshot({path: path.join(artifacts, 'bikecraft-ux-pedal-fit-mobile.png')});
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.equal(JSON.parse(bytes).drivetrain.pedal_fit.right.cleat_stack_mm, 8);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.drivetrain.pedal_fit, both.drivetrain.pedal_fit);
+}
+
 async function exerciseDriveSizing(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
   const mounted = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
@@ -2177,6 +2232,13 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+
+    const pedalFitPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    pedalFitPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(pedalFitPage);
+    await pedalFitPage.goto(studioUrl.href);
+    await waitUntilReady(pedalFitPage);
+    await exercisePedalFit(pedalFitPage);
 
     const sizingPage = await browser.newPage({viewport: {width: 390, height: 844}});
     sizingPage.on('pageerror', (error) => pageErrors.push(error.message));

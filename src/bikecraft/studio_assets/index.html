@@ -261,6 +261,7 @@
                 <p>Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
                 <div class="actions" role="group" aria-label="Componenti della trasmissione">
                   <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings">Guarnitura</button>
+                  <button type="button" data-select-drivetrain="pedals" aria-controls="drivetrain-pedals">Pedali</button>
                   <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette">Cassetta</button>
                   <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur">Cambio posteriore</button>
                   <button type="button" data-select-drivetrain="front-derailleur" aria-controls="drivetrain-front-derailleur">Cambio anteriore</button>
@@ -337,6 +338,66 @@
                     </div>
                     <p>Ingombri di studio riferiti al piantone e alla corona attiva. Il montaggio richiede le quote del componente reale.</p>
                   </div>
+                </details>
+                <details id="drivetrain-pedals" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="pedals">
+                  <summary>Pedali, scarpe e tacchette</summary>
+                  <details class="advanced-controls">
+                    <summary>Dimensioni dei pedali</summary>
+                    <div class="input-grid" id="drivetrain-pedal-dimensions"></div>
+                  </details>
+                  <p>Configura le scarpe separatamente. Le distanze si misurano lungo la suola a partire dal riferimento dell’asse del pedale.</p>
+                  <details class="advanced-controls" id="shoe-left" name="shoe-sides">
+                    <summary>Piede sinistro</summary>
+                    <label for="shoe-left-mounting">Contatto scarpa sinistra</label>
+                    <select id="shoe-left-mounting">
+                      <option value="none">Senza scarpa</option>
+                      <option value="platform">Su piattaforma</option>
+                      <option value="clipless">Con tacchetta</option>
+                    </select>
+                    <div id="shoe-left-editor" hidden>
+                      <div class="input-grid" id="shoe-left-main"></div>
+                      <div class="input-grid" id="shoe-left-position">
+                        <label><span id="shoe-left-reference-label">Riferimento misura</span>
+                          <select id="shoe-left-reference" aria-labelledby="shoe-left-reference-label">
+                            <option value="toe">Punta</option>
+                            <option value="heel">Tallone</option>
+                          </select>
+                        </label>
+                      </div>
+                      <p id="shoe-left-result" role="status"></p>
+                      <details class="advanced-controls">
+                        <summary>Posa e ingombro</summary>
+                        <div class="input-grid" id="shoe-left-advanced"></div>
+                        <div class="input-grid" id="shoe-left-cleat"></div>
+                      </details>
+                    </div>
+                  </details>
+                  <details class="advanced-controls" id="shoe-right" name="shoe-sides">
+                    <summary>Piede destro</summary>
+                    <label for="shoe-right-mounting">Contatto scarpa destra</label>
+                    <select id="shoe-right-mounting">
+                      <option value="none">Senza scarpa</option>
+                      <option value="platform">Su piattaforma</option>
+                      <option value="clipless">Con tacchetta</option>
+                    </select>
+                    <div id="shoe-right-editor" hidden>
+                      <div class="input-grid" id="shoe-right-main"></div>
+                      <div class="input-grid" id="shoe-right-position">
+                        <label><span id="shoe-right-reference-label">Riferimento misura</span>
+                          <select id="shoe-right-reference" aria-labelledby="shoe-right-reference-label">
+                            <option value="toe">Punta</option>
+                            <option value="heel">Tallone</option>
+                          </select>
+                        </label>
+                      </div>
+                      <p id="shoe-right-result" role="status"></p>
+                      <details class="advanced-controls">
+                        <summary>Posa e ingombro</summary>
+                        <div class="input-grid" id="shoe-right-advanced"></div>
+                        <div class="input-grid" id="shoe-right-cleat"></div>
+                      </details>
+                    </div>
+                  </details>
                 </details>
                 <details id="drivetrain-advanced" class="advanced-controls">
                   <summary>Dimensioni e linea catena</summary>

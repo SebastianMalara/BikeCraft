@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 mod drive_sizing;
 #[path = "front_derailleur.rs"]
 mod front_derailleur;
+#[path = "pedal_fit.rs"]
+mod pedal_fit;
 #[path = "rear_derailleur.rs"]
 mod rear_derailleur;
 
@@ -36,6 +38,8 @@ pub(crate) struct Drivetrain {
     rear_derailleur: Option<rear_derailleur::RearDerailleur>,
     #[serde(skip_serializing_if = "Option::is_none")]
     front_derailleur: Option<front_derailleur::FrontDerailleur>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pedal_fit: Option<pedal_fit::PedalFit>,
     chainrings: Vec<Sprocket>,
     cassette: Vec<Sprocket>,
     selected_chainring: usize,
@@ -58,6 +62,7 @@ impl Default for Drivetrain {
             sizing: None,
             rear_derailleur: None,
             front_derailleur: None,
+            pedal_fit: None,
             chainrings: vec![
                 Sprocket {
                     teeth: 40,
@@ -120,6 +125,8 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                 }
                 coerce_number(pitch);
             }
+        } else if key == "pedal_fit" {
+            pedal_fit::PedalFit::coerce(v)?;
         } else if key == "front_derailleur" {
             if let Some(pose) = v.as_object_mut() {
                 for name in [
@@ -176,6 +183,9 @@ impl Drivetrain {
         }
         if let Some(derailleur) = &self.front_derailleur {
             derailleur.validate()?;
+        }
+        if let Some(fit) = &self.pedal_fit {
+            fit.validate()?;
         }
         let exclusive = [
             (self.crank_length_mm, 50., 260.),
@@ -314,6 +324,14 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
             )
         })
         .transpose()?;
+    let fit = s.pedal_fit.as_ref().map(|spec| {
+        spec.resolve(
+            &mounts,
+            s.pedal_width_mm,
+            s.pedal_thickness_mm,
+            &mut primitives,
+        )
+    });
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
         "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
@@ -322,6 +340,9 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
     }
     if let Some(front) = front {
         result["front_derailleur"] = front;
+    }
+    if let Some(fit) = fit {
+        result["pedal_fit"] = fit;
     }
     Ok(result)
 }
