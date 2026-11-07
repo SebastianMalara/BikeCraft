@@ -51,6 +51,22 @@ class Pro20ComparisonTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(pro.compare(json.loads(path.read_text()), directory)['status'], 'incomplete')
 
+    def test_svg_landmarks_remove_scale_rotation_and_translation(self):
+        result = pro.svg_landmarks({
+            'rearHub': [100, 50], 'frontHub': [180, 110],
+            'bottomBracket': [129, 78], 'headTop': [190, 55],
+        })
+        self.assertEqual(result['axle_span_svg_units'], 100)
+        points = result['normalized']
+        for name, target in [('rearHub', [0, 0]), ('frontHub', [1, 0]),
+                             ('bottomBracket', [.4, -.05]), ('headTop', [.75, .5])]:
+            with self.subTest(name=name):
+                for measured, expected in zip(points[name], target):
+                    self.assertAlmostEqual(measured, expected)
+
+        with self.assertRaisesRegex(ValueError, 'right-facing'):
+            pro.svg_landmarks(dict.fromkeys(points, [100, 50]))
+
 
 if __name__ == '__main__':
     unittest.main()

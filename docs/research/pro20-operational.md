@@ -12,6 +12,18 @@ Il caso sintetico BikeCraft parte da reach 392 mm, stack 566 mm, carro 405 mm e 
 
 Per l’export, conservare il file originale e il criterio di tolleranza coerente con la sua precisione. La posizione di un datum non è sempre esposta con lo stesso elemento SVG o la stessa unità nei due programmi.
 
+### Riferimenti nell’SVG di Pro
+
+Il campione ufficiale scaricato il 7 novembre 2026 è un SVG Batik da 1653 × 987 unità con 264 elementi `path`. La radice ha larghezza e altezza e manca `viewBox`. I datum non sono identificati da cerchi o nomi di componenti. Il file e la pagina non riportano versione Pro e BCAD sorgente. Il campione è un riscontro sul formato da ispezionare per P69. SHA-256 `62101e57b70e9eb90bbc884dd623006aafd51d8e2e011ab91d014cf2533463c0`. [Guida Pro](https://www.bikecad.ca/dxf_export) · [Campione SVG ufficiale](https://www.bikecad.ca/faqFiles/sample_svg.svg).
+
+Per un export del modello di prova, misurare nello stesso sistema SVG, dopo le trasformazioni dei gruppi, i centri dei due mozzi, il centro BB e la sommità sterzo. Registrare le coordinate con chiavi `rearHub`, `frontHub`, `bottomBracket`, `headTop`, ciascuna come coppia `[x, y]`, per una vista laterale orientata verso destra. Poi eseguire:
+
+```sh
+python3 scripts/pro20_compare.py svg-landmarks /percorso/alle/misure-pro.json
+```
+
+Il comando restituisce il riferimento usato nel [resoconto BikeCraft](pro20-operational/bikecraft/bikecraft-capture.json), con mozzo posteriore all’origine, asse X verso il mozzo anteriore, asse Z verso l’alto e distanza fra i mozzi pari a uno. Confrontare BB e sommità sterzo dopo l’allineamento e documentare la precisione delle misure. Verificare separatamente la scala fisica del disegno usando un interasse noto, perché la normalizzazione rimuove la scala.
+
 ## Esiti BikeCraft Studio
 
 Chrome 156.0.8078.81, motore WASM. Il [modello iniziale](pro20-operational/bikecraft/bikecraft-before.json) e il [resoconto numerico](pro20-operational/bikecraft/bikecraft-capture.json) sono riproducibili con lo [script Playwright](pro20-operational/bikecraft/capture.cjs). Avviare Studio sulla porta 8799 o impostare `BIKECRAFT_STUDIO_URL`, quindi eseguire lo script con Playwright disponibile in Node. Il percorso di output predefinito è `build/pro20-comparison-capture/bikecraft`.

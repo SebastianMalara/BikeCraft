@@ -10,6 +10,8 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 
 **Ripresa della raccolta.** Dopo la riapertura di Pro 20.1 è stato possibile leggere il pannello Ciclista. I tentativi di raggiungere la finestra principale del modello sono scaduti. La verifica delle spec e degli artefatti disponibili ha ritrovato la prova P05 e quote di ingresso utili a preparare altre prove. Le tre operazioni richieste hanno una [prova separata in BikeCraft](../research/pro20-operational.md). Il conteggio diretto resta **1/90**.
 
+**Riscontro SVG.** Il [campione ufficiale](../research/pro20-operational.md#riferimenti-nellsvg-di-pro) permette di preparare la misura per P69. È privo della versione Pro e dell’identificazione del modello sorgente. P69 resta in attesa dell’export dal modello di prova in Pro 20.1.
+
 | ID | Famiglia | Operazione | Equivalenza osservata |
 |---|---|---|---|
 | P01 | BC-003 | Sagomare la sezione dei tubi principali | — |

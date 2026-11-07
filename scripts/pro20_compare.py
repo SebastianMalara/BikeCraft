@@ -118,6 +118,31 @@ def compare(case: dict, directory: Path) -> dict:
             "interpretation": "Numerical comparison only; not a BikeCAD parity or ledger decision."}
 
 
+def svg_landmarks(points: dict) -> dict:
+    """Express picked SVG landmarks in an axle-aligned, unit-span frame."""
+    coordinates = {}
+    for name in ("rearHub", "frontHub", "bottomBracket", "headTop"):
+        pair = points.get(name)
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError(f"{name} must be an [x, y] SVG coordinate")
+        coordinates[name] = tuple(finite_number(value, name) for value in pair)
+
+    rear_x, rear_y = coordinates["rearHub"]
+    front_x, front_y = coordinates["frontHub"]
+    dx, dy = front_x - rear_x, front_y - rear_y
+    span = math.hypot(dx, dy)
+    if not math.isfinite(span) or dx <= 0:
+        raise ValueError("Use a right-facing side view with distinct hub centres")
+
+    forward_x, forward_y = dx / span, dy / span
+    normalized = {}
+    for name, (x, y) in coordinates.items():
+        offset_x, offset_y = (x - rear_x) / span, (y - rear_y) / span
+        normalized[name] = [offset_x * forward_x + offset_y * forward_y,
+                            offset_x * forward_y - offset_y * forward_x]
+    return {"axle_span_svg_units": span, "normalized": normalized}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -128,15 +153,18 @@ def main() -> int:
     capture.add_argument("--unit", required=True)
     check = sub.add_parser("compare", help="Compare an explicitly documented case JSON")
     check.add_argument("path", type=Path)
+    landmarks = sub.add_parser("svg-landmarks", help="Normalize four measured points from a side SVG")
+    landmarks.add_argument("path", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "csv-cell":
             result = csv_value(args.path, args.category, args.label, args.unit)
         else:
-            case = json.loads(args.path.read_text(encoding="utf-8"))
-            if not isinstance(case, dict):
-                raise ValueError("Case must be an object")
-            result = compare(case, args.path.parent)
+            data = json.loads(args.path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("Input must be a JSON object")
+            result = (compare(data, args.path.parent) if args.command == "compare"
+                      else svg_landmarks(data))
         print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
         return 2 if result.get("status") == "incomplete" else 0
     except (OSError, ValueError, json.JSONDecodeError) as exc:
