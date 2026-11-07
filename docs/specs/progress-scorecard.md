@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **29 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **30 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -51,6 +51,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S27 · BC-012 | Pilotare distanza e angolo BB–mani conservando il punto di presa laterale | V | V | V | ? | [Contratto](parametric-components.md#distanza-e-angolo-bbmani) · [Prove](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
 | S28 · BC-014 | Configurare un freno a disco di studio su ciascuna ruota con interasse nominale e pose legate agli assi | V | V | V | ? | [Contratto](disc-brake-assembly.md) · [Prove e CAD](../../tests/test_brakes.py). |
 | S29 · BC-014 | Stimare maglie pari di catena e interasse di una cinghia con confronto alla corsa slider | V | V | V | ? | [Contratto](drivetrain-assembly.md#dimensionamento-di-catena-e-cinghia) · [Prove](../../tests/test_drive_sizing.py). |
+| S30 · BC-014 | Configurare la posa del cambio posteriore e leggere il percorso teorico nella marcia selezionata | V | V | V | ? | [Contratto](drivetrain-assembly.md#deragliatore-posteriore-di-studio) · [Prove](../../tests/test_rear_derailleur.py). Deragliatore anteriore e montaggio restano aperti. |
 
 ## Maturità e prossima rilevazione
 

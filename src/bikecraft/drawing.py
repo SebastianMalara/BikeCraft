@@ -261,6 +261,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'brake':
                 group = component['id'].split('_', 1)[0]
+            elif component['id'].startswith('derailleur_'):
+                group = 'rear-derailleur'
             else:
                 group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
             markup.append(f'<g data-{family}="{group}" data-{family}-part="{escape(component["id"], quote=True)}">')
@@ -297,6 +299,13 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                         x,y=project(point); extents.extend([(x-radius,y-radius),(x+radius,y+radius)])
             else: raise ValueError('Unsupported mechanical primitive')
             markup.append('</g>')
+        route = assembly_part.get('rear_derailleur', {}).get('route')
+        if family == 'drivetrain' and route and route['points_mm']:
+            coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in map(project, route['points_mm']))
+            markup.append(f'<g data-drivetrain="rear-derailleur" data-drivetrain-part="chain_route">'
+                          f'<polyline points="{coords}" fill="none" stroke="#71522e" '
+                          'stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/></g>')
+            extents.extend(map(project, route['points_mm']))
         return extents
 
     if view == "side":

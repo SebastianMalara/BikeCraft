@@ -192,6 +192,15 @@ def main():
         'changes':{'rear':{'mount_family':'flat_thru'}}})
     add('drivetrain-add', 'assembly.drivetrain', {'document': road})
     add('drivetrain-solve', 'assembly.solve', {'document': driven})
+    rear_mech = seat_control_step('rear_derailleur_study', 'assembly.drivetrain', {'document': driven,
+        'changes': {'rear_derailleur': {}}})
+    seat_control_step('rear_derailleur_selected_gear', 'project.geometry', {'document': rear_mech,
+        'drivetrain_changes': {'selected_cog': 9, 'rear_derailleur': {'cage_length_mm': 85}}})
+    seat_control_step('rear_derailleur_overlap', 'project.geometry', {'document': rear_mech,
+        'drivetrain_changes': {'rear_derailleur': {'cage_length_mm': 25}}})
+    add('rear-derailleur-reject-fractional-teeth', 'assembly.drivetrain', {'document': rear_mech,
+        'changes': {'rear_derailleur': {'guide_teeth': 12.5}}})
+
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

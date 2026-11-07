@@ -1,6 +1,7 @@
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
+import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindBrakes} from "./brakes.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
@@ -224,6 +225,7 @@ const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
     changes === null ? "Freno rimosso." : "Freno aggiunto.", undefined, (error) => brakes.setError(error.message));
 });
 const drivetrainDetails = $("#drivetrain-details");
+const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -756,10 +758,16 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (reveal) {
     openInspector("panel-drivetrain");
-    $("#drivetrain-" + (component === "crankset" ? "chainrings" : "cassette")).open = true;
+    const part = component === "crankset" ? "chainrings" : component;
+    const section = $("#drivetrain-" + part);
+    section.open = true;
+    if (component === "rear-derailleur") section.querySelector(":scope > summary").focus();
   }
 }
 
+$("#drivetrain-rear-derailleur").addEventListener("toggle", (event) => {
+  if (event.target.open) selectDrivetrain("rear-derailleur");
+});
 for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
   button.addEventListener("click", () => selectDrivetrain(button.dataset.selectDrivetrain, true));
 }
@@ -943,6 +951,8 @@ function drivetrainChanges() {
   }
   const sizing = driveSizing.changes(current.sizing);
   if (sizing !== undefined) changes.sizing = sizing;
+  const derailleur = rearDerailleur.changes(current.rear_derailleur);
+  if (derailleur !== undefined) changes.rear_derailleur = derailleur;
   return changes;
 }
 
@@ -950,7 +960,7 @@ const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da ri
 const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
 const massLabels = {
   frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
-  front_brake: "Freno anteriore", rear_brake: "Freno posteriore",
+  front_brake: "Freno anteriore", rear_brake: "Freno posteriore", rear_derailleur: "Deragliatore posteriore",
   fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
   seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
   pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
@@ -2041,6 +2051,7 @@ function render(result, resetInputs) {
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
+  rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;

@@ -37,7 +37,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
-| BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta e rapporti configurabili; freni, deragliatori e catena/cinghia reale assenti; distanze di studio disponibili solo per inviluppi, non per denti o parti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
+| BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco di studio, dimensionamento catena/cinghia e cambio posteriore con percorso teorico. Restano deragliatore anteriore, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
@@ -197,6 +197,10 @@ P57 ha ora rotori, pinze, adattatori di ingombro, interassi nominali e posa para
 ## Incremento BC-014 · Dimensionamento di catena e cinghia
 
 P56 ha ora conteggio pari di maglie, coppie aggiuntive e inversione dell’interasse per monomarcia e cinghia. Studio, CLI e MCP usano le stesse dentature e la corsa modellata. Le prove indipendenti coprono due dentature uguali, scelta delle maggiori, disallineamento, slider, candidati fuori corsa e salvataggio. Il confronto interno conta 149 casi WASM e 107 anteprime. Restano da confrontare direttamente il percorso del deragliatore, la convenzione delle maglie e i risultati numerici Pro. **P56 resta aperto nel registro diretto.** [Contratto](drivetrain-assembly.md#dimensionamento-di-catena-e-cinghia) · [Guida BikeCAD](https://www.bikecad.ca/chain_or_belt_drive).
+
+## Incremento BC-014 · Deragliatore posteriore di studio
+
+P55 passa da assente a parziale. In Studio, CLI e MCP si configurano due pulegge e una gabbia generica. La posa segue il pignone e l’asse effettivo. Il percorso teorico della marcia è disponibile nelle proiezioni, mentre pulegge e gabbia sono corpi di studio nel CAD. Le prove coprono quote indipendenti, tangenti, selezione, posa non risolvibile, SVG, inventario masse e JSON. Il confronto interno copre 153 casi WASM e 113 anteprime. SolidCraft ha verificato ingombri e volumi dei tre corpi, con riapertura nativa e STEP. Il deragliatore anteriore, la cinematica del cambio, l’interfaccia del forcellino e il montaggio restano aperti. **P55 resta da verificare nel registro diretto.** [Contratto](drivetrain-assembly.md#deragliatore-posteriore-di-studio) · [Guida BikeCAD](https://www.bikecad.ca/chain_or_belt_drive).
 
 ## Aggiornamento a ogni PR
 

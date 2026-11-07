@@ -242,3 +242,12 @@ La pianta del carro configurato mantiene visibile la ruota posteriore. Quando se
 Verifica del flusso con Playwright e Chrome su desktop, mobile a 390 CSS px e reflow a 720 CSS px. Provati selezione, errore di piega e correzione, distacco di 4 mm per lato, annulla/ripeti, regolazione a telaio libero e bloccato, riapertura JSON, visibilità ed export SVG. La matrice nel browser ha confrontato 110 casi WASM e 58 anteprime con i riferimenti Python e nativi. Zoom browser effettivo al 200% in Chrome for Testing 149.0.7827.55, da 1440 × 913 CSS px a 720 × 456 CSS px e da DPR 1 a 2. Verificati apertura da tastiera, Tab fino al campo di posizione dello slider ed Escape con ritorno del focus, senza overflow orizzontale della pagina o del dialogo. La prova con screen reader resta aperta.
 
 Schermate dell'incremento: [editor del carro](../images/rear-triangle-editor.png), [pianta](../images/rear-triangle-studio.png), [viewport mobile](../images/rear-triangle-mobile.png).
+
+
+## Deragliatore posteriore di studio
+
+In **Trasmissione**, aprire **Deragliatore** da tastiera o selezionare una puleggia nel disegno. Il focus arriva all’intestazione del dettaglio. Il dettaglio è chiuso all’apertura del progetto. **Modello di studio** rende disponibili distanza fra cerchi primitivi, interasse e inclinazione della gabbia. Angolo superiore e dentature si aprono separatamente. Il pignone attivo resta fra i comandi della trasmissione. La linea tratteggiata mostra il percorso teorico. Quando il modello non risolve il percorso, il messaggio accanto alle quote ne indica la ragione e la posa resta modificabile.
+
+Il flusso verifica tastiera, selezione nel disegno, passaggio fra dettagli, correzione di una posa sovrapposta, recupero da una dentatura frazionaria, cambio del pignone, salvataggio, riapertura e rimozione. [Contratto e limiti](drivetrain-assembly.md#deragliatore-posteriore-di-studio).
+
+Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. La verifica con screen reader resta aperta. [Vista laterale](../images/rear-derailleur-side-view.png) · [Controlli al 200%](../images/rear-derailleur-zoom200.png).

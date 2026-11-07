@@ -300,6 +300,8 @@ def compile_assembly(document):
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#333b37' if primitive['kind'] == 'saddle_shell' else '#718b7b'))
     if assembly.get('drivetrain'):
         plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
+    if (assembly.get('drivetrain') or {}).get('rear_derailleur'):
+        plan['limitations'].append('The rear derailleur uses generic pulley and cage solids. The derailleur body, hanger interface and chain route are not CAD solids.')
     if assembly.get('brakes'):
         plan['limitations'].append('Disc brake track, caliper, mount and adapter are study envelopes. Mount spacing is nominal. Brake fit, threads and load capacity are not evaluated.')
     for family in ('drivetrain', 'brakes'):
