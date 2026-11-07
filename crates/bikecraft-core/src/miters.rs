@@ -1,11 +1,12 @@
 //! Intersect the generators of a straight round tube with a finite mating envelope.
-use std::{f64::consts::TAU, fmt::Write, ops::Range};
+use std::{f64::consts::TAU, ops::Range};
 
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::{
     geometry::{self, add, dot, norm, scale, sub, unit},
+    miter_exports::{Export, Template},
     models::FrameSpec,
     CoreError, CoreResult, Resources,
 };
@@ -231,6 +232,7 @@ pub(crate) fn study(
     joint: &str,
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
+    export: Option<Export>,
 ) -> CoreResult<Value> {
     let (role, is_head, label) = match joint {
         "top_head" => ("top_tube", true, "Orizzontale → sterzo"),
@@ -349,7 +351,22 @@ pub(crate) fn study(
         let max = cuts.map(|c| c.axial_mm).reduce(f64::max);
         min.zip(max).map(|(min, max)| [min, max])
     };
-    let svg = (missing == 0).then(|| template(label, status, circumference, &samples));
+    let template = (missing == 0).then(|| {
+        Template::new(
+            label,
+            status == "target_end_contact",
+            circumference,
+            samples
+                .iter()
+                .map(|sample| [sample.wrap_mm, sample.outer.as_ref().unwrap().axial_mm])
+                .collect(),
+            samples
+                .iter()
+                .map(|sample| [sample.wrap_mm, sample.inner.as_ref().unwrap().axial_mm])
+                .collect(),
+        )
+    });
+    let svg = template.as_ref().map(Template::svg);
     let mut result = json!({
         "joint": joint, "status":status, "sample_step_deg":360. / STEPS as f64,
         "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":2. * radius,
@@ -366,6 +383,12 @@ pub(crate) fn study(
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
             "No secondary notch, weld allowance, structural assessment or change to the STEP model."]
     });
+    if let Some(export) = export {
+        let stock_code = tube["stock"]["code"].as_str().unwrap_or("CUSTOM");
+        result["template_export"] = template
+            .map(|template| template.export(export, joint, stock_code, 2. * radius))
+            .unwrap_or(Value::Null);
+    }
     if measure_volume {
         let coarse = source.overlap_volume(&target, up, side, 360, 4);
         let volume = source.overlap_volume(&target, up, side, 1440, 8);
@@ -385,64 +408,6 @@ pub(crate) fn study(
         });
     }
     Ok(result)
-}
-
-fn template(label: &str, status: &str, width: f64, samples: &[Sample]) -> String {
-    let deepest = samples
-        .iter()
-        .flat_map(|p| [&p.outer, &p.inner])
-        .filter_map(Option::as_ref)
-        .map(|c| c.axial_mm)
-        .fold(0., f64::max);
-    let paper_width = width.max(115.) + 20.;
-    let paper_height = deepest + 66.;
-    let mut svg = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · Studio di sgolatura</text><text x="10" y="14">Esterno continuo · interno tratteggiato · stampa al 100%</text>"##
-    );
-    if status == "target_end_contact" {
-        svg.push_str(r##"<text x="10" y="20" fill="#963a00">Il profilo raggiunge un bordo del tubo bersaglio.</text>"##);
-    }
-    let _ = write!(
-        svg,
-        r#"<text x="10" y="27">Alto</text><text x="{:.6}" y="27" text-anchor="middle">Basso</text><text x="{:.6}" y="27" text-anchor="end">Alto</text></g><g fill="none" stroke-width="0.25">"#,
-        10. + width / 2.,
-        10. + width
-    );
-    for (i, dash) in [(false, ""), (true, r#" stroke-dasharray="1.5 1""#)] {
-        let _ = write!(svg, r##"<polyline stroke="#172d26"{dash} points=""##);
-        for sample in samples {
-            let cut = if i {
-                sample.inner.as_ref()
-            } else {
-                sample.outer.as_ref()
-            }
-            .unwrap();
-            let _ = write!(
-                svg,
-                "{:.6},{:.6} ",
-                10. + sample.wrap_mm,
-                30. + cut.axial_mm
-            );
-        }
-        svg.push_str(r#""/>"#);
-    }
-    let bottom = deepest + 35.;
-    let ruler = bottom + 9.;
-    for fraction in [0., 0.25, 0.5, 0.75, 1.] {
-        let x = 10. + width * fraction;
-        let _ = write!(
-            svg,
-            r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
-        );
-    }
-    let _ = write!(
-        svg,
-        r##"<path id="scale-100mm" d="M10,{ruler:.6} h100 m0,-2 v4 M10,{:.6} v4" stroke="#172d26"/></g><g fill="#172d26" font-family="sans-serif" font-size="3.2"><text x="10" y="{:.6}">Controllo stampa · 100 mm</text><text x="10" y="{:.6}">Sviluppo esterno · {width:.3} mm</text></g></svg>"##,
-        ruler - 2.,
-        ruler + 6.,
-        ruler + 12.
-    );
-    svg
 }
 
 #[cfg(test)]

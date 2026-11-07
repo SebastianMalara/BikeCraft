@@ -357,3 +357,9 @@ Verificati a 390 px tastiera, cambio giunzione, avviso di bordo, download, gesti
 Nel dialogo di sgolatura, la sezione **Applica sgolature al modello 3D** è chiusa all’apertura. Dopo una dima valida, la giunzione esaminata è preselezionata. Si possono scegliere gli altri tagli e il comando rimane disabilitato senza selezione. Il job mostra il numero di sgolature e il progetto resta modificabile. L’aggiornamento da un modello precedente indica le sgolature conservate. La generazione da zero senza sgolature rimane un’azione distinta.
 
 A 390 px sono stati verificati selezione e deselezione da tastiera, recupero dopo un tubo fuori perimetro e richiesta con le sole giunzioni selezionate. A zoom reale 200% in Chrome sono stati completati selezione da tastiera, job SolidCraft effettivo con tre sgolature e download STEP, senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/cad-miter-mobile.png) · [Zoom 200%](../images/cad-miter-zoom200.png)
+
+## Export delle dime
+
+Il selettore **Formato dima** è vicino all’anteprima. Il PDF mostra **Formato carta**; passando a SVG o DXF, il controllo si richiude e conserva l’ultima scelta. Il comando di download indica il formato scelto. Il PDF a più pagine annuncia il numero di fogli e la sovrapposizione. Le istruzioni distinguono stampa a dimensioni effettive e layer CAD. Un risultato in preparazione viene scartato se si cambia formato, carta o giunzione.
+
+Verificati a 390 px cambio formato, scelta del foglio e download SVG, PDF e DXF. In Chrome a zoom reale 200% sono stati scaricati da tastiera un PDF di due fogli e un DXF con le richieste al servizio locale bloccate dopo il caricamento. Nessuno scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Mobile](../images/miter-export-mobile.png) · [Zoom 200%](../images/miter-export-zoom200.png)

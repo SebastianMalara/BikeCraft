@@ -1093,7 +1093,24 @@
       <h3 id="miter-result-title" tabindex="-1">Anteprima dima</h3>
       <p id="miter-measurements"></p>
       <div id="miter-preview"></div>
-      <p id="miter-scale">Nell’SVG la dima è in millimetri. Stampa al 100% e misura il riferimento da 100 mm sul foglio.</p>
+      <div id="miter-export-options" class="input-grid">
+        <label for="miter-format">Formato dima
+          <select id="miter-format" aria-describedby="miter-scale">
+            <option value="svg">SVG vettoriale</option>
+            <option value="pdf">PDF per la stampa</option>
+            <option value="dxf">DXF per CAD</option>
+          </select>
+        </label>
+        <label id="miter-paper-field" for="miter-paper" hidden>Formato carta
+          <select id="miter-paper">
+            <option value="a4">A4</option>
+            <option value="a3">A3</option>
+            <option value="letter">Letter</option>
+          </select>
+        </label>
+      </div>
+      <p id="miter-scale"></p>
+      <p id="miter-export-status" role="status"></p>
     </section>
     <details id="miter-build-options" class="advanced-controls">
       <summary>Applica sgolature al modello 3D</summary>

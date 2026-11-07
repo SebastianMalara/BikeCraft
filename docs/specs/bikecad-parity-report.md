@@ -36,7 +36,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-009 | Ruote e metriche a terra | **Parziale rispetto a BikeCAD**: ruote generiche, raggi differenti, BB, trail, standover e centri rispetto al terreno; interfaccia nominale mozzo/forcella. Raggiatura, varianti e confronto numerico Pro non verificati. | [Test assieme](../../tests/test_assembly.py) · [Quote a terra](ground-metrics.md) |
 | BC-010 | Sterzo e interferenze | **Parziale**. Rotazione rigida, analisi scarpa–gomma, sweep con limiti e posa peggiore osservata. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Parziale** con [boss, gabbie e borracce](accessory-mounts.md). Include [parafanghi e aste](fenders.md), [pompa da telaio](frame-pump.md) e [portapacchi posteriore](rear-rack.md). Include [guide, asole e percorsi cavo](cable-routing.md). Include [borse e carichi](cargo-envelopes.md), con appoggio sulla piattaforma e luce da scarpa e gomma. Restano aperti montaggi reali, portapacchi anteriori, interferenze cavi e carichi deformabili. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
-| BC-013 | Sgolature e dime | **Parziale** per tre giunzioni con sorgente circolare, dima SVG 1:1 e tagli CAD opzionali verificati dopo riapertura STEP. Restano PDF/DXF, profili sorgente diversi, altre giunzioni e fixture. | [Contratto e prove](miter-templates.md) |
+| BC-013 | Sgolature e dime | **Parziale** per tre giunzioni con sorgente circolare, dime SVG, PDF e DXF 1:1 e tagli CAD opzionali verificati dopo riapertura STEP. Restano profili sorgente diversi, altre giunzioni, quote di attrezzaggio e stampa fisica. | [Contratto e prove](miter-templates.md) |
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
@@ -271,3 +271,8 @@ P50 e P51 sono parziali. BikeCraft calcola le tracce interne ed esterne per tre 
 ### Tagli CAD verificati
 
 Le tre giunzioni di studio si possono ora applicare come tagli opzionali ai singoli corpi. Il modello nativo e lo STEP riaperti verificano volumi, corpi separati e superfici cilindriche. P50 e P51 restano parziali. Il registro di parità diretta resta a **1/90**. [Prove e limiti](miter-templates.md#tagli-opzionali-nel-modello-cad)
+
+
+### Export delle dime
+
+PDF vettoriale a fogli sovrapposti e DXF metrico a layer condividono i contorni con l’SVG. La scala dei file è stata verificata con un lettore PDF indipendente e con l’import DXF in SolidCraft. Restano la verifica fisica e il confronto con un caso BikeCAD Pro identificato. P50 e P51 restano parziali nel registro di parità diretta, a **1/90**. [Prove e limiti](miter-templates.md#formati-di-officina)

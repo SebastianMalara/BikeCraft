@@ -1,0 +1,473 @@
+//! Physical sheet and CAD outputs share the sampled curves in millimetres.
+use std::fmt::Write;
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
+use serde_json::{json, Value};
+
+use crate::{CoreError, CoreResult};
+
+type Point = [f64; 2];
+const CLOCK: [f64; 5] = [0., 0.25, 0.5, 0.75, 1.];
+const OVERLAP: f64 = 15.;
+const MARGIN: f64 = 12.;
+const TOP: f64 = 50.;
+const FOOTER: f64 = 33.;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Export {
+    Pdf(Paper),
+    Dxf,
+}
+
+impl Export {
+    pub(crate) fn parse(format: Option<&Value>, paper: Option<&Value>) -> CoreResult<Option<Self>> {
+        match (
+            format.filter(|v| !v.is_null()),
+            paper.filter(|v| !v.is_null()),
+        ) {
+            (None, None) => Ok(None),
+            (Some(v), None) if v == "dxf" => Ok(Some(Self::Dxf)),
+            (Some(v), paper) if v == "pdf" => {
+                let paper = match paper {
+                    None => Paper::A4,
+                    Some(v) if v == "a4" => Paper::A4,
+                    Some(v) if v == "a3" => Paper::A3,
+                    Some(v) if v == "letter" => Paper::Letter,
+                    _ => return Err(CoreError::validation("PDF paper must be a4, a3 or letter")),
+                };
+                Ok(Some(Self::Pdf(paper)))
+            }
+            _ => Err(CoreError::validation(
+                "Template format must be pdf or dxf; paper applies only to PDF",
+            )),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Paper {
+    A4,
+    A3,
+    Letter,
+}
+
+impl Paper {
+    fn size(self) -> Point {
+        match self {
+            Self::A4 => [210., 297.],
+            Self::A3 => [297., 420.],
+            Self::Letter => [215.9, 279.4],
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::A4 => "a4",
+            Self::A3 => "a3",
+            Self::Letter => "letter",
+        }
+    }
+}
+
+pub(crate) struct Template<'a> {
+    label: &'a str,
+    touches_edge: bool,
+    width: f64,
+    depth: f64,
+    outer: Vec<Point>,
+    inner: Vec<Point>,
+}
+
+impl<'a> Template<'a> {
+    pub(crate) fn new(
+        label: &'a str,
+        touches_edge: bool,
+        width: f64,
+        outer: Vec<Point>,
+        inner: Vec<Point>,
+    ) -> Self {
+        let depth = outer.iter().chain(&inner).map(|p| p[1]).fold(0., f64::max);
+        Self {
+            label,
+            touches_edge,
+            width,
+            depth,
+            outer,
+            inner,
+        }
+    }
+
+    pub(crate) fn export(&self, format: Export, joint: &str, stock: &str, diameter: f64) -> Value {
+        match format {
+            Export::Pdf(paper) => {
+                let (bytes, tiles) = self.pdf(paper, stock, diameter);
+                json!({
+                    "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
+                    "tile_columns":tiles.columns, "tile_rows":tiles.rows,
+                    "overlap_mm":if tiles.count() > 1 {OVERLAP} else {0.},
+                    "filename":format!("sgolatura-{joint}-{}.pdf",paper.id()),
+                    "media_type":"application/pdf", "content_base64":STANDARD.encode(bytes)
+                })
+            }
+            Export::Dxf => json!({
+                "format":"dxf", "units":"mm", "filename":format!("sgolatura-{joint}.dxf"),
+                "media_type":"application/dxf", "content_base64":STANDARD.encode(self.dxf(joint, stock))
+            }),
+        }
+    }
+
+    pub(crate) fn svg(&self) -> String {
+        let Self {
+            label,
+            width,
+            depth,
+            ..
+        } = *self;
+        let paper_width = width.max(115.) + 20.;
+        let paper_height = depth + 66.;
+        let mut svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{paper_width:.6}mm" height="{paper_height:.6}mm" viewBox="0 0 {paper_width:.6} {paper_height:.6}" role="img" aria-label="{label}"><rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" font-size="3.2" fill="#172d26"><text x="10" y="8">{label} · Studio di sgolatura</text><text x="10" y="14">Esterno continuo · interno tratteggiato · stampa al 100%</text>"##
+        );
+        if self.touches_edge {
+            svg.push_str(r##"<text x="10" y="20" fill="#963a00">Il profilo raggiunge un bordo del tubo bersaglio.</text>"##);
+        }
+        let _ = write!(
+            svg,
+            r#"<text x="10" y="27">Alto</text><text x="{:.6}" y="27" text-anchor="middle">Basso</text><text x="{:.6}" y="27" text-anchor="end">Alto</text></g><g fill="none" stroke-width="0.25">"#,
+            10. + width / 2.,
+            10. + width
+        );
+        for (path, dash) in [
+            (&self.outer, ""),
+            (&self.inner, r#" stroke-dasharray="1.5 1""#),
+        ] {
+            let _ = write!(svg, r##"<polyline stroke="#172d26"{dash} points=""##);
+            for [x, y] in path {
+                let _ = write!(svg, "{:.6},{:.6} ", 10. + x, 30. + y);
+            }
+            svg.push_str(r#""/>"#);
+        }
+        let bottom = depth + 35.;
+        let ruler = bottom + 9.;
+        for fraction in CLOCK {
+            let x = 10. + width * fraction;
+            let _ = write!(
+                svg,
+                r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
+            );
+        }
+        let _ = write!(
+            svg,
+            r##"<path id="scale-100mm" d="M10,{ruler:.6} h100 m0,-2 v4 M10,{:.6} v4" stroke="#172d26"/></g><g fill="#172d26" font-family="sans-serif" font-size="3.2"><text x="10" y="{:.6}">Controllo stampa · 100 mm</text><text x="10" y="{:.6}">Sviluppo esterno · {width:.3} mm</text></g></svg>"##,
+            ruler - 2.,
+            ruler + 6.,
+            ruler + 12.
+        );
+        svg
+    }
+
+    fn dxf(&self, joint: &str, stock: &str) -> String {
+        let stock: String = stock
+            .chars()
+            .filter(|c| c.is_ascii_graphic())
+            .take(40)
+            .collect();
+        let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / upper seam at X=0\n");
+        out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
+        out.push_str("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n5\n");
+        for (layer, color) in [
+            ("0", 7),
+            ("OUTER", 7),
+            ("INNER", 5),
+            ("CLOCK", 8),
+            ("SCALE", 3),
+        ] {
+            let _ = write!(out, "0\nLAYER\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n{layer}\n70\n0\n62\n{color}\n6\nCONTINUOUS\n");
+        }
+        out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+        dxf_path(&mut out, "OUTER", &self.outer);
+        dxf_path(&mut out, "INNER", &self.inner);
+        for fraction in CLOCK {
+            let x = self.width * fraction;
+            dxf_path(&mut out, "CLOCK", &[[x, 0.], [x, self.depth + 5.]]);
+        }
+        let scale_y = self.depth + 14.;
+        dxf_path(&mut out, "SCALE", &[[0., scale_y], [100., scale_y]]);
+        for x in [0., 100.] {
+            dxf_path(&mut out, "SCALE", &[[x, scale_y - 2.], [x, scale_y + 2.]]);
+        }
+        out.push_str("0\nENDSEC\n0\nEOF\n");
+        out
+    }
+
+    fn pdf(&self, paper: Paper, stock: &str, diameter: f64) -> (Vec<u8>, Tiles) {
+        let tiles = Tiles::new(paper, self.width, self.depth + 5.);
+        let mut pdf = Pdf::new();
+        pdf.set_version(1, 7);
+        let catalog = Ref::new(1);
+        let tree = Ref::new(2);
+        let font = Ref::new(3);
+        let info = Ref::new(4);
+        pdf.catalog(catalog)
+            .pages(tree)
+            .viewer_preferences()
+            .pair(Name(b"PrintScaling"), Name(b"None"));
+        pdf.document_info(info).title(TextStr(self.label));
+        pdf.type1_font(font).base_font(Name(b"Helvetica"));
+        let page_refs = (0..tiles.count()).map(|i| Ref::new(5 + i as i32 * 2));
+        pdf.pages(tree)
+            .kids(page_refs.clone())
+            .count(tiles.count() as i32);
+        let [width, height] = paper.size();
+        for (index, page_ref) in page_refs.enumerate() {
+            let stream_ref = Ref::new(6 + index as i32 * 2);
+            let mut page = pdf.page(page_ref);
+            page.parent(tree)
+                .media_box(Rect::new(0., 0., pt(width), pt(height)))
+                .contents(stream_ref);
+            page.resources().fonts().pair(Name(b"F1"), font);
+            page.finish();
+            let content = self.pdf_page(&tiles, index, stock, diameter);
+            pdf.stream(stream_ref, &content);
+        }
+        (pdf.finish(), tiles)
+    }
+
+    fn pdf_page(&self, tiles: &Tiles, index: usize, stock: &str, diameter: f64) -> pdf_writer::Buf {
+        let mut content = Content::new();
+        let [width, height] = tiles.paper.size();
+        let col = index % tiles.columns;
+        let row = index / tiles.columns;
+        let [x0, y0] = tiles.origin(col, row);
+        let [view_w, view_h] = tiles.viewport;
+        let top = height - TOP;
+        let label = self.label.replace('→', "/");
+        let stock: String = stock
+            .chars()
+            .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
+            .take(24)
+            .collect();
+        pdf_text(&mut content, MARGIN, height - 17., 13., &label);
+        pdf_text(
+            &mut content,
+            MARGIN,
+            height - 24.,
+            9.,
+            &format!(
+                "{}  |  Grezzo {}  |  Diametro {:.2} mm  |  Sviluppo {:.3} mm",
+                tiles.paper.id().to_ascii_uppercase(),
+                stock,
+                diameter,
+                self.width,
+            ),
+        );
+        pdf_text(
+            &mut content,
+            MARGIN,
+            height - 30.,
+            9.,
+            "Esterno continuo / interno tratteggiato. Stampa al 100%.",
+        );
+        if self.touches_edge {
+            pdf_text(
+                &mut content,
+                MARGIN,
+                height - 36.,
+                9.,
+                "Il profilo raggiunge un bordo del tubo bersaglio.",
+            );
+        }
+        if tiles.count() > 1 {
+            pdf_text(
+                &mut content,
+                MARGIN,
+                height - 42.,
+                9.,
+                &format!(
+                    "Foglio {}/{}   R{} C{}   Origine X {:.2} / Z {:.2} mm",
+                    index + 1,
+                    tiles.count(),
+                    row + 1,
+                    col + 1,
+                    x0,
+                    y0,
+                ),
+            );
+        }
+
+        let project = |[x, y]: Point| [MARGIN + x - x0, top - y + y0];
+        content
+            .save_state()
+            .rect(pt(MARGIN), pt(top - view_h), pt(view_w), pt(view_h))
+            .clip_nonzero()
+            .end_path();
+        content
+            .set_stroke_gray(0.55)
+            .set_line_width(pt(0.18))
+            .set_dash_pattern([pt(1.), pt(1.)], 0.);
+        for fraction in CLOCK {
+            let x = self.width * fraction;
+            pdf_path(
+                &mut content,
+                [project([x, 0.]), project([x, self.depth + 5.])],
+            );
+        }
+        content
+            .set_stroke_gray(0.05)
+            .set_line_width(pt(0.27))
+            .set_dash_pattern([], 0.);
+        pdf_path(&mut content, self.outer.iter().copied().map(project));
+        content.set_dash_pattern([pt(1.5), pt(1.)], 0.);
+        pdf_path(&mut content, self.inner.iter().copied().map(project));
+        content.restore_state();
+        for (fraction, label) in [(0., "ALTO"), (0.5, "BASSO"), (1., "ALTO")] {
+            let x = self.width * fraction;
+            if row == 0 && x >= x0 && x <= x0 + view_w {
+                let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
+                pdf_text(&mut content, place, top + 2., 7., label);
+            }
+        }
+        if tiles.count() > 1 {
+            content
+                .set_line_width(pt(0.22))
+                .set_stroke_rgb(0.19, 0.36, 0.55);
+            for mark in tiles.marks(col, row).into_iter().map(project) {
+                let [x, y] = mark;
+                pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
+                pdf_path(&mut content, [[x, y - 2.], [x, y + 2.]]);
+            }
+            pdf_text(
+                &mut content,
+                MARGIN,
+                26.,
+                8.,
+                "Allinea le croci dei fogli adiacenti. Sovrapposizione 15 mm.",
+            );
+        }
+        content.set_stroke_gray(0.05).set_line_width(pt(0.25));
+        pdf_path(&mut content, [[MARGIN, 19.], [MARGIN + 100., 19.]]);
+        for x in [MARGIN, MARGIN + 100.] {
+            pdf_path(&mut content, [[x, 17.], [x, 21.]]);
+        }
+        pdf_text(&mut content, MARGIN, 12., 9., "Controllo stampa: 100 mm");
+        content.finish()
+    }
+}
+
+fn dxf_path(out: &mut String, layer: &str, points: &[Point]) {
+    let _ = write!(
+        out,
+        "0\nLWPOLYLINE\n100\nAcDbEntity\n8\n{layer}\n100\nAcDbPolyline\n90\n{}\n70\n0\n",
+        points.len()
+    );
+    for [x, y] in points {
+        let _ = write!(out, "10\n{x:.6}\n20\n{:.6}\n", -y);
+    }
+}
+
+fn pt(mm: f64) -> f32 {
+    (mm * 72. / 25.4) as f32
+}
+
+fn pdf_path(content: &mut Content, points: impl IntoIterator<Item = Point>) {
+    let mut points = points.into_iter();
+    if let Some([x, y]) = points.next() {
+        content.move_to(pt(x), pt(y));
+        for [x, y] in points {
+            content.line_to(pt(x), pt(y));
+        }
+        content.stroke();
+    }
+}
+
+fn pdf_text(content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
+    content
+        .begin_text()
+        .set_font(Name(b"F1"), size)
+        .next_line(pt(x), pt(y))
+        .show(Str(text.as_bytes()))
+        .end_text();
+}
+
+struct Tiles {
+    paper: Paper,
+    viewport: Point,
+    columns: usize,
+    rows: usize,
+}
+
+impl Tiles {
+    fn new(paper: Paper, width: f64, height: f64) -> Self {
+        let [w, h] = paper.size();
+        let viewport = [w - 2. * MARGIN, h - TOP - FOOTER];
+        let count = |span: f64, space: f64| {
+            1 + ((span - space).max(0.) / (space - OVERLAP)).ceil() as usize
+        };
+        Self {
+            paper,
+            viewport,
+            columns: count(width, viewport[0]),
+            rows: count(height, viewport[1]),
+        }
+    }
+
+    fn count(&self) -> usize {
+        self.columns * self.rows
+    }
+
+    fn origin(&self, column: usize, row: usize) -> Point {
+        [
+            column as f64 * (self.viewport[0] - OVERLAP),
+            row as f64 * (self.viewport[1] - OVERLAP),
+        ]
+    }
+
+    fn marks(&self, column: usize, row: usize) -> Vec<Point> {
+        let [x, y] = self.origin(column, row);
+        let [w, h] = self.viewport;
+        let mut marks = Vec::new();
+        for edge in [
+            column.checked_sub(1).map(|_| x),
+            (column + 1 < self.columns).then_some(x + w - OVERLAP),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            marks.extend([
+                [edge + OVERLAP / 2., y + 6.],
+                [edge + OVERLAP / 2., y + h - 6.],
+            ]);
+        }
+        for edge in [
+            row.checked_sub(1).map(|_| y),
+            (row + 1 < self.rows).then_some(y + h - OVERLAP),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            marks.extend([
+                [x + 6., edge + OVERLAP / 2.],
+                [x + w - 6., edge + OVERLAP / 2.],
+            ]);
+        }
+        marks
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_cover_both_axes_and_share_registration_coordinates() {
+        let tiles = Tiles::new(Paper::A4, 500., 445.);
+        assert_eq!([tiles.columns, tiles.rows], [3, 3]);
+        assert_eq!(tiles.origin(1, 1), [171., 199.]);
+        assert_eq!(tiles.marks(0, 0)[..2], tiles.marks(1, 0)[..2]);
+        assert_eq!(tiles.marks(0, 0)[2..], tiles.marks(0, 1)[2..4]);
+        let last = tiles.origin(2, 2);
+        assert!(last[0] + tiles.viewport[0] >= 500.);
+        assert!(last[1] + tiles.viewport[1] >= 445.);
+    }
+}

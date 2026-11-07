@@ -1902,6 +1902,26 @@ async function exerciseMiters(page) {
   const svg = await fs.readFile(await downloaded.path(), 'utf8');
   assert.match(svg, /width="[0-9.]+mm"/);
   assert.match(svg, /id="scale-100mm"/);
+  const format = dialog.getByLabel('Formato dima');
+  const paper = dialog.getByLabel('Formato carta');
+  assert.equal(await paper.isVisible(), false);
+  await format.selectOption('pdf');
+  assert.equal(await paper.isVisible(), true);
+  await paper.selectOption('a3');
+  const pdfButton = dialog.getByRole('button', {name:'Scarica PDF 1:1'});
+  await assertNoHorizontalOverflow(page);
+  await pdfButton.scrollIntoViewIfNeeded();
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-export-mobile.png')});
+  const [pdf] = await Promise.all([page.waitForEvent('download'), pdfButton.press('Enter')]);
+  assert.equal(pdf.suggestedFilename(), 'sgolatura-top_head-a3.pdf');
+  assert.match(await fs.readFile(await pdf.path(),'latin1'), /^%PDF-1.7/);
+  await format.selectOption('dxf');
+  assert.equal(await paper.isVisible(), false);
+  const [dxf] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica DXF 1:1'}).press('Enter')]);
+  assert.equal(dxf.suggestedFilename(), 'sgolatura-top_head.dxf');
+  assert.match(await fs.readFile(await dxf.path(),'utf8'), /\n\$INSUNITS\n70\n4\n/);
+  await format.selectOption('svg');
   await select.selectOption('down_head');
   assert.equal(await save.isDisabled(), true);
   await compute.press('Enter');
