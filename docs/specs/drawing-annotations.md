@@ -1,6 +1,6 @@
 # Quote e note della vista laterale
 
-In Studio, nella vista **Laterale**, apri **Quote e note** accanto a **Esporta SVG**. Scegli il tipo, i riferimenti e lo scostamento, poi premi **Applica alla vista**. Puoi riaprire una quota dal menu **Annotazione**, modificarla o rimuoverla. Le quote partecipano ad Annulla e Ripeti. Il JSON conserva anche le quote che non possono essere disegnate nella revisione corrente.
+In Studio, nella vista **Laterale**, apri **Quote e note** accanto a **Esporta disegno**. Scegli il tipo, i riferimenti e lo scostamento, poi premi **Applica alla vista**. Puoi riaprire una quota dal menu **Annotazione**, modificarla o rimuoverla. Le quote partecipano ad Annulla e Ripeti. Il JSON conserva anche le quote che non possono essere disegnate nella revisione corrente.
 
 - **Riferimento del telaio o dell’assieme.** La quota segue il punto dopo una modifica della geometria. Sono disponibili assi ruota, movimento centrale, sterzo, piantone, giunti dell’orizzontale e dell’obliquo, testa forcella e, se montati, manubrio e sella.
 - **Punto fisso.** X in avanti e Z verso l’alto, in mm dal centro del movimento centrale. Si può digitare la coppia X/Z oppure impostarla da **Scegli sul disegno**. I riferimenti si possono selezionare anche dal disegno.

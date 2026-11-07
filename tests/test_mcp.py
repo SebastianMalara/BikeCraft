@@ -39,6 +39,12 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            image = decode_result(await s.call_tool('drawing_image', {
+                'document':annotated['document'], 'format':'png', 'width_px':320,
+            }))
+            assert image['width_px'] == 320
+            assert image['content_type'] == 'image/png'
+            assert image['content_base64'].startswith('iVBORw0KGgo')
             pdf = decode_result(await s.call_tool('drawing_pdf', {'pages':[
                 {'document':annotated['document'],'settings':{'scale':10,'paper':'a3'}},
                 {'document':created['document'],'view':'top','settings':{'scale':10,'paper':'letter'}},

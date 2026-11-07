@@ -1,8 +1,10 @@
+import {imageTypes} from "./drawing-export.js";
+
 const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 const maxPages = 20;
 const viewNames = {side:"Laterale", top:"Pianta carro", cockpit:"Pianta cockpit"};
 
-export function bindDrawingSheet({entry, dialog, current, render, makePdf, download, onCoreError}) {
+export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeRaster, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
   const status = $("#sheet-status");
@@ -12,6 +14,12 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, downl
   const save = $("#sheet-download");
   const savePdf = $("#sheet-download-pdf");
   const advanced = $("#sheet-advanced");
+  const image = $("#sheet-image");
+  const imageFormat = $("#sheet-image-format");
+  const imageDpi = $("#sheet-image-dpi");
+  const imageSize = $("#sheet-image-size");
+  const imageStatus = $("#sheet-image-status");
+  const saveImage = $("#sheet-image-save");
   const batch = $("#sheet-pdf-batch");
   const files = $("#sheet-pdf-files");
   const addCurrent = $("#sheet-pdf-add-current");
@@ -37,7 +45,21 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, downl
     };
   }
 
+  function syncImage() {
+    const valid = imageDpi.validity.valid;
+    if (sheet && valid) {
+      const [w, h] = sheet.result.sheet.page_mm.map(mm => Math.round(mm * imageDpi.valueAsNumber / 25.4));
+      imageSize.textContent = w + " × " + h + " px";
+    } else {
+      imageSize.textContent = valid ? "" : "Imposta una risoluzione da 72 a 300 dpi.";
+    }
+    saveImage.disabled = pending || !sheet || !valid;
+    imageFormat.disabled = pending;
+    imageDpi.disabled = pending;
+  }
+
   function sync() {
+    syncImage();
     calculate.disabled = pending;
     save.disabled = !sheet;
     savePdf.disabled = pending || !sheet;
@@ -56,6 +78,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, downl
     sheet = undefined;
     output.hidden = true;
     preview.replaceChildren();
+    imageStatus.textContent = "";
     status.textContent = pending ? "Impostazioni cambiate. Ricalcola la tavola." : "";
     sync();
   }
@@ -116,6 +139,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, downl
   entry.addEventListener("click", () => {
     invalidate();
     advanced.open = false;
+    image.open = false;
     batch.open = false;
     pdfStatus.textContent = "";
     dialog.showModal();
@@ -163,6 +187,33 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, downl
 
   save.addEventListener("click", () => {
     if (sheet) download(sheet.result.svg, "image/svg+xml", `tavola-${sheet.result.sheet.view}.svg`);
+  });
+
+  image.addEventListener("input", () => {
+    imageStatus.textContent = "";
+    syncImage();
+  });
+  saveImage.addEventListener("click", async () => {
+    if (saveImage.disabled) return;
+    const {svg, sheet:{page_mm, view}} = sheet.result;
+    const format = imageFormat.value;
+    const dpi = imageDpi.valueAsNumber;
+    const request = ticket;
+    const session = startWork();
+    imageStatus.textContent = "Preparazione dell’immagine…";
+    try {
+      const bytes = await makeRaster(svg, {format, size:{kind:"paper", dpi, page_mm}});
+      if (!active(session) || ticket !== request) return;
+      download(bytes, imageTypes[format], "tavola-" + view + "." + format);
+      imageStatus.textContent = "Immagine della tavola pronta.";
+    } catch (error) {
+      if (!active(session) || ticket !== request) return;
+      imageStatus.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      finishWork();
+      if (active(session) && ticket === request && document.activeElement === document.body) saveImage.focus();
+    }
   });
 
   async function exportPdf(selection, filename, trigger) {

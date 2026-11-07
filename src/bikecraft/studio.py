@@ -44,6 +44,7 @@ ASSETS = {
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
+    "/drawing-export.js": ("drawing-export.js", "text/javascript; charset=utf-8"),
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),
     "/core-worker.js": ("core-worker.js", "text/javascript; charset=utf-8"),
@@ -179,10 +180,11 @@ def make_server(document, port):
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
         def do_GET(self):
+            path = urlsplit(self.path).path
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
-            elif self.path in ASSETS:
-                name, media = ASSETS[self.path]
+            elif path in ASSETS:
+                name, media = ASSETS[path]
                 asset = files("bikecraft").joinpath("studio_assets", name)
                 if not asset.is_file():
                     self.reply(503, {"error": "Risorsa dell’editor non disponibile."})
@@ -197,7 +199,7 @@ def make_server(document, port):
                     self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
                 except native_runtime.NativeCoreError as exc:
                     self.reply(422, {"error": str(exc), "errors": exc.errors})
-            elif urlsplit(self.path).path == "/api/build/status":
+            elif path == "/api/build/status":
                 if self.headers.get("X-BikeCraft-Token") != token:
                     self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."}); return
                 try:

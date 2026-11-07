@@ -1,4 +1,5 @@
-//! Vector PDF for physical sheets produced by the BikeCraft renderer.
+//! File encoders for drawings produced by the BikeCraft renderer.
+pub mod raster;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
 use serde::Deserialize;
@@ -16,6 +17,36 @@ pub struct Sheet {
     pub page_mm: [f32; 2],
 }
 
+fn svg_options() -> usvg::Options<'static> {
+    let mut options = usvg::Options {
+        font_family: FAMILY.into(),
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _| None),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    };
+    options.fontdb_mut().load_font_data(FONT.to_vec());
+    options.fontdb_mut().set_sans_serif_family(FAMILY);
+    options
+}
+
+fn missing_glyph(xml: &roxmltree::Document<'_>) -> Option<char> {
+    let face = ttf_parser::Face::parse(FONT, 0).expect("bundled TrueType font");
+    xml.descendants()
+        .filter(|node| node.is_text() && node.ancestors().any(|p| p.has_tag_name("text")))
+        .filter_map(|node| node.text())
+        .flat_map(str::chars)
+        .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
+}
+
+fn glyph_error(format: &str, missing: char) -> String {
+    format!(
+        "Il font {format} non contiene il carattere U+{:04X}. Modifica il testo o esporta la tavola SVG.",
+        missing as u32
+    )
+}
+
 fn page_error(index: usize, reason: impl std::fmt::Display) -> String {
     format!("Pagina {}. {reason}", index + 1)
 }
@@ -28,17 +59,7 @@ pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
         return Err("Le tavole superano il limite complessivo del PDF.".into());
     }
 
-    let face = ttf_parser::Face::parse(FONT, 0).expect("bundled TrueType font");
-    let mut options = usvg::Options {
-        font_family: FAMILY.into(),
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
-        },
-        ..usvg::Options::default()
-    };
-    options.fontdb_mut().load_font_data(FONT.to_vec());
-    options.fontdb_mut().set_sans_serif_family(FAMILY);
+    let options = svg_options();
     let mut output = Document::new();
     for (i, sheet) in sheets.iter().enumerate() {
         if sheet.svg.len() > MAX_SHEET_BYTES {
@@ -66,17 +87,8 @@ pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
                 "Le dimensioni fisiche della tavola non corrispondono.",
             ));
         }
-        if let Some(missing) = xml
-            .descendants()
-            .filter(|node| node.is_text() && node.ancestors().any(|p| p.has_tag_name("text")))
-            .filter_map(|node| node.text())
-            .flat_map(str::chars)
-            .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
-        {
-            return Err(page_error(
-                i,
-                format!("Il font PDF non contiene il carattere U+{:04X}. Modifica il testo o esporta la tavola SVG.", missing as u32),
-            ));
+        if let Some(missing) = missing_glyph(&xml) {
+            return Err(page_error(i, glyph_error("PDF", missing)));
         }
         let tree = usvg::Tree::from_str(&svg, &options)
             .map_err(|_| page_error(i, "Non è stato possibile leggere la tavola per il PDF."))?;

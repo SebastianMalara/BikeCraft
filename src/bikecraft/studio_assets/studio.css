@@ -327,3 +327,11 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #sheet-pdf-files { max-width: 100%; }
 #sheet-pdf-pages li + li { margin-top: 8px; }
 #sheet-pdf-pages .actions { justify-content: flex-start; }
+
+#drawing-export-form { display: grid; gap: 8px; }
+#drawing-export-form select, #sheet-image select { width: 100%; }
+#drawing-export-form label[for], #sheet-image label[for] { display: block; margin-bottom: 4px; }
+#drawing-export-form p, #sheet-image p { margin: 0; }
+#drawing-export-form > button { justify-self: start; }
+#sheet-image .input-grid { margin-bottom: 8px; }
+#sheet-image-save { margin-top: 8px; }

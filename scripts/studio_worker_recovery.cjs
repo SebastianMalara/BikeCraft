@@ -30,7 +30,7 @@ async function waitFailure(page, message) {
   await page.locator('#status.error').waitFor();
   assert.match(await page.locator('#status').innerText(), message);
   assert.equal(await page.getByRole('button', { name: 'Riprova' }).isEnabled(), true);
-  for (const action of ['new', 'open', 'open-csv', 'save', 'build', 'export-svg']) {
+  for (const action of ['new', 'open', 'open-csv', 'save', 'build', 'open-drawing-export']) {
     assert.equal(await page.locator('#' + action).isDisabled(), true, action + ' should wait for recovery');
   }
 }

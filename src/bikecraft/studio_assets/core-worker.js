@@ -7,7 +7,8 @@ const contractVersion = 1;
 const engineId = "rust-wasm";
 let engine;
 let expected;
-let pdfModule;
+let exportModule;
+let exportLoadAttempt = 0;
 
 class InputError extends Error {}
 class StartupError extends Error {}
@@ -53,28 +54,36 @@ function unwrap(json, requestId) {
   return envelope.result;
 }
 
-async function exportPdf(pages) {
-  if (!pdfModule) {
+async function fileEncoder() {
+  if (!exportModule) {
     try {
-      const module = await import("/wasm/bikecraft_sheet_pdf.js");
+      const path = "/wasm/bikecraft_sheet_pdf.js";
+      const url = exportLoadAttempt ? path + "?retry=" + exportLoadAttempt : path;
+      const module = await import(url);
       await module.default();
-      pdfModule = module;
+      exportModule = module;
     } catch {
-      // Resetting the worker via the recovery flow also allows a failed
-      // dynamic import to be retried when the local assets are reachable.
-      throw new StartupError("Modulo PDF non disponibile. Riprova con Studio collegato al server locale.");
+      // A failed dynamic import is cached for its URL within this worker.
+      exportLoadAttempt++;
+      throw new InputError("Modulo di esportazione non disponibile. Riprova con Studio collegato al server locale.");
     }
   }
+  return exportModule;
+}
+
+async function exportFile(operation, payload) {
+  const module = await fileEncoder();
   try {
-    return pdfModule.encode_pdf(JSON.stringify(pages));
+    if (operation === "studio.raster") return module.encode_raster(payload.svg, JSON.stringify(payload.settings));
+    return module.encode_pdf(JSON.stringify(payload.pages));
   } catch (error) {
-    throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare il PDF.");
+    throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare l’esportazione.");
   }
 }
 
 async function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
-  if (operation === "studio.pdf") return exportPdf(payload.pages);
+  if (["studio.pdf", "studio.raster"].includes(operation)) return exportFile(operation, payload);
   let {document} = payload;
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {

@@ -523,6 +523,15 @@ def drawing_pdf(pages: list[dict]) -> dict:
 
 
 @mcp.tool()
+def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+                  format: Literal["png", "jpg", "bmp"] = "png",
+                  width_px: int | None = None, dpi: int | None = None,
+                  settings: dict | None = None) -> dict:
+    """Export a drawing image in Base64. Use width_px for a whole view, or provide drawing_sheet settings (even {}) and optional dpi for a physical sheet."""
+    return native_runtime.drawing_image(document, view, format, width_px=width_px, dpi=dpi, settings=settings)
+
+
+@mcp.tool()
 def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
     """Render the saved frame or assembly, with annotation values and SVG on the side view."""
     result = native_runtime.preview(document, view)

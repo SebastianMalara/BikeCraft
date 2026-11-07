@@ -4,13 +4,21 @@ In Studio, **Tavola in scala** impagina la vista corrente su A4, A3 o Letter, in
 
 **Cartiglio e griglia** contiene titolo, sottotitolo e griglia facoltativa. Il titolo predefinito è il nome del progetto. Il cartiglio riporta vista, formato, scala, unità delle quote e impronta breve della revisione. Si possono scegliere millimetri o pollici per le quote. Il foglio e il riferimento fisico mantengono le dimensioni metriche. Il testo delle quote ha un’altezza nominale di 3 mm sul foglio.
 
-**Scarica tavola SVG** salva il foglio vettoriale con dimensioni fisiche. Stampa a dimensioni effettive e misura il riferimento da 50 mm. L’SVG della vista corrente resta disponibile dal comando **Esporta SVG**. Le annotazioni laterali risolte compaiono anche sulla tavola. Studio segnala quante annotazioni laterali non hanno una misura nella revisione esportata.
+**Scarica tavola SVG** salva il foglio vettoriale con dimensioni fisiche. Stampa a dimensioni effettive e misura il riferimento da 50 mm. L’SVG della vista corrente resta disponibile da **Esporta disegno** → **Scarica SVG**. Le annotazioni laterali risolte compaiono anche sulla tavola. Studio segnala quante annotazioni laterali non hanno una misura nella revisione esportata.
 
 ## PDF vettoriale
 
 **Scarica PDF** salva la tavola corrente. Apri **PDF multiprogetto** per aggiungere la tavola preparata o selezionare progetti JSON locali. I JSON usano la vista scelta nel gruppo e le impostazioni correnti del foglio. La raccolta conserva formato, scala e revisione di ciascuna pagina. Puoi cambiare le impostazioni prima di aggiungere altre pagine, riordinarle e rimuoverle. Un file non valido lascia intatta la raccolta.
 
 La raccolta contiene fino a 20 pagine e resta nella scheda del browser. Al primo PDF, Studio carica il convertitore dai propri asset. Il download funziona offline dopo il caricamento, finché il motore resta attivo nella scheda. I progetti selezionati rimangono locali. Il PDF incorpora DejaVu Sans. Se il font non contiene un carattere, Studio indica la pagina e il codice Unicode. Puoi modificare il testo o scaricare l’SVG.
+
+## PNG, JPG e BMP
+
+In **Esporta disegno** puoi scaricare l’SVG o aprire **Immagine PNG, JPG o BMP**. **Disegno intero** usa la proporzione del disegno. **Come in Studio** mantiene l’inquadratura dell’area di disegno, inclusi i margini, e propone la larghezza corrente. Puoi modificarla per ingrandire o ridurre l’immagine. L’export include griglia e quote visibili e rimuove le maniglie di modifica. Gli effetti di selezione dell’editor possono differire.
+
+Per il cartiglio e la scala, prepara una **Tavola in scala** e apri **Immagine della tavola**. La risoluzione va da 72 a 300 dpi. Studio mostra le dimensioni in pixel. PNG e BMP registrano la densità in pixel per metro, JPG in dpi. Il limite è 6.000 pixel per lato e 20 megapixel. Per stampare a dimensioni effettive verifica che il programma di stampa rispetti la densità del file e controlla il riferimento da 50 mm.
+
+Le immagini e il PDF condividono il convertitore locale caricato al primo utilizzo. Se il caricamento non riesce, puoi riprovare dal dialogo. Una volta caricato, il convertitore funziona offline finché il motore resta attivo nella scheda.
 
 ## CLI e MCP
 
@@ -33,8 +41,17 @@ Il tool MCP `drawing_sheet` restituisce l’SVG e i metadati della tavola. Accet
 
 Il tool MCP `drawing_pdf` accetta `pages`, con `document`, `view` e `settings` per pagina. Restituisce `content_base64` e i metadati ordinati. L’operazione nativa corrispondente è `studio.pdf`. Un errore di pagina interrompe l’esportazione e identifica la pagina.
 
+Per esportare immagini dalla CLI usa, per esempio:
+
+```sh
+bikecraft draw progetto.json --view top --format png --width-px 1600 > carro.png
+bikecraft sheet progetto.json --paper a3 --scale 10 --format jpg --dpi 300 > tavola.jpg
+```
+
+MCP `drawing_image` restituisce il file in Base64 con tipo, dimensioni e revisione. Per il disegno intero passa `view`, `format` e `width_px` (1600 predefiniti). Per una tavola passa `settings` come per `drawing_sheet`, anche vuoto, e `dpi` (150 predefiniti). L’operazione nativa è `studio.raster`. L’inquadratura del canvas è disponibile in Studio.
+
 ## Perimetro
 
-Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py)
+Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py) · [Test immagini](../../tests/test_drawing_image.py)
 
 Il font incorporato proviene dalla [release DejaVu 2.37](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37). [Licenza inclusa](../../src/bikecraft/data/licenses/DejaVuSans.txt).

@@ -75,7 +75,7 @@ async function assertNoHorizontalOverflow(page) {
 }
 
 async function assertLabeledIcons(page) {
-  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta SVG'];
+  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta disegno'];
   for (const name of labels) {
     const button = page.getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
@@ -1983,6 +1983,22 @@ async function exerciseDrawingSheet(page) {
   assert.equal(single.suggestedFilename(),'tavola-side.pdf');
   assert.match(await fs.readFile(await single.path(),'latin1'),/^%PDF-1.7/);
   assert.equal(pdfTransfers.length,2);
+  const sheetImage = dialog.locator('#sheet-image');
+  assert.equal(await sheetImage.evaluate(el => el.open), false);
+  await sheetImage.locator('summary').press('Enter');
+  const dpi = sheetImage.getByLabel('Risoluzione (dpi)');
+  const saveImage = sheetImage.getByRole('button',{name:'Scarica immagine della tavola'});
+  await dpi.fill('301');
+  assert.equal(await saveImage.isDisabled(), true);
+  await dpi.fill('150');
+  const [raster] = await Promise.all([page.waitForEvent('download'), saveImage.press('Enter')]);
+  assert.equal(raster.suggestedFilename(), 'tavola-side.png');
+  const rasterBytes = await fs.readFile(await raster.path());
+  assert.deepEqual([rasterBytes.readUInt32BE(16), rasterBytes.readUInt32BE(20)], [1754, 1240]);
+  const density = rasterBytes.indexOf('pHYs');
+  assert.equal(rasterBytes.readUInt32BE(density + 4), 5906);
+  assert.equal(pdfTransfers.length, 2);
+  await sheetImage.locator('summary').press('Enter');
   const multipage = dialog.locator('#sheet-pdf-batch');
   assert.equal(await multipage.evaluate(el => el.open),false);
   await multipage.locator('summary').press('Enter');
@@ -2016,6 +2032,56 @@ async function exerciseDrawingSheet(page) {
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+}
+
+async function exerciseDrawingExport(page) {
+  const viewport = await page.locator('#drawing > svg').evaluate(el => {
+    const {width, height} = el.getBoundingClientRect();
+    return [Math.round(width), Math.round(height)];
+  });
+  const entry = page.getByRole('button',{name:'Esporta disegno'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const options = dialog.locator('#drawing-export-raster');
+  const svg = dialog.getByRole('button',{name:'Scarica SVG'});
+  assert.equal(await svg.evaluate(el => el === document.activeElement), true);
+  assert.equal(await options.evaluate(el => el.open), false);
+  await options.locator('summary').press('Enter');
+  const width = options.getByLabel('Larghezza (px)');
+  const save = options.getByRole('button',{name:'Scarica immagine'});
+  await width.fill('6001');
+  assert.equal(await save.isDisabled(), true);
+  await width.fill('640');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-image-mobile.png')});
+  const moduleRoute = '**/wasm/bikecraft_sheet_pdf*';
+  await page.route(moduleRoute, route => route.abort());
+  await save.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Modulo di esportazione non disponibile'}).waitFor();
+  assert.equal(await width.inputValue(), '640');
+  assert.equal(await save.isEnabled(), true);
+  await page.unroute(moduleRoute);
+  const [png] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  const pngBytes = await fs.readFile(await png.path());
+  assert.equal(png.suggestedFilename(), 'bikecraft-side.png');
+  assert.equal(pngBytes.readUInt32BE(16), 640);
+  await options.getByLabel('Inquadratura').selectOption('viewport');
+  await options.getByLabel('Formato',{exact:true}).selectOption('bmp');
+  await page.route(moduleRoute, route => route.abort());
+  const [bmp] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  const bmpBytes = await fs.readFile(await bmp.path());
+  assert.equal(bmp.suggestedFilename(), 'bikecraft-side.bmp');
+  assert.equal(bmpBytes.toString('ascii',0,2), 'BM');
+  assert.deepEqual([bmpBytes.readInt32LE(18), -bmpBytes.readInt32LE(22)], viewport);
+  await options.getByLabel('Formato',{exact:true}).selectOption('jpg');
+  await width.fill(String(viewport[0]*2));
+  const [jpg] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  const jpgBytes = await fs.readFile(await jpg.path());
+  assert.equal(jpg.suggestedFilename(), 'bikecraft-side.jpg');
+  assert.equal(jpgBytes.readUInt16BE(0), 0xffd8);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement), true);
 }
 
 async function exerciseAnnotations(page) {
@@ -2067,7 +2133,9 @@ async function exerciseAnnotations(page) {
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement), true);
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
   const [svg] = await Promise.all([page.waitForEvent('download'), page.locator('#export-svg').press('Enter')]);
+  await page.keyboard.press('Escape');
   assert.match(await fs.readFile(await svg.path(),'utf8'), /Reach di prova/);
   const [json] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
   const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await json.path()));
@@ -3192,6 +3260,13 @@ async function run() {
     await waitUntilReady(sheetPage);
     await exerciseDrawingSheet(sheetPage);
     await sheetPage.close();
+    const imagePage = await browser.newPage({viewport:{width:390,height:844}});
+    imagePage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(imagePage);
+    await imagePage.goto(studioUrl.href);
+    await waitUntilReady(imagePage);
+    await exerciseDrawingExport(imagePage);
+    await imagePage.close();
     const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
     annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(annotationsPage);
