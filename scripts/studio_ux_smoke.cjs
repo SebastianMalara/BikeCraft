@@ -526,6 +526,7 @@ async function exerciseFenders(page) {
   await editor.locator('summary').press('Enter');
   await editor.getByLabel(/Raggio interno fisso/).fill('320');
   assert.equal(await gap.isDisabled(), true);
+  await editor.getByText(/Il raggio fisso sostituisce la luce/).waitFor();
   const both = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(both.document.fenders.rear.fixed_inner_radius_mm, 320);
   await section.getByText(/Parafango posteriore · Gomma e parafango si sovrappongono/).waitFor();

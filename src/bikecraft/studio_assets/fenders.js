@@ -21,7 +21,9 @@ export function bindFenders({panel, dialog, apply}) {
     get("remove").disabled = busy || !ready;
     get("stay-fields").disabled = !check.checked;
     get("stay-fields").hidden = !check.checked;
-    field("gap_mm").disabled = radius.value !== "";
+    const fixed = radius.value !== "";
+    field("gap_mm").disabled = fixed;
+    get("fixed-note").hidden = !fixed;
   }
 
   function error(error) {
