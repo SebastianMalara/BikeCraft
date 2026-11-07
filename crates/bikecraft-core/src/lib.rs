@@ -15,6 +15,7 @@ pub mod geometry;
 pub mod interfaces;
 mod lean;
 mod mass_properties;
+mod miters;
 pub mod models;
 pub mod projects;
 mod pump;
@@ -103,6 +104,7 @@ pub const OPERATIONS: &[&str] = &[
     "document.compare",
     "frame.solve",
     "frame.interfaces",
+    "frame.miter",
     "project.geometry",
     "project.rear_triangle",
     "project.steering",
@@ -132,7 +134,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv","import.bcad"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","miters":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -217,6 +219,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
+        "frame.miter" => &["document", "joint", "head_diameters_mm"],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
             let format = if operation == "import.csv" {
@@ -287,6 +290,26 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 interfaces::frame(&spec, resources)
             }
+        }
+        "frame.miter" => {
+            let document = object_member(p, "document")?;
+            let geometry = if document.get("assembly_version").is_some() {
+                assembly::effective_geometry(document)?
+            } else {
+                documents::load_document(document)?["geometry"].clone()
+            };
+            let spec = models::frame_spec(&geometry)?;
+            let joint = member(p, "joint")?
+                .as_str()
+                .ok_or_else(|| CoreError::validation("Expected a joint identifier"))?;
+            let diameters = p
+                .get("head_diameters_mm")
+                .map(|value| {
+                    serde_json::from_value(value.clone())
+                        .map_err(|_| CoreError::validation("Expected two head diameters in mm"))
+                })
+                .transpose()?;
+            miters::study(&spec, resources, joint, diameters)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.lean" => {

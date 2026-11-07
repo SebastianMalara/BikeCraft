@@ -27,6 +27,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert imported['document']['origin_format'] == 'bikecad_bcad'
             created=decode_result(await s.call_tool('project_new',{'preset':'gravel','name':'Prova'}))
             assert created['document']['geometry']['name']=='Prova'
+            assert 'frame_miter' in names
+            cope = decode_result(await s.call_tool('frame_miter',{
+                'document':created['document'], 'joint':'top_head', 'head_diameters_mm':[52,44]}))
+            assert cope['target']['outside_diameters_mm'] == [52,44]
+            assert cope['template_svg'].startswith('<svg')
+
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {
                 'document': created['document'], 'changes': {
                     'chainrings': [{'teeth': 20, 'chainline_mm': 45, 'thickness_mm': 2}],

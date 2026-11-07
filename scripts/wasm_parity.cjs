@@ -94,7 +94,9 @@ async function main() {
       return {startup_ms, capabilities, responses, previews, svgErrors, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
-      const c=cases.cases[i]; compareResponse(result.responses[i],c.python,c.label+' Python'); compareResponse(result.responses[i],c.native,c.label+' native');
+      const c=cases.cases[i];
+      if (c.python) compareResponse(result.responses[i],c.python,c.label+' Python');
+      compareResponse(result.responses[i],c.native,c.label+' native');
     }
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);

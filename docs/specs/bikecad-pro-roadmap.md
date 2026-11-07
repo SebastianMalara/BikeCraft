@@ -101,8 +101,12 @@ L’incremento monta pedivelle, pedali, una–tre corone e una–quattordici ruo
 
 L’inventario distingue gruppi modellati e componenti/carichi inseriti esplicitamente. Ogni massa conserva fonte e base misurata, dichiarata o calcolata da volume fisico qualificato; quantità, variante, posizione e incertezza sono persistenti. Le variazioni del componente o del generatore invalidano i record precedenti finché aggiornati o riconfermati. Report JSON/CSV e analisi di baricentro/reazioni statiche sono legati alla revisione.
 
-Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi sovrapposti dei proxy. I limiti di massa e posizione si propagano, mentre geometria degli appoggi e raggi delle ruote restano fissi. Il [contratto](mass-bom.md) e il [parity report](bikecad-parity-report.md) separano queste prove da un’equivalenza BikeCAD non ancora misurata. Sgolature, dime e tavole complete restano aperte; la quarta tappa non è conclusa.
+Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi sovrapposti dei proxy. I limiti di massa e posizione si propagano, mentre geometria degli appoggi e raggi delle ruote restano fissi. Il [contratto](mass-bom.md) e il [parity report](bikecad-parity-report.md) separano queste prove da un’equivalenza BikeCAD non ancora misurata. Tavole complete, quote per dima e pacchetto officina restano aperti.
 
+
+### Sgolature · avanzamento della quarta tappa
+
+Studio, CLI e MCP restituiscono i contorni di tre giunzioni, con orientamento, spessore variabile e dima SVG in millimetri. L’uscita sul bordo dello sterzo è visibile. Restano formati di officina, tagli nel modello CAD e perimetro completo di giunzioni e sezioni. [Contratto e prove](miter-templates.md)
 
 ### Consolidamento BC-005 · Revisioni CAD e identità native
 

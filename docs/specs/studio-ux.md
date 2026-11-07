@@ -345,3 +345,9 @@ A 390 px sono stati verificati correzione di un campo avanzato, copia fra lati, 
 In **Importa → BikeCAD (.bcad)**, si sceglie il file e il preset per le quote mancanti. L’anteprima mostra il disegno e le quote riconosciute. Le quote ereditate o ricalcolate sono in un dettaglio richiudibile. Un file rifiutato può essere sostituito nella stessa finestra. Il progetto corrente resta aperto durante la verifica e viene sostituito solo dopo conferma.
 
 Le prove nel browser a 390 px coprono errore e recupero, apertura del dettaglio, cambio di preset, conferma e riapertura del progetto JSON. In Chrome a zoom reale 200% sono stati verificati selezione del formato, verifica del file e conferma da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/bcad-mobile.png) · [Zoom 200%](../images/bcad-zoom200.png) · [Contratto](bcad-import.md)
+
+## Studio di sgolatura
+
+In **Tubi e costruzione → Sgolature**, il comando **Studia una giunzione** apre il selettore. Il calcolo mostra profondità, contorni e istruzioni di scala. Il download si abilita quando il profilo è completo. Cambiando giunzione si azzera l’anteprima precedente. L’avviso di contatto sul bordo compare accanto al risultato. L’operazione non modifica il progetto.
+
+Verificati a 390 px tastiera, cambio giunzione, avviso di bordo, download, gestione di un profilo ovale fuori perimetro e recupero scegliendo un’altra giunzione. In Chrome al 200% reale, verifica, download ed Escape da tastiera senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Mobile](../images/miter-mobile.png) · [Zoom 200%](../images/miter-zoom200.png) · [Contratto](miter-templates.md)

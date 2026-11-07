@@ -1874,6 +1874,64 @@ async function exerciseBuildUpdates(page) {
   await waitBuildLabel('Genera 3D');
 }
 
+async function exerciseMiters(page) {
+  const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const entry = page.locator('#open-miter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Studio di sgolatura'});
+  const select = dialog.getByLabel('Giunzione');
+  const compute = dialog.getByRole('button', {name:'Calcola dima'});
+  const save = dialog.getByRole('button', {name:'Scarica SVG 1:1'});
+  assert.equal(await select.evaluate(node => node === document.activeElement), true);
+  assert.equal(await save.isDisabled(), true);
+  await select.press('Tab');
+  assert.equal(await compute.evaluate(node => node === document.activeElement), true);
+  const sequence = await page.evaluate(() => window.__previewSequence);
+  await compute.press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  assert.equal(await dialog.locator('#miter-result-title').evaluate(node => node === document.activeElement), true);
+  assert.equal(await dialog.locator('#miter-preview svg polyline').count(), 2);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-mobile.png')});
+  const svgPromise = page.waitForEvent('download');
+  await save.press('Enter');
+  const downloaded = await svgPromise;
+  assert.equal(downloaded.suggestedFilename(), 'sgolatura-top_head.svg');
+  const svg = await fs.readFile(await downloaded.path(), 'utf8');
+  assert.match(svg, /width="[0-9.]+mm"/);
+  assert.match(svg, /id="scale-100mm"/);
+  await select.selectOption('down_head');
+  assert.equal(await save.isDisabled(), true);
+  await compute.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#miter-status').textContent.includes('bordo'));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
+  assert.equal(await page.evaluate(() => window.__previewSequence), sequence);
+  const custom = JSON.parse(await fs.readFile(road, 'utf8'));
+  custom.geometry.tube_overrides = {top_tube: {stock_length_mm:650, source:'Fixture di prova',
+    stations: [0,650].map(s_mm => ({s_mm,kind:'oval',width_mm:30,height_mm:28,wall_mm:0.8}))}};
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'miter-oval.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(custom)),
+  }));
+  if (!(await page.locator('#panel-tubes').evaluate(node => node.open))) {
+    await openPanel(page, 'panel-tubes', 'Enter');
+  }
+  await entry.press('Enter');
+  await select.selectOption('top_head');
+  await compute.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#miter-status').textContent.includes('diametro esterno costante'));
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await compute.evaluate(node => node === document.activeElement), true);
+  await select.selectOption('down_bb');
+  await compute.press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  assert.equal(await save.isEnabled(), true);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseTubeProfiles(page) {
   await editAndReadPreview(page, async () => {
     await page.locator('#new').press('Enter');
@@ -2820,6 +2878,13 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    const miterPage = await browser.newPage({viewport:{width:390,height:844}});
+    miterPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(miterPage);
+    await miterPage.goto(studioUrl.href);
+    await waitUntilReady(miterPage);
+    await exerciseMiters(miterPage);
+    await miterPage.close();
     const libraryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     libraryPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(libraryPage);
