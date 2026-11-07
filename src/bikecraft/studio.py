@@ -45,7 +45,9 @@ def reference_preview(document, view="side"):
         document.drivetrain.crank_length_mm if resolved and document.drivetrain else None)
     if resolved and resolved.get("front_end"):
         center = resolved["front_end"]["datums"]["handlebar_center"]
-        controls.update(handlebar_x=center[0], handlebar_z=center[2])
+        from .frontend import hand_polar
+        length, angle = hand_polar(resolved["front_end"]["datums"]["hand_left"])
+        controls.update(handlebar_x=center[0], handlebar_z=center[2], bb_to_hands=length, bb_to_hands_angle=angle)
         if resolved.get("seating"):
             from .frontend import handlebar_distances
             saddle = resolved["seating"]["datums"]["extended_saddle_reference"]

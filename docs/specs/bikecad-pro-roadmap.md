@@ -10,7 +10,7 @@ L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di 
 
 La priorità richiesta è ridurre i gap funzionali rispetto a BikeCAD Pro. Il lavoro locale su installazione guidata e distribuzione è conservato separatamente e non precede i prossimi incrementi di progettazione. MCP, coerenza Rust/WASM, UX-SOP e rapporto di parità restano criteri di consegna di ogni funzione.
 
-Il prossimo blocco è BC-012: carro pilotato dalla distanza ruota–piantone, poi modalità basate sui riferimenti sella e cockpit. Seguono le capacità mancanti di componenti e analisi delle tappe 2–3 e le tavole di officina della tappa 4, secondo le dipendenze. Ogni incremento dichiara il proprio perimetro e mantiene aperta l'issue quando restano criteri non soddisfatti; l'implementazione di un algoritmo non dimostra da sola equivalenza numerica con Pro.
+BC-012 include il carro pilotato dalla distanza ruota–piantone circolare, la sella, l’asse pedale e le modalità di cockpit, compresa la posizione BB–mani. Restano aperti i profili e le combinazioni geometriche fuori dal perimetro documentato, oltre ai confronti diretti. Il prossimo blocco riguarda i freni di BC-014 e le altre capacità di componenti e analisi delle tappe 2–3. Seguono le tavole di officina della tappa 4, secondo le dipendenze. Ogni incremento dichiara il proprio perimetro e mantiene aperta l'issue quando restano criteri non soddisfatti; l'implementazione di un algoritmo non dimostra da sola equivalenza numerica con Pro.
 
 ## Direzione architetturale: bikecraft-core
 

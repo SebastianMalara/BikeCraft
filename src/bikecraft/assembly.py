@@ -60,7 +60,7 @@ class AssemblyDocument(StrictModel):
     def check_rear_spacing(self):
         if self.frame.constraints.mode == 'handlebar_distances' and (self.front_end is None or self.seating is None):
             raise ValueError('Handlebar distances require a mounted cockpit and saddle')
-        if self.frame.constraints.mode == 'handlebar_xy' and self.front_end is None:
+        if self.frame.constraints.mode in ('handlebar_xy', 'hand_polar') and self.front_end is None:
             raise ValueError('Handlebar coordinates require a mounted cockpit')
         if self.frame.constraints.bb_mode == 'pedal_axle_height' and self.drivetrain is None:
             raise ValueError('Pedal axle height requires a mounted drivetrain')

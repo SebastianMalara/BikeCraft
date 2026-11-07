@@ -111,6 +111,7 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
                 "front_center_head_length",
                 "handlebar_xy",
                 "handlebar_distances",
+                "hand_polar",
             ][..],
         ),
         (

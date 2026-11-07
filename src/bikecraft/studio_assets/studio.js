@@ -17,7 +17,7 @@ const presetCopy = {
   rigid_mtb: ["MTB rigida", "Geometria indicativa da mountain bike con forcella rigida."],
 };
 const groups = [
-  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["handlebar_x", "Manubrio dal BB · X"], ["handlebar_z", "Manubrio dal BB · Z"], ["bb_to_handlebar", "Distanza BB–manubrio"], ["saddle_to_handlebar", "Distanza sella–manubrio"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
+  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["handlebar_x", "Manubrio dal BB · X"], ["handlebar_z", "Manubrio dal BB · Z"], ["bb_to_handlebar", "Distanza BB–manubrio"], ["saddle_to_handlebar", "Distanza sella–manubrio"], ["bb_to_hands", "Distanza BB–mani"], ["bb_to_hands_angle", "Angolo BB–mani"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
   ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
@@ -25,15 +25,17 @@ const groups = [
   ["Catalogo tubi", [["top_tube", "Orizzontale"], ["down_tube", "Obliquo"]]],
 ];
 const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
-const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle"]);
+const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle", "bb_to_hands_angle"]);
 const rearGapKey = "rear_wheel_gap";
 const pedalHeightKey = "pedal_axle_height";
 const handlebarMode = "handlebar_xy";
 const barDistancesMode = "handlebar_distances";
+const handMode = "hand_polar";
+const handFields = new Set(["bb_to_hands", "bb_to_hands_angle"]);
 const barDistanceFields = new Set(["bb_to_handlebar", "saddle_to_handlebar"]);
 const handlebarFields = new Map([["handlebar_x", "reach"], ["handlebar_z", "stack"]]);
 const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height", pedalHeightKey]);
-const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey, ...handlebarFields.keys(), ...barDistanceFields]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey, ...handlebarFields.keys(), ...barDistanceFields, ...handFields]);
 const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
@@ -42,6 +44,7 @@ const modeOptions = {
   front_center_head_length: ["Avancentro + lunghezza sterzo", ["front_center", "head_length"], "Distanza orizzontale dal BB all’asse anteriore nelle coordinate del telaio, a stack fisso."],
   [handlebarMode]: ["Manubrio dal BB", [...handlebarFields.keys()], "Centro del morsetto rispetto al BB, in avanti (X) e in alto (Z) nel telaio. Reach e stack si adattano quando cambi attacco o spessori."],
   [barDistancesMode]: ["Distanze sella e BB", [...barDistanceFields], "Distanze dirette dal BB e dal riferimento della sella estesa al centro del morsetto manubrio."],
+  [handMode]: ["Posizione mani dal BB", [...handFields], "Distanza e angolo dal BB al punto di presa in vista laterale. L’angolo parte dall’asse del telaio rivolto in avanti."],
 };
 const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
 let documentState, token, drag, geometryControls, lastResult, coreResources, retryCoreAction;
@@ -240,6 +243,11 @@ const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
 const frontEndInputs = new Map();
+const handDefaults = {drop_hand_position: "hoods", hand_offset_x_mm: 0, hand_offset_z_mm: 0};
+const dropHandLabels = {tops: "Presa alta", hoods: "Sulle leve", drops: "Presa bassa"};
+const dropHandPosition = document.createElement("select");
+dropHandPosition.id = "front-end-drop_hand_position";
+for (const [value, title] of Object.entries(dropHandLabels)) dropHandPosition.add(new Option(title, value));
 const handlebarType = document.createElement("select");
 handlebarType.id = "front-end-handlebar_kind";
 handlebarType.add(new Option("Piatto", "flat"));
@@ -351,6 +359,46 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     advanced.append(summary, axleGrid, axleHelp);
     details.append(fit, advanced);
   }
+  if (component === "handlebar") {
+    const contact = document.createElement("details");
+    contact.id = "hand-contact";
+    contact.className = "advanced-controls";
+    const summary = document.createElement("summary");
+    summary.textContent = "Punto di presa delle mani";
+    const contactGrid = document.createElement("div");
+    contactGrid.className = "input-grid";
+    const label = document.createElement("label");
+    label.className = "wide";
+    const contactLabel = document.createElement("span");
+    contactLabel.id = "drop-hand-contact-label";
+    contactLabel.textContent = "Presa sul manubrio";
+    dropHandPosition.setAttribute("aria-labelledby", contactLabel.id);
+    label.append(contactLabel, dropHandPosition);
+    contactGrid.append(label);
+    frontEndInputs.set("drop_hand_position", dropHandPosition);
+    for (const [key, title] of [
+      ["hand_offset_x_mm", "Correzione in avanti (mm)"],
+      ["hand_offset_z_mm", "Correzione in alto (mm)"],
+    ]) {
+      const field = document.createElement("label");
+      field.textContent = title;
+      const input = document.createElement("input");
+      input.id = "front-end-" + key;
+      input.type = "number";
+      input.step = "any";
+      input.required = true;
+      input.min = "-150";
+      input.max = "150";
+      input.disabled = true;
+      field.append(input);
+      contactGrid.append(field);
+      frontEndInputs.set(key, input);
+    }
+    const help = document.createElement("p");
+    help.textContent = "Il manubrio piatto usa il riferimento delle manopole. Con Mani dal BB attivo, cambiare presa adatta il telaio alla posizione impostata.";
+    contact.append(summary, contactGrid, help);
+    details.append(contact);
+  }
   frontEndDetails.append(details);
 }
 
@@ -380,6 +428,8 @@ function syncHandlebarKind(mounted) {
     input.disabled = !active;
     input.parentElement.hidden = !active;
   }
+  dropHandPosition.disabled = !mounted || kind !== "drop";
+  dropHandPosition.parentElement.hidden = kind !== "drop";
   handlebarHelp.textContent = kind === "drop"
     ? "Larghezza tra le spalle superiori. Reach e drop seguono gli assi del telaio, dal centro del morsetto."
     : "Manubrio piatto simmetrico con punti di presa di studio.";
@@ -391,7 +441,7 @@ function syncFrontEnd(resolved, hubFit) {
   frontEndDetails.hidden = !frontEnd;
   for (const [key, input] of frontEndInputs) {
     input.disabled = !frontEnd;
-    const value = key === "handlebar_kind" ? frontEnd?.[key] ?? "flat" : frontEnd?.[key];
+    const value = frontEnd?.[key] ?? (key === "handlebar_kind" ? "flat" : handDefaults[key]);
     const current = input.type === "number" ? input.valueAsNumber : input.value;
     if (current !== value || input.validity.badInput) input.value = value ?? "";
   }
@@ -399,7 +449,9 @@ function syncFrontEnd(resolved, hubFit) {
   const datums = {
     fork: ["Sede corona", resolved?.datums.fork_crown],
     stem: ["Centro morsetto manubrio", resolved?.datums.handlebar_center],
-    handlebar: ["Presa sinistra", resolved?.datums.handlebar_left],
+    handlebar: [frontEnd?.handlebar_kind === "drop"
+      ? dropHandLabels[frontEnd?.drop_hand_position ?? handDefaults.drop_hand_position] : "Manopola sinistra",
+    resolved?.datums.hand_left],
   };
   for (const output of frontEndDetails.querySelectorAll("[data-front-end-datum]")) {
     const [label, point] = datums[output.dataset.frontEndDatum] ?? [];
@@ -1236,11 +1288,24 @@ function geometryErrorMessage(error) {
   if (message === "Handlebar distances have no stable solution on the current side of the saddle line") {
     return "Le due distanze non individuano una posizione stabile del manubrio. Prova valori più vicini alle quote precedenti.";
   }
-  if ([handlebarMode, barDistancesMode].includes(constraints.mode) && /Locked geometry fields cannot change: .*(reach|stack)/.test(message)) {
+  if (/^Hand distance must be positive|^Hand position must be away/.test(message)) {
+    return "Imposta una distanza BB–mani positiva e un angolo maggiore di −180° e al massimo 180°.";
+  }
+  if ([handlebarMode, barDistancesMode, handMode].includes(constraints.mode) && /Locked geometry fields cannot change: .*(reach|stack)/.test(message)) {
     return "La posizione del manubrio richiede di spostare lo sterzo. Sblocca il telaio o le quote reach e stack interessate.";
   }
   return rearGapReasons.get(message) ?? seatingPositionErrors.get(message) ?? message;
 }
+const handContactLink = document.createElement("button");
+handContactLink.type = "button";
+handContactLink.className = "hand-contact-link";
+handContactLink.textContent = "Modifica il punto di presa";
+handContactLink.hidden = true;
+handContactLink.addEventListener("click", () => {
+  const control = documentState.front_end.handlebar_kind === "drop"
+    ? dropHandPosition : frontEndInputs.get("hand_offset_x_mm");
+  revealControl(control, true);
+});
 const geometrySections = new Map();
 const legacyTubeSections = [];
 for (const [title, entries] of groups) {
@@ -1256,7 +1321,7 @@ for (const [title, entries] of groups) {
       (value) => [
         modeOptions[value][2],
         !documentState?.front_end ? "Aggiungi forcella e cockpit per pilotare dal manubrio." : null,
-        !documentState?.seating ? "Per le due distanze monta anche una sella." : null,
+        value !== handMode && !documentState?.seating ? "Per le due distanze monta anche una sella." : null,
       ].filter(Boolean).join(" "));
   }
   if (title === "Carro e movimento") {
@@ -1342,6 +1407,7 @@ for (const [title, entries] of groups) {
     grid.append(field);
   }
   section.append(grid);
+  if (title === "Posizione") section.append(handContactLink);
   if (geometrySections.has(title)) {
     section.append(advanced);
     geometryPanel.append(section);
@@ -1764,6 +1830,7 @@ function syncControls() {
   undoEdit.disabled = !ready || undoHistory.length === 0;
   redoEdit.disabled = !ready || redoHistory.length === 0;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
+  handContactLink.disabled = !ready;
   const frameLock = $("#lock-frame");
   frameLock.disabled = !ready;
   frameLock.setAttribute("aria-pressed", String(constraints.frame_locked));
@@ -1869,6 +1936,9 @@ function syncGeometry(spec, wheels) {
   const frontSelector = modeSelectors.get("mode").select;
   frontSelector.querySelector(`option[value="${handlebarMode}"]`).disabled = !barAvailable;
   frontSelector.querySelector(`option[value="${barDistancesMode}"]`).disabled = !distancesAvailable;
+  const handsAvailable = geometryControls.bb_to_hands > 1e-8 && Number.isFinite(geometryControls.bb_to_hands_angle);
+  frontSelector.querySelector(`option[value="${handMode}"]`).disabled = !handsAvailable;
+  handContactLink.hidden = !handsAvailable || constraints.mode !== handMode;
   modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
     !gapDrives && (!gapAvailable || constraints.bb_mode !== "bb_drop");
   modeSelectors.get("bb_mode").select.querySelector('option[value="bb_height"]').disabled = gapDrives;
@@ -1890,11 +1960,11 @@ function syncGeometry(spec, wheels) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key);
     const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(drivenField)
-      || (barDistanceFields.has(key) && ["reach", "stack"].some((field) => constraints.locked_fields.includes(field)));
+      || ((barDistanceFields.has(key) || handFields.has(key)) && ["reach", "stack"].some((field) => constraints.locked_fields.includes(field)));
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
     const missingComponent = (key === pedalHeightKey && !pedalAvailable) || (handlebarFields.has(key) && !barAvailable)
-      || (barDistanceFields.has(key) && !distancesAvailable);
+      || (barDistanceFields.has(key) && !distancesAvailable) || (handFields.has(key) && !handsAvailable);
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
@@ -2054,7 +2124,7 @@ function previewPayload() {
     ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
-      front_end_changes: inputChanges(frontEndInputs, documentState.front_end),
+      front_end_changes: inputChanges(frontEndInputs, {...handDefaults, ...documentState.front_end}),
     }),
     ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
     ...(Object.keys(gearChanges).length && {drivetrain_changes: gearChanges}),

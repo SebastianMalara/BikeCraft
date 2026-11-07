@@ -966,6 +966,10 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         let bar = &front["datums"]["handlebar_center"];
         controls["handlebar_x"] = bar[0].clone();
         controls["handlebar_z"] = bar[2].clone();
+        let (distance, angle) =
+            bikecraft_core::frontend::hand_polar(p(&front["datums"]["hand_left"]));
+        controls["bb_to_hands"] = json!(distance);
+        controls["bb_to_hands_angle"] = json!(angle);
     }
     let seating = resolved
         .as_ref()

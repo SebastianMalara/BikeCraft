@@ -372,11 +372,13 @@ async function exerciseHandlebarPosition(page) {
   const advanced = frontMode.locator('xpath=ancestor::details[1]');
   await assertOpenPanel(page, 'panel-geometry');
   await advanced.locator('summary').press('Enter');
+  assert.equal(await frontMode.locator('option[value="hand_polar"]').isDisabled(), true);
   assert.equal(await frontMode.locator('option[value="handlebar_xy"]').isDisabled(), true);
   await openPanel(page, 'panel-cockpit', 'Enter');
   const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
   await openPanel(page, 'panel-geometry', 'Enter');
   if (await advanced.getAttribute('open') === null) await advanced.locator('summary').press('Enter');
+  assert.equal(await frontMode.locator('option[value="hand_polar"]').isDisabled(), false);
   const chosen = await editAndReadPreview(page, () => frontMode.selectOption('handlebar_xy'));
   assertExactPosition(chosen, mounted);
   await advanced.locator('summary').press('Space');
@@ -459,6 +461,54 @@ async function exerciseHandlebarPosition(page) {
   }));
   assert.ok(Math.abs(restoredFit.controls.bb_to_handlebar - directTarget) < 1e-8);
   assert.ok(Math.abs(restoredFit.controls.saddle_to_handlebar - fitted.controls.saddle_to_handlebar) < 1e-8);
+
+  if (await advanced.getAttribute('open') === null) await advanced.locator('summary').press('Enter');
+  const hands = await editAndReadPreview(page, () => frontMode.selectOption('hand_polar'));
+  assertExactPosition(hands, restoredFit);
+  await advanced.locator('summary').press('Space');
+  const handAngle = page.getByLabel('Angolo BB–mani (°)', {exact: true});
+  const handDistance = page.getByLabel('Distanza BB–mani (mm)', {exact: true});
+  assert.equal(await handDistance.isEditable(), true);
+  const newAngle = Math.round(hands.controls.bb_to_hands_angle - 2);
+  const aimed = await editAndReadPreview(page, () => handAngle.fill(String(newAngle)));
+  assert.ok(Math.abs(aimed.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  await handAngle.fill('181');
+  await page.locator('#field-bb_to_hands_angle[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(), /angolo maggiore/i);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await handAngle.inputValue()), newAngle);
+  const contactLink = page.getByRole('button', {name: 'Modifica il punto di presa'});
+  await contactLink.press('Enter');
+  await assertOpenPanel(page, 'panel-cockpit');
+  const correction = page.getByLabel('Correzione in avanti (mm)', {exact: true});
+  assert.equal(await correction.evaluate((input) => input === document.activeElement), true);
+  const handContact = page.getByLabel('Presa sul manubrio', {exact: true});
+  assert.equal(await handContact.isVisible(), false);
+  await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
+  assert.equal(await handContact.inputValue(), 'hoods');
+  const altered = await editAndReadPreview(page, () => handContact.selectOption('drops'));
+  assert.ok(Math.abs(altered.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
+  assert.ok(Math.abs(altered.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  const corrected = await editAndReadPreview(page, () => correction.fill('7'));
+  assert.ok(Math.abs(corrected.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
+  assert.ok(Math.abs(corrected.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#hand-contact').screenshot({path: path.join(artifacts, 'bikecraft-ux-hand-contact-mobile.png')});
+
+  const handsDownload = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const handsFile = await handsDownload;
+  const handBytes = await fs.readFile(await handsFile.path());
+  const handDocument = JSON.parse(handBytes);
+  assert.equal(handDocument.frame.constraints.mode, 'hand_polar');
+  assert.equal(handDocument.front_end.drop_hand_position, 'drops');
+  assert.equal(handDocument.front_end.hand_offset_x_mm, 7);
+  const restoredHands = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: handsFile.suggestedFilename(), mimeType: 'application/json', buffer: handBytes,
+  }));
+  assert.ok(Math.abs(restoredHands.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
+  assert.ok(Math.abs(restoredHands.controls.bb_to_hands_angle - newAngle) < 1e-8);
 }
 
 async function exerciseMass(page) {

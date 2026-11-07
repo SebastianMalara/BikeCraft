@@ -81,6 +81,15 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'seating_changes':{'saddle_reference_offset_x_mm':10}}))
             for key, value in distances.items():
                 assert applied['controls'][key] == pytest.approx(value)
+            hands=decode_result(await s.call_tool('project_geometry', {
+                'document':applied['document'], 'constraints':{'mode':'hand_polar'}}))
+            hand_controls = {key: hands['controls'][key] for key in ('bb_to_hands', 'bb_to_hands_angle')}
+            hand_controls['bb_to_hands'] += 4
+            aimed=decode_result(await s.call_tool('project_geometry', {
+                'document':hands['document'], 'mode':'hand_polar', 'values':hand_controls,
+                'front_end_changes':{'hand_offset_x_mm':8, 'hand_offset_z_mm':-5}}))
+            for key, value in hand_controls.items():
+                assert aimed['controls'][key] == pytest.approx(value)
             cockpit=decode_result(await s.call_tool('assembly_draw', {'document':drop['document'],'view':'cockpit'}))
             assert 'data-component="handlebar"' in cockpit['svg']
             assert (await s.call_tool('frame_draw', {'spec':{}, 'view':'cockpit'})).isError

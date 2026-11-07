@@ -87,6 +87,12 @@ La scelta **Distanze sella e BB** usa il menu anteriore già presente in **Posiz
 
 Verificati a 390 px cambio modo, campi, errore e recupero, modifica dell’attacco, salvataggio e riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, selezione e modifica da tastiera con focus visibile e senza overflow orizzontale. Screen reader non provato. [Schermata al 200%](../images/bar-distances-zoom200.png).
 
+### Contratto BC-012 · Posizione mani dal BB
+
+Il menu anteriore di **Posizione** offre **Posizione mani dal BB** con un cockpit montato. Distanza e angolo diventano primari. Il dettaglio spiega il piano e l’origine dell’angolo. **Modifica il punto di presa** apre **Forcella e cockpit → Manubrio → Punto di presa delle mani** e porta il focus al primo campo pertinente. Sul piatto restano visibili solo le correzioni. Sul drop si può scegliere la presa. Gli errori usano lo stato e il ripristino esistenti. [Contratto](parametric-components.md#distanza-e-angolo-bbmani).
+
+Verificati a 390 px modalità, modifica, errore e recupero, focus sulla correzione, cambio presa e riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, selezione e modifica da tastiera con focus visibile e assenza di scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/hand-polar-zoom200.png).
+
 ### Contratto BC-012 · Altezza minima asse pedale
 
 Il progettista con trasmissione montata sceglie la quota nel selettore del BB in **Carro e movimento**. La quota attiva compare nel gruppo principale e il drop passa tra i risultati. Il selettore spiega il punto di misura, la necessità della trasmissione e la combinazione con la distanza ruota–piantone. La modifica della lunghezza pedivella resta nel gruppo **Trasmissione**. Le modifiche sono annullabili e le quote bloccate usano il recupero dell’ispettore. [Contratto e accesso MCP](ground-metrics.md#altezza-minima-asse-pedale).
