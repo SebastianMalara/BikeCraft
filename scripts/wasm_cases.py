@@ -219,6 +219,16 @@ def main():
     add('hands-invalid-angle', 'project.geometry', {'document':hands, 'mode':'hand_polar',
         'values':{'bb_to_hands':740,'bb_to_hands_angle':181}})
     add('bar-without-cockpit', 'project.geometry', {'document':road, 'constraints':{'mode':'handlebar_xy'}})
+    belt = seat_control_step('assembly_belt_sizing', 'assembly.drivetrain', {'document':driven, 'changes':{
+        'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
+        'cassette':[{'teeth':22,'chainline_mm':45,'thickness_mm':2}], 'selected_cog':0,
+        'sizing':{'mode':'belt','belt_teeth':[108,110,112]}}})
+    add('belt-sizing-offset', 'project.geometry', {'document':belt, 'drivetrain_changes':{
+        'cassette':[{'teeth':22,'chainline_mm':46,'thickness_mm':2}]}})
+    add('single-chain-sizing', 'assembly.drivetrain', {'document':belt,
+        'changes':{'sizing':{'mode':'single_speed','extra_pairs':0}}})
+    add('belt-sizing-duplicate', 'assembly.drivetrain', {'document':belt,
+        'changes':{'sizing':{'mode':'belt','belt_teeth':[100,100]}}})
     add('drivetrain-select', 'project.geometry', {'document': driven,
         'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})
     add('drivetrain-invalid-index', 'project.geometry', {'document': driven,

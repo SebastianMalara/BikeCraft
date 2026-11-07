@@ -1,5 +1,6 @@
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
+import {bindDriveSizing} from "./drive-sizing.js";
 import {bindBrakes} from "./brakes.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
@@ -223,6 +224,7 @@ const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
     changes === null ? "Freno rimosso." : "Freno aggiunto.", undefined, (error) => brakes.setError(error.message));
 });
 const drivetrainDetails = $("#drivetrain-details");
+const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
 let selectedDrivetrain = "crankset";
@@ -939,6 +941,8 @@ function drivetrainChanges() {
       changes[key] = rows;
     }
   }
+  const sizing = driveSizing.changes(current.sizing);
+  if (sizing !== undefined) changes.sizing = sizing;
   return changes;
 }
 
@@ -2036,6 +2040,7 @@ function render(result, resetInputs) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
+  driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
@@ -2075,7 +2080,9 @@ function previewPayload() {
   if (invalid) {
     revealControl(invalid);
     invalid.setAttribute("aria-invalid", "true");
-    const error = new Error("Completa la quota evidenziata oppure ripristina le ultime quote valide.");
+    const message = invalid.validity.customError ? invalid.validationMessage
+      : "Completa la quota evidenziata oppure ripristina le ultime quote valide.";
+    const error = new Error(message);
     error.control = invalid;
     throw error;
   }

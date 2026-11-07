@@ -194,6 +194,10 @@ P40 passa da assente a pilotante in Studio, CLI e MCP. La posizione è misurata 
 
 P57 ha ora rotori, pinze, adattatori di ingombro, interassi nominali e posa parametrica su ciascuna ruota. La prova indipendente verifica le quote e lo spostamento con slider. La prova SolidCraft misura gli 11 corpi freno del caso con due dischi, riapre il progetto nativo e lo STEP. Il confronto fra i motori BikeCraft copre 145 casi WASM e 104 anteprime. La verifica di montaggio completo e il confronto diretto con Pro restano aperti. **P57 resta da verificare nel registro diretto.** [Contratto](disc-brake-assembly.md) · [Guida BikeCAD](https://www.bikecad.ca/disc_brakes).
 
+## Incremento BC-014 · Dimensionamento di catena e cinghia
+
+P56 ha ora conteggio pari di maglie, coppie aggiuntive e inversione dell’interasse per monomarcia e cinghia. Studio, CLI e MCP usano le stesse dentature e la corsa modellata. Le prove indipendenti coprono due dentature uguali, scelta delle maggiori, disallineamento, slider, candidati fuori corsa e salvataggio. Il confronto interno conta 149 casi WASM e 107 anteprime. Restano da confrontare direttamente il percorso del deragliatore, la convenzione delle maglie e i risultati numerici Pro. **P56 resta aperto nel registro diretto.** [Contratto](drivetrain-assembly.md#dimensionamento-di-catena-e-cinghia) · [Guida BikeCAD](https://www.bikecad.ca/chain_or_belt_drive).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

@@ -339,6 +339,9 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     }
     if ["crankset", "cassette", "pedal_left", "pedal_right"].contains(&id) {
         result["drivetrain"] = doc["drivetrain"].clone();
+        if let Some(parameters) = result["drivetrain"].as_object_mut() {
+            parameters.remove("sizing");
+        }
         result["generator_revisions"]["drivetrain"] = json!("0.1.0");
     }
     if let Some(side) = id.strip_suffix("_brake") {
