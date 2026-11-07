@@ -486,6 +486,67 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="accessory-dialog" aria-labelledby="accessory-title" aria-describedby="accessory-help">
+    <h2 id="accessory-title">Attacco sul tubo</h2>
+    <p id="accessory-help">Posiziona fino a tre boss M5 sulla superficie del tubo. Il controllo della gabbia riguarda l’allineamento dei fori.</p>
+    <form id="accessory-form">
+      <div class="input-grid">
+        <label>Tubo
+          <select name="tube" autofocus>
+            <option value="down_tube">Tubo obliquo</option>
+            <option value="seat_tube">Piantone</option>
+            <option value="top_tube">Tubo orizzontale</option>
+            <option value="head_tube">Tubo sterzo</option>
+            <option value="fork_left">Fodero forcella sinistro</option>
+            <option value="fork_right">Fodero forcella destro</option>
+          </select>
+        </label>
+        <label>Equipaggiamento
+          <select name="equipment">
+            <option value="bosses">Solo boss</option>
+            <option value="cage">Gabbia</option>
+            <option value="bottle">Gabbia e borraccia</option>
+          </select>
+        </label>
+        <label>Boss
+          <select name="count"><option value="1">Uno</option><option value="2">Due</option><option value="3">Tre</option></select>
+        </label>
+        <label>Misura da
+          <select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select>
+        </label>
+        <label>Distanza al primo boss (mm)
+          <input name="distance_mm" type="number" min="0" max="2000" step="any" required>
+        </label>
+        <label>Rotazione sul tubo (°)
+          <input name="clock_deg" type="number" min="-180" max="180" step="any" required>
+        </label>
+      </div>
+      <p id="accessory-datum"></p>
+      <details>
+        <summary>Interasse, boss e dimensioni della gabbia</summary>
+        <div class="input-grid">
+          <label>Interasse fra boss (mm)<input name="spacing_mm" type="number" min="20" max="160" step="any" required></label>
+          <label>Diametro esterno boss (mm)<input name="boss_diameter_mm" type="number" min="7" max="20" step="any" required></label>
+          <label>Altezza boss (mm)<input name="boss_height_mm" type="number" min="1" max="30" step="any" required></label>
+          <label>Diametro borraccia (mm)<input name="bottle_diameter_mm" type="number" min="35" max="150" step="any" required></label>
+          <label>Altezza borraccia (mm)<input name="bottle_height_mm" type="number" min="60" max="400" step="any" required></label>
+          <label>Base dal primo boss (mm)<input name="bottle_offset_mm" type="number" min="-120" max="120" step="any" required></label>
+        </div>
+      </details>
+      <p id="accessory-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="accessory-remove" type="button">Rimuovi attacco</button>
+        <button id="accessory-close" type="button">Annulla</button>
+        <button id="accessory-save" type="submit" class="primary">Salva attacco</button>
+      </div>
+    </form>
+  </dialog>
+  <details id="accessories-panel" class="advanced-controls">
+    <summary>Attacchi e accessori</summary>
+    <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
+    <button id="accessory-new" type="button" disabled>Aggiungi attacco</button>
+    <ul id="accessory-list"></ul>
+  </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
     <h2 id="lean-title">Inclinazione e luce a terra</h2>
     <p id="lean-help">Inclina la bici su un piano con entrambe le gomme a contatto. Lo studio usa sterzo dritto e ingombri rigidi di pedivelle e pedali.</p>

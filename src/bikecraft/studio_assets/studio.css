@@ -224,3 +224,12 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #lean-plot polygon, #lean-plot line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
 #lean-clearances { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
 #lean-clearances dd { margin: 0; text-align: end; }
+
+#accessory-dialog { width: min(650px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#accessory-dialog form { display: grid; gap: 10px; }
+#accessory-dialog p { margin-block: 6px; }
+#accessory-error { background: #fff1eb; color: #9a2c17; padding: 8px; }
+#accessory-list { padding-left: 0; list-style: none; }
+#accessory-list li + li { margin-top: 8px; }
+#accessory-list p { margin: 4px 0 0; }
+[data-accessory] { cursor: pointer; }

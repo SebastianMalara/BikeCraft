@@ -26,6 +26,9 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON')
+    p.add_argument('spec', type=Path)
+    p.add_argument('mounts', type=Path)
     p=sub.add_parser('lean', help='Study lean and crank or pedal ground contact')
     p.add_argument('spec', type=Path)
     p.add_argument('--side', choices=['left', 'right'], default='right')
@@ -149,6 +152,9 @@ def _main():
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
     elif args.command=='project-presets':
         result=native_runtime.run('project.presets',{})['presets']
+    elif args.command=='accessories':
+        result=native_runtime.run('assembly.accessories', {'document':json.loads(args.spec.read_text()),
+            'mounts':json.loads(args.mounts.read_text())})['document']
     elif args.command=='lean':
         result=native_runtime.run('project.lean', {'document':json.loads(args.spec.read_text()),
             'side':args.side, 'angle_deg':args.angle_deg, 'phase':args.phase})

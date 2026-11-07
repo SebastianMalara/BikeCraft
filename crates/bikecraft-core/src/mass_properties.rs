@@ -315,7 +315,22 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
             ids.push(id);
         }
     }
+    if doc["accessories"]
+        .as_array()
+        .is_some_and(|mounts| !mounts.is_empty())
+    {
+        ids.push("accessory_mounts");
+    }
     ids
+}
+fn component_label(id: &str) -> &str {
+    if id == "accessory_mounts" {
+        "Accessory mounts and equipment"
+    } else {
+        IDS.iter()
+            .find(|(key, _)| *key == id)
+            .map_or(id, |(_, label)| label)
+    }
 }
 // Browser JSON round trips may serialize an integral float as an integer.
 // Compare numeric values exactly while preserving all other structural types.
@@ -375,6 +390,19 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     if let Some(side) = id.strip_suffix("_brake") {
         result["brake"] = doc["brakes"][side].clone();
         result["generator_revisions"]["brakes"] = json!("0.1.0");
+    }
+    if id == "accessory_mounts" {
+        result["accessories"] = doc["accessories"].clone();
+        if doc["accessories"].as_array().is_some_and(|mounts| {
+            mounts.iter().any(|mount| {
+                mount["tube"]
+                    .as_str()
+                    .is_some_and(|tube| tube.starts_with("fork_"))
+            })
+        }) {
+            result["front_end"] = doc["front_end"].clone();
+        }
+        result["generator_revisions"]["accessories"] = json!("0.1.0");
     }
     result
 }
@@ -622,6 +650,16 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
     };
     properties.validate()?;
     let ids = modeled_ids(doc);
+    if ids.contains(&"accessory_mounts")
+        && properties
+            .loads
+            .iter()
+            .any(|load| load.id == "accessory_mounts")
+    {
+        return Err(CoreError::geometry(
+            "Load ids must be unique and distinct from component ids",
+        ));
+    }
     let mut inventory = Vec::new();
     for id in &ids {
         let record = properties.components.get(*id);
@@ -637,24 +675,14 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
         } else {
             "missing"
         };
-        let label = IDS.iter().find(|(key, _)| key == id).unwrap().1;
+        let label = component_label(id);
         inventory.push(row(id, label, "bike", record, status));
     }
     let orphans: Vec<Row> = properties
         .components
         .iter()
         .filter(|(key, _)| !ids.contains(&key.as_str()))
-        .map(|(id, r)| {
-            row(
-                id,
-                IDS.iter()
-                    .find(|(key, _)| *key == id)
-                    .map_or(id.as_str(), |(_, label)| *label),
-                "bike",
-                Some(r),
-                "orphan",
-            )
-        })
+        .map(|(id, r)| row(id, component_label(id), "bike", Some(r), "orphan"))
         .collect();
     let loads: Vec<Row> = properties
         .loads

@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
 import {bindRearTriangle} from "./rear-triangle.js";
@@ -244,6 +245,15 @@ function revealControl(control, focus = false) {
 function openInspector(id) {
   inspectorPanels.get(id).panel.open = true;
 }
+
+const accessoryPanel = $("#accessories-panel");
+tubesPanel.append(accessoryPanel);
+const accessories = bindAccessories({
+  panel: accessoryPanel,
+  dialog: $("#accessory-dialog"),
+  apply: (mounts, onSuccess, onError) => commitProjectEdit(
+    "assembly.accessories", {mounts}, "Attacchi aggiornati.", onSuccess, onError),
+});
 
 const frontEndPanel = $("#front-end-panel");
 cockpitPanel.append(frontEndPanel);
@@ -1015,6 +1025,7 @@ const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da ri
 const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
 const massLabels = {
   frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
+  accessory_mounts: "Attacchi e accessori",
   front_brake: "Freno anteriore", rear_brake: "Freno posteriore", rear_derailleur: "Deragliatore posteriore",
   fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
   seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
@@ -1893,6 +1904,7 @@ function syncControls() {
   seatingPositionMode.disabled = !ready || !documentState.seating;
   attachDrivetrain.disabled = !ready;
   brakes.setReady(ready);
+  accessories.setReady(ready);
   steering.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
@@ -2113,6 +2125,7 @@ function render(result, resetInputs) {
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
+  accessories.sync(documentState, result.accessories);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
@@ -2527,6 +2540,12 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  const mount = event.target.closest("[data-accessory]");
+  if (mount) {
+    openInspector("panel-tubes");
+    accessories.open(mount.dataset.accessory);
+    return;
+  }
   const rear = event.target.closest("[data-rear-part]");
   if (rear) {
     openInspector("panel-tubes");

@@ -434,6 +434,11 @@ pub(crate) fn end_corner(start: P, end: P, bends: &[Bend]) -> CoreResult<P> {
     Ok(points[points.len() - 2])
 }
 
+pub(crate) fn sample_section(stock: &TubeOverride, start: P, end: P, s: f64) -> CoreResult<Value> {
+    let (_, segments, _) = path(start, end, &stock.bends)?;
+    Ok(evaluate(stock, &segments, s)?.value)
+}
+
 pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     stock.validate()?;
     let (points, segments, length) = path(start, end, &stock.bends)?;

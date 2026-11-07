@@ -14,6 +14,8 @@ BC-012 include il carro pilotato dalla distanza ruota–piantone circolare, la s
 
 BC-010 dispone della [sterzata rigida con analisi degli ingombri](steering-study.md) per scarpa, pneumatico, corona della forcella e tubo obliquo. Include lo [studio dell’inclinazione con luce a terra](lean-study.md) per pedivelle e pedali. Restano la forcella completa, mani, leve, oggetti montati e le combinazioni di sterzata e inclinazione.
 
+BC-011 include [boss, gabbie e borracce](accessory-mounts.md) con posizione parametrica e controllo dell’allineamento. Restano altri supporti, carichi e passaggi cavi.
+
 Per Studio, il backlog include la [revisione ergonomica e di usabilità (#68)](https://github.com/SebastianMalara/BikeCraft/issues/68) e la [revisione visiva della GUI (#69)](https://github.com/SebastianMalara/BikeCraft/issues/69), collegate alla scheda [#18](https://github.com/SebastianMalara/BikeCraft/issues/18). Entrambe seguono la UX-SOP e hanno criteri propri, separati dal conteggio di parità.
 
 ## Direzione architetturale: bikecraft-core

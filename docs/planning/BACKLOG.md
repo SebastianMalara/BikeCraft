@@ -25,7 +25,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Parziale: carro e forcellini generici opzionali verificati nel perimetro documentato; yoke e standard aperti |
 | [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Integrata con #46, issue chiusa |
 | [BC-010 — Assieme cinematico e interferenze durante lo sterzo](https://github.com/SebastianMalara/BikeCraft/issues/10) | P1 | BC-005, BC-007, BC-008, BC-009 | Pianificata |
-| [BC-011 — Cage, borse, cavi e attacchi accessori](https://github.com/SebastianMalara/BikeCraft/issues/11) | P1 | BC-010 | Pianificata |
+| [BC-011 — Cage, borse, cavi e attacchi accessori](https://github.com/SebastianMalara/BikeCraft/issues/11) | P1 | BC-010 | Parziale. [Boss, gabbie e borracce](../specs/accessory-mounts.md) |
 | [BC-012 — Modalità di controllo della geometria e metriche](https://github.com/SebastianMalara/BikeCraft/issues/12) | P1 | BC-001, BC-007, BC-009 | Parziale: modi telaio e blocchi; contatti rider aperti |
 | [BC-013 — Sgolature, tagli e preparazione del telaio](https://github.com/SebastianMalara/BikeCraft/issues/13) | P1 | BC-003, BC-005, BC-008 | Pianificata |
 | [BC-014 — Trasmissione, freni e interfacce funzionali](https://github.com/SebastianMalara/BikeCraft/issues/14) | P2 | BC-002, BC-008, BC-009 | Parziale: trasmissione generica e rapporti; freni/clearance aperti |

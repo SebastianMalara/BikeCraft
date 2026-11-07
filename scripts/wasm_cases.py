@@ -227,6 +227,13 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    with_mounts = seat_control_step('accessory-patterns', 'assembly.accessories', {'document': road, 'mounts': [
+        {'id': 'water', 'count': 3, 'clock_deg': 90},
+        {'id': 'reverse', 'count': 1, 'reference': 'end', 'clock_deg': 180, 'equipment': 'bosses'},
+    ]})
+    add('accessory-resolve', 'assembly.solve', {'document': with_mounts})
+    seat_control_step('accessory-remove', 'assembly.accessories', {'document': with_mounts, 'mounts': []})
+    add('accessory-no-fork', 'assembly.accessories', {'document': road, 'mounts': [{'id': 'fork', 'tube': 'fork_left'}]})
     add('lean-bare', 'project.lean', {'document': road, 'angle_deg': 25})
     add('lean-lowest', 'project.lean', {'document': driven, 'angle_deg': 38})
     lean_mixed = seat_control_step('lean-mixed-wheels', 'project.geometry', {
@@ -412,6 +419,10 @@ def main():
     documents['advanced_tubing'] = tubing_document
     add('steering-bounded-tube', 'project.steering', {
         'document': tubing_document, 'analysis': 'front', 'angle_deg': 25, 'step_deg': 30})
+    shaped_mounts = seat_control_step('accessory-rolled-tubes', 'assembly.accessories', {'document': tubing_document,
+        'mounts': [{'id': 'case', 'clock_deg': 45, 'equipment': 'cage'},
+                   {'id': 'seat', 'tube': 'seat_tube', 'distance_mm': 120, 'clock_deg': -90}]})
+    add('accessory-shaped-resolve', 'assembly.solve', {'document': shaped_mounts})
     add('tubing-solve', 'frame.solve', {'document':tubing_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     aero = tubing_stock('aero', [(0,36,52,1.4,0), (1000,38,56,1.2,0)], trim_start_mm=10, roll_deg=-20)

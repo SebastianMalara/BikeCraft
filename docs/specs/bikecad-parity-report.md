@@ -35,7 +35,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: libreria di preset generici riutilizzabili e varianti manubrio; altre famiglie, asset vendor e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
 | BC-009 | Ruote e metriche a terra | **Parziale rispetto a BikeCAD**: ruote generiche, raggi differenti, BB, trail, standover e centri rispetto al terreno; interfaccia nominale mozzo/forcella. Raggiatura, varianti e confronto numerico Pro non verificati. | [Test assieme](../../tests/test_assembly.py) · [Quote a terra](ground-metrics.md) |
 | BC-010 | Sterzo e interferenze | **Parziale**. Rotazione rigida, analisi scarpa–gomma, sweep con limiti e posa peggiore osservata. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
-| BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-011 | Accessori e cavi | **Parziale** con [boss, gabbie e borracce](accessory-mounts.md). Portapacchi, parafanghi, cavi e ingombri dei carichi restano aperti. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
@@ -225,6 +225,10 @@ P29 passa da assente a parziale nell’implementazione BikeCraft. Lo studio calc
 ## Incremento BC-010 · Inclinazione e luce a terra
 
 P30 ha ora una capacità di studio. BikeCraft risolve il piano tangente a entrambe le gomme, anche con profili diversi, e trova il primo contatto delle pedivelle o dei pedali fino a 80°. Le prove verificano la tangenza con pneumatici diversi, la simmetria e il cambio di segno della distanza al contatto. La fase può essere quella del progetto o quella con pedivella interna in basso. L’implementazione usa ingombri generici e il confronto numerico diretto con Pro è ancora da eseguire. **Il registro resta a 1/90.** [Contratto e prove](lean-study.md) · [Guida BikeCAD](https://www.bikecad.ca/lean_angle).
+
+## Incremento BC-011 · Boss, gabbie e borracce
+
+P31 passa da assente a parziale nella copertura BikeCraft. Gli attacchi da una a tre viti si quotano da entrambe le estremità e seguono la sezione locale del tubo. Una gabbia generica richiede allineamento della serie di boss. Le prove coprono stazioni sui tubi curvi e rastremati, compatibilità geometrica di studio, persistenza e SolidCraft/STEP. I componenti commerciali, gli altri supporti e il confronto diretto con Pro restano aperti. **Il registro resta a 1/90.** [Contratto](accessory-mounts.md) · [Guida BikeCAD](https://bikecad.ca/waterbottles).
 
 ## Aggiornamento a ogni PR
 

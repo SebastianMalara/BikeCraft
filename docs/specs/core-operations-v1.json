@@ -166,6 +166,17 @@
       "proof_suite": "tests/test_mass_properties.py"
     },
     {
+      "id": "assembly.accessories",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "mounts"],
+      "result": "updated assembly with stable tube-relative accessory mount patterns",
+      "fixtures": [],
+      "independent_proof": "Axial spacing from either end, rolled ellipse intersection, circular arc radius, fork surface and atomic rejection after invalid geometry edits.",
+      "proof_suite": "tests/test_accessories.py",
+      "tests": ["test_straight_tube_patterns_and_edit_persistence", "test_curved_tapered_tube_and_fork_support", "test_accessory_transaction_errors", "test_accessories_feed_drawing_and_cad"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.brakes",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

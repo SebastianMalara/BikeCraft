@@ -14,7 +14,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
-from .geometry import sub, unit, cross, norm
+from .geometry import sub, unit, cross, norm, radial_axis
 from . import native_runtime
 from . import cad_updates, tubing_cad, rear_triangle_cad
 
@@ -311,12 +311,14 @@ def compile_assembly(document):
         plan['limitations'].append('Disc brake track, caliper, mount and adapter are study envelopes. Mount spacing is nominal. Brake fit, threads and load capacity are not evaluated.')
     if any(side.get('kind') == 'rim' for side in brake_sides):
         plan['limitations'].append('Rim brake pads, arms and mounts are study envelopes. The rim band is a geometric proxy. Crown and bridge holes, cable routing and actual fit are not evaluated.')
-    for family in ('drivetrain', 'brakes'):
+    if assembly.get('accessories'):
+        plan['limitations'].append('Accessory bosses, cages and bottles are study solids. Boss bores are nominal, with no threads or cutouts in the host tube. Cage hardware, installation access and load rating are not evaluated.')
+    for family in ('drivetrain', 'brakes', 'accessories'):
         for primitive in (assembly.get(family) or {}).get('primitives', []):
             name=family+'_'+primitive['id']
             if primitive['kind'] == 'annulus':
                 axis=primitive['axis']; center=primitive['center_mm']
-                radial = [1, 0, 0] if axis == [0, 1, 0] else unit(cross(axis, [0, 1, 0]))
+                radial = radial_axis(axis)
                 half=primitive['thickness_mm']/2
                 inner,outer=primitive['inner_radius_mm'],primitive['outer_radius_mm']
                 plan['commands'] += revolve_profile(name,center,axis,radial,
@@ -347,7 +349,7 @@ def compile_assembly(document):
                     command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
                         operation='new',body_name=name,name=name)]
             else: raise ValueError('Unsupported mechanical primitive')
-            color = '#805d46' if family == 'brakes' else '#63766a'
+            color = {'brakes': '#805d46', 'accessories': '#ac8657'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
@@ -721,6 +723,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     seating_checks = validate_seating_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     drivetrain_checks = validate_drivetrain_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     brake_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'brakes') if 'assembly' in plan else []
+                    accessory_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'accessories') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
                         raise BuildValidationError('Native semantic identity changed during validation')
@@ -756,6 +759,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['drivetrain_checks'] = drivetrain_checks
                     if brake_checks:
                         validation['brake_checks'] = brake_checks
+                    if accessory_checks:
+                        validation['accessory_checks'] = accessory_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

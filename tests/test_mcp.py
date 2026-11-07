@@ -70,6 +70,11 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document': shoes['document'], 'side': 'left', 'angle_deg': 40}))
             assert lean['first_contact']['part'] == 'pedal_left'
             assert lean['has_drivetrain'] and lean['angle_deg'] == 40
+            mounts = decode_result(await s.call_tool('assembly_accessories', {
+                'document': shoes['document'], 'mounts': [{'id': 'water', 'count': 3}]}))
+            assert mounts['document']['accessories'][0]['count'] == 3
+            assert len(mounts['accessories']['mounts'][0]['bosses']) == 3
+            assert mounts['accessories']['mounts'][0]['equipment_status'] == 'aligned'
 
 
 
