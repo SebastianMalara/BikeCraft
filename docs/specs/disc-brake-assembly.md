@@ -1,6 +1,8 @@
-# Freni a disco dell’assieme
+# Freni dell’assieme
 
-**Trasmissione → Freni a disco** permette di aggiungere, configurare e rimuovere il freno anteriore e quello posteriore indipendentemente. I controlli primari sono diametro del rotore, angolo pinza, famiglia di attacco e presenza di un adattatore di studio. Il dettaglio **Quote disco e attacco** raccoglie spessore, larghezza della pista e posizione del disco e dell’attacco. La selezione dal disegno apre il freno corrispondente. Le due viste 2D e la build SolidCraft/STEP usano le stesse primitive.
+## Freni a disco
+
+**Trasmissione → Freni**, con **Disco** come tipo, permette di aggiungere, configurare e rimuovere il freno anteriore e quello posteriore indipendentemente. I controlli primari sono diametro del rotore, angolo pinza, famiglia di attacco e presenza di un adattatore di studio. Il dettaglio **Quote disco e attacco** raccoglie spessore, larghezza della pista e posizione del disco e dell’attacco. La selezione dal disegno apre il freno corrispondente. Le due viste 2D e la build SolidCraft/STEP usano le stesse primitive.
 
 ## Riferimenti e ingombri
 
@@ -24,4 +26,17 @@ La tabella indica l’interasse nominale dei fori secondo SRAM GEN.0000000005232
 
 ## Confronto con BikeCAD
 
-La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard, freni a pattino e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)
+La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)
+
+
+## Freni a pattino
+
+In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.
+
+La posa usa l’asse ruota risolto, con angolo crescente da +X verso +Z. Il raggio del centro del pattino è `BSD/2 − pad_drop_mm`. La posizione laterale segue metà della larghezza del cerchio più la luce impostata e metà dello spessore del pattino. L’inviluppo di ogni pattino è lungo la tangente. La fascia radiale del cerchio è `[BSD/2 − profondità, BSD/2]`. Il controllo di sporgenza confronta il bordo radiale interno del pattino e i suoi due angoli esterni con questa fascia. La distanza radiale asse–attacco resta impostata quando cambia il diametro ruota, mentre raggio dei pattini e portata si aggiornano. Il riferimento si sposta con l’asse quando si regola lo slider.
+
+La **portata radiale** è raggio dell’attacco meno raggio del centro del pattino. È negativa per i perni sotto al pattino. I produttori possono indicare la portata con riferimenti diversi, per esempio una misura diagonale fino al bordo del pattino. Il confronto con l’inviluppo del cerchio è geometrico. Restano da verificare pista reale, fori della forcella o dei ponticelli, sede e filettatura dei perni, interferenze con gomma e telaio, cinematica e compatibilità del componente. [Guida BikeCAD al fissaggio centrale](https://www.bikecad.ca/locating_front_caliper_brake) · [Guida BikeCAD ai perni](https://bikecad.ca/canti_bosses) · [Portata Paul Racer](https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/)
+
+Studio, SVG, SolidCraft e STEP condividono due pattini, due bracci e il ponte centrale o i perni. Per aggiungere un lato via MCP inviare `{"rear":{"kind":"rim","mount_family":"cantilever"}}` come `changes` ad `assembly_brakes`. Lo stesso oggetto funziona in `project_geometry.brake_changes` e con `bikecraft brakes --changes`. Una modifica a un freno esistente eredita il tipo se non indicato. `kind: "disc"` passa al disco e il documento usa la forma implicita precedente. Il cambio di tipo riparte dalle quote del nuovo modello.
+
+I campi per il pattino sono `mount_family` (`central` o `cantilever`), `angle_deg`, `mount_radius_mm`, `mount_setback_mm`, `boss_spacing_mm`, `pad_drop_mm`, `pad_gap_mm`, `pad_height_mm` e `pad_length_mm`. `assembly_solve` restituisce centri dei pattini e fissaggi, asse di montaggio, portata radiale con segno e stato rispetto all’inviluppo del cerchio. [Prove](../../tests/test_rim_brakes.py)

@@ -60,6 +60,13 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document': braking['document'], 'brake_changes': {'rear': {'mount_family': 'post_mount'}}}))
             resolved_brakes = decode_result(await s.call_tool('assembly_solve', {'document': changed['document']}))
             assert resolved_brakes['brakes']['sides']['rear']['bolt_spacing_mm'] == 74
+            mixed = decode_result(await s.call_tool('assembly_brakes', {
+                'document': changed['document'], 'changes': {'rear': {'kind': 'rim',
+                    'mount_family': 'cantilever', 'boss_spacing_mm': 78}}}))
+            assert mixed['brakes']['sides']['rear']['bolt_spacing_mm'] == 78
+            assert mixed['brakes']['sides']['rear']['signed_radial_reach_mm'] < 0
+            assert mixed['brakes']['sides']['front']['bolt_spacing_mm'] == 70
+
 
             controls=created['controls']
             moved=decode_result(await s.call_tool('project_geometry',{

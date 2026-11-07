@@ -190,6 +190,14 @@ def main():
         'changes':{'chainstay':435},'brake_changes':{'rear':{'mount_family':'is_mount','adapter':True}}})
     add('brake-invalid-rear-pattern', 'assembly.brakes', {'document':brake_setup,
         'changes':{'rear':{'mount_family':'flat_thru'}}})
+    rim_setup = seat_control_step('assembly_rim_brakes', 'assembly.brakes', {'document': brake_setup,
+        'changes': {'front': {'kind': 'rim', 'mount_setback_mm': 8},
+                    'rear': {'kind': 'rim', 'mount_family': 'cantilever', 'angle_deg': 65}}})
+    seat_control_step('assembly_rim_brakes_wheel_edit', 'project.geometry', {'document': rim_setup,
+        'wheel_changes': {'rear': {'rim_bsd_mm': 584, 'tire_bsd_mm': 584, 'rim_width_mm': 30}},
+        'brake_changes': {'rear': {'pad_drop_mm': 0}, 'front': {'kind': 'disc'}}})
+    add('assembly_rim_brake_invalid', 'assembly.brakes', {'document': rim_setup,
+        'changes': {'rear': {'pad_length_mm': True}}})
     add('drivetrain-add', 'assembly.drivetrain', {'document': road})
     add('drivetrain-solve', 'assembly.solve', {'document': driven})
     rear_mech = seat_control_step('rear_derailleur_study', 'assembly.drivetrain', {'document': driven,

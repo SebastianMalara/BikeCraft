@@ -37,7 +37,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
-| BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
+| BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
 | BC-015 | Distinta, massa e baricentro | **Parziale rispetto a Pro**: inventario con fonti, quantità e varianti; masse, COM e reazioni statiche con dati mancanti e limiti espliciti. Nessun confronto numerico diretto Pro; nessun peso automatico da proxy. | [Contratto masse](mass-bom.md) · [Testimoni indipendenti](../../tests/test_mass_bounds.py) |
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste ed export disponibili per geometrie supportate; tavole complete, sezioni e confronto restano aperti. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
@@ -205,6 +205,10 @@ P55 passa da assente a parziale. In Studio, CLI e MCP si configurano due pulegge
 ## Incremento BC-014 · Deragliatore anteriore di studio
 
 P55 estende la configurazione a tre famiglie di attacco anteriore, con altezza indipendente e gabbia opzionale. In Studio, CLI e MCP la gabbia segue la corona attiva in due modi di posa. Il collarino si basa sul piantone risolto e viene omesso sui profili incompatibili nel modello. Le prove includono cilindro diritto, piega, tubo tondo custom, ovale e rastremato. SolidCraft ha verificato ingombri e volumi nei tre montaggi, con riapertura nativa e STEP. **P55 rimane parziale e da verificare direttamente.** Restano geometrie di prodotto, attuazione e interfacce complete. [Contratto e prove](drivetrain-assembly.md#deragliatore-anteriore-di-studio) · [Guida BikeCAD](https://www.bikecad.ca/front_derailleur).
+
+## Incremento BC-014 · Freni a pattino
+
+P57 comprende anche attacco a foro centrale o due perni, pattini allineati al profilo generico del cerchio e portata radiale. È possibile avere disco e pattino su ruote diverse. I test indipendenti coprono assi e larghezze, variazione di BSD, perni inclinati, sporgenza, cambio tipo e JSON. SolidCraft ha verificato 11 corpi di studio con riapertura nativa e STEP. Il confronto interno copre 160 casi WASM e 125 anteprime. Restano interfacce di forcella e ponticelli, compatibilità e misura su componenti reali. **P57 resta parziale e da confrontare direttamente con BikeCAD.** [Contratto e prove](disc-brake-assembly.md#freni-a-pattino) · [Guida ai perni](https://bikecad.ca/canti_bosses).
 
 ## Aggiornamento a ogni PR
 

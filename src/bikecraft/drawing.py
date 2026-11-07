@@ -303,7 +303,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 extents.extend(vertices)
             elif component['kind'] == 'cylinder':
                 a,b=component['start_mm'],component['end_mm']; radius=component['diameter_mm']/2
-                if view == 'side':
+                if view == 'side' and family == 'drivetrain':
                     ring(a,radius,'#52665a',2,'#90a298')
                     x,y=project(a); extents.extend([(x-radius,y-radius),(x+radius,y+radius)])
                 else:

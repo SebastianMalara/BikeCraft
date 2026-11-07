@@ -587,6 +587,64 @@ async function exerciseDiscBrakes(page) {
   assert.ok(removed.document.brakes.rear);
 }
 
+async function exerciseRimBrakes(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  const panel = page.locator('#brake-panel');
+  assert.equal(await panel.getAttribute('open'), null);
+  await panel.locator(':scope > summary').press('Space');
+  const rear = page.locator('#brake-rear');
+  await rear.locator(':scope > summary').press('Enter');
+  const kind = rear.getByLabel('Tipo freno', {exact: true});
+  await kind.selectOption('rim');
+  const added = await editAndReadPreview(page, () => page.locator('#brake-toggle-rear').press('Enter'));
+  assert.equal(added.document.brakes.rear.kind, 'rim');
+  assert.equal(added.brakes.sides.rear.signed_radial_reach_mm, 60);
+  const mount = rear.getByLabel('Fissaggio del freno a pattino', {exact: true});
+  const spacing = rear.getByLabel('Interasse perni (mm)', {exact: true});
+  assert.equal(await spacing.isVisible(), false);
+  const cantilever = await editAndReadPreview(page, () => mount.selectOption('cantilever'));
+  assert.equal(cantilever.brakes.sides.rear.signed_radial_reach_mm, -26);
+  const edited = await editAndReadPreview(page, () => spacing.fill('76'));
+  assert.equal(edited.brakes.sides.rear.bolt_spacing_mm, 76);
+
+  const drop = rear.getByLabel('Pattino sotto la sede tallone (mm)', {exact: true});
+  const overhang = await editAndReadPreview(page, () => drop.fill('0'));
+  assert.equal(overhang.brakes.sides.rear.pad_rim_alignment, 'overhang');
+  assert.match(await rear.getByRole('status').innerText(), /sporgono/);
+  const advanced = rear.getByText('Quote pattini e orientamento', {exact: true});
+  await advanced.press('Enter');
+  const length = rear.getByLabel('Lunghezza pattino (mm)', {exact: true});
+  await length.fill('5');
+  await page.locator('#brake-rear-rim-pad_length_mm[aria-invalid="true"]').waitFor();
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await length.inputValue(), '42');
+  const aligned = await editAndReadPreview(page, () => drop.fill('5'));
+  assert.equal(aligned.brakes.sides.rear.pad_rim_alignment, 'within_envelope');
+  await openPanel(page, 'panel-project', 'Enter');
+  await page.locator('#drawing [data-brake-part="rear_rim_pad_left"] polygon').dispatchEvent('click');
+  await assertOpenPanel(page, 'panel-drivetrain');
+  assert.equal(await spacing.inputValue(), '76');
+  await assertNoHorizontalOverflow(page);
+  await rear.screenshot({path: path.join(artifacts, 'bikecraft-ux-rim-brakes-mobile.png')});
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.equal(JSON.parse(bytes).brakes.rear.boss_spacing_mm, 76);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.brakes, aligned.brakes);
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await panel.locator(':scope > summary').press('Space');
+  if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
+  const disc = await editAndReadPreview(page, () => kind.selectOption('disc'));
+  assert.equal(disc.brakes.sides.rear.bolt_spacing_mm, 34);
+  assert.equal(await drop.isVisible(), false);
+}
+
 async function exerciseHandlebarPosition(page) {
   const frontMode = page.locator('#control-mode');
   const advanced = frontMode.locator('xpath=ancestor::details[1]');
@@ -2147,6 +2205,13 @@ async function run() {
     await brakePage.goto(studioUrl.href);
     await waitUntilReady(brakePage);
     await exerciseDiscBrakes(brakePage);
+
+    const rimBrakePage = await browser.newPage({viewport: {width: 390, height: 844}});
+    rimBrakePage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(rimBrakePage);
+    await rimBrakePage.goto(studioUrl.href);
+    await waitUntilReady(rimBrakePage);
+    await exerciseRimBrakes(rimBrakePage);
 
     const barPage = await browser.newPage({viewport: {width: 390, height: 844}});
     barPage.on('pageerror', (error) => pageErrors.push(error.message));

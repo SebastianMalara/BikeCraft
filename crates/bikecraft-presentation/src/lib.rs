@@ -618,14 +618,14 @@ fn mechanical_projection(
                 let a = p(&c["start_mm"]);
                 let b = p(&c["end_mm"]);
                 let radius = n(&c["diameter_mm"]) / 2.;
-                if side {
+                if side && family == "drivetrain" {
                     ring(m, a, true, radius, "#52665a", 2., "#90a298", "");
                     let (x, y) = project(a, true);
                     extent.extend([(x - radius, y - radius), (x + radius, y + radius)]);
                 } else {
-                    poly(m, &[a, b], false, "#778a7f", radius * 2.);
+                    poly(m, &[a, b], side, "#778a7f", radius * 2.);
                     for point in [a, b] {
-                        let (x, y) = project(point, false);
+                        let (x, y) = project(point, side);
                         extent.extend([(x - radius, y - radius), (x + radius, y + radius)]);
                     }
                 }

@@ -188,11 +188,16 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
 
 @mcp.tool()
 def assembly_brakes(document: dict, changes: dict | None = None) -> dict:
-    """Add or edit disc brakes in the assembly as study envelopes.
+    """Add or edit disc or rim brake study envelopes by wheel.
 
     Empty changes install generic defaults on both wheels if no brakes exist.
     Pass front and/or rear objects with changed fields, or null to remove a side.
-    Mount families: flat_mount, flat_thru (front only), post_mount, is_mount.
+    Disc is implicit in legacy files. Explicit kind disc or rim switches type.
+    Disc mount families: flat_mount, flat_thru (front only), post_mount, is_mount.
+    Rim uses mount_family central or cantilever. Set angle_deg, mount_radius_mm,
+    mount_setback_mm, boss_spacing_mm, pad_drop_mm, pad_gap_mm, pad_height_mm
+    and pad_length_mm. The result includes shoe centers, fastener references,
+    signed radial reach and alignment to the geometric rim band.
     Rotor inset is inboard from the left hub face. The caliper angle is measured
     from forward (+X) towards up (+Z). Bolt pitch is nominal; fit is not evaluated.
     """

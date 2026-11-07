@@ -38,15 +38,15 @@ pub(crate) struct Wheel {
     tire_label: String,
     tire_bsd_mm: f64,
     tire_height_mm: f64,
-    tire_width_mm: f64,
+    pub(crate) tire_width_mm: f64,
     #[serde(default)]
     tire_basis: TireBasis,
     measurement_reference: Option<String>,
-    rim_bsd_mm: f64,
+    pub(crate) rim_bsd_mm: f64,
     rim_internal_width_mm: f64,
-    rim_width_mm: f64,
-    rim_depth_mm: f64,
-    hub_old_mm: f64,
+    pub(crate) rim_width_mm: f64,
+    pub(crate) rim_depth_mm: f64,
+    pub(crate) hub_old_mm: f64,
     hub_diameter_mm: f64,
     axle_diameter_mm: f64,
 }
@@ -244,7 +244,7 @@ struct Assembly {
     seating: Option<Seating>,
     drivetrain: Option<Drivetrain>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    brakes: Option<crate::brakes::DiscBrakes>,
+    brakes: Option<crate::brakes::Brakes>,
     mass_properties: Option<MassProperties>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
@@ -285,7 +285,7 @@ impl Assembly {
             drivetrain::coerce_numbers(&mut value["drivetrain"])?;
         }
         if !value["brakes"].is_null() {
-            crate::brakes::DiscBrakes::coerce(&mut value["brakes"]);
+            crate::brakes::Brakes::coerce(&mut value["brakes"]);
         }
         if !value["mass_properties"].is_null() {
             mass_properties::coerce_numbers(&mut value["mass_properties"])?;
@@ -502,13 +502,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let brakes = assembly
         .brakes
         .as_ref()
-        .map(|brakes| {
-            brakes.resolve(
-                &geometry,
-                assembly.wheels.front.hub_old_mm,
-                assembly.wheels.rear.hub_old_mm,
-            )
-        })
+        .map(|brakes| brakes.resolve(&geometry, &assembly.wheels.front, &assembly.wheels.rear))
         .transpose()?;
     Ok(json!({
         "brakes": brakes,
