@@ -166,7 +166,7 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    apply_geometry_with_components(document, payload, resources, None, None)
+    apply_geometry_with_components(document, payload, resources, None, None, None)
 }
 
 pub(crate) fn apply_geometry_with_components(
@@ -175,6 +175,7 @@ pub(crate) fn apply_geometry_with_components(
     resources: &Resources,
     crank_lengths: Option<(f64, f64)>,
     front_ends: Option<(&crate::frontend::FrontEnd, &crate::frontend::FrontEnd)>,
+    saddle_references: Option<(crate::interfaces::Vector, crate::interfaces::Vector)>,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -265,7 +266,13 @@ pub(crate) fn apply_geometry_with_components(
     if mode.is_some() != values.is_some() {
         return Err(err("Mode and values must be supplied together"));
     }
-    if mode.unwrap_or(&d["constraints"]["mode"]) == "handlebar_xy" {
+    let front_mode = mode.unwrap_or(&d["constraints"]["mode"]);
+    if front_mode == "handlebar_xy" || front_mode == "handlebar_distances" {
+        if front_mode == "handlebar_distances" && saddle_references.is_none() {
+            return Err(err(
+                "Handlebar distances require a mounted cockpit and saddle",
+            ));
+        }
         let (old_front, front) =
             front_ends.ok_or_else(|| err("Handlebar coordinates require a mounted cockpit"))?;
         if changes.is_some_and(|c| c.get("reach").is_some() || c.get("stack").is_some()) {
@@ -278,7 +285,27 @@ pub(crate) fn apply_geometry_with_components(
             Ok(crate::frontend::handlebar_offset(front, [-cos, 0., sin]))
         };
         let [dx, _, dz] = offset(front, &d["geometry"])?;
-        let (x, z) = if let Some(target) = values {
+        let [old_dx, _, old_dz] = offset(old_front, &original)?;
+        let previous = [
+            number(&original, "reach")? + old_dx,
+            0.,
+            number(&original, "stack")? + old_dz,
+        ];
+        let (x, z) = if front_mode == "handlebar_distances" {
+            let (old_saddle, saddle) =
+                saddle_references.expect("distance mode requires saddle references");
+            let lengths = if let Some(target) = values {
+                (
+                    number(target, "bb_to_handlebar")?,
+                    number(target, "saddle_to_handlebar")?,
+                )
+            } else {
+                crate::frontend::handlebar_distances(previous, old_saddle)
+            };
+            crate::frontend::handlebar_from_distances(
+                previous, old_saddle, saddle, lengths.0, lengths.1,
+            )?
+        } else if let Some(target) = values {
             let coordinate = |key| {
                 number(target, key).map_err(|_| {
                     err("handlebar_xy requires finite handlebar_x and handlebar_z coordinates")
@@ -286,11 +313,7 @@ pub(crate) fn apply_geometry_with_components(
             };
             (coordinate("handlebar_x")?, coordinate("handlebar_z")?)
         } else {
-            let [old_dx, _, old_dz] = offset(old_front, &original)?;
-            (
-                number(&original, "reach")? + old_dx,
-                number(&original, "stack")? + old_dz,
-            )
+            (previous[0], previous[2])
         };
         set(&mut d["geometry"], "reach", x - dx)?;
         set(&mut d["geometry"], "stack", z - dz)?;
@@ -305,6 +328,7 @@ pub(crate) fn apply_geometry_with_components(
             "effective_top_tube_angle" => &["effective_top_tube", "top_tube_angle"],
             "front_center_head_length" => &["front_center", "head_length"],
             "handlebar_xy" => &["handlebar_x", "handlebar_z"],
+            "handlebar_distances" => &["bb_to_handlebar", "saddle_to_handlebar"],
             _ => return Err(err("Unknown geometry control mode")),
         };
         let v = values
@@ -383,7 +407,7 @@ pub(crate) fn apply_geometry_with_components(
                 set(g, "stack", stack)?;
                 set(g, "reach", ett - stack * cot)?;
             }
-            "handlebar_xy" => {}
+            "handlebar_xy" | "handlebar_distances" => {}
             _ => {
                 set(g, "head_length", number(values, "head_length")?)?;
                 let reach = number(g, "reach")? + number(values, "front_center")? - axle(g)?.0;

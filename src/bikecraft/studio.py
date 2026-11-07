@@ -46,6 +46,11 @@ def reference_preview(document, view="side"):
     if resolved and resolved.get("front_end"):
         center = resolved["front_end"]["datums"]["handlebar_center"]
         controls.update(handlebar_x=center[0], handlebar_z=center[2])
+        if resolved.get("seating"):
+            from .frontend import handlebar_distances
+            saddle = resolved["seating"]["datums"]["extended_saddle_reference"]
+            bb_distance, saddle_distance = handlebar_distances(center, saddle)
+            controls.update(bb_to_handlebar=bb_distance, saddle_to_handlebar=saddle_distance)
     return {
         "document": document.model_dump(mode="json"),
         "controls": controls,

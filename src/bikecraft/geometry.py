@@ -36,12 +36,18 @@ def rounded_path(points, preferred_radius):
     return {"points": points, "samples": [start, entry, *arc, exit, end], "radius": radius}
 
 
+def seat_points(spec: FrameSpec):
+    angle = math.radians(spec.seat_angle)
+    top = [-spec.seat_length*math.cos(angle), 0, spec.seat_length*math.sin(angle)]
+    bend = [-spec.seat_bend_height/math.tan(angle)+spec.seat_bend_offset, 0, spec.seat_bend_height]
+    return top, bend
+
+
 def solve(spec: FrameSpec):
-    ha,sa=map(math.radians,[spec.head_angle,spec.seat_angle])
+    ha=math.radians(spec.head_angle)
     u=[-math.cos(ha),0,math.sin(ha)]; f=[math.sin(ha),0,math.cos(ha)]
     ht=[spec.reach,0,spec.stack]; hb=sub(ht,scale(u,spec.head_length))
-    st=[-spec.seat_length*math.cos(sa),0,spec.seat_length*math.sin(sa)]
-    bend=[-spec.seat_bend_height/math.tan(sa)+spec.seat_bend_offset,0,spec.seat_bend_height]
+    st,bend=seat_points(spec)
     rear=[-math.sqrt(spec.chainstay**2-spec.bb_drop**2),0,spec.bb_drop]
     crown=sub(hb,scale(u,spec.lower_headset_stack))
     axle=add(sub(crown,scale(u,math.sqrt(spec.fork_length**2-spec.fork_offset**2))),scale(f,spec.fork_offset))

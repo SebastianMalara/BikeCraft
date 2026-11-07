@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **25 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **26 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -47,6 +47,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S23 · BC-012/016 | Pilotare coordinate sella o morsetto e rispettare il blocco telaio | V | V | V | ? | [CLI/MCP](../../tests/test_saddle_control_channels.py) · [UX](studio-ux.md#contratto-bc-012--posizione-sella-pilotante); convenzioni Pro non confrontate numericamente. |
 | S24 · BC-012 | Pilotare il BB dall’altezza minima dell’asse pedale e mantenerla cambiando la pedivella | V | V | V | ? | [Contratto](ground-metrics.md#altezza-minima-asse-pedale) · [Prove di transazione](../../tests/test_pedal_axle_height.py) · [MCP](../../tests/test_mcp.py). |
 | S25 · BC-012 | Pilotare X e Z del manubrio dal BB e mantenerle cambiando l’attacco | V | V | V | ? | [Contratto](parametric-components.md#coordinate-pilotanti-del-manubrio) · [Prove di transazione](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
+| S26 · BC-012 | Pilotare le due distanze dirette al manubrio dal BB e dal riferimento sella | V | V | V | ? | [Contratto](parametric-components.md#distanze-pilotanti-sellamanubrio-e-bbmanubrio) · [Prove](../../tests/test_handlebar_controls.py) · [MCP](../../tests/test_mcp.py). |
 
 ## Maturità e prossima rilevazione
 

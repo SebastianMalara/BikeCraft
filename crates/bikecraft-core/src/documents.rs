@@ -110,6 +110,7 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
                 "effective_top_tube_angle",
                 "front_center_head_length",
                 "handlebar_xy",
+                "handlebar_distances",
             ][..],
         ),
         (

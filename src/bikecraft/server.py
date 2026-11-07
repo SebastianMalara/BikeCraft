@@ -213,6 +213,9 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     With a mounted cockpit, mode="handlebar_xy" and values containing handlebar_x
     and handlebar_z (mm) drive the bar clamp center from the BB in frame coordinates.
     Omit the pair in subsequent edits to preserve it, including via front_end_changes.
+    With seating mounted as well, mode="handlebar_distances" uses bb_to_handlebar
+    and saddle_to_handlebar (mm) to the same clamp center. The saddle reference
+    is the configured point at full extension. Omit the pair to preserve both lengths.
     """
     payload = {"document": document.model_dump(mode="json"), "mode": mode,
                "values": values, "changes": changes, "constraints": constraints}

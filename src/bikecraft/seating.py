@@ -194,20 +194,36 @@ def resolve_seating(spec, geometry, frame):
                         'Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied.']}
 
 
+def seat_installation(frame):
+    from .geometry import seat_points
+    from .tubing import _path
+    top, corner = seat_points(frame)
+    tube = frame.tube_overrides.get('seat_tube')
+    if tube is not None:
+        points, _, _ = _path([0, 0, 0], top, tube.bends)
+        corner = points[-2]
+    return top, unit(sub(top, corner))
+
+
+def saddle_reference_offset(spec):
+    tilt = math.radians(spec.saddle_tilt_deg)
+    forward, normal = [math.cos(tilt), 0, math.sin(tilt)], [-math.sin(tilt), 0, math.cos(tilt)]
+    return add(add([-spec.post_setback_mm, 0, 0],
+                   scale(forward, spec.saddle_fore_aft_mm+spec.saddle_reference_offset_x_mm)),
+               scale(normal, spec.rail_to_top_mm+spec.saddle_reference_offset_z_mm))
+
+
+def extended_saddle_reference(spec, frame):
+    top, axis = seat_installation(frame)
+    return add(add(top, scale(axis, spec.exposed_length_mm)), saddle_reference_offset(spec))
+
+
 def solve_position_control(spec, frame):
     """Return (chord angle, exposure) for a full-extension saddle target."""
-    from .geometry import solve
     control=spec.position_control
     if control is None: return frame.seat_angle, spec.exposed_length_mm
-    geometry=solve(frame)
-    top=geometry['points']['seat_top']
-    axis=unit(sub(top,geometry['seat_path'][-2]))
-    tilt=math.radians(spec.saddle_tilt_deg)
-    forward=[math.cos(tilt),0,math.sin(tilt)]; normal=[-math.sin(tilt),0,math.cos(tilt)]
-    offset=[-spec.post_setback_mm,0,0]
-    if control.mode != 'clamp_xy':
-        offset=add(add(offset,scale(forward,spec.saddle_fore_aft_mm+spec.saddle_reference_offset_x_mm)),
-                   scale(normal,spec.rail_to_top_mm+spec.saddle_reference_offset_z_mm))
+    top, axis = seat_installation(frame)
+    offset = [-spec.post_setback_mm, 0, 0] if control.mode == 'clamp_xy' else saddle_reference_offset(spec)
     failure='Saddle position has no unique valid solution'
     def roots(base, direction, target_norm):
         b=sum(base[i]*direction[i] for i in (0,2))

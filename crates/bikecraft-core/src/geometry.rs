@@ -62,14 +62,8 @@ fn rounded_path(points: [P; 3], preferred: f64) -> CoreResult<Value> {
     samples.extend([exit, end]);
     Ok(json!({"points":points,"samples":samples,"radius":radius}))
 }
-pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
-    spec.validate()?;
-    let ha = spec.head_angle.to_radians();
+pub(crate) fn seat_points(spec: &FrameSpec) -> (P, P) {
     let sa = spec.seat_angle.to_radians();
-    let u = [-ha.cos(), 0., ha.sin()];
-    let f = [ha.sin(), 0., ha.cos()];
-    let ht = [spec.reach, 0., spec.stack];
-    let hb = sub(ht, scale(u, spec.head_length));
     let st = [
         -spec.seat_length * sa.cos(),
         0.,
@@ -80,6 +74,17 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         0.,
         spec.seat_bend_height,
     ];
+    (st, bend)
+}
+
+pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
+    spec.validate()?;
+    let ha = spec.head_angle.to_radians();
+    let u = [-ha.cos(), 0., ha.sin()];
+    let f = [ha.sin(), 0., ha.cos()];
+    let ht = [spec.reach, 0., spec.stack];
+    let hb = sub(ht, scale(u, spec.head_length));
+    let (st, bend) = seat_points(spec);
     let bb = [0., 0., 0.];
     let rear = [
         -(spec.chainstay.powi(2) - spec.bb_drop.powi(2)).sqrt(),

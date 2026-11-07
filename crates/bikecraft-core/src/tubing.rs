@@ -429,6 +429,11 @@ fn unique(mut values: Vec<f64>) -> Vec<f64> {
     values.dedup_by(|a, b| *a == *b);
     values
 }
+pub(crate) fn end_corner(start: P, end: P, bends: &[Bend]) -> CoreResult<P> {
+    let (points, _, _) = path(start, end, bends)?;
+    Ok(points[points.len() - 2])
+}
+
 pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     stock.validate()?;
     let (points, segments, length) = path(start, end, &stock.bends)?;

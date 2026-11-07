@@ -971,6 +971,14 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .map(|r| &r["seating"])
         .filter(|v| !v.is_null());
+    if let (Some(front), Some(seat)) = (front_end, seating) {
+        let (bb, saddle) = bikecraft_core::frontend::handlebar_distances(
+            p(&front["datums"]["handlebar_center"]),
+            p(&seat["datums"]["extended_saddle_reference"]),
+        );
+        controls["bb_to_handlebar"] = json!(bb);
+        controls["saddle_to_handlebar"] = json!(saddle);
+    }
     let drivetrain = resolved
         .as_ref()
         .map(|r| &r["drivetrain"])

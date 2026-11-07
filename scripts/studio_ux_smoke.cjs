@@ -417,6 +417,48 @@ async function exerciseHandlebarPosition(page) {
   }));
   assert.ok(Math.abs(reopened.controls.handlebar_x - target) < 1e-8);
   assert.ok(Math.abs(reopened.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+
+  await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
+  assert.equal(await frontMode.locator('option[value="handlebar_distances"]').isDisabled(), true);
+  await openPanel(page, 'panel-seating', 'Enter');
+  const seated = await editAndReadPreview(page, () => page.locator('#attach-seating').press('Enter'));
+  await openPanel(page, 'panel-geometry', 'Enter');
+  if (await advanced.getAttribute('open') === null) await advanced.locator('summary').press('Enter');
+  const distances = await editAndReadPreview(page, () => frontMode.selectOption('handlebar_distances'));
+  assertExactPosition(distances, seated);
+  await advanced.locator('summary').press('Space');
+  const bb = page.locator('#field-bb_to_handlebar');
+  const saddle = page.locator('#field-saddle_to_handlebar');
+  assert.equal(await bb.isEditable(), true);
+  assert.equal(await saddle.isEditable(), true);
+  const directTarget = Math.round(distances.controls.bb_to_handlebar + 5);
+  const fitted = await editAndReadPreview(page, () => bb.fill(String(directTarget)));
+  assert.ok(Math.abs(fitted.controls.bb_to_handlebar - directTarget) < 1e-8);
+  await bb.fill('1');
+  await page.locator('#field-bb_to_handlebar[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(), /posizione stabile/i);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await bb.inputValue()), directTarget);
+  await bb.locator('xpath=ancestor::section[1]').screenshot({path: path.join(artifacts, 'bikecraft-ux-bar-distances-mobile.png')});
+  await assertNoHorizontalOverflow(page);
+
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await page.locator('[data-select-front-end="stem"]').press('Enter');
+  const refitted = await editAndReadPreview(page, () => stem.fill(String(mounted.document.front_end.stem_length_mm + 15)));
+  assert.ok(Math.abs(refitted.controls.bb_to_handlebar - directTarget) < 1e-8);
+  assert.ok(Math.abs(refitted.controls.saddle_to_handlebar - fitted.controls.saddle_to_handlebar) < 1e-8);
+
+  const fittedDownload = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const fittedFile = await fittedDownload;
+  const fittedBytes = await fs.readFile(await fittedFile.path());
+  assert.equal(JSON.parse(fittedBytes).frame.constraints.mode, 'handlebar_distances');
+  const restoredFit = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: fittedFile.suggestedFilename(), mimeType: 'application/json', buffer: fittedBytes,
+  }));
+  assert.ok(Math.abs(restoredFit.controls.bb_to_handlebar - directTarget) < 1e-8);
+  assert.ok(Math.abs(restoredFit.controls.saddle_to_handlebar - fitted.controls.saddle_to_handlebar) < 1e-8);
 }
 
 async function exerciseMass(page) {
