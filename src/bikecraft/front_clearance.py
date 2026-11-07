@@ -1,0 +1,131 @@
+"""Study-envelope distances for a rigid fork and the down tube."""
+import math
+
+from .geometry import add, cross, norm, scale, sub
+from .steering import EPSILON, classify, dot, prism_clearance, prism_vertices
+
+
+def elliptical_prism(start, end, u, v, a, b):
+    axis = sub(end, start)
+    length = norm(axis)
+    return {
+        'origin_mm': start, 'x_axis': u, 'y_axis': v, 'z_axis': scale(axis, 1/length), 'height_mm': length,
+        'outline_mm': [[a*math.cos(i*math.tau/24), b*math.sin(i*math.tau/24)] for i in range(24)],
+    }
+
+
+def cylinder_distance(point, start, axis, length, radius):
+    v = sub(point, start)
+    longitudinal = dot(v, axis)
+    radial = norm(sub(v, scale(axis, longitudinal))) - radius
+    cap = max(-longitudinal, longitudinal-length)
+    return math.hypot(max(radial, 0), max(cap, 0)) + min(max(radial, cap), 0)
+
+
+def bounded_prism(prism, distance, tolerance, radius):
+    result = prism_clearance(prism, distance, tolerance)
+    error = radius*(1-math.cos(math.pi/24))
+    lower, upper = result['lower_mm']-error, result['upper_mm']
+    return {**result, 'lower_mm': lower, 'status': classify(lower, upper),
+            'within_tolerance': upper-lower <= tolerance+2*EPSILON}
+
+
+class DownTube:
+    def __init__(self, geometry):
+        custom = geometry.get('tubing', {}).get('down_tube')
+        self.prism = None
+        if custom is None:
+            tube = geometry['tubes']['down_tube']
+            start, end = tube['start'], tube['end']
+            tangent = scale(sub(end, start), 1/norm(sub(end, start)))
+            self.set_prism(start, end, [0,1,0], cross(tangent, [0,1,0]),
+                           tube['stock']['od']/2, tube['stock']['od']/2)
+            return
+        sections = custom['sections']
+        segments = custom['path']['segments']
+        first, last = sections[0], sections[-1]
+        profile = first['section']
+        if len(segments) == 1 and profile['kind'] in ('round', 'oval') and all(
+                all(s['section'][key] == profile[key] for key in ('width_mm', 'height_mm'))
+                for s in sections):
+            self.set_prism(first['origin_mm'], last['origin_mm'], first['axis_u'], first['axis_v'],
+                           profile['width_mm']/2, profile['height_mm']/2)
+            return
+
+        self.basis = 'bounded_profile_envelope'
+        self.vertices = [add(s['origin_mm'], add(scale(s['axis_u'], u), scale(s['axis_v'], v)))
+                         for s in sections for u,v in s['section']['outer']]
+        self.witnesses = self.vertices + [s['origin_mm'] for s in sections]
+        curvature = max((1/p['radius_mm'] for p in segments if p['kind'] == 'arc'), default=0)
+        self.spans = []
+        for a,b in zip(sections, sections[1:]):
+            length = b['s_mm'] - a['s_mm']
+            width, height = [max(a['section'][key], b['section'][key])/2 for key in ('width_mm','height_mm')]
+            profile_radius = max(width,height) if profile['kind'] in ('round','oval') else math.hypot(width,height)
+            radius = profile_radius + curvature*length**2/8
+            start, end = a['origin_mm'], b['origin_mm']
+            n = max(1, math.ceil(norm(sub(end,start))/8))
+            grid = [add(start, scale(sub(end,start), i/n)) for i in range(n+1)]
+            self.spans.append((grid, norm(sub(end,start))/n, radius))
+
+    def set_prism(self, start, end, u, v, a, b):
+        self.prism = elliptical_prism(start, end, u, v, a, b)
+        self.radius = max(a,b)
+        self.vertices = prism_vertices(self.prism)
+        self.basis = 'straight_ellipse'
+
+    def motion_radius(self, origin, axis):
+        def perpendicular(point):
+            return norm(cross(sub(point, origin), axis))
+        if self.prism:
+            return max(perpendicular(self.prism['origin_mm']),
+                       perpendicular(add(self.prism['origin_mm'], scale(self.prism['z_axis'], self.prism['height_mm'])))) + self.radius
+        return max(max(perpendicular(grid[0]), perpendicular(grid[-1]))+r for grid, _, r in self.spans)
+
+    def clearance(self, distance, tolerance):
+        if self.prism:
+            return bounded_prism(self.prism, distance, tolerance, self.radius)
+        witness = min(self.witnesses, key=lambda p: round(distance(p),8))
+        upper = distance(witness) + EPSILON
+        lower = math.inf
+        for grid, length, radius in self.spans:
+            values = [distance(p) for p in grid]
+            bound = min(max(a-length,b-length,(a+b-length)/2) for a,b in zip(values, values[1:]))
+            lower = min(lower, bound-radius-EPSILON)
+        return {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
+                'witness_mm': witness, 'within_tolerance': upper-lower <= tolerance+2*EPSILON}
+
+
+class FrontClearances:
+    def __init__(self, solved, origin, axis):
+        self.tube = DownTube(solved['geometry'])
+        self.crown = next((p for p in (solved['front_end'] or {}).get('primitives', [])
+                           if p['id'] == 'fork_crown'), None)
+        radius = self.tube.motion_radius(origin, axis)
+        self.radii = {'tire_to_down_tube': radius}
+        if self.crown:
+            self.radii['crown_to_down_tube'] = radius
+            start, end = self.crown['start_mm'], self.crown['end_mm']
+            self.crown_length = norm(sub(end,start))
+            self.crown_axis = scale(sub(end,start), 1/self.crown_length)
+            self.crown_radius = self.crown['diameter_mm']/2
+            u = [1,0,0]
+            self.crown_prism = elliptical_prism(start, end, u, cross(self.crown_axis,u),
+                                                self.crown_radius, self.crown_radius)
+
+    def at(self, tire_distance, inverse, tolerance):
+        result = {'tire_to_down_tube': self.tube.clearance(tire_distance,tolerance)}
+        if self.crown:
+            result['crown_to_down_tube'] = self.tube.clearance(
+                lambda p: cylinder_distance(inverse(p), self.crown['start_mm'], self.crown_axis,
+                                            self.crown_length, self.crown_radius), tolerance)
+        return result
+
+    def scene(self, rotate, tire_distance, tolerance):
+        vertices = {'down_tube': self.tube.vertices}
+        extra = {}
+        if self.crown:
+            vertices['crown'] = [rotate(p) for p in prism_vertices(self.crown_prism)]
+            extra['crown_to_tire'] = bounded_prism(self.crown_prism, tire_distance, tolerance, self.crown_radius)
+            extra['crown_to_tire']['witness_mm'] = rotate(extra['crown_to_tire']['witness_mm'])
+        return vertices, extra

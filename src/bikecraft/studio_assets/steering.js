@@ -1,5 +1,10 @@
 const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const labels = {left: "Piede sinistro", right: "Piede destro"};
+const labels = {
+  left: "Piede sinistro", right: "Piede destro",
+  crown_to_down_tube: "Corona–obliquo",
+  tire_to_down_tube: "Pneumatico–obliquo",
+  crown_to_tire: "Corona–pneumatico",
+};
 const states = {separated: "Separati", overlap: "Sovrapposizione", indeterminate: "Indeterminato"};
 const ns = "http://www.w3.org/2000/svg";
 
@@ -22,9 +27,12 @@ function hull(vertices) {
 
 function draw(svg, result) {
   const title = document.createElementNS(ns, "title");
-  title.textContent = "Pianta dello pneumatico sterzato e delle scarpe";
+  title.textContent = result.front_vertices_mm
+    ? "Pianta della forcella, dello pneumatico e del tubo obliquo"
+    : "Pianta dello pneumatico sterzato e delle scarpe";
+  svg.setAttribute("aria-label", title.textContent);
   svg.replaceChildren(title);
-  const shapes = [["tire", result.tire_vertices_mm], ...Object.entries(result.shoe_vertices_mm)];
+  const shapes = [["tire", result.tire_vertices_mm], ...Object.entries(result.front_vertices_mm ?? result.shoe_vertices_mm)];
   const points = [];
   for (const [name, vertices] of shapes) {
     const outline = hull(vertices);
@@ -40,7 +48,7 @@ function draw(svg, result) {
   const fork = document.createElementNS(ns, "line");
   for (const [key, value] of Object.entries({x1: cx, y1: -cy, x2: ax, y2: -ay})) fork.setAttribute(key, value);
   svg.append(fork);
-  for (const [side, row] of Object.entries(result.feet)) {
+  for (const [side, row] of Object.entries(result.front_clearances ?? result.feet)) {
     const [x, y] = row.witness_mm;
     const marker = document.createElementNS(ns, "circle");
     for (const [key, value] of Object.entries({cx: x, cy: -y, r: 4})) marker.setAttribute(key, value);
@@ -60,6 +68,7 @@ function metric(row) {
 
 export function bindSteering({entry, dialog, currentDocument, request, openShoes}) {
   const get = (name) => dialog.querySelector("#steering-" + name);
+  const analysis = get("analysis");
   const angle = get("angle");
   const slider = get("slider");
   const step = get("step");
@@ -72,11 +81,38 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   let snapshot, timer, lastSweep = false;
   let sequence = 0;
 
+  function resetMode() {
+    const front = analysis.value === "front";
+    const limit = front ? 110 : 70;
+    angle.min = slider.min = -limit;
+    angle.max = slider.max = limit;
+    if (!angle.checkValidity()) angle.value = 0;
+    slider.value = angle.value;
+    angle.removeAttribute("aria-invalid");
+    get("help").textContent = front
+      ? "Scegli una posa o analizza l’intervallo da −110° a +110°. La scansione copre le pose di studio, anche oltre un eventuale fine corsa."
+      : "Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.";
+    get("legend").textContent = front
+      ? "In pianta, verde indica il pneumatico, blu la corona e grigio il tubo obliquo. I punti indicano i campioni più vicini."
+      : "In pianta la gomma è verde e le scarpe sono ocra. I punti indicano il campione più vicino in ciascuna scarpa.";
+    get("scope").textContent = front
+      ? "Geometria di studio a forcella rigida. Parafango, sospensione e sporgenze della forcella richiedono verifiche dedicate."
+      : "I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.";
+    summary.replaceChildren();
+    pose.replaceChildren();
+    plot.setAttribute("hidden", "");
+    for (const name of ["legend", "no-shoes", "no-crown", "profile-note", "retry"]) get(name).hidden = true;
+  }
+
   function showPose(result) {
     draw(plot, result);
     plot.removeAttribute("hidden");
-    const items = Object.entries(result.feet);
-    get("no-shoes").hidden = items.length > 0;
+    const items = Object.entries(result.front_clearances ?? result.feet);
+    const front = Boolean(result.front_clearances);
+    get("legend").hidden = false;
+    get("no-shoes").hidden = front || items.length > 0;
+    get("no-crown").hidden = !front || Boolean(result.front_clearances.crown_to_tire);
+    get("profile-note").hidden = result.down_tube_basis !== "bounded_profile_envelope";
     pose.replaceChildren(...items.map(([side, row]) => {
       const item = document.createElement("li");
       item.textContent = `${labels[side]} · ${metric(row)}`;
@@ -92,15 +128,15 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   }
 
   function showSweep(result) {
-    const {samples, feet, step_deg: actual} = result.sweep;
+    const {samples, front_clearances: front, feet, step_deg: actual} = result.sweep;
     if (!samples.length) {
       summary.textContent = "Aggiungi almeno una scarpa per calcolare la scansione.";
       return;
     }
     const caption = document.createElement("p");
-    caption.textContent = `${samples.length} pose da −70° a +70° · passo effettivo ${mm.format(actual)}°.`;
+    caption.textContent = `${samples.length} pose da −${angle.max}° a +${angle.max}° · passo effettivo ${mm.format(actual)}°.`;
     const list = document.createElement("ul");
-    for (const [side, row] of Object.entries(feet)) {
+    for (const [side, row] of Object.entries(front ?? feet)) {
       const item = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = `${labels[side]} · ${metric(row)} sull’intervallo. `;
@@ -122,12 +158,12 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
     if (invalid) {
       invalid.setAttribute("aria-invalid", "true");
       if (withSweep) invalid.focus();
-      status.textContent = invalid === angle ? "Scegli un angolo da −70° a +70°." : "Scegli un passo da 1° a 35°.";
+      status.textContent = invalid === angle ? `Scegli un angolo da −${angle.max}° a +${angle.max}°.` : "Scegli un passo da 1° a 35°.";
       return;
     }
     sweep.disabled = withSweep;
     status.textContent = withSweep ? "Scansione in corso…" : "Calcolo della posa…";
-    const payload = {document: snapshot, angle_deg: angle.valueAsNumber};
+    const payload = {document: snapshot, angle_deg: angle.valueAsNumber, analysis: analysis.value};
     if (withSweep) payload.step_deg = step.valueAsNumber;
     try {
       const result = await request(payload);
@@ -157,11 +193,8 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
     angle.removeAttribute("aria-invalid");
     step.removeAttribute("aria-invalid");
     slider.value = 0;
-    summary.replaceChildren();
-    pose.replaceChildren();
+    resetMode();
     status.textContent = "";
-    plot.setAttribute("hidden", "");
-    get("no-shoes").hidden = true;
     dialog.showModal();
     schedule();
   });
@@ -173,6 +206,10 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   dialog.addEventListener("close", () => {
     clearTimeout(timer);
     sequence++;
+  });
+  analysis.addEventListener("change", () => {
+    resetMode();
+    schedule();
   });
   slider.addEventListener("input", () => selectAngle(slider.value));
   angle.addEventListener("input", () => {

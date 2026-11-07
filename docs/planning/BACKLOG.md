@@ -38,6 +38,13 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-021 — Personalizzazione, distribuzione e archivio condiviso](https://github.com/SebastianMalara/BikeCraft/issues/21) | P3 | BC-018 | Pianificata |
 | [BC-022 — Analisi avanzate, regole e postprocessor CNC](https://github.com/SebastianMalara/BikeCraft/issues/22) | P3 | BC-003, BC-013, BC-015 | Pianificata |
 
+## Ergonomia e qualità visiva di Studio
+
+- [#68 · Revisione ergonomica e usabilità](https://github.com/SebastianMalara/BikeCraft/issues/68). Misurare i flussi di progettazione e verificare reperibilità dei comandi, carico dell’ispettore, recupero dagli errori e accessibilità.
+- [#69 · Wow-ification della GUI](https://github.com/SebastianMalara/BikeCraft/issues/69). Definire la qualità visiva del canvas e dell’interfaccia, con confronto prima e dopo, leggibilità e prove di prestazione.
+
+Entrambe fanno capo a [BC-018](https://github.com/SebastianMalara/BikeCraft/issues/18).
+
 ## Percorso architetturale Rust / WebAssembly
 
 Direzione approvata il 6 novembre 2026; le attività seguenti avanzano per incrementi verificati. La [specifica bikecraft-core](../specs/bikecraft-core.md) definisce un nucleo condiviso per Studio, CLI e MCP, con SolidCraft come backend CAD. Proa è escluso. Queste attività accompagnano le tappe funzionali senza sostituirle o dichiarare nuova copertura.

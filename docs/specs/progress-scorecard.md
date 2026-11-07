@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera quattro famiglie ass
 
 ## Come leggere la tabella
 
-Il campione comprende **34 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **35 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -38,7 +38,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S14 · BC-014 | Configurare corone/pignoni generici e calcolare rapporti | V | V | V | ? | [Trasmissione](drivetrain-assembly.md); freni, denti e catena reale restano aperti. |
 | S15 · BC-015 | Calcolare massa e baricentro con basi, mancanti e limiti dichiarati | V | V | V | ? | [Testimoni](../../tests/test_mass_bounds.py) · [contratto](mass-bom.md); tolleranze geometriche degli appoggi non propagate. |
 | S16 · BC-016 | Applicare formule Fit Advisor e modello completo del rider | N | N | N | ? | [Matrice](bikecad-coverage.md): sella/reggisella generici sono solo prerequisiti. |
-| S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | P | P | P | ? | [Contratto](steering-study.md). Disponibile la coppia scarpa–gomma; restano gli altri componenti. |
+| S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | P | P | P | ? | [Contratto](steering-study.md). Disponibili le coppie per scarpa, pneumatico, corona e obliquo; restano gli altri componenti. |
 | S18 · BC-017 | Confrontare due configurazioni e quote cambiate | P | ? | V | ? | [Confronto documenti](../../tests/test_core_contract.py); la vista grafica e il pacchetto tavole completo restano aperti. |
 | S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
 | S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | N | N | N | ? | [Backlog](../planning/BACKLOG.md): un output CNC produttivo richiede postprocessor e profilo macchina verificati. |
@@ -56,6 +56,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S32 · BC-014 | Configurare il freno a pattino a foro centrale o due perni e misurare portata e sporgenza | V | V | V | ? | [Contratto](disc-brake-assembly.md#freni-a-pattino) · [Prove](../../tests/test_rim_brakes.py). Pista frenante e accoppiamento reale da verificare. |
 | S33 · BC-014 | Configurare piede e tacchetta per lato e misurare punta e tallone dal pedale | V | V | V | ? | [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Prove](../../tests/test_pedal_fit.py). Ritenzione e interferenze in movimento restano aperte. |
 | S34 · BC-010 | Ruotare l’avantreno e misurare i limiti scarpa–pneumatico da −70° a +70° | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Profilo parametrico alla fase impostata. |
+| S35 · BC-010 | Verificare la corona generica e il pneumatico rispetto all’obliquo lungo la sterzata | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Corona cilindrica, forcella rigida e ingombro esterno del tubo. |
 
 ## Maturità e prossima rilevazione
 

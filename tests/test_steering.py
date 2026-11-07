@@ -94,3 +94,54 @@ def test_section_distance_has_known_sign_and_diagonal():
     assert signed_section_distance((0, 306), profile) == -4
     assert signed_section_distance((15, 314), profile) == 5
     assert signed_section_distance((12, 305), profile) == 0
+
+
+def test_front_study_bounds_and_rigid_pair(core):
+    bare = frame(core)
+    no_crown = core('project.steering', {'document': bare, 'analysis': 'front', 'angle_deg': 110})
+    assert set(no_crown['front_clearances']) == {'tire_to_down_tube'}
+    assert set(no_crown['front_vertices_mm']) == {'down_tube'}
+    for analysis, angle in [('front', 111), ('toe', 90), ('other', 0)]:
+        with pytest.raises(ValueError):
+            core('project.steering', {'document': bare, 'analysis': analysis, 'angle_deg': angle})
+
+    mounted = core('assembly.front_end', {'document': bare})['document']
+    straight = core('project.steering', {'document': mounted, 'analysis': 'front'})
+    turned = core('project.steering', {'document': mounted, 'analysis': 'front', 'angle_deg': 97, 'step_deg': 22})
+    pairs = {'tire_to_down_tube', 'crown_to_down_tube', 'crown_to_tire'}
+    assert turned['down_tube_basis'] == 'straight_ellipse'
+    assert set(turned['front_clearances']) == pairs
+    assert [r['angle_deg'] for r in turned['sweep']['samples']] == list(range(-110, 111, 22))
+    assert set(turned['sweep']['front_clearances']) == pairs - {'crown_to_tire'}
+    assert straight['front_clearances']['crown_to_down_tube']['status'] == 'separated'
+    assert turned['front_clearances']['crown_to_down_tube']['status'] == 'overlap'
+    for pair, row in turned['front_clearances'].items():
+        assert row['lower_mm'] <= row['upper_mm']
+        if pair in turned['sweep']['front_clearances']:
+            assert turned['sweep']['front_clearances'][pair]['lower_mm'] <= row['upper_mm']
+    a, b = [r['front_clearances']['crown_to_tire'] for r in (straight, turned)]
+    assert (a['lower_mm'], a['upper_mm']) == pytest.approx((b['lower_mm'], b['upper_mm']))
+    assert math.dist(a['witness_mm'], b['witness_mm']) > 1
+    assert math.dist(a['witness_mm'], straight['front_axle_mm']) == pytest.approx(
+        math.dist(b['witness_mm'], turned['front_axle_mm']))
+
+
+def test_cylinder_distance_has_known_sign_and_corner():
+    from bikecraft.front_clearance import cylinder_distance
+
+    assert cylinder_distance([3, 0, 6], [0, 0, 0], [0, 0, 1], 10, 4) == -1
+    assert cylinder_distance([7, 0, 14], [0, 0, 0], [0, 0, 1], 10, 4) == 5
+
+
+@pytest.mark.parametrize('widths,basis', [((44, 44), 'straight_ellipse'), ((44, 51), 'bounded_profile_envelope')])
+def test_down_tube_basis(core, widths, basis):
+    document = frame(core)
+    document['geometry']['tube_overrides'] = {'down_tube': {
+        'source': 'Synthetic study tube', 'stock_length_mm': 1000, 'roll_deg': 20,
+        'stations': [{'s_mm': s, 'kind': 'oval', 'width_mm': w, 'height_mm': 34, 'wall_mm': 1.2}
+                     for s, w in zip((0, 1000), widths)],
+    }}
+    result = core('project.steering', {'document': document, 'analysis': 'front'})
+    assert result['down_tube_basis'] == basis
+    row = result['front_clearances']['tire_to_down_tube']
+    assert row['lower_mm'] <= row['upper_mm']

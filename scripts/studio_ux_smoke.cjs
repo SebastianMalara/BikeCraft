@@ -426,7 +426,7 @@ async function exerciseSteering(page) {
   await openPanel(page, 'panel-cockpit', 'Enter');
   const entry = page.getByRole('button', {name: 'Studia la sterzata', exact: true});
   await entry.press('Enter');
-  const dialog = page.getByRole('dialog', {name: 'Sterzo e distanza dalla scarpa'});
+  const dialog = page.getByRole('dialog', {name: 'Studio della sterzata'});
   await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
   await dialog.getByRole('button', {name: 'Configura scarpe'}).press('Enter');
   await assertOpenPanel(page, 'panel-drivetrain');
@@ -466,6 +466,34 @@ async function exerciseSteering(page) {
   await dialog.waitFor({state: 'hidden'});
   assert.equal(await entry.evaluate((button) => document.activeElement === button), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), setup.document);
+
+  await entry.press('Enter');
+  const mode = dialog.getByLabel('Ingombri da controllare');
+  await mode.selectOption('front');
+  await dialog.getByText(/Pneumatico–obliquo/).waitFor();
+  await dialog.getByText(/Per controllare la corona/).waitFor();
+  await angle.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
+  await entry.press('Enter');
+  await angle.fill('110');
+  await dialog.getByText('Posa a 110°.', {exact: true}).waitFor();
+  await dialog.getByText(/Corona–pneumatico/).waitFor();
+  await step.fill('22');
+  await sweep.press('Enter');
+  await dialog.getByText(/11 pose da −110° a \+110°/).waitFor();
+  assert.equal(await dialog.locator('[data-steering-part="down_tube"]').isVisible(), true);
+  assert.equal(await dialog.locator('[data-steering-part="crown"]').isVisible(), true);
+  assert.equal(await dialog.getByText(/Per controllare la corona/).isVisible(), false);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-front-clearance-mobile.png')});
+  await mode.selectOption('toe');
+  await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
+  assert.equal(await angle.getAttribute('max'), '70');
+  await angle.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((button) => document.activeElement === button), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
 async function exerciseDriveSizing(page) {

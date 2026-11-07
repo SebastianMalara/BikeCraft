@@ -179,7 +179,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
-        "project.steering" => &["document", "angle_deg", "step_deg", "tolerance_mm"],
+        "project.steering" => &[
+            "document",
+            "angle_deg",
+            "step_deg",
+            "tolerance_mm",
+            "analysis",
+        ],
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
@@ -262,6 +268,19 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.steering" => {
+            let front = match p.get("analysis") {
+                None => false,
+                Some(v) if v == "toe" => false,
+                Some(v) if v == "front" => true,
+                _ => {
+                    return Err(CoreError::new(
+                        "validation_error",
+                        "/payload/analysis",
+                        "Analysis must be toe or front",
+                    ))
+                }
+            };
+            let limit = if front { 110. } else { 70. };
             let number = |key: &str, min: f64, max: f64| {
                 p[key]
                     .as_f64()
@@ -275,7 +294,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     })
             };
             let angle = if p.get("angle_deg").is_some() {
-                number("angle_deg", -70., 70.)?
+                number("angle_deg", -limit, limit)?
             } else {
                 0.
             };
@@ -295,6 +314,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 angle,
                 step,
                 tolerance,
+                front,
             )
         }
 
