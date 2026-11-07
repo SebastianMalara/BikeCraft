@@ -569,10 +569,11 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
                   paper: Literal["a4", "a3", "letter"] = "a4",
                   orientation: Literal["landscape", "portrait"] = "landscape",
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
-                  title: str = "", subtitle: str = "", grid: bool = False) -> dict:
+                  title: str = "", subtitle: str = "", grid: bool = False,
+                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en"] = "it") -> dict:
     """Render a physical SVG sheet with revision and a 50 mm paper ruler. Scale is a denominator, or null for automatic fit."""
     return native_runtime.drawing_sheet(document, view, paper=paper, orientation=orientation,
-        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid)
+        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid, font=font, language=language)
 
 
 @mcp.tool()

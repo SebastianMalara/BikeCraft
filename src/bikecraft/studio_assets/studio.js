@@ -21,6 +21,7 @@ import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
+import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
@@ -32,6 +33,9 @@ const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
 const fields = $("#fields");
+const preferences = bindPreferences({
+  entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
+});
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
 async function drawingRequest(operation, payload) {
@@ -58,7 +62,7 @@ const drawingComparison = bindDrawingComparison({
   request: drawingRequest, download, onCoreError: onExportCoreError,
 });
 const drawingSheet = bindDrawingSheet({
-  entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
+  entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
   current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
   render: (document, view, settings) => core.request(++revision, {
     operation: "studio.sheet", view, payload: {document, settings},
@@ -117,7 +121,7 @@ const modeOptions = {
 const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
 let documentState, token, drag, geometryControls, lastResult, coreResources, retryCoreAction;
 let constraints = defaultConstraints;
-let view = "side";
+let view = preferences.current().start_view;
 let renderedView = view;
 let revision = 0;
 let timer;
@@ -3355,6 +3359,10 @@ $("#save").addEventListener("click", () => {
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
+  if (drawing.dataset.grid === "hide") {
+    svg.querySelector('rect[fill="url(#bike-grid)"]')?.remove();
+    svg.querySelector("#bike-grid")?.remove();
+  }
   if (drawing.dataset.rearClearPlan === "true") {
     for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain], [data-brake]")) overlay.remove();
   }

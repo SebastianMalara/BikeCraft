@@ -52,6 +52,40 @@ enum Units {
     In,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Font {
+    #[default]
+    Sans,
+    Mono,
+}
+
+impl Font {
+    fn family(self) -> &'static str {
+        match self {
+            Self::Sans => "system-ui,sans-serif",
+            Self::Mono => "DejaVu Sans Mono,monospace",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Language {
+    #[default]
+    It,
+    En,
+}
+
+impl Language {
+    fn choose<'a>(self, italian: &'a str, english: &'a str) -> &'a str {
+        match self {
+            Self::It => italian,
+            Self::En => english,
+        }
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Settings {
@@ -62,6 +96,8 @@ pub(crate) struct Settings {
     title: String,
     subtitle: String,
     grid: bool,
+    font: Font,
+    language: Language,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -198,10 +234,11 @@ pub(crate) fn compose(
     settings: &Settings,
     render: impl Fn(Style) -> CoreResult<(Drawing, Value)>,
 ) -> CoreResult<Value> {
+    let language = settings.language;
     let view_label = match view {
-        "side" => "Vista laterale",
-        "top" => "Pianta carro",
-        "cockpit" => "Pianta cockpit",
+        "side" => language.choose("Vista laterale", "Side view"),
+        "top" => language.choose("Pianta carro", "Rear triangle plan"),
+        "cockpit" => language.choose("Pianta cockpit", "Cockpit plan"),
         _ => return Err(invalid("/payload/view", "Vista della tavola non valida.")),
     };
     let [short, long] = settings.paper.size();
@@ -251,13 +288,44 @@ pub(crate) fn compose(
         Orientation::Portrait => "verticale",
         Orientation::Landscape => "orizzontale",
     };
+    let orientation_label = match settings.orientation {
+        Orientation::Portrait => language.choose(orientation, "portrait"),
+        Orientation::Landscape => language.choose(orientation, "landscape"),
+    };
     let paper = settings.paper.label();
     let units = style.unit();
-    let units_label = if units == "in" { "pollici" } else { "mm" };
+    let units_label = if units == "in" {
+        language.choose("pollici", "inches")
+    } else {
+        "mm"
+    };
+    let sheet_label = language.choose("Tavola tecnica", "Technical drawing");
+    let unit_heading = language.choose("quote in", "dimensions in");
+    let revision_label = language.choose("Revisione", "Revision");
+    let ruler_label = language.choose("50 mm sul foglio", "50 mm on paper");
+    let family = settings.font.family();
     let subtitle = settings.subtitle.trim();
     let x = (width - drawn_w) / 2.;
     let y = MARGIN + (available_h - drawn_h) / 2.;
     let inner = drawing.svg.strip_prefix("<svg ").expect("generated SVG");
+    let inner = match settings.font {
+        Font::Sans => std::borrow::Cow::Borrowed(inner),
+        Font::Mono => std::borrow::Cow::Owned(
+            inner
+                .replace(
+                    "font-family=\"system-ui,sans-serif\"",
+                    "font-family=\"DejaVu Sans Mono,monospace\"",
+                )
+                .replace(
+                    "font-family=\"system-ui\"",
+                    "font-family=\"DejaVu Sans Mono,monospace\"",
+                )
+                .replace(
+                    "font-family=\"sans-serif\"",
+                    "font-family=\"DejaVu Sans Mono,monospace\"",
+                ),
+        ),
+    };
     let omitted: Vec<_> = annotations["annotations"]
         .as_array()
         .into_iter()
@@ -267,18 +335,18 @@ pub(crate) fn compose(
         .collect();
     let metadata = json!({"omitted_annotations":omitted,"revision":revision,"paper":paper,"orientation":orientation,
         "page_mm":[width,height],"scale":scale,"units":units,"view":view,
-        "model_mm":drawing.size,"drawn_mm":[drawn_w,drawn_h],"ruler_mm":50});
+        "font":settings.font,"language":language,"model_mm":drawing.size,"drawn_mm":[drawn_w,drawn_h],"ruler_mm":50});
     let mut svg = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" viewBox="0 0 {width} {height}" role="img" aria-label="Tavola tecnica"><title>{}</title><metadata>{}</metadata><rect width="{width}" height="{height}" fill="white"/><svg x="{x:.6}" y="{y:.6}" width="{drawn_w:.6}" height="{drawn_h:.6}" {inner}<rect x="{MARGIN}" y="{MARGIN}" width="{available_w}" height="{}" fill="none" stroke="#365149" stroke-width=".3"/><path d="M{MARGIN} {bottom}h{available_w}" stroke="#365149" stroke-width=".3"/>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" viewBox="0 0 {width} {height}" role="img" aria-label="{sheet_label}"><title>{}</title><metadata>{}</metadata><rect width="{width}" height="{height}" fill="white"/><svg x="{x:.6}" y="{y:.6}" width="{drawn_w:.6}" height="{drawn_h:.6}" {inner}<rect x="{MARGIN}" y="{MARGIN}" width="{available_w}" height="{}" fill="none" stroke="#365149" stroke-width=".3"/><path d="M{MARGIN} {bottom}h{available_w}" stroke="#365149" stroke-width=".3"/>"##,
         super::esc(&title),
         super::esc(&metadata.to_string()),
         height - 2. * MARGIN,
     );
     let title_font = 4.5_f64.min((available_w - 8.) / title.chars().count().max(1) as f64);
     let line_font = 3.2_f64.min((available_w - 8.) / subtitle.chars().count().max(1) as f64);
-    write!(svg, r##"<g font-family="system-ui,sans-serif" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation} · 1:{scale} · quote in {units_label}</text><text x="14" y="{}" font-size="3">Revisione {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
+    write!(svg, r##"<g font-family="{family}" fill="#1c302a"><text x="14" y="{}" font-weight="600" font-size="{title_font:.2}">{}</text><text x="14" y="{}" font-size="{line_font:.2}">{}</text><text x="14" y="{}" font-size="3">{view_label} · {paper} {orientation_label} · 1:{scale} · {unit_heading} {units_label}</text><text x="14" y="{}" font-size="3">{revision_label} {}</text>"##, bottom+8., super::esc(&title), bottom+14., super::esc(subtitle), bottom+22.,bottom+29.,&revision[..12]).unwrap();
     let r = width - MARGIN - 54.;
     let ry = bottom + 23.;
-    write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">50 mm sul foglio</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
+    write!(svg, r##"<path id="paper-ruler-50mm" d="M{r} {ry}h50 M{r} {}v4 M{} {}v4" fill="none" stroke="#1c302a" stroke-width=".3"/><text x="{r}" y="{}" font-size="3">{ruler_label}</text></g></svg>"##, ry-2.,r+50.,ry-2.,bottom+29.).unwrap();
     Ok(json!({"svg":svg,"sheet":metadata}))
 }

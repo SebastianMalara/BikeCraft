@@ -753,6 +753,7 @@ def main():
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
         ('painted-side', painted, 'side', {}),
+        ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
     ]:
         payload = {'document':document,'view':view,'settings':settings}
@@ -781,6 +782,15 @@ def main():
             'settings':{'format':format,'size':{'kind':'width','width_px':width}},
             'base64':native['result']['content_base64'],
         })
+    mono = next(case for case in sheets if case['label'] == 'monospaced-english')
+    raster_payload = {**mono['payload'], 'format':'png', 'dpi':72}
+    raster = native_execute({'contract_version':1,'operation':'studio.raster','payload':raster_payload})
+    assert raster['ok'], raster
+    images.append({
+        'svg':mono['native']['result']['svg'],
+        'settings':{'format':'png','size':{'kind':'paper','dpi':72,'page_mm':mono['native']['result']['sheet']['page_mm']}},
+        'base64':raster['result']['content_base64'],
+    })
     construction = {
         'documents':[road, gravel, assembly],
         'fields':['bb_drop_mm', 'reach_mm', 'wheelbase_frame_mm', 'wheelbase_ground_mm', 'head_angle_ground_deg'],

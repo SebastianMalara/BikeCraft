@@ -130,6 +130,8 @@ def _main():
     p.add_argument('--orientation',choices=['landscape','portrait'],default='landscape')
     p.add_argument('--scale',type=int,help='Denominator, e.g. 10 for 1:10. Omit for automatic fit.')
     p.add_argument('--units',choices=['mm','in'],default='mm')
+    p.add_argument('--font',choices=['sans','mono'],default='sans',help='Typeface used on the sheet')
+    p.add_argument('--language',choices=['it','en'],default='it',help='Language of generated title-block labels')
     p.add_argument('--title',default='')
     p.add_argument('--subtitle',default='')
     p.add_argument('--grid',action='store_true')
@@ -336,7 +338,8 @@ def _main():
     if args.command=='sheet':
         document=json.loads(args.spec.read_text())
         settings = dict(paper=args.paper, orientation=args.orientation, scale=args.scale,
-                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid)
+                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid,
+                        font=args.font, language=args.language)
         if args.format in ('svg', 'pdf') and args.dpi is not None:
             raise ValueError('--dpi requires --format png, jpg or bmp.')
         if args.format == 'pdf':

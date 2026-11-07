@@ -1016,6 +1016,68 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exercisePreferences(page) {
+  const button = page.getByRole('button',{name:'Preferenze',exact:true});
+  const dialog = page.getByRole('dialog',{name:'Preferenze di Studio'});
+  const open = () => button.press('Enter');
+  const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
+  const before = await page.evaluate(() => window.__lastPreview.document);
+  const beforeSize = await button.evaluate(el=>getComputedStyle(el).fontSize);
+  await open();
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'preferences-start-view');
+  await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
+  const importPreferences = data => dialog.locator('#preferences-file').setInputFiles({
+    name:'preferenze.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await importPreferences({preferences_version:1,canvas_grid:'false'});
+  await dialog.getByRole('alert').filter({hasText:'valori supportati'}).waitFor();
+  const preferred = {preferences_version:1,start_view:'top',canvas_grid:false,large_text:true,
+    paper:'letter',orientation:'portrait',units:'in',sheet_grid:true,font:'mono',language:'en',dpi:200};
+  await importPreferences(preferred);
+  await dialog.getByRole('status').filter({hasText:'caricate nella bozza'}).waitFor();
+  await dialog.getByText('Impostazioni iniziali delle tavole',{exact:true}).press('Enter');
+  assert.equal(await dialog.locator('#preferences-font').inputValue(),'mono');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-preferences-mobile.png')});
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica preferenze'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),preferred);
+  await dialog.getByRole('button',{name:'Salva preferenze'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await button.evaluate(el=>el===document.activeElement),true);
+  assert.notEqual(await button.evaluate(el=>getComputedStyle(el).fontSize),beforeSize);
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
+  await page.reload();
+  await waitUntilReady(page);
+  assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#open-drawing-export').press('Enter');
+  const [drawing] = await Promise.all([page.waitForEvent('download'),
+    page.getByRole('button',{name:'Scarica SVG',exact:true}).press('Enter')]);
+  assert.doesNotMatch(await fs.readFile(await drawing.path(),'utf8'),/bike-grid/);
+  await page.locator('#drawing-export-close').press('Enter');
+  await page.locator('#open-sheet').press('Enter');
+  assert.equal(await sheet.locator('#sheet-paper').inputValue(),'letter');
+  assert.equal(await sheet.locator('#sheet-orientation').inputValue(),'portrait');
+  assert.equal(await sheet.locator('#sheet-units').inputValue(),'in');
+  await sheet.getByText('Cartiglio e griglia',{exact:true}).press('Enter');
+  assert.equal(await sheet.locator('#sheet-language').inputValue(),'en');
+  assert.equal(await sheet.locator('#sheet-font').inputValue(),'mono');
+  await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
+  await sheet.locator('#sheet-preview [aria-label="Technical drawing"]').waitFor();
+  assert.match(await sheet.locator('#sheet-preview').textContent(),/50 mm on paper/);
+  assert.match(await sheet.locator('#sheet-preview').innerHTML(),/bike-grid/);
+  await sheet.locator('#sheet-close').press('Enter');
+  await open();
+  await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
+  await dialog.getByRole('button',{name:'Ripristina valori iniziali'}).press('Enter');
+  await dialog.getByRole('button',{name:'Annulla'}).press('Enter');
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+}
+
 async function exerciseProjectTemplates(page) {
   const fixture = name => path.resolve(__dirname,'../tests/fixtures/core_contract/v1',name+'.json');
   const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
@@ -3921,6 +3983,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const preferencesPage = await browser.newPage({viewport:{width:390,height:844}});
+    preferencesPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(preferencesPage);
+    await preferencesPage.goto(studioUrl.href);
+    await waitUntilReady(preferencesPage);
+    await exercisePreferences(preferencesPage);
+    await preferencesPage.close();
     const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
     templatesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(templatesPage);

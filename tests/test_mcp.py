@@ -36,9 +36,10 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert drawing['drawing']['annotations'][0]['value'] == created['document']['geometry']['reach']
             assert 'Reach dal BB' in drawing['svg']
             sheet = decode_result(await s.call_tool('drawing_sheet', {
-                'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
+                'document':annotated['document'],'paper':'a3','scale':10,'units':'in','font':'mono','language':'en'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            assert sheet['sheet']['font'] == 'mono' and '50 mm on paper' in sheet['svg']
             compare = decode_result(await s.call_tool('drawing_compare', {
                 'current':annotated['document'], 'reference':created['document'],
             }))

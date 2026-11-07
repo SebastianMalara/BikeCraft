@@ -481,3 +481,9 @@ Verificati apertura e applicazione da tastiera, importazione e correzione di un 
 **Progetto → Template riutilizzabili** apre il selettore del file. Dopo la lettura, il nome del file rimane visibile e il riepilogo chiarisce quale gruppo verrà sostituito. La creazione di un template dal documento corrente è in un gruppo richiudibile. Un file errato lascia il progetto intatto e porta il focus al messaggio. Una singola azione annullabile applica il template. Se il nuovo progetto non ha un cockpit, Studio torna alla laterale.
 
 Verificati download, apertura, errore di versione, rifiuto di quote incomplete, correzione, annullamento, ritorno del focus ed eliminazione del cockpit da tastiera. Provati desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](project-templates.md) · [Dialogo a 390 px](../images/project-templates-mobile.png)
+
+### Preferenze di Studio
+
+**Preferenze** si trova nella testata perché riguarda il browser. Vista iniziale, griglia del disegno e testo dell’editor sono in primo piano. I valori delle tavole e il trasferimento JSON sono in gruppi richiudibili. L’importazione prepara una bozza. Salva rende attive le modifiche e riporta il focus alla testata. Un file non valido lascia la bozza intatta e il messaggio raggiungibile.
+
+Verificati tastiera, ricarica, import non valido e recupero, annullamento, esportazione JSON, griglia del disegno separata da quella della tavola, desktop, 390 px e zoom browser reale al 200%. Screen reader da verificare. [Contratto](studio-preferences.md) · [Dialogo a 390 px](../images/studio-preferences-mobile.png)

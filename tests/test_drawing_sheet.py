@@ -92,8 +92,30 @@ def test_auxiliary_views_export_in_paper_units(view,name,content):
 
 def test_cli_emits_physical_svg_and_validation_reports_a_bad_setting():
     output = subprocess.check_output([sys.executable,'-m','bikecraft.cli','sheet',
-        str(FIXTURES/'road.json'),'--scale','10','--paper','a3','--title','Tavola test'])
+        str(FIXTURES/'road.json'),'--scale','10','--paper','a3','--title','Tavola test',
+        '--font','mono','--language','en'])
     assert ET.fromstring(output).attrib['width'] == '420mm'
+    assert b'DejaVu Sans Mono' in output and b'50 mm on paper' in output
     for bad in ({'scale':0}, {'scale':2.5}, {'title':'split\nline'}, {'paper':'custom'}):
         with pytest.raises(native_runtime.NativeCoreError):
             native_runtime.drawing_sheet(fixture(), **bad)
+
+
+def test_monospaced_english_sheet_preserves_revision_and_scale():
+    document = annotated()
+    neutral = native_runtime.drawing_sheet(document, scale=10)
+    rendered = native_runtime.drawing_sheet(document, scale=10, font='mono', language='en')
+    assert rendered['sheet']['revision'] == neutral['sheet']['revision']
+    assert rendered['sheet']['scale'] == neutral['sheet']['scale']
+    assert rendered['sheet']['drawn_mm'] == neutral['sheet']['drawn_mm']
+    assert rendered['sheet']['font'] == 'mono'
+    assert rendered['sheet']['language'] == 'en'
+    root = ET.fromstring(rendered['svg'])
+    assert root.get('aria-label') == 'Technical drawing'
+    assert 'Side view · A4 landscape · 1:10 · dimensions in mm' in list(root.itertext())
+    label = root.find(f".//{SVG}g[@data-annotation='reach']/{SVG}text")
+    assert label.get('font-family') == 'DejaVu Sans Mono,monospace'
+    assert label.text == 'Reach · 385.00 mm'
+    for bad in ({'font':'unknown'}, {'language':'unknown'}):
+        with pytest.raises(native_runtime.NativeCoreError):
+            native_runtime.drawing_sheet(document, **bad)

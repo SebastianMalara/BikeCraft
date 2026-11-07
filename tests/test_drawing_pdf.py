@@ -79,3 +79,17 @@ def test_cli_single_page_and_relative_project_manifest(tmp_path):
     ]))
     pdf = subprocess.check_output([*cli,'sheet-pdf',str(manifest)])
     assert len(boxes(pdf)) == 2
+
+
+def test_pdf_embeds_both_sheet_font_choices():
+    document = fixture('road')
+    settings = {'scale':10, 'title':'Bici · 385 mm'}
+    plain = {'document':document, 'settings':settings}
+    mono = {'document':document, 'settings':{**settings, 'font':'mono', 'language':'en'}}
+    result = native_runtime.drawing_pdf([plain,mono])
+    pdf = decode(result)
+    fonts = re.findall(rb'/BaseFont\s*/([^\s/]+)',pdf)
+    assert any(font.endswith(b'DejaVuSans') for font in fonts)
+    assert any(font.endswith(b'DejaVuSansMono') for font in fonts)
+    assert [page['font'] for page in result['pages']] == ['sans','mono']
+    assert result['pages'][0]['revision'] == result['pages'][1]['revision']

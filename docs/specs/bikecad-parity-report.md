@@ -178,6 +178,10 @@ P85 passa a parziale. Studio, CLI e MCP salvano il colore del telaio, le eccezio
 
 P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Restano template di visibilità, misure rider, fotografia e cartiglio. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
 
+## Incremento BC-021 · Preferenze e tipografia
+
+P87 passa a parziale. Studio conserva vista iniziale, griglia, testo dell’editor e valori di partenza delle tavole. Le preferenze si trasferiscono con un file JSON. Le tavole supportano due caratteri e il cartiglio italiano o inglese anche via CLI e MCP. Restano traduzione completa dell’interfaccia, temi e una scelta di caratteri e impaginazione più ampia. Il registro diretto resta **1/90**. [Contratto](studio-preferences.md)
+
 ## Incremento BC-012 · Distanza ruota–piantone
 
 **Operazione prima assente, ora implementata nel perimetro descritto; nessuna nuova equivalenza numerica BikeCAD dichiarata.** Il carro può essere pilotato dalla distanza minima laterale fra gomma circolare e piantone/BB, inclusi i raccordi del piantone. Il contorno usa rette, archi concentrici e tappi piani, con testimoni della distanza; il solver conserva un ramo posteriore monotono. La quota è disponibile in Studio, CLI e MCP. [Contratto, fonti e limiti](rear-wheel-gap.md).

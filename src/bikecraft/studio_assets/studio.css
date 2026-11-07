@@ -9,6 +9,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: center; background: #183027; color: white; padding: 13px max(20px, calc((100% - 1430px)/2)); }
+.topbar-tools { display: flex; gap: 10px; align-items: center; justify-content: end; flex-wrap: wrap; }
+.topbar-tools button { background: transparent; color: white; border-color: #82998a; }
+.topbar-tools button:focus-visible { outline-color: #d3ff78; }
+#drawing[data-grid="hide"] rect[fill="url(#bike-grid)"] { display: none; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
 .mark { display: grid; place-items: center; background: #d3ff78; color: #183027; border-radius: 6px; width: 30px; height: 30px; }
 .version, .eyebrow { letter-spacing: .13em; font-size: 11px; font-weight: 700; }
@@ -424,3 +428,11 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #drawing:focus-visible { outline-offset: -3px; }
 #drawing[data-pan-mode] { cursor: grab; touch-action: none; }
 #drawing[data-pan-mode] * { cursor: inherit; }
+
+#preferences-dialog label.choice { display: flex; align-items: center; gap: 7px; }
+#preferences-dialog label.choice input { width: auto; }
+#preferences-status:empty { display: none; }
+
+:root[data-large-text="true"] :is(button, .button-link, .editor-label, .input-grid label, dt) { font-size: 15px; }
+:root[data-large-text="true"] :is(.inspector p, .board-caption, details > summary) { font-size: 15px; }
+:root[data-large-text="true"] :is(input, select) { font-size: 17px; }

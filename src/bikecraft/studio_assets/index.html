@@ -71,7 +71,10 @@
   </svg>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
-    <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
+    <div class="topbar-tools">
+      <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
+      <button id="open-preferences" type="button">Preferenze</button>
+    </div>
   </header>
   <main>
     <div class="project">
@@ -1466,6 +1469,10 @@
         <summary>Cartiglio e griglia</summary>
         <label>Titolo<input id="sheet-title" maxlength="72" placeholder="Nome del progetto"></label>
         <label>Sottotitolo<input id="sheet-subtitle" maxlength="72"></label>
+        <div class="input-grid">
+          <label>Lingua del cartiglio<select id="sheet-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+          <label>Carattere della tavola<select id="sheet-font"><option value="sans">Sans serif</option><option value="mono">Monospaziato</option></select></label>
+        </div>
         <label class="choice"><input id="sheet-grid" type="checkbox"> Mostra la griglia</label>
       </details>
       <button id="sheet-calculate" type="submit">Prepara tavola</button>
@@ -1648,6 +1655,41 @@
     </div>
   </dialog>
 
+  <dialog id="preferences-dialog" aria-labelledby="preferences-heading">
+    <form>
+      <h2 id="preferences-heading">Preferenze di Studio</h2>
+      <p>Si applicano a questo browser. Il file della bici rimane uguale.</p>
+      <label>Vista all’avvio<select id="preferences-start-view"><option value="side">Laterale</option><option value="top">Pianta carro</option></select></label>
+      <label class="choice"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>
+      <label class="choice"><input id="preferences-large-text" type="checkbox"> Testo dell’editor più grande</label>
+      <details id="preferences-sheet" class="advanced-controls">
+        <summary>Impostazioni iniziali delle tavole</summary>
+        <div class="input-grid">
+          <label>Formato<select id="preferences-paper"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select></label>
+          <label>Orientamento<select id="preferences-orientation"><option value="landscape">Orizzontale</option><option value="portrait">Verticale</option></select></label>
+          <label>Unità quote<select id="preferences-units"><option value="mm">Millimetri</option><option value="in">Pollici</option></select></label>
+          <label>Lingua del cartiglio<select id="preferences-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+          <label>Carattere della tavola<select id="preferences-font"><option value="sans">Sans serif</option><option value="mono">Monospaziato</option></select></label>
+          <label>Risoluzione raster (dpi)<input id="preferences-dpi" type="number" min="72" max="300" step="1" required></label>
+        </div>
+        <label class="choice"><input id="preferences-sheet-grid" type="checkbox"> Griglia sulla tavola</label>
+      </details>
+      <details id="preferences-transfer" class="advanced-controls">
+        <summary>Importa, esporta o ripristina</summary>
+        <label>Apri preferenze JSON<input id="preferences-file" type="file" accept=".json,application/json"></label>
+        <div class="actions">
+          <button id="preferences-export" type="button">Scarica preferenze</button>
+          <button id="preferences-reset" type="button">Ripristina valori iniziali</button>
+        </div>
+      </details>
+      <p id="preferences-status" role="status"></p>
+      <p id="preferences-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="preferences-close" type="button">Annulla</button>
+        <button id="preferences-save" class="primary" type="submit">Salva preferenze</button>
+      </div>
+    </form>
+  </dialog>
   <button id="open-project-templates" type="button" disabled>Template riutilizzabili</button>
   <dialog id="project-templates-dialog" aria-labelledby="template-title">
     <form>

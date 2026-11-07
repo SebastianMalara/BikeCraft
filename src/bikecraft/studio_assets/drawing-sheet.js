@@ -4,7 +4,7 @@ const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 const maxPages = 20;
 const viewNames = {side:"Laterale", top:"Pianta carro", cockpit:"Pianta cockpit"};
 
-export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, onCoreError}) {
+export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
   const status = $("#sheet-status");
@@ -35,6 +35,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   let opening = 0;
   let pending = false;
   let sheet;
+  let appliedDefaults;
 
   function settings() {
     const scale = $("#sheet-scale").valueAsNumber;
@@ -46,6 +47,8 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
       title: $("#sheet-title").value,
       subtitle: $("#sheet-subtitle").value,
       grid: $("#sheet-grid").checked,
+      font: $("#sheet-font").value,
+      language: $("#sheet-language").value,
     };
   }
 
@@ -144,6 +147,15 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   }
 
   entry.addEventListener("click", () => {
+    const preferred = defaults();
+    if (preferred !== appliedDefaults) {
+      for (const key of ["paper", "orientation", "units", "font", "language"]) {
+        $("#sheet-" + key).value = preferred[key];
+      }
+      $("#sheet-grid").checked = preferred.sheet_grid;
+      imageDpi.value = preferred.dpi;
+      appliedDefaults = preferred;
+    }
     invalidate();
     advanced.open = false;
     image.open = false;
