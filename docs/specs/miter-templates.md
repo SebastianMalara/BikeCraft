@@ -2,7 +2,7 @@
 
 In Studio aprire **Tubi e costruzione → Sgolature → Studia una giunzione**. Scegliere l’orizzontale allo sterzo, l’obliquo allo sterzo o l’obliquo al movimento centrale. **Calcola dima** mostra i due contorni, la circonferenza sviluppata e la profondità del taglio misurata dal centro della giunzione. Lo studio usa il progetto aperto e non lo modifica.
 
-`bikecraft miter progetto.json top_head` restituisce il rapporto JSON. Aggiungere `--svg` per esportare la dima. `--head-diameters 52 44` definisce un tronco di cono con 52 mm alla base e 44 mm alla sommità per il solo studio. In MCP si usa `frame_miter` con il documento, la giunzione e facoltativamente `head_diameters_mm`. Le quote dello sterzo nel progetto restano disponibili come impostazione di partenza.
+`bikecraft miter progetto.json top_head` restituisce il rapporto JSON. Aggiungere `--svg` per esportare la dima. `--head-diameters 52 44` definisce un tronco di cono con 52 mm alla base e 44 mm alla sommità per il solo studio. In MCP si usa `frame_miter` con il documento, la giunzione e facoltativamente `head_diameters_mm`. MCP restituisce un riepilogo compatto. Con `output=svg` include il file vettoriale, con `output=profile` i punti campionati. Le quote dello sterzo nel progetto restano disponibili come impostazione di partenza.
 
 ## Geometria e scala
 

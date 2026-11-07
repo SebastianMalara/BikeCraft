@@ -450,12 +450,19 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
 
 @mcp.tool()
 def frame_miter(document: dict, joint: Literal['top_head', 'down_head', 'down_bb'],
-                head_diameters_mm: tuple[float, float] | None = None) -> dict:
-    """Study a frame joint and return inner/outer cuts and a 1:1 SVG. Optional head diameters are lower then upper."""
+                head_diameters_mm: tuple[float, float] | None = None,
+                output: Literal['summary', 'svg', 'profile'] = 'summary') -> dict:
+    """Study a joint. Request svg for the 1:1 template or profile for sampled points. Head diameters are lower then upper."""
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:
         payload['head_diameters_mm'] = list(head_diameters_mm)
-    return native_runtime.run('frame.miter', payload)
+    result = native_runtime.run('frame.miter', payload)
+    result['template_available'] = result['template_svg'] is not None
+    if output != 'profile':
+        result.pop('samples')
+    if output != 'svg':
+        result.pop('template_svg')
+    return result
 
 
 @mcp.tool()

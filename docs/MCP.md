@@ -33,7 +33,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
-| `frame_miter` | document, joint, head_diameters_mm opzionale | Contorni interno ed esterno e dima SVG in scala. [Convenzioni](specs/miter-templates.md) |
+| `frame_miter` | document, joint, head_diameters_mm e output opzionali | Riepilogo e disponibilità della dima. `output=svg` include il foglio 1:1, `output=profile` include i punti campionati. [Convenzioni](specs/miter-templates.md) |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
