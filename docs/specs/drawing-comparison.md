@@ -11,7 +11,7 @@ Il tool MCP `drawing_compare` accetta `current`, `reference` facoltativo e `anch
 
 ## Studio
 
-Apri **Confronta** dalla vista **Laterale**. **Fissa revisione corrente** conserva il progetto risolto come riferimento. Chiudi il dialogo, modifica o apri un progetto e riapri il confronto. Il nome e l’impronta breve identificano entrambe le revisioni. In **Apri un progetto o cambia allineamento** puoi scegliere un JSON locale e il punto comune. **Quote a confronto** mostra riferimento, valore corrente e differenza. L’opacità agisce sul riferimento. **Scarica confronto SVG** esporta la sovrapposizione dei due disegni.
+Apri **Confronta** dalla vista **Laterale**. **Fissa revisione corrente** conserva il progetto risolto come riferimento. Chiudi il dialogo, modifica o apri un progetto e riapri il confronto. Il nome e l’impronta breve identificano entrambe le revisioni. In **Apri un progetto o cambia allineamento** puoi scegliere un JSON locale e il punto comune. **Quote a confronto** mostra riferimento, valore corrente e differenza. L’opacità agisce sul riferimento. **Scarica confronto SVG** esporta la sovrapposizione dei due disegni. [Morph in GIF](drawing-morph.md) anima il passaggio fra revisioni compatibili.
 
 Scegli **Foto calibrata** e apri un JPG, PNG o WebP locale. Nel dettaglio **Allinea con due punti** scegli A e B sulla foto oppure digita i pixel. Per ogni punto puoi scegliere un datum del progetto o inserire coordinate X/Z note. **Applica calibrazione** posiziona la foto dietro al disegno. Modificare i punti conserva visibile l’ultimo allineamento valido finché applichi il nuovo. La scala resta indicata accanto al nome della foto. Il limite è di 12 MB, 16.000 pixel per lato e 40 megapixel.
 

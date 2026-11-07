@@ -41,7 +41,11 @@ pub struct Image {
     pub height: u32,
 }
 
-pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
+pub(super) fn render_pixmap(
+    svg: &str,
+    size: Size,
+    options: &usvg::Options<'_>,
+) -> Result<(Pixmap, Option<u16>), String> {
     if svg.len() > super::MAX_SHEET_BYTES {
         return Err("Il disegno supera il limite di dimensione.".into());
     }
@@ -62,7 +66,7 @@ pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
         export.replace_range(handle.range(), "");
     }
 
-    let tree = usvg::Tree::from_str(&export, &super::svg_options()).map_err(|_| invalid_svg())?;
+    let tree = usvg::Tree::from_str(&export, options).map_err(|_| invalid_svg())?;
     let [sw, sh] = [tree.size().width(), tree.size().height()].map(f64::from);
     let (width, height, dpi) = match size {
         Size::Width { width_px } => (
@@ -118,6 +122,13 @@ pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
         Transform::from_scale(scale as f32, scale as f32).post_translate(x, y),
         &mut pixmap.as_mut(),
     );
+    Ok((pixmap, dpi))
+}
+
+pub fn encode(svg: &str, format: Format, size: Size) -> Result<Image, String> {
+    let (pixmap, dpi) = render_pixmap(svg, size, &super::svg_options())?;
+    let width = pixmap.width();
+    let height = pixmap.height();
     let pixels_per_meter = dpi.map(|dpi| (f64::from(dpi) / 0.0254).round() as u32);
     let mut bytes = Vec::new();
     match format {

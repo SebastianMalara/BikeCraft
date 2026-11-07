@@ -83,13 +83,15 @@ def execute(request):
     validate_json(request)
     raw = json.dumps(request, ensure_ascii=True, allow_nan=False, separators=(",", ":")) + "\n"
     binary = binary_path()
+    operation = request.get("operation") if isinstance(request, dict) else None
+    timeout = {"studio.construction": 30, "studio.morph_gif": 60}.get(operation, TIMEOUT_SECONDS) if isinstance(operation, str) else TIMEOUT_SECONDS
     try:
         with as_file(files("bikecraft").joinpath("data/catalog.json")) as catalog:
             catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
             completed = subprocess.run(
                 [str(binary), "--catalog", str(catalog)], input=raw, text=True,
                 encoding="utf-8", capture_output=True, check=False,
-                timeout=30 if isinstance(request, dict) and request.get("operation") == "studio.construction" else TIMEOUT_SECONDS,
+                timeout=timeout,
             )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NativeCoreUnavailable(
@@ -164,4 +166,13 @@ def photo_calibration(image_size_px, source_points_px, target_points_mm):
         "image_size_px": list(image_size_px),
         "source_points_px": [list(point) for point in source_points_px],
         "target_points_mm": [list(point) for point in target_points_mm],
+    })
+
+
+
+def morph_gif(start, end, *, frame_count=12, alignment="bb", width_px=800,
+              delay_ms=120, repeat=True, boomerang=False):
+    return run("studio.morph_gif", {
+        "morph": {"from": start, "to": end, "frame_count": frame_count, "alignment": alignment},
+        "gif": {"width_px": width_px, "delay_ms": delay_ms, "repeat": repeat, "boomerang": boomerang},
     })

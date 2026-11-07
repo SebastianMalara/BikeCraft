@@ -427,3 +427,9 @@ A 390 px sono stati verificati selezione da tastiera, recupero da JSON invalido,
 La modalità fotografica apre un file locale e propone due punti sulla foto con un percorso equivalente da tastiera nei campi pixel. Il punto di destinazione usa un riferimento del progetto o coordinate note. Le correzioni mantengono l’ultimo allineamento valido. In caso di file invalido resta disponibile il riferimento precedente.
 
 Verificati a 390 px salvataggio della revisione nella scheda, cambio progetto, allineamento, SVG, JSON e foto invalidi, selezione sulla foto e da tastiera, recupero da punti coincidenti e riapertura. A zoom reale del 200% sono stati verificati tastiera, opacità, focus e SVG offline. Restano screen reader e validazione con una fotografia misurata. [Revisioni a 390 px](../images/comparison-mobile.png) · [Foto a 390 px](../images/comparison-photo-mobile.png) · [Zoom al 200%](../images/comparison-zoom200.png)
+
+### Contratto BC-017 · Morph in GIF
+
+**Morph in GIF** si apre dal confronto fra due revisioni. Il dettaglio parte chiuso e mostra direzione, fotogrammi, larghezza, intervallo, allineamento e ciclo. Il GIF parte con il comando esplicito di download. Lo stato indica calcolo e codifica e resta visibile se il dettaglio viene chiuso. In caso di errore il confronto e le impostazioni restano disponibili. [Contratto](drawing-morph.md)
+
+Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout con zoom reale al 200%. Il motore risolve i fotogrammi con le stesse quote su nativo e WebAssembly. Restano screen reader e animazione di sterzo e rider. [Morph a 390 px](../images/morph-mobile.png) · [Zoom al 200%](../images/morph-zoom200.png)

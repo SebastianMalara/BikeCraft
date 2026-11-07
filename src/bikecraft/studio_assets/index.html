@@ -1210,6 +1210,29 @@
       <summary>Quote a confronto</summary>
       <dl id="comparison-delta-list"></dl>
     </details>
+    <details id="comparison-morph" class="advanced-controls" hidden>
+      <summary>Morph in GIF</summary>
+      <p>Genera geometrie intermedie dalla revisione di riferimento al progetto corrente.</p>
+      <form id="comparison-morph-form">
+        <div class="input-grid">
+          <label>Fotogrammi<input id="morph-frames" type="number" min="2" max="48" value="12" required></label>
+          <label>Larghezza (px)<input id="morph-width" type="number" min="160" max="1200" value="800" required></label>
+          <label>Intervallo (ms)<input id="morph-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
+          <div>
+            <label for="morph-alignment">Allineamento del GIF</label>
+            <select id="morph-alignment">
+              <option value="bb">Movimento centrale</option>
+              <option value="rear_wheel">Bordo ruota posteriore</option>
+              <option value="center">Centro orizzontale</option>
+            </select>
+          </div>
+        </div>
+        <label class="choice"><input id="morph-repeat" type="checkbox" checked> Ripeti in ciclo</label>
+        <label class="choice"><input id="morph-boomerang" type="checkbox"> Torna al riferimento</label>
+        <button id="morph-download" type="submit" class="primary">Scarica morph GIF</button>
+      </form>
+    </details>
+    <p id="morph-status" role="status" hidden></p>
     <div class="actions">
       <button id="comparison-close" type="button">Chiudi</button>
       <button id="comparison-download" type="button" disabled>Scarica confronto SVG</button>

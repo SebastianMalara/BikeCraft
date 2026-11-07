@@ -738,6 +738,14 @@ def main():
         'contract_version':1,'operation':'studio.calibrate_photo','payload':calibration,
     })}
     assert comparison['native']['ok'] and calibration['native']['ok']
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    morph = {'from':road,'to':gravel,'frame_count':3,'alignment':'rear_wheel'}
+    gif_settings = {'width_px':240,'delay_ms':110,'repeat':True,'boomerang':True}
+    gif_result = native_execute({'contract_version':1,'operation':'studio.morph_gif',
+                                 'payload':{'morph':morph,'gif':gif_settings}})
+    morph_result = native_execute({'contract_version':1,'operation':'studio.morph','payload':morph})
+    assert gif_result['ok'] and morph_result['ok']
+    animation = {'payload':morph,'settings':gif_settings,'native':morph_result,
+                 'base64':gif_result['result']['content_base64']}
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

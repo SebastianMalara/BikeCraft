@@ -105,6 +105,10 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   const differences = $("#comparison-differences");
   const deltas = $("#comparison-delta-list");
   const save = $("#comparison-download");
+  const morph = $("#comparison-morph");
+  const morphForm = $("#comparison-morph-form");
+  const morphStatus = $("#morph-status");
+  const morphSave = $("#morph-download");
   const points = [pointFields("A", "rear_axle"), pointFields("B", "front_axle")];
   $("#comparison-point-fields").append(...points.map(point => point.field));
   let reference;
@@ -115,7 +119,8 @@ export function bindDrawingComparison({entry, dialog, current, request, download
 
   const isPhoto = () => mode.value === "photo";
   const controls = [mode, anchor, jsonFile, imageFile, capture, pickPoint,
-    ...points.flatMap(({x,y,target,mx,mz}) => [x,y,target,mx,mz])];
+    ...points.flatMap(({x,y,target,mx,mz}) => [x,y,target,mx,mz]),
+    ...morphForm.querySelectorAll("input, select, button")];
   function sync() {
     for (const control of controls) control.disabled = pending;
     clearReference.disabled = pending || !reference;
@@ -124,6 +129,8 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     calibrate.disabled = pending || !photo || !result;
     save.disabled = pending || isPhoto() || !result?.reference;
     save.hidden = isPhoto();
+    morph.hidden = isPhoto() || !result?.reference;
+    morphStatus.hidden = morph.hidden;
     revisionPanel.hidden = isPhoto();
     photoPanel.hidden = !isPhoto();
     $("#comparison-calibration").hidden = !photo;
@@ -208,7 +215,10 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       const response = await request("studio.compare", payload);
       if (!active()) return;
       result = response;
-      if (replace) reference = candidate;
+      if (replace) {
+        reference = candidate;
+        morphStatus.textContent = "";
+      }
       paint();
       status.textContent = success || (isPhoto() || reference ? "" : "Fissa una revisione, poi modifica il progetto e riapri il confronto.");
     }, trigger);
@@ -218,6 +228,8 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     result = undefined;
     $("#comparison-revision-options").open = false;
     differences.open = false;
+    morph.open = false;
+    morphStatus.textContent = "";
     paint();
     dialog.showModal();
     refresh(reference, "", mode);
@@ -225,6 +237,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   $("#comparison-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => { opening++; entry.focus(); });
   mode.addEventListener("change", () => {
+    morphStatus.textContent = "";
     result = undefined;
     paint();
     refresh(reference, "", mode);
@@ -249,6 +262,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       const response = await request("studio.compare", {current:current(), reference:candidate, anchor:anchor.value});
       if (!active()) return;
       reference = candidate;
+      morphStatus.textContent = "";
       result = response;
       paint();
       status.textContent = "Riferimento aperto · " + file.name;
@@ -324,6 +338,38 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       pointPanel.querySelector("summary").focus();
       status.textContent = "Foto allineata · " + number.format(calibration.rotation_svg_deg) + "° nella vista.";
     }, calibrate);
+  });
+  morphForm.addEventListener("input", () => { morphStatus.textContent = ""; });
+  morphForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (pending || isPhoto() || !reference || !result?.reference) return;
+    const payload = {
+      from:reference, to:current(), frame_count:$("#morph-frames").valueAsNumber,
+      alignment:$("#morph-alignment").value,
+    };
+    const settings = {
+      width_px:$("#morph-width").valueAsNumber, delay_ms:$("#morph-delay").valueAsNumber,
+      repeat:$("#morph-repeat").checked, boomerang:$("#morph-boomerang").checked,
+    };
+    perform(async active => {
+      morphStatus.textContent = "Calcolo dei fotogrammi…";
+      try {
+        const animation = await request("studio.morph", payload);
+        if (!active()) return;
+        morphStatus.textContent = "Codifica del GIF…";
+        const gif = await request("studio.gif", {frames:animation.frames, settings});
+        if (!active()) return;
+        download(gif, "image/gif", "morph-bikecraft.gif");
+        morphStatus.textContent = "GIF pronto.";
+        status.textContent = "";
+      } catch (error) {
+        if (active()) {
+          morphStatus.textContent = error.message;
+          status.textContent = "";
+        }
+        onCoreError(error);
+      }
+    }, morphSave);
   });
   opacity.addEventListener("input", updateOpacity);
   save.addEventListener("click", () => {

@@ -556,6 +556,16 @@ def photo_calibration(image_size_px: tuple[int, int],
 
 
 @mcp.tool()
+def morph_gif(start: dict, end: dict, frame_count: int = 12,
+              alignment: Literal["bb", "rear_wheel", "center"] = "bb",
+              width_px: int = 800, delay_ms: int = 120, repeat: bool = True,
+              boomerang: bool = False) -> dict:
+    """Solve intermediate side views between compatible projects and return an animated GIF in Base64."""
+    return native_runtime.morph_gif(start, end, frame_count=frame_count, alignment=alignment,
+        width_px=width_px, delay_ms=delay_ms, repeat=repeat, boomerang=boomerang)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,

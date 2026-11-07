@@ -14,7 +14,7 @@ fn invalid(path: &str, message: impl Into<String>) -> CoreError {
     CoreError::new("validation_error", path, message)
 }
 
-fn view_box(svg: &str) -> [f64; 4] {
+pub(super) fn view_box(svg: &str) -> [f64; 4] {
     let mut numbers = svg
         .split_once("viewBox=\"")
         .expect("generated viewBox")
@@ -57,7 +57,7 @@ fn layer(rendered: &Value) -> Value {
     })
 }
 
-fn union([x, y, w, h]: [f64; 4], [a, b, c, d]: [f64; 4]) -> [f64; 4] {
+pub(super) fn union([x, y, w, h]: [f64; 4], [a, b, c, d]: [f64; 4]) -> [f64; 4] {
     let left = x.min(a);
     let top = y.min(b);
     [
@@ -68,7 +68,7 @@ fn union([x, y, w, h]: [f64; 4], [a, b, c, d]: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-fn nested(layer: &Value, [dx, dz]: Point) -> String {
+pub(super) fn nested(layer: &Value, [dx, dz]: Point) -> String {
     let svg = layer["svg"].as_str().expect("generated SVG");
     let [x, y, w, h] = view_box(svg);
     let inner = svg.strip_prefix("<svg ").expect("generated SVG root");

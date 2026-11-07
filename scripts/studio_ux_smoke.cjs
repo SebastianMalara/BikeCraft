@@ -2195,7 +2195,7 @@ async function exerciseDrawingComparison(page) {
   const dialog = page.getByRole('dialog',{name:'Confronta la vista laterale'});
   const mode = dialog.getByLabel('Riferimento',{exact:true});
   const capture = dialog.getByRole('button',{name:'Fissa revisione corrente'});
-  const status = dialog.getByRole('status');
+  const status = dialog.locator('#comparison-status');
   const preview = dialog.locator('#comparison-preview');
   await preview.locator('svg').first().waitFor();
   await capture.press('Enter');
@@ -2228,6 +2228,22 @@ async function exerciseDrawingComparison(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-comparison-mobile.png')});
   const [svg] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Scarica confronto SVG'}).press('Enter')]);
   assert.match(await fs.readFile(await svg.path(),'utf8'),/data-comparison-layer="reference"[^>]*opacity="0.35"/);
+
+  const animation = dialog.locator('#comparison-morph');
+  await animation.locator('summary').press('Enter');
+  await animation.getByLabel('Fotogrammi').fill('4');
+  await animation.getByLabel('Larghezza (px)').fill('240');
+  await animation.getByLabel('Torna al riferimento').check();
+  await assertNoHorizontalOverflow(page);
+  await animation.locator('summary').scrollIntoViewIfNeeded();
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-morph-mobile.png')});
+  const [gif] = await Promise.all([page.waitForEvent('download'),
+    animation.getByRole('button',{name:'Scarica morph GIF'}).press('Enter')]);
+  assert.equal(gif.suggestedFilename(),'morph-bikecraft.gif');
+  const gifBytes = await fs.readFile(await gif.path());
+  assert.equal(gifBytes.toString('ascii',0,6),'GIF89a');
+  assert.equal(gifBytes.readUInt16LE(6),240);
+  await dialog.locator('#morph-status').filter({hasText:'GIF pronto'}).waitFor();
 
   await mode.selectOption('photo');
   await preview.locator('svg').waitFor();

@@ -49,6 +49,11 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'target_points_mm':[[0,0],[1000,0]],
             }))
             assert calibration['matrix_svg'] == [2,0,0,2,0,0]
+            morph = decode_result(await s.call_tool('morph_gif', {
+                'start':created['document'], 'end':annotated['document'], 'frame_count':2,'width_px':160,
+            }))
+            assert morph['content_base64'].startswith('R0lGODlh')
+            assert morph['frame_count'] == 2
             columns = decode_result(await s.call_tool('construction_fields', {}))
             assert any(field['id'] == 'reach_mm' for field in columns['fields'])
             construction = decode_result(await s.call_tool('construction_table', {
