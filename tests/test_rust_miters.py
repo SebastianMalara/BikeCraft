@@ -109,6 +109,48 @@ def test_rear_top_tube_miter_uses_finite_upper_seat_section(case, span, depths):
     assert too_wide['missing_generators'] > 0 and too_wide['template_export'] is None
 
 
+@pytest.mark.parametrize('case,extra_depth,volume', [
+    ('road', 21.890926079, 1449.907744),
+    ('bent_seat', 27.190552765, 1544.829533),
+])
+def test_compound_down_tube_uses_both_finite_targets_without_double_counting(case, extra_depth, volume):
+    doc = fixture(case)
+    original = solve(doc, 'down_bb', measure_volume=True)
+    report = solve(doc, 'down_bb_seat', measure_volume=True, template_format='dxf')
+    assert report['status'] == 'lateral_contact'
+    assert report['target'] == original['target']
+    assert report['additional_target']['start_mm'] == [0,0,0]
+    assert report['additional_target']['outside_diameters_mm'] == [doc['geometry']['seat_od']] * 2
+    added_depth = max(
+        combined['outer']['axial_mm'] - bb_only['outer']['axial_mm']
+        for combined, bb_only in zip(report['samples'][::2], original['samples'][::2], strict=True)
+    )
+    assert added_depth == pytest.approx(extra_depth, abs=1e-7)
+    # Witness integrated normal cross-sectional areas of the union, using
+    # point containment rather than the source-ray interval solver.
+    overlap = report['solid_overlap']
+    assert overlap['volume_mm3'] == pytest.approx(volume, abs=.15)
+    assert overlap['active_targets'] == ['target','additional_target']
+    assert overlap['source_axis_interval_mm'][1] < 100
+    assert report['template_export']['format'] == 'dxf'
+
+
+def test_compound_miter_rejects_a_shaped_seat_while_bb_only_remains_available():
+    doc = fixture('road')
+    doc['geometry']['tube_overrides'] = {'seat_tube': {
+        'source':'Oval test seat', 'stock_length_mm':560,
+        'stations':[{'s_mm':s,'kind':'oval','width_mm':28,'height_mm':32,'wall_mm':.8}
+                    for s in (0,560)],
+    }}
+    assert solve(doc, 'down_bb')['template_svg']
+    with pytest.raises(native_runtime.NativeCoreError, match='round seat target'):
+        solve(doc, 'down_bb_seat')
+    workshop = native_runtime.run('frame.workshop', {'document':doc})
+    down = next(row for row in workshop['cutlist']['members'] if row['id'] == 'down_tube')
+    assert down['cuts'][0]['status'] == 'unsupported_profile'
+    assert down['finished'] is None
+
+
 def test_miter_finite_head_and_physical_svg_scale():
     result = solve(fixture('road'), 'down_head')
     assert result['status'] == 'target_end_contact'

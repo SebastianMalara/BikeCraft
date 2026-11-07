@@ -87,11 +87,16 @@ impl Target {
             }
         }
         bounds.sort_by(f64::total_cmp);
+        let first_hit = hits.len();
         for pair in bounds.windows(2) {
             let [start, end] = [pair[0], pair[1]];
             let mid = (start + end) / 2.;
             if end - start > EPS && (a * mid + 2. * b) * mid + c <= 0. {
-                if let Some(last) = hits.last_mut().filter(|last| start <= last.end + EPS) {
+                if let Some(last) = hits
+                    .get_mut(first_hit..)
+                    .and_then(|current| current.last_mut())
+                    .filter(|last| start <= last.end + EPS)
+                {
                     last.end = end;
                 } else {
                     hits.push(start..end);
@@ -104,6 +109,20 @@ impl Target {
         let station = dot(sub(point, self.origin), self.axis);
         station.abs() <= EPS || (station - self.length).abs() <= EPS
     }
+}
+
+fn merge_intervals(hits: &mut Vec<Range<f64>>) {
+    hits.sort_by(|a, b| a.start.total_cmp(&b.start));
+    let mut count = 0;
+    for i in 0..hits.len() {
+        if count > 0 && hits[i].start <= hits[count - 1].end + EPS {
+            hits[count - 1].end = hits[count - 1].end.max(hits[i].end);
+        } else {
+            hits[count] = hits[i].clone();
+            count += 1;
+        }
+    }
+    hits.truncate(count);
 }
 
 #[derive(Serialize)]
@@ -126,7 +145,7 @@ impl Source {
         self.profile.last().unwrap()[0]
     }
 
-    fn wall_volume_on_ray(&self, radial: Point, target: &Target, depth: f64) -> f64 {
+    fn wall_volume_on_ray(&self, radial: Point, targets: &[Target], depth: f64) -> f64 {
         let mut total = 0.;
         let mut hits = Vec::new();
         for pair in self.profile.windows(2) {
@@ -137,7 +156,12 @@ impl Source {
                 scale(radial, self.radius - depth * (w0 - slope * s0)),
             );
             let direction = sub(self.axis, scale(radial, depth * slope));
-            target.intersection(point, direction, s0..s1, &mut hits);
+            for target in targets {
+                target.intersection(point, direction, s0..s1, &mut hits);
+            }
+            if targets.len() > 1 {
+                merge_intervals(&mut hits);
+            }
             let jacobian = |s| {
                 let wall = w0 + slope * (s - s0);
                 (self.radius - depth * wall) * wall
@@ -155,7 +179,7 @@ impl Source {
 
     fn overlap_volume(
         &self,
-        target: &Target,
+        targets: &[Target],
         up: Point,
         side: Point,
         angles: u32,
@@ -175,22 +199,28 @@ impl Source {
                     2.
                 };
                 volume += weight
-                    * self.wall_volume_on_ray(radial, target, f64::from(j) / f64::from(depths));
+                    * self.wall_volume_on_ray(radial, targets, f64::from(j) / f64::from(depths));
             }
         }
         volume * step / (3. * f64::from(depths))
     }
 
-    fn cut(&self, radial: Point, target: &Target, inner: bool) -> Option<Cut> {
+    fn cut(&self, radial: Point, targets: &[Target], inner: bool) -> Option<Cut> {
         let mut hits = Vec::new();
+        let mut exits = Vec::new();
         for pair in self.profile.windows(2) {
             let [[s0, w0], [s1, w1]] = [pair[0], pair[1]];
             let slope = if inner { (w1 - w0) / (s1 - s0) } else { 0. };
             let radius = self.radius - if inner { w0 - slope * s0 } else { 0. };
             let point = add(self.origin, scale(radial, radius));
             let direction = sub(self.axis, scale(radial, slope));
-            target.intersection(point, direction, s0..s1, &mut hits);
+            for target in targets {
+                let first = hits.len();
+                target.intersection(point, direction, s0..s1, &mut hits);
+                exits.extend(hits[first..].iter().map(|span| (span.end, target)));
+            }
         }
+        merge_intervals(&mut hits);
         let [span] = hits.as_slice() else { return None };
         let axial_mm = span.end;
         if axial_mm >= self.length() - EPS {
@@ -213,7 +243,10 @@ impl Source {
         Some(Cut {
             axial_mm,
             point_mm,
-            on_target_end: target.on_end(point_mm),
+            on_target_end: exits
+                .iter()
+                .filter(|(exit, _)| (exit - axial_mm).abs() <= EPS)
+                .all(|(_, target)| target.on_end(point_mm)),
             entry_mm: span.start,
         })
     }
@@ -246,6 +279,56 @@ pub(crate) fn study(
     )
 }
 
+fn decode_point(v: &Value) -> Point {
+    std::array::from_fn(|i| v[i].as_f64().expect("resolved geometry point"))
+}
+
+fn seat_envelope(
+    spec: &FrameSpec,
+    frame: &Value,
+    upper: bool,
+) -> CoreResult<(Point, Point, [f64; 2])> {
+    let custom = &frame["tubing"]["seat_tube"];
+    if custom.is_null() {
+        let curve = &frame["seat_curve"];
+        let samples = curve["samples"].as_array().expect("resolved seat samples");
+        let (start, end) = match (curve["radius"].is_null(), upper) {
+            (true, _) => (&samples[0], &samples[samples.len() - 1]),
+            (false, true) => (&samples[samples.len() - 2], &samples[samples.len() - 1]),
+            (false, false) => (&samples[0], &samples[1]),
+        };
+        return Ok((decode_point(start), decode_point(end), [spec.seat_od; 2]));
+    }
+    let stations = custom["stations"]
+        .as_array()
+        .expect("resolved seat stations");
+    let diameter = stations[0]["section"]["width_mm"]
+        .as_f64()
+        .expect("resolved width");
+    if stations.iter().any(|station| {
+        let section = &station["section"];
+        section["kind"] != "round"
+            || (section["width_mm"].as_f64().expect("resolved width") - diameter).abs() > EPS
+    }) {
+        return Err(CoreError::geometry(
+            "Miter development requires a round seat target of constant outer diameter",
+        ));
+    }
+    let segments = custom["path"]["segments"]
+        .as_array()
+        .expect("resolved seat segments");
+    let segment = if upper {
+        &segments[segments.len() - 1]
+    } else {
+        &segments[0]
+    };
+    Ok((
+        decode_point(&segment["start_mm"]),
+        decode_point(&segment["end_mm"]),
+        [diameter; 2],
+    ))
+}
+
 pub(crate) fn study_resolved(
     spec: &FrameSpec,
     frame: &Value,
@@ -260,6 +343,7 @@ pub(crate) fn study_resolved(
         "top_seat" => ("top_tube", false, "Orizzontale → piantone"),
         "down_head" => ("down_tube", true, "Obliquo → sterzo"),
         "down_bb" => ("down_tube", false, "Obliquo → movimento"),
+        "down_bb_seat" => ("down_tube", false, "Obliquo → movimento e piantone"),
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
     if let Some(ds) = head_diameters {
@@ -290,9 +374,6 @@ pub(crate) fn study_resolved(
         }
     }
     let tube = &frame["tubes"][role];
-    let decode_point = |v: &Value| -> Point {
-        std::array::from_fn(|i| v[i].as_f64().expect("resolved geometry point"))
-    };
     let a = decode_point(&tube["start"]);
     let b = decode_point(&tube["end"]);
     let (origin, far) = if is_head { (b, a) } else { (a, b) };
@@ -320,43 +401,7 @@ pub(crate) fn study_resolved(
             head_diameters.unwrap_or([spec.head_od; 2]),
         )
     } else if joint == "top_seat" {
-        let end = decode_point(&frame["points"]["seat_top"]);
-        let custom = &frame["tubing"]["seat_tube"];
-        let (start, diameter) = if custom.is_null() {
-            let curve = &frame["seat_curve"];
-            let samples = curve["samples"].as_array().expect("resolved seat samples");
-            let start = if curve["radius"].is_null() {
-                &samples[0]
-            } else {
-                &samples[samples.len() - 2]
-            };
-            (decode_point(start), spec.seat_od)
-        } else {
-            let stations = custom["stations"]
-                .as_array()
-                .expect("resolved seat stations");
-            let diameter = stations[0]["section"]["width_mm"]
-                .as_f64()
-                .expect("resolved width");
-            if stations.iter().any(|station| {
-                let section = &station["section"];
-                section["kind"] != "round"
-                    || (section["width_mm"].as_f64().expect("resolved width") - diameter).abs()
-                        > EPS
-            }) {
-                return Err(CoreError::geometry(
-                    "Miter development requires a round seat target of constant outer diameter",
-                ));
-            }
-            let segments = custom["path"]["segments"]
-                .as_array()
-                .expect("resolved seat segments");
-            (
-                decode_point(&segments.last().expect("seat path ends in a line")["start_mm"]),
-                diameter,
-            )
-        };
-        (start, end, [diameter; 2])
+        seat_envelope(spec, frame, true)?
     } else {
         (
             [0., -spec.bb_width / 2., 0.],
@@ -364,7 +409,14 @@ pub(crate) fn study_resolved(
             [spec.bb_od; 2],
         )
     };
-    let target = Target::new(start, end, diameters)?;
+    let mut envelopes = vec![(start, end, diameters)];
+    if joint == "down_bb_seat" {
+        envelopes.push(seat_envelope(spec, frame, false)?);
+    }
+    let targets = envelopes
+        .iter()
+        .map(|&(start, end, diameters)| Target::new(start, end, diameters))
+        .collect::<CoreResult<Vec<_>>>()?;
     let side = [0., 1., 0.];
     let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
     let circumference = TAU * radius;
@@ -375,8 +427,8 @@ pub(crate) fn study_resolved(
             let radial = add(scale(up, cos), scale(side, sin));
             Sample {
                 wrap_mm: circumference * t,
-                outer: source.cut(radial, &target, false),
-                inner: source.cut(radial, &target, true),
+                outer: source.cut(radial, &targets, false),
+                inner: source.cut(radial, &targets, true),
             }
         })
         .collect();
@@ -440,8 +492,12 @@ pub(crate) fn study_resolved(
         "samples":samples, "template_svg":svg,
         "limitations":["Sampled curves for one joint; verify on actual stock and print at 100%.",
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
-            "No secondary notch, weld allowance, structural assessment or change to the STEP model."]
+            "No weld allowance, structural assessment or change to the STEP model."]
     });
+    if let [_, (start, end, diameters)] = envelopes.as_slice() {
+        result["additional_target"] = json!({"start_mm":start,"end_mm":end,
+            "outside_diameters_mm":diameters,"diameter_basis":"project"});
+    }
     if let Some(export) = export {
         let stock_code = tube["stock"]["code"].as_str().unwrap_or("CUSTOM");
         result["template_export"] = template
@@ -449,22 +505,51 @@ pub(crate) fn study_resolved(
             .unwrap_or(Value::Null);
     }
     if measure_volume {
-        let coarse = source.overlap_volume(&target, up, side, 360, 4);
-        let volume = source.overlap_volume(&target, up, side, 1440, 8);
+        let coarse = source.overlap_volume(&targets, up, side, 360, 4);
+        let volume = source.overlap_volume(&targets, up, side, 1440, 8);
         // Project the entire finite envelope on the original tube direction.
         // This conservative interval is used to reject competing cuts.
         let axis = unit(sub(b, a))?;
-        let radial_projection = (1. - dot(axis, target.axis).powi(2)).max(0.).sqrt();
-        let [lower, upper] = [start, end].map(|point| dot(sub(point, a), axis));
-        let max_radius = diameters[0].max(diameters[1]) / 2.;
+        let mut interval = [length, 0_f64];
+        for (&(start, end, diameters), target) in envelopes.iter().zip(&targets) {
+            let radial_projection = (1. - dot(axis, target.axis).powi(2)).max(0.).sqrt();
+            let [lower, upper] = [start, end].map(|point| dot(sub(point, a), axis));
+            let max_radius = diameters[0].max(diameters[1]) / 2.;
+            let padding = max_radius * radial_projection;
+            let (mut lo, mut hi) = (lower.min(upper) - padding, lower.max(upper) + padding);
+            if targets.len() > 1 && radial_projection > EPS {
+                // A point on the source can reach the cylinder only while its
+                // centerline is within the sum of the two radii.
+                let perpendicular = |p| sub(p, scale(target.axis, dot(p, target.axis)));
+                let direction = perpendicular(axis);
+                let center =
+                    -dot(perpendicular(sub(a, start)), direction) / dot(direction, direction);
+                let half = (radius + max_radius) / radial_projection;
+                lo = lo.max(center - half);
+                hi = hi.min(center + half);
+            }
+            if lo <= hi {
+                interval[0] = interval[0].min(lo.clamp(0., length));
+                interval[1] = interval[1].max(hi.clamp(0., length));
+            }
+        }
         result["solid_overlap"] = json!({
             "volume_mm3":volume,
             "refinement_delta_mm3":(volume - coarse).abs(),
-            "source_axis_interval_mm":[
-                (lower.min(upper) - max_radius * radial_projection).clamp(0., length),
-                (lower.max(upper) + max_radius * radial_projection).clamp(0., length)
-            ]
+            "source_axis_interval_mm":interval,
         });
+        if targets.len() > 1 {
+            // A wholly contained target leaves no distinct face for CAD to verify.
+            let bb = source.overlap_volume(&targets[..1], up, side, 1440, 8);
+            let seat = source.overlap_volume(&targets[1..], up, side, 1440, 8);
+            result["solid_overlap"]["active_targets"] = json!(if volume - bb <= EPS {
+                vec!["target"]
+            } else if volume - seat <= EPS {
+                vec!["additional_target"]
+            } else {
+                vec!["target", "additional_target"]
+            });
+        }
     }
     Ok(result)
 }
@@ -482,9 +567,33 @@ mod tests {
             radius: 12.,
             profile: vec![[0., 1.], [24., 1.], [80., 1.]],
         };
-        let actual = source.overlap_volume(&target, [0., 0., 1.], [0., 1., 0.], 360, 4);
+        let actual = source.overlap_volume(&[target], [0., 0., 1.], [0., 1., 0.], 360, 4);
         let expected = 15. * std::f64::consts::PI * (12_f64.powi(2) - 11_f64.powi(2));
         assert!((actual - expected).abs() < EPS);
+    }
+
+    #[test]
+    fn compound_intersections_merge_overlap_and_keep_gaps() {
+        let target = |start, end| Target::new([start, 0., 0.], [end, 0., 0.], [40.; 2]).unwrap();
+        let source = Source {
+            origin: [0.; 3],
+            axis: [1., 0., 0.],
+            radius: 12.,
+            profile: vec![[0., 1.], [24., 1.], [80., 1.]],
+        };
+        let up = [0., 0., 1.];
+        let side = [0., 1., 0.];
+        let area = std::f64::consts::PI * (12_f64.powi(2) - 11_f64.powi(2));
+        let overlap = [target(20., 35.), target(30., 50.)];
+        let cut = source.cut(up, &overlap, false).unwrap();
+        assert_eq!(
+            (cut.entry_mm, cut.axial_mm, cut.on_target_end),
+            (20., 50., true)
+        );
+        assert!((source.overlap_volume(&overlap, up, side, 360, 4) - 30. * area).abs() < EPS);
+        let separate = [target(40., 50.), target(20., 35.)];
+        assert!(source.cut(up, &separate, false).is_none());
+        assert!((source.overlap_volume(&separate, up, side, 360, 4) - 25. * area).abs() < EPS);
     }
 
     #[test]
@@ -496,9 +605,10 @@ mod tests {
             radius: 12.,
             profile: vec![[0., 1.], [80., 1.]],
         };
-        let top = source.cut([0., 0., 1.], &target, false).unwrap();
-        let side = source.cut([0., 1., 0.], &target, false).unwrap();
-        let inner_side = source.cut([0., 1., 0.], &target, true).unwrap();
+        let targets = [target];
+        let top = source.cut([0., 0., 1.], &targets, false).unwrap();
+        let side = source.cut([0., 1., 0.], &targets, false).unwrap();
+        let inner_side = source.cut([0., 1., 0.], &targets, true).unwrap();
         assert!((top.axial_mm - 20.).abs() < EPS);
         assert!((side.axial_mm - 16.).abs() < EPS);
         assert!((inner_side.axial_mm - 279_f64.sqrt()).abs() < EPS);

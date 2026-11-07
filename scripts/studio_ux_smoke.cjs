@@ -2061,6 +2061,18 @@ async function exerciseMiters(page) {
   assert.equal(await build.isDisabled(), true);
   await options.locator('input[value="down_head"]').press('Space');
   await options.locator('input[value="down_bb"]').press('Space');
+  await select.selectOption('down_bb_seat');
+  await compute.press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  const [compound] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  assert.equal(compound.suggestedFilename(), 'sgolatura-down_bb_seat.svg');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-compound-miter-mobile.png')});
+  assert.equal(await options.locator('input[value="down_bb_seat"]').isChecked(), true);
+  assert.equal(await options.locator('input[value="down_bb"]').isChecked(), false);
+  await options.locator('input[value="down_bb"]').press('Space');
+  assert.equal(await options.locator('input[value="down_bb_seat"]').isChecked(), false);
+  await options.locator('input[value="down_bb_seat"]').press('Space');
   await assertNoHorizontalOverflow(page);
   await options.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-build-mobile.png')});
   let request;
@@ -2072,7 +2084,7 @@ async function exerciseMiters(page) {
   await build.press('Enter');
   await dialog.waitFor({state:'hidden'});
   await page.locator('#build-status').filter({hasText:'Sgolature selezionate: 2'}).waitFor();
-  assert.deepEqual(request.miter_joints, ['down_head','down_bb']);
+  assert.deepEqual(request.miter_joints, ['down_head','down_bb_seat']);
   assert.equal(request.source_job_id, undefined);
   assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
 }

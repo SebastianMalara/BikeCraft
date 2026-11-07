@@ -55,6 +55,16 @@ def test_miter_plan_rejects_overlapping_port_and_keeps_disjoint_cuts():
     assert plan['cable_port_cuts']['top_tube'] and plan['miter_cuts']['top_tube']
 
 
+def test_compound_miter_plan_keeps_one_volume_and_rejects_competing_lower_cuts():
+    document = load_document(fixture('bent_seat'))
+    with pytest.raises(ValueError, match='estremità inferiore'):
+        compile_frame(document.geometry, document=document, miter_joints=['down_bb','down_bb_seat'])
+    plan = compile_frame(document.geometry, document=document, miter_joints=['down_bb_seat'])
+    [cut] = plan['miter_cuts']['down_tube']
+    assert cut['removed_volume_mm3'] == pytest.approx(1544.83, abs=.15)
+    assert [target['feature'] for target in cut['cutters']] == ['miter_down_bb_seat','miter_down_bb_seat_seat']
+
+
 def test_miter_roundtrip_keeps_anchored_bounds_volume_and_shell_guards():
     tube = {'start':[0,0,0],'end':[100,0,0],'stock':{'od':20}}
     bounds = {'top_tube':miters_cad.stock_bounds(tube,[{'source_axis_interval_mm':[70,100]}])}
@@ -114,7 +124,7 @@ def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
     assert custom_job['miter_joints'] == ['top_seat','top_head']
     bent = fixture('bent_seat')
     bent['geometry'].update(seat_joint_inset=25, seat_od=38)
-    seat_joint = jobs.start(bent, 'seat-joint', miter_joints=['top_head','top_seat'])
+    seat_joint = jobs.start(bent, 'seat-joint', miter_joints=['top_head','top_seat','down_bb_seat'])
     assert jobs.start(document, 'all', miter_joints=joints)['job_id'] == original['job_id']
     with pytest.raises(JobConflict):
         jobs.start(document, 'all', miter_joints=['top_head'])

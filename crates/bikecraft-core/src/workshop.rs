@@ -361,7 +361,7 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         ),
         (
             "down_tube",
-            &["down_bb", "down_head"][..],
+            &["down_bb_seat", "down_head"][..],
             spec.down_tube.reverse,
         ),
     ] {
@@ -587,7 +587,7 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         };
         let start = match m.id {
             "top_tube" => "top_seat",
-            "down_tube" => "down_bb",
+            "down_tube" => "down_bb_seat",
             _ => "",
         };
         let fields = [
