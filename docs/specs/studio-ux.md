@@ -395,3 +395,9 @@ Verificati a 390 px nome e focus, recupero da riferimenti duplicati, scelta da e
 **Tavola in scala** prepara la vista corrente. Formato, orientamento, scala e unità sono in primo piano. Titolo, sottotitolo e griglia stanno in **Cartiglio e griglia**, chiuso all’apertura. La scala vuota usa l’adattamento automatico, la scala esplicita resta quella scelta. Se la tavola supera il foglio, lo stato mostra i due ingombri e disattiva il download. Una modifica delle impostazioni richiede una nuova anteprima. Il file di progetto conserva la stessa revisione. [Contratto](drawing-sheet.md)
 
 Verificati a 390 px focus, scala fuori formato e recupero, cartiglio conservato dopo la chiusura del dettaglio, nuovo calcolo e SVG fisico. In Chromium al 200% reale, ingresso, modifica, anteprima e download offline da tastiera, senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Tavola a 390 px](../images/drawing-sheet-mobile.png) · [Tavola al 200%](../images/drawing-sheet-zoom200.png)
+
+### Contratto BC-017 · PDF multiprogetto
+
+**Scarica PDF** usa la tavola preparata. Il dettaglio **PDF multiprogetto** parte chiuso e raccoglie le azioni di aggiunta, riordino e rimozione. Ogni riga mostra progetto, vista, formato e scala. Formati diversi possono convivere nello stesso documento. Un JSON non valido lascia intatte le pagine già pronte. Chiudere il dialogo riporta il focus al comando di ingresso e conserva la raccolta nella scheda. [Contratto](drawing-sheet.md#pdf-vettoriale)
+
+Verificati a 390 px aggiunta della tavola corrente e di un JSON locale, errore recuperabile, riordino, pagine A4/Letter e download offline dopo il primo PDF. In Chromium al 200% reale sono stati verificati ingresso, calcolo e download da tastiera senza scorrimento orizzontale. Restano screen reader e stampa fisica. [Raccolta a 390 px](../images/drawing-pdf-mobile.png) · [Zoom al 200%](../images/drawing-pdf-zoom200.png)

@@ -700,6 +700,14 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    pdf_pages = [sheets[0]['payload'], sheets[1]['payload']]
+    pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
+    assert pdf_result['ok'], pdf_result
+    pdf = {
+        'sheets':[{'svg':case['native']['result']['svg'],'page_mm':case['native']['result']['sheet']['page_mm']}
+                  for case in sheets[:2]],
+        'base64':pdf_result['result']['content_base64'],
+    }
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

@@ -14,6 +14,26 @@ from .build_jobs import BuildJobs
 from . import miters_cad, native_runtime
 
 
+def _write_pdf(pages):
+    result = native_runtime.drawing_pdf(pages)
+    sys.stdout.buffer.write(base64.b64decode(result['content_base64'],validate=True))
+
+
+def _pdf_pages(manifest):
+    pages = json.loads(manifest.read_text())
+    if not isinstance(pages, list) or not 1 <= len(pages) <= 20:
+        raise ValueError('Il manifest deve contenere da 1 a 20 pagine.')
+    for i, page in enumerate(pages, 1):
+        if not isinstance(page, dict) or ('project' in page) == ('document' in page):
+            raise ValueError(f'Pagina {i}. Indica un percorso project oppure un documento inline.')
+        if 'project' in page:
+            project = page.pop('project')
+            if not isinstance(project,str) or not project.strip():
+                raise ValueError(f'Pagina {i}. Percorso del progetto non valido.')
+            page['document'] = json.loads((manifest.parent/project).read_text())
+    return pages
+
+
 def _main():
     parser=argparse.ArgumentParser(prog='bikecraft')
     sub=parser.add_subparsers(dest='command',required=True)
@@ -50,6 +70,9 @@ def _main():
     p.add_argument('--title',default='')
     p.add_argument('--subtitle',default='')
     p.add_argument('--grid',action='store_true')
+    p.add_argument('--format',choices=['svg','pdf'],default='svg')
+    p=sub.add_parser('sheet-pdf',help='Export a multi-project PDF from a page manifest')
+    p.add_argument('manifest',type=Path)
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -195,10 +218,15 @@ def _main():
         return
     if args.command=='sheet':
         document=json.loads(args.spec.read_text())
-        result = native_runtime.drawing_sheet(document,args.view,paper=args.paper,
-            orientation=args.orientation,scale=args.scale,units=args.units,title=args.title,
-            subtitle=args.subtitle,grid=args.grid)
-        print(result['svg'])
+        settings = dict(paper=args.paper, orientation=args.orientation, scale=args.scale,
+                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid)
+        if args.format == 'pdf':
+            _write_pdf([{'document':document,'view':args.view,'settings':settings}])
+        else:
+            print(native_runtime.drawing_sheet(document,args.view,**settings)['svg'])
+        return
+    if args.command=='sheet-pdf':
+        _write_pdf(_pdf_pages(args.manifest))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

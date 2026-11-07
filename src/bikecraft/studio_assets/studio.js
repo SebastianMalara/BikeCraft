@@ -23,9 +23,11 @@ const drawing = $("#drawing");
 const fields = $("#fields");
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
-  render: settings => core.request(++revision, {
-    operation: "studio.sheet", view: renderedView, payload: {document: documentState, settings},
+  current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
+  render: (document, view, settings) => core.request(++revision, {
+    operation: "studio.sheet", view, payload: {document, settings},
   }),
+  makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
   onCoreError: error => { if (error instanceof CoreUnavailableError) coreFailed(error); },
 });
 const drawingAnnotations = bindAnnotations({

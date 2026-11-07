@@ -141,4 +141,4 @@ La vista laterale accetta quote lineari, angolari e note, su punti fissi o rifer
 
 ### Tavole SVG in scala · avanzamento della quarta tappa
 
-Le tre viste si esportano su fogli fisici A4, A3 o Letter, con cartiglio, scala fissa o automatica, millimetri o pollici e riferimento di stampa. L’SVG corrente resta disponibile. Restano PDF, tavole multiprogetto e altri formati. [Contratto](drawing-sheet.md)
+Le tre viste si esportano su fogli fisici A4, A3 o Letter, con cartiglio, scala fissa o automatica, millimetri o pollici e riferimento di stampa. L’SVG corrente resta disponibile. Studio, CLI e MCP esportano anche PDF vettoriali con pagine di progetti diversi. Ogni pagina conserva il proprio formato, scala e revisione. Restano raster, export in blocco, confronto interattivo e verifica di stampa fisica. [Contratto](drawing-sheet.md)

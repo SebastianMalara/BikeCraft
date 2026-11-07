@@ -39,6 +39,13 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            pdf = decode_result(await s.call_tool('drawing_pdf', {'pages':[
+                {'document':annotated['document'],'settings':{'scale':10,'paper':'a3'}},
+                {'document':created['document'],'view':'top','settings':{'scale':10,'paper':'letter'}},
+            ]}))
+            assert pdf['content_base64'].startswith('JVBER') and len(pdf['pages']) == 2
+            assert pdf['pages'][0]['revision'] != pdf['pages'][1]['revision']
+
 
             assert 'frame_miter' in names
             miter_input = {'document':created['document'], 'joint':'top_head', 'head_diameters_mm':[52,44]}

@@ -1191,9 +1191,24 @@
       <p id="sheet-measures"></p>
       <div id="sheet-preview"></div>
     </section>
+    <details id="sheet-pdf-batch" class="advanced-controls">
+      <summary id="sheet-pdf-summary">PDF multiprogetto</summary>
+      <p>Componi fino a 20 pagine. I file JSON usano il formato e la scala impostati sopra. Puoi cambiare le impostazioni prima di aggiungere altre pagine.</p>
+      <button id="sheet-pdf-add-current" type="button" disabled>Aggiungi la tavola corrente</button>
+      <label for="sheet-pdf-view">Vista dei progetti aggiunti</label>
+      <select id="sheet-pdf-view">
+        <option value="side">Laterale</option><option value="top">Pianta carro</option><option value="cockpit">Pianta cockpit</option>
+      </select>
+      <label for="sheet-pdf-files">Aggiungi progetti JSON</label>
+      <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
+      <ol id="sheet-pdf-pages"></ol>
+      <button id="sheet-pdf-download-batch" type="button" disabled>Scarica PDF multiprogetto</button>
+    </details>
+    <p id="sheet-pdf-status" role="status"></p>
     <div class="actions">
       <button id="sheet-close" type="button">Chiudi</button>
-      <button id="sheet-download" type="button" class="primary" disabled>Scarica tavola SVG</button>
+      <button id="sheet-download" type="button" disabled>Scarica tavola SVG</button>
+      <button id="sheet-download-pdf" type="button" class="primary" disabled>Scarica PDF</button>
     </div>
   </dialog>
 

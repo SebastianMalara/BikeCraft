@@ -1,0 +1,102 @@
+//! Vector PDF for physical sheets produced by the BikeCraft renderer.
+use krilla::{geom::Size, page::PageSettings, Document};
+use krilla_svg::{SurfaceExt, SvgSettings};
+use serde::Deserialize;
+
+const FONT: &[u8] = include_bytes!("../assets/DejaVuSans.ttf");
+const FAMILY: &str = "DejaVu Sans";
+pub const MAX_PAGES: usize = 20;
+const MAX_SHEET_BYTES: usize = 4_000_000;
+const MAX_PDF_INPUT_BYTES: usize = 24_000_000;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sheet {
+    pub svg: String,
+    pub page_mm: [f32; 2],
+}
+
+fn page_error(index: usize, reason: impl std::fmt::Display) -> String {
+    format!("Pagina {}. {reason}", index + 1)
+}
+
+pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
+    if !(1..=MAX_PAGES).contains(&sheets.len()) {
+        return Err(format!("Scegli da 1 a {MAX_PAGES} tavole per il PDF."));
+    }
+    if sheets.iter().map(|sheet| sheet.svg.len()).sum::<usize>() > MAX_PDF_INPUT_BYTES {
+        return Err("Le tavole superano il limite complessivo del PDF.".into());
+    }
+
+    let face = ttf_parser::Face::parse(FONT, 0).expect("bundled TrueType font");
+    let mut options = usvg::Options {
+        font_family: FAMILY.into(),
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _| None),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    };
+    options.fontdb_mut().load_font_data(FONT.to_vec());
+    options.fontdb_mut().set_sans_serif_family(FAMILY);
+    let mut output = Document::new();
+    for (i, sheet) in sheets.iter().enumerate() {
+        if sheet.svg.len() > MAX_SHEET_BYTES {
+            return Err(page_error(i, "La tavola supera il limite di dimensione."));
+        }
+        let svg = sheet
+            .svg
+            .replace("font-family=\"system-ui", "font-family=\"DejaVu Sans");
+        let xml = roxmltree::Document::parse(&svg)
+            .map_err(|_| page_error(i, "La tavola SVG non è valida."))?;
+        let root = xml.root_element();
+        let mm = |key| {
+            root.attribute(key)
+                .and_then(|value| value.strip_suffix("mm"))
+                .and_then(|value| value.parse::<f32>().ok())
+        };
+        let [width, height] = sheet.page_mm;
+        if !root.has_tag_name(("http://www.w3.org/2000/svg", "svg"))
+            || mm("width") != Some(width)
+            || mm("height") != Some(height)
+            || [width, height].iter().any(|v| !(100. ..=500.).contains(v))
+        {
+            return Err(page_error(
+                i,
+                "Le dimensioni fisiche della tavola non corrispondono.",
+            ));
+        }
+        if let Some(missing) = xml
+            .descendants()
+            .filter(|node| node.is_text() && node.ancestors().any(|p| p.has_tag_name("text")))
+            .filter_map(|node| node.text())
+            .flat_map(str::chars)
+            .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
+        {
+            return Err(page_error(
+                i,
+                format!("Il font PDF non contiene il carattere U+{:04X}. Modifica il testo o esporta la tavola SVG.", missing as u32),
+            ));
+        }
+        let tree = usvg::Tree::from_str(&svg, &options)
+            .map_err(|_| page_error(i, "Non è stato possibile leggere la tavola per il PDF."))?;
+        let size = Size::from_wh(width * 72. / 25.4, height * 72. / 25.4)
+            .expect("bounded page dimensions");
+        let mut page = output.start_page_with(PageSettings::new(size));
+        let mut surface = page.surface();
+        surface.draw_svg(&tree, size, SvgSettings::default());
+        surface.finish();
+        page.finish();
+    }
+    output
+        .finish()
+        .map_err(|_| "Non è stato possibile completare il PDF.".into())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn encode_pdf(sheets_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    let sheets: Vec<Sheet> = serde_json::from_str(sheets_json)
+        .map_err(|_| wasm_bindgen::JsValue::from_str("Elenco tavole PDF non valido."))?;
+    encode(&sheets).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
+}

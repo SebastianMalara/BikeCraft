@@ -118,3 +118,7 @@ def preview(document, view="side"):
 
 def drawing_sheet(document, view="side", **settings):
     return run("studio.sheet", {"document":document, "view":view, "settings":settings})
+
+
+def drawing_pdf(pages):
+    return run("studio.pdf", {"pages":pages})
