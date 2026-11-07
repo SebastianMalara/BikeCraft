@@ -127,7 +127,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment,
+             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -170,7 +170,15 @@ def _dispatch(operation, payload):
         previous = doc.rack.model_dump(mode='json') if doc.rack else {}
         rack = None if payload.changes is None else RearRack.model_validate({**previous, **payload.changes})
         updated = doc.model_copy(update={'rack': rack})
-        if rack:
+        if rack or updated.cargo:
+            resolve_assembly(updated)
+        return {'document': updated.model_dump(mode='json')}
+    if operation == 'assembly.cargo':
+        from .cargo import apply_cargo
+        doc = promote_assembly(load_project(payload.document))
+        cargo = apply_cargo(doc.cargo, payload.changes)
+        updated = doc.model_copy(update={'cargo': cargo})
+        if cargo is not None:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.cables':

@@ -324,7 +324,9 @@ def compile_assembly(document):
         plan['commands'] += cable_commands
         plan['cable_port_cuts'] = cuts
         plan['limitations'].append('Cable guides are generic sleeves and pads. Cable routes are centerline studies. Ports cut one wall on standard straight top and down tubes only; other ports are drawing markers.')
-    for family in ('drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables'):
+    if assembly.get('cargo'):
+        plan['limitations'].append('Cargo uses rigid study envelopes. Fabric, straps, loaded shape, and structural capacity are not modeled.')
+    for family in ('drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo'):
         for primitive in (assembly.get(family) or {}).get('primitives', []):
             name=family+'_'+primitive['id']
             if primitive['kind'] == 'fender_shell':
@@ -366,7 +368,7 @@ def compile_assembly(document):
                     command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
                         operation='new',body_name=name,name=name)]
             else: raise ValueError('Unsupported mechanical primitive')
-            color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b'}.get(family, '#63766a')
+            color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b', 'cargo': '#b28055'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
@@ -758,6 +760,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     pump_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'pump') if 'assembly' in plan else []
                     rack_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'rack') if 'assembly' in plan else []
                     cable_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'cables') if 'assembly' in plan else []
+                    cargo_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'cargo') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
                         raise BuildValidationError('Native semantic identity changed during validation')
@@ -803,6 +806,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['rack_checks'] = rack_checks
                     if cable_checks:
                         validation['cable_checks'] = cable_checks
+                    if cargo_checks:
+                        validation['cargo_checks'] = cargo_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

@@ -14,7 +14,7 @@ from .core_contract import validate_json
 
 CONTRACT_VERSION = 1
 ENGINE_VERSION = "0.1.0"
-GENERATOR_VERSIONS = dict.fromkeys(("geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "mass_properties", "component_library"), "rust-0.1.0")
+GENERATOR_VERSIONS = dict.fromkeys(("geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "cargo", "mass_properties", "component_library"), "rust-0.1.0")
 GENERATOR_VERSIONS["seating"] = "rust-0.3.0"
 GENERATOR_VERSIONS["geometry"] = "rust-0.4.0"
 GENERATOR_VERSIONS["front_end"] = "rust-0.2.0"

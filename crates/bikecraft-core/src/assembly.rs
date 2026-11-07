@@ -256,6 +256,8 @@ struct Assembly {
     rack: Option<crate::rack::RearRack>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cables: Option<crate::cables::CableLayout>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cargo: Option<crate::cargo::Cargo>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
 }
@@ -326,6 +328,7 @@ impl Assembly {
             pump: None,
             rack: None,
             cables: None,
+            cargo: None,
             component_presets: Default::default(),
         };
         assembly.validate()?;
@@ -361,6 +364,14 @@ impl Assembly {
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         crate::accessories::validate(&self.accessories)?;
+        if let Some(cargo) = &self.cargo {
+            cargo.validate()?;
+            if cargo.has_rack_load() && self.rack.is_none() {
+                return Err(CoreError::geometry(
+                    "Rack cargo requires a configured rear rack.",
+                ));
+            }
+        }
         if let Some(cables) = &self.cables {
             cables.validate()?;
         }
@@ -566,6 +577,9 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     if !accessories.is_null() {
         result["accessories"] = accessories;
     }
+    if let Some(cargo) = &assembly.cargo {
+        result["cargo"] = cargo.resolve(&geometry, &spec, &result)?;
+    }
     Ok(result)
 }
 
@@ -634,6 +648,20 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn set_cargo(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    assembly.cargo = crate::cargo::Cargo::apply(assembly.cargo.as_ref(), changes)?;
+    let updated = json!(assembly);
+    if assembly.cargo.is_some() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
+}
+
 pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
     let mut assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
@@ -655,6 +683,7 @@ pub fn set_rack(document: &Value, changes: &Value, resources: &Resources) -> Cor
         Assembly::promote(documents::load_document(document)?)?
     };
     assembly.rack = crate::rack::RearRack::apply(assembly.rack.as_ref(), changes)?;
+    assembly.validate()?;
     let updated = json!(assembly);
     if assembly.rack.is_some() {
         solve(&updated, resources)?;
@@ -712,6 +741,7 @@ pub fn set_accessories(
         || assembly.pump.is_some()
         || assembly.rack.is_some()
         || assembly.cables.is_some()
+        || assembly.cargo.is_some()
     {
         solve(&updated, resources)?;
     }
@@ -1073,6 +1103,7 @@ fn apply_assembly_changes(
         || assembly.pump.is_some()
         || assembly.rack.is_some()
         || assembly.cables.is_some()
+        || assembly.cargo.is_some()
     {
         solve(&updated, resources)?;
     }

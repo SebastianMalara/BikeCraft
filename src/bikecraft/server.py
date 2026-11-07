@@ -107,6 +107,22 @@ def assembly_fenders(document: dict, changes: dict) -> dict:
 
 
 @mcp.tool()
+def assembly_cargo(document: dict, changes: dict | None) -> dict:
+    """Edit and resolve a frame bag or rear-rack load envelope.
+
+    Supply frame_bag and/or rack_load to patch each part. A frame bag uses
+    width_mm, gap_mm, offset_x_mm, offset_z_mm and optional convex outline_mm
+    in BB-relative [x,z] coordinates. Null outline generates an inset again.
+    Rack load uses length_mm, width_mm, height_mm, offset_mm and lateral_mm,
+    and requires a rear rack. Null removes a part or the whole configuration.
+    Returns bounded nominal clearances and rack-deck footprint coverage.
+    """
+    updated = native_runtime.run("assembly.cargo", {"document": document, "changes": changes})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "cargo": result.get("cargo")}
+
+
+@mcp.tool()
 def assembly_cables(document: dict, changes: dict | None) -> dict:
     """Edit cable fittings and resolved centerline paths.
 
