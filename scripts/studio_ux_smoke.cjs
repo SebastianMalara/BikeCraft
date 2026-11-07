@@ -419,7 +419,7 @@ async function exerciseRearDerailleur(page) {
   await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
   const panel = page.locator('#drivetrain-rear-derailleur');
   assert.equal(await panel.getAttribute('open'), null);
-  const select = page.getByRole('button', {name: 'Deragliatore', exact: true});
+  const select = page.getByRole('button', {name: 'Cambio posteriore', exact: true});
   await select.press('Space');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await panel.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
@@ -470,6 +470,69 @@ async function exerciseRearDerailleur(page) {
   const removed = await editAndReadPreview(page, () => type.selectOption('none'));
   assert.equal(removed.drivetrain.rear_derailleur, undefined);
   assert.equal(await route.count(), 0);
+}
+
+async function exerciseFrontDerailleur(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const panel = page.locator('#drivetrain-front-derailleur');
+  assert.equal(await panel.getAttribute('open'), null);
+  const select = page.getByRole('button', {name: 'Cambio anteriore', exact: true});
+  await select.press('Space');
+  assert.equal(await select.getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
+
+  const family = page.getByLabel('Tipo di attacco anteriore', {exact: true});
+  const height = page.getByLabel('Altezza attacco dal BB (mm)', {exact: true});
+  const spacing = page.getByLabel('Interasse verticale degli appoggi (mm)', {exact: true});
+  const front = (result) => result.drivetrain.front_derailleur;
+  const mounts = page.locator('#drawing [data-drivetrain-part^="front_derailleur_direct_"]');
+  await editAndReadPreview(page, () => family.selectOption('direct'));
+  await editAndReadPreview(page, () => spacing.fill('26'));
+  assert.equal(await mounts.count(), 2);
+  const clamp = await editAndReadPreview(page, () => family.selectOption('clamp'));
+  assert.equal(front(clamp).mount.clamp_diameter_mm, 28.6);
+  assert.equal(await spacing.isVisible(), false);
+  await editAndReadPreview(page, () => height.fill('70'));
+  await editAndReadPreview(page, () => family.selectOption('direct'));
+  assert.equal(await spacing.inputValue(), '26');
+
+  await panel.getByText('Posa e dimensioni della gabbia', {exact: true}).press('Enter');
+  const width = page.getByLabel('Larghezza interna gabbia (mm)', {exact: true});
+  await width.fill('0');
+  await page.locator('#front-derailleur-cage_width_mm[aria-invalid="true"]').waitFor();
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await width.inputValue(), '12');
+  const swing = page.getByLabel('Movimento fra corone', {exact: true});
+  const lateral = await editAndReadPreview(page, () => swing.selectOption('lateral'));
+  const shifted = await editAndReadPreview(page, () => page.getByLabel('Corona attiva').selectOption('1'));
+  assert.deepEqual(front(lateral).mount, front(shifted).mount);
+  assert.ok(front(shifted).active_pitch_gap_mm > front(lateral).active_pitch_gap_mm);
+  assert.match(await page.locator('#front-derailleur-cage-status').innerText(), /Corona 24 denti/);
+
+  const visibility = page.getByLabel('Gabbia anteriore', {exact: true});
+  const hidden = await editAndReadPreview(page, () => visibility.selectOption('hide'));
+  assert.equal(front(hidden).cage_status, 'hidden');
+  assert.equal(await mounts.count(), 2);
+  assert.equal(await page.locator('#drawing [data-drivetrain-part="front_derailleur_outer"]').count(), 0);
+  assert.equal(await width.isVisible(), false);
+  await page.getByRole('button', {name: 'Cassetta', exact: true}).press('Enter');
+  await mounts.first().locator('polygon').dispatchEvent('click');
+  assert.equal(await select.getAttribute('aria-pressed'), 'true');
+  assert.equal(await visibility.inputValue(), 'hide');
+  await assertNoHorizontalOverflow(page);
+  await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-front-derailleur-mobile.png')});
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.equal(JSON.parse(bytes).drivetrain.front_derailleur.show_cage, false);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(front(reopened), front(hidden));
 }
 
 async function exerciseDiscBrakes(page) {
@@ -2070,6 +2133,13 @@ async function run() {
     await derailleurPage.goto(studioUrl.href);
     await waitUntilReady(derailleurPage);
     await exerciseRearDerailleur(derailleurPage);
+
+    const frontDerailleurPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    frontDerailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(frontDerailleurPage);
+    await frontDerailleurPage.goto(studioUrl.href);
+    await waitUntilReady(frontDerailleurPage);
+    await exerciseFrontDerailleur(frontDerailleurPage);
 
     const brakePage = await browser.newPage({viewport: {width: 390, height: 844}});
     brakePage.on('pageerror', (error) => pageErrors.push(error.message));

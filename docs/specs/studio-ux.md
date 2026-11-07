@@ -246,8 +246,17 @@ Schermate dell'incremento: [editor del carro](../images/rear-triangle-editor.png
 
 ## Deragliatore posteriore di studio
 
-In **Trasmissione**, aprire **Deragliatore** da tastiera o selezionare una puleggia nel disegno. Il focus arriva all’intestazione del dettaglio. Il dettaglio è chiuso all’apertura del progetto. **Modello di studio** rende disponibili distanza fra cerchi primitivi, interasse e inclinazione della gabbia. Angolo superiore e dentature si aprono separatamente. Il pignone attivo resta fra i comandi della trasmissione. La linea tratteggiata mostra il percorso teorico. Quando il modello non risolve il percorso, il messaggio accanto alle quote ne indica la ragione e la posa resta modificabile.
+In **Trasmissione**, aprire **Cambio posteriore** da tastiera o selezionare una puleggia nel disegno. Il focus arriva all’intestazione del dettaglio. Il dettaglio è chiuso all’apertura del progetto. **Modello di studio** rende disponibili distanza fra cerchi primitivi, interasse e inclinazione della gabbia. Angolo superiore e dentature si aprono separatamente. Il pignone attivo resta fra i comandi della trasmissione. La linea tratteggiata mostra il percorso teorico. Quando il modello non risolve il percorso, il messaggio accanto alle quote ne indica la ragione e la posa resta modificabile.
 
 Il flusso verifica tastiera, selezione nel disegno, passaggio fra dettagli, correzione di una posa sovrapposta, recupero da una dentatura frazionaria, cambio del pignone, salvataggio, riapertura e rimozione. [Contratto e limiti](drivetrain-assembly.md#deragliatore-posteriore-di-studio).
 
 Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. La verifica con screen reader resta aperta. [Vista laterale](../images/rear-derailleur-side-view.png) · [Controlli al 200%](../images/rear-derailleur-zoom200.png).
+
+
+## Deragliatore anteriore di studio
+
+In **Trasmissione**, il pulsante **Cambio anteriore** o la selezione nel disegno aprono il dettaglio, chiuso all’apertura del progetto, e portano il focus all’intestazione. I primi controlli scelgono l’attacco, la sua altezza e la visibilità della gabbia. L’interasse si vede solo per l’attacco diretto. **Posa e dimensioni della gabbia** contiene i controlli avanzati. Le quote valide restano nel progetto quando si cambia attacco o si mostra il solo attacco. La corona attiva rimane nei controlli della trasmissione.
+
+Lo stato vicino all’attacco spiega se il piantone non offre una posa risolvibile per il collarino. Il percorso di recupero da una quota invalida riapre il campo interessato. Provati selezione da tastiera e dal disegno, modifica, cambio corona, attacco senza gabbia, salvataggio e riapertura. [Contratto](drivetrain-assembly.md#deragliatore-anteriore-di-studio).
+
+Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. A zoom 200% sono stati provati l’apertura da tastiera e il mantenimento del focus dopo la modifica dell’altezza. Screen reader da verificare. [Vista laterale](../images/front-derailleur-side-view.png) · [Controlli al 200%](../images/front-derailleur-zoom200.png).

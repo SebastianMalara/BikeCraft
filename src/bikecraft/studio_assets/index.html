@@ -262,7 +262,8 @@
                 <div class="actions" role="group" aria-label="Componenti della trasmissione">
                   <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings">Guarnitura</button>
                   <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette">Cassetta</button>
-                  <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur">Deragliatore</button>
+                  <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur">Cambio posteriore</button>
+                  <button type="button" data-select-drivetrain="front-derailleur" aria-controls="drivetrain-front-derailleur">Cambio anteriore</button>
                 </div>
                 <div class="input-grid" id="drivetrain-primary"></div>
                 <dl class="drivetrain-metrics">
@@ -301,6 +302,40 @@
                       <p>L’angolo superiore parte dalla verticale verso il basso ed è positivo verso il retro.</p>
                     </details>
                     <p>Quote ai cerchi primitivi. La regolazione, il percorso reale e la lunghezza di montaggio dipendono dai componenti.</p>
+                  </div>
+                </details>
+                <details id="drivetrain-front-derailleur" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="front-derailleur">
+                  <summary>Deragliatore anteriore</summary>
+                  <label for="front-derailleur-family">Tipo di attacco anteriore</label>
+                  <select id="front-derailleur-family">
+                    <option value="none">Assente</option>
+                    <option value="braze_on">A saldare (braze-on)</option>
+                    <option value="clamp">A collarino</option>
+                    <option value="direct">Diretto</option>
+                  </select>
+                  <div id="front-derailleur-editor" hidden>
+                    <div class="input-grid" id="front-derailleur-mount"></div>
+                    <div class="input-grid" id="front-derailleur-direct" hidden></div>
+                    <p id="front-derailleur-mount-status" role="status"></p>
+                    <label for="front-derailleur-cage">Gabbia anteriore</label>
+                    <select id="front-derailleur-cage">
+                      <option value="show">Mostra gabbia</option>
+                      <option value="hide">Solo attacco</option>
+                    </select>
+                    <p id="front-derailleur-cage-status" role="status"></p>
+                    <div id="front-derailleur-cage-options">
+                      <div class="input-grid" id="front-derailleur-primary"></div>
+                      <details class="advanced-controls">
+                        <summary>Posa e dimensioni della gabbia</summary>
+                        <label for="front-derailleur-swing">Movimento fra corone</label>
+                        <select id="front-derailleur-swing">
+                          <option value="radial_and_lateral">Radiale e laterale</option>
+                          <option value="lateral">Solo laterale</option>
+                        </select>
+                        <div class="input-grid" id="front-derailleur-advanced"></div>
+                      </details>
+                    </div>
+                    <p>Ingombri di studio riferiti al piantone e alla corona attiva. Il montaggio richiede le quote del componente reale.</p>
                   </div>
                 </details>
                 <details id="drivetrain-advanced" class="advanced-controls">

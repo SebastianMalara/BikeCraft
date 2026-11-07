@@ -261,6 +261,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'brake':
                 group = component['id'].split('_', 1)[0]
+            elif component['id'].startswith('front_derailleur_'):
+                group = 'front-derailleur'
             elif component['id'].startswith('derailleur_'):
                 group = 'rear-derailleur'
             else:
@@ -269,7 +271,18 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             if component['kind'] == 'annulus':
                 center=component['center_mm']; x,y=project(center)
                 outer,inner=component['outer_radius_mm'],component['inner_radius_mm']
-                if view == 'side':
+                if component['id'] == 'front_derailleur_clamp':
+                    axis = component['axis']
+                    half = component['thickness_mm'] / 2
+                    angles = [math.tau * i / 32 for i in range(32)] if view == 'top' else [0, math.pi]
+                    vertices = [project([center[0] + offset*axis[0] + outer*axis[2]*math.cos(angle),
+                                         center[1] + outer*math.sin(angle),
+                                         center[2] + offset*axis[2] - outer*axis[0]*math.cos(angle)])
+                                for offset in (-half, half) for angle in angles]
+                    coords = ' '.join(f'{px:.3f},{py:.3f}' for px, py in _convex_hull(vertices))
+                    markup.append(f'<polygon points="{coords}" fill="#63766a" stroke="#44564b" stroke-width="1"/>')
+                    extents.extend(vertices)
+                elif view == 'side':
                     ring(center,outer,'#805d46' if family == 'brake' else '#55635c',2)
                     ring(center,inner,'#84968b',1.2)
                     extents.extend([(x-outer,y-outer),(x+outer,y+outer)])

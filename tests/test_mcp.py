@@ -40,6 +40,17 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert pose['pitch_gap_mm'] == 12
             assert pose['cage_length_mm'] == 80
             assert pose['guide_center_mm'][1] == -26
+            front = decode_result(await s.call_tool('assembly_drivetrain', {
+                'document': revised['document'], 'changes': {'front_derailleur': {
+                    'mount_family': 'clamp', 'mount_height_mm': 70}}}))
+            assert front['drivetrain']['front_derailleur']['mount']['clamp_diameter_mm'] == pytest.approx(28.6)
+            smaller = decode_result(await s.call_tool('project_geometry', {'document': front['document'],
+                'drivetrain_changes': {'selected_chainring': 1}}))
+            front_pose = decode_result(await s.call_tool('assembly_solve', {
+                'document': smaller['document']}))['drivetrain']['front_derailleur']
+            assert front_pose['active_chainring_index'] == 1
+            assert front_pose['mount'] == front['drivetrain']['front_derailleur']['mount']
+
 
             assert 'assembly_brakes' in names
             braking = decode_result(await s.call_tool('assembly_brakes', {

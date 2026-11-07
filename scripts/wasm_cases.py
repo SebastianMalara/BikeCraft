@@ -201,6 +201,16 @@ def main():
     add('rear-derailleur-reject-fractional-teeth', 'assembly.drivetrain', {'document': rear_mech,
         'changes': {'rear_derailleur': {'guide_teeth': 12.5}}})
 
+    front_mech = seat_control_step('front_derailleur_clamp', 'assembly.drivetrain', {'document': rear_mech,
+        'changes': {'front_derailleur': {'mount_family': 'clamp', 'mount_height_mm': 70}}})
+    seat_control_step('front_derailleur_lateral', 'project.geometry', {'document': front_mech,
+        'drivetrain_changes': {'selected_chainring': 1, 'front_derailleur': {'mount_family': 'braze_on',
+            'swing': 'lateral', 'cage_yaw_deg': 10}}})
+    seat_control_step('front_derailleur_mount_only', 'project.geometry', {'document': front_mech,
+        'drivetrain_changes': {'selected_chainring': 1, 'front_derailleur': {'mount_family': 'direct',
+            'show_cage': False, 'direct_spacing_mm': 27}}})
+    add('front-derailleur-reject-number-as-boolean', 'assembly.drivetrain', {'document': front_mech,
+        'changes': {'front_derailleur': {'show_cage': 1}}})
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

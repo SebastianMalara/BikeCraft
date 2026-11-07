@@ -524,6 +524,8 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "brake" {
             id.split('_').next().unwrap()
+        } else if id.starts_with("front_derailleur_") {
+            "front-derailleur"
         } else if id.starts_with("derailleur_") {
             "rear-derailleur"
         } else if id.starts_with("cog_") {
@@ -543,7 +545,36 @@ fn mechanical_projection(
                 let (x, y) = project(center, side);
                 let outer = n(&c["outer_radius_mm"]);
                 let inner = n(&c["inner_radius_mm"]);
-                if side {
+                if id == "front_derailleur_clamp" {
+                    let axis = p(&c["axis"]);
+                    let half = n(&c["thickness_mm"]) / 2.;
+                    let count = if side { 2 } else { 32 };
+                    let vertices: Vec<_> = [-half, half]
+                        .into_iter()
+                        .flat_map(|offset| {
+                            (0..count).map(move |i| {
+                                let (sn, cs) = (std::f64::consts::TAU * f64::from(i)
+                                    / f64::from(count))
+                                .sin_cos();
+                                project(
+                                    [
+                                        center[0] + offset * axis[0] + outer * axis[2] * cs,
+                                        center[1] + outer * sn,
+                                        center[2] + offset * axis[2] - outer * axis[0] * cs,
+                                    ],
+                                    side,
+                                )
+                            })
+                        })
+                        .collect();
+                    extent.extend(vertices.iter().copied());
+                    let coords = convex_hull(vertices)
+                        .iter()
+                        .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    write!(m, r##"<polygon points="{coords}" fill="#63766a" stroke="#44564b" stroke-width="1"/>"##).unwrap();
+                } else if side {
                     let stroke = if family == "brake" {
                         "#805d46"
                     } else {

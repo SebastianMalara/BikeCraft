@@ -176,6 +176,11 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     to remove it. Pose fields: pitch_gap_mm, cage_length_mm, guide_angle_deg,
     cage_angle_deg, guide_teeth and tension_teeth. The resulting drivetrain
     includes pulley centers and a schematic tangent route in the selected gear.
+    changes.front_derailleur accepts {} for a braze-on study, a replacement
+    object, or null to remove. Set mount_family (braze_on|clamp|direct),
+    mount_height_mm and direct_spacing_mm for the mounting envelope. Cage
+    fields: show_cage, swing (radial_and_lateral|lateral), pitch_gap_mm,
+    cage_length_mm, cage_width_mm, cage_angle_deg and cage_yaw_deg.
     """
     result = native_runtime.run("assembly.drivetrain", {"document": document, "changes": changes or {}})
     result["drivetrain"] = native_runtime.run("assembly.solve", {"document": result["document"]})["drivetrain"]
