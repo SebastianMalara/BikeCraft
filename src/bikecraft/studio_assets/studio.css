@@ -246,3 +246,9 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #pump-error { background: #fff1eb; color: #9a2c17; padding: 8px; }
 #pump-summary ul { margin-block: 6px; padding-left: 20px; }
 [data-pump] { cursor: pointer; }
+
+#rack-dialog { width: min(650px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#rack-dialog form { display: grid; gap: 10px; }
+#rack-error { background: #fff1eb; color: #9a2c17; padding: 8px; }
+#rack-summary ul { margin-block: 6px; padding-left: 20px; }
+[data-rack] { cursor: pointer; }

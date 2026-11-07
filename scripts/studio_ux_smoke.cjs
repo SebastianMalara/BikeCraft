@@ -496,6 +496,69 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseRack(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const section = page.locator('#accessories-panel');
+  await section.locator('summary').press('Enter');
+  const fender = page.locator('#fender-dialog');
+  await section.getByRole('button', {name: 'Parafango posteriore', exact: true}).press('Enter');
+  await editAndReadPreview(page, () => fender.getByRole('button', {name: 'Salva parafango'}).press('Enter'));
+  await fender.waitFor({state: 'hidden'});
+  const entry = page.locator('#rack-open');
+  await entry.press('Enter');
+  const editor = page.locator('#rack-dialog');
+  const save = editor.getByRole('button', {name: 'Salva portapacchi'});
+  const height = editor.getByLabel('Altezza dall’asse (mm)');
+  assert.equal(await height.evaluate((el) => el === document.activeElement), true);
+  const advanced = editor.locator('summary');
+  await advanced.press('Enter');
+  const rods = editor.getByLabel('Diametro aste (mm)');
+  await rods.fill('4');
+  await advanced.press('Enter');
+  await save.press('Enter');
+  assert.equal(await rods.isVisible(), true);
+  assert.equal(await rods.inputValue(), '4');
+  await rods.fill('10');
+  const original = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(original.document.rack.deck_height_mm, 380);
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((el) => el === document.activeElement), true);
+  await section.getByText(/Parafango · Almeno/).waitFor();
+
+  await page.locator('[data-rack-part="deck"] polygon').click();
+  await editor.waitFor();
+  await height.fill('348');
+  const lowDeck = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(lowDeck.document.rack.deck_height_mm, 348);
+  await section.getByText(/Parafango · Sovrapposizione/).waitFor();
+  await section.getByText(/Pneumatico · Luce indeterminata/).waitFor();
+  await entry.press('Enter');
+  await height.fill('354');
+  const edited = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(edited.document.rack.deck_height_mm, 354);
+  await section.getByText(/Parafango · Sovrapposizione/).waitFor();
+  await section.getByText(/Pneumatico · Almeno/).waitFor();
+  await entry.press('Enter');
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path: path.join(artifacts, 'bikecraft-ux-rack-mobile.png')});
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((el) => el === document.activeElement), true);
+  await entry.press('Enter');
+  const removed = await editAndReadPreview(page, () => editor.getByRole('button', {name: 'Rimuovi portapacchi'}).press('Enter'));
+  assert.equal(removed.document.rack, undefined);
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(restored.document.rack, edited.document.rack);
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.rack, restored.document.rack);
+}
+
 async function exercisePump(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
@@ -2521,6 +2584,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const rackPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    rackPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(rackPage);
+    await rackPage.goto(studioUrl.href);
+    await waitUntilReady(rackPage);
+    await exerciseRack(rackPage);
 
     const pumpPage = await browser.newPage({viewport: {width: 390, height: 844}});
     pumpPage.on('pageerror', (error) => pageErrors.push(error.message));

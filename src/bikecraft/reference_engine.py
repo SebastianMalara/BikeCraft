@@ -85,7 +85,7 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
-class AssemblyPump(DocumentPayload):
+class AssemblyOptionalEquipment(DocumentPayload):
     changes: dict | None
 
 
@@ -127,7 +127,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyPump,
+             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -164,6 +164,15 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'assembly.rack':
+        from .rack import RearRack
+        doc = promote_assembly(load_project(payload.document))
+        previous = doc.rack.model_dump(mode='json') if doc.rack else {}
+        rack = None if payload.changes is None else RearRack.model_validate({**previous, **payload.changes})
+        updated = doc.model_copy(update={'rack': rack})
+        if rack:
+            resolve_assembly(updated)
+        return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.pump':
         from .pump import FramePump
         doc = promote_assembly(load_project(payload.document))

@@ -16,6 +16,7 @@ mod mass_properties;
 pub mod models;
 pub mod projects;
 mod pump;
+mod rack;
 pub mod rear_clearance;
 pub mod rear_gap;
 pub mod rear_triangle;
@@ -112,6 +113,7 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.accessories",
     "assembly.fenders",
     "assembly.pump",
+    "assembly.rack",
     "assembly.mass_properties",
     "component.place",
     "component.library",
@@ -126,7 +128,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -196,7 +198,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "analysis",
         ],
         "assembly.accessories" => &["document", "mounts"],
-        "assembly.fenders" | "assembly.pump" => &["document", "changes"],
+        "assembly.fenders" | "assembly.pump" | "assembly.rack" => &["document", "changes"],
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
@@ -421,6 +423,21 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 json!({"document": assembly::apply_geometry(object_member(p,"document")?, p, resources)?}),
             )
         }
+        "assembly.rack" => {
+            let changes = p
+                .get("changes")
+                .filter(|v| v.is_null() || v.is_object())
+                .ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/payload/changes",
+                        "Expected rack changes or null",
+                    )
+                })?;
+            Ok(
+                json!({"document":assembly::set_rack(object_member(p,"document")?, changes, resources)?}),
+            )
+        }
         "assembly.pump" => {
             let changes = p
                 .get("changes")
@@ -605,7 +622,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

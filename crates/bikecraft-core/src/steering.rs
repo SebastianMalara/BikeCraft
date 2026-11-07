@@ -37,7 +37,7 @@ fn rotation(origin: Vector, axis: Vector, angle: f64) -> impl Fn(Vector) -> Vect
     }
 }
 
-fn signed_section_distance([x, y]: Point, profile: &[Point]) -> f64 {
+pub(crate) fn signed_section_distance([x, y]: Point, profile: &[Point]) -> f64 {
     let mut inside = false;
     let mut closest = f64::INFINITY;
     for (&[ax, ay], &[bx, by]) in profile.iter().zip(profile.iter().cycle().skip(1)) {
@@ -55,11 +55,11 @@ fn signed_section_distance([x, y]: Point, profile: &[Point]) -> f64 {
     }
 }
 
-struct Prism {
-    origin: Vector,
-    axes: [Vector; 3],
-    outline: Vec<Point>,
-    height: f64,
+pub(crate) struct Prism {
+    pub(crate) origin: Vector,
+    pub(crate) axes: [Vector; 3],
+    pub(crate) outline: Vec<Point>,
+    pub(crate) height: f64,
 }
 impl Prism {
     fn parse(value: &Value) -> CoreResult<Self> {
@@ -117,7 +117,7 @@ impl Ord for Node {
     }
 }
 
-fn status(lower: f64, upper: f64) -> &'static str {
+pub(crate) fn status(lower: f64, upper: f64) -> &'static str {
     if lower > 0. {
         "separated"
     } else if upper < 0. {
@@ -165,7 +165,11 @@ impl Clearance {
         self.count += 1;
     }
 }
-fn prism_clearance(shoe: &Prism, distance_fn: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
+pub(crate) fn prism_clearance(
+    shoe: &Prism,
+    distance_fn: impl Fn(Vector) -> f64,
+    tolerance: f64,
+) -> Value {
     let mut calc = Clearance {
         queue: BinaryHeap::new(),
         count: 0,

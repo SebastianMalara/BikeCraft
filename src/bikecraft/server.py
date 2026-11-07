@@ -62,6 +62,20 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def assembly_rack(document: dict, changes: dict | None) -> dict:
+    """Set or remove a rear rack with tire and rear fender shell clearance.
+
+    Patch deck dimensions and pose, upper_fraction and upper_outboard_mm,
+    lower_reference (dropout/axle), lower_radius_mm, lower_angle_deg,
+    lower_outboard_mm and rod_diameter_mm. Pass null to remove the rack.
+    Mount points are study datums, and the report separates wheel and fender.
+    """
+    updated = native_runtime.run("assembly.rack", {"document": document, "changes": changes})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "rack": result.get("rack")}
+
+
+@mcp.tool()
 def assembly_pump(document: dict, changes: dict | None) -> dict:
     """Set or remove a tube-relative frame pump and check its tube clearance.
 
