@@ -746,6 +746,14 @@ def main():
     assert gif_result['ok'] and morph_result['ok']
     animation = {'payload':morph,'settings':gif_settings,'native':morph_result,
                  'base64':gif_result['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    steering_payload = {'document':gravel,'from_deg':-25,'to_deg':25,'frame_count':3,'analysis':'front'}
+    steering_settings = {'width_px':240,'delay_ms':120,'repeat':False,'boomerang':False}
+    steering_gif = native_execute({'contract_version':1,'operation':'studio.steering_gif',
+                                   'payload':{'steering':steering_payload,'gif':steering_settings}})
+    steering_sequence = native_execute({'contract_version':1,'operation':'studio.steering_animation','payload':steering_payload})
+    assert steering_gif['ok'] and steering_sequence['ok']
+    steering_animation = {'payload':steering_payload,'settings':steering_settings,'native':steering_sequence,
+                          'base64':steering_gif['result']['content_base64']}
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

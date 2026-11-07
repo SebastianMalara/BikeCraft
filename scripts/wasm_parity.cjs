@@ -55,7 +55,7 @@ async function main() {
       const engine = new module.Engine(JSON.stringify(cases.resources));
       const startup_ms = performance.now() - start;
       const capabilities = JSON.parse(engine.capabilities());
-      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1) throw Error('Invalid WASM capabilities');
+      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1 || capabilities.preview?.steering_animation !== 1) throw Error('Invalid WASM capabilities');
       const responses = cases.cases.map(c => JSON.parse(engine.execute(JSON.stringify(c.request))));
       const previews = cases.previews.map(c => JSON.parse(engine.preview(JSON.stringify(c.document), c.view)));
       function svgEqual(actual, expected) {
@@ -126,6 +126,16 @@ async function main() {
         throw Error('Native/WASM GIF bytes differ');
       }
       delete morph.result.frames;
+      const steering = cases.steering_animation;
+      const steeringAnimation = JSON.parse(engine.steering_animation(JSON.stringify(steering.payload)));
+      if (!steeringAnimation.ok) throw Error(JSON.stringify(steeringAnimation.errors));
+      steeringAnimation.result.frames.forEach((frame,index)=>svgEqual(frame,steering.native.result.frames[index]));
+      const steeringGif = pdfModule.encode_gif(JSON.stringify(steeringAnimation.result.frames),JSON.stringify(steering.settings));
+      const nativeSteeringGif = Uint8Array.from(atob(steering.base64),c=>c.charCodeAt(0));
+      if (steeringGif.length !== nativeSteeringGif.length || !steeringGif.every((byte,index)=>byte===nativeSteeringGif[index])) {
+        throw Error('Native/WASM steering GIF bytes differ');
+      }
+      delete steeringAnimation.result.frames;
       const fixture = cases.cases.find(c => c.label === 'road');
       const previewCase = cases.previews.find(c => c.label === 'road-side');
       const req = fixture.request, doc = previewCase.document;
@@ -134,7 +144,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, comparison, calibration, morph, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, comparison, calibration, morph, steeringAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
@@ -163,6 +173,9 @@ async function main() {
     const expectedMorph = cases.animation.native;
     delete expectedMorph.result.frames;
     compareResponse({...result.morph, request_id:null},expectedMorph,'morph');
+    const expectedSteering = cases.steering_animation.native;
+    delete expectedSteering.result.frames;
+    compareResponse({...result.steeringAnimation, request_id:null},expectedSteering,'steering-animation');
     await Promise.all(pendingTransfers);
     if (!transfers['/wasm/bikecraft_wasm.js'] || !transfers['/wasm/bikecraft_wasm_bg.wasm']) throw Error('WASM module and glue downloads were not observed');
     const p95 = samples => [...samples].sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];

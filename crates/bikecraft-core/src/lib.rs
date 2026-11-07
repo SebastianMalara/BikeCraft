@@ -423,9 +423,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 Some(number("step_deg", 1., 35.)?)
             };
-            let document = assembly::promote_document(object_member(p, "document")?)?;
             steering::analyze(
-                &assembly::solve(&document, resources)?,
+                &solve_steering_document(object_member(p, "document")?, resources)?,
                 angle,
                 step,
                 tolerance,
@@ -671,6 +670,25 @@ fn validate_request(request: &Value) -> CoreResult<(&str, &Value)> {
 }
 
 /// Run one immutable request. Resources are passed explicitly; no catalog I/O.
+/// Prepare the common assembly geometry for one or more steering poses.
+pub fn solve_steering_document(document: &Value, resources: &Resources) -> CoreResult<Value> {
+    assembly::solve(&assembly::promote_document(document)?, resources)
+}
+
+/// Resolve one steering pose from an already solved assembly, at the default
+/// clearance tolerance used by project.steering.
+pub fn steering_pose(solved: &Value, angle_deg: f64, front: bool) -> CoreResult<Value> {
+    let limit = if front { 110. } else { 70. };
+    if !(-limit..=limit).contains(&angle_deg) {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/angle_deg",
+            format!("angle_deg must be between -{limit} and {limit}"),
+        ));
+    }
+    steering::analyze(solved, angle_deg, None, 1., front)
+}
+
 pub fn execute(request: &Value, resources: &Resources) -> Value {
     let outcome = validate_request(request).and_then(|(op, p)| dispatch(op, p, resources));
     response(

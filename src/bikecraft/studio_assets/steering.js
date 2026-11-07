@@ -66,7 +66,7 @@ function metric(row) {
   return `${states[row.status]} · da ${mm.format(row.lower_mm)} a ${mm.format(row.upper_mm)} mm`;
 }
 
-export function bindSteering({entry, dialog, currentDocument, request, openShoes}) {
+export function bindSteering({entry, dialog, currentDocument, request, requestAnimation, download, onCoreError, openShoes}) {
   const get = (name) => dialog.querySelector("#steering-" + name);
   const analysis = get("analysis");
   const angle = get("angle");
@@ -78,14 +78,28 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   const plot = get("plot");
   const status = get("status");
   const retry = get("retry");
+  const animation = get("animation");
+  const form = get("animation-form");
+  const animationStatus = get("gif-status");
+  const gifFrom = get("gif-from");
+  const gifTo = get("gif-to");
+  const gifDownload = get("gif-download");
+  const animationControls = [analysis, angle, slider, step, sweep, retry, get("shoes"),
+    ...form.querySelectorAll("input, button")];
   let snapshot, timer, lastSweep = false;
   let sequence = 0;
+  let exporting = false;
 
   function resetMode() {
     const front = analysis.value === "front";
     const limit = front ? 110 : 70;
     angle.min = slider.min = -limit;
     angle.max = slider.max = limit;
+    gifFrom.min = gifTo.min = -limit;
+    gifFrom.max = gifTo.max = limit;
+    if (!gifFrom.checkValidity()) gifFrom.value = -30;
+    if (!gifTo.checkValidity()) gifTo.value = 30;
+    animationStatus.textContent = "";
     if (!angle.checkValidity()) angle.value = 0;
     slider.value = angle.value;
     angle.removeAttribute("aria-invalid");
@@ -181,6 +195,7 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   }
 
   function schedule(withSweep = false) {
+    if (exporting) return;
     clearTimeout(timer);
     sweep.disabled = false;
     const ticket = ++sequence;
@@ -189,6 +204,7 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
 
   entry.addEventListener("click", () => {
     snapshot = currentDocument();
+    animation.open = false;
     angle.value = 0;
     angle.removeAttribute("aria-invalid");
     step.removeAttribute("aria-invalid");
@@ -223,5 +239,41 @@ export function bindSteering({entry, dialog, currentDocument, request, openShoes
   });
   sweep.addEventListener("click", () => schedule(true));
   retry.addEventListener("click", () => schedule(lastSweep));
+  form.addEventListener("input", () => { animationStatus.textContent = ""; });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (exporting) return;
+    clearTimeout(timer);
+    const ticket = ++sequence;
+    const active = () => ticket === sequence && dialog.open;
+    const payload = {
+      document:snapshot, analysis:analysis.value, from_deg:gifFrom.valueAsNumber,
+      to_deg:gifTo.valueAsNumber, frame_count:get("gif-frames").valueAsNumber,
+    };
+    const settings = {
+      width_px:get("gif-width").valueAsNumber, delay_ms:get("gif-delay").valueAsNumber,
+      repeat:get("gif-repeat").checked, boomerang:get("gif-boomerang").checked,
+    };
+    exporting = true;
+    for (const control of animationControls) control.disabled = true;
+    animationStatus.textContent = "Calcolo delle pose…";
+    try {
+      const scene = await requestAnimation("studio.steering_animation",payload);
+      if (!active()) return;
+      animationStatus.textContent = "Codifica del GIF…";
+      const gif = await requestAnimation("studio.gif",{frames:scene.frames, settings});
+      if (!active()) return;
+      download(gif,"image/gif","sterzo-bikecraft.gif");
+      animationStatus.textContent = "GIF dello sterzo pronto.";
+    } catch (error) {
+      if (active()) animationStatus.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      exporting = false;
+      for (const control of animationControls) control.disabled = false;
+      if (active() && document.activeElement === document.body) gifDownload.focus();
+      if (!active() && dialog.open) schedule();
+    }
+  });
   return {setReady: (ready) => { entry.disabled = !ready; }};
 }

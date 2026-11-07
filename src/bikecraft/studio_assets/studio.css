@@ -363,3 +363,6 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #comparison-morph-form .choice { display: flex; align-items: baseline; gap: 6px; }
 #comparison-morph-form .choice input { width: auto; margin: 0; accent-color: #24533d; }
 #morph-download { margin-top: 10px; }
+
+#steering-animation-form .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
+#steering-animation-form .choice input { width: auto; margin: 0; accent-color: #24533d; }

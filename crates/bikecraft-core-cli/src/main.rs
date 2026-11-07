@@ -213,20 +213,26 @@ fn raster_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     }))
 }
 
-fn morph_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+fn gif_payload(
+    payload: &Value,
+    resources: &Resources,
+    key: &str,
+    filename: &str,
+    render: fn(&Value, &Resources) -> CoreResult<Value>,
+) -> CoreResult<Value> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use bikecraft_sheet_pdf::animation;
 
     let object = payload.as_object().expect("validated request payload");
     if object
         .keys()
-        .any(|key| !["morph", "gif"].contains(&key.as_str()))
-        || !object.contains_key("morph")
+        .any(|key| ![key, "gif"].contains(&key.as_str()))
+        || !object.contains_key(key)
     {
         return Err(CoreError::new(
             "validation_error",
             "/payload",
-            "Indica morph e le impostazioni gif facoltative.",
+            format!("Indica {key} e le impostazioni gif facoltative."),
         ));
     }
     let options = object
@@ -240,24 +246,43 @@ fn morph_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value
                 )
             })
         })?;
-    let mut morph = bikecraft_presentation::morph::from_payload(&payload["morph"], resources)
-        .map_err(|error| {
-            let suffix = error.path.strip_prefix("/payload").unwrap_or(&error.path);
-            CoreError::new(error.code, format!("/payload/morph{suffix}"), error.message)
-        })?;
+    let mut animation_data = render(&payload[key], resources).map_err(|error| {
+        let suffix = error.path.strip_prefix("/payload").unwrap_or(&error.path);
+        CoreError::new(error.code, format!("/payload/{key}{suffix}"), error.message)
+    })?;
     let frames: Vec<String> =
-        serde_json::from_value(morph["frames"].take()).expect("generated SVG frames");
+        serde_json::from_value(animation_data["frames"].take()).expect("generated SVG frames");
     let gif = animation::encode(&frames, options)
         .map_err(|message| CoreError::new("gif_export_error", "/payload/gif", message))?;
-    let fields = morph.as_object_mut().expect("generated morph");
+    let fields = animation_data.as_object_mut().expect("generated animation");
     fields.shift_remove("frames");
     fields.insert("content_base64".into(), json!(STANDARD.encode(gif.bytes)));
     fields.insert("content_type".into(), json!("image/gif"));
-    fields.insert("filename".into(), json!("morph-bikecraft.gif"));
+    fields.insert("filename".into(), json!(filename));
     fields.insert("width_px".into(), json!(gif.width));
     fields.insert("height_px".into(), json!(gif.height));
     fields.insert("frame_count".into(), json!(gif.frame_count));
-    Ok(morph)
+    Ok(animation_data)
+}
+
+fn morph_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    gif_payload(
+        payload,
+        resources,
+        "morph",
+        "morph-bikecraft.gif",
+        bikecraft_presentation::morph::from_payload,
+    )
+}
+
+fn steering_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    gif_payload(
+        payload,
+        resources,
+        "steering",
+        "sterzo-bikecraft.gif",
+        bikecraft_presentation::steering_animation::from_payload,
+    )
 }
 
 // Host presentation extension, separate from the pure domain operation list.
@@ -280,6 +305,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 | "studio.calibrate_photo"
                 | "studio.morph"
                 | "studio.morph_gif"
+                | "studio.steering_animation"
+                | "studio.steering_gif"
         )
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
@@ -303,6 +330,10 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
         },
         Some("studio.morph") => bikecraft_presentation::morph::from_payload,
         Some("studio.morph_gif") => morph_gif_payload,
+        Some("studio.steering_animation") => {
+            bikecraft_presentation::steering_animation::from_payload
+        }
+        Some("studio.steering_gif") => steering_gif_payload,
         Some("studio.compare") => bikecraft_presentation::comparison::from_payload,
         Some("studio.calibrate_photo") => bikecraft_presentation::comparison::calibration,
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
@@ -327,7 +358,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","steering_animation_operation":"studio.steering_animation","steering_gif_operation":"studio.steering_gif","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

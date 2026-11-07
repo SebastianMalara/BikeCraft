@@ -108,3 +108,31 @@ def test_incompatible_inputs_are_rejected():
     for options in ({'frame_count':1},{'width_px':1201},{'delay_ms':33}):
         with pytest.raises(native_runtime.NativeCoreError):
             native_runtime.morph_gif(road,gravel,**options)
+
+
+def test_steering_gif_reuses_pose_solver_and_fixed_camera():
+    document = project('gravel')
+    sequence = native_runtime.run('studio.steering_animation', {
+        'document':document, 'from_deg':-30, 'to_deg':30, 'frame_count':3, 'analysis':'front',
+    })
+    assert sequence['camera'] == 'plan_xy'
+    assert sequence['analysis'] == 'front'
+    assert sequence['revision'] == native_runtime.drawing_sheet(document)['sheet']['revision']
+    assert [sample['angle_deg'] for sample in sequence['samples']] == [-30,0,30]
+    assert len({frame.split('>',1)[0] for frame in sequence['frames']}) == 1
+    for sample in sequence['samples']:
+        pose = native_runtime.run('project.steering', {
+            'document':document,'analysis':'front','angle_deg':sample['angle_deg'],
+        })
+        assert sample['front_axle_mm'] == pose['front_axle_mm']
+        assert sample['clearances'] == pose['front_clearances']
+    animation = native_runtime.steering_gif(document,-30,30,frame_count=3,width_px=320,repeat=False)
+    raw = base64.b64decode(animation['content_base64'],validate=True)
+    dimensions, frames, delays, repeat = gif_blocks(raw)
+    assert dimensions == (320,animation['height_px'])
+    assert len(set(frames)) == 3 and delays == [12,12,12] and repeat is None
+    cli = [sys.executable,'-m','bikecraft.cli','steering-gif',str(FIXTURES/'gravel.json'),
+           '--from-deg','-30','--to-deg','30','--frames','3','--width-px','320','--no-repeat']
+    assert subprocess.check_output(cli) == raw
+    with pytest.raises(native_runtime.NativeCoreError,match='70'):
+        native_runtime.steering_gif(document,-100,30,analysis='toe')
