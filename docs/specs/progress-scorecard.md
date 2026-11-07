@@ -6,7 +6,7 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 Interrogazione GitHub `gh issue list --state all --limit 100 --json number,title,state`, 6 novembre 2026, circa 21:44–21:46 UTC: 29 issue totali, 10 chiuse e 19 aperte. Include 22 issue BC, sei issue di architettura/epic e una issue di incremento R2; non include pull request. Cinque delle 22 issue BC sono chiuse: #1, #2, #4, #5 e #9. Sono **5/22 ≈ 23% delle issue BC** e **10/29 ≈ 34% di tutte le issue**: indicano solo lo stato amministrativo degli insiemi indicati, non lavoro svolto, parità o percentuale di prodotto completato. La lista è una fotografia e va aggiornata dopo chiusure o nuove issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
 
-Il rapporto di parità raggruppa 22 famiglie BC e considera tre famiglie assenti per la capacità richiesta (BC-013, 020 e 022). Le altre 19 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. Il numero di famiglie con capacità parziali misura l’ampiezza del lavoro avviato. La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
+Il rapporto raggruppa 22 famiglie BC. In 20 è presente almeno una capacità parziale, compresa BC-019 per l’automazione BikeCraft. Le due famiglie ancora assenti per la capacità richiesta sono BC-020 e BC-022. BC-013 ora include il primo studio di sgolatura e una dima SVG. [Rapporto di parità](bikecad-parity-report.md)
 
 ## Come leggere la tabella
 
@@ -34,7 +34,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S10 · BC-008/014 | Valutare distanze conservative verso gomma, anello primitivo e pedivella alla posa indicata | V | V | V | ? | [Clearance](../../tests/test_rear_clearance.py): intervalli e `unknown` espliciti; denti reali e movimento completo non verificati. |
 | S11 · BC-009 | Risolvere due ruote generiche e quote a terra con raggi diversi | V | V | ? | ? | [Quote a terra](ground-metrics.md) · [test](../../tests/test_assembly.py); i pneumatici sono profili di studio. |
 | S12 · BC-012 | Cambiare modalità di geometria e applicare blocchi nel caso telaio | V | V | V | ? | [Test geometrici e blocchi](../../tests/test_core_contract.py); i modi basati sui contatti rider restano aperti. |
-| S13 · BC-013 | Generare una sgolatura e relativa dima 1:1 per un giunto | N | N | N | ? | [Matrice](bikecad-coverage.md): la distinta di taglio del grezzo non è una sgolatura. |
+| S13 · BC-013 | Studiare un giunto circolare e generare la dima SVG 1:1 | V | V | V | ? | [Sgolature e prove](miter-templates.md). Studio campionato, tagli CAD e stampa fisica ancora da verificare. |
 | S14 · BC-014 | Configurare corone/pignoni generici e calcolare rapporti | V | V | V | ? | [Trasmissione](drivetrain-assembly.md); freni, denti e catena reale restano aperti. |
 | S15 · BC-015 | Calcolare massa e baricentro con basi, mancanti e limiti dichiarati | V | V | V | ? | [Testimoni](../../tests/test_mass_bounds.py) · [contratto](mass-bom.md); tolleranze geometriche degli appoggi non propagate. |
 | S16 · BC-016 | Applicare formule Fit Advisor e modello completo del rider | N | N | N | ? | [Matrice](bikecad-coverage.md): sella/reggisella generici sono solo prerequisiti. |

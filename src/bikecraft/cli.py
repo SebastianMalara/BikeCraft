@@ -18,6 +18,11 @@ def _main():
     sub=parser.add_subparsers(dest='command',required=True)
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
+    p=sub.add_parser('miter',help='Study a tube joint and export its 1:1 SVG development')
+    p.add_argument('spec',type=Path)
+    p.add_argument('joint', choices=['top_head','down_head','down_bb'])
+    p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
+    p.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -174,6 +179,15 @@ def _main():
     elif args.command=='lean':
         result=native_runtime.run('project.lean', {'document':json.loads(args.spec.read_text()),
             'side':args.side, 'angle_deg':args.angle_deg, 'phase':args.phase})
+    elif args.command=='miter':
+        payload={'document':json.loads(args.spec.read_text()),'joint':args.joint}
+        if args.head_diameters is not None:
+            payload['head_diameters_mm']=args.head_diameters
+        result=native_runtime.run('frame.miter',payload)
+        if args.svg:
+            if result['template_svg'] is None:
+                raise ValueError('Incomplete joint profile cannot be exported.')
+            print(result['template_svg']); return
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})

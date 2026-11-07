@@ -5,22 +5,22 @@ use crate::{
 };
 use serde_json::{json, Value};
 type P = [f64; 3];
-fn add(a: P, b: P) -> P {
+pub(crate) fn add(a: P, b: P) -> P {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
-fn sub(a: P, b: P) -> P {
+pub(crate) fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
-fn scale(a: P, s: f64) -> P {
+pub(crate) fn scale(a: P, s: f64) -> P {
     [a[0] * s, a[1] * s, a[2] * s]
 }
-fn dot(a: P, b: P) -> f64 {
+pub(crate) fn dot(a: P, b: P) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
-fn norm(a: P) -> f64 {
+pub(crate) fn norm(a: P) -> f64 {
     dot(a, a).sqrt()
 }
-fn unit(a: P) -> CoreResult<P> {
+pub(crate) fn unit(a: P) -> CoreResult<P> {
     let n = norm(a);
     if !n.is_finite() || n < 1e-12 {
         return Err(CoreError::geometry("Degenerate path"));

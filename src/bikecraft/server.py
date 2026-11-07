@@ -449,6 +449,23 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
     return native_runtime.run("tube.cut", {"code": code, "length": length, "trim_start": trim_start, "reverse": reverse})
 
 @mcp.tool()
+def frame_miter(document: dict, joint: Literal['top_head', 'down_head', 'down_bb'],
+                head_diameters_mm: tuple[float, float] | None = None,
+                output: Literal['summary', 'svg', 'profile'] = 'summary') -> dict:
+    """Study a joint. Request svg for the 1:1 template or profile for sampled points. Head diameters are lower then upper."""
+    payload = {'document': document, 'joint': joint}
+    if head_diameters_mm is not None:
+        payload['head_diameters_mm'] = list(head_diameters_mm)
+    result = native_runtime.run('frame.miter', payload)
+    result['template_available'] = result['template_svg'] is not None
+    if output != 'profile':
+        result.pop('samples')
+    if output != 'svg':
+        result.pop('template_svg')
+    return result
+
+
+@mcp.tool()
 def frame_solve(spec: FrameSpec) -> dict:
     """Solve centreline points and tube cuts, without modifying SolidCraft."""
     return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})

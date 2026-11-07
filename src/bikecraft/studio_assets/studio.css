@@ -278,3 +278,8 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #cargo-summary ul { margin-block: 6px; padding-left: 20px; }
 [data-cargo] { cursor: pointer; }
 #panniers-summary ul { margin-block: 6px; padding-left: 20px; }
+
+#miter-dialog { width: min(600px, calc(100% - 24px)); }
+#miter-form select { width: 100%; margin-bottom: 8px; }
+#miter-preview svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+#miter-result h3 { margin-bottom: 4px; }

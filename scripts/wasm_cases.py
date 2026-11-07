@@ -41,6 +41,9 @@ def main():
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
+    add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
+    add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head'})
+    add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
@@ -552,9 +555,10 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        case['python'] = execute(case['request'])
+        if case['request']['operation'] != 'frame.miter':
+            case['python'] = execute(case['request'])
         case['native'] = response
-    by_label = {case['label']:case['python'] for case in requests}
+    by_label = {case['label']:case['python'] for case in requests if 'python' in case}
     if any(by_label[label]['ok'] for label in ('saddle-target-impossible','saddle-target-conflict','saddle-target-angle-lock')):
         raise RuntimeError('Invalid saddle target was accepted')
     for label in ('straight', 'legacy', 'curved', 'overlap', 'mounted'):

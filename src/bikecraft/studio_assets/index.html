@@ -174,6 +174,10 @@
                 <p id="tube-section-stock"></p>
               </details>
             </section>
+            <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
+              <h3 id="miter-entry-title">Sgolature</h3>
+              <button id="open-miter" type="button" disabled>Studia una giunzione</button>
+            </section>
             <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
               <h3 id="rear-triangle-title">Carro e forcellini</h3>
               <div id="rear-stock-controls" class="input-grid">
@@ -1072,6 +1076,31 @@
       </div>
     </form>
   </dialog>
+  <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
+    <h2 id="miter-title">Studio di sgolatura</h2>
+    <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti circolari a diametro esterno costante.</p>
+    <form id="miter-form">
+      <label class="editor-label" for="miter-joint">Giunzione</label>
+      <select id="miter-joint" autofocus>
+        <option value="top_head">Orizzontale → sterzo</option>
+        <option value="down_head">Obliquo → sterzo</option>
+        <option value="down_bb">Obliquo → movimento centrale</option>
+      </select>
+      <button type="submit" id="compute-miter">Calcola dima</button>
+    </form>
+    <p id="miter-status" role="status"></p>
+    <section id="miter-result" aria-labelledby="miter-result-title" hidden>
+      <h3 id="miter-result-title" tabindex="-1">Anteprima dima</h3>
+      <p id="miter-measurements"></p>
+      <div id="miter-preview"></div>
+      <p id="miter-scale">Nell’SVG la dima è in millimetri. Stampa al 100% e misura il riferimento da 100 mm sul foglio.</p>
+    </section>
+    <div class="actions">
+      <button id="close-miter" type="button">Chiudi</button>
+      <button id="download-miter" class="primary" type="button" disabled>Scarica SVG 1:1</button>
+    </div>
+  </dialog>
+
   <dialog id="tube-editor" aria-labelledby="tube-editor-title">
     <form id="tube-editor-form" novalidate>
       <h2 id="tube-editor-title">Profilo del tubo</h2>
