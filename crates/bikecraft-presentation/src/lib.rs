@@ -540,7 +540,7 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "accessory" {
             c["mount_id"].as_str().unwrap()
-        } else if family == "brake" {
+        } else if matches!(family, "brake" | "fender") {
             id.split('_').next().unwrap()
         } else if ["pedal_", "cleat_", "shoe_"]
             .iter()
@@ -563,6 +563,54 @@ fn mechanical_projection(
         )
         .unwrap();
         match c["kind"].as_str() {
+            Some("fender_shell") => {
+                let center = p(&c["center_mm"]);
+                let profile: Vec<_> = c["profile_mm"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| (n(&p[0]), n(&p[1])))
+                    .collect();
+                let start = n(&c["start_deg"]);
+                let sweep = n(&c["sweep_deg"]);
+                let count = (sweep / 3.).ceil() as u32;
+                let angles: Vec<_> = (0..=count)
+                    .map(|i| (start + f64::from(i) * sweep / f64::from(count)).to_radians())
+                    .collect();
+                let station = |y, r, angle: f64| {
+                    project(
+                        [
+                            center[0] + r * angle.cos(),
+                            center[1] + y,
+                            center[2] + r * angle.sin(),
+                        ],
+                        side,
+                    )
+                };
+                let vertices: Vec<_> = if side {
+                    let low = profile.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+                    let high = profile.iter().map(|p| p.1).fold(0., f64::max);
+                    angles
+                        .iter()
+                        .map(|&a| station(0., high, a))
+                        .chain(angles.iter().rev().map(|&a| station(0., low, a)))
+                        .collect()
+                } else {
+                    convex_hull(
+                        angles
+                            .into_iter()
+                            .flat_map(|a| profile.iter().map(move |&(y, r)| station(y, r, a)))
+                            .collect(),
+                    )
+                };
+                let coords = vertices
+                    .iter()
+                    .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                write!(m, "<polygon points=\"{coords}\" fill=\"#cfab88\" fill-opacity=\".72\" stroke=\"#7a573c\" stroke-width=\"1.2\"/>").unwrap();
+                extent.extend(vertices);
+            }
             Some(kind @ ("annulus" | "cylinder")) if family == "accessory" => {
                 let (axis, ends, radius) = if kind == "annulus" {
                     let axis = p(&c["axis"]);
@@ -755,10 +803,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    mechanical: [Option<&Value>; 3],
+    mechanical: [Option<&Value>; 4],
     view: &str,
 ) -> CoreResult<String> {
-    let [drivetrain, brakes, accessories] = mechanical;
+    let [drivetrain, brakes, accessories, fenders] = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -937,6 +985,7 @@ fn render(
                 true,
                 "accessory",
             )?)
+            .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -997,6 +1046,7 @@ fn render(
                 false,
                 "accessory",
             )?)
+            .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1171,13 +1221,14 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .and_then(|r| r.get("brakes"))
         .filter(|v| !v.is_null());
     let accessories = resolved.as_ref().and_then(|r| r.get("accessories"));
+    let fenders = resolved.as_ref().and_then(|r| r.get("fenders"));
     let svg = render(
         &spec,
         &geometry,
         wheels,
         front_end,
         seating,
-        [drivetrain, brakes, accessories],
+        [drivetrain, brakes, accessories, fenders],
         view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -1196,7 +1247,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

@@ -62,6 +62,22 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def assembly_fenders(document: dict, changes: dict) -> dict:
+    """Edit wheel-relative front or rear fenders and report tire clearance.
+
+    Send front and/or rear in changes, or null to remove that side. A side
+    supports start_deg, sweep_deg, gap_mm, inner_width_mm, lip_depth_mm,
+    thickness_mm and optional stay. A fixed_inner_radius_mm overrides gap_mm.
+    A stay object replaces its previous
+    parameters: angle_deg, eyelet_x_mm, eyelet_z_mm, eyelet_outboard_mm,
+    diameter_mm. Clearance describes the shell against the resolved tire.
+    """
+    updated = native_runtime.run("assembly.fenders", {"document": document, "changes": changes})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "fenders": result.get("fenders")}
+
+
+@mcp.tool()
 def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     """Replace tube-relative boss patterns and resolve their generic equipment.
 

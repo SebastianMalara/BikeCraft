@@ -85,6 +85,10 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
+class AssemblyFenders(DocumentPayload):
+    changes: dict
+
+
 class AssemblyAccessories(DocumentPayload):
     mounts: list[dict]
 
@@ -119,7 +123,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories,
+             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -156,6 +160,13 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'assembly.fenders':
+        from .fenders import apply_fender_changes
+        doc = promote_assembly(load_project(payload.document))
+        updated = doc.model_copy(update={'fenders': apply_fender_changes(doc.fenders, payload.changes)})
+        if updated.fenders:
+            resolve_assembly(updated)
+        return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.accessories':
         doc = promote_assembly(load_project(payload.document))
         updated = AssemblyDocument.model_validate({**doc.model_dump(mode='json'), 'accessories': payload.mounts})

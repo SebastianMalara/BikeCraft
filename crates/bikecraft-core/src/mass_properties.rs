@@ -321,11 +321,16 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
     {
         ids.push("accessory_mounts");
     }
+    if !doc["fenders"]["front"].is_null() || !doc["fenders"]["rear"].is_null() {
+        ids.push("fender_set");
+    }
     ids
 }
 fn component_label(id: &str) -> &str {
     if id == "accessory_mounts" {
         "Accessory mounts and equipment"
+    } else if id == "fender_set" {
+        "Fenders and stays"
     } else {
         IDS.iter()
             .find(|(key, _)| *key == id)
@@ -403,6 +408,10 @@ fn snapshot(doc: &Value, id: &str) -> Value {
             result["front_end"] = doc["front_end"].clone();
         }
         result["generator_revisions"]["accessories"] = json!("0.1.0");
+    }
+    if id == "fender_set" {
+        result["fenders"] = doc["fenders"].clone();
+        result["generator_revisions"]["fenders"] = json!("0.1.0");
     }
     result
 }
@@ -650,12 +659,10 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
     };
     properties.validate()?;
     let ids = modeled_ids(doc);
-    if ids.contains(&"accessory_mounts")
-        && properties
-            .loads
-            .iter()
-            .any(|load| load.id == "accessory_mounts")
-    {
+    if properties.loads.iter().any(|load| {
+        ["accessory_mounts", "fender_set"].contains(&load.id.as_str())
+            && ids.contains(&load.id.as_str())
+    }) {
         return Err(CoreError::geometry(
             "Load ids must be unique and distinct from component ids",
         ));

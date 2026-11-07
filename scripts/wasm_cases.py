@@ -227,6 +227,16 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    fender_doc = seat_control_step('fender-setup', 'assembly.fenders', {'document': road, 'changes': {
+        'front': {'start_deg': 24, 'sweep_deg': 143, 'stay': {'eyelet_x_mm': 5}},
+        'rear': {'inner_width_mm': 20, 'gap_mm': 3, 'lip_depth_mm': 35, 'fixed_inner_radius_mm': 348}}})
+    add('fender-resolve', 'assembly.solve', {'document': fender_doc})
+    wider = seat_control_step('fender-tire-change', 'project.geometry', {'document': fender_doc,
+        'wheel_changes': {'rear': {'tire_width_mm': 55, 'tire_height_mm': 45}}})
+    add('fender-wider-tire-resolve', 'assembly.solve', {'document': wider})
+    seat_control_step('fender-remove', 'assembly.fenders', {'document': wider, 'changes': {'rear': None}})
+    add('fender-missed-arc', 'assembly.fenders', {'document': wider,
+        'changes': {'front': {'stay': {'angle_deg': -80}}}})
     with_mounts = seat_control_step('accessory-patterns', 'assembly.accessories', {'document': road, 'mounts': [
         {'id': 'water', 'count': 3, 'clock_deg': 90},
         {'id': 'reverse', 'count': 1, 'reference': 'end', 'clock_deg': 180, 'equipment': 'bosses'},

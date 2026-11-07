@@ -99,7 +99,7 @@ class MassProperties(StrictModel):
 
 
 ALL_IDS=('frame','front_wheel','rear_wheel','fork','headset','spacers','stem','handlebar','seatpost','saddle','crankset','cassette','pedal_left','pedal_right','rear_derailleur','front_derailleur')
-LABELS={'frame':'Frame','front_wheel':'Front wheel','rear_wheel':'Rear wheel','fork':'Fork','headset':'Headset','spacers':'Spacers','stem':'Stem','handlebar':'Handlebar','seatpost':'Seatpost','saddle':'Saddle','crankset':'Crankset','cassette':'Cassette','pedal_left':'Left pedal','pedal_right':'Right pedal','front_brake':'Front brake','rear_brake':'Rear brake','rear_derailleur':'Rear derailleur','front_derailleur':'Front derailleur and mount','accessory_mounts':'Accessory mounts and equipment'}
+LABELS={'frame':'Frame','front_wheel':'Front wheel','rear_wheel':'Rear wheel','fork':'Fork','headset':'Headset','spacers':'Spacers','stem':'Stem','handlebar':'Handlebar','seatpost':'Seatpost','saddle':'Saddle','crankset':'Crankset','cassette':'Cassette','pedal_left':'Left pedal','pedal_right':'Right pedal','front_brake':'Front brake','rear_brake':'Rear brake','rear_derailleur':'Rear derailleur','front_derailleur':'Front derailleur and mount','accessory_mounts':'Accessory mounts and equipment','fender_set':'Fenders and stays'}
 
 
 def modeled_ids(document):
@@ -116,6 +116,7 @@ def modeled_ids(document):
     if document.brakes:
         ids.extend(f'{side}_brake' for side in ('front', 'rear') if getattr(document.brakes, side))
     if document.accessories: ids.append('accessory_mounts')
+    if document.fenders and (document.fenders.front or document.fenders.rear): ids.append('fender_set')
     return ids
 
 
@@ -153,6 +154,9 @@ def snapshot(document, identifier):
         if any(mount['tube'].startswith('fork_') for mount in data['accessories']):
             result['front_end'] = data['front_end']
         result['generator_revisions']['accessories'] = '0.1.0'
+    if identifier == 'fender_set':
+        result['fenders'] = data['fenders']
+        result['generator_revisions']['fenders'] = '0.1.0'
     return result
 
 
@@ -251,7 +255,7 @@ def _group(rows):
 def resolve_mass_properties(document, geometry):
     properties=document.mass_properties or MassProperties()
     ids=modeled_ids(document); inventory=[]
-    if document.accessories and any(load.id == 'accessory_mounts' for load in properties.loads):
+    if any(load.id in {'accessory_mounts', 'fender_set'} and load.id in ids for load in properties.loads):
         raise ValueError('Load ids must be unique and distinct from component ids')
     for identifier in ids:
         record=properties.components.get(identifier)

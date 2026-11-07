@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .geometry import solve
+from .fenders import Fenders, resolve_fenders
 from .frontend import FrontEndSpec, resolve_front_end
 from .seating import SeatingSpec, resolve_seating
 from .drivetrain import DrivetrainSpec, resolve_drivetrain
@@ -57,6 +58,7 @@ class AssemblyDocument(StrictModel):
     drivetrain: DrivetrainSpec | None = None
     brakes: Brakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
+    fenders: Fenders | None = Field(default=None, exclude_if=lambda value: value is None)
     accessories: list[AccessoryMount] = Field(default_factory=list, exclude_if=lambda value: not value)
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
@@ -209,6 +211,7 @@ def resolve_assembly(document, *, geometry=None):
         d=geometry['rear_triangle']['dropouts']
         d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
     return {
+        **({"fenders": resolve_fenders(document.fenders, wheels)} if document.fenders else {}),
         **({"accessories": resolve_accessories(document.accessories, geometry, spec, front_end)}
            if document.accessories else {}),
         "front_end": front_end,

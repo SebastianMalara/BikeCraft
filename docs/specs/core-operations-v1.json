@@ -166,6 +166,17 @@
       "proof_suite": "tests/test_mass_properties.py"
     },
     {
+      "id": "assembly.fenders",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "changes"],
+      "result": "updated assembly with editable wheel-relative fender shells and stays",
+      "fixtures": [],
+      "independent_proof": "Tire radius and OLD drive shell and eyelets, a narrow lip overlaps despite positive crown clearance, and a quarter-annulus has analytical volume and bounds.",
+      "proof_suite": "tests/test_fenders.py",
+      "tests": ["test_fender_follows_wheel_and_retains_each_side", "test_fender_lip_overlap_and_invalid_stay_edit", "test_rectangle_witness_and_shell_volume", "test_fenders_feed_svg_and_cad"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.accessories",
       "boundary": "core-target",
       "required_payload_fields": ["document", "mounts"],

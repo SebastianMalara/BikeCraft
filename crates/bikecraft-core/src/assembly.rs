@@ -248,6 +248,8 @@ struct Assembly {
     mass_properties: Option<MassProperties>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     accessories: Vec<crate::accessories::Mount>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fenders: Option<crate::fenders::Fenders>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
 }
@@ -314,6 +316,7 @@ impl Assembly {
             brakes: None,
             mass_properties: None,
             accessories: vec![],
+            fenders: None,
             component_presets: Default::default(),
         };
         assembly.validate()?;
@@ -349,6 +352,9 @@ impl Assembly {
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         crate::accessories::validate(&self.accessories)?;
+        if let Some(fenders) = &self.fenders {
+            fenders.validate()?;
+        }
         if let Some(brakes) = &self.brakes {
             brakes.validate()?;
             brakes.validate_hubs(self.wheels.front.hub_old_mm, self.wheels.rear.hub_old_mm)?;
@@ -513,6 +519,8 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     } else {
         crate::accessories::resolve(&assembly.accessories, &geometry, &spec, &front_end)?
     };
+    let wheels =
+        json!({"front":assembly.wheels.front.resolve("front", front_axle),"rear":rear_wheel});
     let mut result = json!({
         "brakes": brakes,
         "front_end": front_end,
@@ -520,13 +528,13 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         "drivetrain": drivetrain,
         "mass_properties": mass_properties::resolve(&json!(assembly), &geometry)?,
         "geometry": geometry,
-        "wheels": {
-            "front": assembly.wheels.front.resolve("front", front_axle),
-            "rear": rear_wheel,
-        },
+        "wheels": wheels,
         "ground": ground,
         "front_hub_fit": front_hub_fit,
     });
+    if let Some(fenders) = &assembly.fenders {
+        result["fenders"] = fenders.resolve(&wheels)?;
+    }
     if !accessories.is_null() {
         result["accessories"] = accessories;
     }
@@ -598,6 +606,20 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn set_fenders(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    assembly.fenders = crate::fenders::Fenders::apply(assembly.fenders.as_ref(), changes)?;
+    let updated = json!(assembly);
+    if assembly.fenders.is_some() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
+}
+
 pub fn set_accessories(
     document: &Value,
     mounts: &[Value],
@@ -615,7 +637,7 @@ pub fn set_accessories(
         .collect::<CoreResult<_>>()?;
     assembly.validate()?;
     let updated = json!(assembly);
-    if !assembly.accessories.is_empty() {
+    if !assembly.accessories.is_empty() || assembly.fenders.is_some() {
         solve(&updated, resources)?;
     }
     Ok(updated)
@@ -971,7 +993,7 @@ fn apply_assembly_changes(
     }
     assembly.validate()?;
     let updated = json!(assembly);
-    if !assembly.accessories.is_empty() {
+    if !assembly.accessories.is_empty() || assembly.fenders.is_some() {
         solve(&updated, resources)?;
     }
     Ok(updated)

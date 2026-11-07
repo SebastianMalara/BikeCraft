@@ -65,10 +65,10 @@ def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
                       front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"),
-                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"))
+                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"), fenders=resolved.get("fenders"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -261,7 +261,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'accessory':
                 group = component['mount_id']
-            elif family == 'brake':
+            elif family in ('brake', 'fender'):
                 group = component['id'].split('_', 1)[0]
             elif component['id'].startswith(('pedal_', 'cleat_', 'shoe_')):
                 group = 'pedals'
@@ -272,7 +272,26 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             else:
                 group = 'cassette' if component['id'].startswith('cog_') else 'crankset'
             markup.append(f'<g data-{family}="{group}" data-{family}-part="{escape(component["id"], quote=True)}">')
-            if family == 'accessory' and component['kind'] in ('annulus', 'cylinder'):
+            if component['kind'] == 'fender_shell':
+                center = component['center_mm']
+                profile = component['profile_mm']
+                start, sweep = component['start_deg'], component['sweep_deg']
+                n = math.ceil(sweep / 3)
+                angles = [math.radians(start + i * sweep / n) for i in range(n + 1)]
+
+                def station(y, radius, angle):
+                    return project([center[0] + radius * math.cos(angle), center[1] + y,
+                                    center[2] + radius * math.sin(angle)])
+
+                if view == 'side':
+                    low, high = min(r for _, r in profile), max(r for _, r in profile)
+                    vertices = [station(0, high, a) for a in angles] + [station(0, low, a) for a in reversed(angles)]
+                else:
+                    vertices = _convex_hull([station(y, r, a) for a in angles for y, r in profile])
+                coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in vertices)
+                markup.append(f'<polygon points="{coords}" fill="#cfab88" fill-opacity=".72" stroke="#7a573c" stroke-width="1.2"/>')
+                extents.extend(vertices)
+            elif family == 'accessory' and component['kind'] in ('annulus', 'cylinder'):
                 if component['kind'] == 'annulus':
                     axis, center = component['axis'], component['center_mm']
                     half = scale(axis, component['thickness_mm'] / 2)
@@ -399,7 +418,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory'):
+        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender'):
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
@@ -427,7 +446,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory'):
+        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)
