@@ -485,6 +485,36 @@
       <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
+    <h2 id="steering-title">Sterzo e distanza dalla scarpa</h2>
+    <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
+    <div class="input-grid">
+      <label>Angolo di sterzo (°)
+        <input id="steering-angle" type="number" min="-70" max="70" step="any" value="0" required autofocus>
+      </label>
+      <label>Passo massimo della scansione (°)
+        <input id="steering-step" type="number" min="1" max="35" step="any" value="5" required>
+      </label>
+    </div>
+    <label>Ruota l’avantreno
+      <input id="steering-slider" type="range" min="-70" max="70" step="any" value="0">
+    </label>
+    <p id="steering-status" role="status"></p>
+    <svg id="steering-plot" role="img" aria-label="Pianta dell’avantreno e delle scarpe" hidden></svg>
+    <p>In pianta la gomma è verde e le scarpe sono ocra. I punti indicano il campione più vicino in ciascuna scarpa.</p>
+    <ul id="steering-pose"></ul>
+    <div id="steering-no-shoes" hidden>
+      <p>Il progetto non ha scarpe configurate. Puoi comunque ruotare l’avantreno.</p>
+      <button id="steering-shoes" type="button">Configura scarpe</button>
+    </div>
+    <div id="steering-summary"></div>
+    <p>I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.</p>
+    <div class="actions">
+      <button id="steering-retry" type="button" hidden>Riprova il calcolo</button>
+      <button id="steering-close" type="button">Chiudi</button>
+      <button id="steering-sweep" type="button" class="primary">Analizza intervallo</button>
+    </div>
+  </dialog>
   <dialog id="build-options" aria-labelledby="build-options-title" aria-describedby="build-source-description build-options-help">
     <h2 id="build-options-title">Aggiorna modello 3D</h2>
     <p id="build-source-description"></p>

@@ -422,6 +422,52 @@ async function exercisePedalFit(page) {
   assert.deepEqual(reopened.drivetrain.pedal_fit, both.drivetrain.pedal_fit);
 }
 
+async function exerciseSteering(page) {
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  const entry = page.getByRole('button', {name: 'Studia la sterzata', exact: true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name: 'Sterzo e distanza dalla scarpa'});
+  await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
+  await dialog.getByRole('button', {name: 'Configura scarpe'}).press('Enter');
+  await assertOpenPanel(page, 'panel-drivetrain');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await page.getByRole('button', {name: 'Pedali', exact: true}).press('Enter');
+  const foot = page.locator('#shoe-right');
+  await foot.locator(':scope > summary').press('Enter');
+  await editAndReadPreview(page, () => foot.getByLabel('Contatto scarpa destra').selectOption('clipless'));
+  const setup = await editAndReadPreview(page, () => foot.getByLabel('Distanza asse–punta (mm)').fill('150'));
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await entry.press('Enter');
+  await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
+  const angle = dialog.getByLabel('Angolo di sterzo (°)', {exact: true});
+  assert.equal(await angle.evaluate((input) => document.activeElement === input), true);
+  await angle.fill('20');
+  await dialog.getByText('Posa a 20°.', {exact: true}).waitFor();
+  const tire = dialog.locator('[data-steering-part="tire"]');
+  assert.equal(await tire.isVisible(), true);
+  assert.ok((await tire.getAttribute('points')).length > 10);
+  assert.equal(await dialog.locator('[data-steering-part="right"]').count(), 1);
+
+  const step = dialog.getByLabel('Passo massimo della scansione (°)');
+  const sweep = dialog.getByRole('button', {name: 'Analizza intervallo'});
+  await step.fill('0');
+  await sweep.press('Enter');
+  await dialog.locator('#steering-step[aria-invalid="true"]').waitFor();
+  assert.equal(await step.evaluate((input) => document.activeElement === input), true);
+  await step.fill('10');
+  await sweep.press('Enter');
+  await dialog.getByText(/15 pose da/).waitFor();
+  await dialog.getByRole('button', {name: /Vai alla posa peggiore/}).press('Enter');
+  await page.waitForFunction(() => document.querySelector('#steering-status').textContent.startsWith('Posa a '));
+  assert.ok(Number(await angle.inputValue()) >= -70 && Number(await angle.inputValue()) <= 70);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-steering-mobile.png')});
+  await angle.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate((button) => document.activeElement === button), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), setup.document);
+}
+
 async function exerciseDriveSizing(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
   const mounted = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
@@ -2239,6 +2285,13 @@ async function run() {
     await pedalFitPage.goto(studioUrl.href);
     await waitUntilReady(pedalFitPage);
     await exercisePedalFit(pedalFitPage);
+
+    const steeringPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    steeringPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(steeringPage);
+    await steeringPage.goto(studioUrl.href);
+    await waitUntilReady(steeringPage);
+    await exerciseSteering(steeringPage);
 
     const sizingPage = await browser.newPage({viewport: {width: 390, height: 844}});
     sizingPage.on('pageerror', (error) => pageErrors.push(error.message));

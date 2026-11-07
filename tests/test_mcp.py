@@ -56,6 +56,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             foot = shoes['drivetrain']['pedal_fit']['feet']['right']
             assert foot['axle_to_heel_mm'] == 170 and foot['axle_to_toe_mm'] == 100
             assert foot['sole_reference_mm'] == foot['pedal_contact_mm']
+            steering = decode_result(await s.call_tool('project_steering', {
+                'document': shoes['document'], 'angle_deg': 15, 'step_deg': 10}))
+            assert len(steering['sweep']['samples']) == 15
+            assert set(steering['sweep']['feet']) == {'right'}
+            assert steering['front_axle_mm'][1] != 0
+
 
 
 

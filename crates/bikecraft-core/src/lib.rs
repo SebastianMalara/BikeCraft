@@ -16,6 +16,7 @@ pub mod rear_clearance;
 pub mod rear_gap;
 pub mod rear_triangle;
 mod seating;
+mod steering;
 pub mod tubing;
 
 use serde::Serialize;
@@ -97,6 +98,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.interfaces",
     "project.geometry",
     "project.rear_triangle",
+    "project.steering",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -177,6 +179,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
+        "project.steering" => &["document", "angle_deg", "step_deg", "tolerance_mm"],
         "assembly.front_end"
         | "assembly.seating"
         | "assembly.drivetrain"
@@ -258,6 +261,43 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             }
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.steering" => {
+            let number = |key: &str, min: f64, max: f64| {
+                p[key]
+                    .as_f64()
+                    .filter(|value| (min..=max).contains(value))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            format!("/payload/{key}"),
+                            format!("{key} must be between {min} and {max}"),
+                        )
+                    })
+            };
+            let angle = if p.get("angle_deg").is_some() {
+                number("angle_deg", -70., 70.)?
+            } else {
+                0.
+            };
+            let tolerance = if p.get("tolerance_mm").is_some() {
+                number("tolerance_mm", 0.2, 5.)?
+            } else {
+                1.
+            };
+            let step = if p["step_deg"].is_null() {
+                None
+            } else {
+                Some(number("step_deg", 1., 35.)?)
+            };
+            let document = assembly::promote_document(object_member(p, "document")?)?;
+            steering::analyze(
+                &assembly::solve(&document, resources)?,
+                angle,
+                step,
+                tolerance,
+            )
+        }
+
         "project.rear_triangle" => {
             let document = object_member(p, "document")?;
             let geometry = if document.get("assembly_version").is_some() {

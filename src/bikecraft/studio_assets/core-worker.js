@@ -1,5 +1,6 @@
 const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
-const operations = ["project.new", "project.geometry", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.mass_properties", ...libraryOperations];
+const readOnlyOperations = [...libraryOperations, "project.steering"];
+const operations = ["project.new", "project.geometry", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.mass_properties", ...readOnlyOperations];
 const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "mass_properties", "component_library"];
 const views = ["side", "top", "cockpit"];
 const contractVersion = 1;
@@ -59,7 +60,7 @@ function preview({operation, payload, documentJson, view, resultOnly}, id) {
     const result = unwrap(engine.execute(JSON.stringify({
       contract_version: contractVersion, operation, payload, request_id: requestId,
     })), requestId);
-    if (resultOnly && libraryOperations.includes(operation)) return result;
+    if (resultOnly && readOnlyOperations.includes(operation)) return result;
     document = result.document;
   }
   return unwrap(engine.preview(JSON.stringify(document), view));

@@ -227,6 +227,9 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    add('steering-bare-frame', 'project.steering', {'document': road, 'angle_deg': -30})
+    add('steering-with-shoes', 'project.steering', {'document': shoes, 'angle_deg': 20, 'step_deg': 10})
+    add('steering-out-of-range', 'project.steering', {'document': shoes, 'step_deg': 0})
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

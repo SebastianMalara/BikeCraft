@@ -34,7 +34,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-005 | Build CAD ed export 3D | **Parziale rispetto a Pro**: job persistenti, revisioni native con identità verificate, cancellazione/retry, manifest e riapertura nativa/STEP. BC-005 copre il backend BikeCraft previsto; equivalenza geometrica e di storia con l’export Pro non verificata. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) · [Percorso editor–STEP](../../tests/test_native_studio_build.py) |
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**: libreria di preset generici riutilizzabili e varianti manubrio; altre famiglie, asset vendor e standard completi restano aperti. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) |
 | BC-009 | Ruote e metriche a terra | **Parziale rispetto a BikeCAD**: ruote generiche, raggi differenti, BB, trail, standover e centri rispetto al terreno; interfaccia nominale mozzo/forcella. Raggiatura, varianti e confronto numerico Pro non verificati. | [Test assieme](../../tests/test_assembly.py) · [Quote a terra](ground-metrics.md) |
-| BC-010 | Sterzo e interferenze | **Assente** per l'analisi richiesta: distanze e minimi lungo il movimento. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-010 | Sterzo e interferenze | **Parziale**. Rotazione rigida, analisi scarpa–gomma, sweep con limiti e posa peggiore osservata. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-011 | Accessori e cavi | **Assente** come assieme configurabile e analizzabile. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 | BC-013 | Sgolature e dime | **Assente** per sgolature, dime e fixture: i calcoli dei tagli dei grezzi a spessore variabile sono solo un prerequisito e non calcolano la sgolatura. | [Test taglio](../../tests/test_core_contract.py) |
 | BC-014 | Trasmissione e freni | **Parziale**: pedivelle, pedali, corone/cassetta, rapporti, freni a disco e a pattino di studio, dimensionamento catena/cinghia e deragliatori di studio con percorso teorico e attacchi anteriori. Restano cinematica, montaggio e verifica dei componenti reali. | [Contratto trasmissione](drivetrain-assembly.md) |
@@ -213,6 +213,10 @@ P58 comprende attacco a foro centrale o due perni, pattini allineati al profilo 
 ## Incremento BC-014 · Pedali, scarpe e tacchette
 
 P59 include pose separate del piede, piattaforma o aggancio, quote punta/tallone, inclinazione, rotazione e offset laterale. I datumi seguono la fase delle pedivelle. Verificati Studio, CLI e MCP, geometria Python/nativo/WASM su 163 casi e 129 anteprime, e riapertura SolidCraft e STEP di due scarpe e una tacchetta. Il profilo rappresenta un ingombro generico. Restano ritenzione, geometrie commerciali, toe overlap e confronto diretto. **P59 resta parziale nel confronto con Pro.** [Contratto e prove](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Guida BikeCAD](https://www.bikecad.ca/cleat_position).
+
+## Incremento BC-010 · Sterzata e distanza scarpa–pneumatico
+
+P27 e P28 hanno una prima implementazione di studio. Le prove verificano la rotazione rigida e un punto della scarpa dentro il solido di rivoluzione dello pneumatico. La scansione dichiara limiti spaziali e angolari. La classe indeterminata rimane disponibile se i limiti attraversano lo zero. Restano misura ISO, profili reali, parafanghi, variazione della fase, altri componenti e confronto numerico diretto con Pro. Il registro diretto non cambia. [Contratto e prove](steering-study.md) · [Guida BikeCAD](https://www.bikecad.ca/toe_overlap).
 
 ## Aggiornamento a ogni PR
 
