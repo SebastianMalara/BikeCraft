@@ -363,3 +363,11 @@ A 390 px sono stati verificati selezione e deselezione da tastiera, recupero dop
 Il selettore **Formato dima** è vicino all’anteprima. Il PDF mostra **Formato carta**; passando a SVG o DXF, il controllo si richiude e conserva l’ultima scelta. Il comando di download indica il formato scelto. Il PDF a più pagine annuncia il numero di fogli e la sovrapposizione. Le istruzioni distinguono stampa a dimensioni effettive e layer CAD. Un risultato in preparazione viene scartato se si cambia formato, carta o giunzione.
 
 Verificati a 390 px cambio formato, scelta del foglio e download SVG, PDF e DXF. In Chrome a zoom reale 200% sono stati scaricati da tastiera un PDF di due fogli e un DXF con le richieste al servizio locale bloccate dopo il caricamento. Nessuno scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Mobile](../images/miter-export-mobile.png) · [Zoom 200%](../images/miter-export-zoom200.png)
+
+## Quote d’officina
+
+In **Tubi e costruzione → Officina**, il comando **Quote e distinta** apre le viste **Attrezzaggio** e **Distinta di taglio**. L’attrezzaggio parte dalle coordinate. Origine, inclinazione e prolunghe sono nel dettaglio delle impostazioni. I campi conservano i valori nel passaggio fra le viste. Una modifica disabilita il download delle coordinate finché non viene ricalcolata. Una configurazione incompatibile mostra l’errore vicino ai campi. La distinta rimane accessibile con l’ultima geometria calcolata.
+
+La distinta mette in tabella centro-centro, sviluppato e grezzo. Fonte, rifili, profondità e intervalli dei tagli si aprono per il tubo scelto. Una quota non disponibile è indicata con un trattino o con il motivo nel dettaglio. Il download segue la vista attiva.
+
+A 390 px sono stati verificati tastiera, recupero dopo prolunghe incompatibili, cambio vista, coordinate senza spezzare i valori ed entrambi i CSV. In Chrome al 200% reale, verifica e download dei due CSV a richieste locali bloccate dopo il caricamento, senza scorrimento orizzontale. Screen reader e attrezzatura fisica da verificare. [Attrezzaggio mobile](../images/workshop-fixture-mobile.png) · [Dettaglio distinta](../images/workshop-cutlist-mobile.png) · [Zoom 200%](../images/workshop-zoom200.png) · [Specifica](workshop-report.md)

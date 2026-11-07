@@ -13,6 +13,7 @@ import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
 import {bindSteering} from "./steering.js";
+import {bindWorkshop} from "./workshop.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -341,7 +342,20 @@ const tubeSectionStation = $("#tube-section-station");
 const tubeSectionPositions = new Map();
 const tubeKinds = {round: "Circolare", oval: "Ovale", rectangular: "Rettangolare", aero: "Aero di studio"};
 let tubeEditRole;
-tubesPanel.append($("#tube-profiles"), $("#miter-entry"));
+tubesPanel.append($("#tube-profiles"), $("#miter-entry"), $("#workshop-entry"));
+const workshop = bindWorkshop({
+  entry: $("#open-workshop"), dialog: $("#workshop-dialog"),
+  document: () => documentState,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"frame.workshop", payload, resultOnly:true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  download: (csv, filename) => download(csv, "text/csv;charset=utf-8", filename),
+});
 const miterEntry = $("#open-miter");
 const miterDialog = $("#miter-dialog");
 const miterJoint = $("#miter-joint");
@@ -2111,6 +2125,7 @@ function syncControls() {
   cables.setReady(ready);
   cargo.setReady(ready);
   steering.setReady(ready);
+  workshop.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);

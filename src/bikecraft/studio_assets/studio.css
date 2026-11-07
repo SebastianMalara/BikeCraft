@@ -290,3 +290,16 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 
 #miter-export-options { margin-top: 10px; }
 #miter-export-status:empty { margin: 0; }
+
+#workshop-dialog { width: min(700px, calc(100% - 24px)); }
+#workshop-dialog .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#workshop-dialog table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+#workshop-dialog th, #workshop-dialog td { border-bottom: 1px solid var(--line); padding: 6px 3px; overflow-wrap: anywhere; text-align: right; }
+#workshop-dialog tr > :first-child { width: 38%; text-align: left; }
+#workshop-dialog th { font-weight: 600; }
+#workshop-dialog td { font-size: 13px; white-space: nowrap; }
+#workshop-fixture-status.error { color: #9a2c17; }
+#workshop-dialog p[role="status"]:empty { margin: 0; }
+#workshop-dialog dl { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 5px 10px; }
+#workshop-dialog dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+#workshop-apply { margin-bottom: 5px; }

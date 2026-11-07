@@ -174,6 +174,10 @@
                 <p id="tube-section-stock"></p>
               </details>
             </section>
+            <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
+              <h3 id="workshop-entry-title">Officina</h3>
+              <button id="open-workshop" type="button" disabled>Quote e distinta</button>
+            </section>
             <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
               <h3 id="miter-entry-title">Sgolature</h3>
               <button id="open-miter" type="button" disabled>Studia una giunzione</button>
@@ -1075,6 +1079,77 @@
         <button id="rear-apply" class="primary" type="submit" disabled>Applica al progetto</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="workshop-dialog" aria-labelledby="workshop-title" aria-describedby="workshop-help">
+    <h2 id="workshop-title">Quote d’officina</h2>
+    <p id="workshop-help">Coordinate della dima e misure dei tubi del progetto. Quote in millimetri e angoli in gradi.</p>
+    <div class="tabs" role="group" aria-label="Vista d’officina">
+      <button id="workshop-show-fixture" type="button" aria-controls="workshop-fixture" aria-pressed="true" autofocus>Attrezzaggio</button>
+      <button id="workshop-show-cutlist" type="button" aria-controls="workshop-cutlist" aria-pressed="false">Distinta di taglio</button>
+    </div>
+    <p id="workshop-load-status" role="status"></p>
+    <section id="workshop-fixture" aria-labelledby="workshop-fixture-title">
+      <h3 id="workshop-fixture-title">Riferimenti della dima</h3>
+      <details id="workshop-setup" class="advanced-controls">
+        <summary>Impostazioni della dima</summary>
+        <form id="workshop-setup-form">
+          <div class="input-grid">
+            <label for="workshop-origin">Origine
+              <select id="workshop-origin">
+                <option value="bb">Movimento centrale</option>
+                <option value="rear_axle">Asse posteriore</option>
+              </select>
+            </label>
+            <label for="workshop-tilt">Inclinazione dima (°)
+              <input id="workshop-tilt" type="number" min="-45" max="45" step="any" value="0" required>
+            </label>
+            <label for="workshop-lower">Prolunga inferiore (mm)
+              <input id="workshop-lower" type="number" min="-100" max="100" step="any" value="0" required>
+            </label>
+            <label for="workshop-upper">Prolunga superiore (mm)
+              <input id="workshop-upper" type="number" min="-100" max="100" step="any" value="0" required>
+            </label>
+          </div>
+          <p>Inclinazione positiva alza l’avantreno. Le prolunghe positive si allontanano dalle facce dello sterzo.</p>
+          <div class="actions">
+            <button id="workshop-reset" type="button">Ripristina</button>
+            <button id="workshop-apply" type="submit">Ricalcola quote</button>
+          </div>
+        </form>
+      </details>
+      <p id="workshop-fixture-status" role="status"></p>
+      <p id="workshop-coordinate-help">X verso l’avantreno, Y a sinistra, Z verso l’alto prima dell’inclinazione della dima.</p>
+      <div id="workshop-fixture-results" hidden>
+        <table aria-label="Coordinate di attrezzaggio">
+          <thead><tr><th scope="col">Riferimento</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
+          <tbody id="workshop-points"></tbody>
+        </table>
+        <details class="advanced-controls">
+          <summary>Angoli e altre quote</summary>
+          <dl id="workshop-settings"></dl>
+        </details>
+      </div>
+    </section>
+    <section id="workshop-cutlist" aria-labelledby="workshop-cutlist-title" hidden>
+      <h3 id="workshop-cutlist-title">Distinta di taglio</h3>
+      <p>Le lunghezze centro-centro e sviluppate descrivono il percorso del tubo. Il grezzo è la lunghezza disponibile prima delle lavorazioni.</p>
+      <div id="workshop-cutlist-results" hidden>
+        <table aria-label="Lunghezze dei tubi">
+          <thead><tr><th scope="col">Tubo</th><th scope="col">Centro-centro</th><th scope="col">Sviluppato</th><th scope="col">Grezzo</th></tr></thead>
+          <tbody id="workshop-members"></tbody>
+        </table>
+        <details class="advanced-controls" id="workshop-member-details">
+          <summary>Grezzo e sgolature per tubo</summary>
+          <label class="editor-label" for="workshop-member">Tubo da esaminare</label>
+          <select id="workshop-member"></select>
+          <dl id="workshop-member-summary"></dl>
+        </details>
+      </div>
+    </section>
+    <div class="actions">
+      <button id="workshop-close" type="button">Chiudi</button>
+      <button id="workshop-download" class="primary" type="button" disabled>Scarica quote CSV</button>
+    </div>
   </dialog>
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
     <h2 id="miter-title">Studio di sgolatura</h2>

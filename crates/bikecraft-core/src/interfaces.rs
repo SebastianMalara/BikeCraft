@@ -267,7 +267,10 @@ pub fn place(request: &Value) -> CoreResult<Value> {
 }
 
 pub fn frame(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
-    let solved = geometry::solve(spec, resources)?;
+    frame_resolved(spec, &geometry::solve(spec, resources)?)
+}
+
+pub(crate) fn frame_resolved(spec: &FrameSpec, solved: &Value) -> CoreResult<Value> {
     let points = &solved["points"];
     let steering = vector(&solved["steering_axis"])?;
     let seat_path = solved["seat_path"]

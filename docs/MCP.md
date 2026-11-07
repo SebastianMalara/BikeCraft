@@ -33,6 +33,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
+| `frame_workshop` | document, origine, inclinazione e prolunghe opzionali | Quote d’attrezzaggio e distinta di taglio, anche come CSV. [Convenzioni](specs/workshop-report.md) |
 | `frame_miter` | document, joint, head_diameters_mm, output e paper opzionali | Riepilogo compatto. `svg`, `pdf` o `dxf` per la dima 1:1. `profile` per i punti campionati. [Convenzioni](specs/miter-templates.md) |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |

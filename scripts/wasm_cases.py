@@ -46,6 +46,12 @@ def main():
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
     add('miter-print-letter', 'frame.miter', {'document':road, 'joint':'top_head', 'template_format':'pdf', 'paper':'letter'})
     add('miter-dxf', 'frame.miter', {'document':road, 'joint':'down_head', 'template_format':'dxf'})
+    add('workshop-road', 'frame.workshop', {'document':road})
+    add('workshop-bent', 'frame.workshop', {'document':documents['bent_seat'],
+        'setup':{'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}})
+    add('workshop-assembly', 'frame.workshop', {'document':assembly})
+    add('workshop-bad-extension', 'frame.workshop', {'document':road,
+        'setup':{'head_lower_extension_mm':-80,'head_upper_extension_mm':-80}})
     add('compare', 'document.compare', {'before': road, 'after': gravel})
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
@@ -557,7 +563,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] != 'frame.miter':
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

@@ -23,7 +23,7 @@ Un lettore PDF indipendente ha verificato due fogli A4 della stessa dima, il rif
 
 ## Limiti e verifica
 
-L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, la seconda sgolatura dell’obliquo sul piantone, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare giunzioni al piantone e al carro, sorgenti ovali o curve, quote dima e distinta di taglio completa. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
+L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, la seconda sgolatura dell’obliquo sul piantone, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare giunzioni al piantone e al carro, sorgenti ovali o curve, altre quote e una distinta di taglio completa. Le [quote d’officina e la distinta attuale](workshop-report.md) coprono il perimetro geometrico disponibile. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
 
 Un caso ortogonale con estremi noti 16 e 20 mm verifica il calcolo su cilindri. Una bisezione indipendente verifica un bersaglio conico e lo spessore variabile. Altre prove controllano la faccia finita dello sterzo, lo stock personalizzato, la larghezza SVG e il riferimento di stampa. La scala è verificata nel file, con controllo fisico demandato alla stampa. Nessuna equivalenza con una versione di BikeCAD Pro è attestata per P50 o P51. [Prove](../../tests/test_rust_miters.py) · [Registro](bikecad-parity-ledger-v1.md) · [Documentazione pubblica di riferimento](https://www.bikecad.ca/miter_templates)
 

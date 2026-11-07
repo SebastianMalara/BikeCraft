@@ -1,0 +1,623 @@
+//! Read-only setup coordinates and stock/cut lengths for the workshop.
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::{
+    geometry::{self, add, dot, norm, scale, sub, unit},
+    interfaces::{frame_resolved, vector},
+    miters,
+    models::FrameSpec,
+    CoreError, CoreResult, Resources,
+};
+
+type Point = [f64; 3];
+const EPS: f64 = 1e-7;
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Origin {
+    #[default]
+    Bb,
+    RearAxle,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Setup {
+    origin: Origin,
+    tilt_deg: f64,
+    head_lower_extension_mm: f64,
+    head_upper_extension_mm: f64,
+}
+
+impl Setup {
+    fn validate(self, head_length: f64) -> CoreResult<()> {
+        if !(-45. ..=45.).contains(&self.tilt_deg)
+            || !(-100. ..=100.).contains(&self.head_lower_extension_mm)
+            || !(-100. ..=100.).contains(&self.head_upper_extension_mm)
+            || head_length + self.head_lower_extension_mm + self.head_upper_extension_mm <= EPS
+        {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/setup",
+                "Invalid fixture tilt, extension or support spacing",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Serialize)]
+struct Datum {
+    id: &'static str,
+    point_mm: Point,
+    basis: &'static str,
+}
+
+#[derive(Serialize)]
+struct Setting {
+    id: &'static str,
+    value: f64,
+    unit: &'static str,
+}
+
+fn fixture(
+    spec: &FrameSpec,
+    frame: &Value,
+    setup: Setup,
+) -> CoreResult<(Vec<Datum>, Vec<Setting>)> {
+    let interfaces = frame_resolved(spec, frame)?;
+    let datums = &interfaces["datums"];
+    let point = |key: &str| vector(&datums[key]["origin_mm"]);
+    let bb = point("bb_axis")?;
+    let rear = point("rear_axle")?;
+    let lower = point("head_bottom")?;
+    let upper = point("head_top")?;
+    let seat = point("seatpost_axis")?;
+    let steering = vector(&datums["head_top"]["z_axis"])?;
+    let tangent = vector(&datums["seatpost_axis"]["z_axis"])?;
+    let origin = match setup.origin {
+        Origin::Bb => bb,
+        Origin::RearAxle => rear,
+    };
+    let (sin, cos) = setup.tilt_deg.to_radians().sin_cos();
+    let rotate = |[x, y, z]: Point| [cos * x - sin * z, y, sin * x + cos * z];
+    let project = |p| rotate(sub(p, origin));
+    let datum = |id, p, basis| Datum {
+        id,
+        point_mm: project(p),
+        basis,
+    };
+    let center_face = |center, width| add(center, [0., width / 2., 0.]);
+    let dropouts = &frame["rear_triangle"]["dropouts"];
+    let faces = [
+        datum("bb_center", bb, "frame_axis"),
+        datum(
+            "bb_left",
+            center_face(bb, spec.bb_width),
+            "nominal_shell_face",
+        ),
+        datum(
+            "bb_drive",
+            center_face(bb, -spec.bb_width),
+            "nominal_shell_face",
+        ),
+        datum("rear_axle", rear, "frame_axis"),
+        datum(
+            "rear_left",
+            center_face(rear, spec.rear_old),
+            "nominal_old_plane",
+        ),
+        datum(
+            "rear_drive",
+            center_face(rear, -spec.rear_old),
+            "nominal_old_plane",
+        ),
+        datum("head_lower", lower, "tube_face_center"),
+        datum("head_upper", upper, "tube_face_center"),
+        datum(
+            "head_lower_support",
+            add(lower, scale(steering, -setup.head_lower_extension_mm)),
+            "setup_offset",
+        ),
+        datum(
+            "head_upper_support",
+            add(upper, scale(steering, setup.head_upper_extension_mm)),
+            "setup_offset",
+        ),
+        datum("seat_top", seat, "tube_end_center"),
+    ];
+    let mut positions = faces.into_iter().collect::<Vec<_>>();
+    for (id, key) in [
+        ("dropout_left_reference", "left_reference_y_mm"),
+        ("dropout_drive_reference", "drive_reference_y_mm"),
+    ] {
+        if let Some(y) = dropouts[key].as_f64() {
+            let carrier = vector(&dropouts["carrier_origin_mm"])?;
+            positions.push(datum(
+                id,
+                add(carrier, [0., y, 0.]),
+                "declared_dropout_plane",
+            ));
+        }
+    }
+    let angle = |v| {
+        let [x, _, z] = rotate(v);
+        z.atan2(-x).to_degrees()
+    };
+    let setting = |id, value, unit| Setting { id, value, unit };
+    let values = vec![
+        setting("bb_drop_frame", spec.bb_drop, "mm"),
+        setting("rear_horizontal_frame", bb[0] - rear[0], "mm"),
+        setting("rear_old", spec.rear_old, "mm"),
+        setting("bb_width", spec.bb_width, "mm"),
+        setting("head_angle_frame", spec.head_angle, "deg"),
+        setting("seat_chord_frame", spec.seat_angle, "deg"),
+        setting(
+            "seat_upper_tangent_frame",
+            tangent[2].atan2(-tangent[0]).to_degrees(),
+            "deg",
+        ),
+        setting("head_axis_fixture", angle(steering), "deg"),
+        setting("seat_chord_fixture", angle(sub(seat, bb)), "deg"),
+        setting("seat_upper_tangent_fixture", angle(tangent), "deg"),
+    ];
+    Ok((positions, values))
+}
+
+#[derive(Serialize)]
+struct Cut {
+    joint: &'static str,
+    status: String,
+    outer_depth_mm: Option<[f64; 2]>,
+    inner_depth_mm: Option<[f64; 2]>,
+    max_entry_mm: Option<f64>,
+}
+
+impl Cut {
+    fn modeled(joint: &'static str, report: &Value) -> CoreResult<Self> {
+        let max_entry_mm = report["samples"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing miter samples"))?
+            .iter()
+            .flat_map(|v| {
+                [
+                    v["outer"]["entry_mm"].as_f64(),
+                    v["inner"]["entry_mm"].as_f64(),
+                ]
+            })
+            .flatten()
+            .reduce(f64::max);
+        let decode = |key| {
+            serde_json::from_value(report[key].clone())
+                .map_err(|_| CoreError::geometry("Invalid miter depth range"))
+        };
+        Ok(Self {
+            joint,
+            status: report["status"].as_str().unwrap_or("incomplete").into(),
+            outer_depth_mm: decode("outer_depth_range_mm")?,
+            inner_depth_mm: decode("inner_depth_range_mm")?,
+            max_entry_mm,
+        })
+    }
+
+    fn unsupported(joint: &'static str) -> Self {
+        Self {
+            joint,
+            status: "unsupported_profile".into(),
+            outer_depth_mm: None,
+            inner_depth_mm: None,
+            max_entry_mm: None,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Finished {
+    pointwise_span_mm: [f64; 2],
+    axial_envelope_mm: f64,
+    sample_step_deg: f64,
+}
+
+fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Finished> {
+    let [a, b] = cuts else { return None };
+    if [a, b]
+        .iter()
+        .any(|cut| cut.status == "incomplete" || cut.max_entry_mm.unwrap_or(f64::INFINITY) > EPS)
+    {
+        return None;
+    }
+    if norm(sub(
+        vector(&start["source"]["seam_direction"]).ok()?,
+        vector(&end["source"]["seam_direction"]).ok()?,
+    )) > EPS
+        || norm(sub(
+            vector(&start["source"]["quarter_turn_direction"]).ok()?,
+            vector(&end["source"]["quarter_turn_direction"]).ok()?,
+        )) > EPS
+    {
+        return None;
+    }
+    let left = start["samples"].as_array()?;
+    let right = end["samples"].as_array()?;
+    if left.len() != right.len() || left.is_empty() {
+        return None;
+    }
+    let mut min = f64::INFINITY;
+    let mut max: f64 = 0.;
+    for (a, b) in left.iter().zip(right) {
+        if (a["wrap_mm"].as_f64()? - b["wrap_mm"].as_f64()?).abs() > EPS {
+            return None;
+        }
+        for key in ["outer", "inner"] {
+            let span = length - a[key]["axial_mm"].as_f64()? - b[key]["axial_mm"].as_f64()?;
+            if span <= EPS {
+                return None;
+            }
+            min = min.min(span);
+            max = max.max(span);
+        }
+    }
+    let shallowest = |cut: &Cut| Some(cut.outer_depth_mm?[0].min(cut.inner_depth_mm?[0]));
+    Some(Finished {
+        pointwise_span_mm: [min, max],
+        axial_envelope_mm: length - shallowest(a)? - shallowest(b)?,
+        sample_step_deg: start["sample_step_deg"].as_f64()?,
+    })
+}
+
+#[derive(Default, Serialize)]
+struct Stock {
+    code: Option<String>,
+    source: Option<String>,
+    length_mm: Option<f64>,
+    trim_start_mm: Option<f64>,
+    trim_end_mm: Option<f64>,
+    reversed: Option<bool>,
+}
+
+#[derive(Serialize)]
+struct Member {
+    id: &'static str,
+    basis: &'static str,
+    center_to_center_mm: f64,
+    developed_length_mm: f64,
+    stock: Stock,
+    cuts: Vec<Cut>,
+    finished: Option<Finished>,
+}
+
+impl Member {
+    fn new(id: &'static str, basis: &'static str, chord: f64, developed: f64) -> Self {
+        Self {
+            id,
+            basis,
+            center_to_center_mm: chord,
+            developed_length_mm: developed,
+            stock: Stock::default(),
+            cuts: Vec::new(),
+            finished: None,
+        }
+    }
+}
+
+// Legacy proxy paths store the vertex and fillet radius, not the arc length.
+fn rounded_length(path: &Value, skip: usize) -> CoreResult<(f64, f64)> {
+    let points = path["points"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Missing tube path"))?;
+    let points = points
+        .iter()
+        .skip(skip)
+        .map(vector)
+        .collect::<CoreResult<Vec<_>>>()?;
+    let start = points
+        .first()
+        .ok_or_else(|| CoreError::geometry("Empty tube path"))?;
+    let end = points.last().unwrap();
+    let chord = norm(sub(*end, *start));
+    let mut developed = points
+        .windows(2)
+        .map(|p| norm(sub(p[1], p[0])))
+        .sum::<f64>();
+    if let ([a, b, c], Some(radius)) = (points.as_slice(), path["radius"].as_f64()) {
+        let turn = dot(unit(sub(*b, *a))?, unit(sub(*c, *b))?)
+            .clamp(-1., 1.)
+            .acos();
+        developed += radius * (turn - 2. * (turn / 2.).tan());
+    }
+    Ok((chord, developed))
+}
+
+fn custom_stock(spec: &FrameSpec, role: &str, tube: &Value) -> Stock {
+    let override_ = &spec.tube_overrides[role];
+    Stock {
+        code: Some("CUSTOM".into()),
+        source: Some(override_.source.clone()),
+        length_mm: Some(override_.stock_length_mm),
+        trim_start_mm: tube["trim_start_mm"].as_f64(),
+        trim_end_mm: tube["trim_end_mm"].as_f64(),
+        reversed: Some(override_.reverse),
+    }
+}
+
+fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
+    let mut members = Vec::new();
+    for (role, joints, reversed) in [
+        ("top_tube", &["top_head"][..], spec.top_tube.reverse),
+        (
+            "down_tube",
+            &["down_bb", "down_head"][..],
+            spec.down_tube.reverse,
+        ),
+    ] {
+        let tube = &frame["tubes"][role];
+        let chord = tube["length"]
+            .as_f64()
+            .ok_or_else(|| CoreError::geometry("Missing resolved tube length"))?;
+        let custom = &frame["tubing"][role];
+        let is_custom = spec.tube_overrides.contains_key(role);
+        let length = custom["path"]["length_mm"].as_f64().unwrap_or(chord);
+        let mut row = Member::new(
+            role,
+            if is_custom {
+                "custom_stock"
+            } else {
+                "catalog_stock"
+            },
+            chord,
+            length,
+        );
+        row.stock = if is_custom {
+            custom_stock(spec, role, custom)
+        } else {
+            let text = |field| tube["stock"][field].as_str().map(str::to_owned);
+            Stock {
+                code: text("code"),
+                source: text("source_id"),
+                length_mm: tube["stock"]["length"].as_f64(),
+                trim_start_mm: tube["trim_start"].as_f64(),
+                trim_end_mm: tube["trim_end"].as_f64(),
+                reversed: Some(reversed),
+            }
+        };
+        let mut reports = Vec::new();
+        for &joint in joints {
+            match miters::study_resolved(spec, frame, joint, None, false, None, false) {
+                Ok(report) => {
+                    row.cuts.push(Cut::modeled(joint, &report)?);
+                    reports.push(report);
+                }
+                Err(e) if is_custom && e.message.starts_with("Miter development requires") => {
+                    row.cuts.push(Cut::unsupported(joint))
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        if let [start, end] = reports.as_slice() {
+            row.finished = finished(length, &row.cuts, start, end);
+        }
+        members.push(row);
+    }
+    Ok(members)
+}
+
+fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
+    let mut rows = front_members(spec, frame)?;
+    let seat = &frame["tubing"]["seat_tube"];
+    let seat_row = if spec.tube_overrides.contains_key("seat_tube") {
+        let length = seat["path"]["length_mm"]
+            .as_f64()
+            .ok_or_else(|| CoreError::geometry("Missing custom seat tube length"))?;
+        let mut row = Member::new("seat_tube", "custom_stock", spec.seat_length, length);
+        row.stock = custom_stock(spec, "seat_tube", seat);
+        row
+    } else {
+        let (chord, length) = rounded_length(&frame["seat_curve"], 0)?;
+        Member::new("seat_tube", "study_geometry", chord, length)
+    };
+    rows.push(seat_row);
+    rows.push(Member::new(
+        "head_tube",
+        "declared_dimension",
+        spec.head_length,
+        spec.head_length,
+    ));
+    rows.push(Member::new(
+        "bb_shell",
+        "declared_dimension",
+        spec.bb_width,
+        spec.bb_width,
+    ));
+    let explicit = frame["rear_triangle"]["stays"].as_object();
+    for (id, key, side, chain) in [
+        ("chainstay_left", "chain_left", "Left", true),
+        ("chainstay_drive", "chain_drive", "Drive", true),
+        ("seatstay_left", "seat_left", "Left", false),
+        ("seatstay_drive", "seat_drive", "Drive", false),
+    ] {
+        let row = if let Some(stays) = explicit {
+            let stay = &stays[key];
+            let chord = norm(sub(vector(&stay["end_mm"])?, vector(&stay["start_mm"])?));
+            let length = stay["length_mm"]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Missing resolved stay length"))?;
+            Member::new(id, "declared_path", chord, length)
+        } else if chain {
+            let skip = usize::from(side == "Drive" && spec.chainstay_layout == "legacy_yoke");
+            let (chord, length) = rounded_length(&frame["chainstay_paths"][side], skip)?;
+            Member::new(
+                id,
+                if skip == 1 {
+                    "study_geometry_from_yoke"
+                } else {
+                    "study_geometry"
+                },
+                chord,
+                length,
+            )
+        } else {
+            let stay = &frame["study_proxies"]["seatstays"][side];
+            let length = norm(sub(vector(&stay["end"])?, vector(&stay["start"])?));
+            Member::new(id, "study_geometry", length, length)
+        };
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+fn number(value: f64) -> String {
+    format!("{:.6}", if value.abs() < 0.0000005 { 0. } else { value })
+}
+
+fn maybe(value: Option<f64>) -> String {
+    value.map(number).unwrap_or_default()
+}
+
+fn csv_cell(value: &str) -> String {
+    let leading = value.trim_start();
+    let prefix = if leading.starts_with(['=', '+', '-', '@']) && value.parse::<f64>().is_err()
+        || value.starts_with(['\r', '\n', '\t'])
+    {
+        "'"
+    } else {
+        ""
+    };
+    format!("\"{}{}\"", prefix, value.replace('"', "\"\""))
+}
+
+fn csv(out: &mut String, row: impl IntoIterator<Item = String>) {
+    out.push_str(
+        &row.into_iter()
+            .map(|v| csv_cell(&v))
+            .collect::<Vec<_>>()
+            .join(","),
+    );
+    out.push_str("\r\n");
+}
+
+fn fixture_csv(project: &str, setup: Setup, points: &[Datum], settings: &[Setting]) -> String {
+    let mut out = "project,origin,tilt_deg,head_lower_extension_mm,head_upper_extension_mm,id,basis,x_mm,y_mm,z_mm,value,unit\r\n".to_owned();
+    let base = || {
+        vec![
+            project.into(),
+            match setup.origin {
+                Origin::Bb => "bb",
+                Origin::RearAxle => "rear_axle",
+            }
+            .into(),
+            number(setup.tilt_deg),
+            number(setup.head_lower_extension_mm),
+            number(setup.head_upper_extension_mm),
+        ]
+    };
+    for p in points {
+        let [x, y, z] = p.point_mm;
+        let mut row = base();
+        row.extend([
+            p.id.into(),
+            p.basis.into(),
+            number(x),
+            number(y),
+            number(z),
+            String::new(),
+            String::new(),
+        ]);
+        csv(&mut out, row);
+    }
+    for s in settings {
+        let mut row = base();
+        row.extend([
+            s.id.into(),
+            "dimension".into(),
+            String::new(),
+            String::new(),
+            String::new(),
+            number(s.value),
+            s.unit.into(),
+        ]);
+        csv(&mut out, row);
+    }
+    out
+}
+
+fn cutlist_csv(project: &str, members: &[Member]) -> String {
+    let mut out = concat!(
+        "project,member,basis,center_to_center_mm,developed_mm,stock_code,stock_source,stock_mm,",
+        "trim_start_mm,trim_end_mm,reversed,",
+        "cut_start_status,cut_start_outer_min_mm,cut_start_outer_max_mm,cut_start_inner_min_mm,cut_start_inner_max_mm,",
+        "cut_end_status,cut_end_outer_min_mm,cut_end_outer_max_mm,cut_end_inner_min_mm,cut_end_inner_max_mm,",
+        "span_min_mm,span_max_mm,axial_envelope_mm\r\n"
+    ).to_owned();
+    for m in members {
+        let cut = |id: &str| {
+            let model = m.cuts.iter().find(|c| c.joint == id);
+            let range =
+                |r: Option<[f64; 2]>| r.map(|[a, b]| [number(a), number(b)]).unwrap_or_default();
+            let [outer_min, outer_max] = range(model.and_then(|c| c.outer_depth_mm));
+            let [inner_min, inner_max] = range(model.and_then(|c| c.inner_depth_mm));
+            [
+                model
+                    .map(|c| c.status.clone())
+                    .unwrap_or_else(|| "not_modeled".into()),
+                outer_min,
+                outer_max,
+                inner_min,
+                inner_max,
+            ]
+        };
+        let end = match m.id {
+            "top_tube" => "top_head",
+            "down_tube" => "down_head",
+            _ => "",
+        };
+        let start = if m.id == "down_tube" { "down_bb" } else { "" };
+        let fields = [
+            project.into(),
+            m.id.into(),
+            m.basis.into(),
+            number(m.center_to_center_mm),
+            number(m.developed_length_mm),
+            m.stock.code.clone().unwrap_or_default(),
+            m.stock.source.clone().unwrap_or_default(),
+            maybe(m.stock.length_mm),
+            maybe(m.stock.trim_start_mm),
+            maybe(m.stock.trim_end_mm),
+            m.stock.reversed.map(|v| v.to_string()).unwrap_or_default(),
+        ];
+        let finished = [
+            maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[0])),
+            maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[1])),
+            maybe(m.finished.as_ref().map(|f| f.axial_envelope_mm)),
+        ];
+        csv(
+            &mut out,
+            fields
+                .into_iter()
+                .chain(cut(start))
+                .chain(cut(end))
+                .chain(finished),
+        );
+    }
+    out
+}
+
+pub(crate) fn analyze(spec: &FrameSpec, resources: &Resources, setup: Setup) -> CoreResult<Value> {
+    setup.validate(spec.head_length)?;
+    let frame = geometry::solve(spec, resources)?;
+    let (points, settings) = fixture(spec, &frame, setup)?;
+    let members = members(spec, &frame)?;
+    let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
+    let cutlist_csv = cutlist_csv(&spec.name, &members);
+    Ok(json!({
+        "schema_version":1, "project":spec.name, "source_id":spec.source_id,
+        "units":{"length":"mm","angle":"deg"}, "setup":setup,
+        "coordinate_system":"X forward, Y rider-left, Z up before fixture tilt; positive tilt raises the forward direction",
+        "fixture":{"points":points,"settings":settings},
+        "cutlist":{"members":members},
+        "fixture_csv":fixture_csv, "cutlist_csv":cutlist_csv,
+        "limitations":["Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
+            "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
+            "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included."]
+    }))
+}

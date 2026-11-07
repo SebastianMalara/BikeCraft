@@ -124,6 +124,17 @@ class SteeringPayload(DocumentPayload):
         return value
 
 
+class WorkshopSetup(ContractModel):
+    origin: Literal['bb', 'rear_axle'] = 'bb'
+    tilt_deg: float = Field(default=0, ge=-45, le=45, strict=True)
+    head_lower_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
+    head_upper_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
+
+
+class FrameWorkshop(DocumentPayload):
+    setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
+
+
 class FrameMiter(DocumentPayload):
     joint: Literal['top_head', 'down_head', 'down_bb']
     head_diameters_mm: tuple[float, float] | None = None
@@ -147,7 +158,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.miter': FrameMiter, 'project.geometry': ProjectGeometry,
+             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.miter': FrameMiter, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
@@ -352,8 +363,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
-    if parsed.operation == 'frame.miter':
-        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Miter studies require the native or WASM core'}])
+    if parsed.operation in ('frame.miter', 'frame.workshop'):
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:
         return reply(result=_dispatch(parsed.operation, payload))
     except ValidationError as exc:

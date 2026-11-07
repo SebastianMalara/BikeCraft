@@ -31,6 +31,13 @@ def _main():
     formats.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')
     formats.add_argument('--format', choices=['svg', 'pdf', 'dxf'], help='Write the selected file format to stdout')
     p.add_argument('--paper', choices=['a4', 'a3', 'letter'], help='PDF paper size (default: A4)')
+    p=sub.add_parser('workshop',help='Report fixture setup and tube cut-list measurements')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--origin',choices=['bb','rear_axle'],default='bb')
+    p.add_argument('--tilt-deg',type=float,default=0)
+    p.add_argument('--head-lower-extension-mm',type=float,default=0)
+    p.add_argument('--head-upper-extension-mm',type=float,default=0)
+    p.add_argument('--format',choices=['json','fixture-csv','cutlist-csv'],default='json')
     p=sub.add_parser('draw',help='Render the project to SVG')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p=sub.add_parser('studio',help='Run the local 2D editor')
@@ -188,6 +195,13 @@ def _main():
     elif args.command=='lean':
         result=native_runtime.run('project.lean', {'document':json.loads(args.spec.read_text()),
             'side':args.side, 'angle_deg':args.angle_deg, 'phase':args.phase})
+    elif args.command=='workshop':
+        result=native_runtime.run('frame.workshop',{'document':json.loads(args.spec.read_text()),'setup':{
+            'origin':args.origin,'tilt_deg':args.tilt_deg,
+            'head_lower_extension_mm':args.head_lower_extension_mm,'head_upper_extension_mm':args.head_upper_extension_mm}})
+        if args.format != 'json':
+            sys.stdout.buffer.write(result[args.format.replace('-','_')].encode('utf-8'))
+            return
     elif args.command=='miter':
         payload={'document':json.loads(args.spec.read_text()),'joint':args.joint}
         if args.head_diameters is not None:

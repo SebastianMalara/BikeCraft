@@ -453,6 +453,21 @@ def tube_cut(code: str, length: float, trim_start: float = 0, reverse: bool = Fa
     return native_runtime.run("tube.cut", {"code": code, "length": length, "trim_start": trim_start, "reverse": reverse})
 
 @mcp.tool()
+def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', tilt_deg: float = 0,
+                   head_lower_extension_mm: float = 0, head_upper_extension_mm: float = 0,
+                   output: Literal['report', 'fixture_csv', 'cutlist_csv'] = 'report') -> dict:
+    """Calculate read-only frame fixture coordinates and cut-list lengths. Positive tilt raises the front and positive extensions move outward."""
+    result = native_runtime.run('frame.workshop', {'document':document,'setup':{
+        'origin':origin,'tilt_deg':tilt_deg,
+        'head_lower_extension_mm':head_lower_extension_mm,'head_upper_extension_mm':head_upper_extension_mm}})
+    if output != 'report':
+        return {'format':'csv','filename':output.replace('_csv','')+'.csv','csv':result[output]}
+    result.pop('fixture_csv')
+    result.pop('cutlist_csv')
+    return result
+
+
+@mcp.tool()
 def frame_miter(document: dict, joint: Literal['top_head', 'down_head', 'down_bb'],
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',

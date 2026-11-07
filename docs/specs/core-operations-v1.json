@@ -76,6 +76,18 @@
       "comparison": ["exact", "length_mm_absolute", "unit_vector_component_absolute"]
     },
     {
+      "id": "frame.workshop",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["setup"],
+      "result": "fixture datum coordinates, frame and fixture angles, cut-list stock, sampled length ranges and metric CSV",
+      "fixtures": ["road.json", "bent_seat.json", "assembly_flat.json"],
+      "proof_suite": "tests/test_workshop.py",
+      "independent_proof": "Compute a tilted fixture and axial support offsets from reach, stack and head angle; distinguish nominal OLD planes from the slider carrier and test the sampled down tube from both ends.",
+      "tests": ["test_fixture_origin_rotation_and_head_support", "test_fixture_bent_angle_and_declared_dropout_carrier_are_distinct", "test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents", "test_workshop_keeps_oval_cut_partial_and_escapes_csv_project", "test_workshop_rejects_invalid_setup_and_cli_exports_csv"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "frame.interfaces",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

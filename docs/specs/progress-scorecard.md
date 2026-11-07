@@ -6,11 +6,11 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 Interrogazione GitHub `gh issue list --state all --limit 100 --json number,title,state`, 6 novembre 2026, circa 21:44–21:46 UTC: 29 issue totali, 10 chiuse e 19 aperte. Include 22 issue BC, sei issue di architettura/epic e una issue di incremento R2; non include pull request. Cinque delle 22 issue BC sono chiuse: #1, #2, #4, #5 e #9. Sono **5/22 ≈ 23% delle issue BC** e **10/29 ≈ 34% di tutte le issue**: indicano solo lo stato amministrativo degli insiemi indicati, non lavoro svolto, parità o percentuale di prodotto completato. La lista è una fotografia e va aggiornata dopo chiusure o nuove issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
 
-Il rapporto raggruppa 22 famiglie BC. In 20 è presente almeno una capacità parziale, compresa BC-019 per l’automazione BikeCraft. Le due famiglie ancora assenti per la capacità richiesta sono BC-020 e BC-022. BC-013 ora include il primo studio di sgolatura e una dima SVG. [Rapporto di parità](bikecad-parity-report.md)
+Il rapporto raggruppa 22 famiglie BC. In 20 è presente almeno una capacità parziale, compresa BC-019 per l’automazione BikeCraft. Le due famiglie ancora assenti per la capacità richiesta sono BC-020 e BC-022. BC-013 comprende sgolature, dime in scala e quote d’officina generiche. [Rapporto di parità](bikecad-parity-report.md)
 
 ## Come leggere la tabella
 
-Il campione comprende **44 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **46 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -66,6 +66,8 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S42 · BC-011 | Studiare una borsa nel triangolo e l’appoggio di un carico sulla piattaforma con intervalli di luce | V | V | V | ? | [Contratto](cargo-envelopes.md) · [Prove e CAD](../../tests/test_cargo.py). Ingombri rigidi e bersagli selezionati. |
 | S43 · BC-011 | Studiare l’ingombro delle borse laterali e la luce dalla scarpa durante il giro di pedale | V | V | V | ? | [Contratto](cargo-envelopes.md) · [Prove e CAD](../../tests/test_cargo.py). Assetto della scarpa fisso. |
 | S44 · BC-004 | Importare quote telaio BCAD offline con provenienza e preset espliciti | V | V | V | ? | [Contratto](bcad-import.md) · [Prove](../../tests/test_bcad.py). Perimetro di quote selezionato. |
+| S45 · BC-013 | Ricavare coordinate per la dima con origine, inclinazione e prolunghe impostabili | V | V | V | ? | [Prove](workshop-report.md#riferimenti-di-attrezzaggio). Riferimenti generici e battute nominali. |
+| S46 · BC-013 | Distinguere grezzo, corda, lunghezza sviluppata e ingombro dell’obliquo fra i tagli | V | V | V | ? | [Prove](workshop-report.md#lunghezze-e-perimetro). Tagli campionati e perimetro parziale del telaio. |
 
 ## Maturità e prossima rilevazione
 

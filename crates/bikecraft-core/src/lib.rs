@@ -27,6 +27,7 @@ pub mod rear_triangle;
 mod seating;
 mod steering;
 pub mod tubing;
+mod workshop;
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -106,6 +107,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.solve",
     "frame.interfaces",
     "frame.miter",
+    "frame.workshop",
     "project.geometry",
     "project.rear_triangle",
     "project.steering",
@@ -220,6 +222,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.apply" => &["document", "slot", "preset"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
+        "frame.workshop" => &["document", "setup"],
         "frame.miter" => &[
             "document",
             "joint",
@@ -299,7 +302,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 interfaces::frame(&spec, resources)
             }
         }
-        "frame.miter" => {
+        "frame.miter" | "frame.workshop" => {
             let document = object_member(p, "document")?;
             let geometry = if document.get("assembly_version").is_some() {
                 assembly::effective_geometry(document)?
@@ -307,6 +310,19 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::load_document(document)?["geometry"].clone()
             };
             let spec = models::frame_spec(&geometry)?;
+            if operation == "frame.workshop" {
+                let setup = match p.get("setup") {
+                    None => workshop::Setup::default(),
+                    Some(value) => serde_json::from_value(value.clone()).map_err(|_| {
+                        CoreError::new(
+                            "validation_error",
+                            "/payload/setup",
+                            "Invalid fixture setup",
+                        )
+                    })?,
+                };
+                return workshop::analyze(&spec, resources, setup);
+            }
             let joint = member(p, "joint")?
                 .as_str()
                 .ok_or_else(|| CoreError::validation("Expected a joint identifier"))?;

@@ -46,6 +46,14 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'spec':created['document']['geometry'], 'miter_joints':['top_head']}))
             assert cad_plan['miter_joints'] == ['top_head']
             assert cad_plan['miter_cuts']['top_tube'][0]['removed_volume_mm3'] > 0
+            workshop = decode_result(await s.call_tool('frame_workshop',{
+                'document':created['document'],'origin':'rear_axle','tilt_deg':10}))
+            assert workshop['setup']['tilt_deg'] == 10
+            assert len(workshop['cutlist']['members']) == 9 and 'cutlist_csv' not in workshop
+            fixture = decode_result(await s.call_tool('frame_workshop',{
+                'document':created['document'],'output':'fixture_csv'}))
+            assert fixture['filename']=='fixture.csv' and 'head_lower_support' in fixture['csv']
+
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {
