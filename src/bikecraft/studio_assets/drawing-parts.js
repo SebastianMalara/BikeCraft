@@ -53,9 +53,14 @@ const partGroups = [
   ]],
 ];
 
-export function bindDrawingParts(drawing, panel, {wheelVisible, setWheelVisible}) {
+export function bindDrawingParts(drawing, panel, applyWheels) {
   const parts = [];
-  const hidden = new Set();
+  const wheels = new Map();
+  const sharedHidden = new Set();
+  let rearHidden;
+  let view;
+  const separateRow = panel.querySelector("#drawing-parts-separate-row");
+  const separate = separateRow.querySelector("input");
   const reset = panel.querySelector("button");
   const groups = panel.querySelector(".drawing-part-groups");
   const overlayHint = panel.querySelector("#drawing-parts-overlay-hint");
@@ -77,31 +82,50 @@ export function bindDrawingParts(drawing, panel, {wheelVisible, setWheelVisible}
       fieldset.append(label);
       const part = {selector, wheel, input, label, nodes: []};
       parts.push(part);
-      input.addEventListener("change", () => {
-        if (wheel) {
-          setWheelVisible(wheel, input.checked);
-        } else {
-          if (input.checked) hidden.delete(selector);
-          else hidden.add(selector);
-          apply(part);
-        }
-      });
+      if (wheel) wheels.set(wheel, part);
+      input.addEventListener("change", () => setPartVisible(part, input.checked));
     }
   }
 
+  function hiddenParts() {
+    return view === "top" && separate.checked ? rearHidden : sharedHidden;
+  }
+
   function apply({selector, input, nodes}) {
-    input.checked = !hidden.has(selector);
+    input.checked = !hiddenParts().has(selector);
     for (const node of nodes) {
       if (input.checked) node.removeAttribute("display");
       else node.setAttribute("display", "none");
     }
   }
 
-  function syncWheels() {
-    for (const {wheel, input} of parts) {
-      if (wheel) input.checked = wheelVisible(wheel);
+  function syncVisibility() {
+    const visibility = {};
+    for (const [position, {input, selector}] of wheels) {
+      input.checked = !hiddenParts().has(selector);
+      visibility[position] = input.checked;
     }
+    applyWheels(visibility);
   }
+
+  function setPartVisible(part, visible) {
+    if (visible) hiddenParts().delete(part.selector);
+    else hiddenParts().add(part.selector);
+    if (part.wheel) syncVisibility();
+    else apply(part);
+  }
+
+  function applyAll() {
+    for (const part of parts) {
+      if (!part.wheel) apply(part);
+    }
+    syncVisibility();
+  }
+
+  separate.addEventListener("change", () => {
+    if (separate.checked && !rearHidden) rearHidden = new Set(sharedHidden);
+    applyAll();
+  });
 
   function setReady(next) {
     ready = next;
@@ -113,28 +137,37 @@ export function bindDrawingParts(drawing, panel, {wheelVisible, setWheelVisible}
       if (suppressed && !label.hidden) showHint = true;
     }
     overlayHint.hidden = !showHint;
+    separate.disabled = !ready;
     reset.disabled = !ready;
   }
 
-  function render(resetInputs) {
-    if (resetInputs) hidden.clear();
+  function render(nextView, resetInputs) {
+    view = nextView;
+    separateRow.hidden = view !== "top";
+    if (resetInputs) {
+      sharedHidden.clear();
+      rearHidden = undefined;
+      separate.checked = false;
+    }
     for (const part of parts) {
       part.nodes = Array.from(drawing.querySelectorAll(part.selector));
       part.label.hidden = !part.nodes.length;
-      if (!part.wheel) apply(part);
     }
     for (const fieldset of fieldsets) fieldset.hidden = !fieldset.querySelector("label:not([hidden])");
     panel.hidden = fieldsets.every(fieldset => fieldset.hidden);
-    syncWheels();
+    applyAll();
     setReady(ready);
   }
 
   reset.addEventListener("click", () => {
-    hidden.clear();
-    for (const part of parts) {
-      if (part.wheel) setWheelVisible(part.wheel, true);
-      else apply(part);
-    }
+    sharedHidden.clear();
+    rearHidden?.clear();
+    applyAll();
   });
-  return {render, setReady, syncWheels};
+
+  return {
+    render,
+    setReady,
+    setWheelVisible: (position, visible) => setPartVisible(wheels.get(position), visible),
+  };
 }

@@ -633,12 +633,11 @@ wheelPanel.className = "group wheel-panel";
 wheelPanel.hidden = true;
 const wheelInputs = {};
 const wheelVisibility = {};
-const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), {
-  wheelVisible: position => wheelVisibility[position].checked,
-  setWheelVisible: (position, visible) => {
+const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), visibility => {
+  for (const [position, visible] of Object.entries(visibility)) {
     wheelVisibility[position].checked = visible;
-    applyWheelView();
-  },
+  }
+  applyWheelView();
 });
 let selectedWheel = "rear";
 
@@ -1590,7 +1589,7 @@ for (const position of ["front", "rear"]) {
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.checked = true;
-  checkbox.addEventListener("input", applyWheelView);
+  checkbox.addEventListener("input", () => drawingParts.setWheelVisible(position, checkbox.checked));
   wheelVisibility[position] = checkbox;
   visibility.append(checkbox, " Mostra nel disegno");
   details.append(visibility, grid);
@@ -1612,7 +1611,17 @@ function applyWheelView() {
     element.setAttribute("visibility", wheelVisibility[position].checked ? "visible" : "hidden");
     element.classList.toggle("selected-wheel", Boolean(documentState?.wheels) && position === selectedWheel);
   }
-  drawingParts.syncWheels();
+}
+
+function syncPlanChainline(metrics, resetInputs) {
+  const detail = $("#plan-chainline");
+  if (resetInputs) detail.open = false;
+  detail.hidden = renderedView !== "top" || !metrics;
+  if (detail.hidden) return;
+  $("#plan-chainline-front").textContent = metrics.front_chainline_selected_mm.toFixed(1) + " mm";
+  $("#plan-chainline-rear").textContent = metrics.rear_chainline_selected_mm.toFixed(1) + " mm";
+  const offset = metrics.chainline_offset_mm;
+  $("#plan-chainline-offset").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + " mm";
 }
 
 function addModeSelector(section, key, id, labelText, choices, helpText) {
@@ -2413,7 +2422,6 @@ function render(result, resetInputs) {
   mountedWheelHint.hidden = !wheels;
   if (resetInputs) nameInput.value = spec.name;
   for (const [position, controls] of Object.entries(wheelInputs)) {
-    if (resetInputs) wheelVisibility[position].checked = true;
     for (const [key, input] of Object.entries(controls)) {
       input.disabled = !wheels;
       const value = wheels?.[position][key];
@@ -2425,14 +2433,14 @@ function render(result, resetInputs) {
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   drawingView.render(renderedView, resetInputs);
-  applyWheelView();
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   rearTriangle.sync(result, resetInputs, renderedView);
-  drawingParts.render(resetInputs);
+  drawingParts.render(renderedView, resetInputs);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
+  syncPlanChainline(result.drivetrain?.metrics, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);

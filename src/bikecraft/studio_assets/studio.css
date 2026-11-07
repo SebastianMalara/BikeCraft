@@ -43,9 +43,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .metrics div { padding: 12px 14px; }
 .metrics div:not(:nth-child(3n + 1)) { border-left: 1px solid var(--line); }
 .metrics div:nth-child(n + 4) { border-top: 1px solid var(--line); }
-.ground-metrics { border-top: 1px solid var(--line); }
-.ground-metrics summary { padding: 12px 14px; cursor: pointer; font-size: 13px; font-weight: 650; }
-.ground-metrics p { margin: 8px 14px 12px; color: var(--muted); font-size: 12px; }
+.board-metrics-detail { border-top: 1px solid var(--line); }
+.board-metrics-detail summary { padding: 12px 14px; cursor: pointer; font-size: 13px; font-weight: 650; }
+.board-metrics-detail p { margin: 8px 14px 12px; color: var(--muted); font-size: 12px; }
 dt { font-size: 12px; }
 dd { margin: 3px 0 0; font-size: 19px; font-weight: 660; font-variant-numeric: tabular-nums; }
 .inspector { padding: 15px; }
@@ -371,6 +371,9 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .drawing-view-tools summary { cursor: pointer; width: fit-content; padding: 4px 0; }
 .drawing-view-tools .actions { justify-content: flex-start; margin: 6px 0; }
 .drawing-view-tools p { margin: 5px 0 0; }
+#drawing-parts-separate-row { display: block; margin-top: 8px; }
+#drawing-parts-separate-row input { width: auto; accent-color: #24533d; }
+#drawing-parts-separate-help { display: block; margin-left: 22px; }
 .drawing-part-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); align-items: start; gap: 6px; margin-top: 8px; max-height: min(48vh, 370px); overflow: auto; }
 .drawing-part-groups fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 .drawing-part-groups legend { color: #1e3027; font-weight: 600; }

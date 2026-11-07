@@ -14,4 +14,10 @@ Apri **Parti visibili** sopra il disegno. Le spunte sono raggruppate per famigli
 
 Le scelte seguono il disegno mentre modifichi le quote o passi a un’altra proiezione. **Ripristina visibilità** azzera i filtri delle parti anche nelle altre proiezioni. Aprire un progetto riparte con la visibilità predefinita. Nascondere una parte conserva l’inquadratura e lascia intatti progetto e cronologia.
 
-**Esporta disegno** include i filtri della vista in SVG e negli export raster. **Tavola in scala**, rapporti, confronto e generazione 3D usano il progetto. Alcune famiglie, come cavi e attacchi, si gestiscono insieme. Restano da coprire i livelli di dettaglio delle ruote, i preset di visibilità e le impostazioni indipendenti per proiezione. [Guida alla visibilità in BikeCAD](https://bikecad.ca/display_dialog_box)
+**Esporta disegno** include i filtri della vista in SVG e negli export raster. **Tavola in scala**, rapporti, confronto e generazione 3D usano il progetto. Alcune famiglie, come cavi e attacchi, si gestiscono insieme. Restano da coprire i livelli di dettaglio delle ruote, i preset di visibilità e profili distinti per tutte le proiezioni. [Guida alla visibilità in BikeCAD](https://bikecad.ca/display_dialog_box)
+
+## Vista ausiliaria del carro
+
+In **Pianta carro**, apri **Parti visibili** e attiva **Filtri separati per la pianta**. Al primo uso la pianta parte dalle spunte comuni. Le modifiche successive valgono solo in pianta e si ritrovano tornando a questa vista. Disattiva l’opzione per tornare alle spunte comuni. **Ripristina visibilità** azzera entrambi gli insiemi e l’apertura di un progetto disattiva la separazione.
+
+Se il progetto include una trasmissione, apri **Linea catena in pianta** sotto il disegno. Le distanze della corona e del pignone attivi sono misurate dal piano mediano verso il lato trasmissione. Lo scarto è anteriore meno posteriore. I tre valori seguono la combinazione attiva e sono disponibili in Studio come riepilogo. La quotatura sovrapposta al disegno, la regolazione grafica e il confronto diretto con Pro restano aperti. [Guida alla vista ausiliaria di BikeCAD](https://www.bikecad.ca/stays_auxiliary_view)
