@@ -486,8 +486,13 @@
     </section>
   </main>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
-    <h2 id="steering-title">Sterzo e distanza dalla scarpa</h2>
+    <h2 id="steering-title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
+    <label for="steering-analysis">Ingombri da controllare</label>
+    <select id="steering-analysis">
+      <option value="toe">Scarpa e pneumatico</option>
+      <option value="front">Forcella, pneumatico e tubo obliquo</option>
+    </select>
     <div class="input-grid">
       <label>Angolo di sterzo (°)
         <input id="steering-angle" type="number" min="-70" max="70" step="any" value="0" required autofocus>
@@ -501,14 +506,16 @@
     </label>
     <p id="steering-status" role="status"></p>
     <svg id="steering-plot" role="img" aria-label="Pianta dell’avantreno e delle scarpe" hidden></svg>
-    <p>In pianta la gomma è verde e le scarpe sono ocra. I punti indicano il campione più vicino in ciascuna scarpa.</p>
+    <p id="steering-legend"></p>
     <ul id="steering-pose"></ul>
     <div id="steering-no-shoes" hidden>
       <p>Il progetto non ha scarpe configurate. Puoi comunque ruotare l’avantreno.</p>
       <button id="steering-shoes" type="button">Configura scarpe</button>
     </div>
+    <p id="steering-no-crown" hidden>Per controllare la corona, aggiungi l’avantreno dal pannello Forcella e cockpit.</p>
+    <p id="steering-profile-note" hidden>Il profilo dell’obliquo richiede un inviluppo esterno conservativo. Se l’intervallo include lo zero, l’esito è indeterminato.</p>
     <div id="steering-summary"></div>
-    <p>I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.</p>
+    <p id="steering-scope"></p>
     <div class="actions">
       <button id="steering-retry" type="button" hidden>Riprova il calcolo</button>
       <button id="steering-close" type="button">Chiudi</button>

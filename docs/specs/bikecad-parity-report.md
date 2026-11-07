@@ -218,6 +218,10 @@ P59 include pose separate del piede, piattaforma o aggancio, quote punta/tallone
 
 P27 e P28 hanno una prima implementazione di studio. Le prove verificano la rotazione rigida e un punto della scarpa dentro il solido di rivoluzione dello pneumatico. La scansione dichiara limiti spaziali e angolari. La classe indeterminata rimane disponibile se i limiti attraversano lo zero. Restano misura ISO, profili reali, parafanghi, variazione della fase, altri componenti e confronto numerico diretto con Pro. Il registro diretto non cambia. [Contratto e prove](steering-study.md) · [Guida BikeCAD](https://www.bikecad.ca/toe_overlap).
 
+## Incremento BC-010 · Corona, pneumatico e tubo obliquo
+
+P29 passa da assente a parziale nell’implementazione BikeCraft. Lo studio calcola intervalli su pose rigide fino a ±110° e distingue una corona generica mancante da un risultato indeterminato. I test controllano la transizione separazione–sovrapposizione sul preset strada e l’invarianza della coppia corona–pneumatico. Restano forma reale della corona, sospensione, altri componenti e confronto diretto con Pro. **Il registro rimane a 1/90.** [Contratto e prove](steering-study.md) · [Guida BikeCAD](https://www.bikecad.ca/fork_crown_clearance).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

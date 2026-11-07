@@ -1,6 +1,6 @@
-# Sterzata e distanza scarpa–pneumatico
+# Sterzata e distanze fra gli ingombri
 
-In **Forcella e cockpit → Studia la sterzata**, il campo numerico e il cursore mostrano la posa da −70° a +70°. **Analizza intervallo** calcola le pose in griglia e permette di passare alla posa peggiore osservata per ciascun piede. Si può studiare la rotazione anche senza scarpe. Per l’analisi scarpa–gomma si configurano prima le scarpe in **Trasmissione → Pedali**. L’analisi legge il progetto e la fase corrente della pedivella. La finestra non salva nuove quote e non sposta le parti nel CAD esportato.
+In **Forcella e cockpit → Studia la sterzata**, il campo numerico e il cursore mostrano la posa. La modalità iniziale **Scarpa e pneumatico** va da −70° a +70°. **Analizza intervallo** calcola le pose in griglia e permette di passare alla posa peggiore osservata per ciascun piede. Si può studiare la rotazione anche senza scarpe. Per l’analisi scarpa–gomma si configurano prima le scarpe in **Trasmissione → Pedali**. L’analisi legge il progetto e la fase corrente della pedivella. La finestra non salva nuove quote e non sposta le parti nel CAD esportato.
 
 ## Modello
 
@@ -18,8 +18,18 @@ Per la scansione, la griglia include −70°, 0° e +70°. Il passo effettivo è
 
 Il risultato riguarda gli ingombri del progetto. Restano fuori parafango, cinematica della pedalata durante la sterzata, inclinazione della bici, elasticità e interferenze con forcella, manubrio, mani o accessori. Questa analisi non implementa la misura di toe clearance ISO descritta nella guida BikeCAD. [Guida BikeCAD alla misura](https://bikecad.ca/iso_toe_clearance)
 
+## Corona, pneumatico e tubo obliquo
+
+In **Ingombri da controllare → Forcella, pneumatico e tubo obliquo**, la posa e la scansione si estendono da −110° a +110°. Lo studio misura pneumatico–obliquo e, con forcella e cockpit montati, corona–obliquo e corona–pneumatico. La terza distanza vale per ogni posa perché le due parti ruotano insieme. Gli angoli sono pose matematiche, anche oltre un eventuale fine corsa. La documentazione BikeCAD descrive tre stati di visualizzazione; l’intervallo BikeCraft è una scelta del modello. [Corona forcella in BikeCAD](https://www.bikecad.ca/fork_crown_clearance)
+
+La corona generica è un cilindro finito. L’obliquo diritto circolare o ovale a sezione costante usa un prisma inscritto a 24 lati con un margine sottratto al limite inferiore. Per gli altri obliqui, il limite inferiore combina raggio massimo delle sezioni, deviazione della curva dalla corda e distanza con segno sulla corda. Il limite superiore usa centri e punti delle sezioni realizzate nel modello. La pianta mostra l’inviluppo convesso proiettato dei punti disegnati.
+
+I limiti si riferiscono all’inviluppo esterno pieno del tubo. Sgolature, forma commerciale della corona, foderi della forcella, regolatori, sospensione e parafanghi richiedono verifiche separate. Il controllo può rimanere indeterminato anche con un passo più fine, se domina l’incertezza spaziale.
+
 ## CLI e MCP
 
 `bikecraft steering progetto.json --angle-deg 20 --step-deg 5` oppure `project_steering(document, angle_deg=20, step_deg=5)`. Omettere il passo per la sola posa. Il passo massimo accettato è da 1° a 35°. Il parametro facoltativo `tolerance_mm` vale 1 mm per impostazione iniziale e accetta da 0,2 a 5 mm. Il risultato espone posa, assi, vertici, testimoni e intervalli per lato. `sweep` è nullo senza richiesta di scansione. Con una scansione e senza scarpe, campioni di distanza e risultati per piede sono vuoti.
+
+Per l’avantreno usare `bikecraft steering progetto.json --analysis front --angle-deg 90 --step-deg 5` oppure `project_steering(document, analysis="front", angle_deg=90, step_deg=5)`. Le coppie sono in `front_clearances`, i vertici in `front_vertices_mm`, la base dell’obliquo in `down_tube_basis`. La scansione contiene solo le coppie che cambiano con la sterzata. La modalità iniziale `toe` mantiene l’output precedente.
 
 [Prove geometriche e dei limiti](../../tests/test_steering.py)

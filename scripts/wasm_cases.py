@@ -229,6 +229,9 @@ def main():
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
     add('steering-bare-frame', 'project.steering', {'document': road, 'angle_deg': -30})
     add('steering-with-shoes', 'project.steering', {'document': shoes, 'angle_deg': 20, 'step_deg': 10})
+    mounted_steering = seat_control_step('steering-front-mounted', 'assembly.front_end', {'document': road})
+    add('steering-front-clearance', 'project.steering', {
+        'document': mounted_steering, 'analysis': 'front', 'angle_deg': 97, 'step_deg': 22})
     add('steering-out-of-range', 'project.steering', {'document': shoes, 'step_deg': 0})
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
@@ -400,6 +403,8 @@ def main():
     tubing_document = copy.deepcopy(road)
     tubing_document['geometry']['tube_overrides'] = tubes
     documents['advanced_tubing'] = tubing_document
+    add('steering-bounded-tube', 'project.steering', {
+        'document': tubing_document, 'analysis': 'front', 'angle_deg': 25, 'step_deg': 30})
     add('tubing-solve', 'frame.solve', {'document':tubing_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     aero = tubing_stock('aero', [(0,36,52,1.4,0), (1000,38,56,1.2,0)], trim_start_mm=10, roll_deg=-20)

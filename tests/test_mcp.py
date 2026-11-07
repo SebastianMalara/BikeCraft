@@ -61,6 +61,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert len(steering['sweep']['samples']) == 15
             assert set(steering['sweep']['feet']) == {'right'}
             assert steering['front_axle_mm'][1] != 0
+            front_clearance = decode_result(await s.call_tool('project_steering', {
+                'document': shoes['document'], 'analysis': 'front', 'angle_deg': 110, 'step_deg': 22}))
+            assert front_clearance['angle_deg'] == 110
+            assert len(front_clearance['sweep']['samples']) == 11
+            assert 'tire_to_down_tube' in front_clearance['front_clearances']
 
 
 

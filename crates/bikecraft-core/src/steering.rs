@@ -9,6 +9,9 @@ use std::{
     collections::{BTreeMap, BinaryHeap},
 };
 
+#[path = "front_clearance.rs"]
+mod front_clearance;
+
 const NODE_LIMIT: usize = 1600;
 const EPSILON: f64 = 1e-7;
 type Point = [f64; 2];
@@ -52,13 +55,13 @@ fn signed_section_distance([x, y]: Point, profile: &[Point]) -> f64 {
     }
 }
 
-struct Shoe {
+struct Prism {
     origin: Vector,
     axes: [Vector; 3],
     outline: Vec<Point>,
     height: f64,
 }
-impl Shoe {
+impl Prism {
     fn parse(value: &Value) -> CoreResult<Self> {
         Ok(Self {
             origin: vector(&value["origin_mm"])?,
@@ -136,7 +139,7 @@ impl Clearance {
         triangle: [Point; 3],
         lo: f64,
         hi: f64,
-        shoe: &Shoe,
+        shoe: &Prism,
         distance_fn: &impl Fn(Vector) -> f64,
     ) {
         let midpoint = [0, 1].map(|i| triangle.iter().map(|p| p[i]).sum::<f64>() / 3.);
@@ -162,7 +165,7 @@ impl Clearance {
         self.count += 1;
     }
 }
-fn shoe_clearance(shoe: &Shoe, distance_fn: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
+fn prism_clearance(shoe: &Prism, distance_fn: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
     let mut calc = Clearance {
         queue: BinaryHeap::new(),
         count: 0,
@@ -210,6 +213,7 @@ pub(crate) fn analyze(
     angle: f64,
     step: Option<f64>,
     tolerance: f64,
+    front_analysis: bool,
 ) -> CoreResult<Value> {
     let geometry = &solved["geometry"];
     let origin = vector(&geometry["points"]["head_top"])?;
@@ -218,37 +222,59 @@ pub(crate) fn analyze(
     let center = vector(&wheel["center_mm"])?;
     let profile: Vec<Point> = serde_json::from_value(wheel["profiles"]["tire"].clone())
         .map_err(|_| CoreError::geometry("Invalid tire section"))?;
+    let front = front_analysis
+        .then(|| front_clearance::FrontStudy::parse(solved, origin, axis))
+        .transpose()?;
+    let (limit, key) = if front_analysis {
+        (110., "front_clearances")
+    } else {
+        (70., "feet")
+    };
     let mut shoes = BTreeMap::new();
     for primitive in solved["drivetrain"]["primitives"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|_| !front_analysis)
     {
         if let Some(side) = primitive["id"]
             .as_str()
             .and_then(|id| id.strip_prefix("shoe_"))
         {
-            shoes.insert(side, Shoe::parse(primitive)?);
+            shoes.insert(side, Prism::parse(primitive)?);
         }
     }
     let vertices: BTreeMap<_, _> = shoes
         .iter()
         .map(|(&side, shoe)| (side, shoe.vertices()))
         .collect();
+    let radii = if let Some(front) = &front {
+        front.radii.clone()
+    } else {
+        vertices
+            .iter()
+            .map(|(&side, points)| {
+                let r = points
+                    .iter()
+                    .map(|&p| distance(cross(sub(p, origin), axis), [0.; 3]))
+                    .fold(0., f64::max);
+                (side.to_owned(), r)
+            })
+            .collect()
+    };
+    let tire_distance = |p| {
+        let [x, y, z] = sub(p, center);
+        signed_section_distance([y, x.hypot(z)], &profile)
+    };
     let at = |deg: f64| {
         let inverse = rotation(origin, axis, -deg);
+        let target = |p| tire_distance(inverse(p));
+        if let Some(front) = &front {
+            return front.at(target, &inverse, tolerance);
+        }
         shoes
             .iter()
-            .map(|(&side, shoe)| {
-                let distance_fn = |p| {
-                    let [x, y, z] = sub(inverse(p), center);
-                    signed_section_distance([y, x.hypot(z)], &profile)
-                };
-                (
-                    side.to_owned(),
-                    shoe_clearance(shoe, distance_fn, tolerance),
-                )
-            })
+            .map(|(&side, shoe)| (side.to_owned(), prism_clearance(shoe, target, tolerance)))
             .collect::<Map<_, _>>()
     };
 
@@ -266,30 +292,26 @@ pub(crate) fn analyze(
         .collect();
     let selected = at(angle);
     let sweep = step.map(|step| {
-        let n = (70. / step).ceil() as i32;
+        let n = (limit / step).ceil() as i32;
+        let spacing = limit / f64::from(n);
         let mut rows = Vec::new();
-        if !shoes.is_empty() {
+        if !radii.is_empty() {
             for i in -n..=n {
-                let a = 70. * f64::from(i) / f64::from(n);
-                let feet = if a == angle { selected.clone() } else { at(a) };
-                rows.push(json!({"angle_deg":a,"feet":feet}));
+                let a = limit * f64::from(i) / f64::from(n);
+                let metrics = if a == angle { selected.clone() } else { at(a) };
+                rows.push(json!({"angle_deg":a,(key):metrics}));
             }
         }
-        let feet: Map<_, _> = vertices
+        let metrics: Map<_, _> = radii
             .iter()
-            .map(|(&side, points)| {
-                let number = |row: &Value, key: &str| row["feet"][side][key].as_f64().unwrap();
+            .map(|(name, &radius)| {
+                let number = |row: &Value, field: &str| row[key][name][field].as_f64().unwrap();
                 let worst = rows
                     .iter()
                     .min_by_key(|row| (number(row, "upper_mm") * 1e8).round() as i64)
                     .unwrap();
                 let upper = number(worst, "upper_mm");
-                let radius = points
-                    .iter()
-                    .map(|&p| distance(cross(sub(p, origin), axis), [0.; 3]))
-                    .fold(0., f64::max);
-                // Intersect the two Lipschitz cones from the ends of each gap.
-                let drift = radius * (70. / f64::from(n)).to_radians();
+                let drift = radius * spacing.to_radians();
                 let lower = rows
                     .windows(2)
                     .map(|pair| {
@@ -298,13 +320,13 @@ pub(crate) fn analyze(
                     })
                     .fold(f64::INFINITY, f64::min);
                 (
-                    side.to_owned(),
+                    name.clone(),
                     json!({"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),
                 "worst_sample_deg":worst["angle_deg"]}),
                 )
             })
             .collect();
-        json!({"step_deg":70./f64::from(n),"samples":rows,"feet":feet})
+        json!({"step_deg":spacing,"samples":rows,(key):metrics})
     });
     let datums = solved["front_end"]["datums"]
         .as_object()
@@ -324,11 +346,15 @@ pub(crate) fn analyze(
             Ok(turned)
         })
         .collect::<CoreResult<Vec<_>>>()?;
-    Ok(
-        json!({"axis_origin_mm":origin,"axis":axis,"angle_deg":angle,"tolerance_mm":tolerance,
+    let mut result = json!({"axis_origin_mm":origin,"axis":axis,"angle_deg":angle,"tolerance_mm":tolerance,
         "front_axle_mm":rotate(center),"front_axis":sub(rotate(add(center,[0.,1.,0.])),rotate(center)),
         "fork_crown_mm":rotate(vector(&geometry["points"]["fork_crown"])?),
         "front_end_datums_mm":datums,"front_end_primitives":cylinders,"rear_axle_mm":geometry["points"]["rear_axle"],
-        "tire_vertices_mm":tire,"shoe_vertices_mm":vertices,"feet":selected,"sweep":sweep}),
-    )
+        "tire_vertices_mm":tire,"shoe_vertices_mm":vertices,"feet":{},"sweep":sweep});
+    if let Some(front) = front {
+        front.scene(&mut result, selected, &rotate, tire_distance, tolerance)?;
+    } else {
+        result["feet"] = json!(selected);
+    }
+    Ok(result)
 }

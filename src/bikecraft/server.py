@@ -1,6 +1,6 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
 import tempfile
-from typing import Any
+from typing import Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from .catalog import load_catalog, search, export_sqlite
@@ -63,19 +63,21 @@ def component_library() -> dict:
 
 @mcp.tool()
 def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
-                     tolerance_mm: float = 1) -> dict:
+                     tolerance_mm: float = 1, analysis: Literal["toe", "front"] = "toe") -> dict:
     """Study rigid steering around the head axis without editing the project.
 
     Angle is in degrees, positive by the right-hand rule about the upward
-    steering axis. Supply step_deg to sweep -70 to +70 degrees at that
-    maximum interval. Optional shoes use the current crank phase. Returned
-    signed distance bounds compare the shoe envelope with the revolved tire
-    profile. Negative witness values indicate overlap of the study solids.
-    No shoes yields empty clearance results. Fender, exact components and
-    changes of crank phase during steering are outside this analysis.
+    steering axis. Supply step_deg to sample the selected angular interval
+    at that maximum spacing. The default "toe" mode covers -70 to +70
+    degrees and compares configured shoes with the tire at the current
+    crank phase. "front" covers -110 to +110 and compares the down tube
+    with the tire and the optional crown. A mounted crown also yields an
+    angle-invariant crown-to-tire distance. Negative witness values
+    indicate overlap of the study envelopes. A bound that includes zero
+    is indeterminate. The model uses rigid, generic geometry.
     """
     return native_runtime.run("project.steering", {"document": document, "angle_deg": angle_deg,
-        "step_deg": step_deg, "tolerance_mm": tolerance_mm})
+        "step_deg": step_deg, "tolerance_mm": tolerance_mm, "analysis": analysis})
 
 
 @mcp.tool()

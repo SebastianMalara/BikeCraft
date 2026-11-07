@@ -26,8 +26,9 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
-    p=sub.add_parser('steering', help='Study steering and shoe-to-tire distance')
+    p=sub.add_parser('steering', help='Study rigid steering and clearance around the front wheel')
     p.add_argument('spec', type=Path)
+    p.add_argument('--analysis', choices=['toe', 'front'], default='toe')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--step-deg', type=float)
     p.add_argument('--tolerance-mm', type=float, default=1)
@@ -145,7 +146,7 @@ def _main():
         result=native_runtime.run('project.presets',{})['presets']
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
-            'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm})
+            'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})
     elif args.command=='rear-triangle':
         payload={'document':json.loads(args.spec.read_text())}
         if args.configuration is not None:

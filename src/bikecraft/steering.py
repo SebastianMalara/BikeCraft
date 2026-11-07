@@ -36,13 +36,13 @@ def signed_section_distance(point, profile):
     return -closest if inside else closest
 
 
-def shoe_point(shoe, u, v, h):
+def prism_point(shoe, u, v, h):
     return [o + u*x + v*y + h*z for o,x,y,z in zip(
         shoe['origin_mm'], shoe['x_axis'], shoe['y_axis'], shoe['z_axis'])]
 
 
-def shoe_vertices(shoe):
-    return [shoe_point(shoe, x, y, z)
+def prism_vertices(shoe):
+    return [prism_point(shoe, x, y, z)
             for x, y in shoe['outline_mm'] for z in (0, shoe['height_mm'])]
 
 
@@ -54,7 +54,7 @@ def classify(lower, upper):
     return 'indeterminate'
 
 
-def shoe_clearance(shoe, distance, tolerance):
+def prism_clearance(shoe, distance, tolerance):
     outline = shoe['outline_mm']
     center = [sum(p[i] for p in outline)/len(outline) for i in (0, 1)]
     queue = []
@@ -65,7 +65,7 @@ def shoe_clearance(shoe, distance, tolerance):
     def insert(triangle, lo, hi):
         nonlocal best, count, witness
         u, v = [sum(p[i] for p in triangle)/3 for i in (0, 1)]
-        point = shoe_point(shoe, u, v, (lo+hi)/2)
+        point = prism_point(shoe, u, v, (lo+hi)/2)
         value = distance(point)
         if value < best - 1e-9:
             best, witness = value, point
@@ -94,21 +94,35 @@ def shoe_clearance(shoe, distance, tolerance):
             'witness_mm': witness, 'within_tolerance': upper-lower <= tolerance+2*EPSILON}
 
 
-def analyze(solved, angle, step, tolerance):
+def analyze(solved, angle, step, tolerance, analysis="toe"):
     geometry = solved['geometry']
     origin, axis = geometry['points']['head_top'], geometry['steering_axis']
     wheel = solved['wheels']['front']
     center, profile = wheel['center_mm'], wheel['profiles']['tire']
+    front = None
+    limit = 70
+    key = 'feet'
+    if analysis == 'front':
+        from .front_clearance import FrontClearances
+        front = FrontClearances(solved, origin, axis)
+        limit, key = 110, 'front_clearances'
     shoes = {p['id'].removeprefix('shoe_'): p for p in (solved['drivetrain'] or {}).get('primitives', [])
-             if p['kind'] == 'extruded_outline' and p['id'].startswith('shoe_')}
-    vertices = {side: shoe_vertices(shoe) for side, shoe in shoes.items()}
+             if front is None and p['kind'] == 'extruded_outline' and p['id'].startswith('shoe_')}
+    vertices = {side: prism_vertices(shoe) for side, shoe in shoes.items()}
+    radii = front.radii if front else {side: max(norm(cross(sub(p, origin), axis)) for p in points)
+                                     for side, points in vertices.items()}
+
+    def tire_distance(point):
+        x,y,z = sub(point, center)
+        return signed_section_distance((y,math.hypot(x,z)),profile)
 
     def at(deg):
         inverse = rotation(origin, axis, -deg)
         def distance(point):
-            x, y, z = sub(inverse(point), center)
-            return signed_section_distance((y, math.hypot(x, z)), profile)
-        return {side: shoe_clearance(shoe, distance, tolerance) for side, shoe in shoes.items()}
+            return tire_distance(inverse(point))
+        if front:
+            return front.at(distance, inverse, tolerance)
+        return {side: prism_clearance(shoe, distance, tolerance) for side, shoe in shoes.items()}
 
     rotate = rotation(origin, axis, angle)
     tire = [rotate(add(center, [r*math.cos(i*math.tau/32), y, r*math.sin(i*math.tau/32)]))
@@ -116,31 +130,35 @@ def analyze(solved, angle, step, tolerance):
     selected = at(angle)
     sweep = None
     if step is not None:
-        n = math.ceil(70/step)
-        angles = [70*i/n for i in range(-n, n+1)]
-        rows = [{'angle_deg': a, 'feet': selected if a == angle else at(a)} for a in angles] if shoes else []
-        feet = {}
-        for side in shoes:
-            worst = min(rows, key=lambda r: round(r['feet'][side]['upper_mm'], 8))
-            upper = worst['feet'][side]['upper_mm']
-            radius = max(norm(cross(sub(p, origin), axis)) for p in vertices[side])
-            # Intersect the two Lipschitz cones from the ends of each gap.
-            samples = [row['feet'][side]['lower_mm'] for row in rows]
-            drift = radius * math.radians(70/n)
+        n = math.ceil(limit/step)
+        spacing = limit/n
+        angles = [limit*i/n for i in range(-n, n+1)]
+        rows = [{'angle_deg': a, key: selected if a == angle else at(a)} for a in angles] if radii else []
+        metrics = {}
+        for side, radius in radii.items():
+            worst = min(rows, key=lambda r: round(r[key][side]['upper_mm'], 8))
+            upper = worst[key][side]['upper_mm']
+            samples = [row[key][side]['lower_mm'] for row in rows]
+            drift = radius * math.radians(spacing)
             lower = min(max(a-drift, b-drift, (a+b-drift)/2)
                         for a, b in zip(samples, samples[1:]))
-            feet[side] = {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
-                          'worst_sample_deg': worst['angle_deg']}
-        sweep = {'step_deg': 70/n, 'samples': rows, 'feet': feet}
+            metrics[side] = {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
+                             'worst_sample_deg': worst['angle_deg']}
+        sweep = {'step_deg': spacing, 'samples': rows, key: metrics}
 
+    extra = {}
+    if front:
+        solids, static = front.scene(rotate,tire_distance,tolerance)
+        extra = {'front_vertices_mm': solids, 'front_clearances': {**selected, **static},
+                 'down_tube_basis': front.tube.basis}
     front_end = solved['front_end'] or {}
     cylinders = [{**p, 'start_mm': rotate(p['start_mm']), 'end_mm': rotate(p['end_mm'])}
                  for p in front_end.get('primitives', [])]
-    return {
+    return {**extra,
         'axis_origin_mm': origin, 'axis': axis, 'angle_deg': angle, 'tolerance_mm': tolerance,
         'front_axle_mm': rotate(center), 'front_axis': sub(rotate(add(center, [0,1,0])), rotate(center)),
         'fork_crown_mm': rotate(geometry['points']['fork_crown']),
         'front_end_datums_mm': {key: rotate(p) for key, p in front_end.get('datums', {}).items()},
         'front_end_primitives': cylinders, 'rear_axle_mm': geometry['points']['rear_axle'],
-        'tire_vertices_mm': tire, 'shoe_vertices_mm': vertices, 'feet': selected, 'sweep': sweep,
+        'tire_vertices_mm': tire, 'shoe_vertices_mm': vertices, 'feet': {} if front else selected, 'sweep': sweep,
     }

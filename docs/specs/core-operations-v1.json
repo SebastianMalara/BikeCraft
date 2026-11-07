@@ -111,12 +111,12 @@
       "id": "project.steering",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
-      "optional_payload_fields": ["angle_deg", "step_deg", "tolerance_mm"],
-      "result": "read-only rigid steering pose, projected envelope vertices and bounded shoe-to-tire distance",
+      "optional_payload_fields": ["analysis", "angle_deg", "step_deg", "tolerance_mm"],
+      "result": "read-only rigid steering pose, projected envelope vertices and bounded clearances for shoe-to-tire or fork crown, tire and down tube",
       "fixtures": [],
-      "independent_proof": "Rigid distance and steering axis invariance, known section distances and a witness inside the tire section.",
+      "independent_proof": "Rigid distance and steering axis invariance, known section distances a witness inside the tire section, and a capped cylinder with a known diagonal distance.",
       "proof_suite": "tests/test_steering.py",
-      "tests": ["test_rotation_preserves_rigid_datums_and_cylinders", "test_overlap_witness_and_sweep_bound"],
+      "tests": ["test_rotation_preserves_rigid_datums_and_cylinders", "test_overlap_witness_and_sweep_bound", "test_front_study_bounds_and_rigid_pair", "test_cylinder_distance_has_known_sign_and_corner", "test_down_tube_basis"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {

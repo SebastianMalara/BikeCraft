@@ -5,9 +5,9 @@ adapter records its digest; it is not a pure or resource-injected core.
 """
 import hashlib
 from importlib.resources import files
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import Field, StrictBool, StrictStr, ValidationError
+from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator
 
 from . import __version__
 from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
@@ -86,9 +86,18 @@ class ComponentApplyPayload(DocumentPayload):
 
 
 class SteeringPayload(DocumentPayload):
-    angle_deg: float = Field(default=0, ge=-70, le=70, strict=True)
+    analysis: Literal["toe", "front"] = "toe"
+    angle_deg: float = Field(default=0, strict=True)
     step_deg: float | None = Field(default=None, ge=1, le=35, strict=True)
     tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
+
+    @field_validator("angle_deg")
+    @classmethod
+    def angle_range(cls, value: float, info: ValidationInfo):
+        limit = 110 if info.data.get("analysis") == "front" else 70
+        if not -limit <= value <= limit:
+            raise ValueError(f"angle_deg must be between {-limit} and {limit}")
+        return value
 
 
 class TubeCut(ContractModel):
@@ -139,7 +148,7 @@ def _dispatch(operation, payload):
     if operation == 'project.steering':
         from .steering import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
-        return analyze(solved, payload.angle_deg, payload.step_deg, payload.tolerance_mm)
+        return analyze(solved, payload.angle_deg, payload.step_deg, payload.tolerance_mm, payload.analysis)
     if operation == 'project.rear_triangle':
         from .rear_triangle import RearTriangle, defaults
         from .assembly import effective_frame

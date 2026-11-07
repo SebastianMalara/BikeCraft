@@ -205,6 +205,8 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #steering-plot[hidden] { display: none; }
 #steering-plot polygon { fill: #d9c09e; stroke: #78512e; stroke-width: 2; }
 #steering-plot [data-steering-part="tire"] { fill: #c6d9cc; stroke: #2c654a; }
+#steering-plot [data-steering-part="down_tube"] { fill: #dadfdf; stroke: #505d5d; }
+#steering-plot [data-steering-part="crown"] { fill: #bed6ea; stroke: #305779; }
 #steering-plot line { stroke: #4d6d5a; stroke-width: 3; }
 #steering-plot circle { fill: #693d23; }
 #steering-summary li { margin: 8px 0; }
