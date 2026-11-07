@@ -1874,6 +1874,68 @@ async function exerciseBuildUpdates(page) {
   await waitBuildLabel('Genera 3D');
 }
 
+async function exerciseWorkshop(page) {
+  const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await openPanel(page,'panel-tubes','Enter');
+  const entry = page.locator('#open-workshop');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Quote d’officina'});
+  const fixture = dialog.getByRole('button',{name:'Attrezzaggio'});
+  const cutlist = dialog.getByRole('button',{name:'Distinta di taglio'});
+  const setup = dialog.locator('#workshop-setup');
+  const exportButton = dialog.locator('#workshop-download');
+  const coords = dialog.getByRole('table',{name:'Coordinate di attrezzaggio'});
+  await coords.waitFor();
+  assert.equal(await fixture.evaluate(node => node === document.activeElement),true);
+  assert.equal(await setup.evaluate(node => node.open),false);
+  assert.equal(await coords.getByRole('row').count(),12);
+  assert.equal(await coords.locator('td').evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth)),true);
+  const sequence = await page.evaluate(() => window.__previewSequence);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-workshop-fixture-mobile.png')});
+  await setup.locator('summary').press('Enter');
+  await dialog.getByLabel('Prolunga inferiore (mm)').fill('-80');
+  await dialog.getByLabel('Prolunga superiore (mm)').fill('-80');
+  assert.equal(await exportButton.isDisabled(),true);
+  const calculate = dialog.getByRole('button',{name:'Ricalcola quote'});
+  await calculate.press('Enter');
+  await dialog.getByText('I due appoggi devono rimanere in ordine.',{exact:false}).waitFor();
+  await cutlist.press('Enter');
+  const tubes = dialog.getByRole('table',{name:'Lunghezze dei tubi'});
+  assert.equal(await tubes.getByRole('row').count(),10);
+  const cutDownload = page.waitForEvent('download');
+  await exportButton.press('Enter');
+  const cut = await cutDownload;
+  assert.equal(cut.suggestedFilename(),'distinta-taglio.csv');
+  assert.match(await fs.readFile(await cut.path(),'utf8'), /"down_tube","catalog_stock"/);
+  const details = dialog.locator('#workshop-member-details');
+  await details.locator('summary').press('Enter');
+  await dialog.getByText('Ingombro assiale campionato',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await details.screenshot({path:path.join(artifacts,'bikecraft-ux-workshop-cutlist-mobile.png')});
+  await fixture.press('Enter');
+  await dialog.getByRole('button',{name:'Ripristina'}).press('Enter');
+  await dialog.getByText('Quote aggiornate.',{exact:true}).waitFor();
+  const origin = dialog.getByLabel('Origine');
+  await origin.selectOption('rear_axle');
+  await dialog.getByLabel('Inclinazione dima (°)').fill('12');
+  await dialog.getByLabel('Prolunga inferiore (mm)').fill('15');
+  await calculate.press('Enter');
+  await dialog.getByText('Quote aggiornate.',{exact:true}).waitFor();
+  const axle = coords.getByRole('row',{name:/Centro asse posteriore/});
+  assert.deepEqual(await axle.getByRole('cell').allTextContents(),['0','0','0']);
+  const fixtureDownload = page.waitForEvent('download');
+  await exportButton.press('Enter');
+  const file = await fixtureDownload;
+  assert.equal(file.suggestedFilename(),'quote-attrezzaggio.csv');
+  assert.match(await fs.readFile(await file.path(),'utf8'), /"rear_axle","12.000000","15.000000"/);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-workshop');
+  assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
+}
+
 async function exerciseMiters(page) {
   const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -2927,6 +2989,13 @@ async function run() {
     await waitUntilReady(miterPage);
     await exerciseMiters(miterPage);
     await miterPage.close();
+    const workshopPage = await browser.newPage({viewport:{width:390,height:844}});
+    workshopPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(workshopPage);
+    await workshopPage.goto(studioUrl.href);
+    await waitUntilReady(workshopPage);
+    await exerciseWorkshop(workshopPage);
+    await workshopPage.close();
     const libraryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     libraryPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(libraryPage);

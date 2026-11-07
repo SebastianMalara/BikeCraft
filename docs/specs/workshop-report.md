@@ -1,0 +1,30 @@
+# Quote d’officina e distinta di taglio
+
+In Studio aprire **Tubi e costruzione → Officina → Quote e distinta**. La vista **Attrezzaggio** mostra le coordinate della dima. **Distinta di taglio** confronta lunghezza centro-centro, lunghezza sviluppata e grezzo. Il dettaglio per tubo mostra fonte, inversione, rifili e profili calcolabili. Le due viste hanno CSV separati. Il rapporto è in sola lettura. Le impostazioni della dima si possono cambiare nel dialogo durante la sessione.
+
+Da CLI, `bikecraft workshop progetto.json` restituisce il rapporto JSON. Per salvare la tabella di attrezzaggio o la distinta, usare `--format fixture-csv` o `--format cutlist-csv`. In MCP, `frame_workshop` accetta il documento, le stesse impostazioni e `output=report|fixture_csv|cutlist_csv`. Il rapporto MCP contiene i dati strutturati e ogni CSV è disponibile su richiesta.
+
+## Riferimenti di attrezzaggio
+
+- Il sistema del telaio ha origine al centro del movimento, X verso l’avantreno, Y a sinistra e Z verso l’alto. Per la dima si può scegliere il centro dell’asse posteriore come origine. L’inclinazione positiva ruota le coordinate nel piano XZ e alza la direzione verso l’avantreno. È indipendente dall’assetto delle ruote a terra.
+- I centri delle facce inferiore e superiore dello sterzo sono riferimenti del telaio. Le prolunghe spostano gli appoggi lungo l’asse dello sterzo. Un valore positivo va verso l’esterno della faccia. Il calcolo verifica che gli appoggi non si invertano.
+- Battuta nominale mozzo e piani dichiarati dei forcellini sono righe distinte. Se il carro ha uno slider, le coordinate dei piani dichiarati seguono il supporto dei forcellini. Le misure reali delle attrezzature e delle superfici di appoggio richiedono riscontro in officina.
+- Il rapporto distingue corda del piantone e tangente superiore. Gli angoli della dima sono misurati dalla direzione X negativa verso Z positiva. Il BB drop e il carro orizzontale restano espressi nel sistema del telaio.
+
+```sh
+bikecraft workshop progetto.json --origin rear_axle --tilt-deg 12 --head-lower-extension-mm 15 --format fixture-csv
+```
+
+## Lunghezze e perimetro
+
+| Misura | Significato |
+| --- | --- |
+| Centro-centro | Corda fra gli estremi di riferimento risolti. |
+| Sviluppata | Lunghezza lungo l’asse del tubo, comprese le curve modellate. Per un tubo diritto coincide con la corda. |
+| Grezzo, rifili e inversione | Assegnazione di catalogo o profilo personalizzato con riferimento e stazioni. Per i foderi di studio il grezzo resta vuoto. |
+| Distanza locale fra i tagli | Intervallo calcolato su punti corrispondenti dei contorni interni ed esterni, alla stessa posizione lungo lo sviluppo. |
+| Ingombro assiale campionato | Distanza fra gli estremi assiali rimasti dopo i due tagli modellati, anche quando appartengono ad angoli diversi. |
+
+Le due ultime quote sono disponibili quando i due profili campionati sono completi, allineati e raggiungono l’estremità del tubo senza lasciare un intervallo iniziale. Nel caso Strada, l’obliquo ha corda 616,00 mm, distanza locale 566,18–590,78 mm e ingombro assiale 592,01 mm. Le quote dell’orizzontale riportano il taglio allo sterzo. La lunghezza fra due tagli richiede anche il profilo al piantone. Il contatto al bordo e le sezioni fuori perimetro restano visibili. La sgolatura secondaria dell’obliquo sul piantone e i margini di saldatura rimangono da modellare.
+
+Le prove confrontano le coordinate con formule trigonometriche indipendenti, verificano le curve e gli intervalli di taglio e controllano i campi CSV. P50 e P52 restano parziali rispetto al perimetro Pro. La documentazione BikeCAD stabilisce i riferimenti di confronto per attrezzaggio e lunghezze. [Test BikeCraft](../../tests/test_workshop.py) · [Attrezzaggio](https://www.bikecad.ca/benchmark_tooling) · [Prolunghe dello sterzo](https://www.bikecad.ca/head_tube_bottom_extension) · [Lunghezze](https://www.bikecad.ca/minimum_tube_length)

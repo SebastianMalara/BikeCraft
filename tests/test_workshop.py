@@ -1,0 +1,135 @@
+"""Independent fixture and tube-cut witnesses for the workshop report."""
+import csv
+import io
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from bikecraft import native_runtime
+
+
+FIXTURES = Path('tests/fixtures/core_contract/v1')
+
+
+def fixture(name):
+    return json.loads((FIXTURES/f'{name}.json').read_text())
+
+
+def report(doc, **setup):
+    return native_runtime.run('frame.workshop', {'document':doc,'setup':setup})
+
+
+def points(result):
+    return {row['id']:row['point_mm'] for row in result['fixture']['points']}
+
+
+def parts(result):
+    return {row['id']:row for row in result['cutlist']['members']}
+
+
+def test_fixture_origin_rotation_and_head_support():
+    doc = fixture('road')
+    g = doc['geometry']
+    p = points(report(doc))
+    a = math.radians(g['head_angle'])
+    expected_head = (g['reach']+g['head_length']*math.cos(a),0,g['stack']-g['head_length']*math.sin(a))
+    assert p['head_lower'] == pytest.approx(expected_head)
+    rear_x = -math.sqrt(g['chainstay']**2-g['bb_drop']**2)
+    assert p['rear_axle'] == pytest.approx([rear_x,0,g['bb_drop']])
+    assert p['bb_left'] == [0,g['bb_width']/2,0]
+    assert p['rear_drive'][1] == -g['rear_old']/2
+    setup = {'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}
+    transformed = report(doc, **setup)
+    mounted = points(transformed)
+    assert mounted['rear_axle'] == [0,0,0]
+    x = expected_head[0] + 15*math.cos(a) - rear_x
+    z = expected_head[2] - 15*math.sin(a) - g['bb_drop']
+    theta = math.radians(12)
+    assert mounted['head_lower_support'] == pytest.approx([x*math.cos(theta)-z*math.sin(theta),0,
+                                                          x*math.sin(theta)+z*math.cos(theta)])
+    assert math.dist(mounted['head_upper_support'],mounted['head_lower_support']) == pytest.approx(g['head_length']+22)
+    values = {row['id']:row['value'] for row in transformed['fixture']['settings']}
+    assert values['head_axis_fixture'] == pytest.approx(g['head_angle']-12)
+    assert values['bb_drop_frame'] == g['bb_drop']
+    assert parts(transformed) == parts(report(doc))
+
+
+def test_fixture_bent_angle_and_declared_dropout_carrier_are_distinct():
+    doc = fixture('bent_seat')
+    result = report(doc)
+    settings = {row['id']:row['value'] for row in result['fixture']['settings']}
+    assert settings['seat_chord_frame'] == 73.
+    assert settings['seat_upper_tangent_frame'] == pytest.approx(70.25732196036)
+    curve = native_runtime.run('frame.solve',{'document':doc})['seat_curve']
+    start, corner, end = curve['points']
+    first, second = math.dist(start,corner), math.dist(corner,end)
+    chord = math.dist(start,end)
+    interior = math.acos((first**2 + second**2 - chord**2)/(2*first*second))
+    turn = math.pi-interior
+    developed = first+second + curve['radius']*(turn-2*math.tan(turn/2))
+    assert parts(result)['seat_tube']['developed_length_mm'] == pytest.approx(developed)
+
+    configured = native_runtime.run('project.rear_triangle',{'document':doc})['document']
+    cfg = configured['geometry']['rear_triangle']['dropouts']
+    cfg.update(mode='slider',slider_min_mm=-10,slider_max_mm=10,slider_position_mm=5)
+    rendered = report(configured)
+    p = points(rendered)
+    assert p['dropout_left_reference'][0] - p['rear_axle'][0] == pytest.approx(5)
+    assert p['dropout_left_reference'][1] == cfg['left_reference_y_mm']
+    assert parts(rendered)['chainstay_left']['basis'] == 'declared_path'
+    assert parts(rendered)['chainstay_left']['developed_length_mm'] >= parts(rendered)['chainstay_left']['center_to_center_mm']
+
+
+def test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents():
+    result = report(fixture('road'))
+    rows = parts(result)
+    assert len(rows) == 9
+    down = rows['down_tube']
+    top = rows['top_tube']
+    assert down['center_to_center_mm'] == pytest.approx(615.99994563258)
+    assert down['stock']['length_mm'] > down['developed_length_mm']
+    assert down['stock']['length_mm'] == pytest.approx(down['developed_length_mm']
+        + down['stock']['trim_start_mm'] + down['stock']['trim_end_mm'])
+    assert down['finished']['pointwise_span_mm'] == pytest.approx([566.1753,590.7794], abs=.0001)
+    assert down['finished']['axial_envelope_mm'] == pytest.approx(592.0067, abs=.0001)
+    assert down['finished']['axial_envelope_mm'] > down['finished']['pointwise_span_mm'][1]
+    assert [c['joint'] for c in down['cuts']] == ['down_bb','down_head']
+    assert len(top['cuts']) == 1 and top['finished'] is None
+    assert rows['chainstay_left']['stock']['length_mm'] is None
+
+
+def test_workshop_keeps_oval_cut_partial_and_escapes_csv_project():
+    doc = fixture('road')
+    doc['geometry']['name'] = '=SUM(1,2)'
+    doc['geometry']['tube_overrides'] = {'down_tube':{
+        'source':'Custom test', 'stock_length_mm':700, 'stations':[
+            {'s_mm':s,'kind':'oval','width_mm':30,'height_mm':28,'wall_mm':0.8} for s in (0,700)
+        ],
+    }}
+    result = report(doc)
+    down = parts(result)['down_tube']
+    assert down['stock']['code'] == 'CUSTOM'
+    assert down['finished'] is None
+    assert [cut['status'] for cut in down['cuts']] == ['unsupported_profile','unsupported_profile']
+    csv_rows = list(csv.DictReader(io.StringIO(result['cutlist_csv'])))
+    assert csv_rows[0]['project'] == "'=SUM(1,2)"
+    down_csv = next(row for row in csv_rows if row['member'] == 'down_tube')
+    assert down_csv['cut_start_status'] == 'unsupported_profile' and down_csv['axial_envelope_mm'] == ''
+    fixture_csv = list(csv.DictReader(io.StringIO(result['fixture_csv'])))
+    assert fixture_csv[0]['project'] == "'=SUM(1,2)"
+    assert fixture_csv[0]['x_mm'] == '0.000000'
+
+
+def test_workshop_rejects_invalid_setup_and_cli_exports_csv():
+    doc = fixture('road')
+    for setup in ({'origin':'floor'},{'tilt_deg':60},{'head_lower_extension_mm':-80,'head_upper_extension_mm':-80}):
+        with pytest.raises(native_runtime.NativeCoreError):
+            report(doc,**setup)
+    raw = subprocess.check_output([sys.executable,'-m','bikecraft.cli','workshop',str(FIXTURES/'assembly_flat.json'),
+                                   '--format','fixture-csv','--head-lower-extension-mm','12'],text=True)
+    row = next(r for r in csv.DictReader(io.StringIO(raw)) if r['id'] == 'head_lower_support')
+    assert row['basis'] == 'setup_offset' and row['head_lower_extension_mm'] == '12.000000'

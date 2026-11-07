@@ -234,6 +234,27 @@ pub(crate) fn study(
     measure_volume: bool,
     export: Option<Export>,
 ) -> CoreResult<Value> {
+    let frame = geometry::solve(spec, resources)?;
+    study_resolved(
+        spec,
+        &frame,
+        joint,
+        head_diameters,
+        measure_volume,
+        export,
+        true,
+    )
+}
+
+pub(crate) fn study_resolved(
+    spec: &FrameSpec,
+    frame: &Value,
+    joint: &str,
+    head_diameters: Option<[f64; 2]>,
+    measure_volume: bool,
+    export: Option<Export>,
+    render_svg: bool,
+) -> CoreResult<Value> {
     let (role, is_head, label) = match joint {
         "top_head" => ("top_tube", true, "Orizzontale → sterzo"),
         "down_head" => ("down_tube", true, "Obliquo → sterzo"),
@@ -247,7 +268,6 @@ pub(crate) fn study(
             ));
         }
     }
-    let frame = geometry::solve(spec, resources)?;
     if let Some(stock) = spec.tube_overrides.get(role) {
         let sections = frame["tubing"][role]["stations"]
             .as_array()
@@ -351,7 +371,7 @@ pub(crate) fn study(
         let max = cuts.map(|c| c.axial_mm).reduce(f64::max);
         min.zip(max).map(|(min, max)| [min, max])
     };
-    let template = (missing == 0).then(|| {
+    let template = (missing == 0 && (render_svg || export.is_some())).then(|| {
         Template::new(
             label,
             status == "target_end_contact",
