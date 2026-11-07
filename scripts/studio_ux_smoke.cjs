@@ -1017,7 +1017,7 @@ async function exerciseAccessories(page) {
 }
 
 async function exerciseLean(page) {
-  const ground = page.locator('.ground-metrics');
+  const ground = page.locator('#ground-metrics');
   await ground.locator('summary').press('Enter');
   const entry = ground.getByRole('button', {name: 'Studia l’inclinazione'});
   const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
@@ -1599,7 +1599,7 @@ async function exerciseHistoryAndGround(page) {
   const initial = await page.evaluate(() => window.__lastPreview);
   const previousReach = initial.controls.reach;
   assert.equal(await historyUndo.isDisabled(), true);
-  const ground = page.locator('.ground-metrics');
+  const ground = page.locator('#ground-metrics');
   assert.equal(await ground.getAttribute('open'), null);
   await ground.locator('summary').press('Space');
   for (const [id, key, unit] of [
@@ -2188,6 +2188,149 @@ async function exerciseDrawingView(page) {
   assert.deepEqual(croppedPng.subarray(16,24),fittedPng.subarray(16,24));
   assert.notDeepEqual(croppedPng,fittedPng);
   await page.keyboard.press('Escape');
+}
+
+async function exerciseDrawingParts(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const open = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
+  const selectView = name => editAndReadPreview(page, () => page.locator(`[data-view=${name}]`).press('Enter'));
+  const parts = page.locator('#drawing-parts');
+  const svg = page.locator('#drawing > svg');
+  const rear = parts.getByRole('checkbox',{name:'Ruota posteriore'});
+  const head = parts.getByRole('checkbox',{name:'Tubo sterzo'});
+  const rearWheel = svg.locator('[data-wheel="wheel.rear"]');
+  const headTube = svg.locator('[data-view-part="head_tube"]');
+  const frontWheel = svg.locator('[data-wheel="wheel.front"]');
+  const save = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+    return fs.readFile(await file.path(),'utf8');
+  };
+  await open('road.json');
+  const original = await save();
+  assert.equal(await parts.evaluate(el=>el.open),false);
+  await parts.locator('summary').press('Enter');
+  const framing = await svg.getAttribute('viewBox');
+  await head.press('Space');
+  await rear.press('Space');
+  await parts.getByRole('checkbox',{name:'Griglia'}).press('Space');
+  assert.equal(await headTube.getAttribute('display'),'none');
+  assert.equal(await rearWheel.getAttribute('visibility'),'hidden');
+  assert.equal(await frontWheel.getAttribute('visibility'),'visible');
+  assert.equal(await svg.getAttribute('viewBox'),framing);
+  assert.equal(await save(),original);
+  await selectView('top');
+  assert.equal(await head.count(),0);
+  assert.equal(await rearWheel.getAttribute('visibility'),'hidden');
+  await selectView('side');
+  assert.equal(await head.isChecked(),false);
+  assert.equal(await headTube.getAttribute('display'),'none');
+  assert.equal(await svg.locator('rect[fill="url(#bike-grid)"]').getAttribute('display'),'none');
+  await assertNoHorizontalOverflow(page);
+  await parts.screenshot({path:path.join(artifacts,'bikecraft-ux-drawing-parts-mobile.png')});
+
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const exportDialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    exportDialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
+  const exported = await fs.readFile(await file.path(),'utf8');
+  assert.match(exported,/<g data-view-part="head_tube" display="none"/);
+  assert.match(exported,/<g data-wheel="wheel.rear" visibility="hidden"/);
+  async function raster() {
+    await exportDialog.locator('#drawing-export-raster > summary').press('Enter');
+    const [image] = await Promise.all([page.waitForEvent('download'),
+      exportDialog.getByRole('button',{name:'Scarica immagine'}).press('Enter')]);
+    return fs.readFile(await image.path());
+  }
+  const filtered = await raster();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Tavola in scala'}).press('Enter');
+  const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
+  await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
+  await sheet.getByText('Anteprima tavola',{exact:true}).waitFor();
+  const [print] = await Promise.all([page.waitForEvent('download'),
+    sheet.getByRole('button',{name:'Scarica tavola SVG'}).press('Enter')]);
+  const sheetSvg = await fs.readFile(await print.path(),'utf8');
+  assert.match(sheetSvg,/<g data-view-part="head_tube">/);
+  assert.match(sheetSvg,/<g data-wheel="wheel.rear">/);
+  await page.keyboard.press('Escape');
+
+  await parts.getByRole('button',{name:'Ripristina visibilità'}).press('Enter');
+  assert.equal(await head.isChecked(),true);
+  assert.equal(await headTube.getAttribute('display'),null);
+  assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const restored = await raster();
+  assert.deepEqual(filtered.subarray(16,24),restored.subarray(16,24));
+  assert.notDeepEqual(filtered,restored);
+  await page.keyboard.press('Escape');
+  await head.press('Space');
+  await open('assembly_drop.json');
+  assert.equal(await head.isChecked(),true);
+  await openPanel(page,'panel-wheels','Enter');
+  await page.locator('[data-select-wheel="rear"]').press('Enter');
+  const inspectorRear = page.locator('[data-wheel-details="rear"]').getByRole('checkbox',{name:'Mostra nel disegno'});
+  await rear.press('Space');
+  assert.equal(await inspectorRear.isChecked(),false);
+  await inspectorRear.press('Space');
+  assert.equal(await rear.isChecked(),true);
+  assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+}
+
+async function exerciseRearAuxiliary(page) {
+  const selectView = name => editAndReadPreview(page, () => page.locator(`[data-view=${name}]`).press('Enter'));
+  const parts = page.locator('#drawing-parts');
+  const separate = parts.getByRole('checkbox',{name:'Filtri separati per la pianta'});
+  const rear = parts.getByRole('checkbox',{name:'Ruota posteriore'});
+  const rearWheel = page.locator('#drawing [data-wheel="wheel.rear"]');
+  const chainline = page.locator('#plan-chainline');
+  assert.equal(await chainline.isVisible(),false);
+  await selectView('top');
+  assert.equal(await separate.isChecked(),false);
+  await separate.press('Space');
+  await rear.press('Space');
+  assert.equal(await rearWheel.getAttribute('visibility'),'hidden');
+  await selectView('side');
+  assert.equal(await separate.count(),0);
+  assert.equal(await rear.isChecked(),true);
+  assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+  await selectView('top');
+  assert.equal(await separate.isChecked(),true);
+  assert.equal(await rear.isChecked(),false);
+  await separate.press('Space');
+  assert.equal(await rear.isChecked(),true);
+  await separate.press('Space');
+  assert.equal(await rear.isChecked(),false);
+
+  await openPanel(page,'panel-drivetrain','Enter');
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
+  assert.equal(await chainline.evaluate(el=>el.open),false);
+  await chainline.locator('summary').press('Enter');
+  assert.equal(await page.locator('#plan-chainline-front').innerText(),'47.5 mm');
+  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'42.0 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5.5 mm');
+  await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('0'));
+  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'58.0 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'-10.5 mm');
+  assert.equal(await rear.isChecked(),false);
+  await assertNoHorizontalOverflow(page);
+  await parts.screenshot({path:path.join(artifacts,'bikecraft-ux-auxiliary-parts-mobile.png')});
+  await chainline.screenshot({path:path.join(artifacts,'bikecraft-ux-auxiliary-chainline-mobile.png')});
+
+  await parts.getByRole('button',{name:'Ripristina visibilità'}).press('Enter');
+  assert.equal(await rear.isChecked(),true);
+  await selectView('side');
+  assert.equal(await chainline.isVisible(),false);
+  assert.equal(await rear.isChecked(),true);
+  await selectView('top');
+  assert.equal(await chainline.evaluate(el=>el.open),true);
+  const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await project.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'carro.json',mimeType:'application/json',buffer,
+  }));
+  assert.equal(await separate.isChecked(),false);
+  assert.equal(await chainline.evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#plan-chainline-offset').textContent(),'-10.5 mm');
 }
 
 async function exerciseDrawingExport(page) {
@@ -3606,6 +3749,8 @@ async function run() {
     await cameraPage.goto(studioUrl.href);
     await waitUntilReady(cameraPage);
     await exerciseDrawingView(cameraPage);
+    await exerciseDrawingParts(cameraPage);
+    await exerciseRearAuxiliary(cameraPage);
     await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});
     imagePage.on('pageerror', (error) => pageErrors.push(error.message));

@@ -927,10 +927,15 @@ fn render(
                 wheel(&mut m, wheel_value, true);
             }
         } else {
-            for (ax, r, bsd) in [(rear, rr, spec.rear_bsd), (front_ax, fr, spec.front_bsd)] {
+            for (position, ax, r, bsd) in [
+                ("rear", rear, rr, spec.rear_bsd),
+                ("front", front_ax, fr, spec.front_bsd),
+            ] {
+                write!(m, r#"<g data-wheel="wheel.{position}">"#).unwrap();
                 ring(&mut m, ax, true, r, "#bccac1", 3., "none", "");
                 ring(&mut m, ax, true, bsd / 2., "#dce5de", 1.5, "none", "");
                 ring(&mut m, ax, true, 7., "#657568", 2., "#fff", "");
+                m.push_str("</g>");
             }
         }
         if let Some(f) = front {
@@ -960,6 +965,7 @@ fn render(
                 m.push_str("</g>");
             }
         } else {
+            m.push_str(r#"<g data-view-part="fork">"#);
             poly(
                 &mut m,
                 &[p(&pts["fork_crown"]), front_ax],
@@ -967,7 +973,9 @@ fn render(
                 "#8b9f92",
                 12.,
             );
+            m.push_str("</g>");
         }
+        m.push_str(r#"<g data-view-part="head_tube">"#);
         poly(
             &mut m,
             &[p(&pts["head_bottom"]), p(&pts["head_top"])],
@@ -975,6 +983,7 @@ fn render(
             "#24392d",
             spec.head_od,
         );
+        m.push_str("</g>");
         let mut tube_extents = Vec::new();
         for (role, t) in g["tubes"].as_object().unwrap() {
             let resolved = &g["tubing"][role];
@@ -998,7 +1007,9 @@ fn render(
             spec.seat_od,
         ));
         if rear_triangle.is_null() {
+            m.push_str(r#"<g data-view-part="seat_stays">"#);
             poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
+            m.push_str(r#"</g><g data-view-part="chain_stays">"#);
             poly(
                 &mut m,
                 &samples(&g["chainstay_paths"]["Drive"]["samples"]),
@@ -1006,9 +1017,11 @@ fn render(
                 "#54735e",
                 19.,
             );
+            m.push_str("</g>");
         } else {
             tube_extents.extend(rear_projection(&mut m, rear_triangle, true, style));
         }
+        m.push_str(r#"<g data-view-part="bb_shell">"#);
         ring(
             &mut m,
             p(&pts["bb"]),
@@ -1019,6 +1032,7 @@ fn render(
             "#edf3ef",
             "",
         );
+        m.push_str("</g>");
         let drop_label = if style.scale.is_none() {
             let drop = format!("{:.3}", spec.bb_drop);
             format!("{} mm", drop.trim_end_matches('0').trim_end_matches('.'))
@@ -1027,9 +1041,11 @@ fn render(
         };
         let font = style.font(26.);
         if !style.overlay {
+            m.push_str(r#"<g data-view-part="dimensions">"#);
             poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
             dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
             write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {drop_label}</text>",-rear[2]/2.+8.).unwrap();
+            m.push_str("</g>");
         }
         if style.interactive() {
             ring(
@@ -1114,8 +1130,11 @@ fn render(
         if let Some(w) = wheels {
             wheel(&mut m, &w["rear"], false);
         } else if tf > x0 {
+            m.push_str(r#"<g data-wheel="wheel.rear">"#);
             write!(m,"<rect x=\"{:.3}\" y=\"{:.3}\" width=\"{:.3}\" height=\"{width:.3}\" rx=\"{:.3}\" fill=\"#e0e9e0\" stroke=\"#a4b9a9\"/>",rear[0]-rr,-width/2.,2.*rr,width/2.).unwrap();
+            m.push_str("</g>");
         }
+        m.push_str(r#"<g data-view-part="bb_shell">"#);
         poly(
             &mut m,
             &[[0., -spec.bb_width / 2., 0.], [0., spec.bb_width / 2., 0.]],
@@ -1123,10 +1142,13 @@ fn render(
             "#24392d",
             spec.bb_od,
         );
+        m.push_str("</g>");
         let rear_extents = if rear_triangle.is_null() {
+            m.push_str(r#"<g data-view-part="chain_stays">"#);
             for stay in g["chainstay_paths"].as_object().unwrap().values() {
                 poly(&mut m, &samples(&stay["samples"]), false, "#54735e", 19.);
             }
+            m.push_str(r#"</g><g data-view-part="dimensions">"#);
             dimension(
                 &mut m,
                 [rear[0], -spec.rear_old / 2., 0.],
@@ -1136,13 +1158,16 @@ fn render(
             let font = style.font(13.);
             let value = draw_length(style, spec.rear_old);
             write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">OLD {value}</text>",rear[0]+10.,-(spec.rear_old/2.+15.)).unwrap();
+            m.push_str("</g>");
             Vec::new()
         } else {
             rear_projection(&mut m, rear_triangle, false, style)
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
+        m.push_str(r#"<g data-view-part="dimensions">"#);
         write!(m,"<text x=\"0\" y=\"{:.3}\" text-anchor=\"middle\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {value}</text>",spec.bb_width/2.+25.).unwrap();
+        m.push_str("</g>");
         let mut half = (spec.rear_old / 2.)
             .max(spec.bb_width / 2.)
             .max(width / 2. + 16.)

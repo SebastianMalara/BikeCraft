@@ -445,3 +445,15 @@ Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file
 **Inquadratura** parte chiusa sopra il disegno. I comandi adattano, ingrandiscono e spostano la proiezione. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
 
 Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)
+
+### Contratto BC-018 · Parti visibili
+
+**Parti visibili** parte chiuso accanto a **Inquadratura**. Le spunte sono raggruppate per famiglia e appaiono quando la proiezione include il componente. Le ruote condividono lo stato con l’ispettore. Il ripristino è esplicito. In pianta la precedenza del filtro del carro è spiegata dove si trovano le spunte di sella e trasmissione. [Contratto](drawing-view.md#parti-visibili)
+
+Le prove coprono tastiera, conservazione dell’inquadratura, sincronizzazione dell’ispettore, cambio vista e progetto, salvataggio e differenze fra export e tavola. Il pannello è stato verificato a 390 px e con zoom effettivo al 200%. Resta da provare con uno screen reader. [Pannello a 390 px](../images/drawing-parts-mobile.png) · [Vista al 200%](../images/drawing-parts-zoom200.png)
+
+### Contratto BC-018 · Vista ausiliaria del carro
+
+In **Pianta carro**, **Parti visibili** offre la separazione opzionale dei filtri. Le spunte e l’ispettore Ruote descrivono la proiezione corrente. Tornando alla laterale si ritrovano le impostazioni comuni. Con una trasmissione montata, **Linea catena in pianta** parte chiuso sotto il disegno e mostra le tre quote della combinazione attiva. Nessun campo di progetto è richiesto. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)
+
+Verificati da tastiera cambio vista, separazione, ritorno ai filtri comuni, ripristino, ricalcolo dello scarto e riapertura del progetto. Al 200% reale sono stati verificati il cambio vista, la spunta indipendente e la lettura delle quote. Resta la prova con screen reader. [Filtri a 390 px](../images/rear-view-filters-mobile.png) · [Quote a 390 px](../images/rear-view-chainline-mobile.png) · [Zoom al 200%](../images/rear-view-zoom200.png)

@@ -399,10 +399,13 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             for wheel in wheels.values():
                 wheel_projection(wheel)
         else:
-            for axle, radius, bsd in ((rear, rear_radius, spec.rear_bsd), (front, front_radius, spec.front_bsd)):
+            for position, axle, radius, bsd in (("rear", rear, rear_radius, spec.rear_bsd),
+                                               ("front", front, front_radius, spec.front_bsd)):
+                markup.append(f'<g data-wheel="wheel.{position}">')
                 ring(axle, radius, "#bccac1", 3)
                 ring(axle, bsd / 2, "#dce5de", 1.5)
                 ring(axle, 7, "#657568", 2, "#fff")
+                markup.append("</g>")
         if front_end:
             for component in front_end["primitives"]:
                 if component["kind"] != "cylinder": raise ValueError("Unsupported front-end primitive")
@@ -413,8 +416,12 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 polyline([component["start_mm"], component["end_mm"]], "#718b7b", component["diameter_mm"])
                 markup.append('</g>')
         else:
+            markup.append('<g data-view-part="fork">')
             polyline([points["fork_crown"], front], "#8b9f92", 12)
+            markup.append("</g>")
+        markup.append('<g data-view-part="head_tube">')
         polyline([points["head_bottom"], points["head_top"]], "#24392d", spec.head_od)
+        markup.append("</g>")
         tube_extents = []
         for role, tube in geometry["tubes"].items():
             tube_extents.extend(tube_projection(role, [tube["start"], tube["end"]], tube["stock"].get("od")))
@@ -422,14 +429,20 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if rear_triangle:
             tube_extents.extend(rear_projection())
         else:
+            markup.append('<g data-view-part="seat_stays">')
             polyline([points["seat_top"], rear], "#54735e", 16)
+            markup.append('</g><g data-view-part="chain_stays">')
             polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
+            markup.append("</g>")
+        markup.append('<g data-view-part="bb_shell">')
         ring(points["bb"], spec.bb_od/2, "#24392d", 3, "#edf3ef")
+        markup.append('</g><g data-view-part="dimensions">')
         polyline([rear, [55, 0, rear[2]]], "#a5b6a8", 1.5)
         dimension([55, 0, rear[2]], [55, 0, 0], "")
         drop_label = f'{spec.bb_drop:.3f}'.rstrip('0').rstrip('.')
         markup.append(f'<text x="73" y="{-rear[2]/2+8:.3f}" fill="#324539" '
                       f'font-family="system-ui" font-size="26">BB {drop_label} mm</text>')
+        markup.append("</g>")
         ring(points["head_top"], 13, "#253e32", 2, "#d3ff78", 'data-drag="head"')
         ring(rear, 7 if rear_triangle else 13, "#253e32", 2, "#d3ff78", 'data-drag="rear"')
         x0 = min(rear[0]-rear_radius, -spec.seat_length) - 65
@@ -457,20 +470,29 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if wheels:
             wheel_projection(wheels["rear"])
         elif tire_front > x0:
+            markup.append('<g data-wheel="wheel.rear">')
             markup.append(f'<rect x="{tire_rear:.3f}" y="{-width/2:.3f}" width="{2*rear_radius:.3f}" '
                           f'height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/>')
+            markup.append("</g>")
+        markup.append('<g data-view-part="bb_shell">')
         polyline([[0, -spec.bb_width/2, 0], [0, spec.bb_width/2, 0]], "#24392d", spec.bb_od)
+        markup.append("</g>")
         rear_extents = []
         if rear_triangle:
             rear_extents = rear_projection()
         else:
+            markup.append('<g data-view-part="chain_stays">')
             for stay in geometry["chainstay_paths"].values():
                 polyline(stay["samples"], "#54735e", 19)
+            markup.append('</g><g data-view-part="dimensions">')
             dimension([rear[0], -spec.rear_old/2, 0], [rear[0], spec.rear_old/2, 0], "")
             markup.append(f'<text x="{rear[0]+10:.3f}" y="{-(spec.rear_old/2+15):.3f}" '
                           f'fill="#324539" font-family="system-ui" font-size="13">OLD {spec.rear_old:g} mm</text>')
+            markup.append("</g>")
+        markup.append('<g data-view-part="dimensions">')
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
+        markup.append("</g>")
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
         for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)

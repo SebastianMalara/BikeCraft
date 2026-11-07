@@ -332,3 +332,11 @@ Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revi
 P78 passa a parziale nel report di implementazione. Studio adatta, ingrandisce e sposta le tre proiezioni. Il blocco conserva i pixel CSS per millimetro al variare della geometria e durante i cambi di vista, progetto e dimensione della finestra. Le prove leggono la trasformazione SVG effettiva, verificano l’ancoraggio al puntatore e distinguono l’export della vista intera dall’inquadratura corrente. Il confronto diretto con BikeCAD Pro resta aperto. Il registro resta **1/90**. [Contratto](drawing-view.md)
 
 Per P76 e P77 le regressioni Studio coprono apertura, salvataggio JSON e riapertura, annulla/ripeti e ripristino delle quote. Le prove riguardano il formato e la cronologia di BikeCraft. Le due voci restano aperte nel registro diretto. [Prove Studio](../../scripts/studio_ux_smoke.cjs)
+
+## Incremento BC-018 · Visibilità delle parti
+
+P79 passa a parziale nel report di implementazione. Studio filtra i componenti disegnati, quote, griglia e maniglie. La visibilità delle ruote è sincronizzata con l’ispettore. I filtri lasciano invariata la revisione, accompagnano l’export del disegno e si azzerano all’apertura di un progetto. Le tavole usano la geometria del progetto. Restano livelli di dettaglio delle ruote, preset, profili indipendenti per tutte le proiezioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#parti-visibili) · [Guida BikeCAD](https://bikecad.ca/display_dialog_box)
+
+## Incremento BC-018 · Vista ausiliaria del carro
+
+P80 passa a parziale nel report di implementazione. In pianta si possono separare i filtri della proiezione da quelli della laterale. Un riepilogo mostra le linee catena della corona e del pignone attivi con lo scarto firmato e segue la combinazione selezionata. Restano quote sovrapposte, modalità di visualizzazione della ruota, altri controlli di posa della vista ausiliaria e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#vista-ausiliaria-del-carro) · [Guida BikeCAD](https://www.bikecad.ca/stays_auxiliary_view)
