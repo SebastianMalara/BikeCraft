@@ -4,7 +4,7 @@ const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 const maxPages = 20;
 const viewNames = {side:"Laterale", top:"Pianta carro", cockpit:"Pianta cockpit"};
 
-export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeRaster, download, onCoreError}) {
+export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
   const status = $("#sheet-status");
@@ -22,6 +22,10 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeR
   const saveImage = $("#sheet-image-save");
   const batch = $("#sheet-pdf-batch");
   const files = $("#sheet-pdf-files");
+  const folder = $("#sheet-batch-folder");
+  const batchOptions = $("#sheet-batch-options");
+  const batchFormat = $("#sheet-batch-format");
+  const saveZip = $("#sheet-batch-download");
   const addCurrent = $("#sheet-pdf-add-current");
   const saveBatch = $("#sheet-pdf-download-batch");
   const pdfStatus = $("#sheet-pdf-status");
@@ -65,12 +69,15 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeR
     savePdf.disabled = pending || !sheet;
     addCurrent.disabled = pending || !sheet || pages.length >= maxPages;
     files.disabled = pending || pages.length >= maxPages;
+    folder.disabled = files.disabled;
     saveBatch.disabled = pending || !pages.length;
+    saveZip.disabled = saveBatch.disabled;
+    batchFormat.disabled = pending;
     for (const button of pageList.querySelectorAll("button")) {
       button.disabled = pending || button.dataset.unavailable === "true";
     }
     $("#sheet-pdf-summary").textContent = pages.length
-      ? `PDF multiprogetto · ${pages.length} pagine` : "PDF multiprogetto";
+      ? `Raccolta di tavole · ${pages.length} ${pages.length === 1 ? "pagina" : "pagine"}` : "Raccolta di tavole";
   }
 
   function invalidate() {
@@ -141,6 +148,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeR
     advanced.open = false;
     image.open = false;
     batch.open = false;
+    batchOptions.open = false;
     pdfStatus.textContent = "";
     dialog.showModal();
   });
@@ -245,14 +253,37 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeR
     if (!sheet || pending || pages.length >= maxPages) return;
     pages.push(sheet);
     refreshPages();
-    pdfStatus.textContent = "Tavola corrente aggiunta al PDF.";
+    pdfStatus.textContent = "Tavola corrente aggiunta alla raccolta.";
   });
-  files.addEventListener("change", async () => {
-    const selected = [...files.files];
-    files.value = "";
-    if (pending || !selected.length || !form.reportValidity()) return;
+  saveZip.addEventListener("click", async () => {
+    if (saveZip.disabled) return;
+    const format = batchFormat.value;
+    const entries = pages.map(({label, result:{svg, sheet}}) => ({label:label.replace(/\.json$/i,""), svg, sheet}));
+    const session = startWork();
+    pdfStatus.textContent = "Preparazione dell’archivio…";
+    try {
+      const bytes = await makeBatch(entries, format);
+      if (!active(session)) return;
+      download(bytes, "application/zip", "tavole-bikecraft.zip");
+      pdfStatus.textContent = `Archivio pronto · ${entries.length} ${entries.length === 1 ? "tavola" : "tavole"}.`;
+    } catch (error) {
+      if (!active(session)) return;
+      pdfStatus.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      finishWork();
+      if (active(session) && document.activeElement === document.body) saveZip.focus();
+    }
+  });
+
+  async function importFiles(selected, trigger) {
+    if (pending || !form.reportValidity()) return;
+    if (!selected.length) {
+      pdfStatus.textContent = "La selezione non contiene progetti JSON.";
+      return;
+    }
     if (pages.length + selected.length > maxPages) {
-      pdfStatus.textContent = `Il PDF può contenere fino a ${maxPages} tavole.`;
+      pdfStatus.textContent = `La raccolta può contenere fino a ${maxPages} tavole.`;
       return;
     }
     const options = settings();
@@ -284,7 +315,22 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeR
       onCoreError(error);
     } finally {
       finishWork();
+      if (active(session) && document.activeElement === document.body) trigger.focus();
     }
+  }
+
+  files.addEventListener("change", () => {
+    const selected = [...files.files];
+    files.value = "";
+    importFiles(selected, files);
+  });
+  folder.addEventListener("change", () => {
+    const selected = [...folder.files].filter(file => /\.json$/i.test(file.name)
+      && file.webkitRelativePath.split("/").length === 2);
+    selected.sort((a,b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "en")
+      || a.name.localeCompare(b.name, "en"));
+    folder.value = "";
+    importFiles(selected, folder);
   });
 
   return {setReady(ready) { entry.disabled = !ready; }};

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
@@ -2001,7 +2002,7 @@ async function exerciseDrawingSheet(page) {
   await sheetImage.locator('summary').press('Enter');
   const multipage = dialog.locator('#sheet-pdf-batch');
   assert.equal(await multipage.evaluate(el => el.open),false);
-  await multipage.locator('summary').press('Enter');
+  await multipage.locator('#sheet-pdf-summary').press('Enter');
   await multipage.getByRole('button',{name:'Aggiungi la tavola corrente'}).press('Enter');
   await format.selectOption('letter');
   assert.equal(await save.isDisabled(),true);
@@ -2029,6 +2030,42 @@ async function exerciseDrawingSheet(page) {
   assert.deepEqual(pageSizes, [[612, 792], [842, 595]]);
   await multipage.getByRole('button',{name:'Rimuovi pagina 1'}).press('Enter');
   assert.equal(await multipage.locator('li').count(),1);
+  const folder = await fs.mkdtemp(path.join(artifacts,'batch-fixture-'));
+  try {
+    await fs.copyFile(gravel, path.join(folder,'zeta.json'));
+    await fs.copyFile(path.join(path.dirname(gravel),'road.json'), path.join(folder,'alfa.json'));
+    await fs.writeFile(path.join(folder,'note.txt'),'nota');
+    await fs.mkdir(path.join(folder,'subfolder'));
+    await fs.copyFile(gravel, path.join(folder,'subfolder','ignored.json'));
+    const input = multipage.getByLabel('Aggiungi cartella di progetti JSON',{exact:true});
+    await input.setInputFiles(folder);
+    await multipage.locator('li').nth(2).filter({hasText:'zeta.json'}).waitFor();
+    assert.match(await multipage.locator('li').nth(1).textContent(),/alfa.json/);
+    const zipOptions = multipage.locator('#sheet-batch-options');
+    assert.equal(await zipOptions.evaluate(el => el.open),false);
+    await zipOptions.locator('summary').press('Enter');
+    await zipOptions.getByLabel('Formato delle tavole').selectOption('pdf');
+    await assertNoHorizontalOverflow(page);
+    await zipOptions.locator('summary').scrollIntoViewIfNeeded();
+    await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-batch-mobile.png')});
+    const [archive] = await Promise.all([page.waitForEvent('download'),
+      zipOptions.getByRole('button',{name:'Scarica ZIP'}).press('Enter')]);
+    assert.equal(archive.suggestedFilename(),'tavole-bikecraft.zip');
+    const inspect = [
+      'import json, sys, zipfile',
+      'with zipfile.ZipFile(sys.argv[1]) as z:',
+      '    assert z.testzip() is None',
+      '    m = json.loads(z.read("manifest.json"))',
+      '    assert all(z.read(p["file"]).startswith(b"%PDF") for p in m["files"])',
+      '    print(json.dumps(m))',
+    ].join('\n');
+    const python = process.env.BIKECRAFT_PYTHON || 'python3';
+    const manifest = JSON.parse(execFileSync(python,['-c',inspect,await archive.path()],{encoding:'utf8'}));
+    assert.deepEqual(manifest.files.map(row => row.sheet.paper),['A4','Letter','Letter']);
+    assert.deepEqual(manifest.files.slice(1).map(row => row.file),['02-alfa-side.pdf','03-zeta-side.pdf']);
+  } finally {
+    await fs.rm(folder,{recursive:true,force:true});
+  }
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(el => el === document.activeElement),true);

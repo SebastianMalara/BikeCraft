@@ -1237,8 +1237,8 @@
       </details>
     </section>
     <details id="sheet-pdf-batch" class="advanced-controls">
-      <summary id="sheet-pdf-summary">PDF multiprogetto</summary>
-      <p>Componi fino a 20 pagine. I file JSON usano il formato e la scala impostati sopra. Puoi cambiare le impostazioni prima di aggiungere altre pagine.</p>
+      <summary id="sheet-pdf-summary">Raccolta di tavole</summary>
+      <p>Componi fino a 20 tavole. I file JSON usano la vista scelta qui e le impostazioni del foglio qui sopra. Puoi cambiare le impostazioni prima di aggiungere altre tavole.</p>
       <button id="sheet-pdf-add-current" type="button" disabled>Aggiungi la tavola corrente</button>
       <label for="sheet-pdf-view">Vista dei progetti aggiunti</label>
       <select id="sheet-pdf-view">
@@ -1246,8 +1246,17 @@
       </select>
       <label for="sheet-pdf-files">Aggiungi progetti JSON</label>
       <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
+      <label for="sheet-batch-folder">Aggiungi cartella di progetti JSON</label>
+      <input id="sheet-batch-folder" type="file" webkitdirectory multiple aria-describedby="sheet-batch-folder-help">
+      <p id="sheet-batch-folder-help">Include i progetti JSON nella cartella selezionata.</p>
       <ol id="sheet-pdf-pages"></ol>
       <button id="sheet-pdf-download-batch" type="button" disabled>Scarica PDF multiprogetto</button>
+      <details id="sheet-batch-options" class="advanced-controls">
+        <summary>File separati in ZIP</summary>
+        <label for="sheet-batch-format">Formato delle tavole</label>
+        <select id="sheet-batch-format"><option value="svg">SVG</option><option value="pdf">PDF</option></select>
+        <button id="sheet-batch-download" type="button" disabled>Scarica ZIP</button>
+      </details>
     </details>
     <p id="sheet-pdf-status" role="status"></p>
     <div class="actions">

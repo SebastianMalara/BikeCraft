@@ -1,4 +1,6 @@
 //! File encoders for drawings produced by the BikeCraft renderer.
+pub mod batch;
+
 pub mod raster;
 use krilla::{geom::Size, page::PageSettings, Document};
 use krilla_svg::{SurfaceExt, SvgSettings};
@@ -8,7 +10,7 @@ const FONT: &[u8] = include_bytes!("../assets/DejaVuSans.ttf");
 const FAMILY: &str = "DejaVu Sans";
 pub const MAX_PAGES: usize = 20;
 const MAX_SHEET_BYTES: usize = 4_000_000;
-const MAX_PDF_INPUT_BYTES: usize = 24_000_000;
+const MAX_EXPORT_INPUT_BYTES: usize = 24_000_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,7 +57,7 @@ pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
     if !(1..=MAX_PAGES).contains(&sheets.len()) {
         return Err(format!("Scegli da 1 a {MAX_PAGES} tavole per il PDF."));
     }
-    if sheets.iter().map(|sheet| sheet.svg.len()).sum::<usize>() > MAX_PDF_INPUT_BYTES {
+    if sheets.iter().map(|sheet| sheet.svg.len()).sum::<usize>() > MAX_EXPORT_INPUT_BYTES {
         return Err("Le tavole superano il limite complessivo del PDF.".into());
     }
 

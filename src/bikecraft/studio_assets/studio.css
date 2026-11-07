@@ -324,7 +324,7 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #sheet-advanced input[type="text"], #sheet-advanced input:not([type]) { display: block; width: 100%; }
 #sheet-preview svg { display: block; width: 100%; height: auto; max-height: 460px; border: 1px solid var(--line); }
 #sheet-pdf-batch > label { display: block; margin-top: 8px; }
-#sheet-pdf-files { max-width: 100%; }
+#sheet-pdf-files, #sheet-batch-folder { max-width: 100%; }
 #sheet-pdf-pages li + li { margin-top: 8px; }
 #sheet-pdf-pages .actions { justify-content: flex-start; }
 

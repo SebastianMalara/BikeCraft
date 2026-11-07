@@ -22,7 +22,7 @@ def _write_pdf(pages):
     _write_binary(native_runtime.drawing_pdf(pages))
 
 
-def _pdf_pages(manifest):
+def _sheet_pages(manifest):
     pages = json.loads(manifest.read_text())
     if not isinstance(pages, list) or not 1 <= len(pages) <= 20:
         raise ValueError('Il manifest deve contenere da 1 a 20 pagine.')
@@ -33,7 +33,33 @@ def _pdf_pages(manifest):
             project = page.pop('project')
             if not isinstance(project,str) or not project.strip():
                 raise ValueError(f'Pagina {i}. Percorso del progetto non valido.')
-            page['document'] = json.loads((manifest.parent/project).read_text())
+            try:
+                page['document'] = json.loads((manifest.parent/project).read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                raise ValueError(f'Pagina {i}. Impossibile leggere il progetto JSON {project}.') from exc
+    return pages
+
+
+def _batch_pages(args):
+    if not args.source.is_dir():
+        if any(value is not None for value in (args.view, args.paper, args.orientation, args.scale)):
+            raise ValueError('Nel manifest indica le impostazioni per ogni pagina.')
+        return _sheet_pages(args.source)
+    paths = sorted((path for path in args.source.iterdir()
+                    if path.is_file() and path.suffix.lower() == '.json'),
+                   key=lambda path: (path.name.casefold(), path.name))
+    if not 1 <= len(paths) <= 20:
+        raise ValueError('La cartella deve contenere da 1 a 20 progetti JSON.')
+    settings = {key: value for key, value in (
+        ('paper', args.paper), ('orientation', args.orientation), ('scale', args.scale)) if value is not None}
+    pages = []
+    for path in paths:
+        try:
+            document = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f'{path.name}. Impossibile leggere il progetto JSON.') from exc
+        pages.append({'document': document, 'label': path.stem,
+                      'view': args.view or 'side', 'settings': settings})
     return pages
 
 
@@ -77,6 +103,13 @@ def _main():
     p.add_argument('--dpi',type=int,help='Raster sheet resolution (72–300, default 150)')
     p=sub.add_parser('sheet-pdf',help='Export a multi-project PDF from a page manifest')
     p.add_argument('manifest',type=Path)
+    p=sub.add_parser('sheet-batch',help='Export one drawing per project in a ZIP archive')
+    p.add_argument('source',type=Path,help='JSON manifest or folder of project JSON files')
+    p.add_argument('--format',choices=['svg','pdf'],default='svg')
+    p.add_argument('--view',choices=['side','top','cockpit'],help='Drawing view for folder input')
+    p.add_argument('--paper',choices=['a4','a3','letter'],help='Sheet format for folder input')
+    p.add_argument('--orientation',choices=['landscape','portrait'],help='Sheet orientation for folder input')
+    p.add_argument('--scale',type=int,help='Scale denominator for folder input')
     p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
@@ -236,7 +269,10 @@ def _main():
             _write_binary(native_runtime.drawing_image(document,args.view,args.format,dpi=args.dpi,settings=settings))
         return
     if args.command=='sheet-pdf':
-        _write_pdf(_pdf_pages(args.manifest))
+        _write_pdf(_sheet_pages(args.manifest))
+        return
+    if args.command=='sheet-batch':
+        _write_binary(native_runtime.drawing_batch(_batch_pages(args), args.format))
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

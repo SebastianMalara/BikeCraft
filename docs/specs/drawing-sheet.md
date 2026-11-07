@@ -8,9 +8,15 @@ In Studio, **Tavola in scala** impagina la vista corrente su A4, A3 o Letter, in
 
 ## PDF vettoriale
 
-**Scarica PDF** salva la tavola corrente. Apri **PDF multiprogetto** per aggiungere la tavola preparata o selezionare progetti JSON locali. I JSON usano la vista scelta nel gruppo e le impostazioni correnti del foglio. La raccolta conserva formato, scala e revisione di ciascuna pagina. Puoi cambiare le impostazioni prima di aggiungere altre pagine, riordinarle e rimuoverle. Un file non valido lascia intatta la raccolta.
+**Scarica PDF** salva la tavola corrente. Apri **Raccolta di tavole** per aggiungere la tavola preparata o selezionare progetti JSON locali. I JSON usano la vista scelta nel gruppo e le impostazioni correnti del foglio. La raccolta conserva formato, scala e revisione di ciascuna pagina. Puoi cambiare le impostazioni prima di aggiungere altre pagine, riordinarle e rimuoverle. Un file non valido lascia intatta la raccolta.
 
 La raccolta contiene fino a 20 pagine e resta nella scheda del browser. Al primo PDF, Studio carica il convertitore dai propri asset. Il download funziona offline dopo il caricamento, finché il motore resta attivo nella scheda. I progetti selezionati rimangono locali. Il PDF incorpora DejaVu Sans. Se il font non contiene un carattere, Studio indica la pagina e il codice Unicode. Puoi modificare il testo o scaricare l’SVG.
+
+## Esportazione in blocco
+
+In **Raccolta di tavole** puoi aggiungere file JSON o scegliere una cartella locale. Studio legge i progetti JSON direttamente contenuti nella cartella, in ordine alfabetico. Puoi rivedere e riordinare le tavole prima dell’export. Apri **File separati in ZIP**, scegli SVG o PDF e scarica l’archivio. Lo ZIP contiene un file per tavola e un `manifest.json` con l’elenco dei file, le revisioni, le viste e le impostazioni. Per un PDF unico usa **Scarica PDF multiprogetto**.
+
+La selezione della cartella è disponibile nei browser che supportano il relativo selettore. Il limite è di 20 tavole per raccolta. L’esportazione produce un archivio locale da estrarre e un errore identifica la tavola interessata.
 
 ## PNG, JPG e BMP
 
@@ -41,6 +47,15 @@ Il tool MCP `drawing_sheet` restituisce l’SVG e i metadati della tavola. Accet
 
 Il tool MCP `drawing_pdf` accetta `pages`, con `document`, `view` e `settings` per pagina. Restituisce `content_base64` e i metadati ordinati. L’operazione nativa corrispondente è `studio.pdf`. Un errore di pagina interrompe l’esportazione e identifica la pagina.
 
+Per un archivio di tavole usa lo stesso manifest o indica una cartella di progetti JSON:
+
+```sh
+bikecraft sheet-batch pagine.json --format pdf > tavole.zip
+bikecraft sheet-batch progetti/ --view top --paper a3 --format svg > carro.zip
+```
+
+MCP `drawing_batch` accetta `pages`, con gli stessi campi del PDF e un `label` facoltativo, più `format` (`svg` o `pdf`). Restituisce lo ZIP in Base64 e il suo indice. L’operazione nativa è `studio.batch`.
+
 Per esportare immagini dalla CLI usa, per esempio:
 
 ```sh
@@ -52,6 +67,6 @@ MCP `drawing_image` restituisce il file in Base64 con tipo, dimensioni e revisio
 
 ## Perimetro
 
-Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py) · [Test immagini](../../tests/test_drawing_image.py)
+Le tavole supportano vista laterale, pianta carro e pianta cockpit. SVG salva una tavola per file. Il PDF può riunire più viste e progetti. Le dimensioni fisiche sono verificate nel file. Stampa a dimensioni effettive e controlla il riferimento da 50 mm sul foglio. [Test SVG](../../tests/test_drawing_sheet.py) · [Test PDF](../../tests/test_drawing_pdf.py) · [Test immagini](../../tests/test_drawing_image.py) · [Test export in blocco](../../tests/test_drawing_batch.py)
 
 Il font incorporato proviene dalla [release DejaVu 2.37](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37). [Licenza inclusa](../../src/bikecraft/data/licenses/DejaVuSans.txt).

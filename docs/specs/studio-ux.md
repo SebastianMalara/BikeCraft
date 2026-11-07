@@ -398,7 +398,7 @@ Verificati a 390 px focus, scala fuori formato e recupero, cartiglio conservato 
 
 ### Contratto BC-017 · PDF multiprogetto
 
-**Scarica PDF** usa la tavola preparata. Il dettaglio **PDF multiprogetto** parte chiuso e raccoglie le azioni di aggiunta, riordino e rimozione. Ogni riga mostra progetto, vista, formato e scala. Formati diversi possono convivere nello stesso documento. Un JSON non valido lascia intatte le pagine già pronte. Chiudere il dialogo riporta il focus al comando di ingresso e conserva la raccolta nella scheda. [Contratto](drawing-sheet.md#pdf-vettoriale)
+**Scarica PDF** usa la tavola preparata. Il dettaglio **Raccolta di tavole** parte chiuso e raccoglie le azioni di aggiunta, riordino e rimozione. Ogni riga mostra progetto, vista, formato e scala. Formati diversi possono convivere nello stesso documento. Un JSON non valido lascia intatte le pagine già pronte. Chiudere il dialogo riporta il focus al comando di ingresso e conserva la raccolta nella scheda. [Contratto](drawing-sheet.md#pdf-vettoriale)
 
 Verificati a 390 px aggiunta della tavola corrente e di un JSON locale, errore recuperabile, riordino, pagine A4/Letter e download offline dopo il primo PDF. In Chromium al 200% reale sono stati verificati ingresso, calcolo e download da tastiera senza scorrimento orizzontale. Restano screen reader e stampa fisica. [Raccolta a 390 px](../images/drawing-pdf-mobile.png) · [Zoom al 200%](../images/drawing-pdf-zoom200.png)
 
@@ -407,3 +407,9 @@ Verificati a 390 px aggiunta della tavola corrente e di un JSON locale, errore r
 **Esporta disegno** apre il comando SVG e un dettaglio chiuso per le immagini. L’inquadratura intera usa le proporzioni della vista, quella di Studio propone la larghezza visibile. Il dialogo mostra le dimensioni risultanti prima del download. Sulla tavola preparata, **Immagine della tavola** raccoglie formato, risoluzione e dimensioni in pixel. Un errore del convertitore rimane nel dialogo e conserva le impostazioni per riprovare. [Contratto](drawing-sheet.md#png-jpg-e-bmp)
 
 Le prove coprono formati PNG, JPG e BMP, recupero dopo un caricamento fallito, scelta della risoluzione, focus e download locale. Verificati 390 px e zoom reale al 200% con tastiera. Restano screen reader e stampa fisica. [Dialogo a 390 px](../images/drawing-image-mobile.png) · [Zoom al 200%](../images/drawing-image-zoom200.png)
+
+### Contratto BC-017 · Tavole separate in ZIP
+
+La raccolta esistente accetta una cartella di progetti JSON oltre alla selezione di file. Gli elementi importati mantengono vista, formato, scala e revisione. **File separati in ZIP** apre le sole opzioni di formato e download. Il PDF unico resta accessibile dallo stesso gruppo. Un file invalido conserva le tavole già presenti. Il focus torna al comando dopo il download o la chiusura. [Contratto](drawing-sheet.md#esportazione-in-blocco)
+
+A 390 px sono stati verificati import di cartella, ordine, esclusione dei file estranei e delle sottocartelle e download del ZIP. L’archivio scaricato si apre con un lettore indipendente. A zoom reale del 200% sono stati verificati tastiera e download offline dopo il primo caricamento. La prova con screen reader resta aperta. [Raccolta a 390 px](../images/drawing-batch-mobile.png) · [Zoom al 200%](../images/drawing-batch-zoom200.png)
