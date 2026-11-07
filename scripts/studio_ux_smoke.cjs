@@ -496,6 +496,78 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseCargo(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  const section = page.locator('#cargo-panel');
+  await section.locator(':scope > summary').press('Enter');
+  const bagEntry = page.locator('#frame-bag-open');
+  const loadEntry = page.locator('#rack-load-open');
+  assert.equal(await loadEntry.isDisabled(), true);
+  await section.getByText('Configura un portapacchi per aggiungere il carico.').waitFor();
+  await bagEntry.press('Enter');
+  const bag = page.locator('#frame-bag-dialog');
+  const save = bag.getByRole('button', {name:'Salva borsa'});
+  assert.equal(await bag.getByLabel('Larghezza (mm)').evaluate(el => el === document.activeElement), true);
+  const initial = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(initial.document.cargo.frame_bag.width_mm, 64);
+  await bag.waitFor({state:'hidden'});
+  await section.getByText(/Obliquo · Almeno/).waitFor();
+  await page.locator('[data-cargo="frame_bag"] polygon').click();
+  await bag.waitFor();
+  await bag.locator('summary').press('Enter');
+  const lower = bag.getByLabel('Spostamento in alto (mm)');
+  await lower.fill('-24');
+  const shifted = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(shifted.document.cargo.frame_bag.offset_z_mm, -24);
+  await section.getByText('Obliquo · Sovrapposizione', {exact:true}).waitFor();
+  await bagEntry.press('Enter');
+  await bag.locator('summary').press('Enter');
+  await bag.getByLabel('Usa una sagoma personalizzata').check();
+  await assertNoHorizontalOverflow(page);
+  await bag.screenshot({path:path.join(artifacts, 'bikecraft-ux-cargo-mobile.png')});
+  const points = bag.locator('#bag-points li');
+  const x1 = points.nth(0).getByLabel('X avanti (mm)');
+  const z1 = points.nth(0).getByLabel('Z in alto (mm)');
+  const original = [await x1.inputValue(), await z1.inputValue()];
+  await x1.fill(await points.nth(1).getByLabel('X avanti (mm)').inputValue());
+  await z1.fill(await points.nth(1).getByLabel('Z in alto (mm)').inputValue());
+  await save.press('Enter');
+  await bag.getByRole('alert').getByText(/contorno convesso/).waitFor();
+  await x1.fill(original[0]);
+  await z1.fill(original[1]);
+  const custom = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(custom.document.cargo.frame_bag.outline_mm.length, 4);
+  await bag.waitFor({state:'hidden'});
+
+  await page.locator('#rack-open').press('Enter');
+  const rack = page.locator('#rack-dialog');
+  await editAndReadPreview(page, () => rack.getByRole('button',{name:'Salva portapacchi'}).press('Enter'));
+  await rack.waitFor({state:'hidden'});
+  await loadEntry.press('Enter');
+  const load = page.locator('#rack-load-dialog');
+  await load.getByLabel('Lunghezza (mm)').fill('360');
+  const loaded = await editAndReadPreview(page, () => load.getByRole('button',{name:'Salva carico'}).press('Enter'));
+  assert.equal(loaded.document.cargo.rack_load.length_mm, 360);
+  await load.waitFor({state:'hidden'});
+  await section.getByText(/Sbalzo. Base sulla piattaforma/).waitFor();
+  await page.locator('#rack-open').press('Enter');
+  await rack.getByRole('button',{name:'Rimuovi portapacchi'}).press('Enter');
+  await rack.getByRole('alert').getByText(/Rimuovi prima il carico/).waitFor();
+  await page.keyboard.press('Escape');
+  await rack.waitFor({state:'hidden'});
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(restored.document.cargo.rack_load, null);
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
+  }));
+  assert.deepEqual(reopened.document.cargo, restored.document.cargo);
+}
+
 async function exerciseCables(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   await page.locator('#accessories-panel > summary').press('Enter');
@@ -2649,6 +2721,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const cargoPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    cargoPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(cargoPage);
+    await cargoPage.goto(studioUrl.href);
+    await waitUntilReady(cargoPage);
+    await exerciseCargo(cargoPage);
 
     const cablePage = await browser.newPage({viewport: {width: 390, height: 844}});
     cablePage.on('pageerror', (error) => pageErrors.push(error.message));

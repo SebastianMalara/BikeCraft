@@ -263,3 +263,15 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .cable-dialog [hidden] { display: none; }
 #cable-waypoints .actions { margin-top: 0; justify-content: flex-start; }
 #cable-waypoints [data-guide] { grid-template-columns: minmax(0, 2fr) minmax(66px, 1fr); }
+
+.cargo-dialog { width: min(650px, calc(100% - 24px)); overflow-wrap: anywhere; }
+.cargo-dialog form { display: grid; gap: 10px; }
+.cargo-dialog [role="alert"] { background: #fff1eb; color: #9a2c17; padding: 8px; }
+.cargo-dialog [hidden] { display: none; }
+.cargo-checkbox { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.cargo-checkbox input { width: auto; }
+#bag-points { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+#bag-points li { border-top: 1px solid var(--line); padding-top: 8px; }
+#bag-points .actions { margin-top: 6px; }
+#cargo-summary ul { margin-block: 6px; padding-left: 20px; }
+[data-cargo] { cursor: pointer; }

@@ -1,0 +1,511 @@
+//! Parametric frame bags and deck loads with bounded study clearances.
+use crate::{
+    accessories::Host,
+    interfaces::{add, distance, scale, unit, vector, Vector},
+    models::FrameSpec,
+    rack::fender_distance,
+    steering::{
+        front_clearance::cylinder_distance, prism_clearance, signed_section_distance, status, Prism,
+    },
+    CoreError, CoreResult,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+type Point = [f64; 2];
+const EPSILON: f64 = 1e-7;
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Cargo {
+    frame_bag: Option<FrameBag>,
+    rack_load: Option<RackLoad>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct FrameBag {
+    width_mm: f64,
+    gap_mm: f64,
+    offset_x_mm: f64,
+    offset_z_mm: f64,
+    outline_mm: Option<Vec<Point>>,
+}
+
+impl Default for FrameBag {
+    fn default() -> Self {
+        Self {
+            width_mm: 64.,
+            gap_mm: 12.,
+            offset_x_mm: 0.,
+            offset_z_mm: 0.,
+            outline_mm: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct RackLoad {
+    length_mm: f64,
+    width_mm: f64,
+    height_mm: f64,
+    offset_mm: f64,
+    lateral_mm: f64,
+}
+
+impl Default for RackLoad {
+    fn default() -> Self {
+        Self {
+            length_mm: 240.,
+            width_mm: 100.,
+            height_mm: 120.,
+            offset_mm: 0.,
+            lateral_mm: 0.,
+        }
+    }
+}
+
+fn within(values: &[(f64, f64, f64)]) -> bool {
+    values.iter().all(|&(v, lo, hi)| (lo..=hi).contains(&v))
+}
+
+impl Cargo {
+    pub(crate) fn apply(previous: Option<&Self>, changes: &Value) -> CoreResult<Option<Self>> {
+        if changes.is_null() {
+            return Ok(None);
+        }
+        let mut values = json!(previous.cloned().unwrap_or_default());
+        let changes = changes
+            .as_object()
+            .ok_or_else(|| CoreError::validation("Expected cargo changes or null."))?;
+        for (name, change) in changes {
+            if let (Some(old), Some(patch)) = (values[name].as_object_mut(), change.as_object()) {
+                old.extend(patch.clone());
+            } else {
+                values[name] = change.clone();
+            }
+        }
+        let cargo: Self =
+            serde_json::from_value(values).map_err(|e| CoreError::validation(e.to_string()))?;
+        cargo.validate()?;
+        Ok((cargo.frame_bag.is_some() || cargo.rack_load.is_some()).then_some(cargo))
+    }
+
+    pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(b) = &self.frame_bag {
+            if !within(&[
+                (b.width_mm, 20., 220.),
+                (b.gap_mm, 0., 60.),
+                (b.offset_x_mm, -300., 300.),
+                (b.offset_z_mm, -300., 300.),
+            ]) {
+                return Err(CoreError::validation("Invalid frame bag dimensions."));
+            }
+            if let Some(outline) = &b.outline_mm {
+                if !(3..=12).contains(&outline.len())
+                    || outline
+                        .iter()
+                        .flatten()
+                        .any(|x| !(-1200. ..=1200.).contains(x))
+                    || !convex(outline)
+                {
+                    return Err(CoreError::validation(
+                        "Frame bag outline must be a strictly convex polygon.",
+                    ));
+                }
+            }
+        }
+        if let Some(r) = &self.rack_load {
+            if !within(&[
+                (r.length_mm, 40., 550.),
+                (r.width_mm, 40., 380.),
+                (r.height_mm, 25., 400.),
+                (r.offset_mm, -350., 350.),
+                (r.lateral_mm, -180., 180.),
+            ]) {
+                return Err(CoreError::validation("Invalid rack load dimensions."));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn has_rack_load(&self) -> bool {
+        self.rack_load.is_some()
+    }
+
+    pub(crate) fn resolve(
+        &self,
+        geometry: &Value,
+        spec: &FrameSpec,
+        resolved: &Value,
+    ) -> CoreResult<Value> {
+        let bag = self
+            .frame_bag
+            .as_ref()
+            .map(|bag| resolve_bag(bag, geometry, spec, &resolved["accessories"]))
+            .transpose()?;
+        let load = self
+            .rack_load
+            .as_ref()
+            .map(|load| {
+                resolve_load(
+                    load,
+                    &resolved["rack"],
+                    &resolved["wheels"]["rear"],
+                    &resolved["fenders"],
+                )
+            })
+            .transpose()?;
+        let primitives: Vec<_> = bag
+            .iter()
+            .chain(load.iter())
+            .flat_map(|part| part["primitives"].as_array().unwrap())
+            .collect();
+        Ok(json!({"frame_bag":bag,"rack_load":load,"primitives":primitives}))
+    }
+}
+
+fn dot(a: Vector, b: Vector) -> f64 {
+    a.into_iter().zip(b).map(|(a, b)| a * b).sum()
+}
+
+fn sub(a: Vector, b: Vector) -> Vector {
+    add(a, scale(b, -1.))
+}
+
+fn n(v: &Value) -> CoreResult<f64> {
+    v.as_f64()
+        .ok_or_else(|| CoreError::geometry("Missing resolved cargo dimension."))
+}
+
+fn side(p: Point, a: Point, b: Point) -> f64 {
+    (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+}
+
+fn edges(outline: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    outline
+        .iter()
+        .copied()
+        .zip(outline.iter().copied().cycle().skip(1))
+}
+
+fn convex(outline: &[Point]) -> bool {
+    let distinct = outline
+        .iter()
+        .enumerate()
+        .all(|(i, p)| !outline[i + 1..].contains(p));
+    distinct
+        && [1., -1.].into_iter().any(|sign| {
+            edges(outline).all(|(a, b)| {
+                outline
+                    .iter()
+                    .copied()
+                    .filter(|&p| p != a && p != b)
+                    .all(|p| sign * side(p, a, b) > EPSILON)
+            })
+        })
+}
+
+fn clip(outline: &[Point], a: Point, b: Point, margin: f64) -> Vec<Point> {
+    let limit = margin * (b[0] - a[0]).hypot(b[1] - a[1]);
+    let mut result = Vec::new();
+    for (p, q) in edges(outline) {
+        let x = side(p, a, b) - limit;
+        let y = side(q, a, b) - limit;
+        if x >= -EPSILON {
+            result.push(p);
+        }
+        if x * y < 0. && x.abs().min(y.abs()) > EPSILON {
+            result.push([0, 1].map(|i| p[i] + (q[i] - p[i]) * x / (x - y)));
+        }
+    }
+    result
+}
+
+fn compact(report: Value, basis: &str) -> Value {
+    json!({"lower_mm":report["lower_mm"],"upper_mm":report["upper_mm"],"status":report["status"],"basis":basis})
+}
+
+fn cylinder(prism: &Prism, start: Vector, end: Vector, radius: f64) -> CoreResult<Value> {
+    let axis = unit(sub(end, start))?;
+    let length = distance(start, end);
+    Ok(compact(
+        prism_clearance(
+            prism,
+            |p| cylinder_distance(p, start, axis, length, radius),
+            0.5,
+        ),
+        "finite_cylinder",
+    ))
+}
+
+fn shape_distance(p: Vector, prism: &Prism) -> f64 {
+    let delta = sub(p, prism.origin);
+    let [x, z, y] = prism.axes.map(|axis| dot(delta, axis));
+    let section = signed_section_distance([x, z], &prism.outline);
+    let cap = (-y).max(y - prism.height);
+    section.max(0.).hypot(cap.max(0.)) + section.max(cap).min(0.)
+}
+
+struct Station {
+    position: f64,
+    center: Vector,
+    radius: f64,
+}
+
+fn bounded_tube(prism: &Prism, stations: &[Station], vertices: &[Vector]) -> Value {
+    let centers: Vec<_> = stations
+        .iter()
+        .map(|s| shape_distance(s.center, prism))
+        .collect();
+    let upper = centers
+        .iter()
+        .copied()
+        .chain(vertices.iter().map(|&p| shape_distance(p, prism)))
+        .fold(f64::INFINITY, f64::min)
+        + EPSILON;
+    let lower = stations
+        .windows(2)
+        .zip(centers.windows(2))
+        .map(|(s, d)| {
+            let span = s[1].position - s[0].position;
+            (d[0] - span)
+                .max(d[1] - span)
+                .max((d[0] + d[1] - span) / 2.)
+                - s[0].radius.max(s[1].radius)
+        })
+        .fold(f64::INFINITY, f64::min);
+    let lower = ((lower - EPSILON) * 1e8).floor() / 1e8;
+    json!({"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),"basis":"section_envelope"})
+}
+
+fn section_radius(section: &Value) -> CoreResult<f64> {
+    let w = n(&section["width_mm"])? / 2.;
+    let h = n(&section["height_mm"])? / 2.;
+    Ok(
+        if matches!(section["kind"].as_str(), Some("round" | "oval")) {
+            w.max(h)
+        } else {
+            w.hypot(h)
+        },
+    )
+}
+
+fn tube_clearance(
+    prism: &Prism,
+    role: &str,
+    radius: f64,
+    geometry: &Value,
+    spec: &FrameSpec,
+) -> CoreResult<Value> {
+    let points = &geometry["points"];
+    if let Some(sections) = geometry["tubing"][role]["sections"].as_array() {
+        let mut stations = Vec::new();
+        let mut vertices = Vec::new();
+        for s in sections {
+            let center = vector(&s["origin_mm"])?;
+            let u = vector(&s["axis_u"])?;
+            let v = vector(&s["axis_v"])?;
+            stations.push(Station {
+                position: n(&s["s_mm"])?,
+                center,
+                radius: section_radius(&s["section"])?,
+            });
+            for p in s["section"]["outer"].as_array().unwrap() {
+                vertices.push(add(center, add(scale(u, n(&p[0])?), scale(v, n(&p[1])?))));
+            }
+        }
+        return Ok(bounded_tube(prism, &stations, &vertices));
+    }
+    let (start, end) = match role {
+        "seat_tube" => {
+            if !geometry["seat_curve"]["radius"].is_null() {
+                let host = Host::for_tube(role, geometry, spec, &Value::Null)?;
+                let length = host.length();
+                let count = (length / 8.).ceil() as u32;
+                let stations = (0..=count)
+                    .map(|i| {
+                        let position = length * f64::from(i) / f64::from(count);
+                        Ok(Station {
+                            position,
+                            center: host.sample(position)?.origin,
+                            radius,
+                        })
+                    })
+                    .collect::<CoreResult<Vec<_>>>()?;
+                return Ok(bounded_tube(prism, &stations, &[]));
+            }
+            (&points["bb"], &points["seat_top"])
+        }
+        "head_tube" => (&points["head_bottom"], &points["head_top"]),
+        _ => (
+            &geometry["tubes"][role]["start"],
+            &geometry["tubes"][role]["end"],
+        ),
+    };
+    cylinder(prism, vector(start)?, vector(end)?, radius)
+}
+
+fn resolve_bag(
+    bag: &FrameBag,
+    geometry: &Value,
+    spec: &FrameSpec,
+    accessories: &Value,
+) -> CoreResult<Value> {
+    let reference = ["bb", "down_head_joint", "top_head_joint", "seat_top"]
+        .map(|name| vector(&geometry["points"][name]));
+    let [bb, down, top, seat] = reference;
+    let reference = [bb?, down?, top?, seat?].map(|[x, _, z]| [x, z]);
+    let hosts = [
+        (
+            "down_tube",
+            n(&geometry["tubes"]["down_tube"]["stock"]["od"])? / 2.,
+        ),
+        ("head_tube", spec.head_od / 2.),
+        (
+            "top_tube",
+            n(&geometry["tubes"]["top_tube"]["stock"]["od"])? / 2.,
+        ),
+        ("seat_tube", spec.seat_od / 2.),
+    ];
+    let auto = bag.outline_mm.is_none();
+    let mut outline = bag.outline_mm.clone().unwrap_or_else(|| reference.to_vec());
+    if auto {
+        for ((role, radius), (a, b)) in hosts.into_iter().zip(edges(&reference)) {
+            let bound = if let Some(sections) = geometry["tubing"][role]["sections"].as_array() {
+                sections
+                    .iter()
+                    .map(|s| section_radius(&s["section"]))
+                    .collect::<CoreResult<Vec<_>>>()?
+                    .into_iter()
+                    .fold(0., f64::max)
+            } else {
+                radius
+            };
+            outline = clip(&outline, a, b, bound + bag.gap_mm);
+        }
+        if outline.len() < 3 || !convex(&outline) {
+            return Err(CoreError::geometry(
+                "The requested inset leaves no frame bag outline.",
+            ));
+        }
+    }
+    for p in &mut outline {
+        p[0] += bag.offset_x_mm;
+        p[1] += bag.offset_z_mm;
+    }
+    let inside = outline
+        .iter()
+        .all(|&p| edges(&reference).all(|(a, b)| side(p, a, b) >= -EPSILON));
+    let prism = Prism {
+        origin: [0., bag.width_mm / 2., 0.],
+        axes: [[1., 0., 0.], [0., 0., 1.], [0., -1., 0.]],
+        outline,
+        height: bag.width_mm,
+    };
+    let mut clearance = serde_json::Map::new();
+    for (role, radius) in hosts {
+        clearance.insert(
+            role.into(),
+            tube_clearance(&prism, role, radius, geometry, spec)?,
+        );
+    }
+    for body in accessories["primitives"].as_array().into_iter().flatten() {
+        let id = body["id"].as_str().unwrap_or("");
+        if body["kind"] == "cylinder" && id.ends_with("_bottle") {
+            clearance.insert(
+                id.into(),
+                cylinder(
+                    &prism,
+                    vector(&body["start_mm"])?,
+                    vector(&body["end_mm"])?,
+                    n(&body["diameter_mm"])? / 2.,
+                )?,
+            );
+        }
+    }
+    Ok(
+        json!({"outline_basis":if auto{"generated"}else{"custom"},"placement":if inside{"inside_reference"}else{"extends_beyond_reference"},
+        "clearance":clearance,"primitives":[{"id":"frame_bag","kind":"extruded_outline","origin_mm":prism.origin,
+        "x_axis":prism.axes[0],"y_axis":prism.axes[1],"z_axis":prism.axes[2],"outline_mm":prism.outline,"height_mm":prism.height}]}),
+    )
+}
+
+fn profile(value: &Value) -> CoreResult<Vec<Point>> {
+    serde_json::from_value(value.clone())
+        .map_err(|_| CoreError::geometry("Missing cargo clearance target profile."))
+}
+
+fn resolve_load(
+    load: &RackLoad,
+    rack: &Value,
+    wheel: &Value,
+    fenders: &Value,
+) -> CoreResult<Value> {
+    if rack.is_null() {
+        return Err(CoreError::geometry(
+            "Rack cargo requires a configured rear rack.",
+        ));
+    }
+    let deck = &rack["primitives"][0];
+    let [x, y, z] = [
+        vector(&deck["x_axis"])?,
+        vector(&deck["y_axis"])?,
+        vector(&deck["z_axis"])?,
+    ];
+    let [length, width, thickness] = vector(&deck["dimensions_mm"])?;
+    let base = add(
+        add(
+            add(vector(&deck["center_mm"])?, scale(x, load.offset_mm)),
+            scale(y, load.lateral_mm),
+        ),
+        scale(z, thickness / 2.),
+    );
+    let (a, b) = (load.length_mm / 2., load.width_mm / 2.);
+    let prism = Prism {
+        origin: base,
+        axes: [x, y, z],
+        outline: vec![[-a, -b], [a, -b], [a, b], [-a, b]],
+        height: load.height_mm,
+    };
+    let coverage = |offset: f64, half_load: f64, deck_size: f64| {
+        ((deck_size / 2.).min(offset + half_load) - (-deck_size / 2.).max(offset - half_load))
+            .max(0.)
+    };
+    let fraction =
+        coverage(load.offset_mm, a, length) * coverage(load.lateral_mm, b, width) / (4. * a * b);
+    let axle = vector(&wheel["center_mm"])?;
+    let tire = profile(&wheel["profiles"]["tire"])?;
+    let mut clearance = json!({"rear_tire":compact(prism_clearance(&prism,|p|{
+        let [x,y,z]=sub(p,axle);
+        signed_section_distance([y,x.hypot(z)],&tire)
+    },0.5),"revolved_tire")});
+    let shell = &fenders["sides"]["rear"]["primitives"][0];
+    if !shell.is_null() {
+        let center = vector(&shell["center_mm"])?;
+        let shape = profile(&shell["profile_mm"])?;
+        let start = n(&shell["start_deg"])?.to_radians();
+        let sweep = n(&shell["sweep_deg"])?.to_radians();
+        clearance["rear_fender"] = compact(
+            prism_clearance(
+                &prism,
+                |p| fender_distance(p, center, &shape, start, sweep),
+                0.5,
+            ),
+            "fender_shell",
+        );
+    }
+    let support = if fraction >= 1. - EPSILON {
+        "contained"
+    } else if fraction > EPSILON {
+        "overhang"
+    } else {
+        "no_contact"
+    };
+    Ok(
+        json!({"deck_coverage_fraction":fraction,"support":support,"clearance":clearance,"primitives":[
+        {"id":"rack_load","kind":"oriented_box","center_mm":add(base,scale(z,load.height_mm/2.)),
+        "x_axis":x,"y_axis":y,"z_axis":z,"dimensions_mm":[load.length_mm,load.width_mm,load.height_mm]}]}),
+    )
+}

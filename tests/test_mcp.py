@@ -98,6 +98,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert len(cables['cables']['guides'][0]['channels']) == 4
             assert cables['cables']['routes'][0]['status'] == 'feasible'
             assert cables['document']['rack'] == rack['document']['rack']
+            assert 'assembly_cargo' in names
+            cargo = decode_result(await s.call_tool('assembly_cargo', {
+                'document': cables['document'], 'changes': {'frame_bag':{}, 'rack_load':{}}}))
+            assert cargo['cargo']['rack_load']['support'] == 'contained'
+            assert cargo['cargo']['frame_bag']['outline_basis'] == 'generated'
+            assert cargo['document']['cables'] == cables['document']['cables']
 
 
 

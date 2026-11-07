@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindCargo} from "./cargo.js";
 import {bindCables} from "./cables.js";
 import {bindRack} from "./rack.js";
 import {bindPump} from "./pump.js";
@@ -271,6 +272,13 @@ const pump = bindPump({
   dialog: $("#pump-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
     "assembly.pump", {changes}, "Pompa aggiornata.", onSuccess, onError),
+});
+
+const cargo = bindCargo({
+  panel: $("#cargo-panel"),
+  dialogs: {frame_bag: $("#frame-bag-dialog"), rack_load: $("#rack-load-dialog")},
+  apply: (changes, onSuccess, onError) => commitProjectEdit(
+    "assembly.cargo", {changes}, "Borse e carichi aggiornati.", onSuccess, onError),
 });
 
 const cables = bindCables({
@@ -1942,6 +1950,7 @@ function syncControls() {
   pump.setReady(ready);
   rack.setReady(ready);
   cables.setReady(ready);
+  cargo.setReady(ready);
   steering.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
@@ -2167,6 +2176,7 @@ function render(result, resetInputs) {
   pump.sync(documentState, result.pump);
   rack.sync(documentState, result.rack);
   cables.sync(documentState, result.cables);
+  cargo.sync(documentState, result.cargo);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
@@ -2581,6 +2591,12 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  const load = event.target.closest("[data-cargo]");
+  if (load) {
+    openInspector("panel-tubes");
+    cargo.open(load.dataset.cargo);
+    return;
+  }
   const cable = event.target.closest("[data-cable-guide], [data-cable-route]");
   if (cable) {
     openInspector("panel-tubes");

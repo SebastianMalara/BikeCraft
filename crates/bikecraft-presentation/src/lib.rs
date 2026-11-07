@@ -582,6 +582,8 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "accessory" {
             c["mount_id"].as_str().unwrap()
+        } else if family == "cargo" {
+            id
         } else if family == "cable-guide" {
             c["guide_id"].as_str().unwrap()
         } else if matches!(family, "pump" | "rack") {
@@ -783,7 +785,12 @@ fn mechanical_projection(
                     .map(|(x, y)| format!("{x:.3},{y:.3}"))
                     .collect::<Vec<_>>()
                     .join(" ");
-                write!(m, r##"<polygon points="{coords}" fill="#657e71" fill-opacity=".72" stroke="#304e40" stroke-width="1.6"/>"##).unwrap();
+                let (fill, opacity, stroke) = if family == "cargo" {
+                    ("#b28055", ".44", "#865938")
+                } else {
+                    ("#657e71", ".72", "#304e40")
+                };
+                write!(m, r#"<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1.6"/>"#).unwrap();
             }
             Some("oriented_box") => {
                 let center = p(&c["center_mm"]);
@@ -808,7 +815,12 @@ fn mechanical_projection(
                     .map(|(x, y)| format!("{x:.3},{y:.3}"))
                     .collect::<Vec<_>>()
                     .join(" ");
-                write!(m,"<polygon points=\"{coords}\" fill=\"#63766a\" stroke=\"#44564b\" stroke-width=\"1\" stroke-linejoin=\"round\"/>").unwrap();
+                let (fill, opacity, stroke) = if family == "cargo" {
+                    ("#b28055", ".44", "#865938")
+                } else {
+                    ("#63766a", "1", "#44564b")
+                };
+                write!(m,r#"<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1" stroke-linejoin="round"/>"#).unwrap();
             }
             Some("cylinder") => {
                 let a = p(&c["start_mm"]);
@@ -851,10 +863,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    mechanical: [Option<&Value>; 7],
+    mechanical: [Option<&Value>; 8],
     view: &str,
 ) -> CoreResult<String> {
-    let [drivetrain, brakes, accessories, fenders, pump, rack, cables] = mechanical;
+    let [drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo] = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -1037,6 +1049,7 @@ fn render(
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
             .chain(cable_projection(&mut m, cables, true)?)
+            .chain(mechanical_projection(&mut m, cargo, true, "cargo")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1101,6 +1114,7 @@ fn render(
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
             .chain(cable_projection(&mut m, cables, false)?)
+            .chain(mechanical_projection(&mut m, cargo, false, "cargo")?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1279,13 +1293,23 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let pump = resolved.as_ref().and_then(|r| r.get("pump"));
     let rack = resolved.as_ref().and_then(|r| r.get("rack"));
     let cables = resolved.as_ref().and_then(|r| r.get("cables"));
+    let cargo = resolved.as_ref().and_then(|r| r.get("cargo"));
     let svg = render(
         &spec,
         &geometry,
         wheels,
         front_end,
         seating,
-        [drivetrain, brakes, accessories, fenders, pump, rack, cables],
+        [
+            drivetrain,
+            brakes,
+            accessories,
+            fenders,
+            pump,
+            rack,
+            cables,
+            cargo,
+        ],
         view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -1304,7 +1328,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

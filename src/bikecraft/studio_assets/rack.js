@@ -30,7 +30,8 @@ export function bindRack({panel, dialog, apply}) {
   function showError(error) {
     const message = error?.message ?? "";
     get("error").textContent = message.includes("nonzero length")
-      ? "Un’asta ha lunghezza nulla. Sposta la piattaforma o l’attacco." : message;
+      ? "Un’asta ha lunghezza nulla. Sposta la piattaforma o l’attacco."
+      : message.includes("Rack cargo requires") ? "Rimuovi prima il carico dal portapacchi." : message;
     get("error").hidden = !message;
     if (message) field("deck_height_mm").focus();
   }

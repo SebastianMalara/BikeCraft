@@ -65,10 +65,10 @@ def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
                       front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"),
-                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"), fenders=resolved.get("fenders"), pump=resolved.get("pump"), rack=resolved.get("rack"), cables=resolved.get("cables"))
+                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"), fenders=resolved.get("fenders"), pump=resolved.get("pump"), rack=resolved.get("rack"), cables=resolved.get("cables"), cargo=resolved.get("cargo"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None, cargo=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -279,6 +279,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'accessory':
                 group = component['mount_id']
+            elif family == 'cargo':
+                group = component['id']
             elif family == 'cable-guide':
                 group = component['guide_id']
             elif family in ('pump', 'rack'):
@@ -357,7 +359,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 points = [project([origin[i] + u*axes[0][i] + v*axes[1][i] + z*axes[2][i] for i in range(3)])
                           for u, v in component['outline_mm'] for z in (0, component['height_mm'])]
                 coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in _convex_hull(points))
-                markup.append(f'<polygon points="{coords}" fill="#657e71" fill-opacity=".72" stroke="#304e40" stroke-width="1.6"/>')
+                fill, opacity, stroke = ('#b28055', '.44', '#865938') if family == 'cargo' else ('#657e71', '.72', '#304e40')
+                markup.append(f'<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1.6"/>')
                 extents.extend(points)
             elif component['kind'] == 'oriented_box':
                 center=component['center_mm']; axes=[component[k] for k in ('x_axis','y_axis','z_axis')]
@@ -368,7 +371,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     vertices.append(project(point))
                 hull = _convex_hull(vertices)
                 coords=' '.join(f'{x:.3f},{y:.3f}' for x,y in hull)
-                markup.append(f'<polygon points="{coords}" fill="#63766a" stroke="#44564b" stroke-width="1" stroke-linejoin="round"/>')
+                fill, opacity, stroke = ('#b28055', '.44', '#865938') if family == 'cargo' else ('#63766a', '1', '#44564b')
+                markup.append(f'<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1" stroke-linejoin="round"/>')
                 extents.extend(vertices)
             elif component['kind'] == 'cylinder':
                 a,b=component['start_mm'],component['end_mm']; radius=component['diameter_mm']/2
@@ -440,7 +444,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection():
+        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
@@ -468,7 +472,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection():
+        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

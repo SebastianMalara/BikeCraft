@@ -12,6 +12,7 @@ from .drivetrain import DrivetrainSpec, resolve_drivetrain
 from .accessories import AccessoryMount, resolve_accessories, validate_mounts
 from .brakes import Brakes, DiscBrake, resolve_brakes
 from .cables import CableLayout, resolve_cables
+from .cargo import Cargo, resolve_cargo
 from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
 from .pump import FramePump, resolve_pump
@@ -61,6 +62,7 @@ class AssemblyDocument(StrictModel):
     drivetrain: DrivetrainSpec | None = None
     brakes: Brakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
+    cargo: Cargo | None = Field(default=None, exclude_if=lambda value: value is None)
     cables: CableLayout | None = Field(default=None, exclude_if=lambda value: value is None)
     rack: RearRack | None = Field(default=None, exclude_if=lambda value: value is None)
     pump: FramePump | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -71,6 +73,8 @@ class AssemblyDocument(StrictModel):
     @model_validator(mode="after")
     def check_rear_spacing(self):
         validate_mounts(self.accessories)
+        if self.cargo and self.cargo.rack_load and not self.rack:
+            raise ValueError("Rack cargo requires a configured rear rack.")
         if self.frame.constraints.mode == 'handlebar_distances' and (self.front_end is None or self.seating is None):
             raise ValueError('Handlebar distances require a mounted cockpit and saddle')
         if self.frame.constraints.mode in ('handlebar_xy', 'hand_polar') and self.front_end is None:
@@ -217,13 +221,16 @@ def resolve_assembly(document, *, geometry=None):
         d=geometry['rear_triangle']['dropouts']
         d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
     fenders = resolve_fenders(document.fenders, wheels) if document.fenders else None
+    accessories = resolve_accessories(document.accessories, geometry, spec, front_end) if document.accessories else None
+    rack = resolve_rack(document.rack, geometry, wheels["rear"], fenders) if document.rack else None
     return {
+        **({"cargo": resolve_cargo(document.cargo, geometry, spec, accessories, rack, wheels["rear"], fenders)}
+           if document.cargo else {}),
         **({"cables": resolve_cables(document.cables, geometry, spec)} if document.cables else {}),
-        **({"rack": resolve_rack(document.rack, geometry, wheels["rear"], fenders)} if document.rack else {}),
+        **({"rack": rack} if rack is not None else {}),
         **({"pump": resolve_pump(document.pump, geometry, spec)} if document.pump else {}),
         **({"fenders": fenders} if fenders is not None else {}),
-        **({"accessories": resolve_accessories(document.accessories, geometry, spec, front_end)}
-           if document.accessories else {}),
+        **({"accessories": accessories} if accessories is not None else {}),
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": drivetrain,

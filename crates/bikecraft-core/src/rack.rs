@@ -160,7 +160,7 @@ fn upper_anchor(
     ))
 }
 
-fn fender_distance(
+pub(crate) fn fender_distance(
     point: Vector,
     center: Vector,
     profile: &[[f64; 2]],

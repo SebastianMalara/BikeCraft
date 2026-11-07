@@ -700,6 +700,60 @@
       </div>
     </form>
   </dialog>
+  <dialog id="frame-bag-dialog" class="cargo-dialog" aria-labelledby="frame-bag-title">
+    <h2 id="frame-bag-title">Borsa nel triangolo</h2>
+    <p>Genera una sagoma dal telaio oppure modifica i vertici di una sagoma già salvata.</p>
+    <form>
+      <div class="input-grid">
+        <label>Larghezza (mm)<input name="width_mm" type="number" min="20" max="220" step="any" required autofocus></label>
+        <label>Margine dalla sagoma del telaio (mm)<input name="gap_mm" type="number" min="0" max="60" step="any" required></label>
+      </div>
+      <details>
+        <summary>Posizione e sagoma</summary>
+        <div class="input-grid">
+          <label>Spostamento avanti (mm)<input name="offset_x_mm" type="number" min="-300" max="300" step="any" required></label>
+          <label>Spostamento in alto (mm)<input name="offset_z_mm" type="number" min="-300" max="300" step="any" required></label>
+        </div>
+        <label class="cargo-checkbox"><input id="bag-custom" type="checkbox"> Usa una sagoma personalizzata</label>
+        <p id="bag-custom-hint">Salva prima la sagoma generata, poi riapri la borsa per modificarne i vertici.</p>
+        <div id="bag-points-panel" hidden>
+          <p>Inserisci i vertici in ordine lungo il bordo convesso. Il movimento centrale è l’origine delle coordinate.</p>
+          <ol id="bag-points"></ol>
+          <button id="bag-add-point" type="button">Aggiungi vertice</button>
+        </div>
+      </details>
+      <p role="alert" hidden></p>
+      <div class="actions">
+        <button data-cargo-remove type="button">Rimuovi borsa</button>
+        <button data-cargo-close type="button">Annulla</button>
+        <button type="submit" class="primary">Salva borsa</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="rack-load-dialog" class="cargo-dialog" aria-labelledby="rack-load-title">
+    <h2 id="rack-load-title">Carico sul portapacchi</h2>
+    <p>L’ingombro si appoggia al piano della piattaforma e ne segue l’inclinazione.</p>
+    <form>
+      <div class="input-grid">
+        <label>Lunghezza (mm)<input name="length_mm" type="number" min="40" max="550" step="any" required autofocus></label>
+        <label>Larghezza (mm)<input name="width_mm" type="number" min="40" max="380" step="any" required></label>
+        <label>Altezza (mm)<input name="height_mm" type="number" min="25" max="400" step="any" required></label>
+      </div>
+      <details>
+        <summary>Spostamento sulla piattaforma</summary>
+        <div class="input-grid">
+          <label>Spostamento avanti (mm)<input name="offset_mm" type="number" min="-350" max="350" step="any" required></label>
+          <label>Spostamento a sinistra (mm)<input name="lateral_mm" type="number" min="-180" max="180" step="any" required></label>
+        </div>
+      </details>
+      <p role="alert" hidden></p>
+      <div class="actions">
+        <button data-cargo-remove type="button">Rimuovi carico</button>
+        <button data-cargo-close type="button">Annulla</button>
+        <button type="submit" class="primary">Salva carico</button>
+      </div>
+    </form>
+  </dialog>
   <details id="accessories-panel" class="advanced-controls">
     <summary>Attacchi e accessori</summary>
     <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
@@ -725,6 +779,15 @@
     <h3>Portapacchi posteriore</h3>
     <button id="rack-open" type="button" disabled>Configura portapacchi</button>
     <div id="rack-summary" hidden></div>
+    <details id="cargo-panel">
+      <summary>Borse e carichi</summary>
+      <div class="actions">
+        <button id="frame-bag-open" type="button" disabled>Configura borsa</button>
+        <button id="rack-load-open" type="button" aria-describedby="rack-load-hint" disabled>Configura carico</button>
+      </div>
+      <p id="rack-load-hint">Configura un portapacchi per aggiungere il carico.</p>
+      <div id="cargo-summary" hidden></div>
+    </details>
   </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
     <h2 id="lean-title">Inclinazione e luce a terra</h2>

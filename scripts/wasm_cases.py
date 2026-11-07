@@ -250,6 +250,14 @@ def main():
     seat_control_step('fender-remove', 'assembly.fenders', {'document': wider, 'changes': {'rear': None}})
     add('fender-missed-arc', 'assembly.fenders', {'document': wider,
         'changes': {'front': {'stay': {'angle_deg': -80}}}})
+    bag = seat_control_step('cargo-generated-bag', 'assembly.cargo', {'document': road, 'changes': {'frame_bag': {}}})
+    seat_control_step('cargo-bag-overlap', 'assembly.cargo', {'document': bag, 'changes': {
+        'frame_bag': {'offset_z_mm': -24}}})
+    rack_for_load = seat_control_step('cargo-rack-datum', 'assembly.rack', {'document': road, 'changes': {'deck_pitch_deg': 7}})
+    seat_control_step('cargo-deck-load', 'assembly.cargo', {'document': rack_for_load, 'changes': {
+        'rack_load': {'length_mm': 200, 'offset_mm': 100},
+        'frame_bag': {'outline_mm': [[75,145],[145,275],[-10,280]]}}})
+    add('cargo-no-rack', 'assembly.cargo', {'document': road, 'changes': {'rack_load': {}}})
     cables = seat_control_step('cables-guides-routes', 'assembly.cables', {'document': road, 'changes': {
         'guides': [{'id': 'four', 'channels': 4, 'clock_deg': -25},
                    {'id': 'port', 'kind': 'port', 'tube': 'seat_tube', 'reference': 'end', 'distance_mm': 60}],
@@ -464,6 +472,9 @@ def main():
         'mounts': [{'id': 'case', 'clock_deg': 45, 'equipment': 'cage'},
                    {'id': 'seat', 'tube': 'seat_tube', 'distance_mm': 120, 'clock_deg': -90}]})
     add('accessory-shaped-resolve', 'assembly.solve', {'document': shaped_mounts})
+    shaped_bag = seat_control_step('cargo-shaped-host', 'assembly.cargo', {'document': tubing_document,
+                                    'changes': {'frame_bag': {'gap_mm': 10, 'width_mm': 58}}})
+    add('cargo-shaped-resolve', 'assembly.solve', {'document': shaped_bag})
     add('tubing-solve', 'frame.solve', {'document':tubing_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     aero = tubing_stock('aero', [(0,36,52,1.4,0), (1000,38,56,1.2,0)], trim_start_mm=10, roll_deg=-20)
