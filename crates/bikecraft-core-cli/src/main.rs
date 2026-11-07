@@ -213,6 +213,53 @@ fn raster_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     }))
 }
 
+fn morph_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use bikecraft_sheet_pdf::animation;
+
+    let object = payload.as_object().expect("validated request payload");
+    if object
+        .keys()
+        .any(|key| !["morph", "gif"].contains(&key.as_str()))
+        || !object.contains_key("morph")
+    {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload",
+            "Indica morph e le impostazioni gif facoltative.",
+        ));
+    }
+    let options = object
+        .get("gif")
+        .map_or(Ok(animation::Options::default()), |value| {
+            serde_json::from_value(value.clone()).map_err(|_| {
+                CoreError::new(
+                    "validation_error",
+                    "/payload/gif",
+                    "Impostazioni GIF non valide.",
+                )
+            })
+        })?;
+    let mut morph = bikecraft_presentation::morph::from_payload(&payload["morph"], resources)
+        .map_err(|error| {
+            let suffix = error.path.strip_prefix("/payload").unwrap_or(&error.path);
+            CoreError::new(error.code, format!("/payload/morph{suffix}"), error.message)
+        })?;
+    let frames: Vec<String> =
+        serde_json::from_value(morph["frames"].take()).expect("generated SVG frames");
+    let gif = animation::encode(&frames, options)
+        .map_err(|message| CoreError::new("gif_export_error", "/payload/gif", message))?;
+    let fields = morph.as_object_mut().expect("generated morph");
+    fields.shift_remove("frames");
+    fields.insert("content_base64".into(), json!(STANDARD.encode(gif.bytes)));
+    fields.insert("content_type".into(), json!("image/gif"));
+    fields.insert("filename".into(), json!("morph-bikecraft.gif"));
+    fields.insert("width_px".into(), json!(gif.width));
+    fields.insert("height_px".into(), json!(gif.height));
+    fields.insert("frame_count".into(), json!(gif.frame_count));
+    Ok(morph)
+}
+
 // Host presentation extension, separate from the pure domain operation list.
 fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let mut response = execute_json_bytes(input, resources);
@@ -231,6 +278,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 | "studio.construction_fields"
                 | "studio.compare"
                 | "studio.calibrate_photo"
+                | "studio.morph"
+                | "studio.morph_gif"
         )
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
@@ -252,6 +301,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 ))
             }
         },
+        Some("studio.morph") => bikecraft_presentation::morph::from_payload,
+        Some("studio.morph_gif") => morph_gif_payload,
         Some("studio.compare") => bikecraft_presentation::comparison::from_payload,
         Some("studio.calibrate_photo") => bikecraft_presentation::comparison::calibration,
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
@@ -276,7 +327,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

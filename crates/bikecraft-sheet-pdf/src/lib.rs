@@ -1,4 +1,5 @@
 //! File encoders for drawings produced by the BikeCraft renderer.
+pub mod animation;
 pub mod batch;
 
 pub mod raster;

@@ -359,3 +359,7 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 @media (max-width: 460px) {
   #comparison-point-fields { grid-template-columns: 1fr; }
 }
+
+#comparison-morph-form .choice { display: flex; align-items: baseline; gap: 6px; }
+#comparison-morph-form .choice input { width: auto; margin: 0; accent-color: #24533d; }
+#morph-download { margin-top: 10px; }

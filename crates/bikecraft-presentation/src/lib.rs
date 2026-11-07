@@ -2,6 +2,7 @@
 mod annotations;
 pub mod comparison;
 pub mod construction;
+pub mod morph;
 pub mod sheet;
 use bikecraft_core::{
     assembly, documents, geometry,

@@ -149,6 +149,15 @@ def _main():
     p.add_argument('--format',choices=['json','svg'],default='json')
     p=sub.add_parser('calibrate-photo',help='Compute a photo overlay matrix from two point pairs')
     p.add_argument('calibration',type=Path,help='JSON with image_size_px, source_points_px and target_points_mm')
+    p=sub.add_parser('morph',help='Export a solved geometry morph as animated GIF')
+    p.add_argument('start',type=Path)
+    p.add_argument('end',type=Path)
+    p.add_argument('--frames',type=int,default=12)
+    p.add_argument('--alignment',choices=['bb','rear_wheel','center'],default='bb')
+    p.add_argument('--width-px',type=int,default=800)
+    p.add_argument('--delay-ms',type=int,default=120)
+    p.add_argument('--no-repeat',dest='repeat',action='store_false')
+    p.add_argument('--boomerang',action='store_true')
     p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
@@ -331,6 +340,12 @@ def _main():
     if args.command=='calibrate-photo':
         result = native_runtime.run('studio.calibrate_photo',json.loads(args.calibration.read_text()))
         print(json.dumps(result,ensure_ascii=False,indent=2))
+        return
+    if args.command=='morph':
+        result = native_runtime.morph_gif(json.loads(args.start.read_text()),json.loads(args.end.read_text()),
+            frame_count=args.frames,alignment=args.alignment,width_px=args.width_px,
+            delay_ms=args.delay_ms,repeat=args.repeat,boomerang=args.boomerang)
+        _write_binary(result)
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())

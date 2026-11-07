@@ -55,7 +55,7 @@ async function main() {
       const engine = new module.Engine(JSON.stringify(cases.resources));
       const startup_ms = performance.now() - start;
       const capabilities = JSON.parse(engine.capabilities());
-      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1) throw Error('Invalid WASM capabilities');
+      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1) throw Error('Invalid WASM capabilities');
       const responses = cases.cases.map(c => JSON.parse(engine.execute(JSON.stringify(c.request))));
       const previews = cases.previews.map(c => JSON.parse(engine.preview(JSON.stringify(c.document), c.view)));
       function svgEqual(actual, expected) {
@@ -117,6 +117,15 @@ async function main() {
         svgEqual(actual.svg,expected.svg);
         delete actual.svg;
       }
+      const morph = JSON.parse(engine.morph(JSON.stringify(cases.animation.payload)));
+      if (!morph.ok) throw Error(JSON.stringify(morph.errors));
+      morph.result.frames.forEach((frame,index)=>svgEqual(frame,cases.animation.native.result.frames[index]));
+      const gif = pdfModule.encode_gif(JSON.stringify(morph.result.frames),JSON.stringify(cases.animation.settings));
+      const nativeGif = Uint8Array.from(atob(cases.animation.base64),c=>c.charCodeAt(0));
+      if (gif.length !== nativeGif.length || !gif.every((byte,index)=>byte===nativeGif[index])) {
+        throw Error('Native/WASM GIF bytes differ');
+      }
+      delete morph.result.frames;
       const fixture = cases.cases.find(c => c.label === 'road');
       const previewCase = cases.previews.find(c => c.label === 'road-side');
       const req = fixture.request, doc = previewCase.document;
@@ -125,7 +134,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, comparison, calibration, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, comparison, calibration, morph, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
@@ -151,6 +160,9 @@ async function main() {
     delete expectedComparison.result.reference.svg;
     compareResponse({...result.comparison, request_id:null},expectedComparison,'comparison');
     compareResponse({...result.calibration, request_id:null},cases.calibration.native,'calibration');
+    const expectedMorph = cases.animation.native;
+    delete expectedMorph.result.frames;
+    compareResponse({...result.morph, request_id:null},expectedMorph,'morph');
     await Promise.all(pendingTransfers);
     if (!transfers['/wasm/bikecraft_wasm.js'] || !transfers['/wasm/bikecraft_wasm_bg.wasm']) throw Error('WASM module and glue downloads were not observed');
     const p95 = samples => [...samples].sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
