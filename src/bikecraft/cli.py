@@ -26,6 +26,11 @@ def _main():
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
     sub.add_parser('project-presets')
+    p=sub.add_parser('lean', help='Study lean and crank or pedal ground contact')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--side', choices=['left', 'right'], default='right')
+    p.add_argument('--angle-deg', type=float, default=0)
+    p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
     p=sub.add_parser('steering', help='Study rigid steering and clearance around the front wheel')
     p.add_argument('spec', type=Path)
     p.add_argument('--analysis', choices=['toe', 'front'], default='toe')
@@ -144,6 +149,9 @@ def _main():
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
     elif args.command=='project-presets':
         result=native_runtime.run('project.presets',{})['presets']
+    elif args.command=='lean':
+        result=native_runtime.run('project.lean', {'document':json.loads(args.spec.read_text()),
+            'side':args.side, 'angle_deg':args.angle_deg, 'phase':args.phase})
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})

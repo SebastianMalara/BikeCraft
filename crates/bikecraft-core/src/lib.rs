@@ -9,6 +9,7 @@ mod drivetrain;
 pub mod frontend;
 pub mod geometry;
 pub mod interfaces;
+mod lean;
 mod mass_properties;
 pub mod models;
 pub mod projects;
@@ -99,6 +100,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.geometry",
     "project.rear_triangle",
     "project.steering",
+    "project.lean",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -179,6 +181,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
+        "project.lean" => &["document", "side", "angle_deg", "phase"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -267,6 +270,38 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             }
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.lean" => {
+            let choice = |key: &str, default: &'static str, allowed: &[&str]| match p.get(key) {
+                None => Ok(default),
+                Some(value) => value
+                    .as_str()
+                    .filter(|v| allowed.contains(v))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            format!("/payload/{key}"),
+                            format!("{key} must be {}", allowed.join(" or ")),
+                        )
+                    }),
+            };
+            let side = choice("side", "right", &["left", "right"])?;
+            let phase = choice("phase", "lowest", &["lowest", "current"])?;
+            let angle = match p.get("angle_deg") {
+                None => 0.,
+                Some(value) => value
+                    .as_f64()
+                    .filter(|v| (0. ..=lean::LIMIT_DEG).contains(v))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            "/payload/angle_deg",
+                            "angle_deg must be between 0 and 80",
+                        )
+                    })?,
+            };
+            let document = assembly::promote_document(object_member(p, "document")?)?;
+            lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
+        }
         "project.steering" => {
             let front = match p.get("analysis") {
                 None => false,

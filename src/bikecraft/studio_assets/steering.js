@@ -8,7 +8,7 @@ const labels = {
 const states = {separated: "Separati", overlap: "Sovrapposizione", indeterminate: "Indeterminato"};
 const ns = "http://www.w3.org/2000/svg";
 
-function hull(vertices) {
+export function hull(vertices) {
   const points = vertices.map(([x, y]) => [x, -y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   function half(ordered) {
     const out = [];

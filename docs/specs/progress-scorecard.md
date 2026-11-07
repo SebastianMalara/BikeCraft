@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera quattro famiglie ass
 
 ## Come leggere la tabella
 
-Il campione comprende **35 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **36 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -57,6 +57,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S33 · BC-014 | Configurare piede e tacchetta per lato e misurare punta e tallone dal pedale | V | V | V | ? | [Contratto](drivetrain-assembly.md#pedali-scarpe-e-tacchette) · [Prove](../../tests/test_pedal_fit.py). Ritenzione e interferenze in movimento restano aperte. |
 | S34 · BC-010 | Ruotare l’avantreno e misurare i limiti scarpa–pneumatico da −70° a +70° | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Profilo parametrico alla fase impostata. |
 | S35 · BC-010 | Verificare la corona generica e il pneumatico rispetto all’obliquo lungo la sterzata | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Corona cilindrica, forcella rigida e ingombro esterno del tubo. |
+| S36 · BC-010 | Inclinare la bici mantenendo entrambe le gomme tangenti e trovare il primo contatto di pedale o pedivella | V | V | V | ? | [Contratto](lean-study.md) · [Prove](../../tests/test_lean.py). Sterzo dritto e componenti rigidi di studio. |
 
 ## Maturità e prossima rilevazione
 

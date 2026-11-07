@@ -85,6 +85,12 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
+class LeanPayload(DocumentPayload):
+    side: Literal["left", "right"] = "right"
+    angle_deg: float = Field(default=0, ge=0, le=80, strict=True)
+    phase: Literal["lowest", "current"] = "lowest"
+
+
 class SteeringPayload(DocumentPayload):
     analysis: Literal["toe", "front"] = "toe"
     angle_deg: float = Field(default=0, strict=True)
@@ -109,6 +115,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
+             'project.lean': LeanPayload,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -145,6 +152,10 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.lean':
+        from .lean import analyze
+        solved = resolve_assembly(promote_assembly(load_project(payload.document)))
+        return analyze(solved, payload.side, payload.angle_deg, payload.phase)
     if operation == 'project.steering':
         from .steering import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
