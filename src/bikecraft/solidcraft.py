@@ -16,7 +16,7 @@ from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import sub, unit, cross, norm, radial_axis
 from . import native_runtime
-from . import cad_updates, tubing_cad, rear_triangle_cad
+from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad
 
 
 class BuildValidationError(RuntimeError):
@@ -319,7 +319,12 @@ def compile_assembly(document):
         plan['limitations'].append('The frame pump uses generic cylinders at the installed compression. The clearance report covers the selected tube envelope only. End supports and attachment hardware are not modeled.')
     if assembly.get('rack'):
         plan['limitations'].append('The rear rack is a generic platform with four solid rod envelopes. Eyelets, fasteners, cargo rating and interference beyond tire and fender shell are not evaluated.')
-    for family in ('drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack'):
+    if assembly.get('cables'):
+        cable_commands, cuts = cables_cad.compile_cuts(assembly['cables'], plan['geometry'], command)
+        plan['commands'] += cable_commands
+        plan['cable_port_cuts'] = cuts
+        plan['limitations'].append('Cable guides are generic sleeves and pads. Cable routes are centerline studies. Ports cut one wall on standard straight top and down tubes only; other ports are drawing markers.')
+    for family in ('drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables'):
         for primitive in (assembly.get(family) or {}).get('primitives', []):
             name=family+'_'+primitive['id']
             if primitive['kind'] == 'fender_shell':
@@ -361,7 +366,7 @@ def compile_assembly(document):
                     command('sketch.finish'), command('solid.extrude',sketch=sketch,distance=height,direction='symmetric',
                         operation='new',body_name=name,name=name)]
             else: raise ValueError('Unsupported mechanical primitive')
-            color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350'}.get(family, '#63766a')
+            color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
@@ -719,13 +724,23 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         measured=await call('measure',{'body':name})
                         write(name+'-measure.json',measured)
                         actual=measured['total']['volume_mm3']
-                        expected=tube['volume_mm3']
-                        relative_error=abs(actual-expected)/expected
-                        closed=all(b.get('closed') is True for b in measured['bodies'])
+                        cuts = plan.get('cable_port_cuts', {}).get(name, [])
+                        removed = sum(cut['removed_volume_mm3'] for cut in cuts)
+                        expected = tube['volume_mm3'] - removed
+                        relative_error = abs(actual - expected) / expected
+                        closed = all(b.get('closed') is True for b in measured['bodies'])
+                        if cuts:
+                            topology = await call('body_topology', {'body': name, 'faces': 'cylinders'})
+                            failed_port = cables_cad.validate_topology(tube, cuts, topology)
+                            if failed_port or len(measured['bodies']) != 1 or measured['bodies'][0].get('kernel', {}).get('shells') != 1:
+                                raise BuildValidationError(f'{name}: one-wall cable port topology failed for {failed_port or "host"}')
                         if not math.isfinite(actual) or relative_error > .001 or not closed:
                             raise BuildValidationError(f'{name}: CAD volume/closure validation failed ({relative_error=})')
                         checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                        'relative_error':relative_error,'tolerance':.001,'closed':closed,'passed':True})
+                        if cuts:
+                            checks[-1]['cable_ports'] = cuts
+                            checks[-1]['cable_port_topology_passed'] = True
                     checks.extend(validate_custom_tubes(plan['geometry'], measurements))
                     rear_checks = validate_rear_triangle(plan['geometry'], measurements)
                     if rear_checks:
@@ -742,6 +757,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     fender_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'fenders') if 'assembly' in plan else []
                     pump_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'pump') if 'assembly' in plan else []
                     rack_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'rack') if 'assembly' in plan else []
+                    cable_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'cables') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
                         raise BuildValidationError('Native semantic identity changed during validation')
@@ -785,6 +801,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['pump_checks'] = pump_checks
                     if rack_checks:
                         validation['rack_checks'] = rack_checks
+                    if cable_checks:
+                        validation['cable_checks'] = cable_checks
                     write('validation.json',validation)
         for name in ['frame.solidcraft','frame.step']:
             if not (folder/name).is_file() or not (folder/name).stat().st_size:

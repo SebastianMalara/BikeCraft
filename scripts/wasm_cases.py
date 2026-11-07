@@ -250,6 +250,17 @@ def main():
     seat_control_step('fender-remove', 'assembly.fenders', {'document': wider, 'changes': {'rear': None}})
     add('fender-missed-arc', 'assembly.fenders', {'document': wider,
         'changes': {'front': {'stay': {'angle_deg': -80}}}})
+    cables = seat_control_step('cables-guides-routes', 'assembly.cables', {'document': road, 'changes': {
+        'guides': [{'id': 'four', 'channels': 4, 'clock_deg': -25},
+                   {'id': 'port', 'kind': 'port', 'tube': 'seat_tube', 'reference': 'end', 'distance_mm': 60}],
+        'routes': [{'id': 'rear-brake', 'purpose': 'rear_brake', 'bend_radius_mm': 20,
+                    'waypoints': [[0,0,0], [100,0,0], [100,70,0]]},
+                   {'id': 'front-shift', 'waypoints': [{'guide': 'four', 'channel': 4}, [300,20,200]]}]}})
+    seat_control_step('cables-invalid-bend', 'assembly.cables', {'document': cables, 'changes': {
+        'routes': [{'id': 'rear-brake', 'bend_radius_mm': 55,
+                    'waypoints': [[0,0,0], [100,0,0], [100,25,0]]}]}})
+    add('cables-invalid-guide', 'assembly.cables', {'document': road, 'changes': {
+        'routes': [{'id': 'missing', 'waypoints': [{'guide': 'not-here'}, [100,0,0]]}]}})
     with_mounts = seat_control_step('accessory-patterns', 'assembly.accessories', {'document': road, 'mounts': [
         {'id': 'water', 'count': 3, 'clock_deg': 90},
         {'id': 'reverse', 'count': 1, 'reference': 'end', 'clock_deg': 180, 'equipment': 'bosses'},

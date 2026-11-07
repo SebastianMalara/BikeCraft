@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindCables} from "./cables.js";
 import {bindRack} from "./rack.js";
 import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
@@ -270,6 +271,14 @@ const pump = bindPump({
   dialog: $("#pump-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
     "assembly.pump", {changes}, "Pompa aggiornata.", onSuccess, onError),
+});
+
+const cables = bindCables({
+  panel: $("#cable-panel"),
+  guideDialog: $("#cable-guide-dialog"),
+  routeDialog: $("#cable-route-dialog"),
+  apply: (changes, onSuccess, onError) => commitProjectEdit(
+    "assembly.cables", {changes}, "Passaggi cavi aggiornati.", onSuccess, onError),
 });
 
 const rack = bindRack({
@@ -1932,6 +1941,7 @@ function syncControls() {
   fenders.setReady(ready);
   pump.setReady(ready);
   rack.setReady(ready);
+  cables.setReady(ready);
   steering.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
@@ -2156,6 +2166,7 @@ function render(result, resetInputs) {
   fenders.sync(documentState, result.fenders);
   pump.sync(documentState, result.pump);
   rack.sync(documentState, result.rack);
+  cables.sync(documentState, result.cables);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
@@ -2570,6 +2581,13 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  const cable = event.target.closest("[data-cable-guide], [data-cable-route]");
+  if (cable) {
+    openInspector("panel-tubes");
+    const {cableGuide, cableRoute} = cable.dataset;
+    cables.open(cableGuide ? "guides" : "routes", cableGuide || cableRoute);
+    return;
+  }
   if (event.target.closest("[data-rack]")) {
     openInspector("panel-tubes");
     rack.open();

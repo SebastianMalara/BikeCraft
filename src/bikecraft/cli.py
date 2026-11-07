@@ -70,6 +70,8 @@ def _main():
     p=sub.add_parser('drivetrain',help='Add or edit a generic drivetrain')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
+    p=sub.add_parser('cables',help='Edit cable fittings and centerlines')
+    p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('rack',help='Edit or remove a rear rack')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,required=True)
@@ -151,8 +153,8 @@ def _main():
         document=json.loads(args.spec.read_text())
         print(native_runtime.preview(document,args.view)['svg'])
         return
-    if args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','mass-properties'):
-        operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','mass-properties':'assembly.mass_properties'}[args.command]
+    if args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','mass-properties'):
+        operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
     elif args.command=='geometry':
         result=native_runtime.run('project.geometry',{'document':json.loads(args.spec.read_text()),'changes':args.changes,

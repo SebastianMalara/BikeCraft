@@ -1,0 +1,479 @@
+//! Tube-relative cable fittings and explicit centerlines with circular bends.
+use crate::{
+    accessories::{Host, Piece},
+    interfaces::{add, cross, distance, scale, unit, vector, Vector},
+    models::FrameSpec,
+    CoreError, CoreResult,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::f64::consts::PI;
+
+const EPSILON: f64 = 1e-7;
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct CableLayout {
+    guides: Vec<Guide>,
+    routes: Vec<Route>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+struct Guide {
+    id: String,
+    tube: String,
+    reference: String,
+    distance_mm: f64,
+    clock_deg: f64,
+    kind: String,
+    length_mm: f64,
+    width_mm: f64,
+    channels: u8,
+    stand_off_mm: f64,
+}
+
+impl Default for Guide {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            tube: "down_tube".into(),
+            reference: "start".into(),
+            distance_mm: 130.,
+            clock_deg: 0.,
+            kind: "guide".into(),
+            length_mm: 12.,
+            width_mm: 5.,
+            channels: 1,
+            stand_off_mm: 1.,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Route {
+    id: String,
+    #[serde(default = "other")]
+    purpose: String,
+    #[serde(default = "default_diameter")]
+    diameter_mm: f64,
+    #[serde(default = "default_radius")]
+    bend_radius_mm: f64,
+    waypoints: Vec<Waypoint>,
+}
+
+fn other() -> String {
+    "other".into()
+}
+
+fn default_diameter() -> f64 {
+    4.
+}
+
+fn default_radius() -> f64 {
+    30.
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+enum Waypoint {
+    Position(Vector),
+    Guide(GuidePoint),
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct GuidePoint {
+    guide: String,
+    #[serde(default = "first_channel")]
+    channel: u8,
+}
+
+fn first_channel() -> u8 {
+    1
+}
+
+fn valid_id(id: &str) -> bool {
+    let mut chars = id.bytes();
+    id.len() <= 32
+        && chars.next().is_some_and(|b| b.is_ascii_lowercase())
+        && chars.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn within(values: &[(f64, f64, f64)]) -> bool {
+    values.iter().all(|&(v, lo, hi)| (lo..=hi).contains(&v))
+}
+
+impl CableLayout {
+    pub(crate) fn apply(current: Option<&Self>, changes: &Value) -> CoreResult<Option<Self>> {
+        if changes.is_null() {
+            return Ok(None);
+        }
+        let mut values = json!(current.cloned().unwrap_or_default());
+        for (name, value) in changes
+            .as_object()
+            .ok_or_else(|| CoreError::validation("Expected cable layout changes or null"))?
+        {
+            values[name] = value.clone();
+        }
+        let layout: Self =
+            serde_json::from_value(values).map_err(|err| CoreError::validation(err.to_string()))?;
+        layout.validate()?;
+        Ok(Some(layout))
+    }
+
+    pub(crate) fn validate(&self) -> CoreResult<()> {
+        let mut ids = HashSet::new();
+        if self.guides.len() > 32 || self.guides.iter().any(|g| !ids.insert(&g.id)) {
+            return Err(CoreError::validation(
+                "Cable guides require unique IDs and at most 32 entries.",
+            ));
+        }
+        ids.clear();
+        if self.routes.len() > 12 || self.routes.iter().any(|r| !ids.insert(&r.id)) {
+            return Err(CoreError::validation(
+                "Cable routes require unique IDs and at most 12 entries.",
+            ));
+        }
+        for g in &self.guides {
+            if !valid_id(&g.id)
+                || !matches!(
+                    g.tube.as_str(),
+                    "down_tube"
+                        | "top_tube"
+                        | "seat_tube"
+                        | "head_tube"
+                        | "chain_left"
+                        | "chain_drive"
+                        | "seat_left"
+                        | "seat_drive"
+                )
+                || !matches!(g.reference.as_str(), "start" | "end")
+                || !matches!(g.kind.as_str(), "guide" | "stop" | "port")
+                || !(1..=4).contains(&g.channels)
+                || !within(&[
+                    (g.distance_mm, 0., 2000.),
+                    (g.clock_deg, -180., 180.),
+                    (g.length_mm, 3., 60.),
+                    (g.width_mm, 2., 15.),
+                    (g.stand_off_mm, 0., 20.),
+                ])
+            {
+                return Err(CoreError::validation("Invalid cable guide parameters."));
+            }
+            if g.kind == "port" && (g.channels != 1 || g.length_mm < g.width_mm) {
+                return Err(CoreError::validation(
+                    "A cable port needs one channel and a length at least its width.",
+                ));
+            }
+        }
+        for r in &self.routes {
+            if !valid_id(&r.id)
+                || !matches!(
+                    r.purpose.as_str(),
+                    "front_shift"
+                        | "rear_shift"
+                        | "dropper"
+                        | "rear_brake"
+                        | "front_brake"
+                        | "other"
+                )
+                || !within(&[(r.diameter_mm, 1., 12.), (r.bend_radius_mm, 5., 200.)])
+                || !(2..=32).contains(&r.waypoints.len())
+                || r.waypoints.iter().any(|p| match p {
+                    Waypoint::Position(point) => {
+                        point.iter().any(|x| !(-2000. ..=2000.).contains(x))
+                    }
+                    Waypoint::Guide(point) => {
+                        !valid_id(&point.guide) || !(1..=4).contains(&point.channel)
+                    }
+                })
+            {
+                return Err(CoreError::validation("Invalid cable route parameters."));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn resolve(&self, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
+        let guides: Vec<_> = self
+            .guides
+            .iter()
+            .map(|g| resolve_guide(g, geometry, spec))
+            .collect::<CoreResult<_>>()?;
+        let routes: Vec<_> = self
+            .routes
+            .iter()
+            .map(|r| resolve_route(r, &guides))
+            .collect::<CoreResult<_>>()?;
+        let primitives: Vec<_> = guides
+            .iter()
+            .flat_map(|g| g["primitives"].as_array().unwrap())
+            .collect();
+        Ok(json!({"guides":guides, "routes":routes, "primitives":primitives}))
+    }
+}
+
+fn dot(a: Vector, b: Vector) -> f64 {
+    a.into_iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+fn sub(a: Vector, b: Vector) -> Vector {
+    add(a, scale(b, -1.))
+}
+
+fn number(v: &Value) -> CoreResult<f64> {
+    v.as_f64()
+        .ok_or_else(|| CoreError::geometry("Missing resolved cable host dimension"))
+}
+
+fn guide_host<'a>(g: &Guide, geometry: &Value, spec: &'a FrameSpec) -> CoreResult<Host<'a>> {
+    if g.tube.ends_with("_tube") {
+        return Host::for_tube(&g.tube, geometry, spec, &Value::Null);
+    }
+    let stay = &geometry["rear_triangle"]["stays"][&g.tube];
+    let segments = stay["segments"].as_array().ok_or_else(|| {
+        CoreError::geometry(format!(
+            "Cable guide {} requires a modeled rear triangle.",
+            g.id
+        ))
+    })?;
+    let pieces = segments
+        .iter()
+        .map(|segment| {
+            let start = vector(&segment["start_mm"])?;
+            if segment["kind"] == "arc" {
+                Ok(Piece::Arc {
+                    entry: start,
+                    center: vector(&segment["center_mm"])?,
+                    normal: vector(&segment["normal"])?,
+                    radius: number(&segment["radius_mm"])?,
+                    angle: number(&segment["angle_rad"])?,
+                })
+            } else {
+                Ok(Piece::Line(start, vector(&segment["end_mm"])?))
+            }
+        })
+        .collect::<CoreResult<_>>()?;
+    Ok(Host::Standard(pieces, number(&stay["diameter_mm"])? / 2.))
+}
+
+fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Value> {
+    let host = guide_host(g, geometry, spec)?;
+    let length = host.length();
+    let station = if g.reference == "start" {
+        g.distance_mm
+    } else {
+        length - g.distance_mm
+    };
+    let half = g.length_mm / 2.;
+    if station < half || station > length - half {
+        return Err(CoreError::geometry(format!(
+            "Cable guide {} exceeds the usable tube length.",
+            g.id
+        )));
+    }
+    let sample = host.sample(station)?;
+    let drive = [0., -1., 0.];
+    let drive = unit(sub(
+        drive,
+        scale(sample.tangent, dot(sample.tangent, drive)),
+    ))?;
+    let upper = cross(sample.tangent, drive);
+    let upper = if upper[2] < 0. {
+        scale(upper, -1.)
+    } else {
+        upper
+    };
+    let (sin, cos) = g.clock_deg.to_radians().sin_cos();
+    let outward = add(scale(drive, cos), scale(upper, sin));
+    let surface = add(
+        sample.origin,
+        scale(outward, sample.surface_radius(outward)?),
+    );
+    let across = cross(outward, sample.tangent);
+    let bore = g.width_mm / 2.;
+    let mut channels = Vec::new();
+    let mut primitives = Vec::new();
+    for i in 0..g.channels {
+        let shift = (f64::from(i) - f64::from(g.channels - 1) / 2.) * (g.width_mm + 3.);
+        let (axis, center) = if g.kind == "port" {
+            (outward, surface)
+        } else {
+            (
+                sample.tangent,
+                add(
+                    add(surface, scale(outward, bore + 1. + g.stand_off_mm)),
+                    scale(across, shift),
+                ),
+            )
+        };
+        let channel = i + 1;
+        channels
+            .push(json!({"channel":channel,"center_mm":center,"axis":axis,"width_mm":g.width_mm}));
+        if g.kind != "port" {
+            primitives.push(json!({"id":format!("{}_{channel}_sleeve",g.id),"guide_id":g.id,"kind":"annulus",
+                "center_mm":center,"axis":axis,"inner_radius_mm":bore,"outer_radius_mm":bore+1.,"thickness_mm":g.length_mm}));
+            if g.kind == "stop" {
+                let thickness = (g.length_mm / 3.).min(1.);
+                primitives.push(
+                    json!({"id":format!("{}_{channel}_stop",g.id),"guide_id":g.id,"kind":"annulus",
+                    "center_mm":add(center,scale(axis,(g.length_mm+thickness)/2.)),"axis":axis,
+                    "inner_radius_mm":0.8,"outer_radius_mm":bore+1.,"thickness_mm":thickness}),
+                );
+            }
+        }
+    }
+    if g.kind != "port" {
+        let thickness = g.stand_off_mm + 0.8;
+        primitives.push(json!({"id":format!("{}_base",g.id),"guide_id":g.id,"kind":"oriented_box",
+            "center_mm":add(surface,scale(outward,thickness/2.-0.6)),"x_axis":sample.tangent,"y_axis":across,
+            "z_axis":outward,"dimensions_mm":[g.length_mm,f64::from(g.channels)*(g.width_mm+3.)-1.,thickness]}));
+    }
+    let port_status = (g.kind == "port").then_some({
+        if matches!(host, Host::Standard(..)) && matches!(g.tube.as_str(), "top_tube" | "down_tube")
+        {
+            "straight_round_host"
+        } else {
+            "marker_only"
+        }
+    });
+    Ok(
+        json!({"id":g.id,"kind":g.kind,"tube":g.tube,"station_mm":station,"tube_length_mm":length,
+        "axis_origin_mm":sample.origin,"surface_mm":surface,"tangent":sample.tangent,"outward":outward,
+        "length_mm":g.length_mm,"width_mm":g.width_mm,"channels":channels,"port_status":port_status,"primitives":primitives}),
+    )
+}
+
+fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
+    let mut points = Vec::new();
+    for (i, waypoint) in r.waypoints.iter().enumerate() {
+        let point = match waypoint {
+            Waypoint::Position(point) => *point,
+            Waypoint::Guide(reference) => {
+                let guide = guides.iter().find(|g| g["id"] == reference.guide);
+                let channel = guide
+                    .and_then(|g| g["channels"].get(usize::from(reference.channel - 1)))
+                    .ok_or_else(|| {
+                        CoreError::geometry(format!(
+                            "Cable route {} references a missing guide or channel.",
+                            r.id
+                        ))
+                    })?;
+                let mut width = number(&channel["width_mm"])?;
+                if guide.is_some_and(|g| g["kind"] == "stop") && i > 0 && i + 1 < r.waypoints.len()
+                {
+                    width = 1.6;
+                }
+                if r.diameter_mm > width {
+                    return Err(CoreError::geometry(format!(
+                        "Cable route {} is wider than its guide channel.",
+                        r.id
+                    )));
+                }
+                vector(&channel["center_mm"])?
+            }
+        };
+        points.push(point);
+    }
+    let lengths: Vec<_> = points.windows(2).map(|w| distance(w[0], w[1])).collect();
+    if lengths.iter().any(|&length| length < EPSILON) {
+        return Err(CoreError::geometry(format!(
+            "Cable route {} has coincident consecutive waypoints.",
+            r.id
+        )));
+    }
+    let tangents: Vec<_> = points
+        .windows(2)
+        .zip(&lengths)
+        .map(|(w, l)| scale(sub(w[1], w[0]), 1. / l))
+        .collect();
+    let mut blocked = Vec::new();
+    let mut bends = Vec::new();
+    for (i, w) in tangents.windows(2).enumerate() {
+        let normal = cross(w[0], w[1]);
+        let angle = distance(normal, [0.; 3]).atan2(dot(w[0], w[1]));
+        let bend = if angle < EPSILON {
+            None
+        } else if matches!(&r.waypoints[i + 1], Waypoint::Guide(_)) || PI - angle < EPSILON {
+            blocked.push(i + 2);
+            None
+        } else {
+            Some((unit(normal)?, angle, (angle / 2.).tan()))
+        };
+        bends.push(bend);
+    }
+    let factors: Vec<_> = std::iter::once(0.)
+        .chain(bends.iter().map(|bend| bend.map_or(0., |b| b.2)))
+        .chain(std::iter::once(0.))
+        .collect();
+    let capacity = lengths
+        .iter()
+        .zip(factors.windows(2))
+        .filter_map(|(length, f)| {
+            let factor = f[0] + f[1];
+            (factor > 0.).then(|| length / factor)
+        })
+        .reduce(f64::min);
+    let radius = r.bend_radius_mm;
+    let status = if !blocked.is_empty() {
+        "sharp_waypoint"
+    } else if capacity.is_some_and(|cap| radius > cap + EPSILON) {
+        "insufficient_length"
+    } else {
+        "feasible"
+    };
+    let mut segments = Vec::new();
+    let mut samples = vec![points[0]];
+    let mut length = 0.;
+    if status == "feasible" {
+        let mut current = points[0];
+        for (i, bend) in bends.into_iter().enumerate() {
+            let Some((normal, angle, factor)) = bend else {
+                continue;
+            };
+            let incoming = tangents[i];
+            let outgoing = tangents[i + 1];
+            let entry = sub(points[i + 1], scale(incoming, factor * radius));
+            let exit = add(points[i + 1], scale(outgoing, factor * radius));
+            let straight = distance(current, entry);
+            if straight > EPSILON {
+                segments.push(json!({"kind":"line","start_mm":current,"end_mm":entry}));
+                samples.push(entry);
+                length += straight;
+            }
+            let center = add(entry, scale(cross(normal, incoming), radius));
+            let radial = sub(entry, center);
+            let count = (((angle.to_degrees() / 10. * 1e8).round() / 1e8).ceil() as u32).max(2);
+            for step in 1..count {
+                let (sin, cos) = (angle * f64::from(step) / f64::from(count)).sin_cos();
+                samples.push(add(
+                    center,
+                    add(scale(radial, cos), scale(cross(normal, radial), sin)),
+                ));
+            }
+            samples.push(exit);
+            segments.push(
+                json!({"kind":"arc","start_mm":entry,"end_mm":exit,"center_mm":center,
+                "normal":normal,"radius_mm":radius,"angle_rad":angle}),
+            );
+            length += radius * angle;
+            current = exit;
+        }
+        let end = *points.last().unwrap();
+        let straight = distance(current, end);
+        if straight > EPSILON {
+            segments.push(json!({"kind":"line","start_mm":current,"end_mm":end}));
+            samples.push(end);
+            length += straight;
+        }
+    }
+    let feasible = status == "feasible";
+    Ok(
+        json!({"id":r.id,"purpose":r.purpose,"diameter_mm":r.diameter_mm,"status":status,
+        "requested_radius_mm":radius,"available_radius_mm":capacity,"sharp_waypoints":blocked,
+        "length_mm":feasible.then_some(length),"segments":segments,"points_mm":if feasible {samples} else {points}}),
+    )
+}

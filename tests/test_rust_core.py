@@ -72,7 +72,7 @@ def test_explicit_error_codes_paths_and_metadata(native):
     assert malformed['errors'][0]['path'] == '/contract_version'
     response = native(witnesses.request('frame.solve',{'document':witnesses.fixture('road')}))
     assert response['engine']['id'] == 'rust-native'
-    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating','drivetrain','brakes','accessories','fenders','pump','rack','mass_properties','component_library'}
+    assert set(response['generator_versions']) == {'geometry','front_end','wheels','tubes','seating','drivetrain','brakes','accessories','fenders','pump','rack','cables','mass_properties','component_library'}
     catalog = ROOT/'src/bikecraft/data/catalog.json'
     assert response['host_adapter']['catalog_sha256'] == hashlib.sha256(catalog.read_bytes()).hexdigest()
     assert response['host_adapter']['catalog_source']

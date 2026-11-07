@@ -252,3 +252,14 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #rack-error { background: #fff1eb; color: #9a2c17; padding: 8px; }
 #rack-summary ul { margin-block: 6px; padding-left: 20px; }
 [data-rack] { cursor: pointer; }
+
+.cable-dialog { width: min(650px, calc(100% - 24px)); overflow-wrap: anywhere; }
+.cable-dialog form, #cable-waypoints li { display: grid; gap: 8px; }
+.cable-dialog [role="alert"] { background: #fff1eb; color: #9a2c17; padding: 8px; }
+#cable-list, #cable-waypoints { list-style: none; padding-left: 0; margin: 8px 0; }
+#cable-list li + li, #cable-waypoints li + li { margin-top: 8px; }
+#cable-waypoints li { border-top: 1px solid var(--line); padding-top: 8px; }
+[data-cable-guide], [data-cable-route] { cursor: pointer; }
+.cable-dialog [hidden] { display: none; }
+#cable-waypoints .actions { margin-top: 0; justify-content: flex-start; }
+#cable-waypoints [data-guide] { grid-template-columns: minmax(0, 2fr) minmax(66px, 1fr); }

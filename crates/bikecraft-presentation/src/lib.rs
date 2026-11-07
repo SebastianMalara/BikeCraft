@@ -523,6 +523,48 @@ fn seating_projection(
     }
     Ok(extent)
 }
+fn cable_projection(
+    m: &mut String,
+    cables: Option<&Value>,
+    side: bool,
+) -> CoreResult<Vec<(f64, f64)>> {
+    let Some(cables) = cables else {
+        return Ok(vec![]);
+    };
+    let mut extent = mechanical_projection(m, Some(cables), side, "cable-guide")?;
+    for guide in cables["guides"].as_array().unwrap() {
+        if guide["kind"] == "port" {
+            let (x, y) = project(p(&guide["surface_mm"]), side);
+            extent.push((x, y));
+            let id = esc(guide["id"].as_str().unwrap());
+            write!(m,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
+        }
+    }
+    for route in cables["routes"].as_array().unwrap() {
+        let points: Vec<_> = route["points_mm"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| project(p(v), side))
+            .collect();
+        let coords = points
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{y:.3}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        extent.extend(points);
+        let (color, dash) = if route["status"] == "feasible" {
+            ("#765288", "")
+        } else {
+            ("#a44228", r#" stroke-dasharray="7 4""#)
+        };
+        let width = n(&route["diameter_mm"]).max(2.);
+        let id = esc(route["id"].as_str().unwrap());
+        write!(m,r#"<polyline data-cable-route="{id}" points="{coords}" fill="none" stroke="{color}" stroke-width="{width:.3}"{dash}/>"#).unwrap();
+    }
+    Ok(extent)
+}
+
 fn mechanical_projection(
     m: &mut String,
     component: Option<&Value>,
@@ -540,6 +582,8 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "accessory" {
             c["mount_id"].as_str().unwrap()
+        } else if family == "cable-guide" {
+            c["guide_id"].as_str().unwrap()
         } else if matches!(family, "pump" | "rack") {
             "frame"
         } else if matches!(family, "brake" | "fender") {
@@ -614,7 +658,7 @@ fn mechanical_projection(
                 extent.extend(vertices);
             }
             Some(kind @ ("annulus" | "cylinder"))
-                if matches!(family, "accessory" | "pump" | "rack") =>
+                if matches!(family, "accessory" | "pump" | "rack" | "cable-guide") =>
             {
                 let (axis, ends, radius) = if kind == "annulus" {
                     let axis = p(&c["axis"]);
@@ -807,10 +851,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    mechanical: [Option<&Value>; 6],
+    mechanical: [Option<&Value>; 7],
     view: &str,
 ) -> CoreResult<String> {
-    let [drivetrain, brakes, accessories, fenders, pump, rack] = mechanical;
+    let [drivetrain, brakes, accessories, fenders, pump, rack, cables] = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -992,6 +1036,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, true, "fender")?)
             .chain(mechanical_projection(&mut m, pump, true, "pump")?)
             .chain(mechanical_projection(&mut m, rack, true, "rack")?)
+            .chain(cable_projection(&mut m, cables, true)?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1055,6 +1100,7 @@ fn render(
             .chain(mechanical_projection(&mut m, fenders, false, "fender")?)
             .chain(mechanical_projection(&mut m, pump, false, "pump")?)
             .chain(mechanical_projection(&mut m, rack, false, "rack")?)
+            .chain(cable_projection(&mut m, cables, false)?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1232,13 +1278,14 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     let fenders = resolved.as_ref().and_then(|r| r.get("fenders"));
     let pump = resolved.as_ref().and_then(|r| r.get("pump"));
     let rack = resolved.as_ref().and_then(|r| r.get("rack"));
+    let cables = resolved.as_ref().and_then(|r| r.get("cables"));
     let svg = render(
         &spec,
         &geometry,
         wheels,
         front_end,
         seating,
-        [drivetrain, brakes, accessories, fenders, pump, rack],
+        [drivetrain, brakes, accessories, fenders, pump, rack, cables],
         view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -1257,7 +1304,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

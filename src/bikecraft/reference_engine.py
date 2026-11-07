@@ -127,7 +127,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment,
+             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -171,6 +171,15 @@ def _dispatch(operation, payload):
         rack = None if payload.changes is None else RearRack.model_validate({**previous, **payload.changes})
         updated = doc.model_copy(update={'rack': rack})
         if rack:
+            resolve_assembly(updated)
+        return {'document': updated.model_dump(mode='json')}
+    if operation == 'assembly.cables':
+        from .cables import CableLayout
+        doc = promote_assembly(load_project(payload.document))
+        previous = doc.cables.model_dump(mode='json') if doc.cables else {}
+        layout = None if payload.changes is None else CableLayout.model_validate({**previous, **payload.changes})
+        updated = doc.model_copy(update={'cables': layout})
+        if layout is not None:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.pump':

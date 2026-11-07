@@ -166,6 +166,18 @@
       "proof_suite": "tests/test_mass_properties.py"
     },
     {
+      "id": "assembly.cables",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "changes"],
+      "optional_payload_fields": [],
+      "result": "updated assembly with cable guides and explicit cable paths",
+      "fixtures": [],
+      "independent_proof": "Developed station reversal, guide orientation and channel spacing, tangent circular bends and radius conflicts.",
+      "proof_suite": "tests/test_cables.py",
+      "tests": ["test_guide_stations_and_channels", "test_route_circle_and_radius_conflict", "test_cable_guide_reference_and_geometry_edit"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.rack",
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],
