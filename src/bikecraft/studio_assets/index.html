@@ -112,6 +112,7 @@
           </div>
           <div class="actions board-actions">
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled>Quote e note</button>
+            <button id="open-sheet" type="button" disabled>Tavola in scala</button>
             <button id="export-svg" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta SVG</button>
           </div>
         </div>
@@ -1154,6 +1155,48 @@
       <button id="workshop-download" class="primary" type="button" disabled>Scarica quote CSV</button>
     </div>
   </dialog>
+  <dialog id="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help">
+    <h2 id="sheet-heading">Tavola in scala</h2>
+    <p id="sheet-help">Prepara la vista corrente su un foglio con scala, unità e revisione.</p>
+    <form id="sheet-form">
+      <div class="input-grid">
+        <div>
+          <label for="sheet-paper">Formato</label>
+          <select id="sheet-paper" autofocus><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select>
+        </div>
+        <div>
+          <label for="sheet-orientation">Orientamento</label>
+          <select id="sheet-orientation"><option value="landscape">Orizzontale</option><option value="portrait">Verticale</option></select>
+        </div>
+        <label>Scala 1:
+          <input id="sheet-scale" type="number" min="1" max="200" step="1" placeholder="Automatica" aria-describedby="sheet-scale-help">
+        </label>
+        <div>
+          <label for="sheet-units">Unità quote</label>
+          <select id="sheet-units"><option value="mm">Millimetri</option><option value="in">Pollici</option></select>
+        </div>
+      </div>
+      <p id="sheet-scale-help">Lascia vuoto per adattare la scala al foglio.</p>
+      <details id="sheet-advanced" class="advanced-controls">
+        <summary>Cartiglio e griglia</summary>
+        <label>Titolo<input id="sheet-title" maxlength="72" placeholder="Nome del progetto"></label>
+        <label>Sottotitolo<input id="sheet-subtitle" maxlength="72"></label>
+        <label class="choice"><input id="sheet-grid" type="checkbox"> Mostra la griglia</label>
+      </details>
+      <button id="sheet-calculate" type="submit">Prepara tavola</button>
+    </form>
+    <p id="sheet-status" role="status"></p>
+    <section id="sheet-result" aria-labelledby="sheet-result-title" hidden>
+      <h3 id="sheet-result-title" tabindex="-1">Anteprima tavola</h3>
+      <p id="sheet-measures"></p>
+      <div id="sheet-preview"></div>
+    </section>
+    <div class="actions">
+      <button id="sheet-close" type="button">Chiudi</button>
+      <button id="sheet-download" type="button" class="primary" disabled>Scarica tavola SVG</button>
+    </div>
+  </dialog>
+
   <dialog id="annotation-dialog" aria-labelledby="annotation-title" aria-describedby="annotation-help">
     <h2 id="annotation-title">Quote e note</h2>
     <p id="annotation-help">Aggiungi alla vista laterale una quota o una nota. I riferimenti seguono il telaio. I punti fissi usano coordinate X/Z dal movimento centrale.</p>

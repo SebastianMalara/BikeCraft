@@ -8,3 +8,5 @@ publish.workspace = true
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }
 serde_json.workspace = true
+serde.workspace = true
+sha2 = "0.10"

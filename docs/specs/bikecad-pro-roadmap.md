@@ -138,3 +138,7 @@ L’issue #8 resta aperta per yoke, varianti, standard e verifiche dei component
 ### Quote e note · avanzamento della quarta tappa
 
 La vista laterale accetta quote lineari, angolari e note, su punti fissi o riferimenti che seguono telaio e componenti. Studio salva le annotazioni nel JSON e le include nello SVG. CLI e MCP usano lo stesso documento. Restano altre viste, cartigli, scala e PDF delle tavole. [Contratto](drawing-annotations.md)
+
+### Tavole SVG in scala · avanzamento della quarta tappa
+
+Le tre viste si esportano su fogli fisici A4, A3 o Letter, con cartiglio, scala fissa o automatica, millimetri o pollici e riferimento di stampa. L’SVG corrente resta disponibile. Restano PDF, tavole multiprogetto e altri formati. [Contratto](drawing-sheet.md)

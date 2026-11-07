@@ -1,4 +1,5 @@
 //! Resolve and render the side-view annotation layer using the same geometry as the board.
+use super::sheet::Style;
 use bikecraft_core::annotations::{Anchor, Annotation, Datum, Kind};
 use serde_json::{json, Map, Value};
 use std::fmt::Write;
@@ -12,6 +13,7 @@ pub struct Layer {
     pub svg: String,
     pub data: Value,
     bounds: Option<[f64; 4]>,
+    style: Style,
 }
 
 impl Layer {
@@ -50,10 +52,12 @@ impl Layer {
     }
 
     fn label(&mut self, [x, y]: Point, text: &str) {
-        let half = FONT * text.chars().count() as f64 / 2.;
-        self.include([x - half, y - FONT]);
+        let font = self.style.font(FONT);
+        let halo = self.style.scale.map_or(5., |scale| 0.45 * f64::from(scale));
+        let half = font * text.chars().count() as f64 / 2.;
+        self.include([x - half, y - font]);
         self.include([x + half, y + 6.]);
-        write!(self.svg, r##"<text x="{x:.3}" y="{y:.3}" text-anchor="middle" font-family="system-ui" font-size="{FONT}" fill="#123c36" stroke="#f7faf6" stroke-width="5" paint-order="stroke">{}</text>"##, super::esc(text)).unwrap();
+        write!(self.svg, r##"<text x="{x:.3}" y="{y:.3}" text-anchor="middle" font-family="system-ui" font-size="{font}" fill="#123c36" stroke="#f7faf6" stroke-width="{halo}" paint-order="stroke">{}</text>"##, super::esc(text)).unwrap();
     }
 
     fn linear(&mut self, a: Point, b: Point, start: Point, end: Point) {
@@ -197,7 +201,13 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
             )
         }
     };
-    let value_label = value.map(|n| format!("{n:.2} {units}"));
+    let value_label = value.map(|n| {
+        if units == "mm" {
+            layer.style.length(n, 2)
+        } else {
+            format!("{n:.2} {units}")
+        }
+    });
     let text = match (row.label.trim(), value_label) {
         ("", Some(v)) => v,
         (label, Some(v)) => format!("{label} · {v}"),
@@ -207,9 +217,17 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
     json!({"id":row.id,"status":"resolved","value":value,"unit":if units.is_empty(){None}else{Some(units)}})
 }
 
-pub fn build(rows: &[Annotation], geometry: &Value, assembly: Option<&Value>) -> Layer {
+pub fn build(
+    rows: &[Annotation],
+    geometry: &Value,
+    assembly: Option<&Value>,
+    style: Style,
+) -> Layer {
     let datums = points(geometry, assembly);
-    let mut layer = Layer::default();
+    let mut layer = Layer {
+        style,
+        ..Layer::default()
+    };
     let mut results = Vec::new();
     if !rows.is_empty() {
         layer.svg.push_str(r##"<g data-drawing-annotations="true" fill="none" stroke="#24665f" stroke-width="2" aria-label="Quote e note">"##);

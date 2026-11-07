@@ -35,6 +35,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             drawing = decode_result(await s.call_tool('project_drawing',{'document':annotated['document']}))
             assert drawing['drawing']['annotations'][0]['value'] == created['document']['geometry']['reach']
             assert 'Reach dal BB' in drawing['svg']
+            sheet = decode_result(await s.call_tool('drawing_sheet', {
+                'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
+            assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
+            assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+
             assert 'frame_miter' in names
             miter_input = {'document':created['document'], 'joint':'top_head', 'head_diameters_mm':[52,44]}
             cope = decode_result(await s.call_tool('frame_miter',miter_input))

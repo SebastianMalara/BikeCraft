@@ -686,10 +686,20 @@ def main():
                              'python':preview(model, view)})
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
-    from bikecraft.native_runtime import preview as native_preview
+    from bikecraft.native_runtime import execute as native_execute, preview as native_preview
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'python':native_preview(annotated,'side')})
-    print(json.dumps({'cases': requests, 'previews':previews, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    sheets = []
+    for label, document, view, settings in [
+        ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
+        ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
+        ('fixed-scale-overflow', road, 'side', {'scale':1}),
+    ]:
+        payload = {'document':document,'view':view,'settings':settings}
+        sheets.append({'label':label,'payload':payload,'native':native_execute({
+            'contract_version':1,'operation':'studio.sheet','payload':payload,
+        })})
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

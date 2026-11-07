@@ -1936,6 +1936,52 @@ async function exerciseWorkshop(page) {
   assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
 }
 
+async function exerciseDrawingSheet(page) {
+  const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  const entry = page.getByRole('button',{name:'Tavola in scala'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Tavola in scala'});
+  const format = dialog.getByLabel('Formato',{exact:true});
+  const scale = dialog.locator('#sheet-scale');
+  const advanced = dialog.locator('#sheet-advanced');
+  const calculate = dialog.getByRole('button',{name:'Prepara tavola'});
+  const save = dialog.getByRole('button',{name:'Scarica tavola SVG'});
+  const status = dialog.locator('#sheet-status');
+  assert.equal(await format.evaluate(el => el === document.activeElement),true);
+  assert.equal(await advanced.evaluate(el => el.open),false);
+  assert.equal(await save.isDisabled(),true);
+  await scale.fill('5');
+  await calculate.press('Enter');
+  await status.filter({hasText:'Il foglio offre'}).waitFor();
+  assert.equal(await scale.inputValue(),'5');
+  assert.equal(await save.isDisabled(),true);
+  await scale.fill('10');
+  await advanced.locator('summary').press('Enter');
+  await dialog.getByLabel('Titolo',{exact:true}).fill('Tavola collaudo');
+  await advanced.locator('summary').press('Enter');
+  await dialog.getByLabel('Unità quote',{exact:true}).selectOption('in');
+  await calculate.press('Enter');
+  await dialog.getByText('Anteprima tavola',{exact:true}).waitFor();
+  assert.equal(await dialog.locator('#sheet-result-title').evaluate(el => el === document.activeElement),true);
+  assert.match(await dialog.locator('#sheet-measures').textContent(),/Scala 1:10 · Quote in pollici/);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-sheet-mobile.png')});
+  const [file] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  assert.equal(file.suggestedFilename(),'tavola-side.svg');
+  const content = await fs.readFile(await file.path(),'utf8');
+  assert.match(content,/width="297mm" height="210mm"/);
+  assert.match(content,/Tavola collaudo/);
+  assert.match(content,/paper-ruler-50mm/);
+  assert.doesNotMatch(content,/data-drag=/);
+  await format.selectOption('letter');
+  assert.equal(await save.isDisabled(),true);
+  assert.equal(await dialog.locator('#sheet-result').isVisible(),false);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+}
+
 async function exerciseAnnotations(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -3103,6 +3149,13 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
+    sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(sheetPage);
+    await sheetPage.goto(studioUrl.href);
+    await waitUntilReady(sheetPage);
+    await exerciseDrawingSheet(sheetPage);
+    await sheetPage.close();
     const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
     annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(annotationsPage);
