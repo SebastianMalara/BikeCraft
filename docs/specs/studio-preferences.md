@@ -1,0 +1,19 @@
+# Preferenze di Studio
+
+Apri **Preferenze** nella testata. Scegli la vista all’avvio, mostra o nascondi la griglia e ingrandisci il testo dell’editor. La griglia del disegno di lavoro si riflette nel relativo export SVG o immagine.
+
+Apri **Impostazioni iniziali delle tavole** per impostare formato, orientamento, unità, griglia e risoluzione raster. Per i testi generati nel cartiglio puoi scegliere italiano o inglese. Per la tavola puoi scegliere sans serif o monospaziato. Le tavole hanno un controllo separato per la propria griglia. Puoi modificare questi valori nel dialogo della tavola durante la sessione. Le pagine già aggiunte alla raccolta conservano le impostazioni con cui sono state preparate.
+
+**Salva preferenze** conserva le impostazioni nel browser. Il documento della bici e le sue quote conservano la stessa revisione. In **Importa, esporta o ripristina** puoi scaricare la bozza come JSON e riaprirla in un altro browser. Aprire un file o scegliere i valori iniziali aggiorna la bozza. Le modifiche diventano attive dopo **Salva preferenze**. Un file incompatibile lascia intatta la bozza.
+
+## Canali e formato
+
+Le preferenze di Studio usano `preferences_version: 1`. Formato, unità e lingua sono enum dichiarati. La risoluzione va da 72 a 300 dpi. Le impostazioni del browser e il loro JSON sono separati dai file di progetto.
+
+La lingua del cartiglio e il carattere della tavola si impostano anche con `bikecraft sheet --language it|en --font sans|mono`, nei parametri del tool MCP `drawing_sheet` e nelle impostazioni per pagina degli export multipli. [Contratto delle tavole](drawing-sheet.md)
+
+Il PDF incorpora il carattere DejaVu scelto. Le immagini usano gli stessi font distribuiti con il convertitore. Il file SVG dichiara la famiglia e prevede un carattere di riserva nel visualizzatore. I due file DejaVu sono ridistribuiti senza modifiche. [Licenza DejaVu](../../src/bikecraft/data/licenses/DejaVuSans.txt)
+
+## Copertura
+
+P87 è parziale. Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli. Il registro dei confronti diretti rimane a 1/90. [Personalizzazione di BikeCAD Pro](https://bikecad.ca/customize)

@@ -434,6 +434,30 @@ Verificati a 390 px salvataggio della revisione nella scheda, cambio progetto, a
 
 Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout con zoom reale al 200%. Il motore risolve i fotogrammi con le stesse quote su nativo e WebAssembly. Restano screen reader e animazione di sterzo e rider. [Morph a 390 px](../images/morph-mobile.png) · [Zoom al 200%](../images/morph-zoom200.png)
 
+### Contratto BC-020 · Topologia del telaio
+
+In **Tubi e costruzione**, **Topologia del telaio** parte chiuso. Il dialogo riunisce rimozione dell’orizzontale, attacchi e sezione dei tubi aggiunti. Si apre anche selezionando un tubo aggiunto nel disegno. Mostra gli errori senza perdere i valori. **Applica topologia** crea una modifica annullabile e riporta il focus al comando. [Contratto](frame-topology.md)
+
+A 390 px sono stati verificati aggiunta, errore e correzione, rimozione, annulla e ripeti, salvataggio e riapertura. Al 200% reale sono stati verificati ordine del focus, ripristino dell’orizzontale e ritorno al comando. Resta la prova con screen reader. [Dialogo a 390 px](../images/frame-topology-mobile.png) · [Zoom al 200%](../images/frame-topology-zoom200.png)
+
+### Contratto BC-020 · Sterzo remoto cargo
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Cargo a passo lungo**. Nel dialogo si parte da una posa neutra. Angolo e distanza fra le basi sono in primo piano. Forcella, leve e cassone si aprono su richiesta. Il risultato precedente viene etichettato se i valori cambiano. Il progetto resta disponibile dopo la chiusura e il focus torna al comando. [Contratto](bakfiets-study.md)
+
+Le prove coprono cambio di proiezione, posa irraggiungibile e recupero, dati invalidi, download dei parametri, 390 px e zoom effettivo al 200%. Resta la prova con screen reader. [Dialogo a 390 px](../images/bakfiets-mobile.png) · [Zoom al 200%](../images/bakfiets-zoom200.png)
+
+### Contratto BC-020 · Studio tandem
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Tandem**. Distanza e dislivello dei movimenti sono subito disponibili. Le regolazioni delle due postazioni e dei due circuiti si aprono su richiesta. Il risultato precedente viene identificato quando cambiano i parametri e il dialogo riporta il focus al comando. [Contratto](tandem-study.md)
+
+Verificati a 390 px modifica della geometria, segnalazione fuori piano, ripristino, download e ritorno del focus. Al 200% reale sono stati verificati modifica da tastiera, lettura del risultato e chiusura. Resta la prova con screen reader. [Dialogo a 390 px](../images/tandem-mobile.png) · [Zoom al 200%](../images/tandem-zoom200.png)
+
+### Contratto BC-020 · Gruppo motore e batteria
+
+**Forcella e cockpit** contiene il dettaglio chiuso **Motore e gearbox**. Tipo e rotazione sono in primo piano. Corpo, uscita, batteria e import si aprono su richiesta. Gli scostamenti sono disponibili dopo il caricamento di punti corrispondenti. Un errore conserva il risultato precedente e i parametri da correggere. [Contratto](power-unit-study.md)
+
+A 390 px sono stati verificati rotazione, portapacchi assente, recupero, import e download. Al 200% reale sono stati verificati modifica, lettura del risultato e ritorno del focus. Resta la prova con screen reader. [Dialogo a 390 px](../images/power-unit-mobile.png) · [Zoom al 200%](../images/power-unit-zoom200.png)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)
@@ -457,3 +481,27 @@ Le prove coprono tastiera, conservazione dell’inquadratura, sincronizzazione d
 In **Pianta carro**, **Parti visibili** offre la separazione opzionale dei filtri. Le spunte e l’ispettore Ruote descrivono la proiezione corrente. Tornando alla laterale si ritrovano le impostazioni comuni. Con una trasmissione montata, **Linea catena in pianta** parte chiuso sotto il disegno e mostra le tre quote della combinazione attiva. Nessun campo di progetto è richiesto. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)
 
 Verificati da tastiera cambio vista, separazione, ritorno ai filtri comuni, ripristino, ricalcolo dello scarto e riapertura del progetto. Al 200% reale sono stati verificati il cambio vista, la spunta indipendente e la lettura delle quote. Resta la prova con screen reader. [Filtri a 390 px](../images/rear-view-filters-mobile.png) · [Quote a 390 px](../images/rear-view-chainline-mobile.png) · [Zoom al 200%](../images/rear-view-zoom200.png)
+
+### Livrea del telaio
+
+**Progetto → Colori e decal** apre un editor con il colore base in primo piano. Le eccezioni per parte e le decal sono in gruppi richiudibili. Per ogni decal, tubo, colore, posizione e dimensione sono visibili. Rotazione e scostamento si aprono quando servono. L’importazione non valida lascia intatta la bozza. Applica registra una sola modifica annullabile e riporta il focus al comando.
+
+Verificati apertura e applicazione da tastiera, importazione e correzione di un logo, annulla/ripeti, riapertura JSON, desktop, 390 px e zoom browser effettivo al 200%. La prova con screen reader resta aperta. [Contratto](frame-appearance.md) · [Dialogo a 390 px](../images/frame-appearance-mobile.png) · [Disegno su desktop](../images/frame-appearance-desktop.png)
+
+### Template riutilizzabili
+
+**Progetto → Template riutilizzabili** apre il selettore del file. Dopo la lettura, il nome del file rimane visibile e il riepilogo chiarisce quale gruppo verrà sostituito. La creazione di un template dal documento corrente è in un gruppo richiudibile. Un file errato lascia il progetto intatto e porta il focus al messaggio. Una singola azione annullabile applica il template. Se il nuovo progetto non ha un cockpit, Studio torna alla laterale.
+
+Verificati download, apertura, errore di versione, rifiuto di quote incomplete, correzione, annullamento, ritorno del focus ed eliminazione del cockpit da tastiera. Provati desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](project-templates.md) · [Dialogo a 390 px](../images/project-templates-mobile.png)
+
+### Preferenze di Studio
+
+**Preferenze** si trova nella testata perché riguarda il browser. Vista iniziale, griglia del disegno e testo dell’editor sono in primo piano. I valori delle tavole e il trasferimento JSON sono in gruppi richiudibili. L’importazione prepara una bozza. Salva rende attive le modifiche e riporta il focus alla testata. Un file non valido lascia la bozza intatta e il messaggio raggiungibile.
+
+Verificati tastiera, ricarica, import non valido e recupero, annullamento, esportazione JSON, griglia del disegno separata da quella della tavola, desktop, 390 px e zoom browser reale al 200%. Screen reader da verificare. [Contratto](studio-preferences.md) · [Dialogo a 390 px](../images/studio-preferences-mobile.png)
+
+### Archivio locale
+
+**Progetto → Archivio progetti** apre le revisioni locali. **Archivia revisione corrente** è l’azione principale. Ricerca e paginazione mostrano le voci senza aprire un progetto. Ogni riga distingue revisione, data e tipo e offre **Apri** e **Scarica JSON**. Apri rispetta la conferma sulle modifiche non salvate. Dopo l’apertura il focus va alla Geometria telaio. Un errore di ricerca lascia disponibili le voci già lette e permette di riprovare.
+
+Verificati tastiera, recupero dopo un errore del servizio, persistenza dopo ricarica, doppio salvataggio, riapertura di una revisione precedente, riapertura del JSON scaricato, desktop, 390 px e zoom reale al 200%. Screen reader da verificare. [Contratto](project-archive.md) · [Dialogo a 390 px](../images/project-archive-mobile.png)

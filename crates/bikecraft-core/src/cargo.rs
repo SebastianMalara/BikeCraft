@@ -257,7 +257,7 @@ fn cylinder(prism: &Prism, start: Vector, end: Vector, radius: f64) -> CoreResul
     ))
 }
 
-fn shape_distance(p: Vector, prism: &Prism) -> f64 {
+pub(crate) fn shape_distance(p: Vector, prism: &Prism) -> f64 {
     let delta = sub(p, prism.origin);
     let [x, z, y] = prism.axes.map(|axis| dot(delta, axis));
     let section = signed_section_distance([x, z], &prism.outline);
@@ -309,7 +309,7 @@ fn section_radius(section: &Value) -> CoreResult<f64> {
     )
 }
 
-fn tube_clearance(
+pub(crate) fn tube_clearance(
     prism: &Prism,
     role: &str,
     radius: f64,
@@ -374,6 +374,12 @@ fn resolve_bag(
         .map(|name| vector(&geometry["points"][name]));
     let [bb, down, top, seat] = reference;
     let reference = [bb?, down?, top?, seat?].map(|[x, _, z]| [x, z]);
+    let auto = bag.outline_mm.is_none();
+    if auto && !spec.has_top_tube() {
+        return Err(CoreError::geometry(
+            "An open frame requires a custom frame bag outline.",
+        ));
+    }
     let hosts = [
         (
             "down_tube",
@@ -382,11 +388,13 @@ fn resolve_bag(
         ("head_tube", spec.head_od / 2.),
         (
             "top_tube",
-            n(&geometry["tubes"]["top_tube"]["stock"]["od"])? / 2.,
+            geometry["tubes"]["top_tube"]["stock"]["od"]
+                .as_f64()
+                .unwrap_or(0.)
+                / 2.,
         ),
         ("seat_tube", spec.seat_od / 2.),
     ];
-    let auto = bag.outline_mm.is_none();
     let mut outline = bag.outline_mm.clone().unwrap_or_else(|| reference.to_vec());
     if auto {
         for ((role, radius), (a, b)) in hosts.into_iter().zip(edges(&reference)) {
@@ -423,9 +431,23 @@ fn resolve_bag(
     };
     let mut clearance = serde_json::Map::new();
     for (role, radius) in hosts {
+        if role == "top_tube" && !spec.has_top_tube() {
+            continue;
+        }
         clearance.insert(
             role.into(),
             tube_clearance(&prism, role, radius, geometry, spec)?,
+        );
+    }
+    for tube in geometry["extra_tubes"].as_array().into_iter().flatten() {
+        clearance.insert(
+            format!("extra_tube_{}", tube["id"].as_str().unwrap()),
+            cylinder(
+                &prism,
+                vector(&tube["start"])?,
+                vector(&tube["end"])?,
+                n(&tube["diameter_mm"])? / 2.,
+            )?,
         );
     }
     for body in accessories["primitives"].as_array().into_iter().flatten() {
@@ -454,14 +476,14 @@ fn profile(value: &Value) -> CoreResult<Vec<Point>> {
         .map_err(|_| CoreError::geometry("Missing cargo clearance target profile."))
 }
 
-struct RackDeck {
-    center: Vector,
-    axes: [Vector; 3],
-    dimensions: Vector,
+pub(crate) struct RackDeck {
+    pub(crate) center: Vector,
+    pub(crate) axes: [Vector; 3],
+    pub(crate) dimensions: Vector,
 }
 
 impl RackDeck {
-    fn parse(rack: &Value) -> CoreResult<Self> {
+    pub(crate) fn parse(rack: &Value) -> CoreResult<Self> {
         if rack.is_null() {
             return Err(CoreError::geometry(
                 "Rack cargo requires a configured rear rack.",
@@ -480,7 +502,12 @@ impl RackDeck {
     }
 }
 
-fn box_prism(id: &str, base: Vector, axes: [Vector; 3], dimensions: Vector) -> (Value, Prism) {
+pub(crate) fn box_prism(
+    id: &str,
+    base: Vector,
+    axes: [Vector; 3],
+    dimensions: Vector,
+) -> (Value, Prism) {
     let [x, y, z] = axes;
     let [a, b, h] = dimensions;
     let (a, b) = (a / 2., b / 2.);

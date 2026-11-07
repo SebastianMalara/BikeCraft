@@ -9,6 +9,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: center; background: #183027; color: white; padding: 13px max(20px, calc((100% - 1430px)/2)); }
+.topbar-tools { display: flex; gap: 10px; align-items: center; justify-content: end; flex-wrap: wrap; }
+.topbar-tools button { background: transparent; color: white; border-color: #82998a; }
+.topbar-tools button:focus-visible { outline-color: #d3ff78; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
 .mark { display: grid; place-items: center; background: #d3ff78; color: #183027; border-radius: 6px; width: 30px; height: 30px; }
 .version, .eyebrow { letter-spacing: .13em; font-size: 11px; font-weight: 700; }
@@ -119,8 +122,9 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 #drawing [data-wheel] { cursor: pointer; }
 #drawing [data-component], #drawing [data-seating], #drawing [data-drivetrain] { cursor: pointer; }
 #drawing [data-tube] { cursor: pointer; }
-#drawing .selected-tube > polyline { stroke: #48764c; }
-#drawing .selected-tube > path { fill: #48764c; }
+#drawing .selected-tube:not([data-painted]) > polyline { stroke: #48764c; }
+#drawing .selected-tube:not([data-painted]) > path { fill: #48764c; }
+#drawing .selected-tube[data-painted] { filter: drop-shadow(0 0 1.5px #ffffff) drop-shadow(0 0 2px #24513b); }
 #drawing .selected-component > polyline { stroke: #48764c; }
 #drawing .selected-seating, #drawing .selected-drivetrain { filter: drop-shadow(0 0 2px #48764c); }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: #48764c; stroke-width: 4; }
@@ -128,6 +132,54 @@ dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; bo
 dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#appearance-dialog { width: min(610px, calc(100% - 24px)); }
+#appearance-controls, .template-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
+#appearance-colors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 10px; }
+.appearance-color { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 34px; }
+.appearance-color label { display: flex; gap: 5px; align-items: center; }
+.appearance-color input { width: auto; margin: 0; }
+#appearance-dialog input[type="color"] { width: 40px; min-height: 34px; padding: 2px; }
+#topology-dialog { width: min(540px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#topology-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+#topology-members { margin: 8px 0; }
+.topology-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.topology-toggle input { width: auto; margin: 0; }
+#drawing [data-extra-tube] { cursor: pointer; }
+#power-unit-dialog { width: min(650px, calc(100% - 24px)); }
+#power-unit-status:empty, #power-unit-error:empty, #power-unit-freshness:empty { display: none; }
+#power-unit-plot { display: block; width: 100%; height: clamp(145px, 27vh, 225px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#power-unit-plot > * { fill: none; stroke: #526b5e; stroke-width: 2; vector-effect: non-scaling-stroke; }
+#power-unit-plot .frame { stroke-width: 4; stroke-linecap: round; }
+#power-unit-plot .housing { fill: #d9baa0; stroke: #795235; }
+#power-unit-plot .battery { fill: #bdcfd8; stroke: #4e6776; }
+#power-unit-plot .crank { stroke: #263f34; stroke-width: 3; }
+#power-unit-plot .output { fill: #795235; stroke: #fff; }
+#power-unit-plot .mount, #power-unit-plot .mount-offset { stroke: #91631d; }
+#power-unit-dialog .metrics { grid-template-columns: 1fr; }
+#tandem-dialog { width: min(680px, calc(100% - 24px)); }
+#tandem-dialog .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#tandem-dialog .metrics div { border-left: 0; }
+#tandem-dialog .metrics div:nth-child(even) { border-left: 1px solid var(--line); }
+#tandem-dialog .metrics div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+#tandem-status:empty, #tandem-error:empty, #tandem-freshness:empty { display: none; }
+#tandem-plot { display: block; width: 100%; height: clamp(140px, 27vh, 225px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#tandem-plot > * { fill: none; stroke: #536d5f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#tandem-plot .member { stroke: #385947; stroke-width: 4; stroke-linecap: round; }
+#tandem-plot :is(.saddle, .bar, .bb) { stroke: #24392d; stroke-width: 3; }
+#tandem-plot :is(.timing, .final-drive) { stroke: #935424; }
+#tandem-plot .chain.timing { stroke-dasharray: 6 4; }
+#tandem-plot .ground { stroke: #9cae9f; }
+#bakfiets-dialog { width: min(650px, calc(100% - 24px)); }
+#bakfiets-status:empty, #bakfiets-error:empty { display: none; }
+#bakfiets-plot { display: block; width: 100%; height: clamp(140px, 32vh, 250px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
+#bakfiets-plot :is(polyline, polygon) { fill: none; stroke: #536d5f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#bakfiets-plot .bucket { fill: #dce7d1; stroke: #536745; }
+#bakfiets-plot[data-projection="top"] .tire { stroke-width: 3.5; }
+#bakfiets-plot .front { stroke: #2d5e49; }
+#bakfiets-plot .axis { stroke: #293e31; stroke-width: 4; }
+#bakfiets-plot .tie-rod, #bakfiets-plot .lever { stroke: #975e2c; stroke-width: 2.5; }
+#bakfiets-plot .tie-rod { stroke-dasharray: 7 4; }
+#bakfiets-plot .ground { stroke: #9cae9f; }
 #tube-editor { width: min(520px, calc(100% - 24px)); }
 #rear-triangle-editor { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 .rear-grid { margin-top: 8px; }
@@ -384,3 +436,17 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #drawing:focus-visible { outline-offset: -3px; }
 #drawing[data-pan-mode] { cursor: grab; touch-action: none; }
 #drawing[data-pan-mode] * { cursor: inherit; }
+
+#preferences-dialog label.choice { display: flex; align-items: center; gap: 7px; }
+#preferences-dialog label.choice input { width: auto; }
+#preferences-status:empty { display: none; }
+
+:root[data-large-text="true"] :is(button, .button-link, .editor-label, .input-grid label, dt) { font-size: 15px; }
+:root[data-large-text="true"] :is(.inspector p, .board-caption, details > summary) { font-size: 15px; }
+:root[data-large-text="true"] :is(input, select) { font-size: 17px; }
+
+.archive-search { display: flex; align-items: end; gap: 8px; margin-top: 13px; }
+.archive-search label { min-width: 0; flex: 1; }
+.archive-list { list-style: none; padding: 0; margin: 6px 0; }
+.archive-row { display: grid; gap: 4px; padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.archive-row small { color: var(--muted); }

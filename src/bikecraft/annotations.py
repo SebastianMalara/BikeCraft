@@ -62,7 +62,9 @@ AnnotationList = Annotated[list[DrawingAnnotation], Field(max_length=40), AfterV
 def preview_datums(geometry, resolved=None):
     """Reference projection used by the cross-engine preview tests."""
     resolved = resolved or {}
-    points = {**geometry['points'], 'top_seat_joint':geometry['tubes']['top_tube']['start']}
+    points = {**geometry['points']}
+    if 'top_tube' in geometry['tubes']:
+        points['top_seat_joint'] = geometry['tubes']['top_tube']['start']
     for role, datum in (('front_end','handlebar_center'), ('seating','saddle_reference')):
         if resolved.get(role):
             points[datum] = resolved[role]['datums'][datum]

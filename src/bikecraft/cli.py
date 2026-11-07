@@ -8,9 +8,10 @@ from .specifications import SpecDocument, load_document
 from .catalog import search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
-from .solidcraft import compile_frame, build_frame, build_assembly
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
+from .project_archive import ArchiveUnavailable, ProjectArchive
 from . import miters_cad, native_runtime
 
 
@@ -130,6 +131,8 @@ def _main():
     p.add_argument('--orientation',choices=['landscape','portrait'],default='landscape')
     p.add_argument('--scale',type=int,help='Denominator, e.g. 10 for 1:10. Omit for automatic fit.')
     p.add_argument('--units',choices=['mm','in'],default='mm')
+    p.add_argument('--font',choices=['sans','mono'],default='sans',help='Typeface used on the sheet')
+    p.add_argument('--language',choices=['it','en'],default='it',help='Language of generated title-block labels')
     p.add_argument('--title',default='')
     p.add_argument('--subtitle',default='')
     p.add_argument('--grid',action='store_true')
@@ -184,6 +187,38 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('archive', help='Save and reopen private local project snapshots')
+    archive_commands=p.add_subparsers(dest='archive_command', required=True)
+    archive_save=archive_commands.add_parser('save', help='Archive a project JSON')
+    archive_save.add_argument('spec', type=Path)
+    archive_list=archive_commands.add_parser('list', help='Search archived revisions')
+    archive_list.add_argument('--query', default='')
+    archive_list.add_argument('--limit', type=int, default=20)
+    archive_list.add_argument('--before', type=int)
+    archive_get=archive_commands.add_parser('get', help='Write the archived project as a reusable JSON')
+    archive_get.add_argument('revision')
+    p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
+    template_commands=p.add_subparsers(dest='template_command', required=True)
+    template_export=template_commands.add_parser('export', help='Capture a template from a project')
+    template_export.add_argument('spec', type=Path)
+    template_export.add_argument('kind', choices=['project', 'geometry', 'components', 'dimensions', 'notes', 'appearance'])
+    template_apply=template_commands.add_parser('apply', help='Apply a template to a project')
+    template_apply.add_argument('spec', type=Path)
+    template_apply.add_argument('template', type=Path)
+    p=sub.add_parser('appearance', help='Apply frame colors and tube-relative artwork')
+    p.add_argument('spec', type=Path)
+    p.add_argument('configuration', type=Path, help='Appearance JSON')
+    p=sub.add_parser('power-unit', help='Study mid-drive, gearbox and battery placement')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional drive study parameters in JSON')
+    p.add_argument('--build', action='store_true', help='Build a frame and housing study in SolidCraft and STEP')
+    p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
+    p=sub.add_parser('bakfiets', help='Solve a two-axis cargo steering study')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
+    p.add_argument('--angle-deg', type=float, default=0)
     p=sub.add_parser('steering', help='Study rigid steering and clearance around the front wheel')
     p.add_argument('spec', type=Path)
     p.add_argument('--analysis', choices=['toe', 'front'], default='toe')
@@ -314,7 +349,8 @@ def _main():
     if args.command=='sheet':
         document=json.loads(args.spec.read_text())
         settings = dict(paper=args.paper, orientation=args.orientation, scale=args.scale,
-                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid)
+                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid,
+                        font=args.font, language=args.language)
         if args.format in ('svg', 'pdf') and args.dpi is not None:
             raise ValueError('--dpi requires --format png, jpg or bmp.')
         if args.format == 'pdf':
@@ -413,6 +449,44 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='archive':
+        archive = ProjectArchive()
+        if args.archive_command=='save':
+            result = archive.save(json.loads(args.spec.read_text(encoding='utf-8')))
+        elif args.archive_command=='list':
+            result = archive.list(args.query, args.limit, args.before)
+        else:
+            result = archive.get(args.revision)['document']
+    elif args.command=='template':
+        document = json.loads(args.spec.read_text())
+        if args.template_command=='export':
+            result = native_runtime.run('project.template.extract', {'document':document, 'kind':args.kind})['template']
+        else:
+            result = native_runtime.run('project.template.apply', {'document':document,
+                'template':json.loads(args.template.read_text())})['document']
+    elif args.command=='appearance':
+        result = native_runtime.run('project.appearance', {'document':json.loads(args.spec.read_text()),
+            'appearance':json.loads(args.configuration.read_text())})['document']
+    elif args.command=='power-unit':
+        document = json.loads(args.spec.read_text())
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        if args.build:
+            result = asyncio.run(build_power_unit(document,configuration))
+        else:
+            payload = {'document':document}
+            if configuration is not None:
+                payload['configuration'] = configuration
+            result = native_runtime.run('project.power_unit',payload)
+    elif args.command=='tandem':
+        payload = {'document':json.loads(args.spec.read_text())}
+        if args.configuration is not None:
+            payload['configuration'] = json.loads(args.configuration.read_text())
+        result = native_runtime.run('project.tandem',payload)
+    elif args.command=='bakfiets':
+        payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
+        if args.configuration is not None:
+            payload['configuration'] = json.loads(args.configuration.read_text())
+        result = native_runtime.run('project.bakfiets',payload)
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})
@@ -501,6 +575,9 @@ def main():
         raise SystemExit(2) from None
     except ValueError as exc:
         print(f'Invalid input: {exc}', file=sys.stderr)
+        raise SystemExit(2) from None
+    except ArchiveUnavailable as exc:
+        print(str(exc), file=sys.stderr)
         raise SystemExit(2) from None
     except OSError as exc:
         print(f'File access failed: {exc}', file=sys.stderr)

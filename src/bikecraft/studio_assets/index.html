@@ -71,7 +71,10 @@
   </svg>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
-    <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
+    <div class="topbar-tools">
+      <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
+      <button id="open-preferences" type="button">Preferenze</button>
+    </div>
   </header>
   <main>
     <div class="project">
@@ -212,6 +215,11 @@
                 <p id="tube-section-stock"></p>
               </details>
             </section>
+            <details class="advanced-controls" id="topology-details">
+              <summary>Topologia del telaio</summary>
+              <p></p>
+              <button id="open-topology" type="button" disabled>Configura topologia</button>
+            </details>
             <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
               <h3 id="workshop-entry-title">Officina</h3>
               <button id="open-workshop" type="button" disabled>Quote e distinta</button>
@@ -911,6 +919,121 @@
       <button id="lean-close" type="button">Chiudi</button>
     </div>
   </dialog>
+  <dialog id="power-unit-dialog" aria-labelledby="power-unit-title">
+    <form>
+      <h2 id="power-unit-title">Studio gruppo motore e batteria</h2>
+      <p>Il gruppo ruota attorno all’asse pedivelle. Il disegno mostra l’ingombro sul telaio di riferimento.</p>
+      <div class="input-grid">
+        <label>Tipo di gruppo<select data-power-field="kind" disabled>
+          <option value="mid_drive">Motore centrale</option><option value="gearbox">Gearbox</option><option value="motor_gearbox">Motore con gearbox</option>
+        </select></label>
+        <label>Rotazione gruppo (°)<input data-power-field="rotation_deg" type="number" min="-90" max="90" step="any" required disabled></label>
+      </div>
+      <details class="advanced-controls">
+        <summary>Corpo e uscita</summary>
+        <div id="power-unit-housing" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Posizione e ingombro della batteria</summary>
+        <label>Supporto batteria<select data-power-field="battery_mount" disabled>
+          <option value="none">Senza batteria</option><option value="downtube_inner">Obliquo, lato interno</option>
+          <option value="downtube_outer">Obliquo, lato esterno</option><option value="rear_rack">Portapacchi posteriore</option>
+        </select></label>
+        <div id="power-unit-battery" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Carica parametri e punti di attacco</summary>
+        <label>Configurazione JSON<input id="power-unit-import" type="file" accept=".json,application/json"></label>
+        <p>Il file può includere punti corrispondenti sul gruppo e sul telaio, con fonte e tolleranza.</p>
+      </details>
+      <div class="actions"><button type="submit" id="power-unit-calculate" class="primary">Calcola ingombri</button></div>
+      <p id="power-unit-status" role="status"></p>
+      <p id="power-unit-error" role="alert" class="dialog-error"></p>
+      <section id="power-unit-result" hidden>
+        <svg id="power-unit-plot" role="img" aria-label="Profilo del gruppo motore e della batteria sul telaio"></svg>
+        <p>Il cerchio scuro indica l’asse pedivelle. Il punto indica l’uscita.</p>
+        <p id="power-unit-freshness" aria-live="polite"></p>
+        <p id="power-unit-source"></p>
+        <p id="power-unit-mounting"></p>
+        <details id="power-unit-mount-details" class="advanced-controls" hidden>
+          <summary>Scostamenti dei punti</summary>
+          <dl id="power-unit-mounts"></dl>
+        </details>
+        <dl class="metrics"><div><dt>Distanza proiettata uscita–asse posteriore</dt><dd id="power-unit-offset">—</dd></div></dl>
+        <details class="advanced-controls">
+          <summary>Intervalli di distanza</summary>
+          <dl id="power-unit-clearances"></dl>
+        </details>
+      </section>
+      <div class="actions">
+        <button type="button" id="power-unit-close">Chiudi</button>
+        <button type="button" id="power-unit-export" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="tandem-dialog" aria-labelledby="tandem-title">
+    <form>
+      <h2 id="tandem-title">Studio tandem</h2>
+      <p>Il progetto aperto fornisce l’avantreno e il riferimento del carro. Qui puoi aggiungere e regolare la seconda postazione.</p>
+      <div id="tandem-layout" class="input-grid"></div>
+      <details class="advanced-controls">
+        <summary>Selle e manubrio posteriore</summary>
+        <div id="tandem-fit" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary>Sincronizzazione e trasmissione finale</summary>
+        <div id="tandem-chains" class="input-grid"></div>
+      </details>
+      <div class="actions"><button type="submit" id="tandem-calculate" class="primary">Calcola tandem</button></div>
+      <p id="tandem-status" role="status"></p>
+      <p id="tandem-error" role="alert" class="dialog-error"></p>
+      <section id="tandem-result" hidden>
+        <svg id="tandem-plot" role="img" aria-label="Profilo del tandem con le due catene"></svg>
+        <p>Il tratteggio indica la catena di sincronizzazione. Il tratto continuo indica la trasmissione finale.</p>
+        <p id="tandem-freshness" aria-live="polite"></p>
+        <dl class="metrics">
+          <div><dt>Interasse</dt><dd id="tandem-wheelbase">—</dd></div>
+          <div><dt>Catena di sincronizzazione</dt><dd id="tandem-timing">—</dd></div>
+          <div><dt>Catena finale</dt><dd id="tandem-drive">—</dd></div>
+          <div><dt>Rapporto teorico di cadenza</dt><dd id="tandem-ratio">—</dd></div>
+        </dl>
+      </section>
+      <div class="actions">
+        <button id="tandem-close" type="button">Chiudi</button>
+        <button id="tandem-export" type="button" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
+    <form>
+      <h2 id="bakfiets-title">Studio cargo a passo lungo</h2>
+      <p>Usa il telaio aperto come riferimento per il carro e l’asse centrale. Questo studio ha una ruota anteriore e uno sterzo propri.</p>
+      <label>Angolo manubrio (°)<input id="bakfiets-angle" type="number" min="-70" max="70" step="any" value="0" required></label>
+      <div id="bakfiets-geometry" class="input-grid"></div>
+      <details id="bakfiets-details" class="advanced-controls">
+        <summary>Forcella, tirante e cassone</summary>
+        <div id="bakfiets-details-grid" class="input-grid"></div>
+      </details>
+      <div class="actions"><button type="submit" id="bakfiets-calculate" class="primary">Calcola posa</button></div>
+      <p id="bakfiets-status" role="status"></p>
+      <p id="bakfiets-error" role="alert" class="dialog-error"></p>
+      <section id="bakfiets-result" hidden>
+        <label>Vista dello studio<select id="bakfiets-view"><option value="top">Pianta</option><option value="side">Laterale</option></select></label>
+        <svg id="bakfiets-plot" role="img"></svg>
+        <p>Il tratteggio indica il tirante. L’area piena rappresenta il cassone.</p>
+        <p id="bakfiets-pose-state" aria-live="polite"></p>
+        <dl class="metrics">
+          <div><dt>Angolo forcella</dt><dd id="bakfiets-fork-angle">—</dd></div>
+          <div><dt>Lunghezza tirante</dt><dd id="bakfiets-rod">—</dd></div>
+          <div><dt>Interasse in assetto neutro</dt><dd id="bakfiets-wheelbase">—</dd></div>
+        </dl>
+      </section>
+      <div class="actions">
+        <button id="bakfiets-close" type="button">Chiudi</button>
+        <button id="bakfiets-export" type="button" disabled>Scarica parametri JSON</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
@@ -1367,6 +1490,10 @@
         <summary>Cartiglio e griglia</summary>
         <label>Titolo<input id="sheet-title" maxlength="72" placeholder="Nome del progetto"></label>
         <label>Sottotitolo<input id="sheet-subtitle" maxlength="72"></label>
+        <div class="input-grid">
+          <label>Lingua del cartiglio<select id="sheet-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+          <label>Carattere della tavola<select id="sheet-font"><option value="sans">Sans serif</option><option value="mono">Monospaziato</option></select></label>
+        </div>
         <label class="choice"><input id="sheet-grid" type="checkbox"> Mostra la griglia</label>
       </details>
       <button id="sheet-calculate" type="submit">Prepara tavola</button>
@@ -1549,6 +1676,138 @@
     </div>
   </dialog>
 
+  <dialog id="preferences-dialog" aria-labelledby="preferences-heading">
+    <form>
+      <h2 id="preferences-heading">Preferenze di Studio</h2>
+      <p>Si applicano a questo browser. Il file della bici rimane uguale.</p>
+      <label>Vista all’avvio<select id="preferences-start-view"><option value="side">Laterale</option><option value="top">Pianta carro</option></select></label>
+      <label class="choice"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>
+      <label class="choice"><input id="preferences-large-text" type="checkbox"> Testo dell’editor più grande</label>
+      <details id="preferences-sheet" class="advanced-controls">
+        <summary>Impostazioni iniziali delle tavole</summary>
+        <div class="input-grid">
+          <label>Formato<select id="preferences-paper"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select></label>
+          <label>Orientamento<select id="preferences-orientation"><option value="landscape">Orizzontale</option><option value="portrait">Verticale</option></select></label>
+          <label>Unità quote<select id="preferences-units"><option value="mm">Millimetri</option><option value="in">Pollici</option></select></label>
+          <label>Lingua del cartiglio<select id="preferences-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+          <label>Carattere della tavola<select id="preferences-font"><option value="sans">Sans serif</option><option value="mono">Monospaziato</option></select></label>
+          <label>Risoluzione raster (dpi)<input id="preferences-dpi" type="number" min="72" max="300" step="1" required></label>
+        </div>
+        <label class="choice"><input id="preferences-sheet-grid" type="checkbox"> Griglia sulla tavola</label>
+      </details>
+      <details id="preferences-transfer" class="advanced-controls">
+        <summary>Importa, esporta o ripristina</summary>
+        <label>Apri preferenze JSON<input id="preferences-file" type="file" accept=".json,application/json"></label>
+        <div class="actions">
+          <button id="preferences-export" type="button">Scarica preferenze</button>
+          <button id="preferences-reset" type="button">Ripristina valori iniziali</button>
+        </div>
+      </details>
+      <p id="preferences-status" role="status"></p>
+      <p id="preferences-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="preferences-close" type="button">Annulla</button>
+        <button id="preferences-save" class="primary" type="submit">Salva preferenze</button>
+      </div>
+    </form>
+  </dialog>
+  <button id="open-project-archive" type="button" disabled>Archivio progetti</button>
+  <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
+    <h2 id="archive-heading">Archivio progetti</h2>
+    <p>Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
+    <fieldset id="archive-controls">
+      <button id="archive-save" class="primary" type="button">Archivia revisione corrente</button>
+      <form id="archive-search" class="archive-search">
+        <label>Cerca per nome<input id="archive-query" type="search" maxlength="120"></label>
+        <button type="submit">Cerca</button>
+      </form>
+      <ul id="archive-list" class="archive-list" aria-label="Revisioni salvate"></ul>
+      <button id="archive-more" type="button" hidden>Mostra altre revisioni</button>
+    </fieldset>
+    <p id="archive-status" role="status"></p>
+    <p id="archive-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <div class="actions"><button id="archive-close" type="button">Chiudi</button></div>
+  </dialog>
+  <button id="open-project-templates" type="button" disabled>Template riutilizzabili</button>
+  <dialog id="project-templates-dialog" aria-labelledby="template-title">
+    <form>
+      <h2 id="template-title">Template riutilizzabili</h2>
+      <p>Riusa una parte del progetto o crea un punto di partenza per un’altra bici.</p>
+      <fieldset id="template-controls" class="template-controls">
+        <label>Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
+        <p id="template-summary" role="status"></p>
+        <details id="template-export-details" class="advanced-controls">
+          <summary>Crea un template dal progetto</summary>
+          <label>Che cosa vuoi salvare?
+            <select id="template-kind" aria-describedby="template-description">
+              <option value="project">Progetto intero</option>
+              <option value="geometry">Geometria telaio</option>
+              <option value="components">Componenti montati</option>
+              <option value="dimensions">Quote del disegno</option>
+              <option value="notes">Note del disegno</option>
+              <option value="appearance">Colori e decal</option>
+            </select>
+          </label>
+          <p id="template-description"></p>
+          <button type="button" id="template-save">Scarica template</button>
+        </details>
+      </fieldset>
+      <p id="template-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="template-cancel">Chiudi</button>
+        <button type="submit" id="template-apply" class="primary" disabled>Applica template</button>
+      </div>
+    </form>
+  </dialog>
+  <button id="open-frame-appearance" type="button" disabled>Colori e decal</button>
+  <dialog id="appearance-dialog" aria-labelledby="appearance-title">
+    <form>
+      <h2 id="appearance-title">Colori e decal</h2>
+      <p>Modifica la livrea del telaio. Scritte e loghi sono visibili nella vista laterale.</p>
+      <fieldset id="appearance-controls">
+        <div class="appearance-color">
+          <label><input type="checkbox" id="appearance-base-on"> Colore base telaio</label>
+          <input type="color" id="appearance-base" aria-label="Colore base" value="#375d49" disabled>
+        </div>
+        <details id="appearance-tube-colors" class="advanced-controls">
+          <summary>Colori per parte</summary>
+          <div id="appearance-colors"></div>
+        </details>
+        <details id="appearance-mark-controls" class="advanced-controls">
+          <summary>Scritte e loghi</summary>
+          <div id="appearance-marks"></div>
+          <button type="button" id="appearance-add-text">Aggiungi scritta</button>
+          <label>Importa logo JSON<input type="file" id="appearance-import" accept=".json,application/json"></label>
+        </details>
+      </fieldset>
+      <p id="appearance-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="appearance-cancel">Annulla</button>
+        <button type="submit" id="appearance-apply" class="primary">Applica livrea</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="topology-dialog" aria-labelledby="topology-title">
+    <form>
+      <h2 id="topology-title">Topologia del telaio</h2>
+      <p>Posiziona tubi dritti lungo gli assi dei tubi ospiti. Gli attacchi vanno dallo 0% all’inizio al 100% alla fine.</p>
+      <fieldset id="topology-controls">
+        <label class="topology-toggle"><input type="checkbox" name="omit"> Rimuovi il tubo orizzontale standard</label>
+        <div id="topology-members"></div>
+        <button type="button" id="add-extra-tube">Aggiungi tubo</button>
+      </fieldset>
+      <details class="advanced-controls">
+        <summary>Da dove parte la misura?</summary>
+        <p>Obliquo e piantone partono dal movimento, lo sterzo dal bordo inferiore e l’orizzontale dal giunto sul piantone.</p>
+      </details>
+      <p>Il modello usa assi e sezioni nominali. Le giunzioni richiedono lavorazione e verifica.</p>
+      <p id="topology-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="cancel-topology">Annulla</button>
+        <button type="submit" id="apply-topology" class="primary">Applica topologia</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="tube-editor" aria-labelledby="tube-editor-title">
     <form id="tube-editor-form" novalidate>
       <h2 id="tube-editor-title">Profilo del tubo</h2>

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Run the release gate on an isolated, clean checkout of the candidate commit.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${BIKECRAFT_PY311:?Set BIKECRAFT_PY311 to a Python 3.11 environment with BikeCraft dev dependencies}"
+: "${BIKECRAFT_PY312:?Set BIKECRAFT_PY312 to a Python 3.12 environment with BikeCraft dev dependencies}"
+node_bin=${BIKECRAFT_NODE:-node}
+port=${BIKECRAFT_VERIFY_PORT:-8773}
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Use a clean checkout for verification." >&2
+  exit 2
+fi
+if [[ "$("$BIKECRAFT_PY311" -c 'import sys; print(".".join(map(str,sys.version_info[:2])))')" != 3.11 ||
+      "$("$BIKECRAFT_PY312" -c 'import sys; print(".".join(map(str,sys.version_info[:2])))')" != 3.12 ||
+      "$("$node_bin" -p 'process.versions.node.split(".")[0]')" != 22 ||
+      "$(rustc --version | cut -d' ' -f2)" != 1.93.0 ||
+      "$("$node_bin" -p "require('playwright/package.json').version")" != 1.62.1 ]]; then
+  echo "Expected Python 3.11/3.12, Node 22, Rust 1.93.0 and Playwright 1.62.1." >&2
+  exit 2
+fi
+revision=$(git rev-parse HEAD)
+mkdir -p build/local-verification
+logs=$(mktemp -d "$PWD/build/local-verification/${revision:0:12}.XXXXXX")
+export PYTHONPATH="$PWD/src"
+export BIKECRAFT_PYTHON="$BIKECRAFT_PY312"
+export BIKECRAFT_OUTPUT_DIR="$logs/output"
+export BIKECRAFT_STUDIO_URL="http://127.0.0.1:$port"
+export BIKECRAFT_UX_ARTIFACTS="$logs/ux"
+export CARGO_TARGET_DIR="$PWD/target"
+export BIKECRAFT_CORE_BINARY="$CARGO_TARGET_DIR/release/bikecraft-core-cli"
+unset BIKECRAFT_INTEGRATION BIKECRAFT_RUST_INTEGRATION
+mkdir -p "$BIKECRAFT_UX_ARTIFACTS"
+echo "Verifying $revision. Logs at $logs"
+{
+  git rev-parse HEAD 'HEAD^{tree}'
+  uname -srm
+  rustc --version
+  "$BIKECRAFT_PY311" --version
+  "$BIKECRAFT_PY312" --version
+  "$node_bin" --version
+} > "$logs/environment.txt"
+
+{
+  cargo fmt --all -- --check
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+  cargo test --workspace --locked
+  cargo build --release --locked
+  cargo build -p bikecraft-core --lib --target wasm32-unknown-unknown --locked
+  "$BIKECRAFT_PY312" scripts/build_wasm.py
+} 2>&1 | tee "$logs/rust.log"
+
+verify() {
+  local name=$1
+  shift
+  local log="$logs/$name.log"
+  echo "Running $name"
+  if ! "$@" > "$log" 2>&1; then
+    tail -50 "$log"
+    echo "Verification failed. See $logs." >&2
+    exit 1
+  fi
+  tail -4 "$log"
+}
+
+# Keep suites sequential. Build-job timing and browser startup compete for the
+# same resources on a developer machine.
+verify python311 "$BIKECRAFT_PY311" -m pytest -q
+BIKECRAFT_RUST_INTEGRATION=1 verify python312 "$BIKECRAFT_PY312" -m pytest -q
+verify benchmark "$BIKECRAFT_PY312" scripts/benchmark_rust.py --iterations 100 --output "$logs/rust-baseline.json"
+
+"$BIKECRAFT_PY312" -m bikecraft.cli studio --port "$port" > "$logs/studio.log" 2>&1 &
+studio=$!
+trap 'kill "$studio" 2>/dev/null || true' EXIT
+for attempt in {1..30}; do
+  if curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null; then break; fi
+  sleep 1
+done
+curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null
+
+verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs
+verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
+verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
+if [[ "$(git rev-parse HEAD)" != "$revision" || -n "$(git status --porcelain)" ]]; then
+  echo "Verification failed. See $logs." >&2
+  exit 1
+fi
+printf '%s\n' "$revision" > "$logs/PASSED"
+echo "Verified $revision. Logs at $logs."

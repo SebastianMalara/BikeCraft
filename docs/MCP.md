@@ -32,11 +32,16 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `catalog_sources` | nessuno | Fonti e criteri di cura |
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
+| `project_archive_save` | document | Archiviazione locale idempotente, con nome, tipo, data e identificatore della revisione. [Contratto](specs/project-archive.md) |
+| `project_archive_list` | query, limit, before facoltativi | Metadati filtrati per nome, dal più recente, con cursore per la pagina successiva. |
+| `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
+| `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
+| `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_workshop` | document, origine, inclinazione e prolunghe opzionali | Quote d’attrezzaggio e distinta di taglio, anche come CSV. [Convenzioni](specs/workshop-report.md) |
 | `frame_miter` | document, joint, head_diameters_mm, output e paper opzionali | Riepilogo compatto. `top_seat` studia il giunto dell’orizzontale sul piantone e usa `seat_joint_inset` dal progetto. `down_bb_seat` combina movimento e tratto inferiore del piantone. `svg`, `pdf` o `dxf` per la dima 1:1. `profile` per i punti campionati. [Convenzioni](specs/miter-templates.md) |
 | `project_annotations` | document, annotations | Sostituisce quote e note della vista laterale. [Contratto](specs/drawing-annotations.md) |
-| `drawing_sheet` | document e impostazioni facoltative | Tavola SVG fisica con cartiglio, scala e revisione. [Contratto](specs/drawing-sheet.md) |
+| `drawing_sheet` | document e impostazioni facoltative | Tavola SVG fisica con scala, revisione, carattere e lingua del cartiglio. [Contratto](specs/drawing-sheet.md) |
 | `drawing_pdf` | pages (document, vista e impostazioni per pagina) | PDF vettoriale in Base64 e metadati ordinati per pagina. [Contratto](specs/drawing-sheet.md#pdf-vettoriale) |
 | `drawing_image` | documento, vista, formato e larghezza oppure impostazioni tavola e dpi | PNG, JPG o BMP in Base64 con dimensioni e revisione. [Contratto](specs/drawing-sheet.md#png-jpg-e-bmp) |
 | `drawing_batch` | pages e formato SVG o PDF | Archivio ZIP con una tavola per elemento e indice con revisioni. [Contratto](specs/drawing-sheet.md#esportazione-in-blocco) |
@@ -159,3 +164,11 @@ Il valore OLD del mozzo e i piani dei forcellini sono distinti; i valori inizial
 Per un protocollo versionato con errori strutturati, `core_execute` riceve l'oggetto `{"request": {"contract_version": 1, "request_id": "rear-1", "operation": "project.rear_triangle", "payload": {"document": document}}}`; `document` è l'oggetto JSON del progetto, non una stringa o un percorso. Il risultato mantiene ID richiesta, motore ed errori nell'envelope. `tools/list` rimane la fonte degli schemi effettivi.
 
 `project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py). La suite complessiva è documentata nel [rapporto di parità](specs/bikecad-parity-report.md).
+
+Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topology` a `project_geometry`. Gli attacchi seguono una frazione della lunghezza sviluppata dei tubi ospiti. Passa `topology: null` per ripristinare la configurazione standard. [Campi, esempio e limiti](specs/frame-topology.md#automazione-e-salvataggio)
+
+`project_bakfiets` usa il progetto come riferimento per carro e asse manubrio. Risolve il tirante fra i due assi, la posa della forcella e l’assetto neutro. Accetta `handlebar_deg` e `configuration` e lascia invariato il progetto. [Parametri, CLI e limiti](specs/bakfiets-study.md#cli-e-mcp)
+
+`project_tandem` risolve due postazioni e i circuiti di sincronizzazione e trasmissione finale. Accetta il progetto di riferimento e una configurazione facoltativa separata. [Parametri, CLI e limiti](specs/tandem-study.md#cli-e-mcp)
+
+`project_power_unit` calcola ingombri, riferimenti e scostamenti dei punti dichiarati. `power_unit_build` genera il modello di studio in SolidCraft e STEP. Entrambi accettano il progetto e una configurazione facoltativa. [Parametri ed esempio](specs/power-unit-study.md#cli-mcp-e-cad)

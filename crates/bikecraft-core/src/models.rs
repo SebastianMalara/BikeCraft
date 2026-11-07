@@ -93,6 +93,8 @@ pub struct FrameSpec {
     pub tube_overrides: std::collections::BTreeMap<String, crate::tubing::TubeOverride>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rear_triangle: Option<crate::rear_triangle::RearTriangle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topology: Option<crate::topology::FrameTopology>,
     pub source_id: String,
 }
 impl Default for FrameSpec {
@@ -141,12 +143,23 @@ impl Default for FrameSpec {
             },
             tube_overrides: Default::default(),
             rear_triangle: None,
+            topology: None,
             source_id: "nordest-albarda3".into(),
         }
     }
 }
 impl FrameSpec {
+    pub fn has_top_tube(&self) -> bool {
+        !self
+            .topology
+            .as_ref()
+            .is_some_and(|topology| topology.omit_top_tube)
+    }
+
     pub fn validate(&self) -> CoreResult<()> {
+        if let Some(topology) = &self.topology {
+            topology.validate()?;
+        }
         if let Some(rear) = &self.rear_triangle {
             rear.validate()?;
         }

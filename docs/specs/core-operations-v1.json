@@ -166,6 +166,75 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.bakfiets",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration", "handlebar_deg"],
+      "result": "read-only two-axis cargo steering, fixed tie rod, neutral ground geometry and bucket envelope",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Equal parallel levers have a one-to-one response. Check the solved nonparallel pose against the rod length and front axis and verify both neutral tire contacts.",
+      "proof_suite": "tests/test_bakfiets.py",
+      "tests": ["test_parallel_axes_with_equal_arms", "test_nonparallel_pose_and_ground_geometry", "test_unreachable_pose_and_invalid_options"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "project.tandem",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration"],
+      "result": "read-only two-station tandem geometry, grounded wheelbase and independent timing and final-drive chain circuits",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Two wheel contacts, relative BB positions, equal-sprocket loop length, unequal-circle tangency and rejected noncoplanar loops.",
+      "proof_suite": "tests/test_tandem.py",
+      "tests": ["test_stations_and_neutral_ground", "test_independent_chain_loops_and_disjoint_planes", "test_invalid_dimensions_and_step_through_reference"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "project.power_unit",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration"],
+      "result": "crank-referenced power-unit and battery envelopes, declared mount comparison, output datum and clearance intervals",
+      "fixtures": ["road.json"],
+      "independent_proof": "Known 90-degree rotation, radial and axial mount mismatch, battery translation across a straight tube and known rack deck datum.",
+      "proof_suite": "tests/test_power_unit.py",
+      "tests": ["test_rotation_keeps_crank_datum_and_compares_mounts", "test_battery_uses_tube_surface_and_optional_rack"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "project.template.extract",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "kind"],
+      "result": "versioned snapshot of exactly one project group",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Capture geometry without identity and split measured drawing annotations from notes.",
+      "proof_suite": "tests/test_templates.py",
+      "tests": ["test_annotation_templates_preserve_other_groups", "test_geometry_template_respects_identity_and_locks"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "project.template.apply",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "template"],
+      "result": "validated project with one template group applied",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Preserve other groups and reject conflicting locked geometry, incompatible components and annotation ID collisions.",
+      "proof_suite": "tests/test_templates.py",
+      "tests": ["test_annotation_templates_preserve_other_groups", "test_geometry_template_respects_identity_and_locks", "test_component_and_project_templates_validate_mounting"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "project.appearance",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "appearance"],
+      "result": "normalized project with atomic paint and artwork replacement, independent of geometry",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Compare neutral geometry, inspect transformed SVG artwork, and reject invalid paint and artwork.",
+      "proof_suite": "tests/test_appearance.py",
+      "tests": ["test_appearance_roundtrip_and_layer", "test_assembly_paint_and_validation"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

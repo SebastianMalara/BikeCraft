@@ -18,6 +18,7 @@ from .interfaces import PlacementRequest, frame_interfaces, place_component
 from .presets import CSVImportPreset, RowIndex, import_with_preset
 from .projects import create_project, list_project_presets
 from .annotations import AnnotationList
+from . import templates
 from .specifications import compare_documents, load_document, normalize_document
 
 
@@ -110,6 +111,19 @@ class LeanPayload(DocumentPayload):
     phase: Literal["lowest", "current"] = "lowest"
 
 
+class PowerUnitPayload(DocumentPayload):
+    configuration: dict = Field(default_factory=dict)
+
+
+class TandemPayload(DocumentPayload):
+    configuration: dict = Field(default_factory=dict)
+
+
+class BakfietsPayload(DocumentPayload):
+    configuration: dict = Field(default_factory=dict)
+    handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
+
+
 class SteeringPayload(DocumentPayload):
     analysis: Literal["toe", "front"] = "toe"
     angle_deg: float = Field(default=0, strict=True)
@@ -144,6 +158,18 @@ class FrameMiter(DocumentPayload):
     paper: Literal["a4", "a3", "letter"] | None = None
 
 
+class TemplateExtract(DocumentPayload):
+    kind: templates.TemplateKind
+
+
+class TemplateApply(DocumentPayload):
+    template: dict
+
+
+class ProjectAppearance(DocumentPayload):
+    appearance: dict
+
+
 class ProjectAnnotations(DocumentPayload):
     annotations: AnnotationList
 
@@ -156,8 +182,9 @@ class TubeCut(ContractModel):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.annotations': ProjectAnnotations, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
+             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.template.extract': TemplateExtract, 'project.template.apply': TemplateApply,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -194,6 +221,19 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'project.template.extract':
+        return templates.extract(payload.document, payload.kind)
+    if operation == 'project.template.apply':
+        return templates.apply(payload.document, payload.template)
+    if operation == 'project.appearance':
+        from .appearance import Appearance
+        doc = load_project(payload.document)
+        look = Appearance.model_validate(payload.appearance)
+        if isinstance(doc, AssemblyDocument):
+            doc = doc.model_copy(update={'frame':doc.frame.model_copy(update={'appearance':look})})
+        else:
+            doc = doc.model_copy(update={'appearance':look})
+        return {'document':doc.model_dump(mode='json')}
     if operation == 'project.annotations':
         doc = load_project(payload.document)
         if isinstance(doc, AssemblyDocument):
@@ -376,6 +416,12 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
+    if parsed.operation == 'project.power_unit':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Power-unit studies require the native or WASM core'}])
+    if parsed.operation == 'project.tandem':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Tandem studies require the native or WASM core'}])
+    if parsed.operation == 'project.bakfiets':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:

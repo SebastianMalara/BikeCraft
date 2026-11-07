@@ -1,0 +1,26 @@
+{
+  "base": "#9c432f",
+  "colors": {"fork": "#2a3946", "head_tube": "#743725"},
+  "marks": [
+    {
+      "id": "name",
+      "tube": "down_tube",
+      "station_pct": 51,
+      "offset_mm": 0,
+      "size_mm": 17,
+      "rotation_deg": 0,
+      "color": "#fff4da",
+      "art": {"kind": "text", "text": "BIKECRAFT"}
+    },
+    {
+      "id": "ridge",
+      "tube": "head_tube",
+      "station_pct": 47,
+      "offset_mm": 0,
+      "size_mm": 25,
+      "rotation_deg": 0,
+      "color": "#fff4da",
+      "art": {"kind": "vector", "polygons": [[[-0.45,0.25],[0,-0.3],[0.45,0.25]]]}
+    }
+  ]
+}

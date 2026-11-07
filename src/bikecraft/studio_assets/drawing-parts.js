@@ -1,9 +1,10 @@
+const gridSelector = 'rect[fill="url(#bike-grid)"]';
 const partGroups = [
   ["Telaio", [
-    ["Tubo orizzontale", '[data-tube="top_tube"]'],
-    ["Tubo obliquo", '[data-tube="down_tube"]'],
-    ["Piantone", '[data-tube="seat_tube"]'],
-    ["Tubo sterzo", '[data-view-part="head_tube"]'],
+    ["Tubo orizzontale", '[data-tube="top_tube"], [data-artwork-tube="top_tube"]'],
+    ["Tubo obliquo", '[data-tube="down_tube"], [data-artwork-tube="down_tube"]'],
+    ["Piantone", '[data-tube="seat_tube"], [data-artwork-tube="seat_tube"]'],
+    ["Tubo sterzo", '[data-view-part="head_tube"], [data-artwork-tube="head_tube"]'],
     ["Scatola movimento", '[data-view-part="bb_shell"]'],
     ["Foderi alti", '[data-view-part="seat_stays"]'],
     ["Foderi bassi", '[data-view-part="chain_stays"]'],
@@ -46,7 +47,7 @@ const partGroups = [
     ["Cavi e guide", "[data-cable-guide], [data-cable-route]"],
   ]],
   ["Riferimenti", [
-    ["Griglia", 'rect[fill="url(#bike-grid)"]'],
+    ["Griglia", gridSelector],
     ["Quote geometriche", '[data-view-part="dimensions"], [data-rear-measure]'],
     ["Quote e note aggiunte", "[data-drawing-annotations]"],
     ["Maniglie", "[data-drag]"],
@@ -66,6 +67,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   const overlayHint = panel.querySelector("#drawing-parts-overlay-hint");
   const fieldsets = [];
   let ready = false;
+  let defaultGrid = drawing.dataset.grid !== "hide";
   for (const [name, entries] of partGroups) {
     const fieldset = document.createElement("fieldset");
     const legend = document.createElement("legend");
@@ -141,11 +143,17 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     reset.disabled = !ready;
   }
 
+  function applyDefaultGrid(filters) {
+    if (defaultGrid) filters.delete(gridSelector);
+    else filters.add(gridSelector);
+  }
+
   function render(nextView, resetInputs) {
     view = nextView;
     separateRow.hidden = view !== "top";
     if (resetInputs) {
       sharedHidden.clear();
+      applyDefaultGrid(sharedHidden);
       rearHidden = undefined;
       separate.checked = false;
     }
@@ -162,12 +170,21 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   reset.addEventListener("click", () => {
     sharedHidden.clear();
     rearHidden?.clear();
+    applyDefaultGrid(sharedHidden);
+    if (rearHidden) applyDefaultGrid(rearHidden);
     applyAll();
   });
 
   return {
     render,
     setReady,
+    setDefaultGrid(visible) {
+      if (defaultGrid === visible) return;
+      defaultGrid = visible;
+      applyDefaultGrid(sharedHidden);
+      if (rearHidden) applyDefaultGrid(rearHidden);
+      applyAll();
+    },
     setWheelVisible: (position, visible) => setPartVisible(wheels.get(position), visible),
   };
 }

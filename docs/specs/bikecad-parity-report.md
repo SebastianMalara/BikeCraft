@@ -42,7 +42,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-016 | Rider e fit | **Parziale**: sella, reggisella rigido/dropper, riferimento configurabile e obiettivi altezza/coordinate; manichino, formule fit e confronto diretto Pro assenti. | [Contratto sella](seating-assembly.md) |
 | BC-017, 018 | Quote, tavole e viste | **Parziale**: viste, annotazioni laterali e tavole SVG/PDF in scala anche multiprogetto. Include immagini PNG, JPG e BMP, un archivio ZIP di tavole SVG o PDF separate e CSV di costruzione configurabile. Include confronto laterale con revisioni e foto calibrata. Include morph laterale in GIF. Include GIF delle pose di sterzo. Restano sezioni e animazione del rider. | [Test Studio](../../tests/test_studio.py) · [roadmap](bikecad-pro-roadmap.md) |
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
-| BC-020 | Topologie speciali | **Assente** come famiglie dedicate verificate. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo, tubi aggiuntivi, sterzo cargo a due assi, studio tandem e studio di gruppo motore e batteria. Restano documenti CAD cargo e tandem completi e interfacce e-bike specifiche. | [Topologia](frame-topology.md) · [Cargo](bakfiets-study.md) · [Tandem](tandem-study.md) · [Motore e batteria](power-unit-study.md) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
 | BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 
@@ -136,6 +136,10 @@ Il percorso reale browser–HTTP–CAD, sul binario finale, ha generato e revisi
 
 L’issue #3 resta **aperta e parziale**. Mancano sleeve, offset dedicati, ponticelli e generalizzazione agli altri tubi; il controllo campionato delle auto-intersezioni non certifica l’intera traiettoria. L’ovale definisce una riduzione dei semiassi, non una parete a spessore normale costante. Il volume integrato non dichiara un limite rigoroso dell’errore numerico. Le giunzioni rimangono sovrapposte e non sgolate; non vengono attribuiti automaticamente tubi Columbus a telai Nordest. Il CSV 20.1 rimane l’unico confronto numerico diretto BikeCAD conservato.
 
+## Incremento BC-020 · Topologia del telaio
+
+P81 passa a parziale nel report di implementazione. Studio, CLI e MCP modificano la topologia, con il caso step-through verificato nei motori BikeCraft. Il disegno e la distinta seguono i membri presenti. SolidCraft ha prodotto e misurato il nuovo corpo cavo e ha aggiornato il file nativo ripristinando l’orizzontale. Restano ospiti e sezioni aggiuntivi, mixte, sgolature dei nuovi membri e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](frame-topology.md) · [Guida BikeCAD](https://www.bikecad.ca/extra_tubes)
+
 ## Incremento BC-006 · Libreria di parti e qualità del catalogo
 
 **Nuove capacità BikeCraft, nessuna nuova equivalenza BikeCAD dimostrata.** Undici preset generici coprono dieci famiglie e undici destinazioni. Si possono estrarre, validare, salvare e riapplicare esplicitamente con evidenza per parametro; i documenti conservano una copia della revisione applicata. Studio mostra una proposta prima dell’applicazione, mentre CLI e MCP espongono le stesse operazioni del core. I modelli restano ingombri e le quote di installazione restano nel progetto. [Contratto](component-library.md) · [Test](../../tests/test_component_library.py).
@@ -153,6 +157,34 @@ Le distanze sono intervalli conservativi riferiti a gomma di studio, anelli al r
 Verifiche finali locali: nella prima esecuzione Python con integrazioni, **428 test passati, 118 saltati e 2 falliti per permesso socket**. I 118 casi Rust/reference saltati sono stati poi coperti da un'esecuzione di 132 test passati, comprendente 14 duplicati; i due test HTTP–CAD bloccati dal permesso sono passati separatamente con accesso autorizzato. Nel complesso risultano coperti 548 casi distinti: non è un'unica esecuzione con 548 passati. Sono passati anche **23 test Rust**, formattazione e Clippy, **110 casi WASM e 58 anteprime**, verifica wheel e prova browser reale al 200% per il carro. Queste prove riguardano BikeCraft.
 
 BC-008 resta **parziale e aperta**: yoke mono/bilaterali, dimples, altre varianti e standard reali, denti, moto completo e clearance di parti misurate non sono verificati. I preset di riferimento BikeCAD per DS/OLD non diventano una regola universale o prova di equivalenza con Pro.
+
+## Incremento BC-020 · Sterzo remoto cargo
+
+P82 passa a parziale nel report di implementazione. Il modello risolve separatamente asse manubrio e asse forcella, chiusura del tirante, posa della ruota e appoggio neutro delle due gomme. Studio espone pianta, laterale e configurazione scaricabile. CLI e MCP restituiscono lo stesso risultato del core. Restano telaio cargo completo in 3D, cinematica con finecorsa e collisioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](bakfiets-study.md) · [Guida BikeCAD](https://www.bikecad.ca/bakfiets)
+
+## Incremento BC-020 · Tandem a due postazioni
+
+P83 passa a parziale nel report di implementazione. Studio, CLI e MCP calcolano due postazioni, assetto delle ruote e circuiti indipendenti di sincronizzazione e trasmissione finale. Studio mostra il profilo, il rapporto di cadenza e le linee fuori piano. Restano documento CAD tandem, più di due postazioni, interferenze e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](tandem-study.md) · [Guida BikeCAD](https://www.bikecad.ca/tandems)
+
+## Incremento BC-020 · Gruppo motore, gearbox e batteria
+
+P84 passa a parziale. Studio, CLI e MCP configurano ingombri, rotazione attorno all’asse pedivelle, uscita e appoggi batteria. I punti di attacco dichiarati hanno scostamenti misurabili. La build ha verificato dimensioni, volume e riapertura dei solidi in formato SolidCraft e STEP. Restano staffe, forature, interfacce di prodotto, verifiche complete di montaggio e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](power-unit-study.md)
+
+## Incremento BC-021 · Colori, decal e loghi
+
+P85 passa a parziale. Studio, CLI e MCP salvano il colore del telaio, le eccezioni per parte e le decal allineate agli assi dei tubi. La vista laterale e i relativi export 2D mostrano scritte e poligoni. Il piano CAD assegna colori ai corpi supportati. Restano effetti di verniciatura, librerie e decal su altre viste e in 3D. Le verifiche sono interne a BikeCraft. Il registro diretto resta **1/90**. [Contratto](frame-appearance.md)
+
+## Incremento BC-021 · Template riutilizzabili
+
+P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Restano template di visibilità, misure rider, fotografia e cartiglio. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
+
+## Incremento BC-021 · Preferenze e tipografia
+
+P87 passa a parziale. Studio conserva vista iniziale, griglia, testo dell’editor e valori di partenza delle tavole. Le preferenze si trasferiscono con un file JSON. Le tavole supportano due caratteri e il cartiglio italiano o inglese anche via CLI e MCP. Restano traduzione completa dell’interfaccia, temi e una scelta di caratteri e impaginazione più ampia. Il registro diretto resta **1/90**. [Contratto](studio-preferences.md)
+
+## Incremento BC-021 · Archivio locale
+
+P88 passa a parziale. Studio, CLI e MCP salvano e riaprono revisioni locali immutabili. La ricerca restituisce i metadati e il download permette di condividere un progetto JSON preciso. Il servizio Studio richiede il token di sessione e la lettura verifica l’impronta del contenuto. Restano pubblicazione online, link remoti, account e permessi di condivisione. Il registro diretto resta **1/90**. [Contratto](project-archive.md)
 
 ## Incremento BC-012 · Distanza ruota–piantone
 

@@ -1016,6 +1016,406 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseProjectArchive(page) {
+  const entry = page.locator('#open-project-archive');
+  const archive = page.getByRole('dialog',{name:'Archivio progetti'});
+  const status = archive.getByRole('status');
+  const save = archive.getByRole('button',{name:'Archivia revisione corrente'});
+  const query = archive.getByRole('searchbox',{name:'Cerca per nome'});
+  const name = 'Gravel officina · ' + Date.now().toString(36).slice(-5);
+  const open = async () => {
+    if (await page.locator('#panel-project').getAttribute('open') === null) {
+      await openPanel(page,'panel-project','Enter');
+    }
+    await entry.press('Enter');
+    await status.filter({hasText:/visualizzate|archivio è vuoto/}).waitFor();
+  };
+  const search = async text => {
+    await query.fill(text);
+    await archive.getByRole('button',{name:'Cerca',exact:true}).press('Enter');
+  };
+  await openPanel(page,'panel-project','Enter');
+  const original = await editAndReadPreview(page, () => page.locator('#field-name').fill(name));
+  await open();
+  assert.equal(await archive.locator(':focus').getAttribute('id'),'archive-query');
+  await save.press('Enter');
+  await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  await page.locator('#project-state').waitFor({state:'hidden'});
+  const rows = archive.getByRole('listitem').filter({hasText:name});
+  assert.equal(await rows.count(),1);
+  await save.press('Enter');
+  await status.filter({hasText:'già archiviata'}).waitFor();
+  assert.equal(await rows.count(),1);
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    rows.getByRole('button',{name:/^Scarica JSON/}).press('Enter')]);
+  const shared = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.deepEqual(shared,original.document);
+  const reference = file.suggestedFilename().match(/([0-9a-f]{12})\.json$/)[1];
+  await assertNoHorizontalOverflow(page);
+  await archive.getByRole('button',{name:'Chiudi'}).press('Enter');
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  await openPanel(page,'panel-geometry','Enter');
+  const updated = await editAndReadPreview(page, () => page.locator('#field-reach').fill('413'));
+  assert.notEqual(original.effective_geometry.reach,updated.effective_geometry.reach);
+  await open();
+  await save.press('Enter');
+  await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  assert.equal(await rows.count(),2);
+  await archive.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.reload();
+  await waitUntilReady(page);
+  const unsaved = await editAndReadPreview(page, () => page.locator('#field-reach').fill('407'));
+  await open();
+  await page.route('**/api/archive/list', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
+  await search(name);
+  await archive.getByRole('alert').filter({hasText:'Archivio non disponibile'}).waitFor();
+  await search(name);
+  await status.filter({hasText:'2 revisioni visualizzate.'}).waitFor();
+  await archive.screenshot({path:path.join(artifacts,'bikecraft-ux-project-archive-mobile.png')});
+  const earlier = rows.getByRole('button',{name:new RegExp('^Apri.*' + reference)});
+  page.once('dialog', confirmation => confirmation.dismiss());
+  await earlier.press('Enter');
+  await earlier.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),unsaved.document);
+  page.once('dialog', confirmation => confirmation.accept());
+  const reopened = await editAndReadPreview(page, () => earlier.press('Enter'));
+  assert.deepEqual(reopened.document,original.document);
+  await archive.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#panel-geometry > summary'));
+  await page.locator('#project-state').waitFor({state:'hidden'});
+  const fromFile = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shared)),
+  }));
+  assert.deepEqual(fromFile.document,original.document);
+}
+
+async function exercisePreferences(page) {
+  const button = page.getByRole('button',{name:'Preferenze',exact:true});
+  const dialog = page.getByRole('dialog',{name:'Preferenze di Studio'});
+  const open = () => button.press('Enter');
+  const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
+  const before = await page.evaluate(() => window.__lastPreview.document);
+  const beforeSize = await button.evaluate(el=>getComputedStyle(el).fontSize);
+  await open();
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'preferences-start-view');
+  await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
+  const importPreferences = data => dialog.locator('#preferences-file').setInputFiles({
+    name:'preferenze.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await importPreferences({preferences_version:1,canvas_grid:'false'});
+  await dialog.getByRole('alert').filter({hasText:'valori supportati'}).waitFor();
+  const preferred = {preferences_version:1,start_view:'top',canvas_grid:false,large_text:true,
+    paper:'letter',orientation:'portrait',units:'in',sheet_grid:true,font:'mono',language:'en',dpi:200};
+  await importPreferences(preferred);
+  await dialog.getByRole('status').filter({hasText:'caricate nella bozza'}).waitFor();
+  await dialog.getByText('Impostazioni iniziali delle tavole',{exact:true}).press('Enter');
+  assert.equal(await dialog.locator('#preferences-font').inputValue(),'mono');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-preferences-mobile.png')});
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica preferenze'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),preferred);
+  await dialog.getByRole('button',{name:'Salva preferenze'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await button.evaluate(el=>el===document.activeElement),true);
+  assert.notEqual(await button.evaluate(el=>getComputedStyle(el).fontSize),beforeSize);
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
+  await page.reload();
+  await waitUntilReady(page);
+  assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#open-drawing-export').press('Enter');
+  const [drawing] = await Promise.all([page.waitForEvent('download'),
+    page.getByRole('button',{name:'Scarica SVG',exact:true}).press('Enter')]);
+  assert.doesNotMatch(await fs.readFile(await drawing.path(),'utf8'),/bike-grid/);
+  await page.locator('#drawing-export-close').press('Enter');
+  const parts = page.locator('#drawing-parts');
+  await parts.locator('summary').press('Enter');
+  const grid = parts.getByRole('checkbox',{name:'Griglia'});
+  assert.equal(await grid.isChecked(),false);
+  await grid.press('Space');
+  assert.equal(await page.locator('#drawing rect[fill="url(#bike-grid)"]').getAttribute('display'),null);
+  await grid.press('Space');
+  await parts.locator('summary').press('Enter');
+  await page.locator('#open-sheet').press('Enter');
+  assert.equal(await sheet.locator('#sheet-paper').inputValue(),'letter');
+  assert.equal(await sheet.locator('#sheet-orientation').inputValue(),'portrait');
+  assert.equal(await sheet.locator('#sheet-units').inputValue(),'in');
+  await sheet.getByText('Cartiglio e griglia',{exact:true}).press('Enter');
+  assert.equal(await sheet.locator('#sheet-language').inputValue(),'en');
+  assert.equal(await sheet.locator('#sheet-font').inputValue(),'mono');
+  await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
+  await sheet.locator('#sheet-preview [aria-label="Technical drawing"]').waitFor();
+  assert.match(await sheet.locator('#sheet-preview').textContent(),/50 mm on paper/);
+  assert.match(await sheet.locator('#sheet-preview').innerHTML(),/bike-grid/);
+  await sheet.locator('#sheet-close').press('Enter');
+  await open();
+  await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
+  await dialog.getByRole('button',{name:'Ripristina valori iniziali'}).press('Enter');
+  await dialog.getByRole('button',{name:'Annulla'}).press('Enter');
+  assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+}
+
+async function exerciseProjectTemplates(page) {
+  const fixture = name => path.resolve(__dirname,'../tests/fixtures/core_contract/v1',name+'.json');
+  const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
+  const road = await load('road');
+  const entry = page.locator('#open-project-templates');
+  const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
+  const open = async () => {
+    if (await page.locator('#panel-project').getAttribute('open') === null) {
+      await openPanel(page,'panel-project','Enter');
+    }
+    await entry.press('Enter');
+  };
+  await open();
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'template-file');
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  const download = async kind => {
+    await dialog.getByLabel('Che cosa vuoi salvare?').selectOption(kind);
+    const [file] = await Promise.all([page.waitForEvent('download'),
+      dialog.getByRole('button',{name:'Scarica template'}).press('Enter')]);
+    return JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  };
+  const geometry = await download('geometry');
+  const project = await download('project');
+  assert.equal(geometry.data.geometry.reach,road.effective_geometry.reach);
+  assert.equal(geometry.data.geometry.name,undefined);
+  await page.keyboard.press('Escape');
+  assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
+
+  const assembly = await load('assembly_flat');
+  await open();
+  const importTemplate = data => dialog.locator('#template-file').setInputFiles({
+    name:'bici.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  const apply = dialog.getByRole('button',{name:'Applica template'});
+  await importTemplate({...geometry,template_version:2});
+  await dialog.getByRole('alert').filter({hasText:'File template BikeCraft non valido'}).waitFor();
+  assert.equal(await apply.isDisabled(),true);
+  const incomplete = structuredClone(geometry);
+  delete incomplete.data.geometry.reach;
+  await importTemplate(incomplete);
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'tutte le quote'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),assembly.document);
+  await importTemplate(geometry);
+  await dialog.getByRole('status').filter({hasText:'Conserva nome, blocchi e componenti'}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-project-templates-mobile.png')});
+  const changed = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(changed.effective_geometry.name,assembly.effective_geometry.name);
+  assert.equal(changed.effective_geometry.reach,road.effective_geometry.reach);
+  assert.deepEqual(changed.document.wheels,assembly.document.wheels);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document,assembly.document);
+  await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Enter'));
+  await open();
+  await importTemplate(project);
+  await dialog.getByRole('status').filter({hasText:'Sostituisce il progetto intero'}).waitFor();
+  const replaced = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(replaced.document,road.document);
+  assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#field-name').inputValue(),road.effective_geometry.name);
+}
+
+async function exerciseAppearance(page) {
+  await openPanel(page,'panel-project','Enter');
+  const entry = page.locator('#open-frame-appearance');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Colori e decal'});
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'appearance-base-on');
+  await dialog.getByLabel('Colore base telaio').press('Space');
+  await dialog.getByLabel('Colore base',{exact:true}).fill('#9c432f');
+  await dialog.getByText('Scritte e loghi',{exact:true}).press('Enter');
+  await dialog.getByRole('button',{name:'Aggiungi scritta'}).press('Enter');
+  await dialog.getByLabel('Testo decal').fill('Studio & prova');
+  const logo = data => dialog.locator('#appearance-import').setInputFiles({
+    name:'logo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await logo({polygons:[[[1,0],[0,-.4],[.4,.3]]]});
+  await dialog.getByRole('alert').filter({hasText:'poligoni normalizzati'}).waitFor();
+  await logo({polygons:[[[-.4,0],[0,-.4],[.4,.3]]]});
+  await dialog.getByText('Logo decal-2',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-frame-appearance-mobile.png')});
+  const painted = await editAndReadPreview(page, () =>
+    dialog.getByRole('button',{name:'Applica livrea'}).press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
+  assert.equal(painted.document.appearance.base,'#9c432f');
+  assert.equal(painted.document.appearance.marks.length,2);
+  assert.match(painted.svg,/Studio &amp; prova/);
+  assert.equal(await page.locator('#drawing [data-artwork]').count(),2);
+  const parts = page.locator('#drawing-parts');
+  await parts.locator('summary').press('Enter');
+  const oblique = parts.getByRole('checkbox',{name:'Tubo obliquo'});
+  const decal = page.locator('#drawing [data-artwork-tube="down_tube"]');
+  await oblique.press('Space');
+  assert.equal(await decal.getAttribute('display'),'none');
+  await oblique.press('Space');
+  assert.equal(await decal.getAttribute('display'),null);
+  await parts.locator('summary').press('Enter');
+  if (page.viewportSize()?.width >= 1366) {
+    await page.evaluate(() => window.scrollTo(0,0));
+    await page.screenshot({path:path.join(artifacts,'frame-appearance-desktop.png')});
+  }
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.document.appearance,undefined);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document.appearance,painted.document.appearance);
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/json',buffer:bytes,
+  }));
+  assert.deepEqual(reopened.document.appearance,painted.document.appearance);
+}
+
+async function exercisePowerUnit(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
+  await page.locator('#open-power-unit').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
+  const plot = dialog.locator('#power-unit-plot');
+  const solve = dialog.getByRole('button',{name:'Calcola ingombri'});
+  const angle = dialog.getByLabel('Rotazione gruppo (°)');
+  await plot.waitFor();
+  const sequence = await page.evaluate(()=>window.__previewSequence);
+  const neutral = await plot.locator('.housing').getAttribute('points');
+  assert.equal(await plot.locator('.battery').count(),1);
+  await angle.fill('30');
+  await solve.press('Enter');
+  await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  assert.notEqual(await plot.locator('.housing').getAttribute('points'),neutral);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-power-unit-mobile.png')});
+  await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
+  const mount = dialog.getByLabel('Supporto batteria');
+  await mount.selectOption('rear_rack');
+  await solve.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Configura un portapacchi'}).waitFor();
+  assert.equal(await plot.locator('.battery').count(),1);
+  await mount.selectOption('none');
+  await solve.press('Enter');
+  await plot.locator('.battery').waitFor({state:'detached'});
+  await dialog.getByText('Carica parametri e punti di attacco',{exact:true}).press('Enter');
+  const config = {kind:'gearbox',battery_mount:'none',source:'Dima di prova',mount_pairs:[
+    {unit_mm:[20,0,0],frame_mm:[20,0,0]}, {unit_mm:[-20,0,0],frame_mm:[-20,0,0]},
+  ]};
+  await dialog.getByLabel('Configurazione JSON').setInputFiles({
+    name:'drive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(config)),
+  });
+  await dialog.getByText('Punti dichiarati entro la tolleranza impostata.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByLabel('Tipo di gruppo').inputValue(),'gearbox');
+  await dialog.getByText('Scostamenti dei punti',{exact:true}).press('Enter');
+  assert.equal(await dialog.locator('#power-unit-mounts dd').count(),2);
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica parametri JSON'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')).mount_pairs,config.mount_pairs);
+  assert.equal(await page.evaluate(()=>window.__previewSequence),sequence);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
+}
+
+async function exerciseTandem(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Tandem',{exact:true}).press('Enter');
+  const entry = page.locator('#open-tandem');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio tandem'});
+  const solve = dialog.getByRole('button',{name:'Calcola tandem'});
+  const plot = dialog.locator('#tandem-plot');
+  const loop = dialog.locator('#tandem-timing');
+  const drive = dialog.locator('#tandem-drive');
+  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  await plot.waitFor();
+  const previous = await loop.innerText();
+  const initialDrive = await drive.innerText();
+  const sequence = await page.evaluate(()=>window.__previewSequence);
+  assert.equal(await plot.locator('.bb').count(),2);
+  assert.equal(await plot.locator('.chain').count(),2);
+  await boom.fill('0');
+  assert.equal(await boom.evaluate(el=>el.validity.rangeUnderflow),true);
+  assert.equal(await dialog.getByRole('button',{name:'Scarica parametri JSON'}).isDisabled(),true);
+  await boom.fill('805');
+  await solve.press('Enter');
+  await dialog.locator('#tandem-freshness').waitFor({state:'hidden'});
+  assert.notEqual(await loop.innerText(),previous);
+  assert.equal(await drive.innerText(),initialDrive);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-tandem-mobile.png')});
+  await dialog.getByText('Sincronizzazione e trasmissione finale',{exact:true}).press('Enter');
+  const line = dialog.getByLabel('Linea sincronizzazione posteriore (mm)');
+  await line.fill('49');
+  await solve.press('Enter');
+  await loop.filter({hasText:'Fuori piano di 4 mm'}).waitFor();
+  assert.equal(await plot.locator('.chain.timing').count(),0);
+  assert.equal(await plot.locator('.chain.final-drive').count(),1);
+  await line.fill('45');
+  await solve.press('Enter');
+  await plot.locator('.chain.timing').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica parametri JSON'}).press('Enter')]);
+  assert.equal(JSON.parse(await fs.readFile(await file.path(),'utf8')).boom_x_mm,805);
+  assert.equal(await page.evaluate(()=>window.__previewSequence),sequence);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
+}
+
+async function exerciseBakfiets(page) {
+  await openPanel(page,'panel-cockpit','Enter');
+  const entry = page.locator('#open-bakfiets');
+  const details = page.getByText('Cargo a passo lungo',{exact:true});
+  await details.press('Enter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio cargo a passo lungo'});
+  const angle = dialog.getByLabel('Angolo manubrio (°)',{exact:true});
+  const plot = dialog.locator('#bakfiets-plot');
+  const solve = dialog.getByRole('button',{name:'Calcola posa'});
+  const save = dialog.getByRole('button',{name:'Scarica parametri JSON'});
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  const before = await page.evaluate(() => window.__previewSequence);
+  assert.equal(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
+  assert.equal(await plot.getAttribute('aria-label'),'Pianta della cinematica cargo');
+  const neutral = await plot.locator('.tie-rod').getAttribute('points');
+  await angle.fill('71');
+  assert.equal(await angle.evaluate(el=>el.validity.rangeOverflow),true);
+  assert.equal(await save.isDisabled(),true);
+  await angle.fill('30');
+  await solve.press('Enter');
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  assert.notEqual(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
+  assert.notEqual(await plot.locator('.tie-rod').getAttribute('points'),neutral);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-bakfiets-mobile.png')});
+  await dialog.getByLabel('Vista dello studio').selectOption('side');
+  assert.equal(await plot.getAttribute('aria-label'),'Profilo laterale dello studio cargo');
+  assert.equal(await plot.locator('.ground').count(),1);
+  const [download] = await Promise.all([page.waitForEvent('download'),save.press('Enter')]);
+  const config = JSON.parse(await fs.readFile(await download.path(),'utf8'));
+  assert.equal(config.front_offset_x_mm,720);
+  assert.equal(config.fork_arm_mm,75);
+  await dialog.getByText('Forcella, tirante e cassone',{exact:true}).press('Enter');
+  await dialog.getByLabel('Leva manubrio (mm)').fill('150');
+  await dialog.getByLabel('Leva forcella (mm)').fill('25');
+  await angle.fill('65');
+  await solve.press('Enter');
+  await dialog.getByText(/Posa irraggiungibile/).waitFor();
+  assert.equal(await plot.locator('.tie-rod').count(),0);
+  await dialog.getByLabel('Leva manubrio (mm)').fill('75');
+  await dialog.getByLabel('Leva forcella (mm)').fill('75');
+  await angle.fill('20');
+  await solve.press('Enter');
+  await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(() => window.__previewSequence),before);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
+}
+
 async function exerciseLean(page) {
   const ground = page.locator('#ground-metrics');
   await ground.locator('summary').press('Enter');
@@ -2177,6 +2577,7 @@ async function exerciseDrawingView(page) {
   const croppedPng = await viewportPng();
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-drawing-export');
   await lock.press('Enter');
   assert.equal(await lock.getAttribute('aria-pressed'),'false');
   await board.press('0');
@@ -2788,6 +3189,56 @@ async function exerciseMiters(page) {
   assert.deepEqual(request.miter_joints, ['down_head','down_bb_seat']);
   assert.equal(request.source_job_id, undefined);
   assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
+}
+
+async function exerciseFrameTopology(page) {
+  const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail = page.locator('#topology-details');
+  assert.equal(await detail.evaluate(el=>el.open),false);
+  await detail.locator('summary').press('Enter');
+  const entry = detail.getByRole('button',{name:'Configura topologia'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
+  const omit = dialog.getByRole('checkbox',{name:'Rimuovi il tubo orizzontale standard'});
+  const add = dialog.getByRole('button',{name:'Aggiungi tubo'});
+  const apply = dialog.getByRole('button',{name:'Applica topologia'});
+  await omit.press('Space');
+  await add.press('Enter');
+  const end = dialog.getByLabel('Attacco finale');
+  await end.selectOption('seat_tube');
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'due tubi presenti e diversi'}).waitFor();
+  await end.selectOption('down_tube');
+  assert.equal(await dialog.getByRole('alert').count(),0);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-frame-topology-mobile.png')});
+  const edited = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(edited.effective_geometry.topology.omit_top_tube,true);
+  assert.equal(edited.metrics.standover_mm,null);
+  const drawing = page.locator('#drawing');
+  const standard = drawing.locator('[data-tube="top_tube"]');
+  const extra = drawing.locator('[data-extra-tube="aggiuntivo-1"]');
+  assert.equal(await standard.count(),0);
+  assert.equal(await extra.count(),1);
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(await standard.count(),1);
+  assert.equal(await extra.count(),0);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await file.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'step-through.json',mimeType:'application/json',buffer,
+  }));
+  assert.equal(await extra.count(),1);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await dialog.getByRole('button',{name:'Rimuovi aggiuntivo-1'}).press('Enter');
+  await omit.press('Space');
+  await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(await standard.count(),1);
+  assert.equal(await extra.count(),0);
 }
 
 async function exerciseTubeProfiles(page) {
@@ -3736,6 +4187,63 @@ async function run() {
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
     await exerciseTubeProfiles(tubesPage);
+    await tubesPage.close();
+    const topologyPage = await browser.newPage({viewport:{width:390,height:844}});
+    topologyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(topologyPage);
+    await topologyPage.goto(studioUrl.href);
+    await waitUntilReady(topologyPage);
+    await exerciseFrameTopology(topologyPage);
+    await topologyPage.close();
+    const cargoSteeringPage = await browser.newPage({viewport:{width:390,height:844}});
+    cargoSteeringPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cargoSteeringPage);
+    await cargoSteeringPage.goto(studioUrl.href);
+    await waitUntilReady(cargoSteeringPage);
+    await exerciseBakfiets(cargoSteeringPage);
+    await cargoSteeringPage.close();
+    const tandemPage = await browser.newPage({viewport:{width:390,height:844}});
+    tandemPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(tandemPage);
+    await tandemPage.goto(studioUrl.href);
+    await waitUntilReady(tandemPage);
+    await exerciseTandem(tandemPage);
+    await tandemPage.close();
+    const powerUnitPage = await browser.newPage({viewport:{width:390,height:844}});
+    powerUnitPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(powerUnitPage);
+    await powerUnitPage.goto(studioUrl.href);
+    await waitUntilReady(powerUnitPage);
+    await exercisePowerUnit(powerUnitPage);
+    await powerUnitPage.close();
+    const archivePage = await browser.newPage({viewport:{width:390,height:844}});
+    archivePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(archivePage);
+    await archivePage.goto(studioUrl.href);
+    await waitUntilReady(archivePage);
+    await exerciseProjectArchive(archivePage);
+    await archivePage.close();
+    const preferencesPage = await browser.newPage({viewport:{width:390,height:844}});
+    preferencesPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(preferencesPage);
+    await preferencesPage.goto(studioUrl.href);
+    await waitUntilReady(preferencesPage);
+    await exercisePreferences(preferencesPage);
+    await preferencesPage.close();
+    const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
+    templatesPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(templatesPage);
+    await templatesPage.goto(studioUrl.href);
+    await waitUntilReady(templatesPage);
+    await exerciseProjectTemplates(templatesPage);
+    await templatesPage.close();
+    const appearancePage = await browser.newPage({viewport:{width:390,height:844}});
+    appearancePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(appearancePage);
+    await appearancePage.goto(studioUrl.href);
+    await waitUntilReady(appearancePage);
+    await exerciseAppearance(appearancePage);
+    await appearancePage.close();
     const sheetPage = await browser.newPage({viewport:{width:390,height:844}});
     sheetPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(sheetPage);

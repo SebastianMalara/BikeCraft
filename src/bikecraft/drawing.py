@@ -101,6 +101,19 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="{(x1+x2)/2:.2f}" y="{(y1+y2)/2+text_y:.2f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="26">{escape(label)}</text>')
 
+    def extra_tube_projection():
+        bounds = []
+        for tube in geometry.get('extra_tubes', []):
+            path = [tube['start'], tube['end']]
+            radius = tube['diameter_mm'] / 2
+            markup.append(f'<g data-extra-tube="{escape(tube["id"])}">')
+            polyline(path, "#375d49", tube['diameter_mm'])
+            markup.append('</g>')
+            for x, y, z in path:
+                ordinate = -z if view == 'side' else -y
+                bounds.extend([(x-radius, ordinate-radius), (x+radius, ordinate+radius)])
+        return bounds
+
     def tube_projection(role, path, diameter):
         markup.append(f'<g data-tube="{role}">')
         resolved = geometry.get("tubing", {}).get(role)
@@ -426,6 +439,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for role, tube in geometry["tubes"].items():
             tube_extents.extend(tube_projection(role, [tube["start"], tube["end"]], tube["stock"].get("od")))
         tube_extents.extend(tube_projection("seat_tube", geometry["seat_curve"]["samples"], spec.seat_od))
+        tube_extents.extend(extra_tube_projection())
         if rear_triangle:
             tube_extents.extend(rear_projection())
         else:
@@ -494,7 +508,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         markup.append("</g>")
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
+        for x, y in rear_extents + extra_tube_projection() + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

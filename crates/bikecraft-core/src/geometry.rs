@@ -140,6 +140,9 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         ("top_tube", top_seat, top, &spec.top_tube),
         ("down_tube", bb, down, &spec.down_tube),
     ] {
+        if name == "top_tube" && !spec.has_top_tube() {
+            continue;
+        }
         let length = norm(sub(end, start));
         if let Some(override_tube) = spec.tube_overrides.get(name) {
             let custom = crate::tubing::resolve(override_tube, start, end)?;
@@ -194,45 +197,50 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
                 - front_ground[0],
         )
     };
-    let start_ground = ground_xz(top_seat);
-    let end_ground = ground_xz(top);
-    let (tube_dx, tube_dz) = (
-        end_ground[0] - start_ground[0],
-        end_ground[1] - start_ground[1],
-    );
-    let tube_length = tube_dx.hypot(tube_dz);
-    let mut standover = (start_ground[1] + end_ground[1]) / 2. - ground_z
-        + tubes["top_tube"]["stock"]["od"].as_f64().unwrap() / 2. * tube_dx.abs() / tube_length;
-    if let Some(custom) = tubing.get("top_tube") {
-        let midpoint = custom["path"]["length_mm"].as_f64().unwrap() / 2.;
-        let section = custom["sections"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .min_by(|a, b| {
-                (a["s_mm"].as_f64().unwrap() - midpoint)
-                    .abs()
-                    .total_cmp(&(b["s_mm"].as_f64().unwrap() - midpoint).abs())
-            })
-            .unwrap();
-        let vector = |v: &Value| -> [f64; 3] {
-            [
-                v[0].as_f64().unwrap(),
-                v[1].as_f64().unwrap(),
-                v[2].as_f64().unwrap(),
-            ]
-        };
-        let vertical = |p: P| p[0] * sin + p[2] * cos;
-        let u = vertical(vector(&section["axis_u"]));
-        let v = vertical(vector(&section["axis_v"]));
-        let support = section["section"]["outer"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| p[0].as_f64().unwrap() * u + p[1].as_f64().unwrap() * v)
-            .fold(f64::NEG_INFINITY, f64::max);
-        standover = vertical(vector(&section["origin_mm"])) - ground_z + support;
-    }
+    let standover = if spec.has_top_tube() {
+        let start_ground = ground_xz(top_seat);
+        let end_ground = ground_xz(top);
+        let (tube_dx, tube_dz) = (
+            end_ground[0] - start_ground[0],
+            end_ground[1] - start_ground[1],
+        );
+        let tube_length = tube_dx.hypot(tube_dz);
+        let mut standover = (start_ground[1] + end_ground[1]) / 2. - ground_z
+            + tubes["top_tube"]["stock"]["od"].as_f64().unwrap() / 2. * tube_dx.abs() / tube_length;
+        if let Some(custom) = tubing.get("top_tube") {
+            let midpoint = custom["path"]["length_mm"].as_f64().unwrap() / 2.;
+            let section = custom["sections"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .min_by(|a, b| {
+                    (a["s_mm"].as_f64().unwrap() - midpoint)
+                        .abs()
+                        .total_cmp(&(b["s_mm"].as_f64().unwrap() - midpoint).abs())
+                })
+                .unwrap();
+            let vector = |v: &Value| -> [f64; 3] {
+                [
+                    v[0].as_f64().unwrap(),
+                    v[1].as_f64().unwrap(),
+                    v[2].as_f64().unwrap(),
+                ]
+            };
+            let vertical = |p: P| p[0] * sin + p[2] * cos;
+            let u = vertical(vector(&section["axis_u"]));
+            let v = vertical(vector(&section["axis_v"]));
+            let support = section["section"]["outer"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p[0].as_f64().unwrap() * u + p[1].as_f64().unwrap() * v)
+                .fold(f64::NEG_INFINITY, f64::max);
+            standover = vertical(vector(&section["origin_mm"])) - ground_z + support;
+        }
+        Some(standover)
+    } else {
+        None
+    };
     let ground_metrics = json!({"bb_height_mm":-ground_z,"standover_mm":standover,"trail_mm":trail,
         "effective_head_angle_deg":steering_z.atan2(-steering_x).to_degrees(),
         "front_center_ground_mm":front_ground[0],"rear_center_ground_mm":-rear_ground[0]});
@@ -282,6 +290,14 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]});
     if !tubing.is_empty() {
         result["tubing"] = Value::Object(tubing);
+    }
+    if !spec.has_top_tube() {
+        result["points"]["top_seat_joint"] = json!(top_seat);
+    }
+    if let Some(topology) = &spec.topology {
+        if !topology.extra_tubes.is_empty() {
+            result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
+        }
     }
     if let Some(custom) = &spec.rear_triangle {
         result["rear_triangle"] =

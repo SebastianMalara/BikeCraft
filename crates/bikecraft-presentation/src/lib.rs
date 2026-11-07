@@ -1,11 +1,13 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
+mod appearance;
 pub mod comparison;
 pub mod construction;
 pub mod morph;
 pub mod sheet;
 pub mod steering_animation;
 use bikecraft_core::{
+    appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,
     models::{frame_spec, FrameSpec},
     CoreError, CoreResult, Resources,
@@ -154,10 +156,16 @@ fn tube_projection(
     resolved: &Value,
     legacy_path: &[[f64; 3]],
     diameter: f64,
+    color: &str,
 ) -> Vec<(f64, f64)> {
-    write!(markup, "<g data-tube=\"{role}\">").unwrap();
+    let painted = if color == "#24392d" {
+        ""
+    } else {
+        " data-painted=\"true\""
+    };
+    write!(markup, "<g data-tube=\"{role}\"{painted}>").unwrap();
     let Some(sections) = resolved["sections"].as_array() else {
-        poly(markup, legacy_path, true, "#24392d", diameter);
+        poly(markup, legacy_path, true, color, diameter);
         markup.push_str("</g>");
         return Vec::new();
     };
@@ -181,8 +189,41 @@ fn tube_projection(
         })
         .collect();
     let path = swept_outline(&rings);
-    write!(markup, "<path d=\"{path}\" fill=\"#24392d\"/></g>").unwrap();
+    write!(markup, "<path d=\"{path}\" fill=\"{color}\"/></g>").unwrap();
     rings.into_iter().flatten().collect()
+}
+
+fn extra_tube_projection(
+    markup: &mut String,
+    geometry: &Value,
+    side: bool,
+    look: &Appearance,
+) -> Vec<(f64, f64)> {
+    let mut bounds = Vec::new();
+    for tube in geometry["extra_tubes"].as_array().into_iter().flatten() {
+        let points = [p(&tube["start"]), p(&tube["end"])];
+        let diameter = n(&tube["diameter_mm"]);
+        let radius = diameter / 2.;
+        write!(
+            markup,
+            r#"<g data-extra-tube="{}">"#,
+            esc(tube["id"].as_str().unwrap())
+        )
+        .unwrap();
+        poly(
+            markup,
+            &points,
+            side,
+            look.color("extra_tubes", "#375d49"),
+            diameter,
+        );
+        markup.push_str("</g>");
+        for point in points {
+            let (x, y) = project(point, side);
+            bounds.extend([(x - radius, y - radius), (x + radius, y + radius)]);
+        }
+    }
+    bounds
 }
 
 fn draw_length(style: Style, mm: f64) -> String {
@@ -211,7 +252,13 @@ fn plan_rear_dimension(
         x+8.,-left-10.).unwrap();
 }
 
-fn rear_projection(markup: &mut String, rear: &Value, side: bool, style: Style) -> Vec<(f64, f64)> {
+fn rear_projection(
+    markup: &mut String,
+    rear: &Value,
+    side: bool,
+    style: Style,
+    look: &Appearance,
+) -> Vec<(f64, f64)> {
     let mut extents = Vec::new();
     for (role, color) in [
         ("seat_left", "#829789"),
@@ -219,6 +266,12 @@ fn rear_projection(markup: &mut String, rear: &Value, side: bool, style: Style) 
         ("chain_left", "#66836d"),
         ("chain_drive", "#496956"),
     ] {
+        let target = if role.starts_with("seat_") {
+            "seat_stays"
+        } else {
+            "chain_stays"
+        };
+        let color = look.color(target, color);
         let stay = &rear["stays"][role];
         let radius = n(&stay["diameter_mm"]) / 2.;
         let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
@@ -898,7 +951,13 @@ fn render(
     front: Option<&Value>,
     seating: Option<&Value>,
     mechanical: [Option<&Value>; 8],
-    (view, layer, style): (&str, &annotations::Layer, Style),
+    (view, layer, style, look, marks): (
+        &str,
+        &annotations::Layer,
+        Style,
+        &Appearance,
+        &[ResolvedMark<'_>],
+    ),
 ) -> CoreResult<Drawing> {
     let [drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo] = mechanical;
     if view == "cockpit" {
@@ -959,7 +1018,11 @@ fn render(
                     &mut m,
                     &[p(&c["start_mm"]), p(&c["end_mm"])],
                     true,
-                    "#718b7b",
+                    if group == "fork" {
+                        look.color("fork", "#718b7b")
+                    } else {
+                        "#718b7b"
+                    },
                     n(&c["diameter_mm"]),
                 );
                 m.push_str("</g>");
@@ -970,7 +1033,7 @@ fn render(
                 &mut m,
                 &[p(&pts["fork_crown"]), front_ax],
                 true,
-                "#8b9f92",
+                look.color("fork", "#8b9f92"),
                 12.,
             );
             m.push_str("</g>");
@@ -980,7 +1043,7 @@ fn render(
             &mut m,
             &[p(&pts["head_bottom"]), p(&pts["head_top"])],
             true,
-            "#24392d",
+            look.color("head_tube", "#24392d"),
             spec.head_od,
         );
         m.push_str("</g>");
@@ -997,6 +1060,7 @@ fn render(
                 } else {
                     0.
                 },
+                look.color(role, "#24392d"),
             ));
         }
         tube_extents.extend(tube_projection(
@@ -1005,21 +1069,29 @@ fn render(
             &g["tubing"]["seat_tube"],
             &samples(&g["seat_curve"]["samples"]),
             spec.seat_od,
+            look.color("seat_tube", "#24392d"),
         ));
+        tube_extents.extend(extra_tube_projection(&mut m, g, true, look));
         if rear_triangle.is_null() {
             m.push_str(r#"<g data-view-part="seat_stays">"#);
-            poly(&mut m, &[p(&pts["seat_top"]), rear], true, "#54735e", 16.);
+            poly(
+                &mut m,
+                &[p(&pts["seat_top"]), rear],
+                true,
+                look.color("seat_stays", "#54735e"),
+                16.,
+            );
             m.push_str(r#"</g><g data-view-part="chain_stays">"#);
             poly(
                 &mut m,
                 &samples(&g["chainstay_paths"]["Drive"]["samples"]),
                 true,
-                "#54735e",
+                look.color("chain_stays", "#54735e"),
                 19.,
             );
             m.push_str("</g>");
         } else {
-            tube_extents.extend(rear_projection(&mut m, rear_triangle, true, style));
+            tube_extents.extend(rear_projection(&mut m, rear_triangle, true, style, look));
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
         ring(
@@ -1027,12 +1099,13 @@ fn render(
             p(&pts["bb"]),
             true,
             spec.bb_od / 2.,
-            "#24392d",
+            look.color("bb_shell", "#24392d"),
             3.,
             "#edf3ef",
             "",
         );
         m.push_str("</g>");
+        tube_extents.extend(appearance::artwork(&mut m, marks));
         let drop_label = if style.scale.is_none() {
             let drop = format!("{:.3}", spec.bb_drop);
             format!("{} mm", drop.trim_end_matches('0').trim_end_matches('.'))
@@ -1139,14 +1212,20 @@ fn render(
             &mut m,
             &[[0., -spec.bb_width / 2., 0.], [0., spec.bb_width / 2., 0.]],
             false,
-            "#24392d",
+            look.color("bb_shell", "#24392d"),
             spec.bb_od,
         );
         m.push_str("</g>");
         let rear_extents = if rear_triangle.is_null() {
             m.push_str(r#"<g data-view-part="chain_stays">"#);
             for stay in g["chainstay_paths"].as_object().unwrap().values() {
-                poly(&mut m, &samples(&stay["samples"]), false, "#54735e", 19.);
+                poly(
+                    &mut m,
+                    &samples(&stay["samples"]),
+                    false,
+                    look.color("chain_stays", "#54735e"),
+                    19.,
+                );
             }
             m.push_str(r#"</g><g data-view-part="dimensions">"#);
             dimension(
@@ -1161,7 +1240,7 @@ fn render(
             m.push_str("</g>");
             Vec::new()
         } else {
-            rear_projection(&mut m, rear_triangle, false, style)
+            rear_projection(&mut m, rear_triangle, false, style, look)
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
@@ -1185,6 +1264,7 @@ fn render(
         }
         for (x, y) in rear_extents
             .into_iter()
+            .chain(extra_tube_projection(&mut m, g, false, look))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -1398,8 +1478,12 @@ fn preview_inner(
         &doc
     };
     let sa = spec.seat_angle.to_radians();
-    let [sx, _, sz] = p(&geometry["tubes"]["top_tube"]["start"]);
-    let [jx, _, jz] = p(&geometry["tubes"]["top_tube"]["end"]);
+    let [sx, _, sz] = if spec.has_top_tube() {
+        p(&geometry["tubes"]["top_tube"]["start"])
+    } else {
+        p(&geometry["points"]["top_seat_joint"])
+    };
+    let [jx, _, jz] = p(&geometry["points"]["top_head_joint"]);
     let front = p(&geometry["points"]["front_axle"]);
     let rear = p(&geometry["points"]["rear_axle"]);
     let rf = spec.front_bsd / 2. + spec.front_tire_height;
@@ -1464,6 +1548,17 @@ fn preview_inner(
     } else {
         Vec::new()
     };
+    let look = frame
+        .get("appearance")
+        .map(bikecraft_core::appearance::read)
+        .transpose()?
+        .unwrap_or_default();
+    let neutral = Appearance::default();
+    let marks = if view == "side" {
+        look.resolve_marks(&geometry, &spec)?
+    } else {
+        Vec::new()
+    };
     let draw = |style: Style| {
         let layer = if view == "side" {
             annotations::build(
@@ -1491,7 +1586,13 @@ fn preview_inner(
                 cables,
                 cargo,
             ],
-            (view, &layer, style),
+            (
+                view,
+                &layer,
+                style,
+                if style.overlay { &neutral } else { &look },
+                if style.overlay { &[] } else { &marks },
+            ),
         )?;
         Ok((result, layer.data))
     };

@@ -11,14 +11,33 @@ from .models import FrameSpec
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
-from .solidcraft import compile_frame, build_frame, build_assembly, output_root
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
+from .project_archive import ProjectArchive
 from . import native_runtime
 from .annotations import AnnotationList
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 MiterJoints = list[Literal['top_head', 'down_head', 'down_bb', 'top_seat', 'down_bb_seat']]
+
+
+@mcp.tool()
+def project_archive_save(document: dict) -> dict:
+    """Archive a private local snapshot. Saving the same normalized document is idempotent."""
+    return ProjectArchive().save(document)
+
+
+@mcp.tool()
+def project_archive_list(query: str = "", limit: int = 20, before: int | None = None) -> dict:
+    """Search local revision metadata by project name, newest first. Continue with next_before."""
+    return ProjectArchive().list(query, limit, before)
+
+
+@mcp.tool()
+def project_archive_get(revision: str) -> dict:
+    """Retrieve a complete local document by the exact revision returned by the archive."""
+    return ProjectArchive().get(revision)
 
 
 @mcp.tool()
@@ -176,6 +195,65 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
     return native_runtime.run("project.lean", {
         "document": document, "side": side, "angle_deg": angle_deg, "phase": phase,
     })
+
+
+@mcp.tool()
+def project_template_extract(
+    document: dict, kind: Literal["project", "geometry", "components", "dimensions", "notes", "appearance"],
+) -> dict:
+    """Capture an independent, reusable BikeCraft template from a project."""
+    return native_runtime.run("project.template.extract", {"document": document, "kind": kind})
+
+
+@mcp.tool()
+def project_template_apply(document: dict, template: dict) -> dict:
+    """Apply a BikeCraft template atomically, preserving other groups and validating the result."""
+    return native_runtime.run("project.template.apply", {"document": document, "template": template})
+
+
+@mcp.tool()
+def project_appearance(document: dict, appearance: dict) -> dict:
+    """Replace frame colors and tube-relative decals. An empty object clears the appearance."""
+    return native_runtime.run("project.appearance", {"document":document, "appearance":appearance})
+
+
+@mcp.tool()
+def project_power_unit(document: dict, configuration: dict | None = None) -> dict:
+    """Study a crank-referenced motor or gearbox, battery, and declared mount points."""
+    payload = {"document": document}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.power_unit", payload)
+
+
+@mcp.tool()
+async def power_unit_build(document: dict, configuration: dict | None = None) -> dict:
+    """Build the frame with rectangular power-unit and battery envelopes in SolidCraft and STEP."""
+    return await build_power_unit(document, configuration)
+
+
+@mcp.tool()
+def project_tandem(document: dict, configuration: dict | None = None) -> dict:
+    """Study two tandem stations, wheelbase and both theoretical chain circuits."""
+    payload = {"document": document}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.tandem", payload)
+
+
+@mcp.tool()
+def project_bakfiets(document: dict, handlebar_deg: float = 0,
+                     configuration: dict | None = None) -> dict:
+    """Solve a long-john cargo study with separate handlebar and fork axes.
+
+    The tie rod keeps its neutral length. Report the fork pose or an
+    unreachable state, the neutral wheelbase and bucket envelope. The
+    input document is a rear-frame reference and remains unchanged.
+    """
+    payload = {"document": document, "handlebar_deg": handlebar_deg}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    return native_runtime.run("project.bakfiets", payload)
 
 
 @mcp.tool()
@@ -510,10 +588,11 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
                   paper: Literal["a4", "a3", "letter"] = "a4",
                   orientation: Literal["landscape", "portrait"] = "landscape",
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
-                  title: str = "", subtitle: str = "", grid: bool = False) -> dict:
+                  title: str = "", subtitle: str = "", grid: bool = False,
+                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en"] = "it") -> dict:
     """Render a physical SVG sheet with revision and a 50 mm paper ruler. Scale is a denominator, or null for automatic fit."""
     return native_runtime.drawing_sheet(document, view, paper=paper, orientation=orientation,
-        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid)
+        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid, font=font, language=language)
 
 
 @mcp.tool()

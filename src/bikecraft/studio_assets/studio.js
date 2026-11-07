@@ -12,6 +12,9 @@ import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
+import {bindPowerUnit} from "./power-unit.js";
+import {bindTandem} from "./tandem.js";
+import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
@@ -19,14 +22,23 @@ import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
+import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
+import {bindProjectArchive} from "./project-archive.js";
+import {bindProjectTemplates} from "./project-templates.js";
+import {bindFrameAppearance} from "./frame-appearance.js";
+import {bindFrameTopology} from "./frame-topology.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
 const fields = $("#fields");
+const preferences = bindPreferences({
+  entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
+  onChange: values => drawingParts.setDefaultGrid(values.canvas_grid),
+});
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
 async function drawingRequest(operation, payload) {
@@ -53,7 +65,7 @@ const drawingComparison = bindDrawingComparison({
   request: drawingRequest, download, onCoreError: onExportCoreError,
 });
 const drawingSheet = bindDrawingSheet({
-  entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download,
+  entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
   current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
   render: (document, view, settings) => core.request(++revision, {
     operation: "studio.sheet", view, payload: {document, settings},
@@ -112,7 +124,7 @@ const modeOptions = {
 const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
 let documentState, token, drag, geometryControls, lastResult, coreResources, retryCoreAction;
 let constraints = defaultConstraints;
-let view = "side";
+let view = preferences.current().start_view;
 let renderedView = view;
 let revision = 0;
 let timer;
@@ -215,6 +227,51 @@ const steering = bindSteering({
     else attachDrivetrain.focus();
   },
 });
+const bakfietsEntry = document.createElement("details");
+bakfietsEntry.className = "advanced-controls";
+bakfietsEntry.innerHTML = '<summary>Cargo a passo lungo</summary><button type="button" id="open-bakfiets" disabled>Studia lo sterzo remoto</button>';
+cockpitPanel.append(bakfietsEntry);
+const bakfiets = bindBakfiets({
+  entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+const tandemEntry = document.createElement("details");
+tandemEntry.className = "advanced-controls";
+tandemEntry.innerHTML = '<summary>Tandem</summary><button type="button" id="open-tandem" disabled>Studia due postazioni</button>';
+cockpitPanel.append(tandemEntry);
+const tandem = bindTandem({
+  entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+const powerUnitEntry = document.createElement("details");
+powerUnitEntry.className = "advanced-controls";
+powerUnitEntry.innerHTML = '<summary>Motore e gearbox</summary><button type="button" id="open-power-unit" disabled>Studia gruppo e batteria</button>';
+cockpitPanel.append(powerUnitEntry);
+const powerUnit = bindPowerUnit({
+  entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.power_unit", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
 const lean = bindLean({
   entry: $("#open-lean"),
   dialog: $("#lean-dialog"),
@@ -237,6 +294,50 @@ const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guar
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"));
+const projectArchive = bindProjectArchive({
+  entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
+  current: () => documentState,
+  request: (action, payload) => api("/api/archive/" + action, payload),
+  saved: document => {
+    if (document !== documentState) return;
+    savedDocumentKey = documentKey;
+    syncDocumentDirty();
+    syncControls();
+    status("Revisione archiviata.");
+  },
+  openRevision: async (revision, reportError) => {
+    if (dirty && !window.confirm("Scartare le modifiche e aprire la revisione archiviata?")) return;
+    await replaceProject(async (view, ticket) => {
+      const {document} = await api("/api/archive/get", {revision});
+      return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
+    }, {unsaved: false, message: "Revisione aperta dall’archivio.", dialog: projectArchive.dialog, reportError});
+    if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
+  },
+  download,
+});
+const projectTemplates = bindProjectTemplates({
+  entry: $("#open-project-templates"), dialog: $("#project-templates-dialog"),
+  isAssembly: () => Boolean(documentState?.assembly_version),
+  extract: async (kind) => {
+    try {
+      return await core.request(++revision, {operation: "project.template.extract",
+        payload: {document: documentState, kind}, resultOnly: true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  apply: (template, success, failure) => commitProjectEdit(
+    "project.template.apply", {template}, "Template applicato.", success, failure),
+  download,
+});
+const frameAppearance = bindFrameAppearance({
+  entry: $("#open-frame-appearance"), dialog: $("#appearance-dialog"),
+  current: () => (documentState?.frame ?? documentState)?.appearance,
+  apply: (appearance, success, failure) => commitProjectEdit(
+    "project.appearance", {appearance}, "Livrea aggiornata.", success, failure),
+});
 const componentLibrary = bindComponentLibrary({
   currentDocument: () => documentState,
   request: async (operation, payload) => {
@@ -250,6 +351,17 @@ const componentLibrary = bindComponentLibrary({
   applyDocument: (document, onSuccess, onError) =>
     commitProjectEdit(undefined, {document}, "Parte applicata al progetto.", onSuccess, onError),
   download,
+});
+const frameTopology = bindFrameTopology({
+  entry: $("#open-topology"),
+  dialog: $("#topology-dialog"),
+  current: () => lastResult?.effective_geometry.topology,
+  apply: (topology, success, failure) => commitProjectEdit(
+    "project.geometry", {changes: {topology}}, "Topologia aggiornata.", success, failure),
+  reveal: () => {
+    openInspector("panel-tubes");
+    $("#topology-details").open = true;
+  },
 });
 let rearContext = false;
 const rearTriangle = bindRearTriangle({
@@ -1885,6 +1997,9 @@ function syncTubeInspector(reset = false) {
     tubeSection.open = false;
     tubeSectionPositions.clear();
   }
+  const top = tubeMember.querySelector('option[value="top_tube"]');
+  top.disabled = Boolean(lastResult?.effective_geometry.topology?.omit_top_tube);
+  if (top.disabled && tubeMember.value === "top_tube") tubeMember.value = "down_tube";
   const role = tubeMember.value;
   const override = tubeOverride(role);
   const resolved = selectedTube();
@@ -2220,6 +2335,9 @@ function syncControls() {
   cables.setReady(ready);
   cargo.setReady(ready);
   steering.setReady(ready);
+  bakfiets.setReady(ready);
+  tandem.setReady(ready);
+  powerUnit.setReady(ready);
   workshop.setReady(ready);
   drawingAnnotations.setReady(ready && renderedView === "side");
   drawingComparison.setReady(ready && renderedView === "side");
@@ -2230,6 +2348,10 @@ function syncControls() {
   lean.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
+  frameAppearance.setReady(ready);
+  projectTemplates.setReady(ready);
+  projectArchive.setReady(ready);
+  frameTopology.setReady(ready && !frameFieldLocked("topology"));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
@@ -2298,7 +2420,8 @@ async function api(path, payload) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
+  if (path.startsWith("/api/archive/")) options.signal = AbortSignal.timeout(25_000);
+  else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) {
@@ -2311,7 +2434,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -2435,6 +2558,7 @@ function render(result, resetInputs) {
   drawingView.render(renderedView, resetInputs);
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
+  frameTopology.sync(spec.topology);
   rearTriangle.sync(result, resetInputs, renderedView);
   drawingParts.render(renderedView, resetInputs);
   syncFrontEnd(result.front_end, result.front_hub_fit);
@@ -2716,6 +2840,10 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
   try {
     const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
     recordEdit(result.document);
+    if (operation === "project.template.apply") {
+      view = viewForProject(view, result.document);
+      nameInput.value = result.effective_geometry.name;
+    }
     render(result, false);
     status(message);
     succeeded = true;
@@ -2909,6 +3037,11 @@ drawing.addEventListener("click", event => {
   if (rear) {
     openInspector("panel-tubes");
     rearTriangle.select(rear.dataset.rearPart);
+    return;
+  }
+  const extra = event.target.closest("[data-extra-tube]");
+  if (extra) {
+    frameTopology.open(extra.dataset.extraTube);
     return;
   }
   const tube = event.target.closest("[data-tube]");
@@ -3270,6 +3403,11 @@ $("#save").addEventListener("click", () => {
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
+  const grid = svg.querySelector('rect[fill="url(#bike-grid)"]');
+  if (drawing.dataset.grid === "hide" && grid?.getAttribute("display") === "none") {
+    grid.remove();
+    svg.querySelector("#bike-grid")?.remove();
+  }
   if (drawing.dataset.rearClearPlan === "true") {
     for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain]")) overlay.remove();
   }

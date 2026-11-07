@@ -37,6 +37,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "down_tube",
     "tube_overrides",
     "rear_triangle",
+    "topology",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -169,6 +170,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "evidence",
                 "origin_format",
                 "drawing_annotations",
+                "appearance",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -240,7 +242,13 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         }
     }
     for field in FIELDS {
-        if ["tube_overrides", "rear_triangle", "seat_joint_inset"].contains(field)
+        if [
+            "tube_overrides",
+            "rear_triangle",
+            "seat_joint_inset",
+            "topology",
+        ]
+        .contains(field)
             && geometry.get(*field).is_none()
             && !evidence.contains_key(*field)
         {
@@ -256,6 +264,12 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         let rows = crate::annotations::read(value)?;
         if !rows.is_empty() {
             document["drawing_annotations"] = json!(rows);
+        }
+    }
+    if let Some(value) = p.get("appearance") {
+        let look = crate::appearance::read(value)?;
+        if !look.is_empty() {
+            document["appearance"] = json!(look);
         }
     }
     Ok(document)
@@ -287,6 +301,9 @@ pub fn compare(before: &Value, after: &Value) -> CoreResult<Value> {
     let mut report = json!({"requires_geometry_rebuild":!geometry_changes.is_empty(),"geometry_changes":geometry_changes,"evidence_changes":changes("evidence",FIELDS),"constraints_changes":changes("constraints",CONSTRAINT_FIELDS),"origin_format_changed":a["origin_format"]!=b["origin_format"]});
     if a["drawing_annotations"] != b["drawing_annotations"] {
         report["drawing_annotations_changed"] = true.into();
+    }
+    if a["appearance"] != b["appearance"] {
+        report["appearance_changed"] = true.into();
     }
     Ok(report)
 }

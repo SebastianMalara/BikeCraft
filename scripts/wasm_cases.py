@@ -21,6 +21,7 @@ def main():
     manifest = json.loads((FIXTURES / 'manifest.json').read_text())
     documents = {entry['id']: json.loads((FIXTURES / entry['path']).read_text())
                  for entry in manifest['documents']}
+    documents['step_through'] = json.loads((ROOT / 'examples/step-through-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -40,11 +41,51 @@ def main():
     add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
+    for label, document, angle, options in [
+        ('cargo-steering-neutral', road, 0, {}),
+        ('cargo-steering-step-through', documents['step_through'], 22, {}),
+        ('cargo-steering-turned', assembly, -43, {'handlebar_arm_mm':66, 'fork_arm_mm':92}),
+        ('cargo-steering-unreachable', road, 65, {'handlebar_arm_mm':150, 'fork_arm_mm':25}),
+        ('cargo-steering-invalid', road, 71, {}),
+    ]:
+        add(label, 'project.bakfiets', {'document':document, 'handlebar_deg':angle, 'configuration':options})
+    for label, document, options in [
+        ('tandem-standard', road, {}),
+        ('tandem-mounted', assembly, {'stoker_bb_z_mm':26,'timing_captain_teeth':44}),
+        ('tandem-step-through', documents['step_through'], {'boom_x_mm':780}),
+        ('tandem-off-plane', road, {'timing_stoker_line_mm':49}),
+        ('tandem-invalid', road, {'boom_x_mm':0}),
+    ]:
+        add(label, 'project.tandem', {'document':document, 'configuration':options})
+    for label, document, options in [
+        ('power-unit-default', road, {}),
+        ('power-unit-step-through', documents['step_through'], {'battery_mount':'downtube_outer'}),
+        ('power-unit-gearbox', road, {'kind':'gearbox','rotation_deg':31,'battery_mount':'none'}),
+        ('power-unit-mount', road, {'mount_pairs':[
+            {'unit_mm':[20,0,0],'frame_mm':[20,0,0]}, {'unit_mm':[-20,0,0],'frame_mm':[-18,0,0]}]}),
+        ('power-unit-missing-rack', road, {'battery_mount':'rear_rack'}),
+    ]:
+        add(label, 'project.power_unit', {'document':document, 'configuration':options})
+    look = json.loads((ROOT / 'examples/appearance-study.json').read_text())
+    add('appearance-road', 'project.appearance', {'document':road,'appearance':look})
+    add('appearance-assembly', 'project.appearance', {'document':assembly,'appearance':look})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
     add('drawing-annotations', 'project.annotations', {'document':road, 'annotations':annotation_rows})
     add('drawing-annotations-assembly', 'project.annotations', {'document':assembly, 'annotations':annotation_rows})
+    template_source = copy.deepcopy(assembly)
+    template_source['frame']['appearance'] = look
+    template_source['frame']['drawing_annotations'] = [*annotation_rows, {
+        'id':'note','kind':'note','label':'Controllo','anchors':[{'kind':'datum','datum':'bb'}],'offset_mm':0,
+    }]
+    for kind in ('project','geometry','components','dimensions','notes','appearance'):
+        payload = {'document':template_source,'kind':kind}
+        add('template-extract-'+kind,'project.template.extract',payload)
+        reference = execute({'contract_version':1,'operation':'project.template.extract','payload':payload})
+        assert reference['ok'], reference
+        add('template-apply-'+kind,'project.template.apply',
+            {'document':road,'template':reference['result']['template']})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
@@ -64,6 +105,19 @@ def main():
         'values':{'effective_top_tube':565,'top_tube_angle':11}})
     add('miter-top-seat', 'frame.miter', {'document':raised_seat, 'joint':'top_seat','template_format':'dxf'})
     add('workshop-top-seat', 'frame.workshop', {'document':raised_seat})
+    add('workshop-step-through', 'frame.workshop', {'document':documents['step_through']})
+    bent_step = copy.deepcopy(documents['step_through'])
+    bent_step['seat_bend_offset'] = 20
+    bent_step['topology']['extra_tubes'][0]['start']['fraction'] = .9
+    add('step-through-bent-host', 'frame.solve', {'document':bent_step})
+    add('step-through-bag', 'assembly.cargo', {'document':documents['step_through'],
+        'changes':{'frame_bag':{'outline_mm':[[0,240],[250,240],[250,340],[0,340]]}}})
+    add('step-through-bag-needs-outline', 'assembly.cargo', {'document':documents['step_through'],
+        'changes':{'frame_bag':{}}})
+    add('step-through-edit', 'project.geometry', {'document':road,
+        'changes':{'topology':documents['step_through']['topology']}})
+    add('step-through-restore', 'project.geometry', {'document':documents['step_through'],
+        'changes':{'topology':None}})
     add('workshop-road', 'frame.workshop', {'document':road})
     add('workshop-bent', 'frame.workshop', {'document':documents['bent_seat'],
         'setup':{'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}})
@@ -581,7 +635,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}
@@ -690,34 +744,53 @@ def main():
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'python':native_preview(annotated,'side')})
+    painted = by_label['appearance-assembly']['result']['document']
+    for view in ('side', 'top'):
+        previews.append({'label':'painted-'+view,'document':painted,'view':view,
+                         'python':native_preview(painted,view)})
     sheets = []
     for label, document, view, settings in [
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
+        ('painted-side', painted, 'side', {}),
+        ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
     ]:
         payload = {'document':document,'view':view,'settings':settings}
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
-    pdf_pages = [sheets[0]['payload'], sheets[1]['payload']]
+    pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
+    pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
     assert pdf_result['ok'], pdf_result
     pdf = {
         'sheets':[{'svg':case['native']['result']['svg'],'page_mm':case['native']['result']['sheet']['page_mm']}
-                  for case in sheets[:2]],
+                  for case in pdf_cases],
         'base64':pdf_result['result']['content_base64'],
     }
     images = []
-    for format, width in [('png', 640), ('jpg', 320), ('bmp', 260)]:
-        payload = {'document': annotated, 'view': 'side', 'format': format, 'width_px': width}
+    for document, format, width in [
+        (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
+        (painted, 'png', 640),
+    ]:
+        payload = {'document': document, 'view': 'side', 'format': format, 'width_px': width}
         native = native_execute({'contract_version':1,'operation':'studio.raster','payload':payload})
         assert native['ok'], native
         images.append({
-            'svg':previews[-1]['python']['svg'],
+            'svg':native_preview(document,'side')['svg'],
             'settings':{'format':format,'size':{'kind':'width','width_px':width}},
             'base64':native['result']['content_base64'],
         })
+    mono = next(case for case in sheets if case['label'] == 'monospaced-english')
+    raster_payload = {**mono['payload'], 'format':'png', 'dpi':72}
+    raster = native_execute({'contract_version':1,'operation':'studio.raster','payload':raster_payload})
+    assert raster['ok'], raster
+    images.append({
+        'svg':mono['native']['result']['svg'],
+        'settings':{'format':'png','size':{'kind':'paper','dpi':72,'page_mm':mono['native']['result']['sheet']['page_mm']}},
+        'base64':raster['result']['content_base64'],
+    })
     construction = {
         'documents':[road, gravel, assembly],
         'fields':['bb_drop_mm', 'reach_mm', 'wheelbase_frame_mm', 'wheelbase_ground_mm', 'head_angle_ground_deg'],

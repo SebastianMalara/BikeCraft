@@ -52,6 +52,8 @@ def seat_segments(curve):
 
 
 def tube_path(geometry, spec, frontend, tube):
+    if tube == 'top_tube' and not spec.has_top_tube:
+        raise ValueError('The standard top tube is absent from this topology')
     points = geometry['points']
     custom = geometry.get('tubing', {}).get(tube)
     if custom:

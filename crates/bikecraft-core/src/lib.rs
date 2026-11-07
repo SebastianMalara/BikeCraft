@@ -2,7 +2,9 @@
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 mod accessories;
 pub mod annotations;
+pub mod appearance;
 pub mod assembly;
+mod bakfiets;
 mod brakes;
 mod cables;
 mod cargo;
@@ -19,6 +21,7 @@ mod mass_properties;
 mod miter_exports;
 mod miters;
 pub mod models;
+mod power_unit;
 pub mod projects;
 mod pump;
 mod rack;
@@ -27,6 +30,9 @@ pub mod rear_gap;
 pub mod rear_triangle;
 mod seating;
 mod steering;
+mod tandem;
+pub mod templates;
+mod topology;
 pub mod tubing;
 mod workshop;
 pub use workshop::write_csv_row;
@@ -112,9 +118,15 @@ pub const OPERATIONS: &[&str] = &[
     "frame.workshop",
     "project.geometry",
     "project.annotations",
+    "project.appearance",
+    "project.template.extract",
+    "project.template.apply",
     "project.rear_triangle",
     "project.steering",
     "project.lean",
+    "project.bakfiets",
+    "project.tandem",
+    "project.power_unit",
     "assembly.solve",
     "assembly.front_end",
     "assembly.seating",
@@ -188,6 +200,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
+        "project.appearance" => &["document", "appearance"],
+        "project.template.extract" => &["document", "kind"],
+        "project.template.apply" => &["document", "template"],
         "project.geometry" => &[
             "document",
             "changes",
@@ -203,6 +218,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
+        "project.tandem" | "project.power_unit" => &["document", "configuration"],
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -258,6 +275,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     };
     check_payload(p, fields)?;
     match operation {
+        "project.bakfiets" => bakfiets::study(p, resources),
+        "project.tandem" => tandem::study(p, resources),
+        "project.power_unit" => power_unit::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);
@@ -294,6 +314,18 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::normalize(document)
             }
         }
+        "project.template.extract" => {
+            templates::extract(object_member(p, "document")?, member(p, "kind")?)
+        }
+        "project.template.apply" => templates::apply(
+            object_member(p, "document")?,
+            object_member(p, "template")?,
+            resources,
+        ),
+        "project.appearance" => appearance::apply(
+            object_member(p, "document")?,
+            object_member(p, "appearance")?,
+        ),
         "project.annotations" => {
             annotations::apply(object_member(p, "document")?, member(p, "annotations")?)
         }

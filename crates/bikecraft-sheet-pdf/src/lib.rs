@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 const FONT: &[u8] = include_bytes!("../assets/DejaVuSans.ttf");
 const FAMILY: &str = "DejaVu Sans";
+const MONO_FONT: &[u8] = include_bytes!("../assets/DejaVuSansMono.ttf");
+const MONO_FAMILY: &str = "DejaVu Sans Mono";
 pub const MAX_PAGES: usize = 20;
 const MAX_SHEET_BYTES: usize = 4_000_000;
 const MAX_EXPORT_INPUT_BYTES: usize = 24_000_000;
@@ -31,16 +33,36 @@ fn svg_options() -> usvg::Options<'static> {
     };
     options.fontdb_mut().load_font_data(FONT.to_vec());
     options.fontdb_mut().set_sans_serif_family(FAMILY);
+    options.fontdb_mut().load_font_data(MONO_FONT.to_vec());
+    options.fontdb_mut().set_monospace_family(MONO_FAMILY);
     options
 }
 
 fn missing_glyph(xml: &roxmltree::Document<'_>) -> Option<char> {
-    let face = ttf_parser::Face::parse(FONT, 0).expect("bundled TrueType font");
-    xml.descendants()
-        .filter(|node| node.is_text() && node.ancestors().any(|p| p.has_tag_name("text")))
-        .filter_map(|node| node.text())
-        .flat_map(str::chars)
-        .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
+    let sans = ttf_parser::Face::parse(FONT, 0).expect("bundled sans font");
+    let mono = ttf_parser::Face::parse(MONO_FONT, 0).expect("bundled mono font");
+    for node in xml.descendants().filter(|node| node.is_text()) {
+        if !node.ancestors().any(|parent| parent.has_tag_name("text")) {
+            continue;
+        }
+        let family = node
+            .ancestors()
+            .find_map(|parent| parent.attribute("font-family"));
+        let face = if family.is_some_and(|name| name.starts_with(MONO_FAMILY)) {
+            &mono
+        } else {
+            &sans
+        };
+        if let Some(missing) = node
+            .text()
+            .into_iter()
+            .flat_map(str::chars)
+            .find(|&c| !c.is_whitespace() && face.glyph_index(c).is_none())
+        {
+            return Some(missing);
+        }
+    }
+    None
 }
 
 fn glyph_error(format: &str, missing: char) -> String {
