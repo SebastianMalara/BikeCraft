@@ -62,6 +62,21 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def assembly_pump(document: dict, changes: dict | None) -> dict:
+    """Set or remove a tube-relative frame pump and check its tube clearance.
+
+    Patch tube, reference (start/end), distance_mm, clock_deg, offset_mm,
+    tilt_deg, extended_length_mm, travel_mm, compression_mm and
+    barrel_diameter_mm. Use head_at_anchor and head_roll_deg to orient the
+    head. Pass null to remove the pump. Bounds cover installed, extended
+    and full travel against the selected tube envelope only.
+    """
+    updated = native_runtime.run("assembly.pump", {"document": document, "changes": changes})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "pump": result.get("pump")}
+
+
+@mcp.tool()
 def assembly_fenders(document: dict, changes: dict) -> dict:
     """Edit wheel-relative front or rear fenders and report tire clearance.
 

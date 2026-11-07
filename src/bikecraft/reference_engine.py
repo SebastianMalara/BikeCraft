@@ -85,6 +85,10 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
+class AssemblyPump(DocumentPayload):
+    changes: dict | None
+
+
 class AssemblyFenders(DocumentPayload):
     changes: dict
 
@@ -123,7 +127,7 @@ class TubeCut(ContractModel):
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
-             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders,
+             'project.lean': LeanPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyPump,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
@@ -160,6 +164,15 @@ def _json_ready(value):
 
 
 def _dispatch(operation, payload):
+    if operation == 'assembly.pump':
+        from .pump import FramePump
+        doc = promote_assembly(load_project(payload.document))
+        previous = doc.pump.model_dump(mode='json') if doc.pump else {}
+        pump = None if payload.changes is None else FramePump.model_validate({**previous, **payload.changes})
+        updated = doc.model_copy(update={'pump': pump})
+        if pump:
+            resolve_assembly(updated)
+        return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.fenders':
         from .fenders import apply_fender_changes
         doc = promote_assembly(load_project(payload.document))

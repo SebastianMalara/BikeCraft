@@ -53,12 +53,22 @@ impl Cylinder {
         })
     }
     fn signed_distance(&self, point: Vector) -> f64 {
-        let v = sub(point, self.start);
-        let longitudinal = dot(v, self.axis);
-        let radial = norm(sub(v, scale(self.axis, longitudinal))) - self.radius;
-        let cap = (-longitudinal).max(longitudinal - self.length);
-        radial.max(0.).hypot(cap.max(0.)) + radial.max(cap).min(0.)
+        cylinder_distance(point, self.start, self.axis, self.length, self.radius)
     }
+}
+
+pub(crate) fn cylinder_distance(
+    point: Vector,
+    start: Vector,
+    axis: Vector,
+    length: f64,
+    radius: f64,
+) -> f64 {
+    let v = sub(point, start);
+    let longitudinal = dot(v, axis);
+    let radial = norm(sub(v, scale(axis, longitudinal))) - radius;
+    let cap = (-longitudinal).max(longitudinal - length);
+    radial.max(0.).hypot(cap.max(0.)) + radial.max(cap).min(0.)
 }
 
 fn number(v: &Value) -> CoreResult<f64> {

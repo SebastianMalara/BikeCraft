@@ -227,6 +227,13 @@ def main():
             'fore_aft_reference': 'heel', 'fore_aft_mm': 175, 'length_mm': 290}}}})
     add('pedal_fit_bad_reference', 'assembly.drivetrain', {'document': shoes,
         'changes': {'pedal_fit': {'right': {'fore_aft_mm': 270}}}})
+    pump_doc = seat_control_step('pump-mount', 'assembly.pump', {'document': road, 'changes': {}})
+    add('pump-resolve', 'assembly.solve', {'document': pump_doc})
+    stroke_pump = seat_control_step('pump-stroke', 'assembly.pump', {'document': pump_doc,
+        'changes': {'travel_mm': 80, 'compression_mm': 80, 'tilt_deg': -4, 'offset_mm': 25}})
+    add('pump-stroke-resolve', 'assembly.solve', {'document': stroke_pump})
+    seat_control_step('pump-remove', 'assembly.pump', {'document': stroke_pump, 'changes': None})
+    add('pump-invalid-travel', 'assembly.pump', {'document': road, 'changes': {'compression_mm': 31}})
     fender_doc = seat_control_step('fender-setup', 'assembly.fenders', {'document': road, 'changes': {
         'front': {'start_deg': 24, 'sweep_deg': 143, 'stay': {'eyelet_x_mm': 5}},
         'rear': {'inner_width_mm': 20, 'gap_mm': 3, 'lip_depth_mm': 35, 'fixed_inner_radius_mm': 348}}})
@@ -429,6 +436,10 @@ def main():
     documents['advanced_tubing'] = tubing_document
     add('steering-bounded-tube', 'project.steering', {
         'document': tubing_document, 'analysis': 'front', 'angle_deg': 25, 'step_deg': 30})
+    shaped_pump = seat_control_step('pump-bent-host', 'assembly.pump', {'document': tubing_document,
+        'changes': {'tube': 'seat_tube', 'reference': 'end', 'distance_mm': 180, 'clock_deg': 45,
+                    'head_at_anchor': False, 'head_roll_deg': 90}})
+    add('pump-bent-resolve', 'assembly.solve', {'document': shaped_pump})
     shaped_mounts = seat_control_step('accessory-rolled-tubes', 'assembly.accessories', {'document': tubing_document,
         'mounts': [{'id': 'case', 'clock_deg': 45, 'equipment': 'cage'},
                    {'id': 'seat', 'tube': 'seat_tube', 'distance_mm': 120, 'clock_deg': -90}]})

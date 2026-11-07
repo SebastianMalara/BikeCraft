@@ -166,6 +166,17 @@
       "proof_suite": "tests/test_mass_properties.py"
     },
     {
+      "id": "assembly.pump",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "changes"],
+      "result": "updated assembly with a frame pump configured on a selected tube",
+      "fixtures": [],
+      "independent_proof": "Parallel cylinders bound a known clearance, a mounted pump clears while its extended pose overlaps, and a rolled oval on a circular bend sets the anchor.",
+      "proof_suite": "tests/test_pump.py",
+      "tests": ["test_parallel_pump_bounds_and_stroke", "test_pump_on_bent_rolled_tube_follows_reference_and_roll", "test_pump_errors_and_mass_inventory", "test_pump_feeds_svg_and_cad"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "assembly.fenders",
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],

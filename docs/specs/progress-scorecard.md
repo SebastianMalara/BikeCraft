@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera tre famiglie assenti
 
 ## Come leggere la tabella
 
-Il campione comprende **38 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **39 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -60,6 +60,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S36 · BC-010 | Inclinare la bici mantenendo entrambe le gomme tangenti e trovare il primo contatto di pedale o pedivella | V | V | V | ? | [Contratto](lean-study.md) · [Prove](../../tests/test_lean.py). Sterzo dritto e componenti rigidi di studio. |
 | S37 · BC-011 | Posizionare boss e una gabbia generica su tubi o forcella e verificare l’allineamento | V | V | V | ? | [Contratto](accessory-mounts.md) · [Prove e CAD](../../tests/test_accessories.py). Supporti e materiali di studio. |
 | S38 · BC-011 | Posizionare i parafanghi e misurare la luce fra guscio e pneumatico | V | V | V | ? | [Contratto](fenders.md) · [Prove e CAD](../../tests/test_fenders.py). Gusci e aste di studio. |
+| S39 · BC-011 | Posizionare una pompa comprimibile e verificare la luce sul tubo lungo la corsa | V | V | V | ? | [Contratto](frame-pump.md) · [Prove e CAD](../../tests/test_pump.py). Pompa e tubo di studio. |
 
 ## Maturità e prossima rilevazione
 

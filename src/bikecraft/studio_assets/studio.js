@@ -5,6 +5,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
+import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
 import {bindLean} from "./lean.js";
@@ -261,6 +262,13 @@ const fenders = bindFenders({
   dialog: $("#fender-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
     "assembly.fenders", {changes}, "Parafanghi aggiornati.", onSuccess, onError),
+});
+
+const pump = bindPump({
+  panel: accessoryPanel,
+  dialog: $("#pump-dialog"),
+  apply: (changes, onSuccess, onError) => commitProjectEdit(
+    "assembly.pump", {changes}, "Pompa aggiornata.", onSuccess, onError),
 });
 
 const frontEndPanel = $("#front-end-panel");
@@ -1033,7 +1041,7 @@ const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da ri
 const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
 const massLabels = {
   frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
-  accessory_mounts: "Attacchi e accessori", fender_set: "Parafanghi e aste",
+  accessory_mounts: "Attacchi e accessori", fender_set: "Parafanghi e aste", frame_pump: "Pompa da telaio",
   front_brake: "Freno anteriore", rear_brake: "Freno posteriore", rear_derailleur: "Deragliatore posteriore",
   fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
   seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
@@ -1914,6 +1922,7 @@ function syncControls() {
   brakes.setReady(ready);
   accessories.setReady(ready);
   fenders.setReady(ready);
+  pump.setReady(ready);
   steering.setReady(ready);
   lean.setReady(ready);
   componentLibrary.setReady(ready);
@@ -2136,6 +2145,7 @@ function render(result, resetInputs) {
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   accessories.sync(documentState, result.accessories);
   fenders.sync(documentState, result.fenders);
+  pump.sync(documentState, result.pump);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   $("#wheelbase").textContent = result.metrics.wheelbase.toFixed(1) + " mm";
@@ -2550,6 +2560,11 @@ fields.addEventListener("input", event => {
   }
 });
 drawing.addEventListener("click", event => {
+  if (event.target.closest("[data-pump]")) {
+    openInspector("panel-tubes");
+    pump.open();
+    return;
+  }
   const fender = event.target.closest("[data-fender]");
   if (fender) {
     openInspector("panel-tubes");

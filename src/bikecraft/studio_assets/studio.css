@@ -240,3 +240,9 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #fender-stay-fields[hidden] { display: none; }
 #fender-summary { margin-block: 8px; padding-left: 20px; }
 [data-fender] { cursor: pointer; }
+
+#pump-dialog { width: min(650px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#pump-dialog form { display: grid; gap: 10px; }
+#pump-error { background: #fff1eb; color: #9a2c17; padding: 8px; }
+#pump-summary ul { margin-block: 6px; padding-left: 20px; }
+[data-pump] { cursor: pointer; }

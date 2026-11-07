@@ -100,7 +100,7 @@ fn angle(a: Vector, b: Vector) -> f64 {
     distance(cross(a, b), [0.; 3]).atan2(dot(a, b))
 }
 
-enum Piece {
+pub(crate) enum Piece {
     Line(Vector, Vector),
     Arc {
         entry: Vector,
@@ -140,13 +140,28 @@ impl Piece {
     }
 }
 
-enum Host<'a> {
+pub(crate) enum Host<'a> {
     Standard(Vec<Piece>, f64),
     Custom(&'a TubeOverride, Vector, Vector, f64),
 }
 
+pub(crate) struct TubeSample {
+    pub(crate) origin: Vector,
+    pub(crate) tangent: Vector,
+    section: Option<Value>,
+    radius: f64,
+}
+impl TubeSample {
+    pub(crate) fn surface_radius(&self, outward: Vector) -> CoreResult<f64> {
+        match &self.section {
+            Some(section) => section_radius(section, outward),
+            None => Ok(self.radius),
+        }
+    }
+}
+
 impl<'a> Host<'a> {
-    fn for_tube(
+    pub(crate) fn for_tube(
         tube: &str,
         geometry: &Value,
         spec: &'a FrameSpec,
@@ -220,14 +235,14 @@ impl<'a> Host<'a> {
         ))
     }
 
-    fn length(&self) -> f64 {
+    pub(crate) fn length(&self) -> f64 {
         match self {
             Self::Standard(pieces, _) => pieces.iter().map(Piece::length).sum(),
             Self::Custom(_, _, _, length) => *length,
         }
     }
 
-    fn anchor(&self, mut s: f64, radians: f64) -> CoreResult<(Vector, Vector, Vector)> {
+    pub(crate) fn sample(&self, mut s: f64) -> CoreResult<TubeSample> {
         let (origin, tangent, section, fallback) = match self {
             Self::Custom(stock, start, end, _) => {
                 let section = sample_section(stock, *start, *end, s)?;
@@ -254,14 +269,24 @@ impl<'a> Host<'a> {
                 (origin, tangent, None, *radius)
             }
         };
+        Ok(TubeSample {
+            origin,
+            tangent,
+            section,
+            radius: fallback,
+        })
+    }
+
+    pub(crate) fn anchor(&self, s: f64, radians: f64) -> CoreResult<(Vector, Vector, Vector)> {
+        let sample = self.sample(s)?;
         let (sn, cs) = radians.sin_cos();
-        let outward = add(scale(LEFT, cs), scale(cross(tangent, LEFT), sn));
-        let radius = if let Some(section) = section {
-            section_radius(&section, outward)?
-        } else {
-            fallback
-        };
-        Ok((add(origin, scale(outward, radius)), tangent, outward))
+        let outward = add(scale(LEFT, cs), scale(cross(sample.tangent, LEFT), sn));
+        let radius = sample.surface_radius(outward)?;
+        Ok((
+            add(sample.origin, scale(outward, radius)),
+            sample.tangent,
+            outward,
+        ))
     }
 }
 
