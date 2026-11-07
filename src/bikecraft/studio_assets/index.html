@@ -255,13 +255,14 @@
               </div>
               <p id="seating-error" class="dialog-error" hidden></p>
             </section>
-            <section class="group drivetrain-panel" id="drivetrain-panel" aria-label="Guarnitura e cassetta">
+            <section class="group drivetrain-panel" id="drivetrain-panel" aria-label="Componenti e rapporti della trasmissione">
               <button id="attach-drivetrain" type="button" disabled>Aggiungi trasmissione</button>
               <div id="drivetrain-details" hidden>
                 <p>Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
                 <div class="actions" role="group" aria-label="Componenti della trasmissione">
                   <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings">Guarnitura</button>
                   <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette">Cassetta</button>
+                  <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur">Deragliatore</button>
                 </div>
                 <div class="input-grid" id="drivetrain-primary"></div>
                 <dl class="drivetrain-metrics">
@@ -281,6 +282,26 @@
                   <summary>Pignoni della cassetta</summary>
                   <div class="drivetrain-rows"></div>
                   <button type="button" data-add-drivetrain="cassette">Aggiungi pignone</button>
+                </details>
+                <details id="drivetrain-rear-derailleur" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="rear-derailleur">
+                  <summary>Deragliatore posteriore</summary>
+                  <label for="rear-derailleur-type">Deragliatore nel progetto</label>
+                  <select id="rear-derailleur-type">
+                    <option value="none">Assente</option>
+                    <option value="study">Modello di studio</option>
+                  </select>
+                  <div id="rear-derailleur-editor" hidden>
+                    <div class="input-grid" id="rear-derailleur-primary"></div>
+                    <p>L’angolo della gabbia parte dalla verticale verso il basso ed è positivo verso la guarnitura.</p>
+                    <p id="rear-derailleur-metrics"></p>
+                    <p id="rear-derailleur-route" role="status"></p>
+                    <details class="advanced-controls">
+                      <summary>Posizione e denti delle pulegge</summary>
+                      <div class="input-grid" id="rear-derailleur-advanced"></div>
+                      <p>L’angolo superiore parte dalla verticale verso il basso ed è positivo verso il retro.</p>
+                    </details>
+                    <p>Quote ai cerchi primitivi. La regolazione, il percorso reale e la lunghezza di montaggio dipendono dai componenti.</p>
+                  </div>
                 </details>
                 <details id="drivetrain-advanced" class="advanced-controls">
                   <summary>Dimensioni e linea catena</summary>

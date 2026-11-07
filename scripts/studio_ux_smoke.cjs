@@ -414,6 +414,64 @@ async function exerciseDriveSizing(page) {
   assert.deepEqual(reopened.drivetrain.metrics.sizing, supplied.drivetrain.metrics.sizing);
 }
 
+async function exerciseRearDerailleur(page) {
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const panel = page.locator('#drivetrain-rear-derailleur');
+  assert.equal(await panel.getAttribute('open'), null);
+  const select = page.getByRole('button', {name: 'Deragliatore', exact: true});
+  await select.press('Space');
+  assert.equal(await select.getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
+  const type = page.getByLabel('Deragliatore nel progetto', {exact: true});
+  const added = await editAndReadPreview(page, () => type.selectOption('study'));
+  const route = page.locator('#drawing [data-drivetrain-part="chain_route"]');
+  assert.equal(added.drivetrain.rear_derailleur.route.status, 'resolved');
+  assert.equal(await route.count(), 1);
+
+  const cage = page.getByLabel('Interasse pulegge (mm)', {exact: true});
+  const overlap = await editAndReadPreview(page, () => cage.fill('25'));
+  assert.equal(overlap.drivetrain.rear_derailleur.route.status, 'overlapping_pitch_circles');
+  assert.equal(await route.count(), 0);
+  assert.match(await page.locator('#rear-derailleur-route').innerText(), /sovrapposti/);
+  const revised = await editAndReadPreview(page, () => cage.fill('85'));
+  assert.equal(revised.drivetrain.rear_derailleur.cage_length_mm, 85);
+
+  const advanced = panel.getByText('Posizione e denti delle pulegge', {exact: true});
+  await advanced.press('Enter');
+  const teeth = page.getByLabel('Denti puleggia superiore', {exact: true});
+  await teeth.fill('11.5');
+  await page.locator('#rear-derailleur-guide_teeth[aria-invalid="true"]').waitFor();
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await cage.inputValue(), '85');
+  await page.getByRole('button', {name: 'Cassetta', exact: true}).press('Enter');
+  assert.equal(await panel.getAttribute('open'), null);
+  await page.locator('#drawing [data-drivetrain-part="derailleur_guide"] circle').first().dispatchEvent('click');
+  assert.equal(await select.getAttribute('aria-pressed'), 'true');
+  assert.equal(await cage.inputValue(), '85');
+  const shifted = await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('9'));
+  assert.match(await page.locator('#rear-derailleur-metrics').innerText(), /Pignone 36 denti/);
+  assert.notDeepEqual(shifted.drivetrain.rear_derailleur.guide_center_mm, revised.drivetrain.rear_derailleur.guide_center_mm);
+  await assertNoHorizontalOverflow(page);
+  await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-rear-derailleur-mobile.png')});
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  assert.equal(JSON.parse(bytes).drivetrain.rear_derailleur.cage_length_mm, 85);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.drivetrain.rear_derailleur, shifted.drivetrain.rear_derailleur);
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await select.press('Space');
+  const removed = await editAndReadPreview(page, () => type.selectOption('none'));
+  assert.equal(removed.drivetrain.rear_derailleur, undefined);
+  assert.equal(await route.count(), 0);
+}
+
 async function exerciseDiscBrakes(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
   const panel = page.locator('#brake-panel');
@@ -2005,6 +2063,13 @@ async function run() {
     await sizingPage.goto(studioUrl.href);
     await waitUntilReady(sizingPage);
     await exerciseDriveSizing(sizingPage);
+
+    const derailleurPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    derailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(derailleurPage);
+    await derailleurPage.goto(studioUrl.href);
+    await waitUntilReady(derailleurPage);
+    await exerciseRearDerailleur(derailleurPage);
 
     const brakePage = await browser.newPage({viewport: {width: 390, height: 844}});
     brakePage.on('pageerror', (error) => pageErrors.push(error.message));

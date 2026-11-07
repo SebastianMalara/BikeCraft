@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const IDS: [(&str, &str); 16] = [
+const IDS: [(&str, &str); 17] = [
     ("frame", "Frame"),
     ("front_wheel", "Front wheel"),
     ("rear_wheel", "Rear wheel"),
@@ -20,6 +20,7 @@ const IDS: [(&str, &str); 16] = [
     ("pedal_left", "Left pedal"),
     ("front_brake", "Front brake"),
     ("rear_brake", "Rear brake"),
+    ("rear_derailleur", "Rear derailleur"),
     ("pedal_right", "Right pedal"),
 ];
 fn one() -> u32 {
@@ -301,6 +302,9 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
     }
     if !doc["drivetrain"].is_null() {
         ids.extend(["crankset", "cassette", "pedal_left", "pedal_right"]);
+        if !doc["drivetrain"]["rear_derailleur"].is_null() {
+            ids.push("rear_derailleur");
+        }
     }
     for (side, id) in [("front", "front_brake"), ("rear", "rear_brake")] {
         if !doc["brakes"][side].is_null() {
@@ -341,8 +345,18 @@ fn snapshot(doc: &Value, id: &str) -> Value {
         result["drivetrain"] = doc["drivetrain"].clone();
         if let Some(parameters) = result["drivetrain"].as_object_mut() {
             parameters.remove("sizing");
+            parameters.remove("rear_derailleur");
         }
         result["generator_revisions"]["drivetrain"] = json!("0.1.0");
+    }
+    if id == "rear_derailleur" {
+        let drive = &doc["drivetrain"];
+        let cog_index = drive["selected_cog"].as_u64().unwrap_or_default() as usize;
+        result["rear_derailleur"] = json!({
+            "pose":drive["rear_derailleur"], "chain_pitch_mm":drive["chain_pitch_mm"],
+            "cog":drive["cassette"][cog_index]
+        });
+        result["generator_revisions"]["rear_derailleur"] = json!("0.1.0");
     }
     if let Some(side) = id.strip_suffix("_brake") {
         result["brake"] = doc["brakes"][side].clone();

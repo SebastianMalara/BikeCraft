@@ -524,6 +524,8 @@ fn mechanical_projection(
         let id = c["id"].as_str().unwrap();
         let group = if family == "brake" {
             id.split('_').next().unwrap()
+        } else if id.starts_with("derailleur_") {
+            "rear-derailleur"
         } else if id.starts_with("cog_") {
             "cassette"
         } else {
@@ -600,6 +602,19 @@ fn mechanical_projection(
             _ => return Err(CoreError::validation("Unsupported mechanical primitive")),
         }
         m.push_str("</g>");
+    }
+    if let Some(points) = d["rear_derailleur"]["route"]["points_mm"]
+        .as_array()
+        .filter(|points| family == "drivetrain" && !points.is_empty())
+    {
+        let projected: Vec<_> = points.iter().map(|point| project(p(point), side)).collect();
+        let coords = projected
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{y:.3}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        write!(m, r##"<g data-drivetrain="rear-derailleur" data-drivetrain-part="chain_route"><polyline points="{coords}" fill="none" stroke="#71522e" stroke-width="3" stroke-dasharray="6 4" stroke-linejoin="round"/></g>"##).unwrap();
+        extent.extend(projected);
     }
     Ok(extent)
 }

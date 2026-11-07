@@ -29,6 +29,18 @@ async def test_real_stdio_domain_tools(tmp_path):
             candidate = transmission['drivetrain']['metrics']['sizing']['candidates'][0]
             assert candidate['length_mm'] == 1100
             assert candidate['center_distance_mm'] == pytest.approx(440)
+            shifted = decode_result(await s.call_tool('assembly_drivetrain', {
+                'document': created['document'], 'changes': {'rear_derailleur': {}}}))
+            assert shifted['drivetrain']['rear_derailleur']['route']['status'] == 'resolved'
+            revised = decode_result(await s.call_tool('project_geometry', {
+                'document': shifted['document'], 'drivetrain_changes': {'selected_cog': 8,
+                    'rear_derailleur': {'pitch_gap_mm': 12, 'cage_length_mm': 80}}}))
+            pose = decode_result(await s.call_tool('assembly_solve', {
+                'document': revised['document']}))['drivetrain']['rear_derailleur']
+            assert pose['pitch_gap_mm'] == 12
+            assert pose['cage_length_mm'] == 80
+            assert pose['guide_center_mm'][1] == -26
+
             assert 'assembly_brakes' in names
             braking = decode_result(await s.call_tool('assembly_brakes', {
                 'document': created['document'], 'changes': {'front': {'rotor_diameter_mm': 180}}}))

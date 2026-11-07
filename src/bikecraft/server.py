@@ -171,7 +171,11 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     Set changes.sizing to {mode: derailleur|single_speed|belt, extra_pairs,
     belt_pitch_mm, belt_teeth}. The sizing metric estimates discrete links or
     evaluates supplied belt tooth counts and the modeled axle travel.
-    Null sizing restores the default derailleur estimate.
+    Null sizing restores the default derailleur estimate. Set
+    changes.rear_derailleur to an object ({} for the generic pose) or null
+    to remove it. Pose fields: pitch_gap_mm, cage_length_mm, guide_angle_deg,
+    cage_angle_deg, guide_teeth and tension_teeth. The resulting drivetrain
+    includes pulley centers and a schematic tangent route in the selected gear.
     """
     result = native_runtime.run("assembly.drivetrain", {"document": document, "changes": changes or {}})
     result["drivetrain"] = native_runtime.run("assembly.solve", {"document": result["document"]})["drivetrain"]
