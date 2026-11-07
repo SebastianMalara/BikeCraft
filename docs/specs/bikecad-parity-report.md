@@ -326,3 +326,9 @@ P75 passa a parziale nel report di implementazione. Studio, CLI e MCP esportano 
 ## Incremento BC-017 · GIF delle pose di sterzo
 
 Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revisione del progetto. I campioni usano gli stessi assi e limiti di clearance dello studio della sterzata. Verificati entrambi i canali del motore, file animato, angoli distinti, recupero e interfaccia. P75 resta parziale per animazione rider e confronto diretto. Il registro BikeCAD Pro resta **1/90**. [Contratto](drawing-morph.md#gif-dello-sterzo)
+
+## Incremento BC-018 · Inquadratura e scala della vista
+
+P78 passa a parziale nel report di implementazione. Studio adatta, ingrandisce e sposta le tre proiezioni. Il blocco conserva i pixel CSS per millimetro al variare della geometria e durante i cambi di vista, progetto e dimensione della finestra. Le prove leggono la trasformazione SVG effettiva, verificano l’ancoraggio al puntatore e distinguono l’export della vista intera dall’inquadratura corrente. Il confronto diretto con BikeCAD Pro resta aperto. Il registro resta **1/90**. [Contratto](drawing-view.md)
+
+Per P76 e P77 le regressioni Studio coprono apertura, salvataggio JSON e riapertura, annulla/ripeti e ripristino delle quote. Le prove riguardano il formato e la cronologia di BikeCraft. Le due voci restano aperte nel registro diretto. [Prove Studio](../../scripts/studio_ux_smoke.cjs)
