@@ -208,7 +208,7 @@ P55 estende la configurazione a tre famiglie di attacco anteriore, con altezza i
 
 ## Incremento BC-014 · Freni a pattino
 
-P57 comprende anche attacco a foro centrale o due perni, pattini allineati al profilo generico del cerchio e portata radiale. È possibile avere disco e pattino su ruote diverse. I test indipendenti coprono assi e larghezze, variazione di BSD, perni inclinati, sporgenza, cambio tipo e JSON. SolidCraft ha verificato 11 corpi di studio con riapertura nativa e STEP. Il confronto interno copre 160 casi WASM e 125 anteprime. Restano interfacce di forcella e ponticelli, compatibilità e misura su componenti reali. **P57 resta parziale e da confrontare direttamente con BikeCAD.** [Contratto e prove](disc-brake-assembly.md#freni-a-pattino) · [Guida ai perni](https://bikecad.ca/canti_bosses).
+P58 comprende attacco a foro centrale o due perni, pattini allineati al profilo generico del cerchio e portata radiale. È possibile avere disco e pattino su ruote diverse. I test indipendenti coprono assi e larghezze, variazione di BSD, perni inclinati, sporgenza, cambio tipo e JSON. SolidCraft ha verificato 11 corpi di studio con riapertura nativa e STEP. Il confronto interno copre 160 casi WASM e 125 anteprime. Restano interfacce di forcella e ponticelli, compatibilità e misura su componenti reali. **P58 resta parziale e da confrontare direttamente con BikeCAD.** [Contratto e prove](disc-brake-assembly.md#freni-a-pattino) · [Guida ai perni](https://bikecad.ca/canti_bosses).
 
 ## Aggiornamento a ogni PR
 
