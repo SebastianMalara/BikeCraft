@@ -17,7 +17,7 @@ const presetCopy = {
   rigid_mtb: ["MTB rigida", "Geometria indicativa da mountain bike con forcella rigida."],
 };
 const groups = [
-  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
+  ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["handlebar_x", "Manubrio dal BB · X"], ["handlebar_z", "Manubrio dal BB · Z"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
   ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
@@ -28,14 +28,17 @@ const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
 const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle"]);
 const rearGapKey = "rear_wheel_gap";
 const pedalHeightKey = "pedal_axle_height";
+const handlebarMode = "handlebar_xy";
+const handlebarFields = new Map([["handlebar_x", "reach"], ["handlebar_z", "stack"]]);
 const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height", pedalHeightKey]);
-const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey, ...handlebarFields.keys()]);
 const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
   effective_top_tube_stack: ["Orizzontale effettivo + stack", ["effective_top_tube", "stack"], "L’orizzontale effettivo va dalla sommità dello sterzo alla proiezione della corda del piantone."],
   effective_top_tube_angle: ["Orizzontale effettivo + inclinazione", ["effective_top_tube", "top_tube_angle"], "L’inclinazione segue la linea fra la sommità del piantone e la giunzione alta sullo sterzo."],
   front_center_head_length: ["Avancentro + lunghezza sterzo", ["front_center", "head_length"], "Distanza orizzontale dal BB all’asse anteriore nelle coordinate del telaio, a stack fisso."],
+  [handlebarMode]: ["Manubrio dal BB", [...handlebarFields.keys()], "Centro del morsetto rispetto al BB, in avanti (X) e in alto (Z) nel telaio. Reach e stack si adattano quando cambi attacco o spessori."],
 };
 const defaultConstraints = {mode: "reach_stack", rear_mode: "chainstay", bb_mode: "bb_drop", locked_fields: [], frame_locked: false};
 let documentState, token, drag, geometryControls, lastResult, coreResources, retryCoreAction;
@@ -1227,6 +1230,9 @@ function geometryErrorMessage(error) {
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
     return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
   }
+  if (constraints.mode === handlebarMode && /Locked geometry fields cannot change: .*(reach|stack)/.test(message)) {
+    return "La posizione del manubrio richiede di spostare lo sterzo. Sblocca il telaio o le quote reach e stack interessate.";
+  }
   return rearGapReasons.get(message) ?? seatingPositionErrors.get(message) ?? message;
 }
 const geometrySections = new Map();
@@ -1240,7 +1246,8 @@ for (const [title, entries] of groups) {
   if (title === "Piantone" || title === "Catalogo tubi") legacyTubeSections.push(section);
   if (title === "Posizione") {
     addModeSelector(section, "mode", "control-mode", "Quote di riferimento anteriori",
-      Object.entries(modeOptions).map(([key, [label]]) => [key, label]), (value) => modeOptions[value][2]);
+      Object.entries(modeOptions).map(([key, [label]]) => [key, label]),
+      (value) => modeOptions[value][2] + (documentState?.front_end ? "" : " Aggiungi forcella e cockpit per pilotare dal manubrio."));
   }
   if (title === "Carro e movimento") {
     addModeSelector(section, "rear_mode", "rear-mode", "Quota di riferimento del carro",
@@ -1846,6 +1853,8 @@ function syncGeometry(spec, wheels) {
     select.value = constraints[key];
     help.textContent = helpText(constraints[key]);
   }
+  const barAvailable = Number.isFinite(geometryControls.handlebar_x) && Number.isFinite(geometryControls.handlebar_z);
+  modeSelectors.get("mode").select.querySelector(`option[value="${handlebarMode}"]`).disabled = !barAvailable;
   modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
     !gapDrives && (!gapAvailable || constraints.bb_mode !== "bb_drop");
   modeSelectors.get("bb_mode").select.querySelector('option[value="bb_height"]').disabled = gapDrives;
@@ -1865,17 +1874,18 @@ function syncGeometry(spec, wheels) {
   ].filter(Boolean).join(" ");
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
-    const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key)
-      || (key === pedalHeightKey && constraints.locked_fields.includes("bb_drop"));
+    const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key);
+    const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(drivenField);
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
-    field.hidden = customized || (key === pedalHeightKey && !pedalAvailable);
+    const missingComponent = (key === pedalHeightKey && !pedalAvailable) || (handlebarFields.has(key) && !barAvailable);
+    field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
       input.disabled = locked || customized;
       continue;
     }
-    const unavailable = (key === rearGapKey && !gapAvailable) || (key === pedalHeightKey && !pedalAvailable);
+    const unavailable = missingComponent || (key === rearGapKey && !gapAvailable);
     input.disabled = customized || unavailable;
     input.hidden = unavailable;
     const derived = pairedFields.has(key) && !active.has(key);

@@ -962,6 +962,11 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .map(|r| &r["front_end"])
         .filter(|v| !v.is_null());
+    if let Some(front) = front_end {
+        let bar = &front["datums"]["handlebar_center"];
+        controls["handlebar_x"] = bar[0].clone();
+        controls["handlebar_z"] = bar[2].clone();
+    }
     let seating = resolved
         .as_ref()
         .map(|r| &r["seating"])

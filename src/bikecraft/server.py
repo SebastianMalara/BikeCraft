@@ -194,7 +194,8 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
 @mcp.tool()
 def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None,
-                     seating_changes: dict | None = None, drivetrain_changes: dict | None = None) -> dict:
+                     seating_changes: dict | None = None, drivetrain_changes: dict | None = None,
+                     front_end_changes: dict | None = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -209,6 +210,9 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     With a mounted drivetrain, values.pedal_axle_height drives BB drop from the
     pedal axle's lowest height above ground (mm). Omit it in later edits to keep
     the active height, including when updating crank_length_mm via drivetrain_changes.
+    With a mounted cockpit, mode="handlebar_xy" and values containing handlebar_x
+    and handlebar_z (mm) drive the bar clamp center from the BB in frame coordinates.
+    Omit the pair in subsequent edits to preserve it, including via front_end_changes.
     """
     payload = {"document": document.model_dump(mode="json"), "mode": mode,
                "values": values, "changes": changes, "constraints": constraints}
@@ -216,6 +220,8 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
         payload["seating_changes"] = seating_changes
     if drivetrain_changes is not None:
         payload["drivetrain_changes"] = drivetrain_changes
+    if front_end_changes is not None:
+        payload["front_end_changes"] = front_end_changes
     result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result

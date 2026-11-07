@@ -29,6 +29,13 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
         return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
         raise ValueError("Edit the mounted wheel to change tire dimensions")
+    front_end = document.front_end
+    if front_end_changes:
+        if front_end is None:
+            raise ValueError("Aggiungi prima forcella e cockpit.")
+        from .frontend import FrontEndSpec
+        front_end = FrontEndSpec.model_validate({**front_end.model_dump(mode="json"), **front_end_changes})
+    front_ends = (document.front_end, front_end) if front_end is not None else None
     drivetrain = document.drivetrain
     if drivetrain_changes:
         if drivetrain is None:
@@ -72,7 +79,8 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
                        if getattr(effective_after, key) != getattr(effective_before, key)}
     original = document.frame.model_copy(update={"geometry": effective_before})
     updated = apply_geometry_transaction(original, changes={**changes, **mounted_changes},
-                                         mode=mode, values=values, constraints=constraints, crank_lengths=crank_lengths)
+                                         mode=mode, values=values, constraints=constraints,
+                                         crank_lengths=crank_lengths, front_ends=front_ends)
     if seating is not None and seating.position_control is not None:
         from .seating import solve_position_control, SeatingSpec
         from .projects import geometry_controls
@@ -82,7 +90,12 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
             selected=updated.constraints.mode
             keys={'reach_stack':('reach','stack'), 'effective_top_tube_stack':('effective_top_tube','stack'),
                   'effective_top_tube_angle':('effective_top_tube','top_tube_angle'),
-                  'front_center_head_length':('front_center','head_length')}[selected]
+                  'front_center_head_length':('front_center','head_length'),
+                  'handlebar_xy':('handlebar_x','handlebar_z')}[selected]
+            if selected == 'handlebar_xy':
+                from .frontend import handlebar_center
+                x, _, z = handlebar_center(front_end, updated.geometry)
+                controls.update(handlebar_x=x, handlebar_z=z)
             selected_values={key:controls[key] for key in keys}
             rear=updated.constraints.rear_mode; bb=updated.constraints.bb_mode
             selected_values[rear]=controls[rear]
@@ -93,7 +106,8 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
                                                                   'locked_fields':document.frame.constraints.locked_fields})
             updated=apply_geometry_transaction(updated.model_copy(update={'constraints':original_locks}),
                                                changes={'seat_angle':angle},mode=selected,values=selected_values,
-                                               crank_lengths=(crank, crank) if crank is not None else None)
+                                               crank_lengths=(crank, crank) if crank is not None else None,
+                                               front_ends=(front_end, front_end) if front_end is not None else None)
             updated=updated.model_copy(update={'constraints':final_constraints})
         seating=SeatingSpec.model_validate({**seating.model_dump(mode='json'),'exposed_length_mm':exposure})
     # Mounted wheels own tire dimensions; retain the standalone frame's stored values.
@@ -101,11 +115,6 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     for key in WHEEL_DRIVEN_FIELDS:
         data["geometry"][key] = getattr(document.frame.geometry, key)
         data["evidence"][key] = document.frame.evidence[key].model_dump(mode="json")
-    front_end = document.front_end
-    if front_end_changes:
-        if front_end is None:
-            raise ValueError("Aggiungi prima forcella e cockpit.")
-        front_end = {**front_end.model_dump(mode="json"), **front_end_changes}
     updated = AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating, drivetrain=drivetrain,
                                mass_properties=document.mass_properties, component_presets=document.component_presets)
     if mass_properties_changes:

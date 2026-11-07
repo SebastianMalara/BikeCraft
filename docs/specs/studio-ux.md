@@ -75,6 +75,12 @@ Il gruppo **Sella** conserva selezione e controlli per componente. In **Quote pi
 
 Smoke desktop, 390 px e reflow 720 px passati: altezza persistente, X/Z, offset, compressione, modi senza spostamento, blocchi, valori impossibili, undo/redo e riapertura. Tastiera e zoom reale 200% verificati in Chrome (1440×913/DPR 1 → 720×456/DPR 2), inclusi focus e modifica target. Screen reader non provato. [Desktop](../images/saddle-position-desktop.png) · [Mobile](../images/saddle-position-mobile.png).
 
+### Contratto BC-012 · Coordinate manubrio dal BB
+
+In **Geometria telaio → Posizione**, il menu **Quote di riferimento anteriori** resta sotto **Modalità e quote calcolate**. Con un cockpit montato, **Manubrio dal BB** rende X e Z visibili fra le quote primarie e sposta reach e stack tra i risultati. Il selettore spiega il riferimento; in assenza di cockpit indica come attivarlo. La lunghezza dell’attacco resta in **Forcella e cockpit**. Un blocco impedisce la modifica che richiederebbe di spostare lo sterzo e mostra l’errore con il recupero esistente. [Contratto](parametric-components.md#coordinate-pilotanti-del-manubrio).
+
+Il percorso dedicato a 390 px verifica modifica target, cambio attacco, blocco, recupero e JSON. Lo smoke generale passa anche su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, il menu e la modifica sono stati verificati da tastiera con focus visibile e senza scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/handlebar-position-zoom200.png).
+
 ### Contratto BC-012 · Altezza minima asse pedale
 
 Il progettista con trasmissione montata sceglie la quota nel selettore del BB in **Carro e movimento**. La quota attiva compare nel gruppo principale e il drop passa tra i risultati. Il selettore spiega il punto di misura, la necessità della trasmissione e la combinazione con la distanza ruota–piantone. La modifica della lunghezza pedivella resta nel gruppo **Trasmissione**. Le modifiche sono annullabili e le quote bloccate usano il recupero dell’ispettore. [Contratto e accesso MCP](ground-metrics.md#altezza-minima-asse-pedale).

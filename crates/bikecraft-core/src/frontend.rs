@@ -165,6 +165,18 @@ struct Cylinder {
     diameter_mm: f64,
 }
 
+pub(crate) fn handlebar_offset(front: &FrontEnd, steering: Vector) -> Vector {
+    let height =
+        front.upper_headset_stack_mm + front.spacer_stack_mm + front.stem_clamp_height_mm / 2.;
+    let forward = [steering[2], 0., -steering[0]];
+    let (sin, cos) = front.stem_angle_deg.to_radians().sin_cos();
+    let direction = add(scale(forward, cos), scale(steering, sin));
+    add(
+        scale(steering, height),
+        scale(direction, front.stem_length_mm),
+    )
+}
+
 pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
     let points = &geometry["points"];
     let steering = vector(&geometry["steering_axis"])?;
@@ -179,10 +191,7 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
     let stem_base = along(upper, front.spacer_stack_mm);
     let steerer_top = along(stem_base, front.stem_clamp_height_mm);
     let stem_center = along(stem_base, front.stem_clamp_height_mm / 2.);
-    let forward = [steering[2], 0., -steering[0]];
-    let (sin, cos) = front.stem_angle_deg.to_radians().sin_cos();
-    let direction = add(scale(forward, cos), scale(steering, sin));
-    let bar_center = add(stem_center, scale(direction, front.stem_length_mm));
+    let bar_center = add(head_top, handlebar_offset(front, steering));
     let half_old = front.fork_hub_old_mm / 2.;
     let steerer_diameter = front.steerer_diameter_mm;
     let bar_diameter = front.handlebar_clamp_diameter_mm;

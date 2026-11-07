@@ -44,6 +44,22 @@ class FrontEndSpec(StrictModel):
         return self
 
 
+def handlebar_offset(front_end: FrontEndSpec, steering_axis):
+    """Offset from the top of the head tube to the handlebar clamp center."""
+    u = steering_axis
+    height = front_end.upper_headset_stack_mm + front_end.spacer_stack_mm + front_end.stem_clamp_height_mm/2
+    forward = [u[2], 0, -u[0]]
+    angle = math.radians(front_end.stem_angle_deg)
+    direction = add(scale(forward, math.cos(angle)), scale(u, math.sin(angle)))
+    return add(scale(u, height), scale(direction, front_end.stem_length_mm))
+
+
+def handlebar_center(front_end: FrontEndSpec, frame):
+    angle = math.radians(frame.head_angle)
+    offset = handlebar_offset(front_end, [-math.cos(angle), 0, math.sin(angle)])
+    return add([frame.reach, 0, frame.stack], offset)
+
+
 def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     """Resolve all proxies once for both drawings and CAD compilers."""
     p = geometry['points']; u = geometry['steering_axis']
@@ -57,11 +73,7 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     stem_base = along(upper, front_end.spacer_stack_mm)
     steerer_top = along(stem_base, front_end.stem_clamp_height_mm)
     stem_center = along(stem_base, front_end.stem_clamp_height_mm/2)
-    # f is the forward unit perpendicular to the steering axis in the frame plane.
-    f = [u[2], 0, -u[0]]
-    angle = math.radians(front_end.stem_angle_deg)
-    direction = add(scale(f, math.cos(angle)), scale(u, math.sin(angle)))
-    bar_center = add(stem_center, scale(direction, front_end.stem_length_mm))
+    bar_center = add(p['head_top'], handlebar_offset(front_end, u))
     crown = p['fork_crown']; axle = p['front_axle']; half_old = front_end.fork_hub_old_mm/2
     cylinder('fork_steerer', crown, steerer_top, front_end.steerer_diameter_mm)
     cylinder('fork_crown', add(crown,[0,-half_old,0]), add(crown,[0,half_old,0]), front_end.fork_blade_diameter_mm*1.4)

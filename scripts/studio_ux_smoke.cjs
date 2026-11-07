@@ -367,6 +367,58 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 
+async function exerciseHandlebarPosition(page) {
+  const frontMode = page.locator('#control-mode');
+  const advanced = frontMode.locator('xpath=ancestor::details[1]');
+  await assertOpenPanel(page, 'panel-geometry');
+  await advanced.locator('summary').press('Enter');
+  assert.equal(await frontMode.locator('option[value="handlebar_xy"]').isDisabled(), true);
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
+  await openPanel(page, 'panel-geometry', 'Enter');
+  if (await advanced.getAttribute('open') === null) await advanced.locator('summary').press('Enter');
+  const chosen = await editAndReadPreview(page, () => frontMode.selectOption('handlebar_xy'));
+  assertExactPosition(chosen, mounted);
+  await advanced.locator('summary').press('Space');
+  const x = page.getByLabel('Manubrio dal BB · X (mm)', {exact: true});
+  const z = page.getByLabel('Manubrio dal BB · Z (mm)', {exact: true});
+  assert.equal(await x.isEditable(), true);
+  assert.equal(await z.isEditable(), true);
+  assert.equal(await page.locator('#field-reach').isVisible(), false);
+  const target = Math.round(chosen.controls.handlebar_x + 8);
+  const moved = await editAndReadPreview(page, () => x.fill(String(target)));
+  assert.ok(Math.abs(moved.controls.handlebar_x - target) < 1e-8);
+  assert.ok(Math.abs(moved.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+  await assertNoHorizontalOverflow(page);
+  await x.locator('xpath=ancestor::section[1]').screenshot({path: path.join(artifacts, 'bikecraft-ux-handlebar-mobile.png')});
+
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await page.locator('[data-select-front-end="stem"]').press('Enter');
+  const stem = page.locator('#front-end-stem_length_mm');
+  const lengthened = await editAndReadPreview(page, () => stem.fill(String(mounted.document.front_end.stem_length_mm + 10)));
+  assert.ok(Math.abs(lengthened.controls.handlebar_x - target) < 1e-8);
+  assert.ok(Math.abs(lengthened.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+  assert.ok(lengthened.controls.reach < moved.controls.reach);
+  await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
+  await stem.fill(String(mounted.document.front_end.stem_length_mm + 20));
+  await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(), /Sblocca il telaio/);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await stem.inputValue()), mounted.document.front_end.stem_length_mm + 10);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const download = await downloadPromise;
+  const bytes = await fs.readFile(await download.path());
+  assert.equal(JSON.parse(bytes).frame.constraints.mode, 'handlebar_xy');
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.ok(Math.abs(reopened.controls.handlebar_x - target) < 1e-8);
+  assert.ok(Math.abs(reopened.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+}
+
 async function exerciseMass(page) {
   const item = page.getByLabel('Elemento della distinta');
   const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
@@ -1755,6 +1807,13 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+
+    const barPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    barPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(barPage);
+    await barPage.goto(studioUrl.href);
+    await waitUntilReady(barPage);
+    await exerciseHandlebarPosition(barPage);
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.
     const zoomProxy = await browser.newPage({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2 });

@@ -40,11 +40,15 @@ def reference_preview(document, view="side"):
     resolved = resolve_assembly(document) if isinstance(document, AssemblyDocument) else None
     spec = effective_frame(document) if resolved else document.geometry
     geometry = resolved["geometry"] if resolved else solve(spec)
+    controls = geometry_controls(
+        document.frame.model_copy(update={"geometry": spec}) if resolved else document,
+        document.drivetrain.crank_length_mm if resolved and document.drivetrain else None)
+    if resolved and resolved.get("front_end"):
+        center = resolved["front_end"]["datums"]["handlebar_center"]
+        controls.update(handlebar_x=center[0], handlebar_z=center[2])
     return {
         "document": document.model_dump(mode="json"),
-        "controls": geometry_controls(
-            document.frame.model_copy(update={"geometry": spec}) if resolved else document,
-            document.drivetrain.crank_length_mm if resolved and document.drivetrain else None),
+        "controls": controls,
         "constraints": (document.frame if resolved else document).constraints.model_dump(mode="json"),
         "effective_geometry": spec.model_dump(mode="json"),
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),

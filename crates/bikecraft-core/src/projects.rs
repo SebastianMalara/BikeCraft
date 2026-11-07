@@ -166,14 +166,15 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    apply_geometry_with_crank(document, payload, resources, None)
+    apply_geometry_with_components(document, payload, resources, None, None)
 }
 
-pub(crate) fn apply_geometry_with_crank(
+pub(crate) fn apply_geometry_with_components(
     document: &Value,
     payload: &Value,
     resources: &Resources,
     crank_lengths: Option<(f64, f64)>,
+    front_ends: Option<(&crate::frontend::FrontEnd, &crate::frontend::FrontEnd)>,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -264,6 +265,36 @@ pub(crate) fn apply_geometry_with_crank(
     if mode.is_some() != values.is_some() {
         return Err(err("Mode and values must be supplied together"));
     }
+    if mode.unwrap_or(&d["constraints"]["mode"]) == "handlebar_xy" {
+        let (old_front, front) =
+            front_ends.ok_or_else(|| err("Handlebar coordinates require a mounted cockpit"))?;
+        if changes.is_some_and(|c| c.get("reach").is_some() || c.get("stack").is_some()) {
+            return Err(err(
+                "Reach and stack are derived when handlebar coordinates drive the geometry",
+            ));
+        }
+        let offset = |front, geometry| {
+            let (sin, cos) = number(geometry, "head_angle")?.to_radians().sin_cos();
+            Ok(crate::frontend::handlebar_offset(front, [-cos, 0., sin]))
+        };
+        let [dx, _, dz] = offset(front, &d["geometry"])?;
+        let (x, z) = if let Some(target) = values {
+            let coordinate = |key| {
+                number(target, key).map_err(|_| {
+                    err("handlebar_xy requires finite handlebar_x and handlebar_z coordinates")
+                })
+            };
+            (coordinate("handlebar_x")?, coordinate("handlebar_z")?)
+        } else {
+            let [old_dx, _, old_dz] = offset(old_front, &original)?;
+            (
+                number(&original, "reach")? + old_dx,
+                number(&original, "stack")? + old_dz,
+            )
+        };
+        set(&mut d["geometry"], "reach", x - dx)?;
+        set(&mut d["geometry"], "stack", z - dz)?;
+    }
     if let (Some(mode), Some(values)) = (mode, values) {
         let mode = mode
             .as_str()
@@ -273,6 +304,7 @@ pub(crate) fn apply_geometry_with_crank(
             "effective_top_tube_stack" => &["effective_top_tube", "stack"],
             "effective_top_tube_angle" => &["effective_top_tube", "top_tube_angle"],
             "front_center_head_length" => &["front_center", "head_length"],
+            "handlebar_xy" => &["handlebar_x", "handlebar_z"],
             _ => return Err(err("Unknown geometry control mode")),
         };
         let v = values
@@ -351,6 +383,7 @@ pub(crate) fn apply_geometry_with_crank(
                 set(g, "stack", stack)?;
                 set(g, "reach", ett - stack * cot)?;
             }
+            "handlebar_xy" => {}
             _ => {
                 set(g, "head_length", number(values, "head_length")?)?;
                 let reach = number(g, "reach")? + number(values, "front_center")? - axle(g)?.0;

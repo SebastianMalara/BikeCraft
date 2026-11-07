@@ -63,6 +63,15 @@ async def test_real_stdio_domain_tools(tmp_path):
             drop=decode_result(await s.call_tool('assembly_front_end', {
                 'document':attached['document'], 'changes':{'handlebar_kind':'drop','drop_flare_deg':18}}))
             assert drop['document']['front_end']['handlebar_kind'] == 'drop'
+            bar_x, _, bar_z = resolved['front_end']['datums']['handlebar_center']
+            pilot_bar=decode_result(await s.call_tool('project_geometry', {
+                'document':drop['document'], 'mode':'handlebar_xy', 'constraints':{'locked_fields':[]},
+                'values':{'handlebar_x':bar_x, 'handlebar_z':bar_z}}))
+            changed_bar=decode_result(await s.call_tool('project_geometry', {
+                'document':pilot_bar['document'], 'front_end_changes':{'stem_length_mm':115}}))
+            assert changed_bar['controls']['handlebar_x'] == pytest.approx(bar_x)
+            assert changed_bar['controls']['handlebar_z'] == pytest.approx(bar_z)
+            assert changed_bar['document']['frame']['geometry']['reach'] < pilot_bar['document']['frame']['geometry']['reach']
             cockpit=decode_result(await s.call_tool('assembly_draw', {'document':drop['document'],'view':'cockpit'}))
             assert 'data-component="handlebar"' in cockpit['svg']
             assert (await s.call_tool('frame_draw', {'spec':{}, 'view':'cockpit'})).isError

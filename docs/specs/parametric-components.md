@@ -55,6 +55,16 @@ Nella prima PR gli assi e la posa del telaio provengono da `geometry.solve()`. L
 
 A valle della posa in coordinate telaio, si calcola l'assetto a terra dalle due circonferenze esterne risolte. Si applica l'assetto all'intero assieme e si registra il sistema di coordinate della vista o dell'export. Per la prima PR usare la posa telaio come default CAD, conservando la possibilità di una vista a terra. Le viste tecniche con BB come origine e le quote a terra devono essere identificabili.
 
+### Coordinate pilotanti del manubrio
+
+Con forcella e cockpit montati, **Geometria telaio → Posizione → Modalità e quote calcolate → Manubrio dal BB** usa il centro del morsetto manubrio come riferimento. X è verso l’anteriore, Z verso l’alto nel riferimento telaio, con origine al centro del BB. Le due quote restano fisse al variare dell’angolo sterzo, dell’altezza della serie sterzo superiore, degli spessori e della posa dell’attacco. Il core sottrae l’offset del morsetto dalle coordinate impostate e ricava reach e stack.
+
+Entrare o uscire dalla modalità conserva la posa corrente. Il JSON salva il modo e le quote risolte, dalle quali viene ricavato il target corrente con i componenti montati. I blocchi di reach, stack e telaio si applicano all’intera transazione. La misura è nelle coordinate del telaio e il suo riferimento resta identico con manubrio flat o drop.
+
+In MCP, passare l’assieme completo a `project_geometry` con `mode: "handlebar_xy"` e `values: {"handlebar_x": 465.25, "handlebar_z": 638.75}` in millimetri. In seguito, omettere la coppia per mantenerla. `front_end_changes` permette di variare l’attacco nella stessa transazione. In CLI, `geometry --mode handlebar_xy --values …` imposta le quote e `front-end --changes …` aggiorna il componente. La preview espone entrambe le quote anche negli altri modi, quando è presente il cockpit. Per imporre simultaneamente un’altezza del BB da terra in MCP, inviare anche `values.bb_height`; le regole già documentate per i modi posteriori e BB continuano ad applicarsi.
+
+Le quote manubrio–sella e BB–mani appartengono a modi distinti ancora da implementare. La guida pubblica descrive il mantenimento delle coordinate del manubrio quando cambiano attacco o angolo sterzo. Il riferimento esatto e l’equivalenza numerica in BikeCAD Pro restano da confrontare. [Guida BikeCAD](https://www.bikecad.ca/toptube_frontcenter) · [Prove del core](../../tests/test_handlebar_controls.py).
+
 ## Famiglie e campi minimi
 
 Le quote qui sotto definiscono il livello necessario per layout e ingombri iniziali. Le varianti avanzate possono aggiungere campi o sostituire la ricetta mantenendo i datum compatibili. La priorità separa le famiglie necessarie per il primo assieme dai lotti di fit e trasmissione.
