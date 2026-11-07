@@ -6,11 +6,11 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 Interrogazione GitHub `gh issue list --state all --limit 100 --json number,title,state`, 6 novembre 2026, circa 21:44–21:46 UTC: 29 issue totali, 10 chiuse e 19 aperte. Include 22 issue BC, sei issue di architettura/epic e una issue di incremento R2; non include pull request. Cinque delle 22 issue BC sono chiuse: #1, #2, #4, #5 e #9. Sono **5/22 ≈ 23% delle issue BC** e **10/29 ≈ 34% di tutte le issue**: indicano solo lo stato amministrativo degli insiemi indicati, non lavoro svolto, parità o percentuale di prodotto completato. La lista è una fotografia e va aggiornata dopo chiusure o nuove issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
 
-Il rapporto di parità raggruppa 22 famiglie BC e considera quattro famiglie assenti per la capacità richiesta (BC-011, 013, 020 e 022). Le altre 18 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. Il numero di famiglie con capacità parziali misura l’ampiezza del lavoro avviato. La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
+Il rapporto di parità raggruppa 22 famiglie BC e considera tre famiglie assenti per la capacità richiesta (BC-013, 020 e 022). Le altre 19 hanno almeno una capacità parziale; fra queste BC-019 riguarda automazione BikeCraft, non una funzione Pro. Il numero di famiglie con capacità parziali misura l’ampiezza del lavoro avviato. La vecchia matrice indicava BC-013 come parziale perché il taglio dei grezzi esiste; è stata armonizzata: quel taglio è un prerequisito e sgolature e dime restano assenti.
 
 ## Come leggere la tabella
 
-Il campione comprende **36 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
+Il campione comprende **37 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -58,6 +58,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S34 · BC-010 | Ruotare l’avantreno e misurare i limiti scarpa–pneumatico da −70° a +70° | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Profilo parametrico alla fase impostata. |
 | S35 · BC-010 | Verificare la corona generica e il pneumatico rispetto all’obliquo lungo la sterzata | V | V | V | ? | [Contratto](steering-study.md) · [Prove](../../tests/test_steering.py). Corona cilindrica, forcella rigida e ingombro esterno del tubo. |
 | S36 · BC-010 | Inclinare la bici mantenendo entrambe le gomme tangenti e trovare il primo contatto di pedale o pedivella | V | V | V | ? | [Contratto](lean-study.md) · [Prove](../../tests/test_lean.py). Sterzo dritto e componenti rigidi di studio. |
+| S37 · BC-011 | Posizionare boss e una gabbia generica su tubi o forcella e verificare l’allineamento | V | V | V | ? | [Contratto](accessory-mounts.md) · [Prove e CAD](../../tests/test_accessories.py). Supporti e materiali di studio. |
 
 ## Maturità e prossima rilevazione
 

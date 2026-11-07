@@ -13,6 +13,22 @@ fn n(v: &Value) -> f64 {
 fn p(v: &Value) -> [f64; 3] {
     [n(&v[0]), n(&v[1]), n(&v[2])]
 }
+fn sum(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[i] + b[i])
+}
+fn scaled(a: [f64; 3], factor: f64) -> [f64; 3] {
+    a.map(|x| x * factor)
+}
+fn normalized(a: [f64; 3]) -> [f64; 3] {
+    scaled(a, 1. / a[0].hypot(a[1]).hypot(a[2]))
+}
+fn cross_product(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -522,7 +538,9 @@ fn mechanical_projection(
         .ok_or_else(|| CoreError::validation("Invalid mechanical primitives"))?
     {
         let id = c["id"].as_str().unwrap();
-        let group = if family == "brake" {
+        let group = if family == "accessory" {
+            c["mount_id"].as_str().unwrap()
+        } else if family == "brake" {
             id.split('_').next().unwrap()
         } else if ["pedal_", "cleat_", "shoe_"]
             .iter()
@@ -545,6 +563,54 @@ fn mechanical_projection(
         )
         .unwrap();
         match c["kind"].as_str() {
+            Some(kind @ ("annulus" | "cylinder")) if family == "accessory" => {
+                let (axis, ends, radius) = if kind == "annulus" {
+                    let axis = p(&c["axis"]);
+                    let center = p(&c["center_mm"]);
+                    let half = n(&c["thickness_mm"]) / 2.;
+                    (
+                        axis,
+                        [
+                            sum(center, scaled(axis, -half)),
+                            sum(center, scaled(axis, half)),
+                        ],
+                        n(&c["outer_radius_mm"]),
+                    )
+                } else {
+                    let a = p(&c["start_mm"]);
+                    let b = p(&c["end_mm"]);
+                    (
+                        normalized(sum(b, scaled(a, -1.))),
+                        [a, b],
+                        n(&c["diameter_mm"]) / 2.,
+                    )
+                };
+                let u = if axis[1].abs() > 0.9 {
+                    normalized(sum([1., 0., 0.], scaled(axis, -axis[0])))
+                } else {
+                    normalized(cross_product(axis, [0., 1., 0.]))
+                };
+                let v = cross_product(axis, u);
+                let vertices: Vec<_> = ends
+                    .into_iter()
+                    .flat_map(|end| {
+                        (0..32).map(move |i| {
+                            let (sn, cs) = (std::f64::consts::TAU * f64::from(i) / 32.).sin_cos();
+                            project(
+                                sum(end, sum(scaled(u, radius * cs), scaled(v, radius * sn))),
+                                side,
+                            )
+                        })
+                    })
+                    .collect();
+                let coords = convex_hull(vertices.clone())
+                    .iter()
+                    .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                write!(m, "<polygon points=\"{coords}\" fill=\"#b99a69\" fill-opacity=\".68\" stroke=\"#77592f\" stroke-width=\"1\"/>").unwrap();
+                extent.extend(vertices);
+            }
             Some("annulus") => {
                 let center = p(&c["center_mm"]);
                 let (x, y) = project(center, side);
@@ -689,10 +755,10 @@ fn render(
     wheels: Option<&Value>,
     front: Option<&Value>,
     seating: Option<&Value>,
-    mechanical: (Option<&Value>, Option<&Value>),
+    mechanical: [Option<&Value>; 3],
     view: &str,
 ) -> CoreResult<String> {
-    let (drivetrain, brakes) = mechanical;
+    let [drivetrain, brakes, accessories] = mechanical;
     if view == "cockpit" {
         return cockpit(
             spec,
@@ -865,6 +931,12 @@ fn render(
                 "drivetrain",
             )?)
             .chain(mechanical_projection(&mut m, brakes, true, "brake")?)
+            .chain(mechanical_projection(
+                &mut m,
+                accessories,
+                true,
+                "accessory",
+            )?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -919,6 +991,12 @@ fn render(
                 "drivetrain",
             )?)
             .chain(mechanical_projection(&mut m, brakes, false, "brake")?)
+            .chain(mechanical_projection(
+                &mut m,
+                accessories,
+                false,
+                "accessory",
+            )?)
         {
             x0 = x0.min(x - 25.);
             x1 = x1.max(x + 25.);
@@ -1092,13 +1170,14 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         .as_ref()
         .and_then(|r| r.get("brakes"))
         .filter(|v| !v.is_null());
+    let accessories = resolved.as_ref().and_then(|r| r.get("accessories"));
     let svg = render(
         &spec,
         &geometry,
         wheels,
         front_end,
         seating,
-        (drivetrain, brakes),
+        [drivetrain, brakes, accessories],
         view,
     )?;
     let mut metrics = geometry["ground_metrics"].clone();
@@ -1117,7 +1196,7 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         },
     );
     Ok(
-        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
+        json!({"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
     )
 }
 

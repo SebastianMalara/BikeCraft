@@ -8,6 +8,7 @@ from .geometry import solve
 from .frontend import FrontEndSpec, resolve_front_end
 from .seating import SeatingSpec, resolve_seating
 from .drivetrain import DrivetrainSpec, resolve_drivetrain
+from .accessories import AccessoryMount, resolve_accessories, validate_mounts
 from .brakes import Brakes, DiscBrake, resolve_brakes
 from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
@@ -56,10 +57,12 @@ class AssemblyDocument(StrictModel):
     drivetrain: DrivetrainSpec | None = None
     brakes: Brakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
+    accessories: list[AccessoryMount] = Field(default_factory=list, exclude_if=lambda value: not value)
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
+        validate_mounts(self.accessories)
         if self.frame.constraints.mode == 'handlebar_distances' and (self.front_end is None or self.seating is None):
             raise ValueError('Handlebar distances require a mounted cockpit and saddle')
         if self.frame.constraints.mode in ('handlebar_xy', 'hand_polar') and self.front_end is None:
@@ -206,6 +209,8 @@ def resolve_assembly(document, *, geometry=None):
         d=geometry['rear_triangle']['dropouts']
         d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
     return {
+        **({"accessories": resolve_accessories(document.accessories, geometry, spec, front_end)}
+           if document.accessories else {}),
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": drivetrain,

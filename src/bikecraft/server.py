@@ -62,6 +62,21 @@ def component_library() -> dict:
 
 
 @mcp.tool()
+def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
+    """Replace tube-relative boss patterns and resolve their generic equipment.
+
+    Each mount has a unique id and optional tube, reference (start/end),
+    distance_mm, clock_deg, count (1-3), spacing_mm, boss_diameter_mm,
+    boss_height_mm, and equipment (bosses/cage/bottle). Bottle dimensions
+    use bottle_diameter_mm, bottle_height_mm and bottle_offset_mm. Pass an
+    empty list to remove all mounts. A fork mount requires a mounted fork.
+    """
+    updated = native_runtime.run("assembly.accessories", {"document": document, "mounts": mounts})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "accessories": result.get("accessories")}
+
+
+@mcp.tool()
 def project_lean(document: dict, side: Literal["left", "right"] = "right",
                  angle_deg: float = 0, phase: Literal["lowest", "current"] = "lowest") -> dict:
     """Study rigid lean from 0 to 80 degrees and first crank or pedal ground contact.

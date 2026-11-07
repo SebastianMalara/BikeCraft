@@ -496,6 +496,55 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseAccessories(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const section = page.locator('#accessories-panel');
+  await section.locator('summary').press('Enter');
+  const add = section.getByRole('button', {name: 'Aggiungi attacco'});
+  await add.press('Enter');
+  const editor = page.locator('#accessory-dialog');
+  const position = editor.getByLabel('Distanza al primo boss (mm)');
+  const save = editor.getByRole('button', {name: 'Salva attacco'});
+  await position.fill('2000');
+  await save.press('Enter');
+  await editor.getByText(/supera la lunghezza utile/).waitFor();
+  assert.equal(await position.inputValue(), '2000');
+  await position.fill('130');
+  const added = await editAndReadPreview(page, () => save.press('Enter'));
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(added.document.accessories[0].id, 'attacco-1');
+  const row = section.getByRole('button', {name: /attacco-1/});
+  assert.equal(await row.evaluate((el) => el === document.activeElement), true);
+  await section.getByText('Fori allineati alla gabbia di studio.').waitFor();
+  await page.locator('[data-accessory-part="attacco-1_bottle"] polygon').click();
+  await editor.getByRole('heading', {name: /Modifica attacco/}).waitFor();
+  await editor.locator('summary').press('Enter');
+  await editor.getByLabel('Diametro borraccia (mm)').fill('82');
+  const revised = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(revised.document.accessories[0].bottle_diameter_mm, 82);
+
+  await row.press('Enter');
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path: path.join(artifacts, 'bikecraft-ux-accessories-mobile.png')});
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state: 'hidden'});
+  assert.equal(await row.evaluate((el) => el === document.activeElement), true);
+  await row.press('Enter');
+  const removed = await editAndReadPreview(page, () => editor.getByRole('button', {name: 'Rimuovi attacco'}).press('Enter'));
+  assert.equal(removed.document.accessories, undefined);
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(restored.document.accessories[0].bottle_diameter_mm, 82);
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.accessories, restored.document.accessories);
+}
+
 async function exerciseLean(page) {
   const ground = page.locator('.ground-metrics');
   await ground.locator('summary').press('Enter');
@@ -2360,6 +2409,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const accessoriesPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    accessoriesPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(accessoriesPage);
+    await accessoriesPage.goto(studioUrl.href);
+    await waitUntilReady(accessoriesPage);
+    await exerciseAccessories(accessoriesPage);
 
     const leanPage = await browser.newPage({viewport: {width: 390, height: 844}});
     leanPage.on('pageerror', (error) => pageErrors.push(error.message));

@@ -164,6 +164,27 @@ def _contour(kind,width,height,wall,corner):
     return outer,inner,area
 
 
+def _evaluate_section(stock, segments, s):
+    physical=stock.trim_start_mm+s; original=stock.stock_length_mm-physical if stock.reverse else physical
+    i=next((i for i in range(len(stock.stations)-1) if original<=stock.stations[i+1].s_mm),len(stock.stations)-2)
+    a,b=stock.stations[i:i+2]; t=(original-a.s_mm)/(b.s_mm-a.s_mm)
+    lerp=lambda name: getattr(a,name)+(getattr(b,name)-getattr(a,name))*t
+    width,height,wall,corner=[lerp(n) for n in ('width_mm','height_mm','wall_mm','corner_radius_mm')]
+    outer,inner,area=_contour(a.kind,width,height,wall,corner)
+    origin,tangent=_at(segments,s); u=[0,1,0]; v=_cross(tangent,u); roll=math.radians(stock.roll_deg)
+    ur=_add(_mul(u,math.cos(roll)),_mul(v,math.sin(roll))); vr=_add(_mul(v,math.cos(roll)),_mul(u,-math.sin(roll)))
+    section={'kind':a.kind,'width_mm':width,'height_mm':height,'wall_mm':wall,'corner_radius_mm':corner,'outer':outer,'inner':inner,'area_mm2':area,
+             'minimum_wall_bound_mm':wall*(min(width,height)-wall)/(max(width,height)-wall) if a.kind in ('round','oval') else wall,
+             'outer_outline_error_bound_mm':corner*(1-math.cos(math.pi/32)) if a.kind=='rectangular' else
+                width/2*(1-math.cos((math.pi+2*math.atan2((width/2)**2/(height-width/2), math.sqrt((width/2)**2-((width/2)**2/(height-width/2))**2)))/60)) if a.kind=='aero' else max(width,height)/2*(1-math.cos(math.pi/32))}
+    if a.kind=='aero': section['analytic_profile']=_teardrop(width,height,wall)[4]
+    return {'s_mm':s,'stock_s_mm':original,'origin_mm':origin,'tangent':tangent,'axis_u':ur,'axis_v':vr,'section':section}
+
+def sample_section(stock, start, end, s):
+    _, segments, _ = _path(start, end, stock.bends)
+    return _evaluate_section(stock, segments, s)
+
+
 def resolve_tube(stock: TubeOverride,start,end):
     points,segments,length=_path(start,end,stock.bends)
     if stock.trim_start_mm+length > stock.stock_length_mm+1e-8: raise ValueError('Tube stock is too short for the curved cut')
@@ -191,20 +212,7 @@ def resolve_tube(stock: TubeOverride,start,end):
             if t-s>4*max_extent and _norm(_sub(p,_at(segments,t)[0])) < 2*max_extent:
                 raise ValueError('Tubing centerline envelopes may self-intersect')
     def evaluate(s):
-        physical=stock.trim_start_mm+s; original=stock.stock_length_mm-physical if stock.reverse else physical
-        i=next((i for i in range(len(stock.stations)-1) if original<=stock.stations[i+1].s_mm),len(stock.stations)-2)
-        a,b=stock.stations[i:i+2]; t=(original-a.s_mm)/(b.s_mm-a.s_mm)
-        lerp=lambda name: getattr(a,name)+(getattr(b,name)-getattr(a,name))*t
-        width,height,wall,corner=[lerp(n) for n in ('width_mm','height_mm','wall_mm','corner_radius_mm')]
-        outer,inner,area=_contour(a.kind,width,height,wall,corner)
-        origin,tangent=_at(segments,s); u=[0,1,0]; v=_cross(tangent,u); roll=math.radians(stock.roll_deg)
-        ur=_add(_mul(u,math.cos(roll)),_mul(v,math.sin(roll))); vr=_add(_mul(v,math.cos(roll)),_mul(u,-math.sin(roll)))
-        section={'kind':a.kind,'width_mm':width,'height_mm':height,'wall_mm':wall,'corner_radius_mm':corner,'outer':outer,'inner':inner,'area_mm2':area,
-                 'minimum_wall_bound_mm':wall*(min(width,height)-wall)/(max(width,height)-wall) if a.kind in ('round','oval') else wall,
-                 'outer_outline_error_bound_mm':corner*(1-math.cos(math.pi/32)) if a.kind=='rectangular' else
-                    width/2*(1-math.cos((math.pi+2*math.atan2((width/2)**2/(height-width/2), math.sqrt((width/2)**2-((width/2)**2/(height-width/2))**2)))/60)) if a.kind=='aero' else max(width,height)/2*(1-math.cos(math.pi/32))}
-        if a.kind=='aero': section['analytic_profile']=_teardrop(width,height,wall)[4]
-        return {'s_mm':s,'stock_s_mm':original,'origin_mm':origin,'tangent':tangent,'axis_u':ur,'axis_v':vr,'section':section}
+        return _evaluate_section(stock, segments, s)
     sections=[evaluate(s) for s in samples]; material_sections=[evaluate(s) for s in knots]
     def integrand(s):
         item=evaluate(s); section=item['section']; area=section['area_mm2']

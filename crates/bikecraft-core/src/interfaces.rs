@@ -45,7 +45,7 @@ pub(crate) fn distance(a: Vector, b: Vector) -> f64 {
     x.hypot(y).hypot(z)
 }
 
-fn unit(vector: Vector) -> CoreResult<Vector> {
+pub(crate) fn unit(vector: Vector) -> CoreResult<Vector> {
     let length = distance(vector, [0.; 3]);
     if !length.is_finite() || length <= 1e-9 {
         return Err(CoreError::geometry(

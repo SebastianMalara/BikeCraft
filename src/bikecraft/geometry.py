@@ -14,6 +14,12 @@ def unit(a): return scale(a,1/norm(a))
 def cross(a,b): return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 
 
+def radial_axis(axis):
+    if abs(axis[1]) > .9:
+        return unit(sub([1, 0, 0], scale(axis, axis[0])))
+    return unit(cross(axis, [0, 1, 0]))
+
+
 def rounded_path(points, preferred_radius):
     """One circular blend through a two-leg construction path."""
     start, corner, end = points

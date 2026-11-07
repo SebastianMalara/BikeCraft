@@ -246,6 +246,8 @@ struct Assembly {
     #[serde(skip_serializing_if = "Option::is_none")]
     brakes: Option<crate::brakes::Brakes>,
     mass_properties: Option<MassProperties>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    accessories: Vec<crate::accessories::Mount>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
 }
@@ -311,6 +313,7 @@ impl Assembly {
             drivetrain: None,
             brakes: None,
             mass_properties: None,
+            accessories: vec![],
             component_presets: Default::default(),
         };
         assembly.validate()?;
@@ -345,6 +348,7 @@ impl Assembly {
         }
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
+        crate::accessories::validate(&self.accessories)?;
         if let Some(brakes) = &self.brakes {
             brakes.validate()?;
             brakes.validate_hubs(self.wheels.front.hub_old_mm, self.wheels.rear.hub_old_mm)?;
@@ -504,7 +508,12 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         .as_ref()
         .map(|brakes| brakes.resolve(&geometry, &assembly.wheels.front, &assembly.wheels.rear))
         .transpose()?;
-    Ok(json!({
+    let accessories = if assembly.accessories.is_empty() {
+        Value::Null
+    } else {
+        crate::accessories::resolve(&assembly.accessories, &geometry, &spec, &front_end)?
+    };
+    let mut result = json!({
         "brakes": brakes,
         "front_end": front_end,
         "seating": resolved_seating,
@@ -517,7 +526,11 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         },
         "ground": ground,
         "front_hub_fit": front_hub_fit,
-    }))
+    });
+    if !accessories.is_null() {
+        result["accessories"] = accessories;
+    }
+    Ok(result)
 }
 
 pub fn add_front_end(
@@ -583,6 +596,29 @@ pub fn add_drivetrain(
         return Ok(json!(assembly));
     }
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
+}
+
+pub fn set_accessories(
+    document: &Value,
+    mounts: &[Value],
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    assembly.accessories = mounts
+        .iter()
+        .cloned()
+        .map(parse)
+        .collect::<CoreResult<_>>()?;
+    assembly.validate()?;
+    let updated = json!(assembly);
+    if !assembly.accessories.is_empty() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
 }
 
 pub fn add_brakes(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
@@ -934,7 +970,11 @@ fn apply_assembly_changes(
         )?);
     }
     assembly.validate()?;
-    Ok(json!(assembly))
+    let updated = json!(assembly);
+    if !assembly.accessories.is_empty() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
 }
 
 #[cfg(test)]
