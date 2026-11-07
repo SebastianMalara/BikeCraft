@@ -1,0 +1,230 @@
+//! Reusable, typed snapshots of independent portions of a project.
+use crate::{
+    annotations, appearance, assembly, documents, geometry, models, CoreError, CoreResult,
+    Resources,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Kind {
+    Project,
+    Geometry,
+    Components,
+    Dimensions,
+    Notes,
+    Appearance,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Template {
+    template_version: u8,
+    kind: Kind,
+    data: Value,
+}
+
+fn kind(value: &Value) -> CoreResult<Kind> {
+    serde_json::from_value(value.clone())
+        .map_err(|_| CoreError::validation("Tipo di template sconosciuto."))
+}
+
+fn normalize(document: &Value) -> CoreResult<Value> {
+    if document.get("assembly_version").is_some() {
+        assembly::normalize(document)
+    } else {
+        documents::load_document(document)
+    }
+}
+
+fn frame(document: &Value) -> &Value {
+    document.get("frame").unwrap_or(document)
+}
+
+fn frame_mut(document: &mut Value) -> &mut Value {
+    if document.get("frame").is_some() {
+        &mut document["frame"]
+    } else {
+        document
+    }
+}
+
+fn annotation_group(document: &Value, notes: bool) -> impl Iterator<Item = &Value> {
+    frame(document)["drawing_annotations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(move |row| (row["kind"] == "note") == notes)
+}
+
+fn geometry_data(frame: &Value) -> Value {
+    let without_identity = |field: &str| {
+        let mut object = frame[field].as_object().unwrap().clone();
+        object.remove("name");
+        object.remove("source_id");
+        object
+    };
+    json!({"geometry":without_identity("geometry"), "evidence":without_identity("evidence")})
+}
+
+fn components(document: &Value) -> Map<String, Value> {
+    let mut result = document.as_object().unwrap().clone();
+    for field in ["assembly_version", "frame", "mass_properties"] {
+        result.remove(field);
+    }
+    result
+}
+
+pub fn extract(document: &Value, requested_kind: &Value) -> CoreResult<Value> {
+    let kind = kind(requested_kind)?;
+    let document = normalize(document)?;
+    let data = match kind {
+        Kind::Project => document,
+        Kind::Geometry => geometry_data(frame(&document)),
+        Kind::Components => {
+            if document.get("assembly_version").is_none() {
+                return Err(CoreError::validation(
+                    "Aggiungi componenti al progetto prima di creare questo template.",
+                ));
+            }
+            Value::Object(components(&document))
+        }
+        Kind::Dimensions | Kind::Notes => Value::Array(
+            annotation_group(&document, matches!(kind, Kind::Notes))
+                .cloned()
+                .collect(),
+        ),
+        Kind::Appearance => frame(&document)
+            .get("appearance")
+            .cloned()
+            .unwrap_or_else(|| json!({})),
+    };
+    Ok(json!({"template":{"template_version":1,"kind":kind,"data":data}}))
+}
+
+fn apply_geometry(document: &mut Value, data: &Value) -> CoreResult<()> {
+    let section = frame_mut(document);
+    let fields = data
+        .as_object()
+        .filter(|object| object.len() == 2)
+        .ok_or_else(|| CoreError::validation("Template geometria non valido."))?;
+    let before = section["geometry"].clone();
+    let mut candidate = section.clone();
+    for key in ["geometry", "evidence"] {
+        let mut group = fields
+            .get(key)
+            .and_then(Value::as_object)
+            .cloned()
+            .ok_or_else(|| CoreError::validation("Template geometria non valido."))?;
+        if group.contains_key("name") || group.contains_key("source_id") {
+            return Err(CoreError::validation(
+                "Un template geometria conserva l’identità del progetto.",
+            ));
+        }
+        for identity in ["name", "source_id"] {
+            if let Some(value) = section[key].get(identity) {
+                group.insert(identity.to_owned(), value.clone());
+            }
+        }
+        candidate[key] = Value::Object(group);
+    }
+    candidate = documents::load_document(&candidate)?;
+    let after = &candidate["geometry"];
+    let supplied = fields["geometry"].as_object().unwrap();
+    let mut required = after
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|key| !matches!(key.as_str(), "name" | "source_id"));
+    if !required.all(|key| supplied.contains_key(key)) {
+        return Err(CoreError::validation(
+            "Il template deve contenere tutte le quote del telaio.",
+        ));
+    }
+    let constraints = &section["constraints"];
+    if (constraints["frame_locked"] == true && before != *after)
+        || constraints["locked_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|key| {
+                let key = key.as_str().unwrap();
+                before[key] != after[key]
+            })
+    {
+        return Err(CoreError::validation(
+            "La geometria del template modifica quote bloccate.",
+        ));
+    }
+    *section = candidate;
+    Ok(())
+}
+
+pub fn apply(document: &Value, template: &Value, resources: &Resources) -> CoreResult<Value> {
+    let template: Template = serde_json::from_value(template.clone())
+        .map_err(|_| CoreError::validation("File template BikeCraft non valido."))?;
+    if template.template_version != 1 {
+        return Err(CoreError::validation(
+            "Versione del template non supportata.",
+        ));
+    }
+    let mut document = normalize(document)?;
+    match template.kind {
+        Kind::Project => {
+            if template.data.get("schema_version").is_none()
+                && template.data.get("assembly_version").is_none()
+            {
+                return Err(CoreError::validation(
+                    "Il template deve contenere un progetto versionato.",
+                ));
+            }
+            document = normalize(&template.data)?;
+        }
+        Kind::Geometry => apply_geometry(&mut document, &template.data)?,
+        Kind::Components => {
+            let parts = template
+                .data
+                .as_object()
+                .filter(|data| {
+                    data.contains_key("wheels")
+                        && !["assembly_version", "frame", "mass_properties"]
+                            .iter()
+                            .any(|key| data.contains_key(*key))
+                })
+                .ok_or_else(|| CoreError::validation("Template componenti non valido."))?;
+            let mut candidate = parts.clone();
+            candidate.insert("assembly_version".into(), json!(1));
+            candidate.insert("frame".into(), frame(&document).clone());
+            candidate.insert(
+                "mass_properties".into(),
+                document["mass_properties"].clone(),
+            );
+            document = assembly::normalize(&Value::Object(candidate))?;
+        }
+        Kind::Appearance => return appearance::apply(&document, &template.data),
+        Kind::Dimensions | Kind::Notes => {
+            let notes = matches!(template.kind, Kind::Notes);
+            let rows = template
+                .data
+                .as_array()
+                .filter(|rows| rows.iter().all(|row| (row["kind"] == "note") == notes))
+                .ok_or_else(|| {
+                    CoreError::validation("Il template contiene annotazioni di un altro tipo.")
+                })?;
+            let combined = annotation_group(&document, !notes)
+                .chain(rows)
+                .cloned()
+                .collect();
+            return annotations::apply(&document, &Value::Array(combined));
+        }
+    }
+    // Geometry or component changes can introduce incompatibilities that are not
+    // caught by document normalization. Reject before publishing any update.
+    if document.get("assembly_version").is_some() {
+        assembly::solve(&document, resources)?;
+    } else {
+        geometry::solve(&models::frame_spec(&document["geometry"])?, resources)?;
+    }
+    Ok(json!({"document":document}))
+}

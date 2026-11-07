@@ -130,7 +130,7 @@ dialog::backdrop { background: rgb(24 48 39 / 50%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #appearance-dialog { width: min(610px, calc(100% - 24px)); }
-#appearance-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
+#appearance-controls, .template-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
 #appearance-colors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 10px; }
 .appearance-color { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 34px; }
 .appearance-color label { display: flex; gap: 5px; align-items: center; }

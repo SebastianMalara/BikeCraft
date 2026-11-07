@@ -174,6 +174,10 @@ P84 passa a parziale. Studio, CLI e MCP configurano ingombri, rotazione attorno 
 
 P85 passa a parziale. Studio, CLI e MCP salvano il colore del telaio, le eccezioni per parte e le decal allineate agli assi dei tubi. La vista laterale e i relativi export 2D mostrano scritte e poligoni. Il piano CAD assegna colori ai corpi supportati. Restano effetti di verniciatura, librerie e decal su altre viste e in 3D. Le verifiche sono interne a BikeCraft. Il registro diretto resta **1/90**. [Contratto](frame-appearance.md)
 
+## Incremento BC-021 · Template riutilizzabili
+
+P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Restano template di visibilità, misure rider, fotografia e cartiglio. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
+
 ## Incremento BC-012 · Distanza ruota–piantone
 
 **Operazione prima assente, ora implementata nel perimetro descritto; nessuna nuova equivalenza numerica BikeCAD dichiarata.** Il carro può essere pilotato dalla distanza minima laterale fra gomma circolare e piantone/BB, inclusi i raccordi del piantone. Il contorno usa rette, archi concentrici e tappi piani, con testimoni della distanza; il solver conserva un ramo posteriore monotono. La quota è disponibile in Studio, CLI e MCP. [Contratto, fonti e limiti](rear-wheel-gap.md).

@@ -1016,6 +1016,69 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseProjectTemplates(page) {
+  const fixture = name => path.resolve(__dirname,'../tests/fixtures/core_contract/v1',name+'.json');
+  const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
+  const road = await load('road');
+  const entry = page.locator('#open-project-templates');
+  const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
+  const open = async () => {
+    if (await page.locator('#panel-project').getAttribute('open') === null) {
+      await openPanel(page,'panel-project','Enter');
+    }
+    await entry.press('Enter');
+  };
+  await open();
+  assert.equal(await dialog.locator(':focus').getAttribute('id'),'template-file');
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  const download = async kind => {
+    await dialog.getByLabel('Che cosa vuoi salvare?').selectOption(kind);
+    const [file] = await Promise.all([page.waitForEvent('download'),
+      dialog.getByRole('button',{name:'Scarica template'}).press('Enter')]);
+    return JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  };
+  const geometry = await download('geometry');
+  const project = await download('project');
+  assert.equal(geometry.data.geometry.reach,road.effective_geometry.reach);
+  assert.equal(geometry.data.geometry.name,undefined);
+  await page.keyboard.press('Escape');
+  assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
+
+  const assembly = await load('assembly_flat');
+  await open();
+  const importTemplate = data => dialog.locator('#template-file').setInputFiles({
+    name:'bici.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  const apply = dialog.getByRole('button',{name:'Applica template'});
+  await importTemplate({...geometry,template_version:2});
+  await dialog.getByRole('alert').filter({hasText:'File template BikeCraft non valido'}).waitFor();
+  assert.equal(await apply.isDisabled(),true);
+  const incomplete = structuredClone(geometry);
+  delete incomplete.data.geometry.reach;
+  await importTemplate(incomplete);
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'tutte le quote'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),assembly.document);
+  await importTemplate(geometry);
+  await dialog.getByRole('status').filter({hasText:'Conserva nome, blocchi e componenti'}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-project-templates-mobile.png')});
+  const changed = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(changed.effective_geometry.name,assembly.effective_geometry.name);
+  assert.equal(changed.effective_geometry.reach,road.effective_geometry.reach);
+  assert.deepEqual(changed.document.wheels,assembly.document.wheels);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document,assembly.document);
+  await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Enter'));
+  await open();
+  await importTemplate(project);
+  await dialog.getByRole('status').filter({hasText:'Sostituisce il progetto intero'}).waitFor();
+  const replaced = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(replaced.document,road.document);
+  assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#field-name').inputValue(),road.effective_geometry.name);
+}
+
 async function exerciseAppearance(page) {
   await openPanel(page,'panel-project','Enter');
   const entry = page.locator('#open-frame-appearance');
@@ -3858,6 +3921,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
+    templatesPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(templatesPage);
+    await templatesPage.goto(studioUrl.href);
+    await waitUntilReady(templatesPage);
+    await exerciseProjectTemplates(templatesPage);
+    await templatesPage.close();
     const appearancePage = await browser.newPage({viewport:{width:390,height:844}});
     appearancePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(appearancePage);

@@ -475,3 +475,9 @@ Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mous
 **Progetto → Colori e decal** apre un editor con il colore base in primo piano. Le eccezioni per parte e le decal sono in gruppi richiudibili. Per ogni decal, tubo, colore, posizione e dimensione sono visibili. Rotazione e scostamento si aprono quando servono. L’importazione non valida lascia intatta la bozza. Applica registra una sola modifica annullabile e riporta il focus al comando.
 
 Verificati apertura e applicazione da tastiera, importazione e correzione di un logo, annulla/ripeti, riapertura JSON, desktop, 390 px e zoom browser effettivo al 200%. La prova con screen reader resta aperta. [Contratto](frame-appearance.md) · [Dialogo a 390 px](../images/frame-appearance-mobile.png) · [Disegno su desktop](../images/frame-appearance-desktop.png)
+
+### Template riutilizzabili
+
+**Progetto → Template riutilizzabili** apre il selettore del file. Dopo la lettura, il nome del file rimane visibile e il riepilogo chiarisce quale gruppo verrà sostituito. La creazione di un template dal documento corrente è in un gruppo richiudibile. Un file errato lascia il progetto intatto e porta il focus al messaggio. Una singola azione annullabile applica il template. Se il nuovo progetto non ha un cockpit, Studio torna alla laterale.
+
+Verificati download, apertura, errore di versione, rifiuto di quote incomplete, correzione, annullamento, ritorno del focus ed eliminazione del cockpit da tastiera. Provati desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](project-templates.md) · [Dialogo a 390 px](../images/project-templates-mobile.png)

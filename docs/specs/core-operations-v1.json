@@ -202,6 +202,28 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.template.extract",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "kind"],
+      "result": "versioned snapshot of exactly one project group",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Capture geometry without identity and split measured drawing annotations from notes.",
+      "proof_suite": "tests/test_templates.py",
+      "tests": ["test_annotation_templates_preserve_other_groups", "test_geometry_template_respects_identity_and_locks"],
+      "comparison": ["exact"]
+    },
+    {
+      "id": "project.template.apply",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "template"],
+      "result": "validated project with one template group applied",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Preserve other groups and reject conflicting locked geometry, incompatible components and annotation ID collisions.",
+      "proof_suite": "tests/test_templates.py",
+      "tests": ["test_annotation_templates_preserve_other_groups", "test_geometry_template_respects_identity_and_locks", "test_component_and_project_templates_validate_mounting"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "project.appearance",
       "boundary": "core-target",
       "required_payload_fields": ["document", "appearance"],

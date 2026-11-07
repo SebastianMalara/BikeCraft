@@ -24,6 +24,7 @@ import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
+import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameTopology} from "./frame-topology.js";
 
@@ -286,7 +287,23 @@ const drivetrainInspector = disclosure("panel-drivetrain", "Trasmissione", "Guar
 const massInspector = disclosure("panel-mass", "Masse e carichi", "Distinta, baricentri e appoggi", "mass");
 const projectPanel = disclosure("panel-project", "Progetto", "Nome del progetto", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
-projectPanel.append($("#open-frame-appearance"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"));
+const projectTemplates = bindProjectTemplates({
+  entry: $("#open-project-templates"), dialog: $("#project-templates-dialog"),
+  isAssembly: () => Boolean(documentState?.assembly_version),
+  extract: async (kind) => {
+    try {
+      return await core.request(++revision, {operation: "project.template.extract",
+        payload: {document: documentState, kind}, resultOnly: true});
+    } catch (error) {
+      if (error instanceof CoreUnavailableError) coreFailed(error);
+      throw error;
+    }
+  },
+  apply: (template, success, failure) => commitProjectEdit(
+    "project.template.apply", {template}, "Template applicato.", success, failure),
+  download,
+});
 const frameAppearance = bindFrameAppearance({
   entry: $("#open-frame-appearance"), dialog: $("#appearance-dialog"),
   current: () => (documentState?.frame ?? documentState)?.appearance,
@@ -2286,6 +2303,7 @@ function syncControls() {
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
+  projectTemplates.setReady(ready);
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
@@ -2368,7 +2386,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -2774,6 +2792,10 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
   try {
     const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
     recordEdit(result.document);
+    if (operation === "project.template.apply") {
+      view = viewForProject(view, result.document);
+      nameInput.value = result.effective_geometry.name;
+    }
     render(result, false);
     status(message);
     succeeded = true;

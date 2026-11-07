@@ -184,6 +184,14 @@ def _main():
     p.add_argument('--side', choices=['left', 'right'], default='right')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--phase', choices=['lowest', 'current'], default='lowest')
+    p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
+    template_commands=p.add_subparsers(dest='template_command', required=True)
+    template_export=template_commands.add_parser('export', help='Capture a template from a project')
+    template_export.add_argument('spec', type=Path)
+    template_export.add_argument('kind', choices=['project', 'geometry', 'components', 'dimensions', 'notes', 'appearance'])
+    template_apply=template_commands.add_parser('apply', help='Apply a template to a project')
+    template_apply.add_argument('spec', type=Path)
+    template_apply.add_argument('template', type=Path)
     p=sub.add_parser('appearance', help='Apply frame colors and tube-relative artwork')
     p.add_argument('spec', type=Path)
     p.add_argument('configuration', type=Path, help='Appearance JSON')
@@ -427,6 +435,13 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command=='template':
+        document = json.loads(args.spec.read_text())
+        if args.template_command=='export':
+            result = native_runtime.run('project.template.extract', {'document':document, 'kind':args.kind})['template']
+        else:
+            result = native_runtime.run('project.template.apply', {'document':document,
+                'template':json.loads(args.template.read_text())})['document']
     elif args.command=='appearance':
         result = native_runtime.run('project.appearance', {'document':json.loads(args.spec.read_text()),
             'appearance':json.loads(args.configuration.read_text())})['document']

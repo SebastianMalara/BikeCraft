@@ -1648,6 +1648,37 @@
     </div>
   </dialog>
 
+  <button id="open-project-templates" type="button" disabled>Template riutilizzabili</button>
+  <dialog id="project-templates-dialog" aria-labelledby="template-title">
+    <form>
+      <h2 id="template-title">Template riutilizzabili</h2>
+      <p>Riusa una parte del progetto o crea un punto di partenza per un’altra bici.</p>
+      <fieldset id="template-controls" class="template-controls">
+        <label>Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
+        <p id="template-summary" role="status"></p>
+        <details id="template-export-details" class="advanced-controls">
+          <summary>Crea un template dal progetto</summary>
+          <label>Che cosa vuoi salvare?
+            <select id="template-kind" aria-describedby="template-description">
+              <option value="project">Progetto intero</option>
+              <option value="geometry">Geometria telaio</option>
+              <option value="components">Componenti montati</option>
+              <option value="dimensions">Quote del disegno</option>
+              <option value="notes">Note del disegno</option>
+              <option value="appearance">Colori e decal</option>
+            </select>
+          </label>
+          <p id="template-description"></p>
+          <button type="button" id="template-save">Scarica template</button>
+        </details>
+      </fieldset>
+      <p id="template-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button type="button" id="template-cancel">Chiudi</button>
+        <button type="submit" id="template-apply" class="primary" disabled>Applica template</button>
+      </div>
+    </form>
+  </dialog>
   <button id="open-frame-appearance" type="button" disabled>Colori e decal</button>
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <form>

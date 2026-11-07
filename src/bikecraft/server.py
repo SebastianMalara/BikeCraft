@@ -179,6 +179,20 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
 
 
 @mcp.tool()
+def project_template_extract(
+    document: dict, kind: Literal["project", "geometry", "components", "dimensions", "notes", "appearance"],
+) -> dict:
+    """Capture an independent, reusable BikeCraft template from a project."""
+    return native_runtime.run("project.template.extract", {"document": document, "kind": kind})
+
+
+@mcp.tool()
+def project_template_apply(document: dict, template: dict) -> dict:
+    """Apply a BikeCraft template atomically, preserving other groups and validating the result."""
+    return native_runtime.run("project.template.apply", {"document": document, "template": template})
+
+
+@mcp.tool()
 def project_appearance(document: dict, appearance: dict) -> dict:
     """Replace frame colors and tube-relative decals. An empty object clears the appearance."""
     return native_runtime.run("project.appearance", {"document":document, "appearance":appearance})

@@ -31,7 +31,8 @@ pub mod rear_triangle;
 mod seating;
 mod steering;
 mod tandem;
-pub mod topology;
+pub mod templates;
+mod topology;
 pub mod tubing;
 mod workshop;
 pub use workshop::write_csv_row;
@@ -118,6 +119,8 @@ pub const OPERATIONS: &[&str] = &[
     "project.geometry",
     "project.annotations",
     "project.appearance",
+    "project.template.extract",
+    "project.template.apply",
     "project.rear_triangle",
     "project.steering",
     "project.lean",
@@ -198,6 +201,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
+        "project.template.extract" => &["document", "kind"],
+        "project.template.apply" => &["document", "template"],
         "project.geometry" => &[
             "document",
             "changes",
@@ -309,6 +314,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::normalize(document)
             }
         }
+        "project.template.extract" => {
+            templates::extract(object_member(p, "document")?, member(p, "kind")?)
+        }
+        "project.template.apply" => templates::apply(
+            object_member(p, "document")?,
+            object_member(p, "template")?,
+            resources,
+        ),
         "project.appearance" => appearance::apply(
             object_member(p, "document")?,
             object_member(p, "appearance")?,

@@ -74,6 +74,18 @@ def main():
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
     add('drawing-annotations', 'project.annotations', {'document':road, 'annotations':annotation_rows})
     add('drawing-annotations-assembly', 'project.annotations', {'document':assembly, 'annotations':annotation_rows})
+    template_source = copy.deepcopy(assembly)
+    template_source['frame']['appearance'] = look
+    template_source['frame']['drawing_annotations'] = [*annotation_rows, {
+        'id':'note','kind':'note','label':'Controllo','anchors':[{'kind':'datum','datum':'bb'}],'offset_mm':0,
+    }]
+    for kind in ('project','geometry','components','dimensions','notes','appearance'):
+        payload = {'document':template_source,'kind':kind}
+        add('template-extract-'+kind,'project.template.extract',payload)
+        reference = execute({'contract_version':1,'operation':'project.template.extract','payload':payload})
+        assert reference['ok'], reference
+        add('template-apply-'+kind,'project.template.apply',
+            {'document':road,'template':reference['result']['template']})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})

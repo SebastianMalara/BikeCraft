@@ -44,6 +44,7 @@ ASSETS = {
     "/brakes.js": ("brakes.js", "text/javascript; charset=utf-8"),
     "/rear-triangle.js": ("rear-triangle.js", "text/javascript; charset=utf-8"),
     "/frame-appearance.js": ("frame-appearance.js", "text/javascript; charset=utf-8"),
+    "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
