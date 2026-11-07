@@ -186,6 +186,13 @@ def main():
     documents['assembly_drivetrain'] = driven
     add('drivetrain-add', 'assembly.drivetrain', {'document': road})
     add('drivetrain-solve', 'assembly.solve', {'document': driven})
+    pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
+        'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
+        'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})
+    seat_control_step('pedal-height-components', 'project.geometry', {'document':pedal_driven,
+        'drivetrain_changes':{'crank_length_mm':175}, 'wheel_changes':{'rear':{'tire_height_mm':49}}})
+    add('pedal-height-without-drivetrain', 'project.geometry', {'document':road,
+        'constraints':{'bb_mode':'pedal_axle_height'}})
     add('drivetrain-select', 'project.geometry', {'document': driven,
         'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})
     add('drivetrain-invalid-index', 'project.geometry', {'document': driven,

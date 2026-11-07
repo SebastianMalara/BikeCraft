@@ -338,6 +338,32 @@ async function exerciseDrivetrain(page) {
   await page.locator('#drivetrain-cassette summary').press('Space');
   await page.locator('#drivetrain-primary').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-desktop.png') });
+
+  await openPanel(page, 'panel-geometry', 'Enter');
+  const bbMode = page.getByLabel('Quota di riferimento del BB');
+  const bbDetails = bbMode.locator('xpath=ancestor::details[1]');
+  if (await bbDetails.getAttribute('open') === null) await bbDetails.locator('summary').press('Space');
+  const pedalHeight = page.locator('#field-pedal_axle_height');
+  const driven = await editAndReadPreview(page, () => bbMode.selectOption('pedal_axle_height'));
+  assert.deepEqual(driven.effective_geometry, selected.effective_geometry);
+  await bbDetails.locator('summary').press('Enter');
+  assert.equal(await pedalHeight.isEditable(), true);
+  const target = Math.round(driven.controls.pedal_axle_height + 5);
+  const adjusted = await editAndReadPreview(page, () => pedalHeight.fill(String(target)));
+  assert.ok(Math.abs(adjusted.controls.pedal_axle_height - target) < 1e-6);
+  assert.equal(await page.locator('#field-bb_drop').isEditable(), false);
+  await pedalHeight.locator('xpath=ancestor::section[1]').screenshot({
+    path: path.join(artifacts, 'bikecraft-ux-pedal-axle-height.png'),
+  });
+  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await crankset.press('Space');
+  const lengthened = await editAndReadPreview(page, () => page.getByLabel('Lunghezza pedivella (mm)').fill('177.5'));
+  assert.ok(Math.abs(lengthened.controls.pedal_axle_height - target) < 1e-6);
+  assert.ok(Math.abs(lengthened.controls.bb_height - adjusted.controls.bb_height - 5) < 1e-6);
+  await editAndReadPreview(page, () => undo.press('Enter'));
+  await editAndReadPreview(page, () => undo.press('Enter'));
+  const restored = await editAndReadPreview(page, () => undo.press('Enter'));
+  assert.deepEqual(restored.document, selected.document);
   await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Space'));
 }
 

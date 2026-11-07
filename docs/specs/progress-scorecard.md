@@ -10,7 +10,7 @@ Il rapporto di parità raggruppa 22 famiglie BC e considera cinque famiglie asse
 
 ## Come leggere la tabella
 
-Il campione comprende **23 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md); le operazioni non sono considerate di uguale costo o importanza. Non si ricava una percentuale da questo campione.
+Il campione comprende **24 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
 - **P**: esiste una parte o un prerequisito, ma il criterio formulato non è completo.
@@ -45,6 +45,7 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S21 · BC-012 | Calcolare il carro da gap laterale con piantone circolare curvo e BB drop | V | V | V | ? | [Contratto](rear-wheel-gap.md) · [CLI/MCP](../../tests/test_rear_gap_channels.py); ramo posteriore e diametro costante, nessun confronto numerico diretto Pro. |
 | S22 · BC-012/016 | Mantenere altezza radiale sella al variare delle regolazioni | V | V | V | ? | [Contratto](seating-assembly.md#quote-pilotanti-persistenti); riferimento dichiarato e target a piena estensione. |
 | S23 · BC-012/016 | Pilotare coordinate sella o morsetto e rispettare il blocco telaio | V | V | V | ? | [CLI/MCP](../../tests/test_saddle_control_channels.py) · [UX](studio-ux.md#contratto-bc-012--posizione-sella-pilotante); convenzioni Pro non confrontate numericamente. |
+| S24 · BC-012 | Pilotare il BB dall’altezza minima dell’asse pedale e mantenerla cambiando la pedivella | V | V | V | ? | [Contratto](ground-metrics.md#altezza-minima-asse-pedale) · [Prove di transazione](../../tests/test_pedal_axle_height.py) · [MCP](../../tests/test_mcp.py). |
 
 ## Maturità e prossima rilevazione
 

@@ -18,7 +18,7 @@ const presetCopy = {
 };
 const groups = [
   ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
-  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
+  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
   ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"]]],
@@ -27,8 +27,9 @@ const groups = [
 const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
 const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle"]);
 const rearGapKey = "rear_wheel_gap";
-const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height"]);
-const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height"]);
+const pedalHeightKey = "pedal_axle_height";
+const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height", pedalHeightKey]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey]);
 const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
@@ -1214,6 +1215,8 @@ const rearGapReasons = new Map([
   ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
   ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
   ["Rear wheel gap and BB height cannot be controlled together", "Per impostare la distanza ruota–piantone, scegli BB drop come riferimento del movimento centrale."],
+  ["Rear wheel gap and pedal axle height cannot be controlled together", "Per impostare la distanza ruota–piantone, scegli BB drop come riferimento del movimento centrale."],
+  ["Pedal axle height requires a mounted drivetrain", "Aggiungi la trasmissione per impostare l’altezza minima dell’asse pedale."],
   ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
   ["Rear wheel gap is outside the supported branch", "Distanza fuori dal campo calcolabile. Inserisci un valore più vicino alla quota precedente."],
   ["Rear wheel gap has no solution on the supported branch", "Nessuna posizione dell’asse calcolabile per questa distanza. Prova un altro valore."],
@@ -1247,10 +1250,13 @@ for (const [title, entries] of groups) {
         : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
     modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
-      [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"]],
-      () => constraints.rear_mode === rearGapKey
-        ? "Con la distanza ruota–piantone il riferimento del BB è il drop rispetto all’asse posteriore."
-        : "Il drop è riferito all’asse posteriore. L’altezza da terra considera i raggi delle ruote e l’assetto.");
+      [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"], [pedalHeightKey, "Pedale al punto più basso"]],
+      (value) => {
+        if (constraints.rear_mode === rearGapKey) return "Con la distanza ruota–piantone il riferimento del BB è il drop rispetto all’asse posteriore.";
+        if (value === pedalHeightKey) return "Altezza da terra dell’asse pedale nel punto più basso della rotazione. Rimane fissa cambiando ruote o lunghezza pedivella.";
+        return "Il drop è riferito all’asse posteriore. L’altezza da terra considera ruote e assetto."
+          + (documentState?.drivetrain ? "" : " Aggiungi una trasmissione per usare l’altezza dell’asse pedale.");
+      });
   }
   const advanced = document.createElement("details");
   advanced.className = "advanced-controls";
@@ -1843,6 +1849,8 @@ function syncGeometry(spec, wheels) {
   modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
     !gapDrives && (!gapAvailable || constraints.bb_mode !== "bb_drop");
   modeSelectors.get("bb_mode").select.querySelector('option[value="bb_height"]').disabled = gapDrives;
+  const pedalAvailable = Number.isFinite(geometryControls[pedalHeightKey]);
+  modeSelectors.get("bb_mode").select.querySelector(`option[value="${pedalHeightKey}"]`).disabled = gapDrives || !pedalAvailable;
   const gapDetail = geometryControls.rear_wheel_gap_detail;
   const gapBody = rearGapBodies.get(gapDetail?.limiting_body);
   const gapReason = rearGapReasons.get(gapDetail?.reason) ?? "Misura non disponibile per questa geometria.";
@@ -1851,22 +1859,23 @@ function syncGeometry(spec, wheels) {
     gapAvailable && gapBody ? "Profilo più vicino: " + gapBody + "." : null,
     gapAvailable && geometryControls[rearGapKey] < 0 ? "Il valore negativo indica sovrapposizione nel modello." : null,
     !gapAvailable ? gapReason : null,
-    !gapDrives && gapAvailable && constraints.bb_mode === "bb_height" ? "Per impostare la distanza, scegli BB drop." : null,
+    !gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? "Per impostare la distanza, scegli BB drop." : null,
     gapDrives && gapAvailable ? "Per trascinare l’asse posteriore, scegli Carro diretto." : null,
     gapDrives && !gapAvailable ? "Per modificare il carro, scegli Carro diretto o Carro orizzontale." : null,
   ].filter(Boolean).join(" ");
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
-    const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key);
+    const locked = frameFieldLocked(key) || constraints.locked_fields.includes(key)
+      || (key === pedalHeightKey && constraints.locked_fields.includes("bb_drop"));
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
-    field.hidden = customized;
+    field.hidden = customized || (key === pedalHeightKey && !pedalAvailable);
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
       input.disabled = locked || customized;
       continue;
     }
-    const unavailable = key === rearGapKey && !gapAvailable;
+    const unavailable = (key === rearGapKey && !gapAvailable) || (key === pedalHeightKey && !pedalAvailable);
     input.disabled = customized || unavailable;
     input.hidden = unavailable;
     const derived = pairedFields.has(key) && !active.has(key);

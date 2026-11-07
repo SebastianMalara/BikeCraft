@@ -42,7 +42,9 @@ def reference_preview(document, view="side"):
     geometry = resolved["geometry"] if resolved else solve(spec)
     return {
         "document": document.model_dump(mode="json"),
-        "controls": geometry_controls(document.frame.model_copy(update={"geometry": spec}) if resolved else document),
+        "controls": geometry_controls(
+            document.frame.model_copy(update={"geometry": spec}) if resolved else document,
+            document.drivetrain.crank_length_mm if resolved and document.drivetrain else None),
         "constraints": (document.frame if resolved else document).constraints.model_dump(mode="json"),
         "effective_geometry": spec.model_dump(mode="json"),
         "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),

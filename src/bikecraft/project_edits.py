@@ -29,6 +29,14 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
         return apply_geometry_transaction(document, changes=changes, mode=mode, values=values, constraints=constraints)
     if WHEEL_DRIVEN_FIELDS.intersection(changes):
         raise ValueError("Edit the mounted wheel to change tire dimensions")
+    drivetrain = document.drivetrain
+    if drivetrain_changes:
+        if drivetrain is None:
+            raise ValueError("Add drivetrain before editing it")
+        from .drivetrain import DrivetrainSpec
+        drivetrain = DrivetrainSpec.model_validate({**drivetrain.model_dump(mode="json"), **drivetrain_changes})
+    crank = drivetrain.crank_length_mm if drivetrain is not None else None
+    crank_lengths = (document.drivetrain.crank_length_mm, crank) if crank is not None else None
     seating = document.seating
     if seating_changes:
         if seating is None: raise ValueError('Add seating before editing it')
@@ -64,13 +72,13 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
                        if getattr(effective_after, key) != getattr(effective_before, key)}
     original = document.frame.model_copy(update={"geometry": effective_before})
     updated = apply_geometry_transaction(original, changes={**changes, **mounted_changes},
-                                         mode=mode, values=values, constraints=constraints)
+                                         mode=mode, values=values, constraints=constraints, crank_lengths=crank_lengths)
     if seating is not None and seating.position_control is not None:
         from .seating import solve_position_control, SeatingSpec
         from .projects import geometry_controls
         angle, exposure = solve_position_control(seating, updated.geometry)
         if not math.isclose(angle, updated.geometry.seat_angle, abs_tol=1e-9, rel_tol=0):
-            controls=geometry_controls(updated)
+            controls=geometry_controls(updated, crank)
             selected=updated.constraints.mode
             keys={'reach_stack':('reach','stack'), 'effective_top_tube_stack':('effective_top_tube','stack'),
                   'effective_top_tube_angle':('effective_top_tube','top_tube_angle'),
@@ -84,7 +92,8 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
             original_locks=final_constraints.model_copy(update={'frame_locked':document.frame.constraints.frame_locked,
                                                                   'locked_fields':document.frame.constraints.locked_fields})
             updated=apply_geometry_transaction(updated.model_copy(update={'constraints':original_locks}),
-                                               changes={'seat_angle':angle},mode=selected,values=selected_values)
+                                               changes={'seat_angle':angle},mode=selected,values=selected_values,
+                                               crank_lengths=(crank, crank) if crank is not None else None)
             updated=updated.model_copy(update={'constraints':final_constraints})
         seating=SeatingSpec.model_validate({**seating.model_dump(mode='json'),'exposed_length_mm':exposure})
     # Mounted wheels own tire dimensions; retain the standalone frame's stored values.
@@ -97,11 +106,6 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
         if front_end is None:
             raise ValueError("Aggiungi prima forcella e cockpit.")
         front_end = {**front_end.model_dump(mode="json"), **front_end_changes}
-    drivetrain = document.drivetrain
-    if drivetrain_changes:
-        if drivetrain is None:
-            raise ValueError("Add drivetrain before editing it")
-        drivetrain = {**drivetrain.model_dump(mode="json"), **drivetrain_changes}
     updated = AssemblyDocument(frame=data, wheels=pair, front_end=front_end, seating=seating, drivetrain=drivetrain,
                                mass_properties=document.mass_properties, component_presets=document.component_presets)
     if mass_properties_changes:

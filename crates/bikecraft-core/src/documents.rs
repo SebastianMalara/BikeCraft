@@ -115,7 +115,7 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
             "rear_mode",
             &["chainstay", "rear_horizontal", "rear_wheel_gap"],
         ),
-        ("bb_mode", &["bb_drop", "bb_height"]),
+        ("bb_mode", &["bb_drop", "bb_height", "pedal_axle_height"]),
     ] {
         if !result[field].as_str().is_some_and(|s| allowed.contains(&s)) {
             return Err(invalid("Invalid geometry constraint"));

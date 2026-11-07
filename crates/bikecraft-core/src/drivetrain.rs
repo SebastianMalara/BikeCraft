@@ -17,7 +17,7 @@ struct Sprocket {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Drivetrain {
-    crank_length_mm: f64,
+    pub(crate) crank_length_mm: f64,
     q_factor_mm: f64,
     crank_arm_width_mm: f64,
     crank_arm_thickness_mm: f64,

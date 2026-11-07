@@ -172,6 +172,12 @@ Sono state viste le tre opzioni in BikeCAD Pro 20.1 (modello mostrato: 718,0 mm 
 
 Verifica interna: **545 test Python passati**, 28 integrazioni opzionali saltate, **25 test core Rust e 2 di presentazione**, formattazione e Clippy, **130 casi WASM e 76 anteprime**. Include tubo custom con due pieghe, altezza persistente, compressione separata, scorrimento su guide, cambio di modalità, blocchi e richieste incompatibili. Smoke desktop/mobile e tastiera con zoom reale 200% passati; screen reader e nuova build CAD non provati in questo incremento. [Prove UX](studio-ux.md#contratto-bc-012--posizione-sella-pilotante). I test numerici interni non sono confronti Pro.
 
+## Incremento BC-012 · Altezza minima asse pedale
+
+Studio, CLI e MCP possono usare l’altezza minima dell’asse pedale per determinare la posizione del BB. La quota si mantiene quando cambiano pneumatici o lunghezza pedivella, considerando l’assetto a terra e i blocchi. [Contratto](ground-metrics.md#altezza-minima-asse-pedale) · [Prove](../../tests/test_pedal_axle_height.py).
+
+Verificati i casi con raggi ruota diversi, cambio pedivella, blocchi e quote concorrenti in Python e Rust, le chiamate MCP reali e il controllo in Studio. Il confronto fra i motori BikeCraft copre 133 casi WASM e 80 anteprime. La funzione è documentata da BikeCAD Pro 23.2. **P42 resta da confrontare direttamente con Pro**. [Definizione](https://www.bikecad.ca/pedal_axle_height) · [Versione 23.2](https://www.bikecad.ca/version_23).
+
 ## Aggiornamento a ogni PR
 
 Per ogni cambiamento funzionale o di migrazione, indicare nella PR gli ID e le operazioni interessate, stato prima/dopo, versione e fonte BikeCAD, interfaccia e classe di bici, prova ripetibile e risultato, limiti e gap rimasti. Aggiornare questo rapporto e la matrice quando cambia lo stato; se la PR non cambia la parità, dichiarare esplicitamente **nessun delta funzionale** e riportare comunque la verifica tecnica pertinente. Non promuovere una famiglia intera sulla base di una singola fixture. Registrare come non verificato ciò che non è stato eseguito; una prova fallita o mancante non è una prova di equivalenza.

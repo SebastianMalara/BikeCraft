@@ -723,7 +723,8 @@ fn render(
         );
         poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
         dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
-        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"26\">BB {} mm</text>",-rear[2]/2.+8.,num(spec.bb_drop)).unwrap();
+        let drop_label = format!("{:.3}", spec.bb_drop);
+        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"26\">BB {} mm</text>",-rear[2]/2.+8.,drop_label.trim_end_matches('0').trim_end_matches('.')).unwrap();
         ring(
             &mut m,
             p(&pts["head_top"]),
@@ -949,7 +950,13 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         - (front[2] - rear[2]).atan2(front[0] - rear[0]);
     let height = rr - (rear[0] * theta.sin() + spec.bb_drop * theta.cos());
     let rear_gap = bikecraft_core::rear_gap::measure(&spec);
-    let controls = json!({"rear_wheel_gap":rear_gap["rear_wheel_gap_mm"],"rear_wheel_gap_detail":rear_gap,"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
+    let mut controls = json!({"rear_wheel_gap":rear_gap["rear_wheel_gap_mm"],"rear_wheel_gap_detail":rear_gap,"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
+    if let Some(height) = resolved
+        .as_ref()
+        .and_then(|r| r["ground"].get("pedal_axle_height_mm"))
+    {
+        controls["pedal_axle_height"] = height.clone();
+    }
     let wheels = resolved.as_ref().map(|r| &r["wheels"]);
     let front_end = resolved
         .as_ref()

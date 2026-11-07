@@ -328,8 +328,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         ring(points["bb"], spec.bb_od/2, "#24392d", 3, "#edf3ef")
         polyline([rear, [55, 0, rear[2]]], "#a5b6a8", 1.5)
         dimension([55, 0, rear[2]], [55, 0, 0], "")
+        drop_label = f'{spec.bb_drop:.3f}'.rstrip('0').rstrip('.')
         markup.append(f'<text x="73" y="{-rear[2]/2+8:.3f}" fill="#324539" '
-                      f'font-family="system-ui" font-size="26">BB {spec.bb_drop:g} mm</text>')
+                      f'font-family="system-ui" font-size="26">BB {drop_label} mm</text>')
         ring(points["head_top"], 13, "#253e32", 2, "#d3ff78", 'data-drag="head"')
         ring(rear, 7 if rear_triangle else 13, "#253e32", 2, "#d3ff78", 'data-drag="rear"')
         x0 = min(rear[0]-rear_radius, -spec.seat_length) - 65

@@ -82,7 +82,7 @@ def _bb_height(spec):
     return rr - (rear_x*math.sin(theta) + spec.bb_drop*math.cos(theta))
 
 
-def geometry_controls(document: SpecDocument):
+def geometry_controls(document: SpecDocument, crank_length=None):
     """Front center is frame-horizontal; BB height is measured from the ground."""
     spec = document.geometry
     from .rear_gap import measure
@@ -91,13 +91,15 @@ def geometry_controls(document: SpecDocument):
     sx, sz = -spec.seat_length*math.cos(sa), spec.seat_length*math.sin(sa)
     jx = spec.reach + spec.top_joint_inset*math.cos(ha)
     jz = spec.stack - spec.top_joint_inset*math.sin(ha)
+    height = _bb_height(spec)
     return {'reach': spec.reach, 'stack': spec.stack,
             'effective_top_tube': spec.reach + spec.stack / math.tan(sa),
             'top_tube_angle': math.degrees(math.atan2(jz-sz, jx-sx)),
             'front_center': _axle(spec)[0], 'head_length': spec.head_length,
             'chainstay': spec.chainstay,
             'rear_horizontal': math.sqrt(spec.chainstay**2-spec.bb_drop**2),
-            'bb_drop': spec.bb_drop, 'bb_height': _bb_height(spec),
+            'bb_drop': spec.bb_drop, 'bb_height': height,
+            **({'pedal_axle_height': height-crank_length} if crank_length is not None else {}),
             'rear_wheel_gap': gap['rear_wheel_gap_mm'], 'rear_wheel_gap_detail': gap}
 
 
@@ -163,7 +165,8 @@ def _inverse_bb_height(data, target, rear_horizontal):
     return candidates[0]
 
 
-def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=None, values=None, constraints=None) -> SpecDocument:
+def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=None, values=None, constraints=None,
+                               crank_lengths=None) -> SpecDocument:
     """Apply geometry and state changes atomically, enforcing the original locks."""
     from types import SimpleNamespace
     expected = {'reach_stack': {'reach', 'stack'},
@@ -201,10 +204,10 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     if mode is not None:
         if not isinstance(mode, str) or mode not in expected:
             raise ValueError(f'Unknown geometry control mode: {mode}')
-        optional = {'chainstay', 'rear_horizontal', 'rear_wheel_gap', 'bb_drop', 'bb_height'}
+        optional = {'chainstay', 'rear_horizontal', 'rear_wheel_gap', 'bb_drop', 'bb_height', 'pedal_axle_height'}
         if not isinstance(values, dict) or not expected[mode] <= set(values) or set(values)-expected[mode]-optional:
             raise ValueError(f'{mode} requires {sorted(expected[mode])} and optional rear/BB controls')
-        if len(set(values)&{'chainstay','rear_horizontal','rear_wheel_gap'}) > 1 or len(set(values)&{'bb_drop','bb_height'}) > 1:
+        if len(set(values)&{'chainstay','rear_horizontal','rear_wheel_gap'}) > 1 or len(set(values)&{'bb_drop','bb_height','pedal_axle_height'}) > 1:
             raise ValueError('Choose one control per rear/BB dimension')
         if 'rear_wheel_gap' in values and 'bb_height' in values:
             raise ValueError('Rear wheel gap and BB height cannot be controlled together')
@@ -230,7 +233,7 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             geometry['reach'] += values['front_center'] - _axle(SimpleNamespace(**geometry))[0]
         data['constraints']['mode'] = mode
         for state_field, keys in (('rear_mode', ('chainstay', 'rear_horizontal', 'rear_wheel_gap')),
-                                  ('bb_mode', ('bb_drop', 'bb_height'))):
+                                  ('bb_mode', ('bb_drop', 'bb_height', 'pedal_axle_height'))):
             selected = next((key for key in keys if key in values), None)
             if selected is not None:
                 if constraints is not None and state_field in constraints and constraints[state_field] != selected:
@@ -247,6 +250,26 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             geometry['chainstay'] = inverse(FrameSpec.model_validate(geometry), values['rear_wheel_gap'])
     if data['constraints']['rear_mode'] == 'rear_wheel_gap' and data['constraints']['bb_mode'] == 'bb_height':
         raise ValueError('Rear wheel gap and BB height cannot be controlled together')
+    if data['constraints']['bb_mode'] == 'pedal_axle_height':
+        if crank_lengths is None:
+            raise ValueError('Pedal axle height requires a mounted drivetrain')
+        if data['constraints']['rear_mode'] == 'rear_wheel_gap':
+            raise ValueError('Rear wheel gap and pedal axle height cannot be controlled together')
+        if 'bb_drop' in changes:
+            raise ValueError('BB drop is derived when pedal axle height drives the geometry')
+        old_crank, crank = crank_lengths
+        target = (values or {}).get('pedal_axle_height')
+        if target is None:
+            target = _bb_height(document.geometry)-old_crank
+        current = FrameSpec.model_validate(geometry)
+        height = target+crank
+        if not math.isclose(_bb_height(current), height, rel_tol=0, abs_tol=1e-9):
+            rear = None
+            if data['constraints']['rear_mode'] == 'rear_horizontal':
+                rear = math.sqrt(current.chainstay**2-current.bb_drop**2)
+            geometry['bb_drop'] = _inverse_bb_height(geometry, height, rear)
+            if rear is not None:
+                geometry['chainstay'] = math.hypot(rear, geometry['bb_drop'])
     # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
     if geometry.get('tube_overrides') == {}:
         geometry.pop('tube_overrides', None)

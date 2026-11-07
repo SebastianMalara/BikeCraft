@@ -146,6 +146,12 @@ async def test_drivetrain_roundtrip_and_locked_transaction_over_stdio():
             mounted=decode_result(await session.call_tool('assembly_drivetrain',{'document':frame,'changes':{'crank_phase_deg':37}}))
             assert mounted['drivetrain']['parameters']['crank_phase_deg']==37
             document=mounted['document']
+            driven=decode_result(await session.call_tool('project_geometry', {'document':document,
+                'constraints':{'bb_mode':'pedal_axle_height'}}))
+            lengthened=decode_result(await session.call_tool('project_geometry', {'document':driven['document'],
+                'drivetrain_changes':{'crank_length_mm':175}}))
+            assert lengthened['controls']['pedal_axle_height'] == pytest.approx(driven['controls']['pedal_axle_height'], abs=1e-6)
+            assert lengthened['controls']['bb_height'] == pytest.approx(driven['controls']['bb_height']+5, abs=1e-6)
             def request(payload): return {'contract_version':1,'operation':'project.geometry','payload':payload,'request_id':'drive'}
             locked=decode_result(await session.call_tool('core_execute',{'request':request({'document':document,'constraints':{'frame_locked':True}})}))
             assert locked['ok'] and locked['engine']['id']=='rust-native'
