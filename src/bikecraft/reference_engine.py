@@ -136,7 +136,7 @@ class FrameWorkshop(DocumentPayload):
 
 
 class FrameMiter(DocumentPayload):
-    joint: Literal['top_head', 'down_head', 'down_bb']
+    joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb']
     head_diameters_mm: tuple[float, float] | None = None
     measure_volume: StrictBool = False
     template_format: Literal["pdf", "dxf"] | None = None

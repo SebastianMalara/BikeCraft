@@ -1,11 +1,13 @@
-"""Compile and validate optional finite-envelope cuts on the three front joints."""
+"""Compile and validate optional finite-envelope cuts on frame joints."""
 import math
 
 from . import native_runtime
 from .geometry import add, cross, norm, radial_axis, scale, sub, unit
 from .steering import dot
 
-JOINTS = ('top_head', 'down_head', 'down_bb')
+# Cut the seat end before the head end. In the reverse order SolidCraft can
+# produce a volume outside tolerance on a narrow, variable-wall top tube.
+JOINTS = ('top_seat', 'top_head', 'down_head', 'down_bb')
 
 
 def selection(value):
@@ -96,14 +98,25 @@ def has_cut_faces(cuts, topology):
     return True
 
 
-def mating_shells(spec, geometry):
+def mating_shells(spec, geometry, joints):
     points = geometry['points']
     head_length = norm(sub(points['head_top'], points['head_bottom']))
     bore = spec.bb_bore if spec.bb_bore is not None else spec.bb_od - 2 * geometry['study_proxies']['bb_default_wall']
-    return {
+    volumes = {
         'Head_tube_PROXY':math.pi / 4 * (spec.head_od**2 - spec.head_id**2) * head_length,
         'BB_shell_PROXY':math.pi / 4 * (spec.bb_od**2 - bore**2) * spec.bb_width,
     }
+    if 'top_seat' in joints and 'seat_tube' not in geometry.get('tubing', {}):
+        start, bend, end = geometry['seat_path']
+        lower, upper = sub(bend, start), sub(end, bend)
+        length = norm(lower) + norm(upper)
+        radius = geometry['seat_curve']['radius']
+        if radius is not None:
+            incoming, outgoing = unit(lower), unit(upper)
+            turn = math.atan2(norm(cross(incoming, outgoing)), dot(incoming, outgoing))
+            length += radius * (turn - 2 * math.tan(turn / 2))
+        volumes['Bent_seat_tube_PROXY'] = math.pi * spec.seat_wall * (spec.seat_od - spec.seat_wall) * length
+    return volumes
 
 
 def stock_bounds(tube, cuts):

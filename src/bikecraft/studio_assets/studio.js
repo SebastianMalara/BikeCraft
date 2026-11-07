@@ -35,7 +35,7 @@ const groups = [
   ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
-  ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"]]],
+  ["Sterzo e giunzioni", [["head_od", "Ø esterno sterzo"], ["head_id", "Ø interno sterzo"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"], ["seat_joint_inset", "Risalto del piantone"]]],
   ["Catalogo tubi", [["top_tube", "Orizzontale"], ["down_tube", "Obliquo"]]],
 ];
 const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
@@ -54,7 +54,7 @@ const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...deriv
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
   effective_top_tube_stack: ["Orizzontale effettivo + stack", ["effective_top_tube", "stack"], "L’orizzontale effettivo va dalla sommità dello sterzo alla proiezione della corda del piantone."],
-  effective_top_tube_angle: ["Orizzontale effettivo + inclinazione", ["effective_top_tube", "top_tube_angle"], "L’inclinazione segue la linea fra la sommità del piantone e la giunzione alta sullo sterzo."],
+  effective_top_tube_angle: ["Orizzontale effettivo + inclinazione", ["effective_top_tube", "top_tube_angle"], "L’inclinazione segue la linea fra i due giunti del tubo orizzontale."],
   front_center_head_length: ["Avancentro + lunghezza sterzo", ["front_center", "head_length"], "Distanza orizzontale dal BB all’asse anteriore nelle coordinate del telaio, a stack fisso."],
   [handlebarMode]: ["Manubrio dal BB", [...handlebarFields.keys()], "Centro del morsetto rispetto al BB, in avanti (X) e in alto (Z) nel telaio. Reach e stack si adattano quando cambi attacco o spessori."],
   [barDistancesMode]: ["Distanze sella e BB", [...barDistanceFields], "Distanze dirette dal BB e dal riferimento della sella estesa al centro del morsetto manubrio."],
@@ -469,7 +469,9 @@ $("#miter-form").addEventListener("submit", async (event) => {
     if (error instanceof CoreUnavailableError) coreFailed(error);
     miterStatus.textContent = error.message.includes("straight round source")
       ? "Scegli una giunzione con un tubo diritto circolare a diametro esterno costante."
-      : error.message;
+      : error.message.includes("round seat target")
+        ? "Per questa dima serve un piantone circolare a diametro esterno costante."
+        : error.message;
   } finally {
     if (requestId === miterRevision) {
       miterButton.disabled = false;
@@ -1584,6 +1586,9 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message.startsWith("Seat joint inset must keep")) {
+    return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
+  }
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
     return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
   }
@@ -1700,6 +1705,15 @@ for (const [title, entries] of groups) {
       field.append(row);
     } else {
       field.append(control);
+    }
+    if (key === "seat_joint_inset") {
+      field.classList.add("wide");
+      control.min = "0";
+      const help = document.createElement("small");
+      help.id = "seat-joint-inset-help";
+      help.textContent = "Distanza dalla sommità al giunto con l’orizzontale, lungo il tratto diritto del piantone.";
+      field.append(help);
+      control.setAttribute("aria-describedby", help.id);
     }
     if (key === rearGapKey) {
       field.classList.add("wide");
@@ -1959,7 +1973,7 @@ function openTubeEditor() {
   stationRows.replaceChildren(...draft.stations.slice(1).map((station, index) => tubeStationRow(station, index === draft.stations.length - 2)));
   bendRows.replaceChildren(...draft.bends.map(tubeBendRow));
   const endpoints = {
-    top_tube: "dalla sommità del piantone al giunto alto dello sterzo",
+    top_tube: "dal giunto sul piantone al giunto alto dello sterzo",
     down_tube: "dal movimento centrale al giunto basso dello sterzo",
     seat_tube: "dal movimento centrale alla sommità del piantone",
   };
@@ -2300,7 +2314,7 @@ function syncGeometry(spec, wheels) {
       : fixedStack ? " · fisso" : derived || seatDriven ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
     $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
     input.readOnly = locked || derived || mountedWheel || seatDriven;
-    const value = geometryControls[key] ?? spec[key];
+    const value = geometryControls[key] ?? geometryFieldValue(spec, key);
     const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
     displayedGeometryValues.set(key, displayed);
     input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
@@ -2373,6 +2387,10 @@ function render(result, resetInputs) {
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 
+function geometryFieldValue(spec, key) {
+  return key === "seat_joint_inset" ? (spec[key] ?? 0) : spec[key];
+}
+
 function editValue(input) {
   if (input.type !== "number") return input.value;
   return input.value === "" ? null : input.valueAsNumber;
@@ -2410,7 +2428,7 @@ function previewPayload() {
       if (input.value !== frame[key].code) changes[key] = {code: input.value, trim_start: 0, reverse: false};
     } else {
       const value = editValue(input);
-      if (value !== frame[key]) changes[key] = value;
+      if (value !== geometryFieldValue(frame, key)) changes[key] = value;
     }
   }
   const controls = Object.fromEntries([...active].map((key) => {

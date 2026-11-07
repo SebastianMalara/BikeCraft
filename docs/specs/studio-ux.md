@@ -371,3 +371,9 @@ In **Tubi e costruzione → Officina**, il comando **Quote e distinta** apre le 
 La distinta mette in tabella centro-centro, sviluppato e grezzo. Fonte, rifili, profondità e intervalli dei tagli si aprono per il tubo scelto. Una quota non disponibile è indicata con un trattino o con il motivo nel dettaglio. Il download segue la vista attiva.
 
 A 390 px sono stati verificati tastiera, recupero dopo prolunghe incompatibili, cambio vista, coordinate senza spezzare i valori ed entrambi i CSV. In Chrome al 200% reale, verifica e download dei due CSV a richieste locali bloccate dopo il caricamento, senza scorrimento orizzontale. Screen reader e attrezzatura fisica da verificare. [Attrezzaggio mobile](../images/workshop-fixture-mobile.png) · [Dettaglio distinta](../images/workshop-cutlist-mobile.png) · [Zoom 200%](../images/workshop-zoom200.png) · [Specifica](workshop-report.md)
+
+### Contratto BC-013 · Giunto dell’orizzontale sul piantone
+
+Il **Risalto del piantone** sta in **Tubi e costruzione → Sterzo e giunzioni** e segue i blocchi delle altre quote. L’aiuto accanto al campo definisce la misura in asse. In **Studia una giunzione**, **Orizzontale → piantone** mostra la dima quando il contatto è completo. Se il contatto è incompleto, lo stato invita a verificare diametri e posizione e lo scaricamento rimane disattivato. Il dettaglio dei tagli 3D parte chiuso. La vista Officina distingue la sommità del piantone e i due centri di giunzione. [Specifica](miter-templates.md#risalto-del-piantone)
+
+A 390 px sono stati verificati errore, recupero, salvataggio, riapertura e dima. Smoke generale passato su desktop e nel reflow a 720 px. In Chromium al 200% reale, prova di modifica da tastiera, focus, dima e scaricamento offline senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Dima a 390 px](../images/miter-top-seat-mobile.png) · [Zoom 200%](../images/miter-top-seat-zoom200.png)

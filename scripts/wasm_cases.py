@@ -46,6 +46,18 @@ def main():
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})
     add('miter-print-letter', 'frame.miter', {'document':road, 'joint':'top_head', 'template_format':'pdf', 'paper':'letter'})
     add('miter-dxf', 'frame.miter', {'document':road, 'joint':'down_head', 'template_format':'dxf'})
+    raised_seat = copy.deepcopy(documents['bent_seat'])
+    raised_seat['geometry'].update(seat_joint_inset=25, tube_overrides={'top_tube':{
+        'source':'Round workshop witness', 'stock_length_mm':650,
+        'stations':[{'s_mm':s,'kind':'round','width_mm':28,'height_mm':28,'wall_mm':.8}
+                    for s in (0,650)],
+    }})
+    add('seat-joint-inset', 'frame.solve', {'document':raised_seat})
+    add('seat-joint-inset-edit', 'project.geometry', {'document':raised_seat,
+        'changes':{'seat_joint_inset':30},'mode':'effective_top_tube_angle',
+        'values':{'effective_top_tube':565,'top_tube_angle':11}})
+    add('miter-top-seat', 'frame.miter', {'document':raised_seat, 'joint':'top_seat','template_format':'dxf'})
+    add('workshop-top-seat', 'frame.workshop', {'document':raised_seat})
     add('workshop-road', 'frame.workshop', {'document':road})
     add('workshop-bent', 'frame.workshop', {'document':documents['bent_seat'],
         'setup':{'origin':'rear_axle','tilt_deg':12,'head_lower_extension_mm':15,'head_upper_extension_mm':7}})

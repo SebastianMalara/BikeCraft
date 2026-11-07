@@ -1234,11 +1234,8 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
         geometry::solve(&spec, resources)?
     };
     let sa = spec.seat_angle.to_radians();
-    let ha = spec.head_angle.to_radians();
-    let sx = -spec.seat_length * sa.cos();
-    let sz = spec.seat_length * sa.sin();
-    let jx = spec.reach + spec.top_joint_inset * ha.cos();
-    let jz = spec.stack - spec.top_joint_inset * ha.sin();
+    let [sx, _, sz] = p(&geometry["tubes"]["top_tube"]["start"]);
+    let [jx, _, jz] = p(&geometry["tubes"]["top_tube"]["end"]);
     let front = p(&geometry["points"]["front_axle"]);
     let rear = p(&geometry["points"]["rear_axle"]);
     let rf = spec.front_bsd / 2. + spec.front_tire_height;

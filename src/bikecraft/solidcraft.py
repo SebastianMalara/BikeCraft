@@ -148,7 +148,7 @@ def _compile_frame(spec, geometry, response, binary_sha256):
     cmds=[]
     # Master centreline sketch stays as a readable reference in the native document.
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
-    paths=[('head',[p['head_bottom'],p['head_top']]),('top',[p['seat_top'],p['top_head_joint']]),
+    paths=[('head',[p['head_bottom'],p['head_top']]),('top',[geometry['tubes']['top_tube']['start'],p['top_head_joint']]),
            ('down',[p['bb'],p['down_head_joint']]),('seat',geometry['seat_path']),
            ('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])]
     for name,points in paths:
@@ -778,7 +778,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             checks[-1]['miter_topology_passed'] = True
                     if miter_cuts:
                         volumes = {body['name']:body['volume_mm3'] for body in measurements['bodies']}
-                        for name, expected in miters_cad.mating_shells(spec, plan['geometry']).items():
+                        for name, expected in miters_cad.mating_shells(spec, plan['geometry'], plan['miter_joints']).items():
                             actual = volumes[name]
                             relative_error = abs(actual - expected) / expected
                             if not math.isfinite(relative_error) or relative_error > .001:

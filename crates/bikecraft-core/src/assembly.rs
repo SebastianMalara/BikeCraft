@@ -1007,8 +1007,7 @@ fn apply_assembly_changes(
                     let sa = spec.seat_angle.to_radians();
                     let ha = spec.head_angle.to_radians();
                     let ett = spec.reach + spec.stack / sa.tan();
-                    let sx = -spec.seat_length * sa.cos();
-                    let sz = spec.seat_length * sa.sin();
+                    let [sx, _, sz] = geometry::top_seat_joint(&spec)?;
                     let jx = spec.reach + spec.top_joint_inset * ha.cos();
                     let jz = spec.stack - spec.top_joint_inset * ha.sin();
                     let mut values = match mode {

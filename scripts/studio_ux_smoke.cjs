@@ -1889,7 +1889,7 @@ async function exerciseWorkshop(page) {
   await coords.waitFor();
   assert.equal(await fixture.evaluate(node => node === document.activeElement),true);
   assert.equal(await setup.evaluate(node => node.open),false);
-  assert.equal(await coords.getByRole('row').count(),12);
+  assert.equal(await coords.getByRole('row').count(),14);
   assert.equal(await coords.locator('td').evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth)),true);
   const sequence = await page.evaluate(() => window.__previewSequence);
   await assertNoHorizontalOverflow(page);
@@ -1992,6 +1992,47 @@ async function exerciseMiters(page) {
   await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
   assert.equal(await page.evaluate(() => window.__previewSequence), sequence);
+  const round = JSON.parse(await fs.readFile(road, 'utf8'));
+  round.geometry.tube_overrides = {top_tube: {stock_length_mm:650, source:'Fixture di prova',
+    stations: [0,650].map(s_mm => ({s_mm,kind:'round',width_mm:28,height_mm:28,wall_mm:0.8}))}};
+  const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'miter-round.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(round)),
+  }));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await entry.press('Enter');
+  await select.selectOption('top_seat');
+  await compute.press('Enter');
+  await dialog.getByText(/contatto è discontinuo o incompleto/).waitFor();
+  assert.equal(await save.isDisabled(), true);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  const inset = page.getByRole('spinbutton', {name:'Risalto del piantone (mm)'});
+  await inset.fill('-1');
+  await page.waitForFunction(() => document.querySelector('#field-seat_joint_inset').getAttribute('aria-invalid') === 'true');
+  const raised = await editAndReadPreview(page, async () => {
+    await inset.press('ControlOrMeta+A');
+    await inset.pressSequentially('25');
+    await inset.press('Tab');
+  });
+  assert.equal(raised.effective_geometry.seat_joint_inset, 25);
+  assert.equal(await inset.getAttribute('aria-invalid'), null);
+  await assertNoHorizontalOverflow(page);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await saved.path()));
+  assert.equal(reopened.effective_geometry.seat_joint_inset, 25);
+  assert.equal(original.effective_geometry.seat_joint_inset ?? 0, 0);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await entry.press('Enter');
+  await select.selectOption('top_seat');
+  await compute.press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  assert.equal(await dialog.locator('#miter-preview svg polyline').count(), 2);
+  const [seatTemplate] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  assert.equal(seatTemplate.suggestedFilename(), 'sgolatura-top_seat.svg');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-top-seat-mobile.png')});
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
   const custom = JSON.parse(await fs.readFile(road, 'utf8'));
   custom.geometry.tube_overrides = {top_tube: {stock_length_mm:650, source:'Fixture di prova',
     stations: [0,650].map(s_mm => ({s_mm,kind:'oval',width_mm:30,height_mm:28,wall_mm:0.8}))}};
@@ -2079,7 +2120,7 @@ async function exerciseTubeProfiles(page) {
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-stations-mobile.png') });
   await dialog.locator('#tube-bend-details summary').press('Enter');
-  assert.match(await dialog.locator('#tube-bend-reference').textContent(), /sommità del piantone al giunto alto/);
+  assert.match(await dialog.locator('#tube-bend-reference').textContent(), /giunto sul piantone al giunto alto/);
   await dialog.getByRole('button', { name: 'Aggiungi piega' }).press('Enter');
   const tapered = await editAndReadPreview(page, () => apply.press('Enter'));
   const top = tapered.tubing.top_tube;

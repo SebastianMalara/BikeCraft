@@ -115,6 +115,11 @@ def _path(start,end,bends):
     return points,segments,s
 
 
+def terminal_start(stock, start, end):
+    _, segments, _ = _path(start, end, stock.bends)
+    return segments[-1]['start_mm']
+
+
 def _at(segments,s):
     seg=next((p for p in segments if s <= p['s1_mm']+1e-9),segments[-1])
     d=seg['s1_mm']-seg['s0_mm']; f=max(0,min(1,(s-seg['s0_mm'])/d))

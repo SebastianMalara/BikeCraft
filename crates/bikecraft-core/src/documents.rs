@@ -22,6 +22,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "seat_wall",
     "seat_bend_height",
     "seat_bend_offset",
+    "seat_joint_inset",
     "top_joint_inset",
     "down_joint_inset",
     "fork_length",
@@ -57,6 +58,7 @@ pub(crate) const NUMERIC: &[&str] = &[
     "seat_wall",
     "seat_bend_height",
     "seat_bend_offset",
+    "seat_joint_inset",
     "top_joint_inset",
     "down_joint_inset",
     "fork_length",
@@ -237,7 +239,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         }
     }
     for field in FIELDS {
-        if ["tube_overrides", "rear_triangle"].contains(field)
+        if ["tube_overrides", "rear_triangle", "seat_joint_inset"].contains(field)
             && geometry.get(*field).is_none()
             && !evidence.contains_key(*field)
         {

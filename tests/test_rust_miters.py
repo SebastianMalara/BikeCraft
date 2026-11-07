@@ -72,6 +72,43 @@ def test_miter_taper_against_numerical_surface_and_butting():
     assert changed_wall
 
 
+@pytest.mark.parametrize('case,span,depths', [
+    ('road', 532.616842699, (2.914399045, 16.503507283)),
+    ('bent_seat', 551.463127771, (2.916016345, 16.136317252)),
+])
+def test_rear_top_tube_miter_uses_finite_upper_seat_section(case, span, depths):
+    doc = fixture(case)
+    doc['geometry']['tube_overrides'] = {'top_tube': {
+        'source':'Round workshop witness', 'stock_length_mm':650,
+        'stations':[{'s_mm':s,'kind':'round','width_mm':28,'height_mm':28,'wall_mm':.8}
+                    for s in (0,650)],
+    }}
+    baseline = native_runtime.run('frame.solve', {'document':doc})
+    assert solve(doc, 'top_seat')['status'] == 'incomplete'
+    doc['geometry']['seat_joint_inset'] = 25
+    miter = solve(doc, 'top_seat', template_format='dxf')
+    source, target = miter['source'], miter['target']
+    assert miter['status'] == 'lateral_contact'
+    assert miter['missing_generators'] == miter['end_contact_generators'] == 0
+    assert miter['template_export']['format'] == 'dxf'
+    assert source['center_to_center_mm'] == pytest.approx(span, abs=1e-7)
+    assert miter['outer_depth_range_mm'] == pytest.approx(depths, abs=.003)
+    assert dist(source['origin_mm'], target['end_mm']) == pytest.approx(25)
+    assert target['end_mm'] == baseline['points']['seat_top']
+    workshop = native_runtime.run('frame.workshop', {'document':doc})
+    datums = {row['id']:row['point_mm'] for row in workshop['fixture']['points']}
+    assert datums['top_seat_joint'] == source['origin_mm']
+    assert datums['seat_top'] == target['end_mm']
+    top = next(row for row in workshop['cutlist']['members'] if row['id'] == 'top_tube')
+    assert top['finished'] is not None
+    doc['geometry']['tube_overrides']['top_tube']['stations'] = [
+        dict(station, width_mm=35, height_mm=35)
+        for station in doc['geometry']['tube_overrides']['top_tube']['stations']
+    ]
+    too_wide = solve(doc, 'top_seat', template_format='pdf')
+    assert too_wide['missing_generators'] > 0 and too_wide['template_export'] is None
+
+
 def test_miter_finite_head_and_physical_svg_scale():
     result = solve(fixture('road'), 'down_head')
     assert result['status'] == 'target_end_contact'
