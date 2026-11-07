@@ -88,7 +88,8 @@ def execute(request):
             catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
             completed = subprocess.run(
                 [str(binary), "--catalog", str(catalog)], input=raw, text=True,
-                encoding="utf-8", capture_output=True, timeout=TIMEOUT_SECONDS, check=False,
+                encoding="utf-8", capture_output=True, check=False,
+                timeout=30 if isinstance(request, dict) and request.get("operation") == "studio.construction" else TIMEOUT_SECONDS,
             )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NativeCoreUnavailable(
@@ -136,3 +137,15 @@ def drawing_image(document, view="side", format="png", *, width_px=None, dpi=Non
 
 def drawing_batch(pages, format="svg"):
     return run("studio.batch", {"pages": pages, "format": format})
+
+
+
+def construction_fields():
+    return run("studio.construction_fields", {})
+
+
+def construction_table(documents, fields=None):
+    payload = {"documents": documents}
+    if fields is not None:
+        payload["fields"] = fields
+    return run("studio.construction", payload)

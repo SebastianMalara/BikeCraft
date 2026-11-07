@@ -221,7 +221,15 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     };
     if !matches!(
         request["operation"].as_str(),
-        Some("studio.preview" | "studio.sheet" | "studio.pdf" | "studio.raster" | "studio.batch")
+        Some(
+            "studio.preview"
+                | "studio.sheet"
+                | "studio.pdf"
+                | "studio.raster"
+                | "studio.batch"
+                | "studio.construction"
+                | "studio.construction_fields"
+        )
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
         return response;
@@ -230,6 +238,18 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
         Some("studio.pdf") => pdf_payload,
         Some("studio.raster") => raster_payload,
         Some("studio.batch") => batch_payload,
+        Some("studio.construction") => bikecraft_presentation::construction::from_payload,
+        Some("studio.construction_fields") => |payload: &Value, _: &Resources| {
+            if payload.as_object().is_some_and(|fields| fields.is_empty()) {
+                Ok(bikecraft_presentation::construction::catalog())
+            } else {
+                Err(CoreError::new(
+                    "validation_error",
+                    "/payload",
+                    "Expected empty object",
+                ))
+            }
+        },
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
         _ => preview_payload,
     };
@@ -252,7 +272,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

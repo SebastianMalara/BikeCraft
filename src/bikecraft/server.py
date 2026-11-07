@@ -529,6 +529,18 @@ def drawing_batch(pages: list[dict], format: Literal["svg", "pdf"] = "svg") -> d
 
 
 @mcp.tool()
+def construction_fields() -> dict:
+    """List construction CSV field IDs, units, groups and default selection."""
+    return native_runtime.construction_fields()
+
+
+@mcp.tool()
+def construction_table(documents: list[dict], fields: list[str] | None = None) -> dict:
+    """Export construction measurements for 1–1000 projects. Optional field IDs select columns in order. Returns CSV and structured rows."""
+    return native_runtime.construction_table(documents, fields)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,

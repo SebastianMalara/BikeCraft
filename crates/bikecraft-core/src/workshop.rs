@@ -500,7 +500,7 @@ fn csv_cell(value: &str) -> String {
     format!("\"{}{}\"", prefix, value.replace('"', "\"\""))
 }
 
-fn csv(out: &mut String, row: impl IntoIterator<Item = String>) {
+pub fn write_csv_row(out: &mut String, row: impl IntoIterator<Item = String>) {
     out.push_str(
         &row.into_iter()
             .map(|v| csv_cell(&v))
@@ -537,7 +537,7 @@ fn fixture_csv(project: &str, setup: Setup, points: &[Datum], settings: &[Settin
             String::new(),
             String::new(),
         ]);
-        csv(&mut out, row);
+        write_csv_row(&mut out, row);
     }
     for s in settings {
         let mut row = base();
@@ -550,7 +550,7 @@ fn fixture_csv(project: &str, setup: Setup, points: &[Datum], settings: &[Settin
             number(s.value),
             s.unit.into(),
         ]);
-        csv(&mut out, row);
+        write_csv_row(&mut out, row);
     }
     out
 }
@@ -608,7 +608,7 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[1])),
             maybe(m.finished.as_ref().map(|f| f.axial_envelope_mm)),
         ];
-        csv(
+        write_csv_row(
             &mut out,
             fields
                 .into_iter()

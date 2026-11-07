@@ -173,6 +173,12 @@ fn sort_keys(value: &mut Value) {
     }
 }
 
+pub(crate) fn document_revision(doc: &Value) -> String {
+    let mut canonical = doc.clone();
+    sort_keys(&mut canonical);
+    format!("{:x}", Sha256::digest(canonical.to_string().as_bytes()))
+}
+
 pub(crate) fn compose(
     doc: &Value,
     name: &str,
@@ -218,9 +224,7 @@ pub(crate) fn compose(
         format!("Il disegno richiede {:.1} × {:.1} mm. Il foglio offre {available_w:.1} × {available_h:.1} mm. Scegli un foglio più grande o riduci la scala.", last_size[0], last_size[1]),
     ))?;
     let scale = style.scale.expect("sheet scale");
-    let mut canonical = doc.clone();
-    sort_keys(&mut canonical);
-    let revision = format!("{:x}", Sha256::digest(canonical.to_string().as_bytes()));
+    let revision = document_revision(doc);
     let title: String = if settings.title.trim().is_empty() {
         name
     } else {

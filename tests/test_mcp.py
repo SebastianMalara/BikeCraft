@@ -39,6 +39,13 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            columns = decode_result(await s.call_tool('construction_fields', {}))
+            assert any(field['id'] == 'reach_mm' for field in columns['fields'])
+            construction = decode_result(await s.call_tool('construction_table', {
+                'documents':[annotated['document']], 'fields':['reach_mm'],
+            }))
+            assert construction['csv'].startswith('project,revision,reach_mm')
+            assert construction['rows'][0]['revision'] == sheet['sheet']['revision']
             batch = decode_result(await s.call_tool('drawing_batch', {
                 'pages':[{'document':annotated['document'], 'label':'Strada'}],
             }))

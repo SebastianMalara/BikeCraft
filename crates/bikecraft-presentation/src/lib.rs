@@ -1,5 +1,6 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
+pub mod construction;
 pub mod sheet;
 use bikecraft_core::{
     assembly, documents, geometry,
@@ -1303,12 +1304,15 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     preview_inner(document, view, resources, None)
 }
 
-fn preview_inner(
-    document: &Value,
-    view: &str,
-    resources: &Resources,
-    sheet: Option<&sheet::Settings>,
-) -> CoreResult<Value> {
+struct SolvedDrawing {
+    doc: Value,
+    resolved: Option<Value>,
+    effective: Value,
+    spec: FrameSpec,
+    geometry: Value,
+}
+
+fn solve_drawing(document: &Value, resources: &Resources) -> CoreResult<SolvedDrawing> {
     let is_assembly = document.get("assembly_version").is_some();
     let doc = if is_assembly {
         assembly::normalize(document)?
@@ -1320,17 +1324,43 @@ fn preview_inner(
     } else {
         None
     };
-    let frame = if is_assembly { &doc["frame"] } else { &doc };
     let effective = if is_assembly {
         assembly::effective_geometry(&doc)?
     } else {
-        frame["geometry"].clone()
+        doc["geometry"].clone()
     };
     let spec = frame_spec(&effective)?;
     let geometry = if let Some(r) = &resolved {
         r["geometry"].clone()
     } else {
         geometry::solve(&spec, resources)?
+    };
+    Ok(SolvedDrawing {
+        doc,
+        resolved,
+        effective,
+        spec,
+        geometry,
+    })
+}
+
+fn preview_inner(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+    sheet: Option<&sheet::Settings>,
+) -> CoreResult<Value> {
+    let SolvedDrawing {
+        doc,
+        resolved,
+        effective,
+        spec,
+        geometry,
+    } = solve_drawing(document, resources)?;
+    let frame = if resolved.is_some() {
+        &doc["frame"]
+    } else {
+        &doc
     };
     let sa = spec.seat_angle.to_radians();
     let [sx, _, sz] = p(&geometry["tubes"]["top_tube"]["start"]);

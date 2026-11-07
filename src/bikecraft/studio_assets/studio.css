@@ -335,3 +335,11 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #drawing-export-form > button { justify-self: start; }
 #sheet-image .input-grid { margin-bottom: 8px; }
 #sheet-image-save { margin-top: 8px; }
+
+#construction-field-groups details { min-width: 0; border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; padding: 8px; }
+#construction-field-groups summary { cursor: pointer; }
+#construction-export .choice { display: flex; align-items: baseline; gap: 6px; margin: 4px 0; }
+#construction-export input[type="checkbox"] { width: auto; flex: none; margin: 0; accent-color: #24533d; }
+#construction-projects label[for] { display: block; margin-top: 8px; }
+#construction-projects input[type="file"] { max-width: 100%; }
+#construction-download { margin-top: 10px; }

@@ -2121,6 +2121,71 @@ async function exerciseDrawingExport(page) {
   assert.equal(await entry.evaluate(el => el === document.activeElement), true);
 }
 
+async function exerciseConstructionTable(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  const entry = page.getByRole('button',{name:'Esporta disegno'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const construction = dialog.locator('#construction-export');
+  assert.equal(await construction.evaluate(el => el.open),false);
+  await construction.locator(':scope > summary').press('Enter');
+  const save = construction.getByRole('button',{name:'Scarica CSV di costruzione'});
+  await save.waitFor({state:'visible'});
+  await page.waitForFunction(() => !document.querySelector('#construction-download').disabled);
+  const columns = construction.locator('#construction-fields');
+  await columns.locator('#construction-fields-title').press('Enter');
+  const frameWheelbase = columns.getByRole('checkbox',{name:'Interasse nel telaio (mm)'});
+  assert.equal(await frameWheelbase.isChecked(),false);
+  await frameWheelbase.press('Space');
+  assert.equal(await frameWheelbase.isChecked(),true);
+  await columns.locator('#construction-fields-title').press('Enter');
+  const projects = construction.locator('#construction-projects');
+  await projects.locator('summary').press('Enter');
+  const status = construction.getByRole('status');
+  await projects.getByLabel('Seleziona progetti JSON',{exact:true}).setInputFiles({
+    name:'errore.json', mimeType:'application/json', buffer:Buffer.from('bad'),
+  });
+  await save.press('Enter');
+  await status.filter({hasText:'errore.json · Il file JSON non è leggibile.'}).waitFor();
+  assert.equal(await columns.locator('input[value=wheelbase_frame_mm]').isChecked(),true);
+  const folder = await fs.mkdtemp(path.join(artifacts,'construction-fixture-'));
+  try {
+    await fs.copyFile(path.join(path.dirname(fixture),'gravel.json'),path.join(folder,'gravel.json'));
+    await fs.writeFile(path.join(folder,'note.txt'),'nota');
+    await projects.getByLabel('Seleziona una cartella di progetti',{exact:true}).setInputFiles(folder);
+    await construction.locator('#construction-plan').filter({hasText:'2 progetti'}).waitFor();
+    await assertNoHorizontalOverflow(page);
+    await save.scrollIntoViewIfNeeded();
+    await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-construction-mobile.png')});
+    // No optional file module or HTTP API is used by CSV after Studio starts.
+    await page.route('**/wasm/bikecraft_sheet_pdf*', route => route.abort());
+    await page.route('**/api/**', route => route.abort());
+    const [file] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+    assert.equal(file.suggestedFilename(),'quote-costruzione.csv');
+    const csv = await fs.readFile(await file.path(),'utf8');
+    assert.match(csv,/^project,revision,.*wheelbase_frame_mm/);
+    assert.match(csv,/"Strada","[0-9a-f]{64}"/);
+    assert.match(csv,/"Gravel","[0-9a-f]{64}"/);
+    assert.equal(csv.trimEnd().split('\r\n').length,3);
+  } finally {
+    await fs.rm(folder,{recursive:true,force:true});
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+  await page.unroute('**/api/**');
+  await page.reload();
+  await waitUntilReady(page);
+  await entry.press('Enter');
+  await construction.locator(':scope > summary').press('Enter');
+  await columns.locator('#construction-fields-title').press('Enter');
+  await frameWheelbase.waitFor();
+  assert.equal(await frameWheelbase.isChecked(),true);
+  await construction.locator('#construction-plan').filter({hasText:'1 progetto'}).waitFor();
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseAnnotations(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -3304,6 +3369,13 @@ async function run() {
     await waitUntilReady(imagePage);
     await exerciseDrawingExport(imagePage);
     await imagePage.close();
+    const constructionPage = await browser.newPage({viewport:{width:390,height:844}});
+    constructionPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(constructionPage);
+    await constructionPage.goto(studioUrl.href);
+    await waitUntilReady(constructionPage);
+    await exerciseConstructionTable(constructionPage);
+    await constructionPage.close();
     const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
     annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(annotationsPage);

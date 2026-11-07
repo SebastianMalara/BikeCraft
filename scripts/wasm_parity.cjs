@@ -55,7 +55,7 @@ async function main() {
       const engine = new module.Engine(JSON.stringify(cases.resources));
       const startup_ms = performance.now() - start;
       const capabilities = JSON.parse(engine.capabilities());
-      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1) throw Error('Invalid WASM capabilities');
+      if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1) throw Error('Invalid WASM capabilities');
       const responses = cases.cases.map(c => JSON.parse(engine.execute(JSON.stringify(c.request))));
       const previews = cases.previews.map(c => JSON.parse(engine.preview(JSON.stringify(c.document), c.view)));
       function svgEqual(actual, expected) {
@@ -107,6 +107,8 @@ async function main() {
           throw Error('Native/WASM image bytes differ for ' + image.settings.format);
         }
       }
+      const construction = JSON.parse(engine.construction(JSON.stringify(cases.construction.payload)));
+      const constructionFields = JSON.parse(engine.construction_fields());
       const fixture = cases.cases.find(c => c.label === 'road');
       const previewCase = cases.previews.find(c => c.label === 'road-side');
       const req = fixture.request, doc = previewCase.document;
@@ -115,7 +117,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
@@ -133,6 +135,8 @@ async function main() {
       if (actual.svgError) throw Error(`${c.label}: ${actual.svgError}`);
       compareResponse({...actual.response, request_id:actual.response.request_id ?? null},expected,c.label);
     }
+    compareResponse({...result.construction, request_id:null},cases.construction.native,'construction');
+    compare(result.constructionFields.result,cases.construction.catalog,['construction-catalog']);
     await Promise.all(pendingTransfers);
     if (!transfers['/wasm/bikecraft_wasm.js'] || !transfers['/wasm/bikecraft_wasm_bg.wasm']) throw Error('WASM module and glue downloads were not observed');
     const p95 = samples => [...samples].sort((a,b)=>a-b)[Math.ceil(samples.length*.95)-1];
@@ -141,7 +145,7 @@ async function main() {
     const operations = [...new Set(cases.cases.map(c=>c.request.operation))].sort();
     if (operations.join('\0') !== expectedOperations.join('\0')) throw Error('Domain operation coverage is incomplete');
     const git = (...args) => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
-    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,pdf_pages:cases.pdf.sheets.length,raster_images:cases.images.length,
+    const report = {version:1, browser:browser.version(), url:base, cases:cases.cases.length, previews:cases.previews.length,sheets:cases.sheets.length,pdf_pages:cases.pdf.sheets.length,raster_images:cases.images.length,construction_rows:result.construction.result.rows.length,
       revision:{head:git('rev-parse','HEAD'), dirty:!!git('status','--porcelain')},
       environment:{platform:os.platform(), os_release:os.release(), architecture:os.arch(), logical_cpus:os.cpus().length, node:process.version, playwright:require('playwright/package.json').version},
       asset_sha256:assetSha256,
