@@ -142,6 +142,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.uci",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["profile", "measurements"],
+      "result": "pinned road mass-start dimensional limits with model, declared, lower-bound and missing evidence",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Ground rotation for unequal mounted tires, inclusive numeric boundaries, and lower bound on overall length.",
+      "proof_suite": "tests/test_uci.py",
+      "tests": ["test_grounded_axes_and_mounted_tires", "test_declared_boundaries_and_unknown_values", "test_wheel_envelope_can_fail_the_overall_length_limit"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.lean",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

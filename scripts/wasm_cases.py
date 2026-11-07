@@ -69,6 +69,13 @@ def main():
     look = json.loads((ROOT / 'examples/appearance-study.json').read_text())
     add('appearance-road', 'project.appearance', {'document':road,'appearance':look})
     add('appearance-assembly', 'project.appearance', {'document':assembly,'appearance':look})
+    for label, document, options in [
+        ('uci-frame',road,{}),
+        ('uci-assembly',assembly,{}),
+        ('uci-declared',road,{'measurements':{'bar_width':410,'saddle_tip_x':-5,'rear_rim_height':67}}),
+        ('uci-invalid',road,{'measurements':{'bar_width':True}}),
+    ]:
+        add(label, 'project.uci', {'document':document,**options})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
@@ -635,7 +642,7 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci'):
             case['python'] = execute(case['request'])
         case['native'] = response
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

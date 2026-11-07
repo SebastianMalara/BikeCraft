@@ -37,6 +37,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
+| `project_uci` | document, profile e measurements facoltativi | Controllo dimensionale UCI parziale, con limiti e origine delle misure. [Contratto](specs/uci-checks.md) |
 | `frame_solve` | spec | Punti, tubi, assetto, avvertenze |
 | `frame_workshop` | document, origine, inclinazione e prolunghe opzionali | Quote d’attrezzaggio e distinta di taglio, anche come CSV. [Convenzioni](specs/workshop-report.md) |
 | `frame_miter` | document, joint, head_diameters_mm, output e paper opzionali | Riepilogo compatto. `top_seat` studia il giunto dell’orizzontale sul piantone e usa `seat_joint_inset` dal progetto. `down_bb_seat` combina movimento e tratto inferiore del piantone. `svg`, `pdf` o `dxf` per la dima 1:1. `profile` per i punti campionati. [Convenzioni](specs/miter-templates.md) |

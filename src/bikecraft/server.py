@@ -3,6 +3,7 @@ import tempfile
 from typing import Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
+from pydantic import StrictFloat
 from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
@@ -179,6 +180,16 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     updated = native_runtime.run("assembly.accessories", {"document": document, "mounts": mounts})["document"]
     result = native_runtime.run("assembly.solve", {"document": updated})
     return {"document": updated, "accessories": result.get("accessories")}
+
+
+@mcp.tool()
+def project_uci(document: dict, profile: Literal["uci-road-mass-2026-02"] = "uci-road-mass-2026-02",
+                measurements: dict[str, StrictFloat] | None = None) -> dict:
+    """Screen selected UCI road mass-start dimensions. Return model, declared and missing evidence per article."""
+    payload = {"document":document, "profile":profile}
+    if measurements is not None:
+        payload["measurements"] = measurements
+    return native_runtime.run("project.uci", payload)
 
 
 @mcp.tool()

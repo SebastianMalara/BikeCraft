@@ -505,3 +505,9 @@ Verificati tastiera, ricarica, import non valido e recupero, annullamento, espor
 **Progetto → Archivio progetti** apre le revisioni locali. **Archivia revisione corrente** è l’azione principale. Ricerca e paginazione mostrano le voci senza aprire un progetto. Ogni riga distingue revisione, data e tipo e offre **Apri** e **Scarica JSON**. Apri rispetta la conferma sulle modifiche non salvate. Dopo l’apertura il focus va alla Geometria telaio. Un errore di ricerca lascia disponibili le voci già lette e permette di riprovare.
 
 Verificati tastiera, recupero dopo un errore del servizio, persistenza dopo ricarica, doppio salvataggio, riapertura di una revisione precedente, riapertura del JSON scaricato, desktop, 390 px e zoom reale al 200%. Screen reader da verificare. [Contratto](project-archive.md) · [Dialogo a 390 px](../images/project-archive-mobile.png)
+
+### Controlli geometrici UCI
+
+**Quote a terra → Controlli UCI** apre un rapporto dimensionale con l’edizione della regola, il collegamento alla fonte e l’origine di ciascuna misura. Le misure mancanti e l’inserimento manuale sono in gruppi richiudibili. Dopo una modifica, il risultato precedente resta visibile e il download riprende dopo il ricalcolo. Un errore indica la misura da correggere. Il confronto resta in lettura e conserva il progetto corrente.
+
+Verificati tastiera, errore e recupero, limite della larghezza manubrio, download JSON, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](uci-checks.md) · [Dialogo a 390 px](../images/uci-checks-mobile.png)

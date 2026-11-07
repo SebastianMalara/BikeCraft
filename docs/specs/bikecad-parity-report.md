@@ -44,7 +44,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | BC-019 | Automazione MCP | **Parziale**: operazioni native e contratto versionato `core_execute` esposti; questa automazione non è una funzione di parità Pro e non copre ancora tutti i flussi previsti. | [Test MCP](../../tests/test_mcp.py) |
 | BC-020 | Topologie speciali | **Parziale** con orizzontale facoltativo, tubi aggiuntivi, sterzo cargo a due assi, studio tandem e studio di gruppo motore e batteria. Restano documenti CAD cargo e tandem completi e interfacce e-bike specifiche. | [Topologia](frame-topology.md) · [Cargo](bakfiets-study.md) · [Tandem](tandem-study.md) · [Motore e batteria](power-unit-study.md) |
 | BC-021 | Presentazione, template e archivio | **Parziale**: esistono elementi di presentazione; template e archivio con i flussi Pro restano aperti. | [Audit](bikecad-pro-audit.md#operazioni-da-rendere-esplicite-nella-roadmap) |
-| BC-022 | Regole, analisi e CNC | **Assente** come moduli dedicati verificati. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
+| BC-022 | Regole, analisi e CNC | **Parziale** con controlli dimensionali UCI per un profilo versionato. | [Criteri](bikecad-coverage.md#matrice-di-copertura) |
 
 ## Avanzamento tecnico e prossime prove
 
@@ -185,6 +185,10 @@ P87 passa a parziale. Studio conserva vista iniziale, griglia, testo dell’edit
 ## Incremento BC-021 · Archivio locale
 
 P88 passa a parziale. Studio, CLI e MCP salvano e riaprono revisioni locali immutabili. La ricerca restituisce i metadati e il download permette di condividere un progetto JSON preciso. Il servizio Studio richiede il token di sessione e la lettura verifica l’impronta del contenuto. Restano pubblicazione online, link remoti, account e permessi di condivisione. Il registro diretto resta **1/90**. [Contratto](project-archive.md)
+
+## Incremento BC-022 · Controlli geometrici UCI
+
+P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)
 
 ## Incremento BC-012 · Distanza ruota–piantone
 

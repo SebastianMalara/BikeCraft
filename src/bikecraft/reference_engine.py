@@ -158,6 +158,11 @@ class FrameMiter(DocumentPayload):
     paper: Literal["a4", "a3", "letter"] | None = None
 
 
+class UciPayload(DocumentPayload):
+    profile: StrictStr = 'uci-road-mass-2026-02'
+    measurements: dict = Field(default_factory=dict)
+
+
 class TemplateExtract(DocumentPayload):
     kind: templates.TemplateKind
 
@@ -184,6 +189,7 @@ class TubeCut(ContractModel):
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.uci': UciPayload,
              'project.template.extract': TemplateExtract, 'project.template.apply': TemplateApply,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
@@ -416,6 +422,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
+    if parsed.operation == 'project.uci':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'UCI checks require the native or WASM core'}])
     if parsed.operation == 'project.power_unit':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Power-unit studies require the native or WASM core'}])
     if parsed.operation == 'project.tandem':

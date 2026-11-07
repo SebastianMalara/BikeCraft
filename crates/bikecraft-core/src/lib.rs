@@ -34,6 +34,7 @@ mod tandem;
 pub mod templates;
 mod topology;
 pub mod tubing;
+mod uci;
 mod workshop;
 pub use workshop::write_csv_row;
 
@@ -124,6 +125,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.rear_triangle",
     "project.steering",
     "project.lean",
+    "project.uci",
     "project.bakfiets",
     "project.tandem",
     "project.power_unit",
@@ -218,6 +220,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ],
         "project.rear_triangle" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.uci" => &["document", "profile", "measurements"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
         "project.tandem" | "project.power_unit" => &["document", "configuration"],
         "project.steering" => &[
@@ -382,6 +385,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             miters::study(&spec, resources, joint, diameters, measure_volume, export)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "project.uci" => uci::check(
+            object_member(p, "document")?,
+            p.get("profile"),
+            p.get("measurements"),
+            resources,
+        ),
         "project.lean" => {
             let choice = |key: &str, default: &'static str, allowed: &[&str]| match p.get(key) {
                 None => Ok(default),

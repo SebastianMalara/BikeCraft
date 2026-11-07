@@ -1016,6 +1016,40 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseUci(page) {
+  await page.locator('#ground-metrics > summary').press('Enter');
+  const entry = page.locator('#open-uci');
+  const dialog = page.getByRole('dialog',{name:'Controlli geometrici UCI'});
+  await entry.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
+  await dialog.locator('[data-rule="bb_height"]').waitFor();
+  assert.match(await dialog.locator('[data-rule="bb_height"]').textContent(),/Modello.*1\.3\.015/);
+  assert.equal(await dialog.locator('[data-rule="overall_length"]').getAttribute('data-status'),'needs_measurement');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-uci-mobile.png')});
+  await dialog.getByText('Inserisci misure della bici montata',{exact:true}).press('Enter');
+  await dialog.getByText('Sella e cockpit',{exact:true}).press('Enter');
+  const width = dialog.getByLabel('Larghezza esterna del manubrio (mm)',{exact:true});
+  const solve = dialog.getByRole('button',{name:'Ricalcola controlli'});
+  const download = dialog.getByRole('button',{name:'Scarica rapporto JSON'});
+  await width.fill('-1');
+  assert.equal(await download.isDisabled(),true);
+  await solve.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Misura UCI non valida'}).waitFor();
+  await width.fill('399');
+  await solve.press('Enter');
+  await dialog.locator('#uci-results [data-rule="bar_width"][data-status="outside_limits"]').waitFor();
+  await width.fill('400');
+  await solve.press('Enter');
+  await dialog.locator('#uci-results [data-rule="bar_width"][data-status="within_limits"]').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),download.press('Enter')]);
+  const report = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.equal(report.profile,'uci-road-mass-2026-02');
+  assert.equal(report.checks.find(row=>row.id==='bar_width').basis,'declared');
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+}
+
 async function exerciseProjectArchive(page) {
   const entry = page.locator('#open-project-archive');
   const archive = page.getByRole('dialog',{name:'Archivio progetti'});
@@ -4216,6 +4250,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const uciPage = await browser.newPage({viewport:{width:390,height:844}});
+    uciPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(uciPage);
+    await uciPage.goto(studioUrl.href);
+    await waitUntilReady(uciPage);
+    await exerciseUci(uciPage);
+    await uciPage.close();
     const archivePage = await browser.newPage({viewport:{width:390,height:844}});
     archivePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(archivePage);

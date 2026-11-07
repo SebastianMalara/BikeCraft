@@ -182,6 +182,10 @@ def _main():
     p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON')
     p.add_argument('spec', type=Path)
     p.add_argument('mounts', type=Path)
+    p=sub.add_parser('uci-check', help='Screen geometry against the pinned UCI mass-start road profile')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--profile', default='uci-road-mass-2026-02')
+    p.add_argument('--measurements', type=Path, help='Optional measured dimensions JSON')
     p=sub.add_parser('lean', help='Study lean and crank or pedal ground contact')
     p.add_argument('spec', type=Path)
     p.add_argument('--side', choices=['left', 'right'], default='right')
@@ -419,6 +423,11 @@ def _main():
     elif args.command=='accessories':
         result=native_runtime.run('assembly.accessories', {'document':json.loads(args.spec.read_text()),
             'mounts':json.loads(args.mounts.read_text())})['document']
+    elif args.command=='uci-check':
+        payload = {'document':json.loads(args.spec.read_text()), 'profile':args.profile}
+        if args.measurements:
+            payload['measurements'] = json.loads(args.measurements.read_text())
+        result = native_runtime.run('project.uci', payload)
     elif args.command=='lean':
         result=native_runtime.run('project.lean', {'document':json.loads(args.spec.read_text()),
             'side':args.side, 'angle_deg':args.angle_deg, 'phase':args.phase})

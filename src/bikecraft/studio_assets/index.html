@@ -174,6 +174,7 @@
           </dl>
           <p>Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
           <p>L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+          <button id="open-uci" type="button" disabled>Controlli UCI</button>
           <button id="open-lean" type="button" disabled>Studia l’inclinazione</button>
         </details>
       </section>
@@ -1676,6 +1677,30 @@
     </div>
   </dialog>
 
+  <dialog id="uci-dialog" aria-labelledby="uci-heading">
+    <h2 id="uci-heading">Controlli geometrici UCI</h2>
+    <p>Strada, partenza in gruppo · Edizione 1 febbraio 2026. Controllo dimensionale parziale. Verifica le quote del modello sulla bici montata.</p>
+    <p><a href="https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf" target="_blank" rel="noopener">Regolamento UCI</a></p>
+    <p id="uci-status" role="status"></p>
+    <ul id="uci-results" class="uci-checks" aria-label="Misure valutate"></ul>
+    <details id="uci-missing-details" class="advanced-controls" hidden>
+      <summary>Controlli che richiedono misure</summary>
+      <ul id="uci-missing" class="uci-checks"></ul>
+    </details>
+    <form>
+      <details id="uci-inputs" class="advanced-controls">
+        <summary>Inserisci misure della bici montata</summary>
+        <p>I valori dichiarati sostituiscono quelli del modello nel confronto. Lascia vuote le misure sconosciute.</p>
+        <fieldset id="uci-fields"></fieldset>
+        <button id="uci-solve" type="submit">Ricalcola controlli</button>
+      </details>
+    </form>
+    <p id="uci-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <div class="actions">
+      <button id="uci-close" type="button">Chiudi</button>
+      <button id="uci-download" type="button" disabled>Scarica rapporto JSON</button>
+    </div>
+  </dialog>
   <dialog id="preferences-dialog" aria-labelledby="preferences-heading">
     <form>
       <h2 id="preferences-heading">Preferenze di Studio</h2>

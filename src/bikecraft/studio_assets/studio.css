@@ -450,3 +450,9 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .archive-list { list-style: none; padding: 0; margin: 6px 0; }
 .archive-row { display: grid; gap: 4px; padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .archive-row small { color: var(--muted); }
+
+.uci-checks { list-style: none; margin: 0; padding: 0; }
+.uci-row { display: grid; gap: 3px; border-bottom: 1px solid var(--line); padding: 7px 0; }
+.uci-row small { color: var(--muted); }
+.uci-row[data-status="outside_limits"] span { color: #9a2c17; font-weight: 650; }
+#uci-fields label { display: block; margin-top: 6px; }

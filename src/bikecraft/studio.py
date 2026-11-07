@@ -32,6 +32,7 @@ ASSETS = {
     "/pump.js": ("pump.js", "text/javascript; charset=utf-8"),
     "/fenders.js": ("fenders.js", "text/javascript; charset=utf-8"),
     "/accessories.js": ("accessories.js", "text/javascript; charset=utf-8"),
+    "/uci.js": ("uci.js", "text/javascript; charset=utf-8"),
     "/lean.js": ("lean.js", "text/javascript; charset=utf-8"),
     "/power-unit.js": ("power-unit.js", "text/javascript; charset=utf-8"),
     "/tandem.js": ("tandem.js", "text/javascript; charset=utf-8"),
