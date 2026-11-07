@@ -254,6 +254,8 @@ struct Assembly {
     pump: Option<crate::pump::FramePump>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rack: Option<crate::rack::RearRack>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cables: Option<crate::cables::CableLayout>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
 }
@@ -323,6 +325,7 @@ impl Assembly {
             fenders: None,
             pump: None,
             rack: None,
+            cables: None,
             component_presets: Default::default(),
         };
         assembly.validate()?;
@@ -358,6 +361,9 @@ impl Assembly {
         self.wheels.front.validate()?;
         self.wheels.rear.validate()?;
         crate::accessories::validate(&self.accessories)?;
+        if let Some(cables) = &self.cables {
+            cables.validate()?;
+        }
         if let Some(rack) = &self.rack {
             rack.validate()?;
         }
@@ -554,6 +560,9 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         result["rack"] =
             crate::rack::resolve(rack, &geometry, &wheels["rear"], &result["fenders"])?;
     }
+    if let Some(cables) = &assembly.cables {
+        result["cables"] = cables.resolve(&geometry, &spec)?;
+    }
     if !accessories.is_null() {
         result["accessories"] = accessories;
     }
@@ -625,6 +634,20 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
+pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        Assembly::promote(documents::load_document(document)?)?
+    };
+    assembly.cables = crate::cables::CableLayout::apply(assembly.cables.as_ref(), changes)?;
+    let updated = json!(assembly);
+    if assembly.cables.is_some() {
+        solve(&updated, resources)?;
+    }
+    Ok(updated)
+}
+
 pub fn set_rack(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
     let mut assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
@@ -688,6 +711,7 @@ pub fn set_accessories(
         || assembly.fenders.is_some()
         || assembly.pump.is_some()
         || assembly.rack.is_some()
+        || assembly.cables.is_some()
     {
         solve(&updated, resources)?;
     }
@@ -1048,6 +1072,7 @@ fn apply_assembly_changes(
         || assembly.fenders.is_some()
         || assembly.pump.is_some()
         || assembly.rack.is_some()
+        || assembly.cables.is_some()
     {
         solve(&updated, resources)?;
     }

@@ -65,10 +65,10 @@ def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
                       front_end=resolved.get("front_end"), seating=resolved.get("seating"), drivetrain=resolved.get("drivetrain"),
-                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"), fenders=resolved.get("fenders"), pump=resolved.get("pump"), rack=resolved.get("rack"))
+                      brakes=resolved.get("brakes"), accessories=resolved.get("accessories"), fenders=resolved.get("fenders"), pump=resolved.get("pump"), rack=resolved.get("rack"), cables=resolved.get("cables"))
 
 
-def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None):
+def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None):
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -253,6 +253,24 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 raise ValueError("Unsupported seating primitive")
         return extents
 
+    def cable_projection():
+        if not cables:
+            return []
+        extent = mechanical_projection(cables, 'cable-guide')
+        for guide in cables['guides']:
+            if guide['kind'] != 'port':
+                continue
+            x, y = project(guide['surface_mm'])
+            extent.append((x, y))
+            markup.append(f'<circle data-cable-guide="{guide["id"]}" cx="{x:.3f}" cy="{y:.3f}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>')
+        for route in cables['routes']:
+            points = [project(p) for p in route['points_mm']]
+            extent.extend(points)
+            coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in points)
+            color, dash = ('#765288', '') if route['status'] == 'feasible' else ('#a44228', ' stroke-dasharray="7 4"')
+            markup.append(f'<polyline data-cable-route="{route["id"]}" points="{coords}" fill="none" stroke="{color}" stroke-width="{max(2, route["diameter_mm"]):.3f}"{dash}/>')
+        return extent
+
     def mechanical_projection(assembly_part, family):
         """Project the resolved study solids; keep their bounds available to the view."""
         if not assembly_part:
@@ -261,6 +279,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for component in assembly_part['primitives']:
             if family == 'accessory':
                 group = component['mount_id']
+            elif family == 'cable-guide':
+                group = component['guide_id']
             elif family in ('pump', 'rack'):
                 group = 'frame'
             elif family in ('brake', 'fender'):
@@ -293,7 +313,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in vertices)
                 markup.append(f'<polygon points="{coords}" fill="#cfab88" fill-opacity=".72" stroke="#7a573c" stroke-width="1.2"/>')
                 extents.extend(vertices)
-            elif family in ('accessory', 'pump', 'rack') and component['kind'] in ('annulus', 'cylinder'):
+            elif family in ('accessory', 'pump', 'rack', 'cable-guide') and component['kind'] in ('annulus', 'cylinder'):
                 if component['kind'] == 'annulus':
                     axis, center = component['axis'], component['center_mm']
                     half = scale(axis, component['thickness_mm'] / 2)
@@ -420,7 +440,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     x1 = max(x1, point[0] + radius + 25)
                     z0 = min(z0, point[2] - radius - 25)
                     z1 = max(z1, point[2] + radius + 25)
-        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack'):
+        for x, y in tube_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection():
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
@@ -448,7 +468,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack'):
+        for x, y in rear_extents + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection():
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)

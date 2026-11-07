@@ -90,6 +90,14 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert rack['rack']['mount_basis']['lower'] == 'axle_proxy'
             assert rack['rack']['clearance']['tire']['status'] == 'separated'
             assert rack['document']['pump'] == pump['document']['pump']
+            assert 'assembly_cables' in names
+            cables = decode_result(await s.call_tool('assembly_cables', {
+                'document': rack['document'], 'changes': {
+                    'guides': [{'id':'clip','channels':4}],
+                    'routes': [{'id':'rear','waypoints':[{'guide':'clip','channel':4},[350,-30,180]]}]}}))
+            assert len(cables['cables']['guides'][0]['channels']) == 4
+            assert cables['cables']['routes'][0]['status'] == 'feasible'
+            assert cables['document']['rack'] == rack['document']['rack']
 
 
 

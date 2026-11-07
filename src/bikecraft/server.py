@@ -107,6 +107,23 @@ def assembly_fenders(document: dict, changes: dict) -> dict:
 
 
 @mcp.tool()
+def assembly_cables(document: dict, changes: dict | None) -> dict:
+    """Edit cable fittings and resolved centerline paths.
+
+    Replace guides and/or routes. A guide needs an id, and supports tube,
+    reference (start/end), distance_mm, clock_deg, kind (guide/stop/port),
+    length_mm, width_mm, channels and stand_off_mm. Clock 0 is drive side
+    and 90 is upper side. A route has an id, ordered waypoints, optional
+    purpose, diameter_mm and bend_radius_mm. A waypoint is [x,y,z] in
+    frame mm or {"guide":"id","channel":1}. Null clears the layout.
+    Reports bend feasibility and nominal channel dimensions.
+    """
+    updated = native_runtime.run("assembly.cables", {"document": document, "changes": changes})["document"]
+    result = native_runtime.run("assembly.solve", {"document": updated})
+    return {"document": updated, "cables": result.get("cables")}
+
+
+@mcp.tool()
 def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     """Replace tube-relative boss patterns and resolve their generic equipment.
 

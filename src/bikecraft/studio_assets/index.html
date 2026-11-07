@@ -648,11 +648,71 @@
       </div>
     </form>
   </dialog>
+  <dialog id="cable-guide-dialog" class="cable-dialog" aria-labelledby="cable-guide-title">
+    <h2 id="cable-guide-title">Guida o passaggio cavo</h2>
+    <form>
+      <div class="input-grid">
+        <label>Tipo<select name="kind" autofocus>
+          <option value="guide">Guida esterna</option><option value="stop">Fermaguaina</option><option value="port">Asola interna</option>
+        </select></label>
+        <label>Tubo<select name="tube"></select></label>
+        <label>Distanza lungo il tubo (mm)<input name="distance_mm" type="number" required min="0" max="2000" step="any"></label>
+        <label>Misura da<select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select></label>
+      </div>
+      <details>
+        <summary>Orientamento e dimensioni</summary>
+        <p>0° lato trasmissione, 90° verso l’alto, 180° lato opposto.</p>
+        <div class="input-grid">
+          <label>Angolo sul tubo (°)<input name="clock_deg" type="number" required min="-180" max="180" step="any"></label>
+          <label>Lunghezza (mm)<input name="length_mm" type="number" required min="3" max="60" step="any"></label>
+          <label>Larghezza utile (mm)<input name="width_mm" type="number" required min="2" max="15" step="any"></label>
+          <label>Canali<input name="channels" type="number" required min="1" max="4" step="1"></label>
+          <label>Distanza dal tubo (mm)<input name="stand_off_mm" type="number" required min="0" max="20" step="any"></label>
+        </div>
+      </details>
+      <p role="alert" hidden></p>
+      <div class="actions">
+        <button data-cable-remove type="button">Rimuovi guida</button>
+        <button data-cable-close type="button">Annulla</button>
+        <button type="submit" class="primary">Salva guida</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="cable-route-dialog" class="cable-dialog" aria-labelledby="cable-route-title">
+    <h2 id="cable-route-title">Percorso cavo</h2>
+    <p>I punti si collegano in ordine. Usa punti liberi per impostare le curve senza spostare le guide.</p>
+    <form>
+      <label>Funzione<select name="purpose" autofocus></select></label>
+      <details>
+        <summary>Diametro e raggio di curva</summary>
+        <div class="input-grid">
+          <label>Diametro (mm)<input name="diameter_mm" type="number" required min="1" max="12" step="any"></label>
+          <label>Raggio richiesto (mm)<input name="bend_radius_mm" type="number" required min="5" max="200" step="any"></label>
+        </div>
+      </details>
+      <ol id="cable-waypoints"></ol>
+      <button id="cable-point-add" type="button">Aggiungi punto</button>
+      <p role="alert" hidden></p>
+      <div class="actions">
+        <button data-cable-remove type="button">Rimuovi percorso</button>
+        <button data-cable-close type="button">Annulla</button>
+        <button type="submit" class="primary">Salva percorso</button>
+      </div>
+    </form>
+  </dialog>
   <details id="accessories-panel" class="advanced-controls">
     <summary>Attacchi e accessori</summary>
     <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
     <button id="accessory-new" type="button" disabled>Aggiungi attacco</button>
     <ul id="accessory-list"></ul>
+    <details id="cable-panel">
+      <summary>Guide e percorsi cavi</summary>
+      <div class="actions">
+        <button id="cable-guide-new" type="button" disabled>Aggiungi guida</button>
+        <button id="cable-route-new" type="button" disabled>Aggiungi percorso</button>
+      </div>
+      <ul id="cable-list"></ul>
+    </details>
     <h3>Parafanghi</h3>
     <div class="actions">
       <button id="fender-front" type="button" disabled>Parafango anteriore</button>

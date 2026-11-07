@@ -321,3 +321,9 @@ Smoke su desktop, mobile a 390 px e reflow a 720 px. Verificati errore e recuper
 In **Tubi e costruzione → Attacchi e accessori**, **Configura portapacchi** apre le quattro quote principali della piattaforma. Attacchi, aste e inclinazione sono in un dettaglio che si apre anche quando un campo nascosto impedisce il salvataggio. La selezione della piattaforma nel disegno apre lo stesso editor. L’ispettore distingue luce garantita, sovrapposizione e luce indeterminata per gomma e guscio. Salvataggio ed Escape restituiscono il focus al comando. [Contratto](rear-rack.md)
 
 Prove a 390 px per correzione di un campo, selezione nel disegno, avvisi indipendenti, rimozione, annullamento e riapertura JSON. A zoom reale 200% in Chrome, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/rack-mobile.png) · [Zoom 200%](../images/rack-zoom200.png).
+
+## Guide e percorsi cavi
+
+In **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, Studio separa la posa di una guida dalla definizione del percorso. Tipo, tubo, distanza e riferimento sono visibili subito. Angolo, dimensioni e canali si aprono a richiesta. Nel percorso, ogni punto usa un canale oppure coordinate libere. I campi cambiano con il riferimento e i punti si possono riordinare. L’ispettore indica lunghezza, spigolo irrisolto o raggio disponibile. Il disegno distingue i tracciati irrisolti con un tratteggio.
+
+A 390 px, verificate la correzione di un campo avanzato, l’apertura dal disegno, la scelta del canale, l’avviso per una guida referenziata, l’annullamento e la riapertura JSON. A zoom reale 200% in Chrome, verificati campi e salvataggio della guida da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Percorso su mobile](../images/cables-mobile.png) · [Guida al 200%](../images/cables-zoom200.png) · [Contratto](cable-routing.md)

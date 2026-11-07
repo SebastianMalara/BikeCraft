@@ -496,10 +496,75 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseCables(page) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  const section = page.locator('#cable-panel');
+  await section.locator(':scope > summary').press('Enter');
+  const guideDialog = page.locator('#cable-guide-dialog');
+  const routeDialog = page.locator('#cable-route-dialog');
+  const guideEntry = section.getByRole('button', {name:'Aggiungi guida'});
+  const routeEntry = section.getByRole('button', {name:'Aggiungi percorso'});
+  await guideEntry.press('Enter');
+  const kind = guideDialog.getByLabel('Tipo');
+  assert.equal(await kind.evaluate(el => el === document.activeElement), true);
+  await guideDialog.locator('summary').press('Enter');
+  await guideDialog.getByLabel('Canali').fill('5');
+  await guideDialog.locator('summary').press('Enter');
+  const saveGuide = guideDialog.getByRole('button', {name:'Salva guida'});
+  await saveGuide.press('Enter');
+  assert.equal(await guideDialog.getByLabel('Canali').isVisible(), true);
+  await guideDialog.getByLabel('Canali').fill('4');
+  const guides = await editAndReadPreview(page, () => saveGuide.press('Enter'));
+  assert.equal(guides.document.cables.guides[0].channels, 4);
+  await guideDialog.waitFor({state:'hidden'});
+  const guide = section.getByRole('button', {name:'Guida esterna · guida-1'});
+  assert.equal(await guide.evaluate(el => el === document.activeElement), true);
+  await guideEntry.press('Enter');
+  await kind.selectOption('port');
+  const withPort = await editAndReadPreview(page, () => saveGuide.press('Enter'));
+  assert.equal(withPort.document.cables.guides[1].kind, 'port');
+  await guideDialog.waitFor({state:'hidden'});
+  await page.locator('circle[data-cable-guide="guida-2"]').click();
+  await guideDialog.waitFor();
+  await kind.press('Escape');
+  await guideDialog.waitFor({state:'hidden'});
+
+  await routeEntry.press('Enter');
+  await routeDialog.getByLabel('Funzione').selectOption('rear_brake');
+  const points = routeDialog.locator('#cable-waypoints > li');
+  await points.nth(0).getByLabel('Riferimento').selectOption('guide');
+  await points.nth(0).getByLabel('Canale', {exact:true}).selectOption('4');
+  await points.nth(1).getByLabel('X avanti (mm)').fill('200');
+  await points.nth(1).getByLabel('Y a sinistra (mm)').fill('-80');
+  await points.nth(1).getByLabel('Z in alto (mm)').fill('180');
+  await assertNoHorizontalOverflow(page);
+  await routeDialog.screenshot({path: path.join(artifacts,'bikecraft-ux-cables-mobile.png')});
+  const route = await editAndReadPreview(page, () => routeDialog.getByRole('button', {name:'Salva percorso'}).press('Enter'));
+  assert.deepEqual(route.document.cables.routes[0].waypoints[0], {guide:'guida-1',channel:4});
+  await routeDialog.waitFor({state:'hidden'});
+  await section.getByText(/Lunghezza .* mm/).waitFor();
+  await guide.press('Enter');
+  await guideDialog.getByRole('button',{name:'Rimuovi guida'}).press('Enter');
+  await guideDialog.getByRole('alert').getByText(/usata da un percorso/).waitFor();
+  await page.keyboard.press('Escape');
+  await guideDialog.waitFor({state:'hidden'});
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(restored.document.cables.routes.length, 0);
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await download;
+  const bytes = await fs.readFile(await file.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+  }));
+  assert.deepEqual(reopened.document.cables, restored.document.cables);
+}
+
 async function exerciseRack(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator('summary').press('Enter');
+  await section.locator(':scope > summary').press('Enter');
   const fender = page.locator('#fender-dialog');
   await section.getByRole('button', {name: 'Parafango posteriore', exact: true}).press('Enter');
   await editAndReadPreview(page, () => fender.getByRole('button', {name: 'Salva parafango'}).press('Enter'));
@@ -562,7 +627,7 @@ async function exerciseRack(page) {
 async function exercisePump(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator('summary').press('Enter');
+  await section.locator(':scope > summary').press('Enter');
   const entry = page.locator('#pump-open');
   await entry.press('Enter');
   const editor = page.locator('#pump-dialog');
@@ -614,7 +679,7 @@ async function exercisePump(page) {
 async function exerciseFenders(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator('summary').press('Enter');
+  await section.locator(':scope > summary').press('Enter');
   const front = section.getByRole('button', {name: 'Parafango anteriore', exact: true});
   await front.press('Enter');
   const editor = page.locator('#fender-dialog');
@@ -674,7 +739,7 @@ async function exerciseFenders(page) {
 async function exerciseAccessories(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator('summary').press('Enter');
+  await section.locator(':scope > summary').press('Enter');
   const add = section.getByRole('button', {name: 'Aggiungi attacco'});
   await add.press('Enter');
   const editor = page.locator('#accessory-dialog');
@@ -2584,6 +2649,13 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+
+    const cablePage = await browser.newPage({viewport: {width: 390, height: 844}});
+    cablePage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(cablePage);
+    await cablePage.goto(studioUrl.href);
+    await waitUntilReady(cablePage);
+    await exerciseCables(cablePage);
 
     const rackPage = await browser.newPage({viewport: {width: 390, height: 844}});
     rackPage.on('pageerror', (error) => pageErrors.push(error.message));
