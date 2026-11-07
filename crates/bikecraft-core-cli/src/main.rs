@@ -229,6 +229,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 | "studio.batch"
                 | "studio.construction"
                 | "studio.construction_fields"
+                | "studio.compare"
+                | "studio.calibrate_photo"
         )
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
@@ -250,6 +252,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 ))
             }
         },
+        Some("studio.compare") => bikecraft_presentation::comparison::from_payload,
+        Some("studio.calibrate_photo") => bikecraft_presentation::comparison::calibration,
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
         _ => preview_payload,
     };
@@ -272,7 +276,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

@@ -39,6 +39,16 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in'}))
             assert sheet['sheet']['page_mm'] == [420,297] and sheet['sheet']['scale'] == 10
             assert 'paper-ruler-50mm' in sheet['svg'] and 'Reach dal BB' in sheet['svg']
+            compare = decode_result(await s.call_tool('drawing_compare', {
+                'current':annotated['document'], 'reference':created['document'],
+            }))
+            assert compare['current']['revision'] != compare['reference']['revision']
+            assert compare['reference_offset_mm'] == [0, 0]
+            calibration = decode_result(await s.call_tool('photo_calibration', {
+                'image_size_px':[1000,500], 'source_points_px':[[0,0],[500,0]],
+                'target_points_mm':[[0,0],[1000,0]],
+            }))
+            assert calibration['matrix_svg'] == [2,0,0,2,0,0]
             columns = decode_result(await s.call_tool('construction_fields', {}))
             assert any(field['id'] == 'reach_mm' for field in columns['fields'])
             construction = decode_result(await s.call_tool('construction_table', {

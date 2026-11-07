@@ -20,7 +20,7 @@ impl Engine {
     pub fn capabilities(&self) -> String {
         let mut value = bikecraft_core::capabilities();
         value["engine"]["id"] = json!("rust-wasm");
-        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "views": ["side", "top", "cockpit"]});
+        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "comparison": 1, "views": ["side", "top", "cockpit"]});
         value.to_string()
     }
     pub fn execute(&self, request_json: &str) -> String {
@@ -50,6 +50,22 @@ impl Engine {
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
             .and_then(|payload| {
                 bikecraft_presentation::construction::from_payload(&payload, &self.resources)
+            });
+        presentation_response(outcome)
+    }
+    pub fn compare(&self, payload_json: &str) -> String {
+        let outcome = serde_json::from_str(payload_json)
+            .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
+            .and_then(|payload| {
+                bikecraft_presentation::comparison::from_payload(&payload, &self.resources)
+            });
+        presentation_response(outcome)
+    }
+    pub fn calibrate_photo(&self, payload_json: &str) -> String {
+        let outcome = serde_json::from_str(payload_json)
+            .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
+            .and_then(|payload| {
+                bikecraft_presentation::comparison::calibration(&payload, &self.resources)
             });
         presentation_response(outcome)
     }

@@ -42,6 +42,8 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `drawing_batch` | pages e formato SVG o PDF | Archivio ZIP con una tavola per elemento e indice con revisioni. [Contratto](specs/drawing-sheet.md#esportazione-in-blocco) |
 | `construction_fields` | — | Quote di costruzione, unità e colonne predefinite. [Contratto](specs/construction-table.md) |
 | `construction_table` | documents, fields facoltativo | CSV configurabile e righe strutturate con revisione per 1–1000 progetti. [Contratto](specs/construction-table.md) |
+| `drawing_compare` | current, reference e anchor facoltativi | Livelli laterali, revisioni, allineamento e differenze di quota. [Contratto](specs/drawing-comparison.md) |
+| `photo_calibration` | dimensioni, due punti in pixel e due punti X/Z | Matrice di similarità per sovrapporre la foto. [Contratto](specs/drawing-comparison.md#calibrazione) |
 | `project_drawing` | document, view opzionale | SVG, riferimenti e valori delle annotazioni laterali |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |

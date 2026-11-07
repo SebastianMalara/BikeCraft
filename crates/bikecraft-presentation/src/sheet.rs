@@ -67,11 +67,23 @@ pub(crate) struct Settings {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Style {
     pub scale: Option<u16>,
+    pub overlay: bool,
     units: Units,
     grid: bool,
 }
 
 impl Style {
+    pub fn overlay() -> Self {
+        Self {
+            overlay: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn interactive(self) -> bool {
+        self.scale.is_none() && !self.overlay
+    }
+
     pub fn font(self, screen: f64) -> f64 {
         self.scale.map_or(screen, |scale| 3. * f64::from(scale))
     }
@@ -161,7 +173,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.",
         ));
     }
-    super::preview_inner(doc, view, resources, Some(&settings))
+    super::preview_inner(doc, view, resources, Some(&settings), Style::default())
 }
 
 fn sort_keys(value: &mut Value) {
@@ -208,6 +220,7 @@ pub(crate) fn compose(
     for &scale in scales {
         let style = Style {
             scale: Some(scale),
+            overlay: false,
             units: settings.units,
             grid: settings.grid,
         };

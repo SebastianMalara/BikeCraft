@@ -1,5 +1,6 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
+pub mod comparison;
 pub mod construction;
 pub mod sheet;
 use bikecraft_core::{
@@ -332,7 +333,7 @@ fn rear_projection(markup: &mut String, rear: &Value, side: bool, style: Style) 
                 ));
             }
         }
-    } else if d["mode"] == "slider" && style.scale.is_none() {
+    } else if d["mode"] == "slider" && style.interactive() {
         ring(
             markup,
             [axle_x, 0., axle_z],
@@ -1016,8 +1017,6 @@ fn render(
             "#edf3ef",
             "",
         );
-        poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
-        dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
         let drop_label = if style.scale.is_none() {
             let drop = format!("{:.3}", spec.bb_drop);
             format!("{} mm", drop.trim_end_matches('0').trim_end_matches('.'))
@@ -1025,8 +1024,12 @@ fn render(
             style.length(spec.bb_drop, 2)
         };
         let font = style.font(26.);
-        write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {drop_label}</text>",-rear[2]/2.+8.).unwrap();
-        if style.scale.is_none() {
+        if !style.overlay {
+            poly(&mut m, &[rear, [55., 0., rear[2]]], true, "#a5b6a8", 1.5);
+            dimension(&mut m, [55., 0., rear[2]], [55., 0., 0.], true);
+            write!(m,"<text x=\"73\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">BB {drop_label}</text>",-rear[2]/2.+8.).unwrap();
+        }
+        if style.interactive() {
             ring(
                 &mut m,
                 p(&pts["head_top"]),
@@ -1193,7 +1196,11 @@ fn render(
         .map(|v| format!("{v:.3}"))
         .collect::<Vec<_>>()
         .join(" ");
-    let grid = drawing_grid(bounds, style.grid());
+    let grid = if style.overlay {
+        String::new()
+    } else {
+        drawing_grid(bounds, style.grid())
+    };
     Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title>{grid}{m}</svg>",esc(&spec.name)), bounds[2], bounds[3]))
 }
 fn drawing_grid(bounds: [f64; 4], show_grid: bool) -> String {
@@ -1301,7 +1308,7 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
 
 /// Produce the same preview data as the studio, using only supplied resources.
 pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResult<Value> {
-    preview_inner(document, view, resources, None)
+    preview_inner(document, view, resources, None, Style::default())
 }
 
 struct SolvedDrawing {
@@ -1349,6 +1356,7 @@ fn preview_inner(
     view: &str,
     resources: &Resources,
     sheet: Option<&sheet::Settings>,
+    style: Style,
 ) -> CoreResult<Value> {
     let SolvedDrawing {
         doc,
@@ -1431,7 +1439,12 @@ fn preview_inner(
     };
     let draw = |style: Style| {
         let layer = if view == "side" {
-            annotations::build(&rows, &geometry, resolved.as_ref(), style)
+            annotations::build(
+                if style.overlay { &[] } else { &rows },
+                &geometry,
+                resolved.as_ref(),
+                style,
+            )
         } else {
             annotations::Layer::default()
         };
@@ -1458,7 +1471,7 @@ fn preview_inner(
     if let Some(settings) = sheet {
         return sheet::compose(&doc, &spec.name, view, settings, draw);
     }
-    let (Drawing { svg, .. }, drawing) = draw(Style::default())?;
+    let (Drawing { svg, .. }, drawing) = draw(style)?;
     let mut metrics = geometry["ground_metrics"].clone();
     let fields = metrics.as_object_mut().expect("ground metrics object");
     fields.insert(

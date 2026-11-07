@@ -728,6 +728,16 @@ def main():
         'contract_version':1,'operation':'studio.construction_fields','payload':{},
     })['result']}
     assert construction['native']['ok'], construction['native']
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    comparison = {'current':gravel,'reference':road,'anchor':'rear_axle'}
+    comparison = {'payload':comparison,'native':native_execute({
+        'contract_version':1,'operation':'studio.compare','payload':comparison,
+    })}
+    calibration = {'image_size_px':[1200,800],'source_points_px':[[250,180],[695,284]],
+                   'target_points_mm':[[-100,550],[280,380]]}
+    calibration = {'payload':calibration,'native':native_execute({
+        'contract_version':1,'operation':'studio.calibrate_photo','payload':calibration,
+    })}
+    assert comparison['native']['ok'] and calibration['native']['ok']
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()
