@@ -81,6 +81,12 @@ In **Geometria telaio → Posizione**, il menu **Quote di riferimento anteriori*
 
 Il percorso dedicato a 390 px verifica modifica target, cambio attacco, blocco, recupero e JSON. Lo smoke generale passa anche su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, il menu e la modifica sono stati verificati da tastiera con focus visibile e senza scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/handlebar-position-zoom200.png).
 
+### Contratto BC-012 · Distanze sella e BB
+
+La scelta **Distanze sella e BB** usa il menu anteriore già presente in **Posizione**. Richiede cockpit e sella montati, con spiegazione quando mancano. Le due distanze diventano le quote primarie e restano visibili a dettagli chiusi. Il dettaglio dichiara il riferimento sella a piena estensione e il centro del morsetto. Coppie impossibili usano lo stato di errore e il ripristino esistenti. [Contratto](parametric-components.md#distanze-pilotanti-sellamanubrio-e-bbmanubrio).
+
+Verificati a 390 px cambio modo, campi, errore e recupero, modifica dell’attacco, salvataggio e riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. A zoom reale 200% in Chrome, selezione e modifica da tastiera con focus visibile e senza overflow orizzontale. Screen reader non provato. [Schermata al 200%](../images/bar-distances-zoom200.png).
+
 ### Contratto BC-012 · Altezza minima asse pedale
 
 Il progettista con trasmissione montata sceglie la quota nel selettore del BB in **Carro e movimento**. La quota attiva compare nel gruppo principale e il drop passa tra i risultati. Il selettore spiega il punto di misura, la necessità della trasmissione e la combinazione con la distanza ruota–piantone. La modifica della lunghezza pedivella resta nel gruppo **Trasmissione**. Le modifiche sono annullabili e le quote bloccate usano il recupero dell’ispettore. [Contratto e accesso MCP](ground-metrics.md#altezza-minima-asse-pedale).

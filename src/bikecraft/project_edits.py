@@ -78,10 +78,26 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
     mounted_changes = {key: getattr(effective_after, key) for key in WHEEL_DRIVEN_FIELDS
                        if getattr(effective_after, key) != getattr(effective_before, key)}
     original = document.frame.model_copy(update={"geometry": effective_before})
+    saddle_references = None
+    next_mode = mode or ((constraints or {}).get('mode', original.constraints.mode)
+                         if isinstance(constraints, (dict, type(None))) else original.constraints.mode)
+    if next_mode == 'handlebar_distances' and seating is not None and front_end is not None:
+        from .geometry import FrameSpec
+        from .seating import extended_saddle_reference, solve_position_control, SeatingSpec
+        seat_fields = {'seat_angle', 'seat_length', 'seat_bend_height', 'seat_bend_offset', 'tube_overrides'}
+        seat_frame = FrameSpec.model_validate({**effective_before.model_dump(mode='json'),
+                                              **{key: changes[key] for key in seat_fields & changes.keys()}})
+        angle, exposure = solve_position_control(seating, seat_frame)
+        seat_frame = seat_frame.model_copy(update={'seat_angle': angle})
+        seating = SeatingSpec.model_validate({**seating.model_dump(mode='json'), 'exposed_length_mm': exposure})
+        changes = {**changes, 'seat_angle': angle}
+        saddle_references = (extended_saddle_reference(document.seating, effective_before),
+                             extended_saddle_reference(seating, seat_frame))
     updated = apply_geometry_transaction(original, changes={**changes, **mounted_changes},
                                          mode=mode, values=values, constraints=constraints,
-                                         crank_lengths=crank_lengths, front_ends=front_ends)
-    if seating is not None and seating.position_control is not None:
+                                         crank_lengths=crank_lengths, front_ends=front_ends,
+                                         saddle_references=saddle_references)
+    if saddle_references is None and seating is not None and seating.position_control is not None:
         from .seating import solve_position_control, SeatingSpec
         from .projects import geometry_controls
         angle, exposure = solve_position_control(seating, updated.geometry)

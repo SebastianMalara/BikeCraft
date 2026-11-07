@@ -63,7 +63,17 @@ Entrare o uscire dalla modalità conserva la posa corrente. Il JSON salva il mod
 
 In MCP, passare l’assieme completo a `project_geometry` con `mode: "handlebar_xy"` e `values: {"handlebar_x": 465.25, "handlebar_z": 638.75}` in millimetri. In seguito, omettere la coppia per mantenerla. `front_end_changes` permette di variare l’attacco nella stessa transazione. In CLI, `geometry --mode handlebar_xy --values …` imposta le quote e `front-end --changes …` aggiorna il componente. La preview espone entrambe le quote anche negli altri modi, quando è presente il cockpit. Per imporre simultaneamente un’altezza del BB da terra in MCP, inviare anche `values.bb_height`; le regole già documentate per i modi posteriori e BB continuano ad applicarsi.
 
-Le quote manubrio–sella e BB–mani appartengono a modi distinti ancora da implementare. La guida pubblica descrive il mantenimento delle coordinate del manubrio quando cambiano attacco o angolo sterzo. Il riferimento esatto e l’equivalenza numerica in BikeCAD Pro restano da confrontare. [Guida BikeCAD](https://www.bikecad.ca/toptube_frontcenter) · [Prove del core](../../tests/test_handlebar_controls.py).
+Le quote dirette sella–manubrio e BB–manubrio sono trattate separatamente qui sotto. La guida pubblica descrive il mantenimento delle coordinate del manubrio quando cambiano attacco o angolo sterzo. Il riferimento esatto e l’equivalenza numerica in BikeCAD Pro restano da confrontare. [Guida BikeCAD](https://www.bikecad.ca/toptube_frontcenter) · [Prove del core](../../tests/test_handlebar_controls.py).
+
+### Distanze pilotanti sella–manubrio e BB–manubrio
+
+Con sella e cockpit montati, scegliere **Distanze sella e BB** in **Geometria telaio → Posizione → Modalità e quote calcolate**. Si impostano due distanze dirette nel piano laterale al centro del morsetto manubrio, una dal centro BB e l’altra dal riferimento configurato della sella a reggisella completamente esteso. La compressione del telescopico modifica la posa disegnata della sella, mantenendo il punto di misura per le quote pilotanti.
+
+L’intersezione dei due cerchi determina il punto del manubrio. Fra le soluzioni speculari il core mantiene il lato occupato prima della modifica rispetto alla retta BB–sella. Coppie irrealizzabili, tangenze e configurazioni prive di un lato stabile vengono rifiutate. Reach e stack sono derivati e i blocchi governano l’intera transazione. Il modo si salva insieme alla geometria risolta. Riaprendo si ricavano da questa le due distanze e il lato corrente.
+
+In MCP, usare `project_geometry` con `mode: "handlebar_distances"` e i campi `values.bb_to_handlebar` e `values.saddle_to_handlebar` in mm. Passare il documento aggiornato e omettere la coppia negli edit successivi per conservare i valori. In CLI usare `geometry --mode handlebar_distances --values …` e poi `front-end` o `seating`. Le normali regole delle quote BB e carro continuano ad applicarsi. La preview include le distanze quando sono montati entrambi i componenti.
+
+Il modo è descritto a partire da BikeCAD Pro 16. La scelta della soluzione speculare e il riferimento a piena estensione sono convenzioni BikeCraft da confrontare con Pro. Il modo distanza e angolo BB–mani resta distinto. [Guida BikeCAD](https://www.bikecad.ca/front_end_6_ways) · [Riferimento sella](https://www.bikecad.ca/rider_compartment).
 
 ## Famiglie e campi minimi
 

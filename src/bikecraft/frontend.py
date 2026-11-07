@@ -60,6 +60,29 @@ def handlebar_center(front_end: FrontEndSpec, frame):
     return add([frame.reach, 0, frame.stack], offset)
 
 
+def handlebar_distances(bar, saddle):
+    return math.hypot(bar[0], bar[2]), math.hypot(bar[0]-saddle[0], bar[2]-saddle[2])
+
+
+def handlebar_from_distances(previous, old_saddle, saddle, from_bb, from_saddle):
+    """Retain the previous side of the line through the BB and saddle."""
+    span = math.hypot(saddle[0], saddle[2])
+    old_span = math.hypot(old_saddle[0], old_saddle[2])
+    error = 'Handlebar distances have no stable solution on the current side of the saddle line'
+    if min(span, old_span, from_bb, from_saddle) <= 1e-8:
+        raise ValueError(error)
+    side = (old_saddle[0]*previous[2] - old_saddle[2]*previous[0])/old_span
+    if abs(side) <= 1e-8 or abs(from_bb-from_saddle) >= span or from_bb+from_saddle <= span:
+        raise ValueError(error)
+    along = ((from_bb-from_saddle)*(from_bb+from_saddle)/span + span)/2
+    squared = (from_bb-along)*(from_bb+along)
+    if not math.isfinite(squared) or squared <= 1e-16:
+        raise ValueError(error)
+    normal = math.copysign(math.sqrt(squared), side)
+    ux, uz = saddle[0]/span, saddle[2]/span
+    return ux*along-uz*normal, uz*along+ux*normal
+
+
 def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     """Resolve all proxies once for both drawings and CAD compilers."""
     p = geometry['points']; u = geometry['steering_axis']

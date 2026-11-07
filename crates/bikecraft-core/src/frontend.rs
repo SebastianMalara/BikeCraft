@@ -177,6 +177,46 @@ pub(crate) fn handlebar_offset(front: &FrontEnd, steering: Vector) -> Vector {
     )
 }
 
+pub fn handlebar_distances(bar: Vector, saddle: Vector) -> (f64, f64) {
+    (
+        bar[0].hypot(bar[2]),
+        (bar[0] - saddle[0]).hypot(bar[2] - saddle[2]),
+    )
+}
+
+pub(crate) fn handlebar_from_distances(
+    previous: Vector,
+    old_saddle: Vector,
+    saddle: Vector,
+    from_bb: f64,
+    from_saddle: f64,
+) -> CoreResult<(f64, f64)> {
+    // Keep the previous side of the line through the BB and saddle.
+    let span = saddle[0].hypot(saddle[2]);
+    let old_span = old_saddle[0].hypot(old_saddle[2]);
+    let invalid = || {
+        CoreError::geometry(
+            "Handlebar distances have no stable solution on the current side of the saddle line",
+        )
+    };
+    if span.min(old_span).min(from_bb).min(from_saddle) <= 1e-8 {
+        return Err(invalid());
+    }
+    let side = (old_saddle[0] * previous[2] - old_saddle[2] * previous[0]) / old_span;
+    if side.abs() <= 1e-8 || (from_bb - from_saddle).abs() >= span || from_bb + from_saddle <= span
+    {
+        return Err(invalid());
+    }
+    let along = ((from_bb - from_saddle) * (from_bb + from_saddle) / span + span) / 2.;
+    let squared = (from_bb - along) * (from_bb + along);
+    if !squared.is_finite() || squared <= 1e-16 {
+        return Err(invalid());
+    }
+    let normal = squared.sqrt().copysign(side);
+    let (ux, uz) = (saddle[0] / span, saddle[2] / span);
+    Ok((ux * along - uz * normal, uz * along + ux * normal))
+}
+
 pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
     let points = &geometry["points"];
     let steering = vector(&geometry["steering_axis"])?;

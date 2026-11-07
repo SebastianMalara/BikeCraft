@@ -154,36 +154,25 @@ impl Seating {
         Ok(())
     }
 }
-/// Solve the stored installation target. Compression affects the rendered pose,
-/// but these targets always refer to the fully extended post.
-pub(crate) fn drive(
-    s: &mut Seating,
-    frame: &FrameSpec,
-    geometry: &Value,
-) -> CoreResult<Option<f64>> {
-    let Some(control) = s.position_control.clone() else {
-        return Ok(None);
+fn seat_installation(frame: &FrameSpec) -> CoreResult<(Vector, Vector)> {
+    let (top, bend) = crate::geometry::seat_points(frame);
+    let corner = match frame.tube_overrides.get("seat_tube") {
+        Some(tube) => crate::tubing::end_corner([0.; 3], top, &tube.bends)?,
+        None => bend,
     };
-    let top = vector(&geometry["points"]["seat_top"])?;
-    let path = geometry["seat_path"]
-        .as_array()
-        .ok_or_else(|| CoreError::geometry("Invalid seat path"))?;
-    let corner = vector(
-        &path[path
-            .len()
-            .checked_sub(2)
-            .ok_or_else(|| CoreError::geometry("Invalid seat path"))?],
-    )?;
     let leg = sub(top, corner);
     let length = norm(leg);
     if !length.is_finite() || length <= 1e-9 {
         return Err(CoreError::geometry("Invalid upper seat-tube tangent"));
     }
-    let axis = scale(leg, 1. / length);
+    Ok((top, scale(leg, 1. / length)))
+}
+
+fn saddle_reference_offset(s: &Seating) -> Vector {
     let angle = s.saddle_tilt_deg.to_radians();
     let forward = [angle.cos(), 0., angle.sin()];
     let normal = [-angle.sin(), 0., angle.cos()];
-    let offset = add(
+    add(
         [-s.post_setback_mm, 0., 0.],
         add(
             scale(
@@ -192,7 +181,25 @@ pub(crate) fn drive(
             ),
             scale(normal, s.rail_to_top_mm + s.saddle_reference_offset_z_mm),
         ),
-    );
+    )
+}
+
+pub(crate) fn extended_saddle_reference(s: &Seating, frame: &FrameSpec) -> CoreResult<Vector> {
+    let (top, axis) = seat_installation(frame)?;
+    Ok(add(
+        add(top, scale(axis, s.exposed_length_mm)),
+        saddle_reference_offset(s),
+    ))
+}
+
+/// Solve the stored installation target. Compression affects the rendered pose,
+/// but these targets always refer to the fully extended post.
+pub(crate) fn drive(s: &mut Seating, frame: &FrameSpec) -> CoreResult<Option<f64>> {
+    let Some(control) = s.position_control.clone() else {
+        return Ok(None);
+    };
+    let (top, axis) = seat_installation(frame)?;
+    let offset = saddle_reference_offset(s);
     let invalid = || CoreError::geometry("Saddle position has no unique valid solution");
     let (seat_angle, exposure) = match control {
         PositionControl::Height { height_mm } => {

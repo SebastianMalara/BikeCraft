@@ -312,6 +312,13 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.frame["constraints"]["mode"] == "handlebar_distances"
+            && (self.front_end.is_none() || self.seating.is_none())
+        {
+            return Err(CoreError::geometry(
+                "Handlebar distances require a mounted cockpit and saddle",
+            ));
+        }
         if self.frame["constraints"]["mode"] == "handlebar_xy" && self.front_end.is_none() {
             return Err(CoreError::geometry(
                 "Handlebar coordinates require a mounted cockpit",
@@ -681,24 +688,7 @@ fn apply_assembly_changes(
         }
     }
 
-    let mut effective = assembly.frame.clone();
-    effective["geometry"] = before;
-    let mut transaction = payload.clone();
-    transaction["changes"] = Value::Object(changes);
-    let mut updated = projects::apply_geometry_with_components(
-        &effective,
-        &transaction,
-        resources,
-        old_crank.zip(crank),
-        old_front.as_ref().zip(assembly.front_end.as_ref()),
-    )?;
-    // Preserve the standalone frame values and evidence even when its mounted tires change.
-    for field in WHEEL_DRIVEN {
-        updated["geometry"][field] = assembly.frame["geometry"][field].clone();
-        updated["evidence"][field] = assembly.frame["evidence"][field].clone();
-    }
-    assembly.frame = updated;
-    assembly.wheels = wheels;
+    let old_seating = assembly.seating.clone();
     if !seating_changes.is_empty() {
         let current = assembly
             .seating
@@ -712,7 +702,7 @@ fn apply_assembly_changes(
         seating::coerce_numbers(&mut revised)?;
         assembly.seating = Some(parse(revised)?);
     }
-    if let Some(seating) = assembly.seating.as_mut() {
+    if let Some(seating) = assembly.seating.as_ref() {
         if let Some(control) = &seating.position_control {
             if seating_changes.contains_key("exposed_length_mm") {
                 return Err(CoreError::geometry(
@@ -732,9 +722,72 @@ fn apply_assembly_changes(
                     "Cannot edit seat angle while saddle XY control is active",
                 ));
             }
+        }
+    }
+    let next_mode = payload
+        .get("mode")
+        .filter(|v| !v.is_null())
+        .or_else(|| payload["constraints"].get("mode"))
+        .unwrap_or(&original_constraints["mode"]);
+    let saddle_references = if next_mode == "handlebar_distances" && assembly.front_end.is_some() {
+        match old_seating.as_ref().zip(assembly.seating.as_mut()) {
+            Some((old, seating)) => {
+                let old_frame = frame_spec(&before)?;
+                let mut pending = before.clone();
+                for key in [
+                    "seat_angle",
+                    "seat_length",
+                    "seat_bend_height",
+                    "seat_bend_offset",
+                    "tube_overrides",
+                ] {
+                    if let Some(value) = changes.get(key) {
+                        pending[key] = value.clone();
+                    }
+                }
+                let mut frame = frame_spec(&pending)?;
+                if let Some(angle) = seating::drive(seating, &frame)? {
+                    frame.seat_angle = angle;
+                    changes.insert("seat_angle".into(), json!(angle));
+                }
+                Some((
+                    seating::extended_saddle_reference(old, &old_frame)?,
+                    seating::extended_saddle_reference(seating, &frame)?,
+                ))
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
+    let mut effective = assembly.frame.clone();
+    effective["geometry"] = before;
+    let mut transaction = payload.clone();
+    transaction["changes"] = Value::Object(changes);
+    let mut updated = projects::apply_geometry_with_components(
+        &effective,
+        &transaction,
+        resources,
+        old_crank.zip(crank),
+        old_front.as_ref().zip(assembly.front_end.as_ref()),
+        saddle_references,
+    )?;
+    // Preserve the standalone frame values and evidence even when its mounted tires change.
+    for field in WHEEL_DRIVEN {
+        updated["geometry"][field] = assembly.frame["geometry"][field].clone();
+        updated["evidence"][field] = assembly.frame["evidence"][field].clone();
+    }
+    assembly.frame = updated;
+    assembly.wheels = wheels;
+    if let Some(seating) = assembly
+        .seating
+        .as_mut()
+        .filter(|_| saddle_references.is_none())
+    {
+        if seating.position_control.is_some() {
             let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
             let geom = geometry::solve(&spec, resources)?;
-            if let Some(angle) = seating::drive(seating, &spec, &geom)? {
+            if let Some(angle) = seating::drive(seating, &spec)? {
                 if (angle - spec.seat_angle).abs() > 1e-9 {
                     let mode = assembly.frame["constraints"]["mode"].as_str().unwrap();
                     let sa = spec.seat_angle.to_radians();
@@ -803,6 +856,7 @@ fn apply_assembly_changes(
                         resources,
                         crank.zip(crank),
                         assembly.front_end.as_ref().zip(assembly.front_end.as_ref()),
+                        None,
                     )?;
                     adjusted["constraints"] = desired_constraints;
                     for field in WHEEL_DRIVEN {

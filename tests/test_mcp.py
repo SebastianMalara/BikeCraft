@@ -72,6 +72,15 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert changed_bar['controls']['handlebar_x'] == pytest.approx(bar_x)
             assert changed_bar['controls']['handlebar_z'] == pytest.approx(bar_z)
             assert changed_bar['document']['frame']['geometry']['reach'] < pilot_bar['document']['frame']['geometry']['reach']
+            fitted=decode_result(await s.call_tool('project_geometry', {
+                'document':seated['document'], 'constraints':{'mode':'handlebar_distances', 'locked_fields':[]}}))
+            distances = {key: fitted['controls'][key] for key in ('bb_to_handlebar', 'saddle_to_handlebar')}
+            distances['bb_to_handlebar'] += 5
+            applied=decode_result(await s.call_tool('project_geometry', {
+                'document':fitted['document'], 'mode':'handlebar_distances', 'values':distances,
+                'seating_changes':{'saddle_reference_offset_x_mm':10}}))
+            for key, value in distances.items():
+                assert applied['controls'][key] == pytest.approx(value)
             cockpit=decode_result(await s.call_tool('assembly_draw', {'document':drop['document'],'view':'cockpit'}))
             assert 'data-component="handlebar"' in cockpit['svg']
             assert (await s.call_tool('frame_draw', {'spec':{}, 'view':'cockpit'})).isError

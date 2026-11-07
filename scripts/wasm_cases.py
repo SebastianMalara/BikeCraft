@@ -197,6 +197,13 @@ def main():
         'mode':'handlebar_xy','values':{'handlebar_x':465.25,'handlebar_z':638.75}})
     seat_control_step('assembly_bar_stem_edit', 'project.geometry', {'document':bar_driven,
         'changes':{'head_angle':71},'front_end_changes':{'stem_length_mm':110,'spacer_stack_mm':24}})
+    fitted_bar = seat_control_step('assembly_bar_distances', 'project.geometry', {'document':seated,
+        'constraints':{'mode':'handlebar_distances'}})
+    seat_control_step('assembly_bar_distances_edit', 'project.geometry', {'document':fitted_bar,
+        'seating_changes':{'saddle_reference_offset_x_mm':12, 'position_control':{'mode':'clamp_xy','x_mm':-215,'z_mm':680}},
+        'front_end_changes':{'stem_length_mm':105}})
+    add('bar-distances-unreachable', 'project.geometry', {'document':fitted_bar,
+        'mode':'handlebar_distances','values':{'bb_to_handlebar':1,'saddle_to_handlebar':1}})
     add('bar-without-cockpit', 'project.geometry', {'document':road, 'constraints':{'mode':'handlebar_xy'}})
     add('drivetrain-select', 'project.geometry', {'document': driven,
         'drivetrain_changes': {'selected_chainring': 1, 'selected_cog': 9, 'crank_phase_deg': 90, 'cadence_rpm': 100}})
