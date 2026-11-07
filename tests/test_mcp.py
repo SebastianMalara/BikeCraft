@@ -52,6 +52,9 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':revised['document'],'joint':'top_seat','output':'dxf'}))
             assert joint['status'] == 'lateral_contact' and joint['template_available']
             assert joint['template_export']['units'] == 'mm'
+            compound = decode_result(await s.call_tool('frame_miter',{
+                'document':created['document'],'joint':'down_bb_seat','output':'dxf'}))
+            assert compound['template_available'] and compound['additional_target']['start_mm'] == [0,0,0]
             workshop = decode_result(await s.call_tool('frame_workshop',{
                 'document':created['document'],'origin':'rear_axle','tilt_deg':10}))
             assert workshop['setup']['tilt_deg'] == 10

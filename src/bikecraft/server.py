@@ -17,7 +17,7 @@ from . import native_runtime
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
-MiterJoints = list[Literal['top_head', 'down_head', 'down_bb', 'top_seat']]
+MiterJoints = list[Literal['top_head', 'down_head', 'down_bb', 'top_seat', 'down_bb_seat']]
 
 
 @mcp.tool()
@@ -468,7 +468,7 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
 
 
 @mcp.tool()
-def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb'],
+def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat'],
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
                 paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:

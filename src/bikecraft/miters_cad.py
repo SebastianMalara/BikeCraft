@@ -7,7 +7,7 @@ from .steering import dot
 
 # Cut the seat end before the head end. In the reverse order SolidCraft can
 # produce a volume outside tolerance on a narrow, variable-wall top tube.
-JOINTS = ('top_seat', 'top_head', 'down_head', 'down_bb')
+JOINTS = ('top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb_seat')
 
 
 def selection(value):
@@ -17,6 +17,8 @@ def selection(value):
             or any(not isinstance(joint, str) or joint not in JOINTS for joint in value)
             or len(set(value)) != len(value)):
         raise ValueError('Seleziona giunzioni di sgolatura valide, senza duplicati.')
+    if 'down_bb' in value and 'down_bb_seat' in value:
+        raise ValueError('Scegli una sola sgolatura per l’estremità inferiore dell’obliquo.')
     return [joint for joint in JOINTS if joint in value]
 
 
@@ -36,9 +38,6 @@ def apply_to_plan(plan, document, joints, command):
         delta = overlap['refinement_delta_mm3']
         if removed <= 0 or delta > max(.2, removed * .001):
             raise ValueError(f'{joint}: volume della sgolatura non risolto.')
-        start, end = report['target']['start_mm'], report['target']['end_mm']
-        axis = unit(sub(end, start))
-        radius = report['target']['outside_diameters_mm'][0] / 2
         lo, hi = overlap['source_axis_interval_mm']
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
         tube_start = plan['geometry']['tubes'][role]['start']
@@ -48,37 +47,56 @@ def apply_to_plan(plan, document, joints, command):
             previous.append([station - half, station + half])
         if any(lo <= b and hi >= a for a, b in previous):
             raise ValueError(f'{joint}: possibile sovrapposizione con un altro taglio sul tubo.')
-        name = 'miter_' + joint
-        sketch = name + '_profile'
-        x_axis = radial_axis(axis)
-        plan['commands'].extend([
-            command('sketch.create', name=sketch, plane={
-                'origin':start, 'x_dir':x_axis, 'y_dir':cross(axis, x_axis),
-            }),
-            command('sketch.circle.center', center=[0, 0], radius=radius),
-            command('sketch.constraint.fix', entities=['c1'], fixed=True),
-            command('sketch.finish'),
-            command('solid.extrude', sketch=sketch, profiles=[0], distance=norm(sub(end, start)),
-                    direction='positive', operation='cut', targets=[role], name=name),
-        ])
-        cuts.setdefault(role, []).append({
-            'joint':joint, 'feature':name, 'status':report['status'],
+        targets = overlap.get('active_targets', ['target'])
+        cutters = []
+        for key in targets:
+            name = 'miter_' + joint
+            if key == 'additional_target':
+                name += '_seat'
+            cutters.append(append_cutter(plan, command, name, role, report[key]))
+        cut = {
+            'joint':joint, 'status':report['status'],
             'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
-            'source_axis_interval_mm':[lo, hi], 'cutter_origin_mm':start,
-            'cutter_axis':axis, 'cutter_length_mm':norm(sub(end, start)), 'cutter_radius_mm':radius,
-        })
+            'source_axis_interval_mm':[lo, hi],
+        }
+        if len(cutters) == 1:
+            cut.update(cutters[0])
+        else:
+            cut['cutters'] = cutters
+        cuts.setdefault(role, []).append(cut)
     plan['miter_cuts'] = cuts
     plan['miter_joints'] = joints
     plan['limitations'][0] = (
         'Selected study miters use finite solid mating envelopes. Other joints are uncut. '
-        'No welds, secondary notches, threads or manufacturing qualification.'
+        'No welds, threads or manufacturing qualification.'
     )
     if plan.get('assembly', {}).get('mass_properties') is not None:
         plan['limitations'].append('The mass inventory follows the saved design and does not subtract optional CAD miter cuts.')
 
 
+def append_cutter(plan, command, name, role, target):
+    start, end = target['start_mm'], target['end_mm']
+    axis = unit(sub(end, start))
+    length = norm(sub(end, start))
+    radius = target['outside_diameters_mm'][0] / 2
+    sketch = name + '_profile'
+    x_axis = radial_axis(axis)
+    plan['commands'].extend([
+        command('sketch.create', name=sketch, plane={
+            'origin':start, 'x_dir':x_axis, 'y_dir':cross(axis, x_axis),
+        }),
+        command('sketch.circle.center', center=[0, 0], radius=radius),
+        command('sketch.constraint.fix', entities=['c1'], fixed=True),
+        command('sketch.finish'),
+        command('solid.extrude', sketch=sketch, profiles=[0], distance=length,
+                direction='positive', operation='cut', targets=[role], name=name),
+    ])
+    return {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
+            'cutter_length_mm':length, 'cutter_radius_mm':radius}
+
+
 def has_cut_faces(cuts, topology):
-    for cut in cuts:
+    for cut in (item for group in cuts for item in group.get('cutters', [group])):
         axis = cut['cutter_axis']
         length = cut['cutter_length_mm']
         origin = cut['cutter_origin_mm']
@@ -106,7 +124,7 @@ def mating_shells(spec, geometry, joints):
         'Head_tube_PROXY':math.pi / 4 * (spec.head_od**2 - spec.head_id**2) * head_length,
         'BB_shell_PROXY':math.pi / 4 * (spec.bb_od**2 - bore**2) * spec.bb_width,
     }
-    if 'top_seat' in joints and 'seat_tube' not in geometry.get('tubing', {}):
+    if {'top_seat', 'down_bb_seat'}.intersection(joints) and 'seat_tube' not in geometry.get('tubing', {}):
         start, bend, end = geometry['seat_path']
         lower, upper = sub(bend, start), sub(end, bend)
         length = norm(lower) + norm(upper)

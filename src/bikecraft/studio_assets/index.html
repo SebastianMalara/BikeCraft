@@ -1160,7 +1160,8 @@
         <option value="top_head">Orizzontale → sterzo</option>
         <option value="top_seat">Orizzontale → piantone</option>
         <option value="down_head">Obliquo → sterzo</option>
-        <option value="down_bb">Obliquo → movimento centrale</option>
+        <option value="down_bb">Obliquo → solo movimento centrale</option>
+        <option value="down_bb_seat">Obliquo → movimento e piantone</option>
       </select>
       <button type="submit" id="compute-miter">Calcola dima</button>
     </form>
@@ -1196,7 +1197,9 @@
         <label><input type="checkbox" value="top_head"> Orizzontale → sterzo</label>
         <label><input type="checkbox" value="top_seat"> Orizzontale → piantone</label>
         <label><input type="checkbox" value="down_head"> Obliquo → sterzo</label>
-        <label><input type="checkbox" value="down_bb"> Obliquo → movimento centrale</label>
+        <label><input type="checkbox" value="down_bb"> Obliquo → solo movimento centrale</label>
+        <label><input type="checkbox" value="down_bb_seat"> Obliquo → movimento e piantone</label>
+        <small>Per l’estremità inferiore dell’obliquo puoi scegliere un solo profilo.</small>
       </fieldset>
       <button id="start-miter-build" type="button" disabled>Genera 3D con sgolature</button>
     </details>

@@ -393,7 +393,18 @@ const selectedMiters = () => miterChoices.filter(choice => choice.checked).map(c
 function syncMiterBuild() {
   miterBuild.disabled = !currentMiter || $("#build").disabled || selectedMiters().length === 0;
 }
-$("#miter-build-selection").addEventListener("change", syncMiterBuild);
+const lowerMiterChoices = miterChoices.filter(choice => ["down_bb", "down_bb_seat"].includes(choice.value));
+function enforceLowerMiterChoice(choice) {
+  if (choice.checked && lowerMiterChoices.includes(choice)) {
+    for (const alternative of lowerMiterChoices) {
+      if (alternative !== choice) alternative.checked = false;
+    }
+  }
+}
+$("#miter-build-selection").addEventListener("change", ({target}) => {
+  enforceLowerMiterChoice(target);
+  syncMiterBuild();
+});
 miterBuild.addEventListener("click", () => {
   if (miterBuild.disabled) return;
   const joints = selectedMiters();
@@ -449,8 +460,10 @@ $("#miter-form").addEventListener("submit", async (event) => {
     }
     currentMiter = result;
     currentMiterDocument = document;
-    if (!selectedMiters().length) {
-      miterChoices.find(choice => choice.value === result.joint).checked = true;
+    const choice = miterChoices.find(item => item.value === result.joint);
+    if (!selectedMiters().length || (lowerMiterChoices.includes(choice) && lowerMiterChoices.some(item => item.checked))) {
+      choice.checked = true;
+      enforceLowerMiterChoice(choice);
     }
     syncMiterBuild();
     miterStatus.textContent = result.status === "target_end_contact"
