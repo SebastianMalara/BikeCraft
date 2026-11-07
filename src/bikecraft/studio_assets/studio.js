@@ -16,12 +16,12 @@ import {bindSteering} from "./steering.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
-import {bindFrameTopology} from "./frame-topology.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
+import {bindFrameTopology} from "./frame-topology.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
