@@ -2,10 +2,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::{
+    assembly::Wheel,
     interfaces::{add, scale, vector, Vector},
     models::coerce_number,
     CoreError, CoreResult,
 };
+
+#[path = "rim_brakes.rs"]
+mod rim_brakes;
 
 const PATTERN_SOURCE: &str = "SRAM GEN.0000000005232 Rev V, pp. 6–7";
 
@@ -48,24 +52,44 @@ impl Default for DiscBrake {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum TaggedBrake {
+    Rim(rim_brakes::RimSpec),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Brake {
+    Disc(DiscBrake),
+    Tagged(TaggedBrake),
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct DiscBrakes {
-    front: Option<DiscBrake>,
-    rear: Option<DiscBrake>,
+pub(crate) struct Brakes {
+    front: Option<Brake>,
+    rear: Option<Brake>,
 }
 
 fn coerce_side(value: &mut Value) {
     if let Some(fields) = value.as_object_mut() {
+        if fields.get("kind").is_some_and(|k| k == "rim")
+            && fields
+                .get("mount_family")
+                .is_some_and(|m| m == "cantilever")
+        {
+            fields.entry("mount_radius_mm").or_insert(json!(280));
+        }
         for (name, value) in fields {
-            if !["adapter", "mount_family"].contains(&name.as_str()) {
+            if !["adapter", "mount_family", "kind"].contains(&name.as_str()) {
                 coerce_number(value);
             }
         }
     }
 }
 
-impl DiscBrakes {
+impl Brakes {
     pub(crate) fn coerce(value: &mut Value) {
         if let Some(sides) = value.as_object_mut() {
             for side in sides.values_mut() {
@@ -75,16 +99,20 @@ impl DiscBrakes {
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
-        if self
-            .rear
-            .as_ref()
-            .is_some_and(|b| matches!(b.mount_family, MountFamily::FlatThru))
+        if matches!(&self.rear, Some(Brake::Disc(b)) if matches!(b.mount_family, MountFamily::FlatThru))
         {
             return Err(CoreError::validation(
                 "Flat thru-bolt is a fork mounting pattern",
             ));
         }
-        for b in [&self.front, &self.rear].into_iter().flatten() {
+        for brake in [&self.front, &self.rear].into_iter().flatten() {
+            let b = match brake {
+                Brake::Disc(b) => b,
+                Brake::Tagged(TaggedBrake::Rim(b)) => {
+                    b.validate()?;
+                    continue;
+                }
+            };
             if [
                 (b.rotor_diameter_mm, 120., 240.),
                 (b.rotor_thickness_mm, 1., 4.),
@@ -107,10 +135,10 @@ impl DiscBrakes {
 
     pub(crate) fn validate_hubs(&self, front_old: f64, rear_old: f64) -> CoreResult<()> {
         for (brake, old) in [(&self.front, front_old), (&self.rear, rear_old)] {
-            if brake.as_ref().is_some_and(|b| {
+            if matches!(brake, Some(Brake::Disc(b)) if
                 b.rotor_inset_mm + b.rotor_thickness_mm / 2. >= old / 2.
-                    || b.mount_inset_mm >= old / 2.
-            }) {
+                    || b.mount_inset_mm >= old / 2.)
+            {
                 return Err(CoreError::validation(
                     "Brake rotor and mount must remain left of the wheel center",
                 ));
@@ -134,13 +162,41 @@ impl DiscBrakes {
             let changes = changes
                 .as_object()
                 .ok_or_else(|| CoreError::validation("Brake side must be an object or null"))?;
-            let default = || DiscBrake {
-                caliper_angle_deg: if side == "front" { 125. } else { 55. },
-                adapter: side == "front",
-                ..DiscBrake::default()
+            let current = json!(target);
+            let current_kind = current["kind"].as_str().unwrap_or("disc");
+            let kind = match changes.get("kind") {
+                None => current_kind,
+                Some(value) => value.as_str().unwrap_or_default(),
             };
-            let mut pending = json!(target.take().unwrap_or_else(default));
-            pending.as_object_mut().unwrap().extend(changes.clone());
+            let mut pending = if !current.is_null() && current_kind == kind {
+                current.clone()
+            } else if kind == "rim" {
+                json!(TaggedBrake::Rim(rim_brakes::RimSpec::for_side(&side)))
+            } else if kind == "disc" {
+                json!(DiscBrake {
+                    caliper_angle_deg: if side == "front" { 125. } else { 55. },
+                    adapter: side == "front",
+                    ..DiscBrake::default()
+                })
+            } else {
+                return Err(CoreError::validation("Brake kind must be disc or rim"));
+            };
+            let mut edits = changes.clone();
+            if kind == "disc" {
+                edits.remove("kind");
+            }
+            if kind == "rim"
+                && edits
+                    .get("mount_family")
+                    .is_some_and(|family| *family != pending["mount_family"])
+            {
+                pending["mount_radius_mm"] = if edits["mount_family"] == "cantilever" {
+                    json!(280)
+                } else {
+                    json!(366)
+                };
+            }
+            pending.as_object_mut().unwrap().extend(edits);
             coerce_side(&mut pending);
             *target = Some(
                 serde_json::from_value(pending)
@@ -154,17 +210,25 @@ impl DiscBrakes {
     pub(crate) fn resolve(
         &self,
         geometry: &Value,
-        front_old: f64,
-        rear_old: f64,
+        front_wheel: &Wheel,
+        rear_wheel: &Wheel,
     ) -> CoreResult<Value> {
         let mut primitives = Vec::new();
         let mut sides = Map::new();
-        for (side, brake, old) in [
-            ("front", &self.front, front_old),
-            ("rear", &self.rear, rear_old),
+        for (side, brake, wheel) in [
+            ("front", &self.front, front_wheel),
+            ("rear", &self.rear, rear_wheel),
         ] {
-            let Some(b) = brake else { continue };
+            let Some(brake) = brake else { continue };
             let axle = vector(&geometry["points"][format!("{side}_axle")])?;
+            let b = match brake {
+                Brake::Disc(b) => b,
+                Brake::Tagged(TaggedBrake::Rim(b)) => {
+                    sides.insert(side.into(), b.resolve(side, axle, wheel, &mut primitives));
+                    continue;
+                }
+            };
+            let old = wheel.hub_old_mm;
             let rotor_y = old / 2. - b.rotor_inset_mm;
             let mount_y = old / 2. - b.mount_inset_mm;
             let radius = b.rotor_diameter_mm / 2.;

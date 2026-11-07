@@ -304,8 +304,11 @@ def compile_assembly(document):
         plan['limitations'].append('The rear derailleur uses generic pulley and cage solids. The derailleur body, hanger interface and chain route are not CAD solids.')
     if (assembly.get('drivetrain') or {}).get('front_derailleur'):
         plan['limitations'].append('The front derailleur uses cage and seat-tube mounting study solids. Fasteners, clamp splits, actuator and the interface to the cage are not modeled.')
-    if assembly.get('brakes'):
+    brake_sides = (assembly.get('brakes') or {}).get('sides', {}).values()
+    if any(side.get('kind') != 'rim' for side in brake_sides):
         plan['limitations'].append('Disc brake track, caliper, mount and adapter are study envelopes. Mount spacing is nominal. Brake fit, threads and load capacity are not evaluated.')
+    if any(side.get('kind') == 'rim' for side in brake_sides):
+        plan['limitations'].append('Rim brake pads, arms and mounts are study envelopes. The rim band is a geometric proxy. Crown and bridge holes, cable routing and actual fit are not evaluated.')
     for family in ('drivetrain', 'brakes'):
         for primitive in (assembly.get(family) or {}).get('primitives', []):
             name=family+'_'+primitive['id']

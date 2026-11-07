@@ -146,9 +146,9 @@
       "boundary": "core-target",
       "required_payload_fields": ["document"],
       "optional_payload_fields": ["changes"],
-      "result": "assembly document with independent front and rear disc brake envelopes",
+      "result": "assembly document with independent front and rear disc or rim brake envelopes",
       "fixtures": [],
-      "independent_proof": "Verify nominal bolt center spacing, rotor radii and left hub inset, slider following, legacy normalization and atomic rejection.",
+      "independent_proof": "Verify nominal bolt center spacing, rotor radii and left hub inset, rim shoe and mount datums, slider following, legacy normalization and atomic rejection.",
       "tests": ["test_disc_brakes_follow_slider_and_keep_nominal_pattern", "test_disc_brake_side_edits_validate_atomically", "test_disc_brakes_feed_drawing_cad_and_mass_inventory"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"],
       "proof_suite": "tests/test_brakes.py"

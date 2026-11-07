@@ -95,7 +95,7 @@ Verificati a 390 px modalità, modifica, errore e recupero, focus sulla correzio
 
 ### Contratto BC-014 · Freni a disco
 
-In **Trasmissione → Freni a disco**, anteriore e posteriore si aprono separatamente. L’aggiunta mostra diametro, angolo, tipo attacco, adattatore e interasse nominale. Gli offset e le quote della pista stanno sotto **Quote disco e attacco**. La selezione nel disegno apre lo stesso pannello. La rimozione è annullabile e gli errori usano il recupero esistente. [Contratto](disc-brake-assembly.md).
+In **Trasmissione → Freni**, con **Disco** selezionato, anteriore e posteriore si aprono separatamente. L’aggiunta mostra diametro, angolo, tipo attacco, adattatore e interasse nominale. Gli offset e le quote della pista stanno sotto **Quote disco e attacco**. La selezione nel disegno apre lo stesso pannello. La rimozione è annullabile e gli errori usano il recupero esistente. [Contratto](disc-brake-assembly.md).
 
 Verificati a 390 px i due lati indipendenti, il cambio diametro e attacco, il recupero, la selezione dal disegno e la riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. In Chrome, prova da tastiera a zoom reale 200% con focus visibile e senza scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/disc-brakes-zoom200.png).
 
@@ -260,3 +260,12 @@ In **Trasmissione**, il pulsante **Cambio anteriore** o la selezione nel disegno
 Lo stato vicino all’attacco spiega se il piantone non offre una posa risolvibile per il collarino. Il percorso di recupero da una quota invalida riapre il campo interessato. Provati selezione da tastiera e dal disegno, modifica, cambio corona, attacco senza gabbia, salvataggio e riapertura. [Contratto](drivetrain-assembly.md#deragliatore-anteriore-di-studio).
 
 Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. A zoom 200% sono stati provati l’apertura da tastiera e il mantenimento del focus dopo la modifica dell’altezza. Screen reader da verificare. [Vista laterale](../images/front-derailleur-side-view.png) · [Controlli al 200%](../images/front-derailleur-zoom200.png).
+
+
+## Freni a pattino
+
+In **Trasmissione → Freni**, scegliere **Pattino** per ciascuna ruota interessata. Il gruppo resta chiuso all’apertura del progetto. La portata radiale e la sporgenza si leggono accanto a distanza dell’attacco e quota del pattino. L’interasse compare solo con **Due perni (cantilever)**. Le quote secondarie stanno in **Quote pattini e orientamento**. Cambiare fissaggio carica la distanza radiale iniziale indicata nel pannello. Cambiare tipo carica il nuovo modello. Si può annullare il passaggio con il comando generale.
+
+La selezione di un pattino nel disegno apre il lato pertinente. Il flusso verificato comprende apertura da tastiera, avviso di sporgenza, errore in un campo avanzato e ripristino, cambio tipo, salvataggio e riapertura. [Contratto](disc-brake-assembly.md#freni-a-pattino).
+
+Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. A zoom 200% sono stati provati l’apertura da tastiera, il mantenimento del focus e l’avviso di sporgenza. Screen reader da verificare. [Vista laterale](../images/rim-brake-side-view.png) · [Controlli al 200%](../images/rim-brake-zoom200.png).

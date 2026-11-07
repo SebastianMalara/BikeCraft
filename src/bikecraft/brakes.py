@@ -1,4 +1,4 @@
-"""Wheel-relative disc brake envelopes and nominal mounting references."""
+"""Wheel-relative brake envelopes and mounting references."""
 import math
 from typing import Literal
 
@@ -6,6 +6,7 @@ from pydantic import Field, model_validator
 
 from .geometry import add, scale
 from .models import StrictModel
+from .rim_brakes import RimBrake, resolve_rim_brake
 
 PATTERN_SOURCE = "SRAM GEN.0000000005232 Rev V, pp. 6–7"
 
@@ -22,13 +23,13 @@ class DiscBrake(StrictModel):
     adapter: bool = Field(default=False, strict=True)
 
 
-class DiscBrakes(StrictModel):
-    front: DiscBrake | None = None
-    rear: DiscBrake | None = None
+class Brakes(StrictModel):
+    front: DiscBrake | RimBrake | None = None
+    rear: DiscBrake | RimBrake | None = None
 
     @model_validator(mode="after")
     def validate_sides(self):
-        if self.rear and self.rear.mount_family == "flat_thru":
+        if isinstance(self.rear, DiscBrake) and self.rear.mount_family == "flat_thru":
             raise ValueError("Flat thru-bolt is a fork mounting pattern")
         return self
 
@@ -41,11 +42,27 @@ def apply_brake_changes(brakes, changes):
         if edits is None:
             data[side] = None
         elif isinstance(edits, dict):
-            defaults = DiscBrake(caliper_angle_deg=125, adapter=True) if side == "front" else DiscBrake()
-            data[side] = {**(data[side] or defaults.model_dump()), **edits}
+            current = data[side]
+            current_kind = current.get("kind", "disc") if current else "disc"
+            kind = edits.get("kind", current_kind)
+            patch = dict(edits)
+            if kind == "rim":
+                family = patch.get("mount_family", (current or {}).get("mount_family", "central"))
+                defaults = RimBrake(kind="rim", angle_deg=110 if side == "front" else 55,
+                                    mount_radius_mm=280 if family == "cantilever" else 366)
+            elif kind == "disc":
+                defaults = DiscBrake(caliper_angle_deg=125, adapter=True) if side == "front" else DiscBrake()
+                patch.pop("kind", None)
+            else:
+                raise ValueError("Brake kind must be disc or rim")
+            base = current if current and current_kind == kind else defaults.model_dump()
+            # A family change seeds a new mount radius unless the same edit specifies one.
+            if kind == "rim" and "mount_family" in patch and patch["mount_family"] != base.get("mount_family"):
+                base = {**base, "mount_radius_mm": defaults.mount_radius_mm}
+            data[side] = {**base, **patch}
         else:
             raise ValueError("Brake side must be an object or null")
-    result = DiscBrakes.model_validate(data)
+    result = Brakes.model_validate(data)
     return result if result.front or result.rear else None
 
 
@@ -59,7 +76,11 @@ def resolve_brakes(brakes, geometry, wheels):
         if brake is None:
             continue
         axle = geometry["points"][side + "_axle"]
-        hub_left = getattr(wheels, side).hub_old_mm / 2
+        wheel = getattr(wheels, side)
+        if isinstance(brake, RimBrake):
+            parts[side] = resolve_rim_brake(brake, side, axle, wheel, primitives)
+            continue
+        hub_left = wheel.hub_old_mm / 2
         rotor_y = hub_left - brake.rotor_inset_mm
         mount_y = hub_left - brake.mount_inset_mm
         radius = brake.rotor_diameter_mm / 2
