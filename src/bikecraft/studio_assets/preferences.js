@@ -1,4 +1,4 @@
-import {setLanguage, text} from "./i18n.js";
+import {setLanguage, supportedLanguages, text} from "./i18n.js";
 
 const storageKey = "bikecraft:preferences:v1";
 const defaults = Object.freeze({
@@ -17,12 +17,12 @@ const defaults = Object.freeze({
 });
 const choices = {
   start_view: ["side", "top"],
-  ui_language: ["it", "en"],
+  ui_language: supportedLanguages,
   paper: ["a4", "a3", "letter"],
   orientation: ["landscape", "portrait"],
   units: ["mm", "in"],
   font: ["sans", "mono"],
-  language: ["it", "en"],
+  language: supportedLanguages,
 };
 const fields = Object.keys(defaults).filter(key => key !== "preferences_version");
 

@@ -1,4 +1,8 @@
 import {messages} from "./messages.js";
+import {german} from "./messages-de.js";
+
+const additionalCatalogs = {de: german};
+export const supportedLanguages = Object.freeze(["it", "en", ...Object.keys(additionalCatalogs)]);
 
 let language = "it";
 const boundValues = new WeakMap();
@@ -11,7 +15,7 @@ const attributes = [
 ];
 
 export function text(id, values = {}) {
-  const pattern = messages[id]?.[language];
+  const pattern = additionalCatalogs[language]?.[id] ?? messages[id]?.[language];
   if (pattern === undefined) throw new Error("Unknown Studio message: " + id);
   return pattern.replace(/\{([a-zA-Z]+)\}/g, (_, name) => String(values[name] ?? ""));
 }
@@ -57,7 +61,7 @@ export function localizedOption(id, value, values) {
 }
 
 export function setLanguage(next) {
-  language = next === "en" ? "en" : "it";
+  language = supportedLanguages.includes(next) ? next : "it";
   document.documentElement.lang = language;
   for (const node of document.querySelectorAll("[data-l10n], " + attributes.map(([binding]) => "[" + binding + "]").join(", "))) {
     translateNode(node);
@@ -66,18 +70,19 @@ export function setLanguage(next) {
 
 export function translateDrawing(svg, {forExport = false} = {}) {
   if (!svg?.hasAttribute("data-drawing-aria-it")) return;
-  svg.setAttribute("aria-label", svg.getAttribute("data-drawing-aria-" + language));
-  svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", language);
-  for (const node of svg.querySelectorAll("[data-drawing-text-it]")) {
-    node.textContent = node.getAttribute("data-drawing-text-" + language);
-    if (forExport) {
-      node.removeAttribute("data-drawing-text-it");
-      node.removeAttribute("data-drawing-text-en");
-    }
+  const drawingLanguage = svg.hasAttribute("data-drawing-aria-" + language) ? language : "en";
+  svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", drawingLanguage);
+  const copy = (node, kind) => {
+    const prefix = "data-drawing-" + kind + "-";
+    const label = node.getAttribute(prefix + drawingLanguage) ?? node.getAttribute(prefix + "en");
+    if (forExport) for (const locale of supportedLanguages) node.removeAttribute(prefix + locale);
+    return label;
+  };
+  for (const node of [svg, ...svg.querySelectorAll("[data-drawing-aria-it]")]) {
+    node.setAttribute("aria-label", copy(node, "aria"));
   }
-  if (forExport) {
-    svg.removeAttribute("data-drawing-aria-it");
-    svg.removeAttribute("data-drawing-aria-en");
+  for (const node of svg.querySelectorAll("[data-drawing-text-it]")) {
+    node.textContent = copy(node, "text");
   }
 }
 
