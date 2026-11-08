@@ -537,7 +537,7 @@
                   <dl id="mass-load-results" class="mass-summary"></dl>
                   <p id="mass-load-warning" class="dialog-error" hidden></p>
                   <p id="mass-support-status" role="status"></p>
-                  <button id="open-mass-support" type="button">Tolleranze degli appoggi</button>
+                  <button id="open-mass-support" type="button" data-l10n="massSupport.title">Tolleranze degli appoggi</button>
                 </details>
                 <details id="mass-extra" class="advanced-controls">
                   <summary data-l10n="mass.extra">Componenti extra, ciclista e carichi</summary>
@@ -2273,25 +2273,25 @@
   </dialog>
   <dialog id="mass-support-editor" aria-labelledby="mass-support-title">
     <form novalidate>
-      <h2 id="mass-support-title">Tolleranze degli appoggi</h2>
-      <p>Indica lo scostamento massimo in più o in meno rispetto alle quote correnti. X è in avanti e Z verso l’alto. Usa zero per una quota fissa.</p>
+      <h2 id="mass-support-title" data-l10n="massSupport.title">Tolleranze degli appoggi</h2>
+      <p data-l10n="massSupport.help">Indica lo scostamento massimo in più o in meno rispetto alle quote correnti. X è in avanti e Z verso l’alto. Usa zero per una quota fissa.</p>
       <fieldset>
-        <legend>Tolleranze in millimetri</legend>
+        <legend data-l10n="massSupport.legend">Tolleranze in millimetri</legend>
         <div class="input-grid">
-          <label>Asse anteriore X (mm)<input name="front_x" type="number" step="any" min="0" max="500" required autofocus></label>
-          <label>Asse anteriore Z (mm)<input name="front_z" type="number" step="any" min="0" max="500" required></label>
-          <label>Asse posteriore X (mm)<input name="rear_x" type="number" step="any" min="0" max="500" required></label>
-          <label>Asse posteriore Z (mm)<input name="rear_z" type="number" step="any" min="0" max="500" required></label>
-          <label>Raggio gomma anteriore (mm)<input name="front_radius" type="number" step="any" min="0" max="500" required></label>
-          <label>Raggio gomma posteriore (mm)<input name="rear_radius" type="number" step="any" min="0" max="500" required></label>
-          <label class="wide">Fonte delle tolleranze<input name="source" maxlength="500" required></label>
+          <label data-l10n="massSupport.frontX">Asse anteriore X (mm)<input name="front_x" type="number" step="any" min="0" max="500" required autofocus></label>
+          <label data-l10n="massSupport.frontZ">Asse anteriore Z (mm)<input name="front_z" type="number" step="any" min="0" max="500" required></label>
+          <label data-l10n="massSupport.rearX">Asse posteriore X (mm)<input name="rear_x" type="number" step="any" min="0" max="500" required></label>
+          <label data-l10n="massSupport.rearZ">Asse posteriore Z (mm)<input name="rear_z" type="number" step="any" min="0" max="500" required></label>
+          <label data-l10n="massSupport.frontRadius">Raggio gomma anteriore (mm)<input name="front_radius" type="number" step="any" min="0" max="500" required></label>
+          <label data-l10n="massSupport.rearRadius">Raggio gomma posteriore (mm)<input name="rear_radius" type="number" step="any" min="0" max="500" required></label>
+          <label class="wide" data-l10n="massSupport.source">Fonte delle tolleranze<input name="source" maxlength="500" required></label>
         </div>
       </fieldset>
-      <p class="dialog-error" role="alert" hidden></p>
+      <p class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
-        <button type="button" data-cancel>Annulla</button>
-        <button type="button" data-remove hidden>Rimuovi tolleranze</button>
-        <button type="submit" class="primary">Applica tolleranze</button>
+        <button type="button" data-cancel data-l10n="common.cancel">Annulla</button>
+        <button type="button" data-remove hidden data-l10n="massSupport.remove">Rimuovi tolleranze</button>
+        <button type="submit" class="primary" data-l10n="massSupport.apply">Applica tolleranze</button>
       </div>
     </form>
   </dialog>

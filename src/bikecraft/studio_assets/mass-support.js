@@ -1,9 +1,8 @@
-const reasons = {
-  missing_axles: "Mancano le coordinate degli assi.",
-  possible_nonpositive_radius: "La tolleranza può portare un raggio a zero.",
-  possible_reversed_axles: "I limiti degli assi possono invertire l’ordine degli appoggi.",
-  possible_invalid_tangent: "I limiti includono una configurazione senza tangente comune verificabile.",
-};
+import {bindMessage, decimal} from "./i18n.js";
+
+const reasons = new Set([
+  "missing_axles", "possible_nonpositive_radius", "possible_reversed_axles", "possible_invalid_tangent",
+]);
 
 export function bindMassSupport({entry, status, dialog, apply}) {
   const form = dialog.querySelector("form");
@@ -16,9 +15,9 @@ export function bindMassSupport({entry, status, dialog, apply}) {
   let current;
   let pending = false;
 
-  function setError(message = "") {
-    error.textContent = message;
-    error.hidden = !message;
+  function setError(id = "") {
+    bindMessage(error, id);
+    error.hidden = !id;
   }
 
   function setPending(value) {
@@ -58,10 +57,11 @@ export function bindMassSupport({entry, status, dialog, apply}) {
     apply(uncertainty, () => {
       setPending(false);
       if (dialog.open) dialog.close();
-    }, (reason) => {
+    }, () => {
       setPending(false);
       if (!dialog.open) dialog.showModal();
-      setError(reason.message);
+      setError("massSupport.failure");
+      error.focus();
     }).finally(() => setPending(false));
   }
 
@@ -73,7 +73,7 @@ export function bindMassSupport({entry, status, dialog, apply}) {
     if (invalid) {
       invalid.setAttribute("aria-invalid", "true");
       invalid.focus();
-      setError("Inserisci una fonte e tutte le tolleranze da 0 a 500 mm. Usa zero per una quota che consideri fissa.");
+      setError("massSupport.invalid");
       return;
     }
     const number = name => form.elements[name].valueAsNumber;
@@ -92,11 +92,11 @@ export function bindMassSupport({entry, status, dialog, apply}) {
       current = support;
       if (support?.status === "bounded") {
         const [lo, hi] = support.wheelbase_interval_mm;
-        status.textContent = `Interasse a terra da ${lo.toFixed(1)} a ${hi.toFixed(1)} mm. Fonte ${support.uncertainty.source}`;
+        bindMessage(status, "massSupport.bounded", () => ({lo:decimal(lo, 1), hi:decimal(hi, 1), source:support.uncertainty.source}));
       } else if (support?.status === "indeterminate") {
-        status.textContent = reasons[support.reason] ?? "Intervallo degli appoggi indeterminato.";
+        bindMessage(status, reasons.has(support.reason) ? "massSupport." + support.reason : "massSupport.indeterminate");
       } else {
-        status.textContent = "Gli intervalli usano gli appoggi nominali. Puoi aggiungere le tolleranze degli assi e dei raggi.";
+        bindMessage(status, "massSupport.default");
       }
     },
     setReady(ready) {

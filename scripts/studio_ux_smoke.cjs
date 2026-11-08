@@ -3777,6 +3777,57 @@ async function exerciseMassEnglish(page) {
   assert.deepEqual(reopened.document,edited.document);
 }
 
+async function exerciseMassSupportEnglish(page) {
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const source = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  const components = Object.fromEntries([
+    ['frame',2000,[40,0,350]], ['front_wheel',1200,[580,0,80]], ['rear_wheel',1800,[-400,0,80]],
+  ].map(([id,mass,center]) => [id,{
+    basis:'declared',source:'Synthetic data',mass_g:mass,mass_uncertainty_g:100,
+    center_mm:center,center_uncertainty_mm:[10,0,15],center_basis:'assumed',center_source:'Synthetic coordinates',
+  }]));
+  const projectBytes = execFileSync(python, ['-m','bikecraft.cli','mass-properties',source,'--changes',JSON.stringify({components})]);
+  const initial = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'loads.json',mimeType:'application/json',buffer:projectBytes}));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page,'panel-mass','Enter');
+  const analysis = page.locator('#mass-load-analysis');
+  await analysis.locator('summary').press('Enter');
+  const entry = analysis.getByRole('button',{name:'Support tolerances'});
+  await entry.press('Enter');
+  await page.getByRole('dialog',{name:'Support tolerances'}).waitFor();
+  const dialog = page.locator('#mass-support-editor');
+  const save = dialog.getByRole('button',{name:'Apply tolerances'});
+  assert.equal(await dialog.getByLabel('Front axle X (mm)').evaluate(node => node === document.activeElement),true);
+  await save.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Enter a source and all tolerances'}).waitFor();
+  assert.equal(await dialog.locator('[name=front_x]').getAttribute('aria-invalid'),'true');
+  for (const [name,value] of Object.entries({front_x:3,front_z:8,rear_x:2,rear_z:5,front_radius:12,rear_radius:7}))
+    await dialog.locator(`[name=${name}]`).fill(String(value));
+  await dialog.getByLabel('Tolerance source').fill('Banco Δ 12');
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  assert.equal(await dialog.getByLabel('Fonte delle tolleranze').inputValue(),'Banco Δ 12');
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  const bounded = await editAndReadPreview(page, () => save.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement),true);
+  assert.equal(bounded.mass_properties.ground_support.status,'bounded');
+  assert.equal(bounded.mass_properties.ground_support.uncertainty.source,'Banco Δ 12');
+  assert.equal(bounded.mass_properties.ground_loads.front_load_N,initial.mass_properties.ground_loads.front_load_N);
+  await analysis.getByRole('status').filter({hasText:/Ground wheelbase from .*Source Banco Δ 12/}).waitFor();
+  await entry.press('Enter');
+  await dialog.getByLabel('Front tire radius (mm)').fill('500');
+  const indeterminate = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(indeterminate.mass_properties.ground_support.status,'indeterminate');
+  await analysis.getByRole('status').filter({hasText:'A tolerance may reduce a radius to zero.'}).waitFor();
+  await entry.press('Enter');
+  const cleared = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Remove tolerances'}).press('Enter'));
+  assert.deepEqual(cleared.mass_properties,initial.mass_properties);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseMass(page) {
   const item = page.getByLabel('Elemento della distinta');
   const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
@@ -8151,6 +8202,13 @@ async function run() {
     await waitUntilReady(massSupportPage);
     await exerciseMassSupport(massSupportPage);
     await massSupportPage.close();
+    const massSupportEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    massSupportEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(massSupportEnglishPage);
+    await massSupportEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(massSupportEnglishPage);
+    await exerciseMassSupportEnglish(massSupportEnglishPage);
+    await massSupportEnglishPage.close();
 
     const cargoPage = await browser.newPage({viewport: {width: 390, height: 844}});
     cargoPage.on('pageerror', (error) => pageErrors.push(error.message));

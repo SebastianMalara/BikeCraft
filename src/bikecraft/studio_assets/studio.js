@@ -643,8 +643,8 @@ const massEditor = $("#mass-editor");
 const massSupport = bindMassSupport({
   entry: $("#open-mass-support"), status: $("#mass-support-status"), dialog: $("#mass-support-editor"),
   apply: (ground_uncertainty, success, failure) => commitMassChanges({ground_uncertainty},
-    ground_uncertainty ? "Tolleranze degli appoggi applicate." : "Tolleranze degli appoggi rimosse.",
-    success, failure),
+    {id:ground_uncertainty ? "massSupport.applied" : "massSupport.removed"},
+    success, error => { status({id:"massSupport.failure"}, true); failure(error); }),
 });
 const tubeEditor = $("#tube-editor");
 const tubeEditorForm = $("#tube-editor-form");
