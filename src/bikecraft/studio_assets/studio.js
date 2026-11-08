@@ -940,10 +940,16 @@ const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
 const frontEndInputs = new Map();
+function localizedOption(copy, value) {
+  const option = new Option(text(copy), value);
+  bindMessage(option, copy);
+  return option;
+}
+
 const forkType = document.createElement("select");
 forkType.id = "front-end-fork-type";
-forkType.add(new Option("Rigida", "rigid"));
-forkType.add(new Option("Sospesa", "suspension"));
+forkType.add(localizedOption("front.rigid", "rigid"));
+forkType.add(localizedOption("front.suspension", "suspension"));
 const forkSuspensionInputs = new Map();
 const forkSuspensionGrid = document.createElement("div");
 forkSuspensionGrid.className = "input-grid";
@@ -952,7 +958,7 @@ forkSuspensionResult.className = "front-end-datum";
 const forkTravelEntry = document.createElement("button");
 forkTravelEntry.id = "open-fork-travel";
 forkTravelEntry.type = "button";
-forkTravelEntry.textContent = "Analizza tutta la corsa";
+bindMessage(forkTravelEntry, "front.travelStudy");
 const forkTravel = bindForkTravel({
   entry: forkTravelEntry, dialog: $("#fork-travel-dialog"), current: () => documentState,
   request: async (payload) => {
@@ -965,14 +971,14 @@ const forkTravel = bindForkTravel({
   },
 });
 const handDefaults = {drop_hand_position: "hoods", hand_offset_x_mm: 0, hand_offset_z_mm: 0};
-const dropHandLabels = {tops: "Presa alta", hoods: "Sulle leve", drops: "Presa bassa"};
+const dropHandPositions = ["tops", "hoods", "drops"];
 const dropHandPosition = document.createElement("select");
 dropHandPosition.id = "front-end-drop_hand_position";
-for (const [value, title] of Object.entries(dropHandLabels)) dropHandPosition.add(new Option(title, value));
+for (const value of dropHandPositions) dropHandPosition.add(localizedOption("front." + value, value));
 const handlebarType = document.createElement("select");
 handlebarType.id = "front-end-handlebar_kind";
-handlebarType.add(new Option("Piatto", "flat"));
-handlebarType.add(new Option("Drop (da corsa)", "drop"));
+handlebarType.add(localizedOption("front.flat", "flat"));
+handlebarType.add(localizedOption("front.drop", "drop"));
 const handlebarHelp = document.createElement("p");
 handlebarHelp.className = "front-end-datum";
 const handlebarKinds = new Map([
@@ -982,24 +988,24 @@ const handlebarKinds = new Map([
 ]);
 let selectedComponent = "stem";
 const frontEndGroups = [
-  ["fork", "Forcella", [
-    ["steerer_diameter_mm", "Ø cannotto (mm)"], ["fork_blade_diameter_mm", "Ø steli (mm)"],
-    ["fork_hub_old_mm", "Battuta mozzo (mm)"],
-  ], "Asse-corona, offset e stack inferiore seguono le quote in Dimensioni forcella."],
-  ["headset", "Serie sterzo", [
-    ["upper_headset_stack_mm", "Stack superiore (mm)"], ["spacer_stack_mm", "Distanziali (mm)"],
-  ], "Stack superiore e distanziali sono misurati lungo l’asse sterzo."],
-  ["stem", "Attacco", [
-    ["stem_length_mm", "Lunghezza centro-centro (mm)"], ["stem_angle_deg", "Angolo (°)"],
-    ["stem_clamp_height_mm", "Altezza morsetto cannotto (mm)"], ["stem_steerer_clamp_diameter_mm", "Ø morsetto cannotto (mm)"],
-    ["stem_bar_clamp_diameter_mm", "Ø morsetto manubrio (mm)"],
-  ], "L’angolo parte dalla perpendicolare al cannotto ed è positivo verso l’alto."],
-  ["handlebar", "Manubrio", [
-    ["handlebar_width_mm", "Larghezza (mm)"], ["handlebar_sweep_deg", "Inclinazione all’indietro (°)"],
-    ["handlebar_rise_mm", "Rialzo (mm)"], ["drop_width_mm", "Larghezza superiore (mm)"],
-    ["drop_reach_mm", "Reach dal morsetto (mm)"], ["drop_depth_mm", "Drop dal morsetto (mm)"],
-    ["drop_flare_deg", "Flare delle prese basse (°)"], ["drop_tail_mm", "Estensione posteriore (mm)"],
-    ["handlebar_clamp_diameter_mm", "Ø zona di serraggio (mm)"],
+  ["fork", [
+    "steerer_diameter_mm", "fork_blade_diameter_mm",
+    "fork_hub_old_mm",
+  ]],
+  ["headset", [
+    "upper_headset_stack_mm", "spacer_stack_mm",
+  ]],
+  ["stem", [
+    "stem_length_mm", "stem_angle_deg",
+    "stem_clamp_height_mm", "stem_steerer_clamp_diameter_mm",
+    "stem_bar_clamp_diameter_mm",
+  ]],
+  ["handlebar", [
+    "handlebar_width_mm", "handlebar_sweep_deg",
+    "handlebar_rise_mm", "drop_width_mm",
+    "drop_reach_mm", "drop_depth_mm",
+    "drop_flare_deg", "drop_tail_mm",
+    "handlebar_clamp_diameter_mm",
   ]],
 ];
 const wheelPanel = document.createElement("section");
@@ -1015,12 +1021,12 @@ const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), visibility =
 });
 let selectedWheel = "rear";
 
-for (const [component, title, entries, helpText] of frontEndGroups) {
+for (const [component, entries] of frontEndGroups) {
   const select = document.createElement("button");
   select.type = "button";
   select.dataset.selectFrontEnd = component;
   select.setAttribute("aria-controls", "front-end-" + component);
-  select.textContent = title;
+  bindMessage(select, "front." + component);
   select.addEventListener("click", () => selectComponent(component));
   $("#front-end-components").append(select);
 
@@ -1033,14 +1039,14 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
   if (component === "handlebar") {
     const label = document.createElement("label");
     label.className = "wide";
-    label.textContent = "Tipo di manubrio";
+    bindMessage(label, "front.barType");
     label.append(handlebarType);
     grid.append(label);
     frontEndInputs.set("handlebar_kind", handlebarType);
   }
-  for (const [key, title] of entries) {
+  for (const key of entries) {
     const label = document.createElement("label");
-    label.textContent = title;
+    bindMessage(label, "front." + key);
     const input = document.createElement("input");
     input.id = "front-end-" + key;
     input.type = "number";
@@ -1053,7 +1059,7 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
   }
   const help = component === "handlebar" ? handlebarHelp : document.createElement("p");
   help.className = "front-end-datum";
-  if (helpText) help.textContent = helpText;
+  if (component !== "handlebar") bindMessage(help, "front." + component + "Help");
   const datum = document.createElement("p");
   datum.className = "front-end-datum";
   datum.dataset.frontEndDatum = component;
@@ -1066,11 +1072,11 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     const advanced = document.createElement("details");
     advanced.className = "advanced-controls";
     const summary = document.createElement("summary");
-    summary.textContent = "Accoppiamento asse e mozzo";
+    bindMessage(summary, "front.axleFit");
     const axleGrid = document.createElement("div");
     axleGrid.className = "input-grid";
     const label = document.createElement("label");
-    label.textContent = "Ø asse forcella (mm)";
+    bindMessage(label, "front.axleDiameter");
     const axle = document.createElement("input");
     axle.id = "front-end-fork_axle_diameter_mm";
     axle.type = "number";
@@ -1079,7 +1085,7 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     axle.setAttribute("aria-describedby", "front-axle-help");
     const axleHelp = document.createElement("p");
     axleHelp.id = "front-axle-help";
-    axleHelp.textContent = "Lascia vuoto se il diametro è sconosciuto. La verifica confronta battuta e diametro dichiarati; filettatura e minuteria richiedono una verifica separata.";
+    bindMessage(axleHelp, "front.axleHelp");
     frontEndInputs.set("fork_axle_diameter_mm", axle);
     label.append(axle);
     axleGrid.append(label);
@@ -1087,13 +1093,13 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     const suspension = document.createElement("details");
     suspension.className = "advanced-controls";
     const suspensionSummary = document.createElement("summary");
-    suspensionSummary.textContent = "Tipo e sospensione";
+    bindMessage(suspensionSummary, "front.suspensionSummary");
     const forkTypeLabel = document.createElement("label");
-    forkTypeLabel.textContent = "Tipo di forcella";
+    bindMessage(forkTypeLabel, "front.forkType");
     forkTypeLabel.append(forkType);
-    for (const [key, title] of [["travel_mm", "Corsa totale (mm)"], ["compression_mm", "Compressione / sag (mm)"]]) {
+    for (const key of ["travel_mm", "compression_mm"]) {
       const field = document.createElement("label");
-      field.textContent = title;
+      bindMessage(field, "front." + key);
       const input = document.createElement("input");
       input.id = "front-end-fork-" + key;
       input.type = "number";
@@ -1106,7 +1112,7 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     }
     const suspensionHelp = document.createElement("p");
     suspensionHelp.id = "front-end-fork-suspension-help";
-    suspensionHelp.textContent = "Le quote pilotanti usano la forcella estesa. Il disegno e le misure a terra seguono la compressione lungo il cannotto. Usa 0 per l’estensione e il valore della corsa per il fine corsa.";
+    bindMessage(suspensionHelp, "front.suspensionHelp");
     suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry);
     details.append(fit, advanced, suspension);
   }
@@ -1115,24 +1121,24 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     contact.id = "hand-contact";
     contact.className = "advanced-controls";
     const summary = document.createElement("summary");
-    summary.textContent = "Punto di presa delle mani";
+    bindMessage(summary, "front.handContact");
     const contactGrid = document.createElement("div");
     contactGrid.className = "input-grid";
     const label = document.createElement("label");
     label.className = "wide";
     const contactLabel = document.createElement("span");
     contactLabel.id = "drop-hand-contact-label";
-    contactLabel.textContent = "Presa sul manubrio";
+    bindMessage(contactLabel, "front.handPosition");
     dropHandPosition.setAttribute("aria-labelledby", contactLabel.id);
     label.append(contactLabel, dropHandPosition);
     contactGrid.append(label);
     frontEndInputs.set("drop_hand_position", dropHandPosition);
-    for (const [key, title] of [
-      ["hand_offset_x_mm", "Correzione in avanti (mm)"],
-      ["hand_offset_z_mm", "Correzione in alto (mm)"],
+    for (const key of [
+      "hand_offset_x_mm",
+      "hand_offset_z_mm",
     ]) {
       const field = document.createElement("label");
-      field.textContent = title;
+      bindMessage(field, "front." + key);
       const input = document.createElement("input");
       input.id = "front-end-" + key;
       input.type = "number";
@@ -1146,7 +1152,7 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
       frontEndInputs.set(key, input);
     }
     const help = document.createElement("p");
-    help.textContent = "Il manubrio piatto usa il riferimento delle manopole. Con Mani dal BB attivo, cambiare presa adatta il telaio alla posizione impostata.";
+    bindMessage(help, "front.handHelp");
     contact.append(summary, contactGrid, help);
     details.append(contact);
   }
@@ -1181,9 +1187,7 @@ function syncHandlebarKind(mounted) {
   }
   dropHandPosition.disabled = !mounted || kind !== "drop";
   dropHandPosition.parentElement.hidden = kind !== "drop";
-  handlebarHelp.textContent = kind === "drop"
-    ? "Larghezza tra le spalle superiori. Reach e drop seguono gli assi del telaio, dal centro del morsetto."
-    : "Manubrio piatto simmetrico con punti di presa di studio.";
+  bindMessage(handlebarHelp, kind === "drop" ? "front.dropHelp" : "front.flatHelp");
 }
 
 function syncFrontEnd(resolved, hubFit) {
@@ -1206,25 +1210,30 @@ function syncFrontEnd(resolved, hubFit) {
   syncForkType();
   const suspension = resolved?.suspension;
   forkSuspensionResult.hidden = !suspension;
-  forkSuspensionResult.textContent = suspension
-    ? `Compressione ${suspension.compression_percent.toFixed(1)}% · Asse–corona ${suspension.crown_to_axle_mm.toFixed(1)} mm · Estesa ${suspension.extended_crown_to_axle_mm.toFixed(1)} mm · A fine corsa ${suspension.bottomed_crown_to_axle_mm.toFixed(1)} mm`
-    : "";
+  bindMessage(forkSuspensionResult, suspension && "front.compressionResult", () => ({
+    compression:decimal(suspension.compression_percent),
+    length:decimal(suspension.crown_to_axle_mm),
+    extended:decimal(suspension.extended_crown_to_axle_mm),
+    bottomed:decimal(suspension.bottomed_crown_to_axle_mm),
+  }));
   const datums = {
-    fork: ["Sede corona", resolved?.datums.fork_crown],
-    stem: ["Centro morsetto manubrio", resolved?.datums.handlebar_center],
+    fork: ["front.forkDatum", resolved?.datums.fork_crown],
+    stem: ["front.stemDatum", resolved?.datums.handlebar_center],
     handlebar: [frontEnd?.handlebar_kind === "drop"
-      ? dropHandLabels[frontEnd?.drop_hand_position ?? handDefaults.drop_hand_position] : "Manopola sinistra",
+      ? "front." + (frontEnd.drop_hand_position ?? handDefaults.drop_hand_position) : "front.gripDatum",
     resolved?.datums.hand_left],
   };
   for (const output of frontEndDetails.querySelectorAll("[data-front-end-datum]")) {
     const [label, point] = datums[output.dataset.frontEndDatum] ?? [];
     output.hidden = !point;
-    output.textContent = point ? `${label} · X ${point[0].toFixed(1)}, Y ${point[1].toFixed(1)}, Z ${point[2].toFixed(1)} mm` : "";
+    bindMessage(output, point && "front.xyz", () => ({
+      label:text(label), x:decimal(point[0]), y:decimal(point[1]), z:decimal(point[2]),
+    }));
   }
-  $("#front-hub-fit").textContent = {
-    matched_old_only: "Battuta mozzo compatibile. Diametro asse forcella sconosciuto.",
-    matched_old_and_axle: "Battuta mozzo e diametro asse compatibili.",
-  }[hubFit] ?? "";
+  bindMessage($("#front-hub-fit"), {
+    matched_old_only: "front.hubSpacing",
+    matched_old_and_axle: "front.hubAndAxle",
+  }[hubFit]);
   setFrontEndError();
   selectComponent(selectedComponent);
 }
@@ -1251,25 +1260,21 @@ const seatingGroups = [
   {
     component: "post",
     fields: [
-      ["post_kind", "Tipo di reggisella"], ["exposed_length_mm", "Lunghezza esposta (mm)"],
-      ["post_setback_mm", "Arretramento morsetto (mm)"], ["dropper_compression_mm", "Compressione (mm)"],
+      "post_kind", "exposed_length_mm",
+      "post_setback_mm", "dropper_compression_mm",
     ],
-    help: "Misura la lunghezza esposta lungo l’asse, dalla sommità del piantone al livello delle rotaie a piena estensione. L’arretramento del morsetto è orizzontale.",
-    advancedTitle: "Inserimento e dimensioni del reggisella",
     advanced: [
-      ["post_diameter_mm", "Ø reggisella (mm)"], ["dropper_travel_mm", "Corsa (mm)"],
-      ["insertion_mm", "Inserimento (mm)"], ["minimum_insertion_mm", "Inserimento minimo (mm)"],
-      ["free_insertion_depth_mm", "Profondità libera (mm)"],
+      "post_diameter_mm", "dropper_travel_mm",
+      "insertion_mm", "minimum_insertion_mm",
+      "free_insertion_depth_mm",
     ],
   },
   {
     component: "saddle",
-    fields: [["saddle_fore_aft_mm", "Posizione longitudinale (mm)"], ["saddle_tilt_deg", "Inclinazione (°)"]],
-    help: "La posizione è positiva verso l’anteriore lungo l’asse della sella. L’inclinazione è positiva con la punta verso l’alto.",
-    advancedTitle: "Dimensioni e rotaie della sella",
+    fields: ["saddle_fore_aft_mm", "saddle_tilt_deg"],
     advanced: [
-      ["saddle_length_mm", "Lunghezza sella (mm)"], ["saddle_width_mm", "Larghezza sella (mm)"],
-      ["saddle_thickness_mm", "Spessore sella (mm)"], ["rail_to_top_mm", "Distanza rotaie–sommità (mm)"],
+      "saddle_length_mm", "saddle_width_mm",
+      "saddle_thickness_mm", "rail_to_top_mm",
     ],
   },
 ];
@@ -1278,15 +1283,15 @@ const dropperFields = ["dropper_travel_mm", "dropper_compression_mm"];
 function seatingInputGrid(entries) {
   const grid = document.createElement("div");
   grid.className = "input-grid";
-  for (const [key, title] of entries) {
+  for (const key of entries) {
     const label = document.createElement("label");
-    label.textContent = title;
+    bindMessage(label, "seat." + key);
     let input;
     if (key === "post_kind") {
       label.className = "wide";
       input = document.createElement("select");
-      input.add(new Option("Rigido", "rigid"));
-      input.add(new Option("Telescopico (dropper)", "dropper"));
+      input.add(localizedOption("seat.rigid", "rigid"));
+      input.add(localizedOption("seat.dropper", "dropper"));
       input.setAttribute("aria-describedby", "seating-kind-help");
     } else {
       input = document.createElement("input");
@@ -1305,29 +1310,29 @@ function seatingInputGrid(entries) {
 }
 
 $("#seating-reference-details").append(seatingInputGrid([
-  ["saddle_reference_offset_x_mm", "Offset X locale (mm)"],
-  ["saddle_reference_offset_z_mm", "Offset Z locale (mm)"],
+  "saddle_reference_offset_x_mm",
+  "saddle_reference_offset_z_mm",
 ]));
 for (const key of Object.keys(seatingReferenceDefaults)) {
   seatingInputs.get(key).setAttribute("aria-describedby", "seating-reference-help");
 }
 
-for (const {component, fields: entries, help, advancedTitle, advanced: extra} of seatingGroups) {
+for (const {component, fields: entries, advanced: extra} of seatingGroups) {
   const section = document.createElement("div");
   section.id = "seating-" + component;
   section.dataset.seatingDetails = component;
   section.hidden = true;
   const note = document.createElement("p");
-  note.textContent = help;
+  bindMessage(note, "seat." + component + "Help");
   const advanced = document.createElement("details");
   advanced.className = "advanced-controls";
   const summary = document.createElement("summary");
-  summary.textContent = advancedTitle;
+  bindMessage(summary, "seat." + component + "Advanced");
   advanced.append(summary, seatingInputGrid(extra));
   if (component === "post") {
     const depthHelp = document.createElement("p");
     depthHelp.id = "seating-depth-help";
-    depthHelp.textContent = "Lascia vuoto se la profondità libera è sconosciuta.";
+    bindMessage(depthHelp, "seat.depthHelp");
     const totalLength = document.createElement("p");
     totalLength.id = "seating-total-length";
     advanced.append(depthHelp, totalLength);
@@ -1336,7 +1341,7 @@ for (const {component, fields: entries, help, advancedTitle, advanced: extra} of
   if (component === "post") {
     const kindHelp = document.createElement("p");
     kindHelp.id = "seating-kind-help";
-    kindHelp.textContent = "Il progetto salva corsa e compressione a zero per il reggisella rigido. Tornando al telescopico in questa sessione ritrovi gli ultimi valori validi.";
+    bindMessage(kindHelp, "seat.kindHelp");
     section.append(kindHelp);
   }
   section.append(advanced);
@@ -1360,18 +1365,19 @@ for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
 }
 
 const seatingPositionErrors = new Map([
-  ["Saddle position has no unique valid solution", "Le quote richieste non individuano una posizione valida univoca. Prova un valore più vicino all’ultimo valido."],
-  ["Saddle position control does not match resolved geometry", "La quota impostata è incompatibile con la geometria risolta."],
-  ["Cannot edit exposed length while saddle position control is active", "La lunghezza esposta è calcolata. Scegli Lunghezza esposta per modificarla direttamente."],
-  ["Cannot edit seat angle while saddle XY control is active", "L’angolo del piantone è calcolato dalla posizione X/Z. Cambia il riferimento per modificarlo direttamente."],
+  ["Saddle position has no unique valid solution", "seat.noSolution"],
+  ["Saddle position control does not match resolved geometry", "seat.incompatible"],
+  ["Cannot edit exposed length while saddle position control is active", "seat.exposureLocked"],
+  ["Cannot edit seat angle while saddle XY control is active", "seat.angleCalculated"],
 ]);
 
 function seatingErrorMessage(error) {
   if (/Locked geometry fields cannot change: .*seat_angle/.test(error.message)) {
-    return constraints.frame_locked ? "Il telaio è bloccato. Sbloccalo per cambiare l’angolo del piantone con la posizione X/Z."
-      : "L’angolo del piantone è bloccato. Sblocca la quota in Geometria telaio per cambiare la posizione X/Z.";
+    return constraints.frame_locked ? text("seat.frameLocked")
+      : text("seat.angleLocked");
   }
-  return seatingPositionErrors.get(error.message) ?? error.message;
+  const copy = seatingPositionErrors.get(error.message);
+  return copy ? text(copy) : error.message;
 }
 
 function setSeatingError(message = "") {
@@ -1411,14 +1417,14 @@ function syncSeatingPosition(seating) {
     const value = active ? seatingTargetValue(control[key]) : "";
     if (input.valueAsNumber !== value || input.validity.badInput) input.value = value;
   }
-  $("#seating-position-help").textContent = {
-    height: "Distanza radiale dal movimento centrale al riferimento sulla sella. La lunghezza esposta è calcolata.",
-    saddle_xy: "Coordinate del riferimento sulla sella. X è positivo in avanti, Z verso l’alto. Lunghezza esposta e angolo del piantone sono calcolati.",
-    clamp_xy: "Coordinate del centro del morsetto. X è positivo in avanti, Z verso l’alto. Lunghezza esposta e angolo del piantone sono calcolati.",
-  }[control?.mode] ?? "";
+  bindMessage($("#seating-position-help"), {
+    height: "seat.heightHelp",
+    saddle_xy: "seat.saddleXyHelp",
+    clamp_xy: "seat.clampXyHelp",
+  }[control?.mode]);
   const exposure = seatingInputs.get("exposed_length_mm");
   exposure.readOnly = Boolean(control);
-  exposure.parentElement.firstChild.textContent = control ? "Lunghezza esposta (mm) · calcolata" : "Lunghezza esposta (mm)";
+  bindMessage(exposure.parentElement, control ? "seat.exposureDerived" : "seat.exposed_length_mm");
 }
 
 seatingPositionMode.addEventListener("change", () => {
@@ -1430,7 +1436,7 @@ seatingPositionMode.addEventListener("change", () => {
     : mode === "height" ? {mode, height_mm: Math.hypot(...extended_saddle_reference)}
     : {mode, x_mm: x, z_mm: z};
   setSeatingError();
-  commitProjectEdit("project.geometry", {seating_changes: {position_control}}, "Riferimento della sella aggiornato.",
+  commitProjectEdit("project.geometry", {seating_changes: {position_control}}, {id: "seat.referenceUpdated"},
     () => seatingPositionMode.focus());
 });
 
@@ -1459,17 +1465,12 @@ function syncSeating(resolved, resetInputs) {
   if (resolved) {
     const metrics = resolved.metrics;
     for (const [id, key] of [["height", "saddle_height_mm"], ["vertical", "saddle_vertical_mm"], ["setback", "saddle_setback_mm"]]) {
-      $("#seating-" + id).textContent = metrics[key].toFixed(1) + " mm";
+      bindMessage($("#seating-" + id), "equipment.measurement", () => ({value:decimal(metrics[key])}));
     }
     const insertionStatus = $("#seating-insertion-status");
     insertionStatus.dataset.fit = metrics.available_insertion;
-    insertionStatus.textContent = {
-      unknown: "Profondità libera sconosciuta.",
-      fits: "Inserimento entro la profondità libera dichiarata.",
-      exceeds: "Inserimento oltre la profondità libera dichiarata.",
-    }[metrics.available_insertion];
-    $("#seating-total-length").textContent =
-      "Lunghezza assiale totale a piena estensione · " + metrics.total_length_mm.toFixed(1) + " mm";
+    bindMessage(insertionStatus, "seat." + metrics.available_insertion);
+    bindMessage($("#seating-total-length"), "seat.totalLength", () => ({length:decimal(metrics.total_length_mm)}));
   }
   setSeatingError();
   selectSeatingComponent(selectedSeating);
@@ -2076,11 +2077,11 @@ function massCsv(report) {
   return lines.join("\r\n") + "\r\n";
 }
 
-for (const [position, title] of [["front", "Ruota anteriore"], ["rear", "Ruota posteriore"]]) {
+for (const position of ["front", "rear"]) {
   const select = document.createElement("button");
   select.type = "button";
   select.dataset.selectWheel = position;
-  select.textContent = title;
+  bindMessage(select, "wheel." + position);
   select.addEventListener("click", () => {
     selectedWheel = position;
     applyWheelView();
@@ -2093,15 +2094,15 @@ for (const position of ["front", "rear"]) {
   const grid = document.createElement("div");
   grid.className = "input-grid";
   wheelInputs[position] = {};
-  for (const [key, title] of [
-    ["tire_bsd_mm", "BSD gomma"], ["rim_bsd_mm", "BSD cerchio"],
-    ["tire_height_mm", "Altezza gomma"], ["tire_width_mm", "Larghezza gomma"],
-    ["rim_internal_width_mm", "Canale cerchio"], ["rim_width_mm", "Larghezza cerchio"],
-    ["rim_depth_mm", "Altezza profilo cerchio"], ["hub_old_mm", "OLD mozzo"],
-    ["hub_diameter_mm", "Diametro mozzo"], ["axle_diameter_mm", "Diametro asse"],
+  for (const key of [
+    "tire_bsd_mm", "rim_bsd_mm",
+    "tire_height_mm", "tire_width_mm",
+    "rim_internal_width_mm", "rim_width_mm",
+    "rim_depth_mm", "hub_old_mm",
+    "hub_diameter_mm", "axle_diameter_mm",
   ]) {
     const label = document.createElement("label");
-    label.textContent = title;
+    bindMessage(label, "wheel." + key);
     const control = document.createElement("input");
     control.type = "number";
     control.step = "any";
@@ -2116,7 +2117,9 @@ for (const position of ["front", "rear"]) {
   checkbox.checked = true;
   checkbox.addEventListener("input", () => drawingParts.setWheelVisible(position, checkbox.checked));
   wheelVisibility[position] = checkbox;
-  visibility.append(checkbox, " Mostra nel disegno");
+  const visibilityCopy = document.createElement("span");
+  bindMessage(visibilityCopy, "wheel.visibility");
+  visibility.append(checkbox, " ", visibilityCopy);
   details.append(visibility, grid);
   wheelPanel.append(details);
 }
@@ -2272,7 +2275,8 @@ function geometryErrorMessage(error) {
   if ([handlebarMode, barDistancesMode, handMode].includes(constraints.mode) && /Locked geometry fields cannot change: .*(reach|stack)/.test(message)) {
     return "La posizione del manubrio richiede di spostare lo sterzo. Sblocca il telaio o le quote reach e stack interessate.";
   }
-  return rearGapReasons.get(message) ?? seatingPositionErrors.get(message) ?? message;
+  const seatingCopy = seatingPositionErrors.get(message);
+  return rearGapReasons.get(message) ?? (seatingCopy ? text(seatingCopy) : message);
 }
 const handContactLink = document.createElement("button");
 handContactLink.type = "button";
@@ -3149,8 +3153,10 @@ function render(result, resetInputs) {
       wheels[position].tire_label + (wheels[position].tire_basis === "measured" ? " · misurata" : " · studio");
   }
   const suspension = result.front_end?.suspension;
-  const pose = suspension ? ` · Compressione forcella ${suspension.compression_mm} mm` : "";
-  groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm${pose}` : "";
+  bindMessage(groundInfo, result.ground && "wheel.groundHeight", () => ({
+    height:decimal(result.ground.bb_height_mm),
+    pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
+  }));
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   translateDrawing(drawing.querySelector("svg"));
   drawingView.render(renderedView, resetInputs);
@@ -3430,7 +3436,7 @@ function scheduleUpdate(changed, control = null) {
 async function commitProjectEdit(operation, changes, message, onSuccess, onError) {
   replacing = true;
   syncControls();
-  status("Aggiornamento del progetto…");
+  status({id: "project.updating"});
   let succeeded = false;
   try {
     const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
@@ -3470,14 +3476,14 @@ function editConstraints(changes) {
 
 attachFrontEnd.addEventListener("click", () => {
   setFrontEndError();
-  commitProjectEdit("assembly.front_end", {}, "Forcella e cockpit aggiunti al progetto.", () => {
+  commitProjectEdit("assembly.front_end", {}, {id: "equipment.addedFront"}, () => {
     openInspector("panel-cockpit");
     $("[data-select-front-end='stem']").focus();
   });
 });
 attachSeating.addEventListener("click", () => {
   setSeatingError();
-  commitProjectEdit("assembly.seating", {}, "Sella e reggisella aggiunti al progetto.", () => {
+  commitProjectEdit("assembly.seating", {}, {id: "equipment.addedSaddle"}, () => {
     openInspector("panel-seating");
     $("[data-select-seating='post']").focus();
   });

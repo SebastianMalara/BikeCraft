@@ -29,6 +29,12 @@ function translateNode(node) {
 }
 
 export function bindMessage(node, id, values) {
+  if (!id) {
+    boundValues.delete(node);
+    node.removeAttribute("data-l10n");
+    node.textContent = "";
+    return;
+  }
   boundValues.set(node, values);
   node.setAttribute("data-l10n", id);
   translateNode(node);

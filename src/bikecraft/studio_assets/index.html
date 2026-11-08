@@ -279,37 +279,37 @@
               </details>
             </section>
             <section class="group front-end-panel" id="front-end-panel" aria-labelledby="front-end-title">
-              <h3 id="front-end-title">Componenti montati</h3>
-              <button id="attach-front-end" type="button" disabled>Aggiungi forcella e cockpit</button>
+              <h3 id="front-end-title" data-l10n="equipment.mounted">Componenti montati</h3>
+              <button id="attach-front-end" type="button" disabled data-l10n="equipment.attachFront">Aggiungi forcella e cockpit</button>
               <div id="front-end-details" hidden>
-                <p>Componenti generici di studio. I riferimenti di posa sono espressi rispetto al movimento centrale.</p>
-                <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno"></div>
+                <p data-l10n="equipment.frontIntro">Componenti generici di studio. I riferimenti di posa sono espressi rispetto al movimento centrale.</p>
+                <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno" data-l10n-aria-label="equipment.frontParts"></div>
               </div>
               <p id="front-end-error" class="dialog-error" hidden></p>
             </section>
-            <section class="group seating-panel" id="seating-panel" aria-label="Sella e reggisella">
-              <button id="open-rider" type="button" disabled>Studia la postura</button>
-              <button id="open-fit" type="button" disabled>Fit assistito</button>
-              <button id="attach-seating" type="button" disabled>Aggiungi sella e reggisella</button>
+            <section class="group seating-panel" id="seating-panel" aria-label="Sella e reggisella" data-l10n-aria-label="equipment.seating">
+              <button id="open-rider" type="button" disabled data-l10n="equipment.rider">Studia la postura</button>
+              <button id="open-fit" type="button" disabled data-l10n="equipment.fit">Fit assistito</button>
+              <button id="attach-seating" type="button" disabled data-l10n="equipment.attachSeating">Aggiungi sella e reggisella</button>
               <div id="seating-details" hidden>
-                <p>Componenti generici per lo studio della posizione in sella.</p>
-                <div class="actions" role="group" aria-label="Componenti della seduta">
-                  <button type="button" data-select-seating="post" aria-controls="seating-post">Reggisella</button>
-                  <button type="button" data-select-seating="saddle" aria-controls="seating-saddle">Sella</button>
+                <p data-l10n="equipment.seatingIntro">Componenti generici per lo studio della posizione in sella.</p>
+                <div class="actions" role="group" aria-label="Componenti della seduta" data-l10n-aria-label="equipment.seatingParts">
+                  <button type="button" data-select-seating="post" aria-controls="seating-post" data-l10n="equipment.post">Reggisella</button>
+                  <button type="button" data-select-seating="saddle" aria-controls="seating-saddle" data-l10n="panel.seating">Sella</button>
                 </div>
-                <p id="seating-fit-reference">Posa corrente. Quote dal movimento centrale (BB) al riferimento sulla sella.</p>
+                <p id="seating-fit-reference" data-l10n="equipment.currentSaddle">Posa corrente. Quote dal movimento centrale (BB) al riferimento sulla sella.</p>
                 <dl class="seating-metrics" aria-describedby="seating-fit-reference">
-                  <dt>Altezza radiale</dt><dd id="seating-height">—</dd>
-                  <dt>Quota verticale</dt><dd id="seating-vertical">—</dd>
-                  <dt>Arretramento orizzontale</dt><dd id="seating-setback">—</dd>
+                  <dt data-l10n="equipment.saddleRadial">Altezza radiale</dt><dd id="seating-height">—</dd>
+                  <dt data-l10n="equipment.saddleVertical">Quota verticale</dt><dd id="seating-vertical">—</dd>
+                  <dt data-l10n="equipment.saddleSetback">Arretramento orizzontale</dt><dd id="seating-setback">—</dd>
                 </dl>
                 <p id="seating-insertion-status"></p>
                 <section id="seating-position" aria-labelledby="seating-position-title">
-                  <h3 id="seating-position-title">Posizione a piena estensione</h3>
+                  <h3 id="seating-position-title" data-l10n="equipment.fullExtension">Posizione a piena estensione</h3>
                   <div id="seating-position-target" hidden>
                     <p id="seating-position-help"></p>
                     <div class="input-grid">
-                      <label class="wide" id="seating-position-height-row">Altezza radiale da BB (mm)
+                      <label class="wide" id="seating-position-height-row" data-l10n="equipment.saddleHeight">Altezza radiale da BB (mm)
                         <input id="seating-position-height" type="number" step="any" aria-describedby="seating-position-help" required disabled>
                       </label>
                       <label id="seating-position-x-row">X (mm)
@@ -321,18 +321,18 @@
                     </div>
                   </div>
                   <details class="advanced-controls" id="seating-position-details">
-                    <summary>Quote pilotanti e riferimento</summary>
-                    <label class="editor-label" for="seating-position-mode">Imposta la posizione tramite</label>
+                    <summary data-l10n="equipment.saddleControls">Quote pilotanti e riferimento</summary>
+                    <label class="editor-label" for="seating-position-mode" data-l10n="equipment.saddleControl">Imposta la posizione tramite</label>
                     <select id="seating-position-mode" aria-describedby="seating-position-mode-help" disabled>
-                      <option value="manual">Lunghezza esposta</option>
-                      <option value="height">Altezza radiale della sella</option>
-                      <option value="saddle_xy">Posizione della sella (X/Z)</option>
-                      <option value="clamp_xy">Posizione del morsetto (X/Z)</option>
+                      <option value="manual" data-l10n="equipment.manualExposure">Lunghezza esposta</option>
+                      <option value="height" data-l10n="equipment.radialSaddle">Altezza radiale della sella</option>
+                      <option value="saddle_xy" data-l10n="equipment.saddleXY">Posizione della sella (X/Z)</option>
+                      <option value="clamp_xy" data-l10n="equipment.clampXY">Posizione del morsetto (X/Z)</option>
                     </select>
-                    <p id="seating-position-mode-help">Le quote si riferiscono al movimento centrale con il reggisella completamente esteso. La compressione cambia la posa mostrata sopra.</p>
+                    <p id="seating-position-mode-help" data-l10n="equipment.extendedHelp">Le quote si riferiscono al movimento centrale con il reggisella completamente esteso. La compressione cambia la posa mostrata sopra.</p>
                     <details class="advanced-controls" id="seating-reference-details">
-                      <summary>Riferimento sulla sella</summary>
-                      <p id="seating-reference-help">Offset dal centro superiore lungo gli assi locali della sella. X è positivo verso la punta, Z verso l’alto. Con entrambi a zero si usa il centro superiore.</p>
+                      <summary data-l10n="equipment.saddleReference">Riferimento sulla sella</summary>
+                      <p id="seating-reference-help" data-l10n="equipment.saddleReferenceHelp">Offset dal centro superiore lungo gli assi locali della sella. X è positivo verso la punta, Z verso l’alto. Con entrambi a zero si usa il centro superiore.</p>
                     </details>
                   </details>
                 </section>

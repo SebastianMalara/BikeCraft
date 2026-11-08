@@ -1892,6 +1892,46 @@ async function exerciseStudioEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
 }
 
+async function exerciseEquipmentEnglish(page) {
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+
+  await openPanel(page,'panel-cockpit','Enter');
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Add fork and cockpit',exact:true}).press('Enter'));
+  await page.getByRole('button',{name:'Stem',exact:true}).press('Enter');
+  const stemLength = page.getByRole('spinbutton',{name:'Centre-to-centre length (mm)'});
+  const stem = await editAndReadPreview(page, () => stemLength.fill('106'));
+  assert.equal(stem.document.front_end.stem_length_mm,106);
+  await page.getByRole('button',{name:'Fork',exact:true}).press('Enter');
+  await page.getByText('Type and suspension',{exact:true}).press('Enter');
+  await editAndReadPreview(page, () => page.getByRole('combobox',{name:/^Fork type/}).selectOption('suspension'));
+  await page.getByText(/Axle to crown .* Extended/).waitFor();
+
+  await openPanel(page,'panel-wheels','Enter');
+  await page.getByRole('button',{name:'Front wheel',exact:true}).press('Enter');
+  await page.getByRole('spinbutton',{name:'Tyre height',exact:true}).waitFor();
+  await page.getByText(/BB height above ground.*Fork compression/).waitFor();
+
+  await openPanel(page,'panel-seating','Enter');
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Add saddle and seatpost',exact:true}).press('Enter'));
+  await page.getByRole('button',{name:'Seatpost',exact:true}).press('Enter');
+  const mounted = await editAndReadPreview(page, () => page.getByRole('combobox',{name:/^Seatpost type/}).selectOption('dropper'));
+  await page.getByRole('spinbutton',{name:'Compression (mm)',exact:true}).waitFor();
+  await page.getByText('Available insertion depth unknown.',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,'bikecraft-ux-equipment-english.png')});
+
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('it');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#panel-seating').getAttribute('open'),'');
+  await page.getByRole('spinbutton',{name:'Compressione (mm)',exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
+}
+
 async function exerciseProjectTemplates(page) {
   const fixture = name => path.resolve(__dirname,'../tests/fixtures/core_contract/v1',name+'.json');
   const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
@@ -6546,6 +6586,13 @@ async function run() {
     await waitUntilReady(englishPage);
     await exerciseStudioEnglish(englishPage);
     await englishPage.close();
+    const equipmentPage = await browser.newPage({viewport:{width:390,height:844}});
+    equipmentPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(equipmentPage);
+    await equipmentPage.goto(studioUrl.href);
+    await waitUntilReady(equipmentPage);
+    await exerciseEquipmentEnglish(equipmentPage);
+    await equipmentPage.close();
     const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
     templatesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(templatesPage);
