@@ -93,7 +93,7 @@ export const messages = {
   "drawing.lastValid": {"it": "Il disegno mostra l’ultima geometria valida.", "en": "The drawing shows the last valid geometry."},
   "drawing.pending": {"it": "Aggiornamento in corso. Il disegno mostra l’ultima geometria valida.", "en": "Updating. The drawing shows the last valid geometry."},
   "drawing.invalid": {"it": "Il disegno mostra l’ultima geometria valida. Correggi le quote per aggiornare la vista.", "en": "The drawing shows the last valid geometry. Correct the dimensions to update the view."},
-  "drawing.sideDrag": {"it": "Trascina i punti verdi per spostare sterzo o asse posteriore.", "en": "Drag the green handles to move the head tube or rear axle."},
+  "drawing.sideDrag": {"it": "Trascina i punti di controllo per spostare sterzo o asse posteriore.", "en": "Drag the control handles to move the head tube or rear axle."},
   "drawing.sideLocked": {"it": "Le maniglie disponibili seguono le quote di riferimento e i blocchi attivi.", "en": "The available handles depend on the driving dimensions and active locks."},
   "drawing.topDefault": {"it": "Proiezione del carro. L’inviluppo nominale della gomma serve a orientare il progetto.", "en": "Rear triangle plan. The nominal tyre envelope is a design reference."},
   "drawing.topClear": {"it": "Pianta del carro. Componenti sovrapposti nascosti. Gli ingombri restano calcolati sulla posa corrente.", "en": "Rear triangle plan with overlays hidden. Clearance still uses the current position."},

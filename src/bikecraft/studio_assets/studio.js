@@ -3202,6 +3202,7 @@ function render(result, resetInputs) {
   constraints = result.constraints ?? (documentState.frame ?? documentState).constraints ?? defaultConstraints;
   geometryControls = result.controls;
   renderedView = view;
+  drawing.dataset.projection = renderedView;
   const spec = result.effective_geometry;
   const wheels = documentState.wheels;
   wheelPanel.hidden = !wheels;

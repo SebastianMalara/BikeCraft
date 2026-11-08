@@ -694,3 +694,19 @@ Con la fixture `assembly_flat.json`, apri il file dal selettore, chiudi Geometri
 Le prime cinque righe contano le azioni sui controlli, senza il Tab necessario per raggiungerli. La sesta conta tutte le pressioni. I conteggi coincidono a 1366, 390 e 720 px. Il percorso esperto dai pannelli conserva le azioni della baseline. Nell’esecuzione automatica il ritorno disegno–campo passa da 57–70 a 35–36 ms. Gli altri tempi sono dominati dal selettore del file e dalle risposte del motore. La misura riguarda l’esecuzione automatica. Restano da misurare i tempi di orientamento delle persone e il percorso con lettore di schermo.
 
 Nella baseline la verifica si trova nel gruppo Forcella e cockpit e un errore chiuso richiede di ritrovare il gruppo. Le prove della revisione controllano la selezione della ruota da disegno e da elenco, il campo invalido con il gruppo chiuso, il focus, annulla e ripeti, export SVG e salvataggio con riapertura. Verificati mouse su desktop, tastiera a 390 e 720 px e Chrome a zoom reale 200%. La prova ripetibile è `exerciseStudioTaskNavigation` nel [runner Studio](../../scripts/studio_ux_smoke.cjs).
+
+## Identità visiva di Studio
+
+La revisione #69 confronta due prototipi sulla stessa bici. La direzione scelta usa una testata blu notte, superfici chiare da tavola e riferimenti ambrati. Il prototipo alternativo applicava una tavolozza più calda e titoli con grazie. La scelta conserva una gerarchia compatta nel workspace e distingue i comandi dalle linee della bici. Il nuovo marchio riprende la forma del telaio.
+
+I token all’inizio di `studio.css` governano superfici, testo, focus, selezione, errori e raggi dei controlli. Usare questi token e i componenti già disponibili per i nuovi pannelli. La navigazione per attività resta nella testata. Le quote principali hanno cifre tabulari e la quota BB del disegno laterale aumenta nei layout stretti. La vista attiva ha una sottolineatura e le selezioni di ruote e componenti hanno un segno di spunta. Nello studio dello sterzo i contorni continuo, tratteggiato e puntinato distinguono gli ingombri anche senza colore. Gli stati di errore mantengono testo e collegamenti di recupero.
+
+| Flusso e viewport | Prima | Dopo |
+| --- | --- | --- |
+| Disegno e ruota selezionata, 1440 px | [Baseline](../images/studio-identity-baseline-drawing-1440.png) | [Revisione](../images/studio-identity-candidate-drawing-1440.png) |
+| Disegno e quota BB, 390 px | [Baseline](../images/studio-identity-baseline-drawing-390.png) | [Revisione](../images/studio-identity-candidate-drawing-390.png) |
+| Sterzata a 28°, 390 px | [Baseline](../images/studio-identity-baseline-analysis-390.png) | [Revisione](../images/studio-identity-candidate-analysis-390.png) |
+
+La baseline è il commit `8933bbb`. Le schermate usano `tests/fixtures/core_contract/v1/assembly_flat.json`. La prova `exerciseStudioVisualIdentity` verifica la dimensione resa della quota BB, il focus e gli stati con colori forzati, le tre trame dello sterzo, la modifica della ruota e l’assenza di scorrimento orizzontale. Passata a 1366, 390 e 720 px e con Chrome a zoom reale 200%. La preferenza per movimento ridotto annulla le transizioni dei comandi. Le riproduzioni di studio partono su richiesta.
+
+Alternando l’altezza della gomma fra 42 e 43 mm, su dodici modifiche dopo il riscaldamento la mediana tra immissione e anteprima è rimasta 125 ms su desktop. A 390 px è passata da 125 a 124 ms. La misura locale include il ritardo di aggiornamento già presente e riguarda questo solo flusso. Restano le prove con lettori di schermo e con progetti più estesi. L’aggiornamento è di presentazione e mantiene i contratti di progetto e di esportazione.

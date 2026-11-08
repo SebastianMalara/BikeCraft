@@ -107,8 +107,8 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
       ? "Scegli una posa o analizza l’intervallo da −110° a +110°. La scansione copre le pose di studio, anche oltre un eventuale fine corsa."
       : "Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.";
     get("legend").textContent = front
-      ? "In pianta, verde indica il pneumatico, blu la corona e grigio il tubo obliquo. I punti indicano i campioni più vicini."
-      : "In pianta la gomma è verde e le scarpe sono ocra. I punti indicano il campione più vicino in ciascuna scarpa.";
+      ? "Contorno continuo per il pneumatico, tratteggiato per il tubo obliquo e puntinato per la corona. I punti indicano i campioni più vicini."
+      : "Contorno continuo per il pneumatico e tratteggiato per le scarpe. I punti indicano il campione più vicino in ciascuna scarpa.";
     get("scope").textContent = front
       ? "La compressione resta fissa durante la sterzata. Parafango e sporgenze della forcella richiedono verifiche dedicate."
       : "I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.";

@@ -1976,6 +1976,47 @@ async function exerciseDriveEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),changed.document);
 }
 
+async function exerciseStudioVisualIdentity(page) {
+  const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  await editAndReadPreview(page,() => page.locator('#file').setInputFiles(file));
+  const side = page.locator('button[data-view="side"]');
+  const label = page.locator('#drawing [data-view-part="dimensions"] text').filter({hasText:/BB /});
+  const labelSize = await label.evaluate(element => {
+    const {a,b} = element.getScreenCTM();
+    return parseFloat(getComputedStyle(element).fontSize) * Math.hypot(a,b);
+  });
+  assert.ok(labelSize >= 9, 'Side dimension must be readable at this size: ' + labelSize);
+  assert.ok(await page.locator('#drop').evaluate(element => parseFloat(getComputedStyle(element).fontSize)) >= 17);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.match(await side.evaluate(element => getComputedStyle(element).transitionProperty),/background-color/);
+  await page.emulateMedia({reducedMotion:'reduce',forcedColors:'active'});
+  assert.equal(await side.evaluate(element => getComputedStyle(element).transitionDuration),'0s');
+  assert.match(await side.evaluate(element => getComputedStyle(element).textDecorationLine),/underline/);
+  await openPanel(page,'panel-wheels','Enter');
+  const front = page.getByRole('button',{name:'Ruota anteriore',exact:true});
+  await front.press('Enter');
+  assert.equal(await front.getAttribute('aria-pressed'),'true');
+  assert.equal(await front.evaluate(element => getComputedStyle(element,'::before').borderLeftWidth),'2px');
+  assert.equal(await page.locator('#drawing .selected-wheel').getAttribute('data-wheel'),'wheel.front');
+  const changed = await editAndReadPreview(page,() => page.locator('[data-wheel-details="front"]').getByLabel('Altezza gomma').fill('43'));
+  assert.equal(changed.document.wheels.front.tire_height_mm,43);
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.locator('#open-steering').press('Enter');
+  const steering = page.locator('#steering-dialog');
+  await steering.locator('#steering-analysis').selectOption('front');
+  const outlines = steering.locator('#steering-plot [data-steering-part]');
+  await steering.locator('[data-steering-part="crown"]').waitFor();
+  const patterns = await outlines.evaluateAll(elements => Object.fromEntries(elements.map(element =>
+    [element.dataset.steeringPart,getComputedStyle(element).strokeDasharray])));
+  assert.equal(patterns.tire,'none');
+  assert.notEqual(patterns.down_tube,patterns.tire);
+  assert.notEqual(patterns.crown,patterns.down_tube);
+  await steering.getByText(/tratteggiato per il tubo obliquo e puntinato per la corona/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await steering.getByRole('button',{name:'Chiudi',exact:true}).press('Enter');
+  await page.emulateMedia({reducedMotion:null,forcedColors:null});
+}
+
 async function exerciseStudioTaskNavigation(page, mouse = false) {
   const activate = locator => mouse ? locator.click() : locator.press('Enter');
   const focused = locator => locator.evaluate(element => document.activeElement === element);
@@ -6818,6 +6859,13 @@ async function run() {
     await waitUntilReady(driveEnglishPage);
     await exerciseDriveEnglish(driveEnglishPage);
     await driveEnglishPage.close();
+    const visualPage = await browser.newPage({viewport:{width:390,height:844}});
+    visualPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(visualPage);
+    await visualPage.goto(studioUrl.href);
+    await waitUntilReady(visualPage);
+    await exerciseStudioVisualIdentity(visualPage);
+    await visualPage.close();
     const taskNavigationPage = await browser.newPage({viewport:{width:390,height:844}});
     taskNavigationPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(taskNavigationPage);
