@@ -789,3 +789,14 @@ I filtri delle parti, i dettagli delle ruote e i preset di visibilità aggiornan
 I messaggi di recupero delle quote di geometria, la descrizione della distanza ruota–piantone e gli aiuti per costruzione e ruote seguono la lingua di Studio. La linea catena in pianta mantiene riferimento, visibilità e marcia durante il cambio di lingua. Le misure nel pannello usano la convenzione decimale locale. Le quote del progetto e i valori dei controlli rimangono numerici.
 
 La prova browser apre la linea catena da tastiera, cambia la lingua con quote visibili e verifica la stessa modalità e lo stesso progetto. Imposta quindi distanza e altezza del carro come quote pilotanti, verifica il messaggio per un’altezza irraggiungibile e ripristina la geometria valida.
+
+### Lingua del recupero del motore
+
+Gli errori di avvio e comunicazione del processo di calcolo e le istruzioni per
+riprovare seguono la lingua di Studio. Studio mostra i messaggi inattesi e i dettagli del motore in originale. Anche
+l'indisponibilità del modulo di esportazione ha un messaggio bilingue.
+
+Il runner di recupero verifica italiano e inglese, risorsa WASM assente,
+versione e catalogo non coerenti, servizio locale non raggiungibile, interruzione,
+ripresa da tastiera e lavoro offline dopo l'avvio. Sono stati verificati 390 px,
+desktop e reflow a 720 px; zoom reale al 200% e screen reader restano da verificare.

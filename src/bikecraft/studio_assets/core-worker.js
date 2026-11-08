@@ -11,12 +11,15 @@ let exportModule;
 let exportLoadAttempt = 0;
 
 class InputError extends Error {
-  constructor(message, details) {
+  constructor(message, details, messageId) {
     super(message);
     this.details = details;
+    this.messageId = messageId;
   }
 }
-class StartupError extends Error {}
+class StartupError extends Error {
+  constructor(message, messageId) { super(message); this.messageId = messageId; }
+}
 
 function matchesEngine(envelope) {
   return envelope.contract_version === contractVersion &&
@@ -26,11 +29,11 @@ function matchesEngine(envelope) {
 async function initialize({core, core_resources_json, core_resources_sha256}) {
   expected = core;
   if (expected?.contract_version !== contractVersion) {
-    throw new StartupError("La versione del motore di calcolo è incompatibile.");
+    throw new StartupError("La versione del motore di calcolo è incompatibile.", "core.incompatible");
   }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(core_resources_json));
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  if (sha256 !== core_resources_sha256) throw new StartupError("Il catalogo dei tubi non corrisponde alla sua impronta.");
+  if (sha256 !== core_resources_sha256) throw new StartupError("Il catalogo dei tubi non corrisponde alla sua impronta.", "core.catalogMismatch");
   const {default: init, Engine} = await import("/wasm/bikecraft_wasm.js");
   await init();
   const candidate = new Engine(core_resources_json);
@@ -43,7 +46,7 @@ async function initialize({core, core_resources_json, core_resources_sha256}) {
       typeof candidate.preview_switchable !== "function" ||
       !views.every((view) => capabilities.preview.views?.includes(view))) {
     candidate.free();
-    throw new StartupError("La versione del motore di calcolo è incompatibile.");
+    throw new StartupError("La versione del motore di calcolo è incompatibile.", "core.incompatible");
   }
   engine = candidate;
 }
@@ -71,7 +74,7 @@ async function fileEncoder() {
     } catch {
       // A failed dynamic import is cached for its URL within this worker.
       exportLoadAttempt++;
-      throw new InputError("Modulo di esportazione non disponibile. Riprova con Studio collegato al server locale.");
+      throw new InputError("Modulo di esportazione non disponibile. Riprova con Studio collegato al server locale.", undefined, "core.exportModule");
     }
   }
   return exportModule;
@@ -89,7 +92,7 @@ async function exportFile(operation, payload) {
     if (operation === "studio.batch") return module.encode_batch(JSON.stringify(payload.entries), payload.format);
     return module.encode_pdf(JSON.stringify(payload.pages));
   } catch (error) {
-    throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare l’esportazione.");
+    throw new InputError(typeof error === "string" ? error : "Non è stato possibile completare l’esportazione.", undefined, typeof error === "string" ? undefined : "core.exportFailed");
   }
 }
 
@@ -128,10 +131,11 @@ self.addEventListener("message", async ({data: {id, revision, type, payload}}) =
     }
   } catch (error) {
     if (error instanceof InputError) {
-      reply = {type: "input-error", message: error.message, details: error.details};
+      reply = {type: "input-error", message: error.message, details: error.details, messageId: error.messageId};
     } else {
       const message = type === "init" ? "Caricamento del motore di calcolo non riuscito." : "Calcolo dell’anteprima interrotto.";
-      reply = {type: "unavailable", message: error instanceof StartupError ? error.message : message};
+      reply = {type: "unavailable", message: error instanceof StartupError ? error.message : message,
+        messageId: error instanceof StartupError ? error.messageId : type === "init" ? "core.startFailed" : "core.previewFailed"};
     }
   }
   const transfer = reply.result instanceof Uint8Array ? [reply.result.buffer] : [];

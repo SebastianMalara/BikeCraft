@@ -2951,7 +2951,7 @@ function status(message, error = false) {
     node.removeAttribute("data-l10n");
     node.textContent = message;
   } else {
-    bindMessage(node, message.id);
+    bindMessage(node, message.id, message.values);
   }
   node.classList.toggle("error", error);
 }
@@ -3116,7 +3116,8 @@ function coreFailed(error, resume) {
   retryCoreAction = resume;
   coreState = "unavailable";
   if (drag) restoreHandle();
-  status(error.message + " Seleziona Riprova per riavviare il calcolo.", true);
+  const messageId = error.messageId;
+  status({id: "core.recovery", values: () => ({reason: messageId ? text(messageId) : error.message})}, true);
   syncControls();
   if (dialog) retryCore.focus();
 }
@@ -4558,7 +4559,14 @@ async function startCore(resume) {
   status({id: "core.loading"});
   syncControls();
   try {
-    const bootstrap = coreResources ?? await api("/api/project");
+    let bootstrap = coreResources;
+    if (!bootstrap) {
+      try { bootstrap = await api("/api/project"); }
+      catch (error) {
+        if (error instanceof TypeError) throw new CoreUnavailableError(error.message, "core.connection");
+        throw error;
+      }
+    }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
     if (!documentState) {

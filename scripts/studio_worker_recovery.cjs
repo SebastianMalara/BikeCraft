@@ -300,12 +300,54 @@ async function offlineEditing(browser) {
   }
 }
 
+
+async function englishRecovery(browser) {
+  const page = await newPage(browser, { width: 720, height: 500 });
+  await page.addInitScript(() => localStorage.setItem('bikecraft:preferences:v1', JSON.stringify({preferences_version:1, ui_language:'en'})));
+  await installWorkerProbe(page);
+  let attempts = 0;
+  const wasm = '**/wasm/bikecraft_wasm_bg.wasm';
+  await page.route('**/api/project', async route => {
+    attempts++;
+    if (attempts === 1) return route.abort();
+    const response = await route.fetch();
+    const bootstrap = await response.json();
+    if (attempts === 2) bootstrap.core.engine_version = 'mismatch';
+    else if (attempts === 3) bootstrap.core_resources_json += ' ';
+    return route.fulfill({response, json: bootstrap});
+  });
+  try {
+    await page.goto(studioUrl.href);
+    const status = page.locator('#status');
+    const retry = page.getByRole('button', {name:'Retry', exact:true});
+    await page.locator('#status.error').waitFor();
+    assert.match(await status.innerText(), /local service could not be reached.*Select Retry/s);
+    await retry.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('version is incompatible'));
+    await retry.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('does not match its fingerprint'));
+    await page.route(wasm, route => route.fulfill({status:404, body:'Missing WASM'}));
+    await retry.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('engine could not be loaded'));
+    await page.unroute(wasm);
+    await retry.press('Enter');
+    await waitReady(page);
+    await page.evaluate(() => window.__studioWorkerProbe.failIdleWorker());
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('calculation process stopped'));
+    assert.match(await status.innerText(), /Select Retry/);
+    await retry.press('Enter');
+    await waitReady(page);
+    assert.equal(await retry.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 720);
+  } finally { await page.close(); }
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const results = { browser: browser.version(), studio: studioUrl.origin, scenarios: [] };
   try {
-    for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing]) {
+    for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing, englishRecovery]) {
       await scenario(browser);
       results.scenarios.push({ name: scenario.name, passed: true });
       console.log('Passed ' + scenario.name);
