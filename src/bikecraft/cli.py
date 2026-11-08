@@ -353,6 +353,10 @@ def _main():
     p.add_argument('--geometry-quality', choices=['metadata','envelope','dimensioned','exact_asset'])
     p.add_argument('--dimension',action='append',default=[],help='JSON range: name, unit, minimum and/or maximum')
     p=sub.add_parser('export-db'); p.add_argument('path',type=Path)
+    p=sub.add_parser('catalog-update', help='Validate sources and export a candidate catalog')
+    p.add_argument('catalog_file', type=Path); p.add_argument('path', type=Path)
+    p.add_argument('--source', action='append', nargs=2, metavar=('ID', 'FILE'), default=[])
+    p.add_argument('--require-all-sources', action='store_true')
     args=parser.parse_args()
     if args.command.startswith('job-'):
         jobs=BuildJobs()
@@ -674,6 +678,11 @@ def _main():
     elif args.command=='normalize': result=native_runtime.run('document.normalize',{'document':json.loads(args.spec.read_text())})['document']
     elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status,args.geometry_quality)
     elif args.command=='export-db': result=export_sqlite(args.path)
+    elif args.command=='catalog-update':
+        from .catalog import update_catalog_sqlite
+        source_files = dict(args.source)
+        if len(source_files) != len(args.source): raise ValueError('Duplicate source ID')
+        result=update_catalog_sqlite(args.path,json.loads(args.catalog_file.read_text()),source_files,args.require_all_sources)
     else:
         payload=json.loads(args.spec.read_text())
         if args.command in ('interfaces','solve'):

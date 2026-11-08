@@ -74,9 +74,10 @@ def tube_volume(tube: Tube, profile):
                for (x,a),(y,b) in zip(profile,profile[1:]))
 
 
-def export_sqlite(path: Path):
+def export_sqlite(path: Path, catalog=None):
     """Export JSON source of truth to indexed SQLite, preserving source relationships."""
-    catalog=load_catalog()
+    catalog=load_catalog() if catalog is None else catalog
+    Catalog.model_validate(catalog)
     path=Path(path)
     path.parent.mkdir(parents=True,exist_ok=True)
     # Exclusive creation also refuses a concurrent export or an existing symlink.
@@ -153,3 +154,28 @@ def verify_source_bytes(source_id: str, data: bytes, catalog=None):
         raise ValueError('Source SHA-256 does not match catalog')
     return {'source_id': source_id, 'sha256': digest, 'bytes': len(data), 'verified': True,
             'scope': 'Supplied bytes only; no live URL or rights verification.'}
+
+
+def update_catalog_sqlite(path: Path, catalog, source_files, require_all_sources=False):
+    """Validate a candidate and supplied source files before creating a snapshot.
+
+    Missing proofs are reported explicitly. Hash comparisons do not establish
+    source accuracy, current web content, or redistribution rights.
+    """
+    from .asset_verification import MAX_ASSET_BYTES
+    Catalog.model_validate(catalog)
+    verified = []
+    for source_id, source_path in sorted(source_files.items()):
+        with Path(source_path).open('rb') as stream:
+            data = stream.read(MAX_ASSET_BYTES + 1)
+        if len(data) > MAX_ASSET_BYTES:
+            raise ValueError('Source exceeds the supported size limit')
+        verified.append(verify_source_bytes(source_id, data, catalog))
+    checked = set(source_files)
+    unchecked = sorted(source['id'] for source in catalog['sources'] if source['id'] not in checked)
+    if require_all_sources and unchecked:
+        raise ValueError('Sources without verified bytes: ' + ', '.join(unchecked))
+    result = export_sqlite(path, catalog)
+    result['source_check'] = {'verified': verified, 'unchecked': unchecked,
+                              'scope': 'Supplied bytes only; no live URL or rights verification.'}
+    return result

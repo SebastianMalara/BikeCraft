@@ -67,3 +67,25 @@ Via MCP, `catalog_search` espone gli stessi filtri e restituisce sempre
 senza installarlo. Gli asset STEP autorizzati, i datum locali dei componenti e
 le verifiche di accoppiamento restano lavoro successivo di BC-006; questo
 incremento non aggiunge né dichiara disponibili superfici CAD esatte.
+
+## Aggiornamento riproducibile
+
+Preparare un catalogo JSON candidato, registrando solo hash di file di fonte
+realmente disponibili e verificati. Per creare un nuovo snapshot senza
+sovrascrivere un database esistente:
+
+```sh
+bikecraft catalog-update candidato.json data/components-nuovo.sqlite \
+  --source columbus-2021 /percorso/catalogo.pdf
+```
+
+Ripetere `--source ID FILE` per ogni file disponibile. Il comando valida il
+catalogo e confronta ogni file fornito con il relativo SHA-256 prima di creare
+il database; un hash mancante, errato o un ID sconosciuto interrompe l'operazione.
+Il risultato JSON riporta le fonti verificate e quelle non controllate, oltre al
+manifest incorporato nello snapshot. Con `--require-all-sources` la creazione
+riesce solo se tutte le fonti hanno un hash e sono state fornite e verificate.
+Il seed attuale non soddisfa ancora questa condizione: diverse fonti non hanno
+un hash registrato. Conservare il rapporto JSON con la revisione del catalogo.
+La verifica riguarda i byte locali, non dimostra che le quote siano trascritte
+correttamente, che una pagina web sia aggiornata o che esistano diritti d'uso.
