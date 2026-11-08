@@ -120,3 +120,30 @@ async def test_coupled_gap_and_pedal_height_via_cli_and_mcp(tmp_path, kind, roll
     assert controls['pedal_axle_height'] == pytest.approx(110,abs=1e-7)
     assert controls['bb_height'] == pytest.approx(290,abs=1e-7)
     assert revised['frame']['geometry']['rear_tire_height'] == geometry['rear_tire_height']
+
+
+@pytest.mark.asyncio
+async def test_mounted_wheel_changes_keep_gap_without_values_via_cli_and_mcp(tmp_path):
+    from bikecraft.native_runtime import run, preview
+    frame = run('project.new', {'preset':'gravel'})['document']
+    assembly = run('assembly.front_end', {'document':frame})['document']
+    document = run('project.geometry', {'document':assembly,'constraints':{'rear_mode':'rear_wheel_gap'}})['document']
+    before = preview(document)['controls']
+    source = tmp_path/'assembly.json'
+    source.write_text(json.dumps(document))
+    wheel_changes = {'rear':{'tire_height_mm':58}}
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli = subprocess.check_output([sys.executable,'-m','bikecraft.cli','geometry',str(source),
+        '--wheel-changes',json.dumps(wheel_changes)],env=env,text=True,timeout=30)
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('project_geometry',{'document':document,'wheel_changes':wheel_changes})
+        assert not response.isError
+        result = decode_result(response)
+    assert result['document'] == json.loads(cli)
+    assert result['document']['wheels']['rear']['tire_height_mm'] == 58
+    assert result['document']['frame']['geometry']['rear_tire_height'] == frame['geometry']['rear_tire_height']
+    assert result['controls']['rear_wheel_gap'] == pytest.approx(before['rear_wheel_gap'],abs=1e-7)
+    assert result['controls']['bb_drop'] == before['bb_drop']
+    assert result['controls']['chainstay'] > before['chainstay']

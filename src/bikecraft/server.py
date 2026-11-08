@@ -517,7 +517,8 @@ def project_new(preset: str = "blank", name: str | None = None) -> dict:
 def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None = None, values: dict[str, Any] | None = None,
                      changes: dict | None = None, constraints: dict | None = None,
                      seating_changes: dict | None = None, drivetrain_changes: dict | None = None,
-                     front_end_changes: dict | None = None, brake_changes: dict | None = None) -> dict:
+                     front_end_changes: dict | None = None, brake_changes: dict | None = None,
+                     wheel_changes: dict | None = None) -> dict:
     """Edit a frame or assembled bicycle and its persistent locks atomically.
 
     Pass the complete latest document returned by a project/assembly tool.
@@ -530,9 +531,10 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     to the BB shell and a round, oval, rectangular or aero seat tube,
     including variable sections and rotation. Combine rear_wheel_gap with
     bb_height, or with pedal_axle_height for an assembly with a drivetrain.
-    In either combination later edits retain both targets from the latest
-    document unless you supply new values. With bb_drop supply the gap again
-    when you want to preserve it while changing other dimensions.
+    Later edits retain the gap from the latest document unless you supply a
+    new target or change the rear mode, including when using bb_drop. Select
+    a direct rear control before moving the axle independently. For mounted
+    wheels, use wheel_changes with front or rear edits such as tire_height_mm.
     For an assembly with seating, use seating_changes to edit the position_control
     described by assembly_seating in the same transaction as frame dimensions.
     With a mounted drivetrain, values.pedal_axle_height drives BB drop from the
@@ -560,6 +562,8 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
         payload["front_end_changes"] = front_end_changes
     if brake_changes is not None:
         payload["brake_changes"] = brake_changes
+    if wheel_changes is not None:
+        payload["wheel_changes"] = wheel_changes
     result = native_runtime.run("project.geometry", payload)
     result["controls"] = native_runtime.preview(result["document"])["controls"]
     return result

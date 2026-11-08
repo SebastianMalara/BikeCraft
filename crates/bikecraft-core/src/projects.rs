@@ -220,6 +220,49 @@ fn coupled_rear_gap(constraints: &Value) -> bool {
         && (constraints["bb_mode"] == "bb_height" || constraints["bb_mode"] == "pedal_axle_height")
 }
 
+fn preserve_fixed_drop_gap(g: &mut Value, original: &Value, target: Option<f64>) -> CoreResult<()> {
+    let inherited = target.is_none();
+    let target = if let Some(target) = target {
+        target
+    } else {
+        let relevant = [
+            "bb_drop",
+            "bb_od",
+            "rear_bsd",
+            "rear_tire_height",
+            "seat_od",
+            "seat_angle",
+            "seat_length",
+            "seat_bend_height",
+            "seat_bend_offset",
+        ];
+        if !relevant
+            .iter()
+            .any(|&key| g[key].as_f64() != original[key].as_f64())
+            && g["tube_overrides"]["seat_tube"] == original["tube_overrides"]["seat_tube"]
+        {
+            return Ok(());
+        }
+        let previous = crate::rear_gap::measure(&models::frame_spec(original)?);
+        let Some(gap) = previous["rear_wheel_gap_mm"].as_f64() else {
+            // A legacy project with an unavailable gap has no target to inherit.
+            // Allow repairs at the existing chainstay length.
+            return Ok(());
+        };
+        gap
+    };
+    let spec = models::frame_spec(g)?;
+    if inherited
+        && crate::rear_gap::measure(&spec)["rear_wheel_gap_mm"]
+            .as_f64()
+            .is_some_and(|gap| (gap - target).abs() < 1e-9)
+    {
+        return Ok(());
+    }
+    let length = crate::rear_gap::inverse(&spec, target).map_err(err)?;
+    set(g, "chainstay", length)
+}
+
 pub fn apply_geometry(
     document: &Value,
     payload: &Value,
@@ -534,12 +577,6 @@ pub(crate) fn apply_geometry_with_components(
             let drop = inverse_bb(g, number(values, "bb_height")?, rear)?;
             set(g, "bb_drop", drop)?;
         }
-        if !coupled && v.contains_key("rear_wheel_gap") {
-            let spec = models::frame_spec(g)?;
-            let length =
-                crate::rear_gap::inverse(&spec, number(values, "rear_wheel_gap")?).map_err(err)?;
-            set(g, "chainstay", length)?;
-        }
         if let Some(r) = rear {
             let drop = number(g, "bb_drop")?;
             set(g, "chainstay", r.hypot(drop))?;
@@ -585,6 +622,20 @@ pub(crate) fn apply_geometry_with_components(
             }
         };
         inverse_gap_and_height(&mut d["geometry"], gap, height)?;
+    } else if d["constraints"]["rear_mode"] == "rear_wheel_gap" {
+        if slider_only_locked
+            || changes
+                .and_then(|c| c.get("chainstay"))
+                .is_some_and(|v| v.as_f64() != original["chainstay"].as_f64())
+        {
+            return Err(err(
+                "Chainstay is derived when rear wheel gap drives the geometry",
+            ));
+        }
+        let target = values
+            .and_then(|v| v.get("rear_wheel_gap"))
+            .and_then(Value::as_f64);
+        preserve_fixed_drop_gap(&mut d["geometry"], &original, target)?;
     } else if pedal_mode {
         let (old_crank, crank) =
             crank_lengths.ok_or_else(|| err("Pedal axle height requires a mounted drivetrain"))?;

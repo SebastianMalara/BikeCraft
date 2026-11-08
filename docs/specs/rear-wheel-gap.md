@@ -42,7 +42,9 @@ CLI `geometry` e MCP `project_geometry` usano la stessa transazione `project.geo
 }
 ```
 
-Le quote dell’esempio sono illustrative. Con `bb_height` o `pedal_axle_height` attivi insieme alla distanza, il motore ricava i target omessi dalla geometria del documento precedente e li mantiene durante gli edit, anche cambiando ruote e pedivella. I selettori e la geometria salvata bastano per riprendere il calcolo alla riapertura. Con `bb_drop` attivo, il client deve reinviare `rear_wheel_gap` se vuole mantenerlo durante altri edit. Studio invia già le quote pilotanti dall’editor.
+Le quote dell’esempio sono illustrative. Quando il gap è pilotante, il motore usa la distanza risolta nel documento precedente se ometti il target. Vale anche con BB drop fisso e negli edit di profilo, pneumatico o BB drop. Con altezza BB o asse pedale conserva anche l’altezza selezionata. I selettori e la geometria salvata bastano per riprendere il calcolo alla riapertura. Un vecchio progetto a drop fisso con distanza indisponibile può essere riparato al carro esistente fino a ottenere una distanza da mantenere. [Comportamento documentato da BikeCAD](https://www.bikecad.ca/rear_wheel_gap_chainstay_length)
+
+Per cambiare uno pneumatico montato, usa `wheel_changes` nel tool MCP o `--wheel-changes '{"rear":{"tire_height_mm":58}}'` in CLI. Per spostare l’asse direttamente, cambia prima la quota del carro. A telaio bloccato vale anche per lo slider, perché in quel caso la regolazione muove l’asse.
 
 ## Prove e stato di parità
 

@@ -438,6 +438,7 @@ const rearTriangle = bindRearTriangle({
     syncTubeInspector();
   },
   refresh: syncControls,
+  formatError: geometryErrorMessage,
 });
 tubesPanel.append($("#rear-triangle-panel"));
 inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", rearTriangle.syncSelection);
@@ -1926,7 +1927,8 @@ const rearGapReasons = new Map([
   ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
   ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
   ["Rear wheel gap and ground height have no unique valid solution", "Nessuna posizione univoca per questa distanza e altezza. Prova quote più vicine a quelle precedenti."],
-  ["Chainstay and BB drop are derived from rear gap and ground height", "Carro diretto e BB drop sono calcolati dalla distanza ruota–piantone e dall’altezza."],
+  ["Chainstay and BB drop are derived from rear gap and ground height", "Carro diretto e BB drop sono calcolati dalla distanza ruota–piantone e dall’altezza. Scegli Carro diretto per spostare l’asse."],
+  ["Chainstay is derived when rear wheel gap drives the geometry", "La distanza ruota–piantone governa l’asse posteriore. Scegli Carro diretto prima di spostare l’asse."],
   ["Pedal axle height requires a mounted drivetrain", "Aggiungi la trasmissione per impostare l’altezza minima dell’asse pedale."],
   ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
   ["Rear wheel gap is outside the supported branch", "Distanza fuori dal campo calcolabile. Inserisci un valore più vicino alla quota precedente."],
@@ -1987,7 +1989,7 @@ for (const [title, entries] of groups) {
     addModeSelector(section, "rear_mode", "rear-mode", "Quota di riferimento del carro",
       [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], [rearGapKey, "Distanza ruota–piantone"]],
       (value) => value === rearGapKey
-        ? "La distanza impostata governa la posizione dell’asse posteriore."
+        ? "La distanza resta fissa quando cambiano piantone, pneumatico o BB drop."
         : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
     modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
@@ -2401,7 +2403,7 @@ function applyTubeDraft(draft) {
         "Tube stock is too short for the curved cut": "Il grezzo è troppo corto per il percorso e il taglio richiesti.",
         "Bend radius is too small for section envelope": "Aumenta il raggio della piega per contenere la sezione.",
       }[error.message];
-      setTubeEditorError(translation ?? error.message);
+      setTubeEditorError(translation ?? geometryErrorMessage(error));
       details.querySelector("summary").focus();
     });
 }

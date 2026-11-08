@@ -4569,6 +4569,22 @@ async function exerciseRearTriangle(page) {
   }));
   assert.deepEqual(reopened.document.geometry.rear_triangle, locked.document.geometry.rear_triangle);
   assert.equal(reopened.constraints.frame_locked, true);
+
+  if (await page.locator('#panel-geometry').getAttribute('open') === null) {
+    await openPanel(page,'panel-geometry','Enter');
+  }
+  const rearMode = page.getByLabel('Quota di riferimento del carro');
+  const rearDetails = rearMode.locator('xpath=ancestor::details[1]');
+  if (await rearDetails.getAttribute('open') === null) await rearDetails.locator('summary').press('Enter');
+  const gapLocked = await editAndReadPreview(page, () => rearMode.selectOption('rear_wheel_gap'));
+  await openPanel(page,'panel-tubes','Enter');
+  await openEditor();
+  await position.fill('10');
+  await apply.press('Enter');
+  await error.filter({hasText:'Scegli Carro diretto prima di spostare l’asse'}).waitFor();
+  assert.deepEqual((await preview()).document,gapLocked.document);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
 }
 
 async function exerciseSeatingPosition(page) {
@@ -4849,6 +4865,24 @@ async function exerciseRearWheelGap(page) {
     path:path.join(artifacts,'bikecraft-ux-aero-gap-mobile.png'),
   });
   await edit(() => page.locator('#undo-edit').press('Enter'));
+  if (await details.getAttribute('open') === null) await details.locator('summary').press('Enter');
+  const fixedDrop = await edit(() => bbMode.selectOption('bb_drop'));
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#tube-member').selectOption('seat_tube');
+  await page.locator('#edit-tube').press('Enter');
+  const tubeDialog = page.getByRole('dialog',{name:/^Profilo/});
+  await tubeDialog.locator('#tube-stock-details > summary').press('Enter');
+  await tubeDialog.getByLabel('Rotazione della sezione (°)').fill('60');
+  const rotated = await edit(() => tubeDialog.getByRole('button',{name:'Applica profilo'}).press('Enter'));
+  await tubeDialog.waitFor({state:'hidden'});
+  assert.equal(rotated.document.geometry.tube_overrides.seat_tube.roll_deg,60);
+  assert.equal(rotated.controls.bb_drop,fixedDrop.controls.bb_drop);
+  assert.ok(Math.abs(rotated.controls[gapKey] - fixedDrop.controls[gapKey]) < 1e-6);
+  assert.ok(Math.abs(rotated.controls.chainstay - fixedDrop.controls.chainstay) > .1);
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  await openPanel(page,'panel-geometry','Enter');
+
   Object.assign(shaped.geometry,{chainstay:205,seat_angle:55,bb_drop:120});
   const unsupported = await loadShaped('asse-avanzato.json');
   assert.equal(unsupported.controls[gapKey], null);

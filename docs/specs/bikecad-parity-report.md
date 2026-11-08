@@ -252,7 +252,9 @@ P44 estende la distanza laterale ai piantoni ovali e rettangolari e alle sezioni
 
 P44 include la sezione aero a goccia con proiezioni diverse sui due lati. La transizione fra dorso e punta è verificata con testimoni analitici e il profilo curvo con un campionamento indipendente. Il registro diretto resta **1/90**. [Contratto](rear-wheel-gap.md)
 
-BC-012 resta **parziale e aperta** per le geometrie fuori dal ramo posteriore e i vincoli associativi generali. Nel caso a drop fissato il client MCP reinvia il target per mantenerlo in altre transazioni.
+P44 mantiene ora il target anche con BB drop fisso negli edit senza una quota esplicita. Le prove comprendono profilo del piantone in Studio, pneumatico montato da CLI e MCP e rifiuto di uno spostamento diretto dell’asse finché il gap pilota il carro. Il registro diretto resta **1/90**. [Persistenza e limiti](rear-wheel-gap.md)
+
+BC-012 resta **parziale e aperta** per le geometrie fuori dal ramo posteriore e i vincoli associativi generali.
 
 ## Incremento BC-012/016 · Posizione sella pilotante
 

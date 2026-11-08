@@ -83,7 +83,7 @@ function targetName(row) {
   return row.target_id;
 }
 
-export function bindRearTriangle({drawing, currentDocument, currentConstraints, seed, apply, reveal, cancel, active, activate, refresh}) {
+export function bindRearTriangle({drawing, currentDocument, currentConstraints, seed, apply, reveal, cancel, active, activate, refresh, formatError}) {
   const byId = (id) => document.getElementById(id);
   const dialog = byId("rear-triangle-editor");
   const form = byId("rear-triangle-form");
@@ -493,7 +493,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
           if (/hood/i.test(failure.message)) byId("rear-hood-details").open = true;
         }
         message();
-        showError(failure.message);
+        showError(formatError(failure));
         byId("rear-editor-error").focus();
       });
     } finally {

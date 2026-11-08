@@ -182,7 +182,7 @@ Per un protocollo versionato con errori strutturati, `core_execute` riceve l'ogg
 
 `project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py). La suite complessiva è documentata nel [rapporto di parità](specs/bikecad-parity-report.md).
 
-Per mantenere insieme distanza ruota–piantone e altezza da terra, passa `values.rear_wheel_gap` e `values.bb_height` a `project_geometry`. Con trasmissione montata puoi usare `values.pedal_axle_height` al posto di `values.bb_height`. Negli edit successivi puoi omettere i target per mantenere quelli del documento. [Geometria, esempio e limiti](specs/rear-wheel-gap.md)
+Per mantenere insieme distanza ruota–piantone e altezza da terra, passa `values.rear_wheel_gap` e `values.bb_height` a `project_geometry`. Con trasmissione montata puoi usare `values.pedal_axle_height` al posto di `values.bb_height`. Negli edit successivi puoi omettere i target per mantenere quelli del documento, anche con BB drop. Usa `wheel_changes.rear.tire_height_mm` per modificare lo pneumatico montato. [Geometria, esempio e limiti](specs/rear-wheel-gap.md)
 
 Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topology` a `project_geometry`. Gli attacchi seguono una frazione della lunghezza sviluppata dei tubi ospiti. Passa `topology: null` per ripristinare la configurazione standard. [Campi, esempio e limiti](specs/frame-topology.md#automazione-e-salvataggio)
 

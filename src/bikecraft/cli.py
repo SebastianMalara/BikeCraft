@@ -312,6 +312,7 @@ def _main():
     p.add_argument('--values',type=json.loads)
     p.add_argument('--changes',type=json.loads,default={})
     p.add_argument('--constraints',type=json.loads)
+    p.add_argument('--wheel-changes',type=json.loads,help='JSON edits to mounted front or rear wheels')
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name == 'assembly-build': miter_options(p)
@@ -452,8 +453,11 @@ def _main():
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
     elif args.command=='geometry':
-        result=native_runtime.run('project.geometry',{'document':json.loads(args.spec.read_text()),'changes':args.changes,
-                                  'mode':args.mode,'values':args.values,'constraints':args.constraints})['document']
+        payload = {'document':json.loads(args.spec.read_text()),'changes':args.changes,
+                   'mode':args.mode,'values':args.values,'constraints':args.constraints}
+        if args.wheel_changes is not None:
+            payload['wheel_changes'] = args.wheel_changes
+        result = native_runtime.run('project.geometry',payload)['document']
     elif args.command=='new':
         result=native_runtime.run('project.new',{'preset':args.preset,'name':args.name})['document']
     elif args.command=='project-presets':

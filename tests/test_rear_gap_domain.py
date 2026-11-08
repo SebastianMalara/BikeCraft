@@ -419,3 +419,61 @@ def test_native_aero_taper_follows_disc_to_tip_transition(roll, drop, tip_limits
     assert 'outline_error_bound_mm' not in detail
     assert detail['witness']['body_mm'] == pytest.approx(witness,abs=1e-8)
     assert detail['rear_wheel_gap_mm'] == pytest.approx(expected,abs=1e-8)
+
+
+def test_native_fixed_drop_preserves_gap_and_can_repair_a_legacy_document():
+    from bikecraft.native_runtime import NativeCoreError, run, preview
+    document = run('project.new', {'preset':'gravel'})['document']
+    document = run('project.geometry', {'document':document,
+        'constraints':{'rear_mode':'rear_wheel_gap'}})['document']
+    before = preview(document)['controls']
+    edited = run('project.geometry', {'document':document,
+        'changes':{'bb_drop':82,'seat_angle':74,'rear_tire_height':55}})['document']
+    after = preview(edited)['controls']
+    assert after['rear_wheel_gap'] == pytest.approx(before['rear_wheel_gap'],abs=1e-7)
+    assert after['bb_drop'] == 82
+    assert after['chainstay'] != before['chainstay']
+    with pytest.raises(NativeCoreError, match='Chainstay is derived'):
+        run('project.geometry',{'document':edited,'changes':{'chainstay':450}})
+    locked = run('project.geometry',{'document':edited,'constraints':{'locked_fields':['chainstay']}})['document']
+    with pytest.raises(NativeCoreError, match='Locked geometry fields cannot change: .*chainstay'):
+        run('project.geometry',{'document':locked,'changes':{'rear_tire_height':60}})
+    direct = run('project.geometry',{'document':edited,'changes':{'chainstay':450},
+        'constraints':{'rear_mode':'chainstay'}})['document']
+    assert direct['geometry']['chainstay'] == 450
+
+    import json
+    from pathlib import Path
+    old = json.loads(Path('examples/advanced-tubing.json').read_text())
+    old['constraints']['rear_mode'] = 'rear_wheel_gap'
+    old['geometry'].update(chainstay=205,bb_drop=120,seat_angle=55)
+    assert preview(old)['controls']['rear_wheel_gap'] is None
+    renamed = run('project.geometry',{'document':old,'changes':{'name':'Telaio da recuperare'}})['document']
+    assert renamed['geometry']['chainstay'] == 205
+    repaired = run('project.geometry',{'document':renamed,'changes':{'seat_angle':79}})['document']
+    assert repaired['geometry']['chainstay'] == 205
+    assert preview(repaired)['controls']['rear_wheel_gap'] is not None
+
+
+def test_native_fixed_drop_slider_needs_direct_mode_when_frame_is_locked():
+    import copy
+    from bikecraft.native_runtime import NativeCoreError, run, preview
+    document = run('project.new', {'preset':'gravel'})['document']
+    document = run('project.rear_triangle', {'document':document})['document']
+    config = copy.deepcopy(document['geometry']['rear_triangle'])
+    config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5)
+    active = run('project.geometry', {'document':document,'changes':{'rear_triangle':config},
+        'constraints':{'rear_mode':'rear_wheel_gap'}})['document']
+    config['dropouts']['slider_position_mm'] = 3
+    unlocked = run('project.rear_triangle',{'document':active,'configuration':config})['document']
+    assert unlocked['geometry']['chainstay'] == active['geometry']['chainstay']
+    assert unlocked['geometry']['rear_triangle']['dropouts']['slider_position_mm'] == 3
+
+    locked = run('project.geometry',{'document':active,'constraints':{'frame_locked':True}})['document']
+    with pytest.raises(NativeCoreError,match='Chainstay is derived'):
+        run('project.rear_triangle',{'document':locked,'configuration':config})
+    released = run('project.geometry',{'document':locked,'changes':{'rear_triangle':config},
+        'constraints':{'rear_mode':'chainstay'}})['document']
+    before = preview(locked)['controls']
+    after = preview(released)['controls']
+    assert after['rear_horizontal'] == pytest.approx(before['rear_horizontal']+3,abs=1e-7)

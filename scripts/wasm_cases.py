@@ -725,13 +725,21 @@ def main():
         'wheel_changes':{'rear':{'tire_height_mm':60}}})
     native_gap_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
                         'rear-gap-coupled-unreachable': False, 'rear-gap-oval-coupled': True,
-                        'rear-gap-aero-coupled': True}
+                        'rear-gap-aero-coupled': True, 'rear-gap-fixed-persistent': True,
+                        'rear-gap-fixed-locked': False}
     add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
     add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
         'values':{**gap_values, 'pedal_axle_height':110}, 'wheel_changes':{'rear':{'tire_height_mm':60}}})
     add('rear-gap-coupled-unreachable', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':900}})
+    fixed_gap = copy.deepcopy(assembly)
+    fixed_gap['frame']['constraints'].update(rear_mode='rear_wheel_gap',bb_mode='bb_drop')
+    mounted_edit = {'wheel_changes':{'rear':{'tire_height_mm':54}}, 'changes':{'bb_drop':80}}
+    add('rear-gap-fixed-persistent','project.geometry',{'document':fixed_gap,**mounted_edit})
+    locked_fixed_gap = copy.deepcopy(fixed_gap)
+    locked_fixed_gap['frame']['constraints']['locked_fields'] = ['chainstay']
+    add('rear-gap-fixed-locked','project.geometry',{'document':locked_fixed_gap,**mounted_edit})
     binary = ROOT / 'target/release/bikecraft-core-cli'
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
