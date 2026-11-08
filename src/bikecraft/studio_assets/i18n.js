@@ -1,8 +1,9 @@
 import {messages} from "./messages.js";
 import {german} from "./messages-de.js";
 import {spanish} from "./messages-es.js";
+import {french} from "./messages-fr.js";
 
-const additionalCatalogs = {de: german, es: spanish};
+const additionalCatalogs = {de: german, es: spanish, fr: french};
 export const supportedLanguages = Object.freeze(["it", "en", ...Object.keys(additionalCatalogs)]);
 
 let language = "it";

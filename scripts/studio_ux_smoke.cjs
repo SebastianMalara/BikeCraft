@@ -2294,6 +2294,9 @@ async function exerciseStudioTranslated(page, language) {
     es: {open:'Abrir JSON', date:/0?6\/11\/26/, one:/^Se muestra 1 revisión/, many:/^Se muestran 2 revisiones/,
       export:'Exportar dibujo', svg:'Descargar SVG', badJson:'El archivo no es un JSON válido.',
       side:/Vista lateral/, miter:'Calcular plantilla', print:'Control de impresión · 100 mm'},
+    fr: {open:'Ouvrir un JSON', date:/06\/11\/(?:20)?26/, one:/^1 révision affichée/, many:/^2 révisions affichées/,
+      export:'Exporter le dessin', svg:'Télécharger le SVG', badJson:'Le fichier n’est pas un JSON valide.',
+      side:/Vue latérale/, miter:'Calculer le gabarit', print:'Contrôle d’impression · 100 mm'},
   }[language];
   const project = await page.evaluate(() => window.__lastPreview.document);
   const svg = page.locator('#drawing > svg');
@@ -2375,15 +2378,16 @@ async function exerciseStudioEnglish(page) {
     const {messages} = await import('/messages.js');
     const {german} = await import('/messages-de.js');
     const {spanish} = await import('/messages-es.js');
+    const {french} = await import('/messages-fr.js');
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
     const errors = Object.entries(messages).flatMap(([id, source]) => {
-      const translations = {...source, de:german[id], es:spanish[id]};
+      const translations = {...source, de:german[id], es:spanish[id], fr:french[id]};
       return languages.filter(language => !translations[language]?.trim() ||
         !translations.it?.trim() || placeholders(translations.it) !== placeholders(translations[language]))
         .map(language => id + '/' + language);
     });
-    for (const [language, catalog] of Object.entries({de:german, es:spanish})) {
+    for (const [language, catalog] of Object.entries({de:german, es:spanish, fr:french})) {
       for (const id of Object.keys(catalog)) if (!Object.hasOwn(messages,id)) errors.push(id + '/' + language);
     }
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
@@ -8660,7 +8664,7 @@ async function run() {
     await englishPage.goto(studioUrl.href);
     await waitUntilReady(englishPage);
     await exerciseStudioEnglish(englishPage);
-    for (const language of ['de', 'es']) {
+    for (const language of ['de', 'es', 'fr']) {
       const localizedPage = await browser.newPage({viewport:{width:390,height:844}});
       localizedPage.on('pageerror',error=>pageErrors.push(error.message));
       await observePreview(localizedPage);
