@@ -1,8 +1,10 @@
 //! Additional straight circular members attached to resolved frame centerlines.
-use crate::{accessories::Host, geometry, models::FrameSpec, CoreError, CoreResult};
+use crate::{CoreError, CoreResult, accessories::Host, geometry, models::FrameSpec};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+const STANDARD_HOSTS: [&str; 4] = ["seat_tube", "head_tube", "top_tube", "down_tube"];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,7 +39,8 @@ impl FrameTopology {
         }
         let mut ids = BTreeSet::new();
         for tube in &self.extra_tubes {
-            if !(1..=24).contains(&tube.id.len())
+            if STANDARD_HOSTS.contains(&tube.id.as_str())
+                || !(1..=24).contains(&tube.id.len())
                 || !tube.id.as_bytes()[0].is_ascii_lowercase()
                 || !tube
                     .id
@@ -59,9 +62,7 @@ impl FrameTopology {
                 ));
             }
             for anchor in [&tube.start, &tube.end] {
-                if !["seat_tube", "head_tube", "top_tube", "down_tube"]
-                    .contains(&anchor.tube.as_str())
-                    || !(0. ..=1.).contains(&anchor.fraction)
+                if !(0. ..=1.).contains(&anchor.fraction)
                     || (self.omit_top_tube && anchor.tube == "top_tube")
                 {
                     return Err(CoreError::validation(
@@ -70,24 +71,101 @@ impl FrameTopology {
                 }
             }
         }
-        Ok(())
+        self.resolution_order().map(|_| ())
+    }
+
+    fn resolution_order(&self) -> CoreResult<Vec<usize>> {
+        for tube in &self.extra_tubes {
+            for anchor in [&tube.start, &tube.end] {
+                if !STANDARD_HOSTS.contains(&anchor.tube.as_str())
+                    && !self
+                        .extra_tubes
+                        .iter()
+                        .any(|member| member.id == anchor.tube)
+                {
+                    return Err(CoreError::validation(format!(
+                        "Extra tube {} references missing host {}",
+                        tube.id, anchor.tube
+                    )));
+                }
+            }
+        }
+        let mut ready = BTreeSet::from(STANDARD_HOSTS);
+        let mut order = Vec::with_capacity(self.extra_tubes.len());
+        while order.len() < self.extra_tubes.len() {
+            let Some((index, tube)) = self.extra_tubes.iter().enumerate().find(|(_, tube)| {
+                !ready.contains(tube.id.as_str())
+                    && ready.contains(tube.start.tube.as_str())
+                    && ready.contains(tube.end.tube.as_str())
+            }) else {
+                return Err(CoreError::validation(
+                    "Extra tube attachments contain a cycle",
+                ));
+            };
+            ready.insert(&tube.id);
+            order.push(index);
+        }
+        Ok(order)
     }
 
     pub(crate) fn resolve(&self, frame: &Value, spec: &FrameSpec) -> CoreResult<Vec<Value>> {
-        let position = |anchor: &Attachment| {
-            let host = Host::for_tube(&anchor.tube, frame, spec, &Value::Null)?;
-            Ok::<_, CoreError>(host.sample(host.length() * anchor.fraction)?.origin)
-        };
-        self.extra_tubes.iter().map(|tube| {
+        let mut axes = BTreeMap::<&str, ([f64; 3], [f64; 3])>::new();
+        let mut members = vec![Value::Null; self.extra_tubes.len()];
+        for index in self.resolution_order()? {
+            let tube = &self.extra_tubes[index];
+            let position = |anchor: &Attachment| {
+                if let Some(&(start, end)) = axes.get(anchor.tube.as_str()) {
+                    return Ok(std::array::from_fn(|i| {
+                        start[i] + (end[i] - start[i]) * anchor.fraction
+                    }));
+                }
+                let host = Host::for_tube(&anchor.tube, frame, spec, &Value::Null)?;
+                Ok::<_, CoreError>(host.sample(host.length() * anchor.fraction)?.origin)
+            };
             let start = position(&tube.start)?;
             let end = position(&tube.end)?;
             let length = geometry::norm(geometry::sub(end, start));
             if length < 1. {
-                return Err(CoreError::geometry(format!("Extra tube {} has coincident or nearly coincident ends", tube.id)));
+                return Err(CoreError::geometry(format!(
+                    "Extra tube {} has coincident or nearly coincident ends",
+                    tube.id
+                )));
             }
-            Ok(json!({"id":tube.id,"start":start,"end":end,"length_mm":length,
+            axes.insert(&tube.id, (start, end));
+            members[index] = json!({"id":tube.id,"start":start,"end":end,"length_mm":length,
                 "diameter_mm":tube.diameter_mm,"wall_mm":tube.wall_mm,
-                "volume_mm3":std::f64::consts::PI * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length}))
-        }).collect()
+                "volume_mm3":std::f64::consts::PI * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length});
+        }
+        Ok(members)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attachment_dependencies_resolve_before_children() {
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../examples/chained-reinforcement-study.json"
+        ))
+        .unwrap();
+        let mut topology: FrameTopology =
+            serde_json::from_value(document["topology"].clone()).unwrap();
+        assert!(topology.validate().is_ok());
+        assert_eq!(topology.resolution_order().unwrap(), [1, 0]);
+
+        topology.extra_tubes[1].start.tube = "rinforzo".into();
+        assert!(topology.validate().unwrap_err().message.contains("cycle"));
+        topology.extra_tubes[1].start.tube = "missing".into();
+        assert!(
+            topology
+                .validate()
+                .unwrap_err()
+                .message
+                .contains("missing host")
+        );
+        topology.extra_tubes[1].id = "head_tube".into();
+        assert!(topology.validate().is_err());
     }
 }

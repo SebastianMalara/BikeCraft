@@ -455,7 +455,8 @@ const frameTopology = bindFrameTopology({
   dialog: $("#topology-dialog"),
   current: () => lastResult?.effective_geometry.topology,
   apply: (topology, success, failure) => commitProjectEdit(
-    "project.geometry", {changes: {topology}}, {id:"topology.updated"}, success, failure),
+    "project.geometry", {changes: {topology}}, {id:"topology.updated"}, success,
+    error => failure({message: geometryErrorMessage(error)})),
   reveal: () => {
     openInspector("panel-tubes");
     $("#topology-details").open = true;
@@ -2339,6 +2340,7 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
   if (message === "Adjacent chainring bolt heads overlap or touch") {
     return text("geometry.error.boltHeads");
   }

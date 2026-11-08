@@ -23,6 +23,7 @@ def main():
     documents = {entry['id']: json.loads((FIXTURES / entry['path']).read_text())
                  for entry in manifest['documents']}
     documents['step_through'] = json.loads((ROOT / 'examples/step-through-study.json').read_text())
+    documents['chained_reinforcement'] = json.loads((ROOT / 'examples/chained-reinforcement-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -198,6 +199,12 @@ def main():
     bent_step = copy.deepcopy(documents['step_through'])
     bent_step['seat_bend_offset'] = 20
     bent_step['topology']['extra_tubes'][0]['start']['fraction'] = .9
+    chained = documents['chained_reinforcement']
+    add('chained-reinforcement-workshop', 'frame.workshop', {'document':chained})
+    invalid_chain = copy.deepcopy(chained['topology'])
+    invalid_chain['extra_tubes'][1]['start']['tube'] = 'rinforzo'
+    add('chained-reinforcement-cycle', 'project.geometry', {'document':chained,
+        'changes':{'topology':invalid_chain}})
     add('step-through-bent-host', 'frame.solve', {'document':bent_step})
     add('step-through-bag', 'assembly.cargo', {'document':documents['step_through'],
         'changes':{'frame_bag':{'outline_mm':[[0,240],[250,240],[250,340],[0,340]]}}})

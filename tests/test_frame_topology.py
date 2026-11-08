@@ -10,10 +10,11 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from bikecraft import native_runtime
 from bikecraft.drawing import draw_frame
 from bikecraft.geometry import solve
 from bikecraft.models import FrameSpec
-from bikecraft.solidcraft import build_frame, decode_result
+from bikecraft.solidcraft import build_frame, compile_frame, decode_result
 
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'examples' / 'step-through-study.json'
@@ -60,6 +61,58 @@ def test_extra_member_attaches_by_developed_length_on_bent_seat_tube():
         [a - tail * b for a, b in zip(cap, outgoing)])
 
 
+CHAINED = FIXTURE.with_name('chained-reinforcement-study.json')
+
+
+@pytest.mark.parametrize('engine', ['python', 'native'])
+def test_chained_members_keep_document_order_and_follow_host(engine):
+    def resolve(document):
+        if engine == 'python':
+            return solve(FrameSpec.model_validate(document))
+        return native_runtime.run('frame.solve', {'document': document})
+
+    fixture = json.loads(CHAINED.read_text())
+    first, second = resolve(fixture)['extra_tubes']
+    assert (first['id'], second['id']) == ('rinforzo', 'traverso-basso')
+    assert first['start'] == pytest.approx([a + .4 * (b - a) for a, b in zip(second['start'], second['end'])])
+    fixture['topology']['extra_tubes'].reverse()
+    assert resolve(fixture)['extra_tubes'] == [second, first]
+    fixture['reach'] += 20
+    moved_host, moved_member = resolve(fixture)['extra_tubes']
+    assert moved_member['start'] != first['start']
+    assert moved_member['start'] == pytest.approx(
+        [a + .4 * (b - a) for a, b in zip(moved_host['start'], moved_host['end'])])
+
+
+def test_chained_fixture_reaches_drawing_cutlist_and_cad_plan():
+    spec = FrameSpec.model_validate_json(CHAINED.read_text())
+    drawing = draw_frame(spec, 'side')
+    assert 'data-extra-tube="rinforzo"' in drawing and 'data-extra-tube="traverso-basso"' in drawing
+    plan = compile_frame(spec)
+    assert [member['id'] for member in plan['geometry']['extra_tubes']] == ['rinforzo', 'traverso-basso']
+    assert {'extra_tube_rinforzo', 'extra_tube_traverso_basso'} <= {
+        cmd['params'].get('body_name') for cmd in plan['commands']}
+    workshop = native_runtime.run('frame.workshop', {'document': json.loads(CHAINED.read_text())})
+    rows = [row for row in workshop['cutlist']['members'] if row['id'].startswith('extra_tube_')]
+    assert [row['id'] for row in rows] == ['extra_tube_rinforzo', 'extra_tube_traverso-basso']
+    assert [row['developed_length_mm'] for row in rows] == pytest.approx(
+        [member['length_mm'] for member in plan['geometry']['extra_tubes']])
+
+
+@pytest.mark.parametrize('target, expected', [
+    ('absent', 'missing host'),
+    ('rinforzo', 'cycle'),
+])
+def test_invalid_attachment_graph_rejected_by_both_engines(target, expected):
+    fixture = json.loads(CHAINED.read_text())
+    bad = copy.deepcopy(fixture['topology'])
+    bad['extra_tubes'][1]['start']['tube'] = target
+    with pytest.raises(ValueError, match=expected):
+        FrameSpec.model_validate({**fixture, 'topology': bad})
+    with pytest.raises(native_runtime.NativeCoreError, match=expected):
+        native_runtime.run('project.geometry', {'document': fixture, 'changes': {'topology': bad}})
+
+
 @pytest.mark.asyncio
 async def test_topology_edit_and_rollback_over_mcp(tmp_path):
     env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path),
@@ -87,6 +140,10 @@ async def test_topology_edit_and_rollback_over_mcp(tmp_path):
                 'operation': 'project.geometry', 'payload': {'document': edited, 'changes': {'topology': bad}}}})
             assert not rejected['ok'] and 'coincident' in rejected['errors'][0]['message']
             assert 'result' not in rejected
+            chained = json.loads(CHAINED.read_text())['topology']
+            chained_doc = (await call('project_geometry', {
+                'document': edited, 'changes': {'topology': chained}}))['document']
+            assert chained_doc['geometry']['topology'] == chained
             restored = (await call('project_geometry', {'document': edited, 'changes': {'topology': None}}))['document']
             assert 'topology' not in restored['geometry']
             assert restored['geometry'] == normal['geometry']

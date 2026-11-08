@@ -6855,6 +6855,63 @@ async function exerciseFrameTopology(page) {
   assert.equal(await extra.count(),0);
 }
 
+async function exerciseChainedTopology(page) {
+  await page.evaluate(() => localStorage.setItem('bikecraft:preferences:v1',
+    JSON.stringify({preferences_version:1, ui_language:'de'})));
+  await page.reload();
+  await waitUntilReady(page);
+  const file = path.resolve(__dirname, '../examples/chained-reinforcement-study.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(file));
+  const drawing = page.locator('#drawing');
+  const member = drawing.locator('[data-extra-tube="rinforzo"]');
+  assert.equal(await member.count(), 1);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const detail = page.locator('#topology-details');
+  await detail.locator('summary').press('Enter');
+  const entry = detail.getByRole('button', {name:'Topologie konfigurieren'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Rahmentopologie'});
+  const parent = dialog.getByRole('group', {name:'Rohr traverso-basso', exact:true});
+  const child = dialog.getByRole('group', {name:'Rohr rinforzo', exact:true});
+  const start = child.getByRole('combobox', {name:'Startanker'});
+  assert.equal(await start.inputValue(), 'traverso-basso');
+  const apply = dialog.getByRole('button', {name:'Topologie anwenden'});
+  const baseline = await page.evaluate(() => window.__lastPreview.document);
+  await parent.getByRole('combobox', {name:'Startanker'}).selectOption('rinforzo');
+  await apply.press('Enter');
+  const error = dialog.getByRole('alert');
+  await error.filter({hasText:'Die Anschlüsse bilden einen Zyklus'}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), baseline);
+  await parent.getByRole('combobox', {name:'Startanker'}).selectOption('seat_tube');
+  const fraction = child.locator('[name="start_fraction"]');
+  await fraction.fill('45');
+  await assertNoHorizontalOverflow(page);
+  const edited = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(edited.effective_geometry.topology.extra_tubes[0].start,
+    {tube:'traverso-basso', fraction:0.45});
+  await entry.press('Enter');
+  await parent.getByRole('button', {name:'traverso-basso entfernen'}).press('Enter');
+  assert.equal(await start.inputValue(), 'traverso-basso');
+  await apply.press('Enter');
+  await error.filter({hasText:'Ersatz für das entfernte Trägerrohr'}).waitFor();
+  assert.equal(await start.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), edited.document);
+  await start.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await download.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'chained.json', mimeType:'application/json', buffer,
+  }));
+  assert.equal(await member.count(), 1);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await entry.press('Enter');
+  assert.equal(await start.inputValue(), 'traverso-basso');
+  assert.equal(await fraction.inputValue(), '45');
+  await fraction.press('Escape');
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseSeatSleeve(page, capture = false) {
   await editAndReadPreview(page, async () => {
     await page.locator('#new').press('Enter');
@@ -8444,6 +8501,12 @@ async function run() {
     await waitUntilReady(topologyPage);
     await exerciseFrameTopology(topologyPage);
     await topologyPage.close();
+    const chainedTopologyPage = await browser.newPage({viewport:{width:390,height:844}});
+    chainedTopologyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(chainedTopologyPage);
+    await chainedTopologyPage.goto(studioUrl.href);
+    await exerciseChainedTopology(chainedTopologyPage);
+    await chainedTopologyPage.close();
     const cargoSteeringPage = await browser.newPage({viewport:{width:390,height:844}});
     cargoSteeringPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cargoSteeringPage);

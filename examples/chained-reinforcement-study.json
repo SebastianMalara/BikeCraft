@@ -1,0 +1,40 @@
+{
+  "name": "Step-through con rinforzo concatenato",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": true,
+    "extra_tubes": [
+      {
+        "id": "rinforzo",
+        "start": {
+          "tube": "traverso-basso",
+          "fraction": 0.4
+        },
+        "end": {
+          "tube": "head_tube",
+          "fraction": 0.25
+        },
+        "diameter_mm": 22,
+        "wall_mm": 0.9
+      },
+      {
+        "id": "traverso-basso",
+        "start": {
+          "tube": "seat_tube",
+          "fraction": 0.48
+        },
+        "end": {
+          "tube": "down_tube",
+          "fraction": 0.72
+        },
+        "diameter_mm": 28.6,
+        "wall_mm": 1
+      }
+    ]
+  }
+}

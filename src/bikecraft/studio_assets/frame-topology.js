@@ -34,8 +34,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   function endpoint(row, key, anchor, title) {
     const field = document.createElement("select");
     field.name = key + "_tube";
-    for (const value of hosts) field.add(localizedOption("tube.role." + value, value));
-    field.value = anchor.tube;
+    field.dataset.initialHost = anchor.tube;
     const position = number(key + "_fraction", Number((anchor.fraction * 100).toFixed(10)), 0, 100);
     position.dataset.originalFraction = anchor.fraction;
     position.defaultValue = position.value;
@@ -48,8 +47,26 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     save.disabled = busy || !ready;
     cancel.disabled = busy;
     add.disabled = rows.childElementCount >= 8;
-    for (const option of rows.querySelectorAll('option[value="top_tube"]')) {
-      option.disabled = omit.checked;
+    const members = [...rows.children].map(row => row.dataset.extraTubeId);
+    for (const field of rows.querySelectorAll("select")) {
+      const selected = field.value || field.dataset.initialHost;
+      const ownId = field.closest(".tube-row").dataset.extraTubeId;
+      field.replaceChildren();
+      for (const host of hosts) {
+        const option = localizedOption("tube.role." + host, host);
+        option.disabled = host === "top_tube" && omit.checked;
+        field.add(option);
+      }
+      for (const id of members) {
+        if (id !== ownId) field.add(localizedOption("topology.tube", id, {id}));
+      }
+      if (selected && ![...field.options].some(option => option.value === selected)) {
+        const option = localizedOption("topology.missingHost", selected, {id:selected});
+        option.disabled = true;
+        field.add(option);
+      }
+      field.value = selected;
+      delete field.dataset.initialHost;
     }
   }
 
@@ -114,7 +131,10 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
 
   add.addEventListener("click", () => {
     const used = new Set([...rows.children].map(row => row.dataset.extraTubeId));
-    const id = Array.from({length: 8}, (_, i) => "aggiuntivo-" + (i + 1)).find(id => !used.has(id));
+    for (const field of rows.querySelectorAll("select")) used.add(field.value);
+    let index = 1;
+    while (used.has("aggiuntivo-" + index)) index++;
+    const id = "aggiuntivo-" + index;
     const row = append({id, start: {tube: "seat_tube", fraction: 0.48},
       end: {tube: "down_tube", fraction: 0.72}, diameter_mm: 28.6, wall_mm: 1});
     update();
@@ -133,9 +153,12 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     event.preventDefault();
     const extra_tubes = [...rows.children].map(read);
     for (const [index, tube] of extra_tubes.entries()) {
-      if (tube.start.tube === tube.end.tube || (omit.checked && [tube.start.tube, tube.end.tube].includes("top_tube"))) {
-        showError(text("topology.invalidHosts"));
-        rows.children[index].querySelector("select").focus();
+      const fields = [...rows.children[index].querySelectorAll("select")];
+      const unavailable = fields.find(field => field.selectedOptions[0]?.disabled);
+      if (unavailable || tube.start.tube === tube.end.tube) {
+        showError(text(unavailable && !hosts.includes(unavailable.value)
+          ? "topology.reassignHost" : "topology.invalidHosts"));
+        (unavailable ?? fields[0]).focus();
         return;
       }
       if (2 * tube.wall_mm >= tube.diameter_mm) {
@@ -148,7 +171,10 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     showError();
     update();
     await apply(omit.checked || extra_tubes.length ? {omit_top_tube: omit.checked, extra_tubes} : null,
-      close, failure => { showError(failure.message); error.focus(); });
+      close, failure => {
+        showError(failure.message);
+        error.focus();
+      });
     busy = false;
     update();
   });

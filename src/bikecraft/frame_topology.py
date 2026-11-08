@@ -1,14 +1,16 @@
 """Parametric extra frame members and optional standard top tube."""
 import math
-from typing import Literal
 
 from pydantic import Field, model_validator
 
 from .models import StrictModel
 
 
+STANDARD_HOSTS = {'seat_tube', 'head_tube', 'top_tube', 'down_tube'}
+
+
 class Attachment(StrictModel):
-    tube: Literal['seat_tube', 'head_tube', 'top_tube', 'down_tube']
+    tube: str
     fraction: float = Field(ge=0, le=1, strict=True)
 
 
@@ -26,7 +28,8 @@ class FrameTopology(StrictModel):
 
     @model_validator(mode='after')
     def validate_members(self):
-        if len({tube.id for tube in self.extra_tubes}) != len(self.extra_tubes):
+        ids = {tube.id for tube in self.extra_tubes}
+        if ids & STANDARD_HOSTS or len(ids) != len(self.extra_tubes):
             raise ValueError('Extra tube IDs must be unique lowercase slugs')
         for tube in self.extra_tubes:
             hosts = {tube.start.tube, tube.end.tube}
@@ -34,7 +37,26 @@ class FrameTopology(StrictModel):
                 raise ValueError('Invalid extra tube section or identical host tubes')
             if self.omit_top_tube and 'top_tube' in hosts:
                 raise ValueError('Extra tube requires an available host and a fraction from 0 to 1')
+        self.resolution_order()
         return self
+
+    def resolution_order(self):
+        members = {tube.id: tube for tube in self.extra_tubes}
+        for tube in self.extra_tubes:
+            for anchor in (tube.start, tube.end):
+                if anchor.tube not in STANDARD_HOSTS and anchor.tube not in members:
+                    raise ValueError(f'Extra tube {tube.id} references missing host {anchor.tube}')
+
+        ready = STANDARD_HOSTS.copy()
+        order = []
+        while len(order) < len(members):
+            tube = next((tube for tube in self.extra_tubes
+                         if tube.id not in ready and {tube.start.tube, tube.end.tube} <= ready), None)
+            if tube is None:
+                raise ValueError('Extra tube attachments contain a cycle')
+            order.append(tube)
+            ready.add(tube.id)
+        return order
 
 
 def resolve_extra_tubes(topology, geometry, spec):
@@ -42,17 +64,22 @@ def resolve_extra_tubes(topology, geometry, spec):
     from .geometry import norm, sub
     from .tubing import _at
 
+    members = {}
+
     def position(anchor):
+        if anchor.tube in members:
+            host = members[anchor.tube]
+            return [start + (end - start) * anchor.fraction
+                    for start, end in zip(host['start'], host['end'])]
         path, _, _ = tube_path(geometry, spec, None, anchor.tube)
         return _at(path, path[-1]['s1_mm'] * anchor.fraction)[0]
 
-    members = []
-    for tube in topology.extra_tubes:
+    for tube in topology.resolution_order():
         start, end = position(tube.start), position(tube.end)
         length = norm(sub(end, start))
         if length < 1:
             raise ValueError(f'Extra tube {tube.id} has coincident or nearly coincident ends')
-        members.append({'id': tube.id, 'start': start, 'end': end, 'length_mm': length,
+        members[tube.id] = {'id': tube.id, 'start': start, 'end': end, 'length_mm': length,
                         'diameter_mm': tube.diameter_mm, 'wall_mm': tube.wall_mm,
-                        'volume_mm3': math.pi * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length})
-    return members
+                        'volume_mm3': math.pi * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length}
+    return [members[tube.id] for tube in topology.extra_tubes]
