@@ -1,13 +1,15 @@
 """Rear CAD evidence: actual bores, 3-D bends and retained native revisions."""
 import copy
 import json
+import math
 import os
 from pathlib import Path
 
 import pytest
 from bikecraft.models import FrameSpec
+from bikecraft import cad_updates, rear_triangle_cad
 from bikecraft.rear_triangle import defaults
-from bikecraft.solidcraft import build_frame, validate_dropout_openings, BuildValidationError
+from bikecraft.solidcraft import build_frame, compile_frame, validate_dropout_openings, BuildValidationError
 
 
 def rear_fixture():
@@ -19,6 +21,67 @@ def rear_fixture():
         dict(fraction=.3, offset_y_mm=18, offset_z_mm=12, radius_mm=60),
         dict(fraction=.65, offset_y_mm=-10, offset_z_mm=-6, radius_mm=60)]
     return rear
+
+
+def flange_fixture():
+    rear = rear_fixture()
+    cylinder = dict(diameter_mm=34.925,center_x_mm=19,center_z_mm=1,inward_limit_mm=-11,outward_limit_mm=11)
+    rear['stays']['chain_left']['dropout_flange'] = dict(
+        cylinder=cylinder,center_angle_deg=0,sweep_deg=90,wall_mm=2)
+    rear['stays']['chain_drive']['dropout_flange'] = dict(
+        cylinder={**cylinder,'diameter_mm':30},center_angle_deg=170,sweep_deg=360,wall_mm=1.7)
+    rear['stays']['seat_left']['dropout_flange'] = dict(
+        cylinder=cylinder,center_angle_deg=68,sweep_deg=90)
+    return rear
+
+
+def test_plan_builds_only_flange_sectors_with_a_radial_wall():
+    spec = FrameSpec(rear_triangle=flange_fixture())
+    plan = compile_frame(spec)
+    rear = plan['geometry']['rear_triangle']
+    bodies = cad_updates.plan_index(plan)['bodies']
+    assert {name for name in bodies if name.startswith('rear_flange_')} == {
+        'rear_flange_chain_left','rear_flange_chain_drive'}
+    assert 'rear_dropout_left' in bodies and 'rear_chain_left' in bodies
+    sketches = {item['params']['name']:item for item in plan['commands'] if item['command']=='sketch.create'}
+    assert sketches['rear_flange_chain_left_profile']['params']['plane']['y_dir'] == [0,0,-1]
+    assert sketches['rear_flange_chain_drive_profile']['params']['plane']['y_dir'] == [0,0,1]
+    expected = rear_triangle_cad.expected_bodies(rear)
+    left = expected['rear_flange_chain_left']
+    x,y,z = rear['stays']['chain_left']['dropout_flange']['start_mm']
+    r = 34.925/2
+    assert left['bbox']['min'] == pytest.approx([x+(r-2)/math.sqrt(2),y,z-r/math.sqrt(2)])
+    assert left['bbox']['max'] == pytest.approx([x+r,y+22,z+r/math.sqrt(2)])
+    assert left['volume_mm3'] == pytest.approx(math.pi/4*(r*r-(r-2)**2)*22)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
+async def test_measured_flange_bodies_survive_native_and_step_and_can_be_removed(tmp_path):
+    config = flange_fixture()
+    first = await build_frame(FrameSpec(rear_triangle=config),root=tmp_path)
+    folder = Path(first['directory'])
+    validation = json.loads((folder/'validation.json').read_text())
+    names = {'rear_flange_chain_left','rear_flange_chain_drive'}
+    assert {row['body'] for row in validation['rear_triangle_checks'] if row.get('body') in names} == names
+    for key in ('native_roundtrip','step_roundtrip'):
+        checked = {row['body']:row for row in validation[key]['body_checks']}
+        assert names <= checked.keys()
+    config['stays']['chain_left']['dropout_flange']['wall_mm'] = 2.4
+    config['stays']['chain_left']['dropout_flange']['center_angle_deg'] = 25
+    config['stays']['chain_drive']['dropout_flange'].pop('wall_mm')
+    revision = await build_frame(FrameSpec(rear_triangle=config),root=tmp_path,source_bundle=folder)
+    assert 'rear_flange_chain_drive' in revision['update_summary']['removed']
+    assert {'rear_dropout_left','rear_dropout_drive','rear_chain_left'} <= set(revision['update_summary']['preserved'])
+    revised = json.loads((Path(revision['directory'])/'validation.json').read_text())
+    checks = {row['body']:row for row in revised['rear_triangle_checks'] if 'body' in row}
+    assert 'rear_flange_chain_left' in checks and 'rear_flange_chain_drive' not in checks
+    left = checks['rear_flange_chain_left']
+    assert left['expected_bbox_mm']['max'][2] > next(
+        row['expected_bbox_mm']['max'][2] for row in validation['rear_triangle_checks']
+        if row.get('body') == 'rear_flange_chain_left')
+    r = 34.925/2
+    assert left['expected_volume_mm3'] == pytest.approx(math.pi/4*(r*r-(r-2.4)**2)*22)
 
 
 def test_dropout_validation_rejects_shifted_bore_and_missing_seat():

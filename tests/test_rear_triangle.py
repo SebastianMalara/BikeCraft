@@ -58,7 +58,17 @@ def test_flange_has_independent_cylinder_and_angular_limits_for_each_stay(engine
         x,y,z = left[key]
         assert resolved[key] == pytest.approx([x,y,z+1])
     assert resolved['center_angle_deg'] == 71 and resolved['sweep_deg'] == 90
+    assert 'wall_mm' not in resolved
     assert 'dropout_flange' not in solved['stays']['chain_left']
+    flange['wall_mm'] = 2
+    result = call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    assert result['geometry']['rear_triangle']['stays']['seat_left']['dropout_flange']['wall_mm'] == 2
+    solved = call(engine,'frame.solve',{'document':result})['rear_triangle']
+    assert solved['stays']['seat_left']['dropout_flange']['wall_mm'] == 2
+    for bad in (False,0,17):
+        flange['wall_mm'] = bad
+        call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
+    del flange['wall_mm']
     flange['sweep_deg'] = 361
     call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
 

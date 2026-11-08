@@ -1,4 +1,4 @@
-"""Exact line/arc pipes and original generic dropout plates from resolved data."""
+"""Line/arc pipes, generic dropout plates and measured flange solids."""
 import math
 
 from .geometry import add, sub, scale, unit, cross, norm
@@ -81,9 +81,58 @@ def dropout_commands(side, data):
     return commands
 
 
+def flange_commands(role, flange):
+    name = 'rear_flange_' + role
+    sketch = name + '_profile'
+    origin, end = flange['start_mm'], flange['end_mm']
+    sign = 1 if end[1] > origin[1] else -1
+    outer = flange['diameter_mm'] / 2
+    inner = outer - flange['wall_mm']
+    center, sweep = flange['center_angle_deg'], flange['sweep_deg']
+    start, finish = center - sweep / 2, center + sweep / 2
+
+    def point(radius, bearing):
+        angle = math.radians(bearing)
+        return [radius * math.cos(angle), -sign * radius * math.sin(angle)]
+
+    if sweep == 360:
+        profile = [_command('sketch.circle.center', center=[0, 0], radius=radius)
+                   for radius in (outer, inner)]
+        entities = ['c1', 'c2']
+    else:
+        profile = [
+            _command('sketch.arc.center_point', center=[0, 0], start=point(outer, start),
+                     sweep=-sign*sweep, connect=False),
+            _command('sketch.arc.center_point', center=[0, 0], start=point(inner, finish),
+                     sweep=sign*sweep, connect=False),
+            _command('sketch.line', points=[point(outer, finish), point(inner, finish)],
+                     ids=['edge_end'], infer=False, connect=False),
+            _command('sketch.line', points=[point(inner, start), point(outer, start)],
+                     ids=['edge_start'], infer=False, connect=False),
+        ]
+        entities = ['a1', 'a2', 'edge_end', 'edge_start']
+    return [
+        _command('sketch.create', name=sketch,
+                 plane={'origin':origin, 'x_dir':[1, 0, 0], 'y_dir':[0, 0, -sign]}),
+        *profile,
+        _command('sketch.constraint.fix', entities=entities, fixed=True),
+        _command('sketch.finish'),
+        _command('solid.extrude', sketch=sketch, profiles=[{'point':point((inner+outer)/2,center)}],
+                 distance=abs(end[1]-origin[1]), direction='positive', operation='new',
+                 body_name=name, name=name+'_extrude'),
+    ]
+
+
 def compile_rear(rear):
-    return [command for role, stay in rear['stays'].items() for command in stay_commands(role, stay)] + [
-        command for side in ('left', 'drive') for command in dropout_commands(side, rear['dropouts'])]
+    commands = []
+    for role, stay in rear['stays'].items():
+        commands.extend(stay_commands(role, stay))
+        flange = stay.get('dropout_flange')
+        if flange and 'wall_mm' in flange:
+            commands.extend(flange_commands(role, flange))
+    for side in ('left', 'drive'):
+        commands.extend(dropout_commands(side, rear['dropouts']))
+    return commands
 
 
 def stay_bounds(stay):
@@ -155,6 +204,9 @@ def expected_bodies(rear):
         radius, wall = stay['diameter_mm']/2, stay['wall_mm']
         result['rear_'+role] = {'volume_mm3': math.pi*(radius**2-(radius-wall)**2)*stay['length_mm'],
                                 'bbox': stay_bounds(stay)}
+        flange = stay.get('dropout_flange')
+        if flange and 'wall_mm' in flange:
+            result['rear_flange_'+role] = flange_expected(flange)
     d = rear['dropouts']; origin = d['carrier_origin_mm']
     travel = d['slider_max_mm']-d['slider_min_mm']
     def area(diameter): return travel*diameter+math.pi*(diameter/2)**2
@@ -168,3 +220,20 @@ def expected_bodies(rear):
             'min': [origin[0]-d['plate_length_mm']/2, min(ref, ref+sign*thickness), origin[2]-d['plate_height_mm']/2],
             'max': [origin[0]+d['plate_length_mm']/2, max(ref, ref+sign*thickness), origin[2]+d['plate_height_mm']/2]}}
     return result
+
+
+def flange_expected(flange):
+    start, end = flange['start_mm'], flange['end_mm']
+    outer = flange['diameter_mm'] / 2
+    inner = outer - flange['wall_mm']
+    sweep = flange['sweep_deg']
+    lo, hi = flange['center_angle_deg'] - sweep/2, flange['center_angle_deg'] + sweep/2
+    angles = [lo, hi] + [angle for angle in range(-360, 361, 90) if lo < angle < hi]
+    angles = [math.radians(angle) for angle in angles]
+    xs = [start[0]+radius*math.cos(angle) for radius in (inner,outer) for angle in angles]
+    zs = [start[2]+radius*math.sin(angle) for radius in (inner,outer) for angle in angles]
+    ymin, ymax = sorted((start[1],end[1]))
+    return {
+        'volume_mm3':math.radians(sweep)*(outer**2-inner**2)*(ymax-ymin)/2,
+        'bbox':{'min':[min(xs),ymin,min(zs)], 'max':[max(xs),ymax,max(zs)]},
+    }

@@ -144,6 +144,10 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert sector['status'] == 'axial_edge'
             assert sector['contact_station_range_mm'][0] < 0 < sector['stock_start_station_range_mm'][0]
             assert not axial['template_available']
+            flange['wall_mm'] = 2
+            plan = decode_result(await s.call_tool('frame_plan',{'spec':dropout_document['geometry']}))
+            assert plan['geometry']['rear_triangle']['stays']['chain_left']['dropout_flange']['wall_mm'] == 2
+            assert any(command['params'].get('body_name')=='rear_flange_chain_left' for command in plan['commands'])
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

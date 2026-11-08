@@ -89,6 +89,8 @@ pub struct DropoutFlange {
     pub cylinder: DropoutHood,
     pub center_angle_deg: f64,
     pub sweep_deg: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_mm: Option<f64>,
 }
 impl DropoutFlange {
     fn valid(&self) -> bool {
@@ -281,6 +283,15 @@ impl RearTriangle {
             {
                 return invalid(&format!(
                     "{role}: Invalid dropout flange dimensions or sector"
+                ));
+            }
+            if s.dropout_flange.as_ref().is_some_and(|flange| {
+                flange
+                    .wall_mm
+                    .is_some_and(|wall| !(wall > 0. && wall < flange.cylinder.diameter_mm / 2.))
+            }) {
+                return invalid(&format!(
+                    "{role}: Dropout flange wall must be below its radius"
                 ));
             }
             let [x, y, z] = s.end_offset_mm;
@@ -566,6 +577,9 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
                     .envelope(carrier, ref_y, if is_left { 1. } else { -1. });
             envelope["center_angle_deg"] = json!(flange.center_angle_deg);
             envelope["sweep_deg"] = json!(flange.sweep_deg);
+            if let Some(wall) = flange.wall_mm {
+                envelope["wall_mm"] = json!(wall);
+            }
             resolved["dropout_flange"] = envelope;
         }
         stays.insert(role.clone(), resolved);
@@ -587,9 +601,24 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
             .collect();
         result["dropouts"]["hood_envelopes"] = json!(hoods);
     }
-    if !d.hoods.is_empty() || spec.stays.values().any(|s| s.dropout_flange.is_some()) {
+    if !d.hoods.is_empty()
+        || spec.stays.values().any(|s| {
+            s.dropout_flange
+                .as_ref()
+                .is_some_and(|f| f.wall_mm.is_none())
+        })
+    {
         result["warnings"].as_array_mut().unwrap().push(json!(
             "Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material."
+        ));
+    }
+    if spec.stays.values().any(|s| {
+        s.dropout_flange
+            .as_ref()
+            .is_some_and(|f| f.wall_mm.is_some())
+    }) {
+        result["warnings"].as_array_mut().unwrap().push(json!(
+            "Declared flange walls are separate CAD solids. Clearance checks exclude the flanges."
         ));
     }
     Ok(result)

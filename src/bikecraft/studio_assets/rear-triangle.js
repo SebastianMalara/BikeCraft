@@ -32,6 +32,7 @@ const errors = new Map([
   ["Axle slot must remain inside the plate", "Il foro o l’asola deve rimanere all’interno della piastra."],
   ["Invalid dropout hood cylinder", "Controlla il diametro d’innesto e l’ordine dei limiti. Il limite esterno deve superare quello interno di oltre 0,1 mm."],
   ["Invalid dropout flange dimensions or sector", "Controlla il diametro, i limiti e l’angolo della flangia. Il limite esterno deve superare quello interno di oltre 0,1 mm."],
+  ["Dropout flange wall must be below its radius", "Lo spessore radiale deve essere maggiore di zero e minore del raggio della flangia."],
   ["Stay endpoint must lie within the dropout plate or declared hood", "Sposta l’attacco del fodero dentro la piastra o la superficie d’innesto dichiarata."],
   ["Hub seat recess exceeds dropout thickness", "La profondità della sede supera lo spessore del forcellino."],
   ["Hub seat diameter must exceed axle diameter", "Il diametro della sede mozzo deve superare quello del foro asse."],
@@ -101,6 +102,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const flange = fieldsFor(byId("rear-flange-fields"), [...hoodFields,
     ["center_angle_deg", "Angolo centrale (°)", -180, 180],
     ["sweep_deg", "Ampiezza totale (°)", 0, 360],
+    ["wall_mm", "Spessore radiale 3D (mm)", 0, 80, false],
   ]);
   const size = fieldsFor(byId("rear-stay-dimensions"), [
     ["diameter_mm", "Diametro (mm)", 2, 80], ["wall_mm", "Parete (mm)", 0, 20],
@@ -353,9 +355,10 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     const stay = draft.stays[draftStay];
     for (const [key, input] of size) stay[key] = input.valueAsNumber;
     if (flange.get("diameter_mm").value !== "") {
-      const {center_angle_deg, sweep_deg, ...cylinder} = Object.fromEntries(
+      const {center_angle_deg, sweep_deg, wall_mm, ...cylinder} = Object.fromEntries(
         [...flange].map(([key, input]) => [key, input.valueAsNumber]));
-      stay.dropout_flange = {cylinder, center_angle_deg, sweep_deg};
+      stay.dropout_flange = {cylinder, center_angle_deg, sweep_deg,
+        ...(Number.isFinite(wall_mm) && {wall_mm})};
     } else delete stay.dropout_flange;
     for (const [key, fields] of offsetFields) stay[key] = [...fields.values()].map((input) => input.valueAsNumber);
     stay.bends = [...bendRows.children].map((row) => {

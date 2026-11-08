@@ -37,6 +37,13 @@ class DropoutFlange(StrictModel):
     cylinder: DropoutHood
     center_angle_deg: float=Field(ge=-180,le=180,strict=True)
     sweep_deg: float=Field(gt=0,le=360,strict=True)
+    wall_mm: float|None=Field(default=None,gt=0,strict=True,exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def valid(self):
+        if self.wall_mm is not None and self.wall_mm >= self.cylinder.diameter_mm/2:
+            raise ValueError('Dropout flange wall must be below its radius')
+        return self
 
 
 class Dropouts(StrictModel):
@@ -235,9 +242,14 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
         if flange := stay.dropout_flange:
             stays[role]['dropout_flange']={**flange.cylinder.envelope(carrier,ref[1],1 if left else -1),
                                          'center_angle_deg':flange.center_angle_deg,'sweep_deg':flange.sweep_deg}
+            if flange.wall_mm is not None:
+                stays[role]['dropout_flange']['wall_mm']=flange.wall_mm
+    flanges=[stay.dropout_flange for stay in spec.stays.values() if stay.dropout_flange]
     return {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
       'Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.',
       'Dropout reference planes and OLD are separately declared; no hub compatibility is certified.',
       'Stay self-intersection and complete component clearance are not certified.',
       *(['Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material.']
-        if d.hoods or any(stay.dropout_flange for stay in spec.stays.values()) else [])]}
+        if d.hoods or any(flange.wall_mm is None for flange in flanges) else []),
+      *(['Declared flange walls are separate CAD solids. Clearance checks exclude the flanges.']
+        if any(flange.wall_mm is not None for flange in flanges) else [])]}

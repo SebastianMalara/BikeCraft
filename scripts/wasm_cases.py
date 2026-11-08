@@ -117,11 +117,12 @@ def main():
     flange_miters = copy.deepcopy(dropout_miters)
     rear = flange_miters['geometry']['rear_triangle']
     cylinder = rear['dropouts']['hoods'].pop('left')
-    rear['stays']['chain_left']['dropout_flange'] = dict(cylinder=cylinder,center_angle_deg=-26,sweep_deg=90)
+    rear['stays']['chain_left']['dropout_flange'] = dict(cylinder=cylinder,center_angle_deg=-26,sweep_deg=90,wall_mm=2)
     rear['stays']['seat_left']['dropout_flange'] = dict(cylinder=cylinder,center_angle_deg=72,sweep_deg=45)
     add('miter-flange-complete', 'frame.miter', {'document':flange_miters,'joint':'chain_left_dropout','template_format':'pdf'})
     add('miter-flange-blocked', 'frame.miter', {'document':flange_miters,'joint':'seat_left_dropout','template_format':'dxf'})
     add('workshop-flange-miters', 'frame.workshop', {'document':flange_miters})
+    add('frame-flange-wall', 'frame.solve', {'document':flange_miters})
     axial_flange = copy.deepcopy(flange_miters)
     axial_flange['geometry']['rear_triangle']['stays']['chain_left']['dropout_flange']['cylinder']['inward_limit_mm'] = -11.65512699354423
     add('miter-flange-axial-blocked', 'frame.miter', {'document':axial_flange,'joint':'chain_left_dropout','template_format':'pdf'})

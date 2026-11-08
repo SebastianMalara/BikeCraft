@@ -969,7 +969,7 @@ pub(crate) fn study_resolved(
     if let Some(check) = sector_check {
         result["target"]["flange_sector"] = json!(check);
         result["limitations"].as_array_mut().unwrap().push(json!(
-            "Angular and axial footprint bounds cover the continuous wall on the declared cylindrical flange. Thickness, edge shape and cutter overlap volume are not modeled."
+            "Angular and axial footprint bounds cover the continuous tube wall on the declared cylindrical flange. The template uses the outside surface without edge radii or cutter overlap volume."
         ));
     } else if dropout {
         result["limitations"].as_array_mut().unwrap().push(json!(

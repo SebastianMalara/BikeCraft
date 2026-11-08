@@ -3642,6 +3642,13 @@ async function exerciseDropoutFlange(page) {
   assert.equal(await flange.evaluate(node => node.open),true);
   assert.equal(await sweep.inputValue(),'0');
   await sweep.fill('65');
+  const wall = flange.getByLabel('Spessore radiale 3D (mm)');
+  await wall.fill('15');
+  await flange.locator('summary').press('Enter');
+  await apply.press('Enter');
+  await editor.getByText(/Lo spessore radiale deve essere maggiore/).waitFor();
+  assert.equal(await flange.evaluate(node => node.open),true);
+  await wall.fill('2');
   await assertNoHorizontalOverflow(page);
   await editor.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-flange-editor-mobile.png')});
   await editAndReadPreview(page, () => apply.press('Enter'));
@@ -3691,6 +3698,7 @@ async function exerciseDropoutFlange(page) {
   const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await saved.path()));
   const state = result => result.document.geometry.rear_triangle.stays.chain_left.dropout_flange;
   assert.equal(state(reopened).sweep_deg,90);
+  assert.equal(state(reopened).wall_mm,2);
   assert.deepEqual(state(reopened),state(changed));
   await openPanel(page,'panel-tubes','Enter');
   await entry.press('Enter');

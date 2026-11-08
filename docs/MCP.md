@@ -125,6 +125,8 @@ Se la flangia occupa un settore, impostare `configuration.stays.<fodero>.dropout
 
 `target.flange_sector` include gli intervalli di stazione `stock_start_station_range_mm` e `contact_station_range_mm`, riferiti a `target.start_mm`. Lo stato `axial_edge` sospende la dima e la distanza fra i tagli anche se il superamento del bordo cade fra due campioni. [Convenzione delle stazioni](specs/miter-templates.md#dime-lato-forcellino)
 
+Per includere il solido della flangia nei file CAD, dichiarare `configuration.stays.<fodero>.dropout_flange.wall_mm`. Il piano `frame_plan` genera il corpo `rear_flange_<fodero>`. Il solido resta separato dalla piastra e dal tubo. [Generazione delle flange](specs/miter-templates.md#dime-lato-forcellino)
+
 Esempio Python con un client MCP reale: legge l'assieme fornito nel repository, attiva il carro generico, imposta uno slider e legge il rapporto. Eseguire dalla radice del repository nell’ambiente Python del progetto: il server parte dalla sorgente di questo checkout.
 
 ```python
