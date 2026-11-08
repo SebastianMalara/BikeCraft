@@ -195,3 +195,17 @@ def test_workshop_pairs_the_cuts_on_straight_stays_with_a_declared_hood(side):
     by_id = {row['member']:row for row in csv.DictReader(io.StringIO(result['cutlist_csv']))}
     for member in (chain,seat):
         assert by_id[member['id']]['cut_end_status'] == 'lateral_contact'
+
+
+def test_workshop_withholds_the_length_for_a_cut_outside_the_measured_flange():
+    doc = fixture('dropout_miters')
+    rear = doc['geometry']['rear_triangle']
+    cylinder = rear['dropouts']['hoods'].pop('left')
+    flange = dict(cylinder=cylinder,center_angle_deg=-26,sweep_deg=90)
+    rear['stays']['chain_left']['dropout_flange'] = flange
+    assert parts(report(doc))['chainstay_left']['finished'] is not None
+    flange['sweep_deg'] = 65
+    row = parts(report(doc))['chainstay_left']
+    assert row['finished'] is None
+    assert row['cuts'][1]['status'] == 'incomplete'
+    assert row['cuts'][1]['flange_status'] == 'outside_sector'

@@ -31,6 +31,7 @@ const errors = new Map([
   ["Slider position must lie within its travel", "La posizione dello slider deve rientrare nella corsa impostata."],
   ["Axle slot must remain inside the plate", "Il foro o l’asola deve rimanere all’interno della piastra."],
   ["Invalid dropout hood cylinder", "Controlla il diametro d’innesto e l’ordine dei limiti. Il limite esterno deve superare quello interno di oltre 0,1 mm."],
+  ["Invalid dropout flange dimensions or sector", "Controlla il diametro, i limiti e l’angolo della flangia. Il limite esterno deve superare quello interno di oltre 0,1 mm."],
   ["Stay endpoint must lie within the dropout plate or declared hood", "Sposta l’attacco del fodero dentro la piastra o la superficie d’innesto dichiarata."],
   ["Hub seat recess exceeds dropout thickness", "La profondità della sede supera lo spessore del forcellino."],
   ["Hub seat diameter must exceed axle diameter", "Il diametro della sede mozzo deve superare quello del foro asse."],
@@ -97,6 +98,10 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const dropouts = fieldsFor(byId("rear-dropout-dimensions"), dropoutFields);
   const limits = fieldsFor(byId("rear-slider-limits"), limitFields);
   const hoods = ["left", "drive"].map(side => [side, fieldsFor(byId("rear-hood-" + side), hoodFields)]);
+  const flange = fieldsFor(byId("rear-flange-fields"), [...hoodFields,
+    ["center_angle_deg", "Angolo centrale (°)", -180, 180],
+    ["sweep_deg", "Ampiezza totale (°)", 0, 360],
+  ]);
   const size = fieldsFor(byId("rear-stay-dimensions"), [
     ["diameter_mm", "Diametro (mm)", 2, 80], ["wall_mm", "Parete (mm)", 0, 20],
   ]);
@@ -126,11 +131,13 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   let draftStay;
   let positionOnly = false;
 
-  function syncHoodInputs(fields) {
+  function syncEnvelopeInputs(fields) {
     const enabled = fields.get("diameter_mm").value !== "" && !positionOnly;
     for (const [key, input] of fields) input.disabled = key === "diameter_mm" ? positionOnly : !enabled;
   }
-  for (const [, fields] of hoods) fields.get("diameter_mm").addEventListener("input", () => syncHoodInputs(fields));
+  for (const fields of [...hoods.map(([, fields]) => fields), flange]) {
+    fields.get("diameter_mm").addEventListener("input", () => syncEnvelopeInputs(fields));
+  }
 
   function currentResolved() {
     return result?.rear_triangle;
@@ -315,6 +322,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     stayMember.value = role;
     const stay = draft.stays[role];
     for (const [key, input] of size) input.value = stay[key];
+    const dimensions = {...stay.dropout_flange?.cylinder, ...stay.dropout_flange};
+    for (const [key, input] of flange) input.value = dimensions[key] ?? "";
+    syncEnvelopeInputs(flange);
     for (const [key, fields] of offsetFields) [...fields.values()].forEach((input, index) => { input.value = stay[key][index]; });
     bendRows.replaceChildren(...stay.bends.map(bendRow));
     syncBends();
@@ -342,6 +352,11 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   function stashStay() {
     const stay = draft.stays[draftStay];
     for (const [key, input] of size) stay[key] = input.valueAsNumber;
+    if (flange.get("diameter_mm").value !== "") {
+      const {center_angle_deg, sweep_deg, ...cylinder} = Object.fromEntries(
+        [...flange].map(([key, input]) => [key, input.valueAsNumber]));
+      stay.dropout_flange = {cylinder, center_angle_deg, sweep_deg};
+    } else delete stay.dropout_flange;
     for (const [key, fields] of offsetFields) stay[key] = [...fields.values()].map((input) => input.valueAsNumber);
     stay.bends = [...bendRows.children].map((row) => {
       const values = Object.fromEntries([...row.querySelectorAll("input")].map((input) =>
@@ -368,7 +383,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       for (const [key, input] of [...dropouts, ...limits]) input.value = draft.dropouts[key] ?? "";
       for (const [side, fields] of hoods) {
         for (const [key, input] of fields) input.value = draft.dropouts.hoods?.[side]?.[key] ?? "";
-        syncHoodInputs(fields);
+        syncEnvelopeInputs(fields);
       }
       byId("rear-mode-row").hidden = positionOnly;
       byId("rear-construction-fields").hidden = positionOnly;
@@ -467,6 +482,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
           byId("rear-stay-bends").open = true;
+        } else if (/flange/i.test(failure.message) || (affectedStay && draft.stays[affectedStay].dropout_flange && /hood/i.test(failure.message))) {
+          byId("rear-stay-details").open = true;
+          byId("rear-stay-flange").open = true;
         } else if (/recess|seat.*contain|plate|slot|hood/i.test(failure.message)) {
           byId("rear-dropout-details").open = true;
           if (/hood/i.test(failure.message)) byId("rear-hood-details").open = true;

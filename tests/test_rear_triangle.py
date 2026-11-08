@@ -40,6 +40,30 @@ def test_dropout_hood_offsets_use_local_outward_coordinates_on_each_side(engine)
 
 
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_flange_has_independent_cylinder_and_angular_limits_for_each_stay(engine):
+    doc = call(engine,'project.rear_triangle',{'document':frame()})['document']
+    config = copy.deepcopy(doc['geometry']['rear_triangle'])
+    assert 'dropout_flange' not in config['stays']['seat_left']
+    cylinder = dict(diameter_mm=30,center_x_mm=19,center_z_mm=3,inward_limit_mm=-12,outward_limit_mm=20)
+    config['dropouts']['hoods'] = {'left':cylinder}
+    flange = dict(cylinder={**cylinder,'diameter_mm':34,'center_z_mm':4},center_angle_deg=71,sweep_deg=90)
+    config['stays']['seat_left']['dropout_flange'] = flange
+    result = call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    assert result['geometry']['rear_triangle']['stays']['seat_left']['dropout_flange'] == flange
+    solved = call(engine,'frame.solve',{'document':result})['rear_triangle']
+    left = solved['dropouts']['hood_envelopes']['left']
+    resolved = solved['stays']['seat_left']['dropout_flange']
+    assert resolved['diameter_mm'] == 34 and left['diameter_mm'] == 30
+    for key in ('start_mm','end_mm'):
+        x,y,z = left[key]
+        assert resolved[key] == pytest.approx([x,y,z+1])
+    assert resolved['center_angle_deg'] == 71 and resolved['sweep_deg'] == 90
+    assert 'dropout_flange' not in solved['stays']['chain_left']
+    flange['sweep_deg'] = 361
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
 def test_reference_planes_are_independent_of_old(engine):
     doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
     config=copy.deepcopy(doc['geometry']['rear_triangle'])

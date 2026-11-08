@@ -26,6 +26,18 @@ class DropoutHood(StrictModel):
             raise ValueError('Invalid dropout hood cylinder')
         return self
 
+    def envelope(self,carrier,reference,sign):
+        def point(offset):
+            return [carrier[0]+self.center_x_mm,reference+sign*offset,carrier[2]+self.center_z_mm]
+        return {'start_mm':point(self.inward_limit_mm),'end_mm':point(self.outward_limit_mm),
+                'diameter_mm':self.diameter_mm}
+
+
+class DropoutFlange(StrictModel):
+    cylinder: DropoutHood
+    center_angle_deg: float=Field(ge=-180,le=180,strict=True)
+    sweep_deg: float=Field(gt=0,le=360,strict=True)
+
 
 class Dropouts(StrictModel):
     mode: Literal['fixed','slider']='fixed'
@@ -71,6 +83,7 @@ class Stay(StrictModel):
     start_offset_mm: tuple[float,float,float]
     end_offset_mm: tuple[float,float,float]
     bends: list[Bend]=Field(default_factory=list,max_length=3)
+    dropout_flange: DropoutFlange|None=Field(default=None,exclude_if=lambda value: value is None)
     @field_validator('diameter_mm','wall_mm',mode='before')
     @classmethod
     def numeric(cls,v):
@@ -99,7 +112,7 @@ class RearTriangle(StrictModel):
             side, outward = ('left',y) if role.endswith('_left') else ('drive',-y)
             in_outline = abs(x)<d.plate_length_mm/2 and abs(z)<d.plate_height_mm/2
             plate = in_outline and 0<=outward<=d.plate_thickness_mm
-            hood = d.hoods.get(side)
+            hood = stay.dropout_flange.cylinder if stay.dropout_flange else d.hoods.get(side)
             if not plate and not (hood and hood.inward_limit_mm<=outward<=hood.outward_limit_mm
                                   and math.hypot(x-hood.center_x_mm,z-hood.center_z_mm)<hood.diameter_mm/2):
                 reason = ('Stay endpoint must lie within the dropout plate or declared hood' if hood else
@@ -203,10 +216,7 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
         envelopes={}
         for side,hood in d.hoods.items():
             reference,sign=(d.left_reference_y_mm,1) if side=='left' else (d.drive_reference_y_mm,-1)
-            def point(offset):
-                return [carrier[0]+hood.center_x_mm,reference+sign*offset,carrier[2]+hood.center_z_mm]
-            envelopes[side]={'start_mm':point(hood.inward_limit_mm),
-                             'end_mm':point(hood.outward_limit_mm),'diameter_mm':hood.diameter_mm}
+            envelopes[side]=hood.envelope(carrier,reference,sign)
         dropouts['hood_envelopes']=envelopes
     stays={}
     for role,stay in spec.stays.items():
@@ -222,8 +232,12 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
             stays[role]=resolve_stay(stay,_add(base,stay.start_offset_mm),_add(ref,stay.end_offset_mm))
         except ValueError as exc:
             raise ValueError(f'{role}: {exc}') from exc
+        if flange := stay.dropout_flange:
+            stays[role]['dropout_flange']={**flange.cylinder.envelope(carrier,ref[1],1 if left else -1),
+                                         'center_angle_deg':flange.center_angle_deg,'sweep_deg':flange.sweep_deg}
     return {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
       'Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.',
       'Dropout reference planes and OLD are separately declared; no hub compatibility is certified.',
       'Stay self-intersection and complete component clearance are not certified.',
-      *(['Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material.'] if d.hoods else [])]}
+      *(['Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material.']
+        if d.hoods or any(stay.dropout_flange for stay in spec.stays.values()) else [])]}

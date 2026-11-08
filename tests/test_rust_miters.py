@@ -1,7 +1,7 @@
 """Numerical witnesses for the finite, variable-wall manufacturing study."""
 from copy import deepcopy
 import json
-from math import atan2, cos, dist, hypot, pi, sin
+from math import atan2, cos, degrees, dist, hypot, pi, sin
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -413,6 +413,41 @@ def test_dropout_miter_requires_its_own_envelope_and_checks_the_finite_span():
     assert partial['status'] == 'incomplete'
     assert partial['missing_generators'] > 0
     assert partial['template_export'] is None
+
+
+def test_dropout_flange_checks_the_continuous_contact_beyond_sampled_generators():
+    document = fixture('dropout_miters')
+    joint = 'seat_left_dropout'
+    baseline = solve(document,joint)
+    x, _, z = baseline['target']['start_mm']
+    bearings = [degrees(atan2(cut['point_mm'][2]-z, cut['point_mm'][0]-x))
+                for sample in baseline['samples'] for cut in (sample['outer'],sample['inner'])]
+    lo, hi = min(bearings), max(bearings)
+    center = (lo + hi) / 2
+    sampled_half = (hi - lo) / 2
+    rear = document['geometry']['rear_triangle']
+    cylinder = rear['dropouts']['hoods'].pop('left')
+    flange = dict(cylinder=cylinder,center_angle_deg=center,sweep_deg=90)
+    rear['stays']['seat_left']['dropout_flange'] = flange
+    report = solve(document,joint,template_format='pdf',measure_volume=True)
+    sector = report['target']['flange_sector']
+    assert report['target']['diameter_basis'] == 'declared_dropout_flange'
+    assert sector['status'] == 'within_sector'
+    assert report['template_export']['format'] == 'pdf'
+    assert 'solid_overlap' not in report
+    assert report['samples'] == baseline['samples']
+    assert sector['contact_range_from_center_deg'] == pytest.approx([-sampled_half,sampled_half],abs=.001)
+    analytic_half = max(abs(angle) for angle in sector['contact_range_from_center_deg'])
+    assert analytic_half > sampled_half + 1e-8
+    flange['sweep_deg'] = analytic_half + sampled_half
+    blocked = solve(document,joint,template_format='dxf')
+    assert blocked['status'] == 'incomplete'
+    assert blocked['target']['flange_sector']['status'] == 'outside_sector'
+    assert blocked['missing_generators'] == 0
+    assert blocked['template_svg'] is None and blocked['template_export'] is None
+    assert solve(document,'seat_drive_dropout')['target']['diameter_basis'] == 'declared_dropout_hood'
+    with pytest.raises(native_runtime.NativeCoreError,match='declared hood cylinder'):
+        solve(document,'chain_left_dropout')
 
 
 def test_rear_miters_mirror_as_separate_joints_and_withhold_a_cut_reaching_the_bend():

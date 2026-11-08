@@ -128,6 +128,13 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert dropout['target']['diameter_basis'] == 'declared_dropout_hood'
             assert dropout['template_available']
             assert dropout['template_export']['format'] == 'pdf'
+            rear = dropout_document['geometry']['rear_triangle']
+            rear['stays']['chain_left']['dropout_flange'] = {
+                'cylinder':rear['dropouts']['hoods']['left'],'center_angle_deg':-26,'sweep_deg':65}
+            outside = decode_result(await s.call_tool('frame_miter',{
+                'document':dropout_document,'joint':'chain_left_dropout','output':'pdf'}))
+            assert outside['target']['flange_sector']['status'] == 'outside_sector'
+            assert not outside['template_available'] and outside['template_export'] is None
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

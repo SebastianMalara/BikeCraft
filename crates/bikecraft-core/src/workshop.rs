@@ -178,6 +178,8 @@ fn fixture(
 struct Cut {
     joint: &'static str,
     status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    flange_status: Option<String>,
     outer_depth_mm: Option<[f64; 2]>,
     inner_depth_mm: Option<[f64; 2]>,
     max_entry_mm: Option<f64>,
@@ -204,6 +206,9 @@ impl Cut {
         Ok(Self {
             joint,
             status: report["status"].as_str().unwrap_or("incomplete").into(),
+            flange_status: report["target"]["flange_sector"]["status"]
+                .as_str()
+                .map(str::to_owned),
             outer_depth_mm: decode("outer_depth_range_mm")?,
             inner_depth_mm: decode("inner_depth_range_mm")?,
             max_entry_mm,
@@ -214,6 +219,7 @@ impl Cut {
         Self {
             joint,
             status: "unsupported_profile".into(),
+            flange_status: None,
             outer_depth_mm: None,
             inner_depth_mm: None,
             max_entry_mm: None,
@@ -513,7 +519,8 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                 .ok_or_else(|| CoreError::geometry("Missing resolved stay length"))?;
             let mut row = Member::new(id, "declared_path", chord, length);
             let hoods = &frame["rear_triangle"]["dropouts"]["hood_envelopes"];
-            let has_hood = !hoods[if side == "Left" { "left" } else { "drive" }].is_null();
+            let has_hood = !stay["dropout_flange"].is_null()
+                || !hoods[if side == "Left" { "left" } else { "drive" }].is_null();
             let mut reports = Vec::new();
             for joint in [Some(joint), has_hood.then_some(rear_joint)]
                 .into_iter()

@@ -218,6 +218,8 @@ Studio, CLI e MCP sviluppano le quattro giunzioni anteriori dei foderi dichiarat
 
 Le quattro estremità lato forcellino hanno ora dime SVG, PDF e DXF se sono dichiarati i cilindri d’innesto misurati. Studio, CLI e MCP condividono il calcolo. La distinta abbina i due tagli per i foderi diritti. Restano settori di flangia reali, taglio CAD e CNC al forcellino, accoppiamento delle dime sui foderi curvi e prova fisica. P50–P52 restano parziali, con **1/90** confronti diretti verificati. [Dime lato forcellino](miter-templates.md#dime-lato-forcellino)
 
+Il settore di flangia si può dichiarare per ogni fodero, con cilindro e orientamento indipendenti. Il controllo angolare continuo blocca il download e le quote fra i tagli se l’impronta supera il settore, anche quando tutti i punti campionati sembrano rientrarvi. Restano la rappresentazione del solido della flangia e dei suoi bordi, taglio CAD e CNC, e verifica fisica. P50–P52 restano parziali e la parità diretta resta **1/90**. [Contratto](miter-templates.md#dime-lato-forcellino) · [Perimetro documentato da BikeCAD](https://www.bikecad.ca/miter_templates_at_motor_mount)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)

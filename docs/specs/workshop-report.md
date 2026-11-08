@@ -34,3 +34,5 @@ Per due tagli abbinabili, la distinta JSON e CSV riporta anche `outer_top_span_m
 
 
 Per un carro dichiarato la distinta riporta separatamente le sgolature dei foderi alti verso il piantone e dei foderi bassi verso il movimento. La colonna finale riporta la dima al forcellino quando il lato ha un cilindro dichiarato, altrimenti resta `not_modeled`. Per un fodero diritto con due profili utilizzabili sono disponibili anche le distanze fra i tagli. Per un fodero curvo si riportano i due profili locali senza accoppiarli attraverso la piega. [Dime dei foderi](miter-templates.md#dime-dei-foderi-del-carro)
+
+Un settore dichiarato per il singolo fodero prevale sul cilindro comune. Se la traccia supera il settore o raggiunge il bordo laterale, la distinta lascia vuote le distanze fra i tagli. Il dettaglio Studio e il campo JSON `flange_status` distinguono il motivo. Il CSV riporta lo stato del taglio. [Dime lato forcellino](miter-templates.md#dime-lato-forcellino)

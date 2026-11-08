@@ -639,7 +639,7 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
     are lower then upper. Complete head joints include local edge diameters
     and a geometric precut reference when all contact is lateral. For a
     declared rear triangle, choose the front joint or a dropout joint with a
-    measured hood cylinder on that side.
+    measured hood cylinder on that side or a flange sector on the stay.
     """
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:

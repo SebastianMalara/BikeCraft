@@ -384,6 +384,62 @@ struct Sample {
     inner: Option<Cut>,
 }
 
+#[derive(Serialize)]
+struct FlangeCheck {
+    center_angle_deg: f64,
+    sweep_deg: f64,
+    contact_range_from_center_deg: Option<[f64; 2]>,
+    status: &'static str,
+}
+
+fn flange_check(
+    source: &Source,
+    target: &Target,
+    sector: &Value,
+    incomplete: bool,
+    cap: bool,
+) -> FlangeCheck {
+    let center = sector["center_angle_deg"]
+        .as_f64()
+        .expect("resolved flange center");
+    let sweep = sector["sweep_deg"].as_f64().expect("resolved flange sweep");
+    let contact = (|| {
+        let along = unit([source.axis[0], 0., source.axis[2]]).ok()?;
+        let across = [-along[2], 0., along[0]];
+        // Each generator has a constant across-coordinate in the XZ plane.
+        // At the far root along the inward ray, its radial direction makes
+        // asin(across / R) with the inward projection. The outer rim spans
+        // the whole range of across-coordinates for every wall depth.
+        let mean = dot(sub(source.origin, target.origin), across);
+        let [u, v] = source.section.axes;
+        let amplitude = source.section.radii[0] * dot(u, across).hypot(dot(v, across));
+        let [lo, hi] = [mean - amplitude, mean + amplitude].map(|q| q / target.radius);
+        if lo <= -1. || hi >= 1. {
+            return None;
+        }
+        let [lo, hi] = [lo.asin().to_degrees(), hi.asin().to_degrees()];
+        let midpoint = along[2].atan2(along[0]).to_degrees() + (lo + hi) / 2.;
+        let delta = (midpoint - center + 180.).rem_euclid(360.) - 180.;
+        let half = (hi - lo) / 2.;
+        Some([delta - half, delta + half])
+    })();
+    let status = match contact {
+        _ if incomplete => "incomplete_contact",
+        _ if cap => "axial_edge",
+        None => "unresolved_footprint",
+        Some([lo, hi]) if sweep < 360. && (lo < -sweep / 2. - EPS || hi > sweep / 2. + EPS) => {
+            "outside_sector"
+        }
+        Some(_) => "within_sector",
+    };
+    FlangeCheck {
+        center_angle_deg: center,
+        sweep_deg: sweep,
+        contact_range_from_center_deg: contact,
+        status,
+    }
+}
+
 fn head_setup(source: &Source, target: &Target, samples: &[Sample], cap_contact: bool) -> Value {
     let top = samples[0].outer.as_ref().unwrap();
     let bottom = samples[STEPS / 2].outer.as_ref().unwrap();
@@ -650,6 +706,8 @@ pub(crate) fn study_resolved(
         profile,
         taper,
     };
+    let flange = &stay["dropout_flange"];
+    let declared_flange = dropout && !flange.is_null();
     let (start, end, diameters) = if is_head {
         (
             decode_point(&frame["points"]["head_bottom"]),
@@ -662,7 +720,11 @@ pub(crate) fn study_resolved(
         } else {
             "drive"
         };
-        let hood = &frame["rear_triangle"]["dropouts"]["hood_envelopes"][side];
+        let hood = if declared_flange {
+            flange
+        } else {
+            &frame["rear_triangle"]["dropouts"]["hood_envelopes"][side]
+        };
         let diameter = hood["diameter_mm"].as_f64().ok_or_else(|| {
             CoreError::geometry("Dropout miters require a declared hood cylinder on this side")
         })?;
@@ -726,7 +788,14 @@ pub(crate) fn study_resolved(
     } else {
         0
     };
-    let status = if missing > 0 || detached > 0 {
+    let incomplete = missing > 0 || detached > 0;
+    let sector_check =
+        declared_flange.then(|| flange_check(&source, &targets[0], flange, incomplete, edge > 0));
+    let status = if incomplete
+        || sector_check
+            .as_ref()
+            .is_some_and(|check| check.status != "within_sector")
+    {
         "incomplete"
     } else if edge > 0 {
         "target_end_contact"
@@ -779,6 +848,7 @@ pub(crate) fn study_resolved(
             "wall_stations_from_joint_mm":source.profile},
         "target":{"start_mm":start,"end_mm":end,"outside_diameters_mm":diameters,
             "diameter_basis":if head_diameters.is_some() {"explicit_analysis_input"}
+                else if declared_flange {"declared_dropout_flange"}
                 else if dropout {"declared_dropout_hood"} else {"project"}},
         "wrap_mm":circumference, "outer_depth_range_mm":range(false), "inner_depth_range_mm":range(true),
         "missing_generators":missing, "end_contact_generators":edge,
@@ -800,7 +870,12 @@ pub(crate) fn study_resolved(
         });
         result["detached_generators"] = json!(detached);
     }
-    if dropout {
+    if let Some(check) = sector_check {
+        result["target"]["flange_sector"] = json!(check);
+        result["limitations"].as_array_mut().unwrap().push(json!(
+            "Analytic angular footprint on the declared cylindrical flange. Finite axial contact is sampled; thickness, edge shape and cutter overlap volume are not modeled."
+        ));
+    } else if dropout {
         result["limitations"].as_array_mut().unwrap().push(json!(
             "The cylinder spans a full circle. Verify the real flange sector before cutting."
         ));
@@ -832,7 +907,7 @@ pub(crate) fn study_resolved(
             .map(|template| template.export(export, joint, stock_code, [width, height]))
             .unwrap_or(Value::Null);
     }
-    if measure_volume {
+    if measure_volume && !declared_flange {
         let coarse = source.overlap_volume(&targets, 360, 4);
         let volume = source.overlap_volume(&targets, 1440, 8);
         // Project the entire finite envelope on the original tube direction.
@@ -959,6 +1034,29 @@ mod tests {
         let separate = [target(40., 50.), target(20., 35.)];
         assert!(source.cut(&up, &separate, false).is_none());
         assert!((source.overlap_volume(&separate, 360, 4) - 25. * area).abs() < EPS);
+    }
+
+    #[test]
+    fn flange_bearing_wraps_at_the_negative_x_axis() {
+        let target = Target::new([0., -10., 0.], [0., 10., 0.], [20.; 2]).unwrap();
+        let source = Source {
+            origin: [0.; 3],
+            axis: [-1., 0., 0.],
+            section: Section::round([0., 0., 1.], [0., 1., 0.], 4.),
+            taper: 0.,
+            profile: vec![[0., 1.], [80., 1.]],
+        };
+        let sector = json!({"center_angle_deg":-179., "sweep_deg":60.});
+        let result = flange_check(&source, &target, &sector, false, false);
+        let [lo, hi] = result.contact_range_from_center_deg.unwrap();
+        let extent = 0.4_f64.asin().to_degrees();
+        assert!((lo + 1. + extent).abs() < EPS);
+        assert!((hi + 1. - extent).abs() < EPS);
+        assert_eq!(result.status, "within_sector");
+        assert_eq!(
+            flange_check(&source, &target, &sector, false, true).status,
+            "axial_edge"
+        );
     }
 
     #[test]

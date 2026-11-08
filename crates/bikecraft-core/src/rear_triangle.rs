@@ -69,6 +69,34 @@ impl DropoutHood {
         (self.inward_limit_mm..=self.outward_limit_mm).contains(&outward)
             && (x - self.center_x_mm).hypot(z - self.center_z_mm) < self.diameter_mm / 2.
     }
+
+    fn envelope(&self, carrier: P, reference_y: f64, sign: f64) -> Value {
+        let point = |offset| {
+            [
+                carrier[0] + self.center_x_mm,
+                reference_y + sign * offset,
+                carrier[2] + self.center_z_mm,
+            ]
+        };
+        json!({"start_mm":point(self.inward_limit_mm), "end_mm":point(self.outward_limit_mm),
+            "diameter_mm":self.diameter_mm})
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DropoutFlange {
+    pub cylinder: DropoutHood,
+    pub center_angle_deg: f64,
+    pub sweep_deg: f64,
+}
+impl DropoutFlange {
+    fn valid(&self) -> bool {
+        self.cylinder.valid()
+            && (-180. ..=180.).contains(&self.center_angle_deg)
+            && self.sweep_deg > 0.
+            && self.sweep_deg <= 360.
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -186,6 +214,8 @@ pub struct Stay {
     pub end_offset_mm: P,
     #[serde(default)]
     pub bends: Vec<Bend>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropout_flange: Option<DropoutFlange>,
 }
 impl Stay {
     fn validate(&self) -> CoreResult<()> {
@@ -245,6 +275,14 @@ impl RearTriangle {
         let d = &self.dropouts;
         for (role, s) in &self.stays {
             s.validate()?;
+            if s.dropout_flange
+                .as_ref()
+                .is_some_and(|flange| !flange.valid())
+            {
+                return invalid(&format!(
+                    "{role}: Invalid dropout flange dimensions or sector"
+                ));
+            }
             let [x, y, z] = s.end_offset_mm;
             let (side, outward) = if role.ends_with("_left") {
                 ("left", y)
@@ -254,9 +292,13 @@ impl RearTriangle {
             let plate = x.abs() < d.plate_length_mm / 2.
                 && z.abs() < d.plate_height_mm / 2.
                 && (0. ..=d.plate_thickness_mm).contains(&outward);
-            let hood = d.hoods.get(side).is_some_and(|h| h.contains(x, outward, z));
-            if !plate && !hood {
-                let reason = if d.hoods.contains_key(side) {
+            let hood = s
+                .dropout_flange
+                .as_ref()
+                .map(|f| &f.cylinder)
+                .or_else(|| d.hoods.get(side));
+            if !plate && !hood.is_some_and(|h| h.contains(x, outward, z)) {
+                let reason = if hood.is_some() {
                     "Stay endpoint must lie within the dropout plate or declared hood"
                 } else if x.abs() >= d.plate_length_mm / 2. || z.abs() >= d.plate_height_mm / 2. {
                     "Stay endpoint must lie on the dropout plate"
@@ -302,6 +344,7 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
                 start_offset_mm: start,
                 end_offset_mm: [18., 0., 0.],
                 bends: vec![],
+                dropout_flange: None,
             },
         );
     }
@@ -507,18 +550,25 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
             seat_top
         };
         let reference = [carrier[0], ref_y, carrier[2]];
-        stays.insert(
-            role.clone(),
-            resolve_stay(
-                stay,
-                add(base, stay.start_offset_mm),
-                add(reference, stay.end_offset_mm),
-            )
-            .map_err(|mut e| {
-                e.message = format!("{role}: {}", e.message);
-                e
-            })?,
-        );
+        let mut resolved = resolve_stay(
+            stay,
+            add(base, stay.start_offset_mm),
+            add(reference, stay.end_offset_mm),
+        )
+        .map_err(|mut e| {
+            e.message = format!("{role}: {}", e.message);
+            e
+        })?;
+        if let Some(flange) = &stay.dropout_flange {
+            let mut envelope =
+                flange
+                    .cylinder
+                    .envelope(carrier, ref_y, if is_left { 1. } else { -1. });
+            envelope["center_angle_deg"] = json!(flange.center_angle_deg);
+            envelope["sweep_deg"] = json!(flange.sweep_deg);
+            resolved["dropout_flange"] = envelope;
+        }
+        stays.insert(role.clone(), resolved);
     }
     let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","Stay self-intersection and complete component clearance are not certified."]});
     result["dropouts"]["interface_check"] = interface_check(d.axle_diameter_mm, None);
@@ -532,21 +582,12 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
                 } else {
                     (d.drive_reference_y_mm, -1.)
                 };
-                let point = |offset| {
-                    [
-                        carrier[0] + hood.center_x_mm,
-                        reference + sign * offset,
-                        carrier[2] + hood.center_z_mm,
-                    ]
-                };
-                (
-                    side,
-                    json!({"start_mm":point(hood.inward_limit_mm),
-                "end_mm":point(hood.outward_limit_mm), "diameter_mm":hood.diameter_mm}),
-                )
+                (side, hood.envelope(carrier, reference, sign))
             })
             .collect();
         result["dropouts"]["hood_envelopes"] = json!(hoods);
+    }
+    if !d.hoods.is_empty() || spec.stays.values().any(|s| s.dropout_flange.is_some()) {
         result["warnings"].as_array_mut().unwrap().push(json!(
             "Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material."
         ));

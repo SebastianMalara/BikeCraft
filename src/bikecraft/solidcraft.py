@@ -256,7 +256,10 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
              command('appearance.assign',bodies=bodies,color='#b9c98e'),
              command('appearance.assign',bodies=[name for name in ('top_tube', 'down_tube') if name in geometry['tubes']],color='#8cb65a')]
     cmds += frame_color_commands(bodies, geometry, look)
-    has_hoods = bool((geometry.get('rear_triangle') or {}).get('dropouts', {}).get('hood_envelopes'))
+    rear = geometry.get('rear_triangle') or {}
+    has_hoods = rear.get('dropouts', {}).get('hood_envelopes') or any(
+        stay.get('dropout_flange') for stay in rear.get('stays', {}).values()
+    )
     return {'schema_version':1,'spec':spec.model_dump(),'geometry':geometry,'engine_metadata': {**{key: response[key] for key in ('contract_version','engine','generator_versions','host_adapter')}, 'binary_sha256':binary_sha256},'commands':cmds,
             'limitations':['Unmitered intersecting tubes; no welds, threads, structural qualification or manufacturing drawings.',
                            'Legacy top/down tube assignments use catalogued stock. Custom sections use user-declared stock and piecewise lofts; unmodeled remaining parts are proxies.',

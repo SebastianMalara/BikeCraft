@@ -626,7 +626,11 @@ const miterRearBuildChoices = $("#miter-rear-build-choices");
 const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
 const selectedMiters = () => miterChoices.filter(choice => !choice.disabled && choice.checked).map(choice => choice.value);
 function syncMiterBuild() {
-  $("#miter-hood-note").hidden = !isDropoutMiter();
+  const hoodNote = $("#miter-hood-note");
+  hoodNote.hidden = !isDropoutMiter();
+  hoodNote.textContent = miterJoint.selectedOptions[0]?.hasAttribute("data-flange")
+    ? "Il calcolo usa il settore impostato per questo fodero in Modifica carro."
+    : "La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.";
   miterBuildOptions.hidden = isDropoutMiter() || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
@@ -676,9 +680,14 @@ miterEntry.addEventListener("click", () => {
   miterHeadSetup.open = false;
   miterHeadOverride.checked = false;
   const hasRear = Boolean(lastResult.rear_triangle);
-  const hoods = lastResult.rear_triangle?.dropouts.hood_envelopes;
-  for (const option of miterRearJoints.querySelectorAll("[data-hood-side]")) {
-    option.hidden = option.disabled = !hoods?.[option.dataset.hoodSide];
+  const rear = lastResult.rear_triangle;
+  const hoods = rear?.dropouts.hood_envelopes;
+  const dropoutOptions = [...miterRearJoints.querySelectorAll("[data-hood-side]")];
+  for (const option of dropoutOptions) {
+    const role = option.value.slice(0, -"_dropout".length);
+    const hasFlange = Boolean(rear?.stays[role]?.dropout_flange);
+    option.toggleAttribute("data-flange", hasFlange);
+    option.hidden = option.disabled = !(hasFlange || hoods?.[option.dataset.hoodSide]);
   }
   if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
@@ -686,10 +695,8 @@ miterEntry.addEventListener("click", () => {
   for (const choice of miterRearBuildChoices.querySelectorAll("input")) choice.disabled = !hasRear;
   $("#miter-rear-hint").hidden = hasRear;
   const hoodHint = $("#miter-hood-hint");
-  hoodHint.hidden = !hasRear || Boolean(hoods?.left && hoods?.drive);
-  hoodHint.textContent = hoods?.left || hoods?.drive
-    ? "Per le dime dell’altro lato, dichiara la sua superficie d’innesto in Modifica carro."
-    : "Per le dime lato forcellino, indica le superfici d’innesto in Modifica carro.";
+  hoodHint.hidden = !hasRear || dropoutOptions.every(option => !option.disabled);
+  hoodHint.textContent = "Per le giunzioni lato forcellino mancanti, indica la superficie d’innesto in Modifica carro.";
   const {head_od, head_upper_od} = lastResult.effective_geometry;
   miterHeadDiameters[0].value = head_od;
   miterHeadDiameters[1].value = head_upper_od ?? head_od;
@@ -723,8 +730,13 @@ $("#miter-form").addEventListener("submit", async (event) => {
   try {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
+    const sector = result.target.flange_sector;
     if (!result.template_svg) {
-      miterStatus.textContent = isDropoutMiter()
+      miterStatus.textContent = sector?.status === "outside_sector"
+        ? "Il profilo supera il settore dichiarato. Controlla l’angolo centrale, l’ampiezza e l’attacco del fodero."
+        : sector?.status === "axial_edge"
+        ? "Il profilo raggiunge un bordo laterale della flangia. Controlla i limiti Y e l’attacco del fodero."
+        : isDropoutMiter()
         ? "La sgolatura è incompleta. Controlla il cilindro d’innesto e che il taglio rientri nel tratto rettilineo finale."
         : isRearMiter()
         ? "La sgolatura è incompleta. Controlla l’attacco del fodero e che il taglio rientri nel tratto rettilineo iniziale."
@@ -741,6 +753,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
     syncMiterBuild();
     miterStatus.textContent = result.status === "target_end_contact"
       ? "La sgolatura raggiunge il bordo del tubo bersaglio. Verifica la giunzione sul pezzo reale."
+      : sector?.status === "within_sector"
+      ? "I profili rientrano nel settore dichiarato. Verifica la giunzione sul pezzo reale."
       : "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.";
     const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
     const [low, high] = result.outer_depth_range_mm.map(mm.format);

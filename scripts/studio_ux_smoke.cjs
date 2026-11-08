@@ -1317,10 +1317,16 @@ async function exerciseFit(page) {
   const updated = await editAndReadPreview(page, () => apply.press('Enter'));
   await dialog.getByRole('status').filter({hasText:'Quota applicata'}).waitFor();
   assert.deepEqual(updated.document.seating.position_control, {mode:'height',height_mm:750});
+  await dialog.evaluate(node => {
+    window.__fitClosed = false;
+    node.addEventListener('close', () => { window.__fitClosed = true; }, {once:true});
+  });
   await dialog.getByRole('button', {name:'Chiudi'}).press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-fit');
+  await page.waitForFunction(() => window.__fitClosed && document.activeElement?.id === 'open-fit');
 
-  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  const undo = page.locator('#undo-edit:enabled');
+  await undo.waitFor();
+  const undone = await editAndReadPreview(page, () => undo.press('Enter'));
   assert.deepEqual(undone.document, original.document);
   const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
   assert.deepEqual(redone.document.seating.position_control, updated.document.seating.position_control);
@@ -3606,6 +3612,76 @@ async function exerciseDropoutMiter(page) {
   await details.getByText('Sui foderi curvi le due dime restano separate').waitFor();
 }
 
+async function exerciseDropoutFlange(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  await openPanel(page,'panel-tubes','Enter');
+  const edit = page.locator('#configure-rear-triangle');
+  const editor = page.getByRole('dialog',{name:'Configurazione del carro'});
+  const stayDetails = editor.locator('#rear-stay-details');
+  const flange = editor.locator('#rear-stay-flange');
+  const apply = editor.locator('#rear-apply:enabled');
+  const openFlange = async () => {
+    await edit.press('Enter');
+    await apply.waitFor();
+    if (!await stayDetails.evaluate(node => node.open)) await stayDetails.locator(':scope > summary').press('Enter');
+    await editor.locator('#rear-stay-member').selectOption('chain_left');
+    assert.equal(await flange.evaluate(node => node.open),false);
+    await flange.locator('summary').press('Enter');
+  };
+  await openFlange();
+  const sweep = flange.getByLabel('Ampiezza totale (°)');
+  assert.equal(await sweep.isDisabled(),true);
+  for (const [key,value] of Object.entries({diameter_mm:30,center_x_mm:19,center_z_mm:0,
+    inward_limit_mm:-25,outward_limit_mm:25,center_angle_deg:-26,sweep_deg:0})) {
+    await flange.locator(`input[data-rear-value="${key}"]`).fill(String(value));
+  }
+  await flange.locator('summary').press('Enter');
+  await apply.press('Enter');
+  await editor.getByText(/Controlla il diametro, i limiti e l’angolo/).waitFor();
+  assert.equal(await flange.evaluate(node => node.open),true);
+  assert.equal(await sweep.inputValue(),'0');
+  await sweep.fill('65');
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-flange-editor-mobile.png')});
+  await editAndReadPreview(page, () => apply.press('Enter'));
+  await editor.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'configure-rear-triangle');
+  const entry = page.locator('#open-miter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  const compute = dialog.getByRole('button',{name:'Calcola dima'});
+  await entry.press('Enter');
+  await dialog.getByLabel('Giunzione').selectOption('chain_left_dropout');
+  await compute.press('Enter');
+  await dialog.getByRole('status').filter({hasText:/Il profilo supera il settore dichiarato/}).waitFor();
+  assert.equal(await dialog.locator('#download-miter').isDisabled(),true);
+  assert.equal(await dialog.locator('#miter-result').isVisible(),false);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
+  await openFlange();
+  assert.equal(await sweep.inputValue(),'65');
+  await sweep.fill('90');
+  const changed = await editAndReadPreview(page, () => apply.press('Enter'));
+  await editor.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'configure-rear-triangle');
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await saved.path()));
+  const state = result => result.document.geometry.rear_triangle.stays.chain_left.dropout_flange;
+  assert.equal(state(reopened).sweep_deg,90);
+  assert.deepEqual(state(reopened),state(changed));
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await dialog.getByLabel('Giunzione').selectOption('chain_left_dropout');
+  await compute.press('Enter');
+  await dialog.getByRole('status').filter({hasText:/I profili rientrano nel settore dichiarato/}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-flange-miter-mobile.png')});
+  const [svg] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
+  assert.equal(svg.suggestedFilename(),'sgolatura-chain_left_dropout.svg');
+}
+
 async function exerciseConicalMiter(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/round_taper_miter.json')));
@@ -5005,6 +5081,13 @@ async function run() {
     await waitUntilReady(dropoutPage);
     await exerciseDropoutMiter(dropoutPage);
     await dropoutPage.close();
+    const flangePage = await browser.newPage({viewport:{width:390,height:844}});
+    flangePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(flangePage);
+    await flangePage.goto(studioUrl.href);
+    await waitUntilReady(flangePage);
+    await exerciseDropoutFlange(flangePage);
+    await flangePage.close();
     await ovalMiterPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));

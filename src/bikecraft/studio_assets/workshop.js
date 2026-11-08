@@ -39,6 +39,7 @@ const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",
 };
+const flangeLabels = {outside_sector:"Profilo oltre il settore della flangia", axial_edge:"Contatto al bordo laterale della flangia"};
 const display = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2, useGrouping: false});
 const number = value => Number.isFinite(value) ? display.format(value) : "—";
 const length = value => value == null ? "—" : number(value) + " mm";
@@ -115,7 +116,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
       ["Rifilo finale", length(stock.trim_end_mm)],
     ];
     for (const cut of row.cuts) {
-      entries.push([jointLabels[cut.joint], statusLabels[cut.status]]);
+      entries.push([jointLabels[cut.joint], flangeLabels[cut.flange_status] ?? statusLabels[cut.status]]);
       if (cut.outer_depth_mm) entries.push(["Profondità esterna", range(cut.outer_depth_mm)]);
       if (cut.inner_depth_mm) entries.push(["Profondità interna", range(cut.inner_depth_mm)]);
     }
