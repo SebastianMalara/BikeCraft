@@ -1933,7 +1933,8 @@ const rearGapReasons = new Map([
   ["Axle-to-seat control requires an available reference on a standard seat tube", "Usa il piantone standard per impostare la distanza asse–piantone."],
   ["Axle-to-seat control requires the standard seat tube", "Scegli una quota diretta del carro prima di applicare un profilo personalizzato al piantone."],
   ["Axle-to-seat control conflicts with top tube angle when the seat joint is inset", "Con il giunto arretrato, scegli un riferimento anteriore diverso dall’inclinazione dell’orizzontale per pilotare anche la piega."],
-  ["Axle-to-seat control conflicts with saddle XY positioning", "Scegli Altezza radiale della sella o Lunghezza esposta per pilotare anche la piega del piantone."],
+  ["Combined axle-to-seat and saddle XY require an independent front control", "Per pilotare insieme piega e coordinate sella, scegli un riferimento anteriore indipendente, per esempio Reach + stack."],
+  ["Axle-to-seat and saddle XY have no unique valid solution", "Le quote asse–piantone e sella non individuano una piega univoca. Prova valori più vicini a quelli precedenti."],
   ["Changing the seat bend conflicts with saddle-to-handlebar distance control", "Per cambiare la piega, scegli un riferimento anteriore diverso dalle distanze sella–manubrio."],
   ["Axle-to-seat distance has no unique offset in the supported range", "Queste quote non individuano una piega univoca. Prova una distanza o un carro più vicini al valore precedente."],
   ["Seat bend offset is derived when axle-to-seat distance drives the geometry", "L’offset della piega è calcolato. Scegli Carro diretto o Carro orizzontale per modificarlo indipendentemente."],
@@ -1948,6 +1949,9 @@ function geometryErrorMessage(error) {
   const message = error.message;
   if (message.startsWith("Seat joint inset must keep")) {
     return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
+  }
+  if (axleSeatModes.has(constraints.rear_mode) && seatingControlsSeatAngle() && /Locked geometry fields cannot change: .*seat_angle/.test(message)) {
+    return "L’angolo del piantone è bloccato. Sbloccalo per aggiornare insieme la piega e le coordinate sella.";
   }
   if (axleSeatModes.has(constraints.rear_mode) && /Locked geometry fields cannot change: .*seat_bend_offset/.test(message)) {
     return "L’offset della piega è bloccato. Sbloccalo in Tubi e costruzione per cambiare la distanza asse–piantone.";
@@ -2006,8 +2010,7 @@ for (const [title, entries] of groups) {
         : value === rearGapKey
         ? "La distanza resta fissa quando cambiano piantone, pneumatico o BB drop."
         : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio."
-          + (seatingControlsSeatAngle() ? " Per pilotare la piega scegli Altezza radiale della sella o Lunghezza esposta."
-            : documentState && !Number.isFinite(geometryControls[axleSeatKey]) ? " La quota asse–piantone richiede un piantone standard con riferimento disponibile." : ""));
+          + (documentState && !Number.isFinite(geometryControls[axleSeatKey]) ? " La quota asse–piantone richiede un piantone standard con riferimento disponibile." : ""));
     modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
       [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"], [pedalHeightKey, "Pedale al punto più basso"]],
@@ -2661,7 +2664,7 @@ function syncGeometry(spec, wheels) {
   const gapAvailable = Number.isFinite(geometryControls[rearGapKey]);
   const gapDrives = constraints.rear_mode === rearGapKey;
   const axleSeatDrives = axleSeatModes.has(constraints.rear_mode);
-  const axleSeatAvailable = Number.isFinite(geometryControls[axleSeatKey]) && !seatingControlsSeatAngle();
+  const axleSeatAvailable = Number.isFinite(geometryControls[axleSeatKey]);
   for (const [key, {select, help, helpText}] of modeSelectors) {
     select.value = constraints[key];
     help.textContent = helpText(constraints[key]);

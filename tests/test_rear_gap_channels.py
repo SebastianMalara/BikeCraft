@@ -181,3 +181,33 @@ async def test_axle_seat_control_survives_cli_and_mcp_roundtrip(tmp_path,radial_
     if radial_height is not None:
         reference = preview(revised)['seating']['datums']['extended_saddle_reference']
         assert math.hypot(*reference) == pytest.approx(radial_height,abs=1e-7)
+
+
+@pytest.mark.asyncio
+async def test_axle_seat_and_clamp_xy_preserve_both_targets_via_cli_and_mcp(tmp_path):
+    from bikecraft.native_runtime import run, preview
+    frame = run('project.new',{'preset':'gravel'})['document']
+    seated = run('assembly.seating',{'document':frame})['document']
+    initial = preview(seated)
+    x,_,z = initial['seating']['datums']['extended_clamp']
+    seated = run('assembly.seating',{'document':seated,
+        'changes':{'position_control':{'mode':'clamp_xy','x_mm':x,'z_mm':z}}})['document']
+    controls = initial['controls']
+    target = controls['rear_axle_to_seat_tube'] - 8
+    values = {key:controls[key] for key in ('reach','stack','rear_horizontal')}
+    values['rear_axle_to_seat_tube'] = target
+    source = tmp_path/'assembly.json'
+    source.write_text(json.dumps(seated))
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli = subprocess.check_output([sys.executable,'-m','bikecraft.cli','geometry',str(source),
+        '--mode','reach_stack','--values',json.dumps(values)],env=env,text=True,timeout=30)
+    edited = json.loads(cli)
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('project_geometry',{'document':edited,'changes':{'bb_drop':80}})
+        assert not response.isError
+        result = decode_result(response)
+    assert result['controls']['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
+    assert result['controls']['rear_horizontal'] == pytest.approx(controls['rear_horizontal'],abs=1e-7)
+    assert preview(result['document'])['seating']['datums']['extended_clamp'] == pytest.approx((x,0,z),abs=1e-7)

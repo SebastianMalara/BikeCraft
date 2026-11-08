@@ -95,7 +95,7 @@ Nel gruppo **Geometria telaio → Carro e movimento**, la scelta avanzata **Quot
 
 Verificati edit, mantenimento del target variando il drop, errore e recupero, blocchi, cambio modalità, annullamento/ripetizione, salvataggio e riapertura, profilo non supportato, desktop/390 px/reflow. Zoom browser reale al 200% e percorso con tastiera verificati; screen reader non verificato. [Contratto e limiti](rear-wheel-gap.md) · [Desktop](../images/rear-gap-editor.png) · [Mobile](../images/rear-gap-mobile.png).
 
-**Asse–piantone + carro diretto** e **Asse–piantone + carro orizzontale** compaiono nel selettore esistente. Le due quote pilotanti sono visibili anche con i dettagli chiusi. L’offset della piega è calcolato in **Tubi e costruzione**. L’altezza radiale in **Sella** può restare attiva e l’esposizione si aggiorna insieme alla piega. Per una richiesta irraggiungibile, l’ispettore mantiene il disegno valido e offre **Ripristina quote valide**. [Convenzione e limiti](rear-wheel-gap.md#asse-posteriorepiantone)
+**Asse–piantone + carro diretto** e **Asse–piantone + carro orizzontale** compaiono nel selettore esistente. Le due quote pilotanti sono visibili anche con i dettagli chiusi. L’offset della piega è calcolato in **Tubi e costruzione**. In **Sella** possono restare attive l’altezza radiale o le coordinate XY della sella o del morsetto. Con XY e asse–piantone attivi, anche l’angolo del piantone diventa calcolato. Per una richiesta irraggiungibile, l’ispettore mantiene il disegno valido e offre **Ripristina quote valide**. [Convenzione e limiti](rear-wheel-gap.md#asse-posteriorepiantone)
 
 ### Contratto BC-012 · Posizione sella pilotante
 

@@ -727,7 +727,7 @@ def main():
                         'rear-gap-coupled-unreachable': False, 'rear-gap-oval-coupled': True,
                         'rear-gap-aero-coupled': True, 'rear-gap-fixed-persistent': True,
                         'rear-gap-fixed-locked': False, 'rear-axle-seat-direct': True,
-                        'rear-axle-seat-horizontal': True, 'rear-axle-seat-saddle-height': True}
+                        'rear-axle-seat-horizontal': True, 'rear-axle-seat-saddle-height': True, 'rear-axle-seat-saddle-xy': True}
     add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
     add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
@@ -750,6 +750,12 @@ def main():
     add('rear-axle-seat-saddle-height','project.geometry',{'document':seat_height,'mode':'reach_stack',
         'values':{'reach':axle_height_geometry['reach'],'stack':axle_height_geometry['stack'],
                   'chainstay':axle_height_geometry['chainstay'],'rear_axle_to_seat_tube':365}})
+    axle_xy_preview = preview(load_project(seated),'side')
+    sx,_,sz = axle_xy_preview['seating']['datums']['extended_saddle_reference']
+    axle_xy_values = {key:axle_xy_preview['controls'][key] for key in ('reach','stack','chainstay','rear_axle_to_seat_tube')}
+    axle_xy_values['rear_axle_to_seat_tube'] -= 8
+    add('rear-axle-seat-saddle-xy','project.geometry',{'document':seated,'mode':'reach_stack',
+        'values':axle_xy_values,'seating_changes':{'position_control':{'mode':'saddle_xy','x_mm':sx,'z_mm':sz}}})
     binary = ROOT / 'target/release/bikecraft-core-cli'
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)

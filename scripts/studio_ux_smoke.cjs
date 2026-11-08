@@ -4756,6 +4756,19 @@ async function exerciseAxleSeatControl(page) {
   assert.ok(Math.abs(shifted.controls.rear_axle_to_seat_tube - target - 10) < 1e-6);
   assert.ok(Math.abs(Math.hypot(...shifted.seating.datums.extended_saddle_reference)-targetHeight) < 1e-6);
   assert.notEqual(shifted.document.seating.exposed_length_mm,height.document.seating.exposed_length_mm);
+  await openPanel(page,'panel-seating','Enter');
+  const position = page.locator('#seating-position-mode');
+  if (await page.locator('#seating-position-details').getAttribute('open') === null) {
+    await page.locator('#seating-position-details > summary').press('Enter');
+  }
+  const xy = await edit(() => position.selectOption('saddle_xy'));
+  const [x,,z] = xy.seating.datums.extended_saddle_reference;
+  await openPanel(page,'panel-geometry','Enter');
+  const combined = await edit(() => distance.fill(String(target+6)));
+  assert.ok(Math.abs(combined.controls.rear_axle_to_seat_tube-target-6) < 1e-6);
+  const [nextX,,nextZ] = combined.seating.datums.extended_saddle_reference;
+  assert.ok(Math.max(Math.abs(nextX-x),Math.abs(nextZ-z)) < 1e-6);
+  assert.notEqual(combined.effective_geometry.seat_angle,xy.effective_geometry.seat_angle);
   await assertNoHorizontalOverflow(page);
 }
 

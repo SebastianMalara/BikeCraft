@@ -332,7 +332,7 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    apply_geometry_with_components(document, payload, resources, None, None, None)
+    apply_geometry_with_components(document, payload, resources, None, None, None, None)
 }
 
 pub(crate) fn apply_geometry_with_components(
@@ -342,6 +342,7 @@ pub(crate) fn apply_geometry_with_components(
     crank_lengths: Option<(f64, f64)>,
     front_ends: Option<(&crate::frontend::FrontEnd, &crate::frontend::FrontEnd)>,
     saddle_references: Option<(crate::interfaces::Vector, crate::interfaces::Vector)>,
+    seating: Option<&mut crate::seating::Seating>,
 ) -> CoreResult<Value> {
     let original_doc = documents::load_document(document)?;
     let mut d = original_doc.clone();
@@ -793,7 +794,30 @@ pub(crate) fn apply_geometry_with_components(
                 err("Axle-to-seat control requires an available reference on a standard seat tube")
             })?,
         };
-        solve_axle_seat(&mut d["geometry"], target)?;
+        let xy = seating
+            .map(|seating| {
+                let spec = models::frame_spec(&d["geometry"])?;
+                crate::seating::drive_axle_seat_xy(seating, &spec, target)
+            })
+            .transpose()?
+            .flatten();
+        if let Some((angle, offset)) = xy {
+            if [
+                "effective_top_tube_stack",
+                "effective_top_tube_angle",
+                "handlebar_distances",
+            ]
+            .contains(&d["constraints"]["mode"].as_str().unwrap_or_default())
+            {
+                return Err(err(
+                    "Combined axle-to-seat and saddle XY require an independent front control",
+                ));
+            }
+            set(&mut d["geometry"], "seat_angle", angle)?;
+            set(&mut d["geometry"], "seat_bend_offset", offset)?;
+        } else {
+            solve_axle_seat(&mut d["geometry"], target)?;
+        }
         if d["constraints"]["mode"] == "handlebar_distances"
             && (number(&d["geometry"], "seat_bend_offset")?
                 - number(&original, "seat_bend_offset")?)

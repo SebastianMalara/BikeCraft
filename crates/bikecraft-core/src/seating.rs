@@ -192,6 +192,84 @@ pub(crate) fn extended_saddle_reference(s: &Seating, frame: &FrameSpec) -> CoreR
     ))
 }
 
+/// The XY target fixes a point on the upper tube axis. The axle distance
+/// fixes its normal, and the seat length locates the cap on that line.
+pub(crate) fn drive_axle_seat_xy(
+    s: &mut Seating,
+    frame: &FrameSpec,
+    distance: f64,
+) -> CoreResult<Option<(f64, f64)>> {
+    let point = match s.position_control.as_ref() {
+        Some(PositionControl::SaddleXy { x_mm, z_mm }) => {
+            let [x, _, z] = saddle_reference_offset(s);
+            [x_mm - x, z_mm - z]
+        }
+        Some(PositionControl::ClampXy { x_mm, z_mm }) => [x_mm + s.post_setback_mm, *z_mm],
+        _ => return Ok(None),
+    };
+    if frame.tube_overrides.contains_key("seat_tube") {
+        return Err(CoreError::geometry(
+            "Axle-to-seat control requires the standard seat tube",
+        ));
+    }
+    let invalid =
+        || CoreError::geometry("Axle-to-seat and saddle XY have no unique valid solution");
+    let axle_x = -(frame.chainstay.powi(2) - frame.bb_drop.powi(2)).sqrt();
+    let delta = [axle_x - point[0], frame.bb_drop - point[1]];
+    let ratio = (distance + frame.seat_od / 2.) / delta[0].hypot(delta[1]);
+    if distance <= 0. || !(0. ..=1.).contains(&ratio) {
+        return Err(invalid());
+    }
+    let center = delta[1].atan2(delta[0]);
+    let swing = ratio.acos();
+    let mut solution: Option<(f64, f64, f64)> = None;
+    for direction in [center - swing, center + swing] {
+        let (tz, tx) = (-direction.cos(), direction.sin());
+        if tz <= 1e-8 {
+            continue;
+        }
+        let along = point[0] * tx + point[1] * tz;
+        let normal = -point[0] * tz + point[1] * tx;
+        let discriminant = frame.seat_length.powi(2) - normal.powi(2);
+        if discriminant < -1e-8 {
+            continue;
+        }
+        let root = discriminant.max(0.).sqrt();
+        for exposure in [along - root, along + root] {
+            if exposure <= 10. || exposure >= 1000. || exposure - s.dropper_travel_mm < 10. {
+                continue;
+            }
+            let top = [point[0] - exposure * tx, point[1] - exposure * tz];
+            let angle = top[1].atan2(-top[0]);
+            let height = frame.seat_bend_height;
+            if !(45. < angle.to_degrees() && angle.to_degrees() < 90. && top[1] > height) {
+                continue;
+            }
+            let offset = top[0] + (height - top[1]) * tx / tz + height / angle.tan();
+            if offset.abs() >= 70. {
+                continue;
+            }
+            let candidate = (angle.to_degrees(), offset, exposure);
+            if solution.is_some_and(|(a, b, e)| {
+                (a - candidate.0)
+                    .abs()
+                    .max((b - offset).abs())
+                    .max((e - exposure).abs())
+                    > 1e-8
+            }) {
+                return Err(invalid());
+            }
+            solution = Some(candidate);
+        }
+    }
+    let (angle, offset, exposure) = solution.ok_or_else(invalid)?;
+    if (s.exposed_length_mm - exposure).abs() > 1e-9 {
+        s.exposed_length_mm = exposure;
+    }
+    s.validate()?;
+    Ok(Some((angle, offset)))
+}
+
 /// Solve the stored installation target. Compression affects the rendered pose,
 /// but these targets always refer to the fully extended post.
 pub(crate) fn drive(s: &mut Seating, frame: &FrameSpec) -> CoreResult<Option<f64>> {

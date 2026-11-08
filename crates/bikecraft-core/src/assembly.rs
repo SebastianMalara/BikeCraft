@@ -338,25 +338,6 @@ impl Assembly {
         Ok(assembly)
     }
 
-    fn validate_axle_seat_control(&self) -> CoreResult<()> {
-        if projects::axle_seat_mode(&self.frame["constraints"]["rear_mode"])
-            && matches!(
-                self.seating
-                    .as_ref()
-                    .and_then(|s| s.position_control.as_ref()),
-                Some(
-                    seating::PositionControl::SaddleXy { .. }
-                        | seating::PositionControl::ClampXy { .. }
-                )
-            )
-        {
-            return Err(CoreError::geometry(
-                "Axle-to-seat control conflicts with saddle XY positioning",
-            ));
-        }
-        Ok(())
-    }
-
     fn validate(&self) -> CoreResult<()> {
         if let Some(rider) = &self.rider {
             rider.validate()?;
@@ -383,7 +364,6 @@ impl Assembly {
                 "Pedal axle height requires a mounted drivetrain",
             ));
         }
-        self.validate_axle_seat_control()?;
         if self.component_presets.values().any(|v| !v.is_object()) {
             return Err(CoreError::validation("Component bindings must be objects"));
         }
@@ -1044,6 +1024,7 @@ fn apply_assembly_changes(
         old_crank.zip(crank),
         old_front.as_ref().zip(assembly.front_end.as_ref()),
         saddle_references,
+        assembly.seating.as_mut(),
     )?;
     // Preserve the standalone frame values and evidence even when its mounted tires change.
     for field in WHEEL_DRIVEN {
@@ -1052,11 +1033,21 @@ fn apply_assembly_changes(
     }
     assembly.frame = updated;
     assembly.wheels = wheels;
-    assembly.validate_axle_seat_control()?;
+    let coupled_xy = projects::axle_seat_mode(&assembly.frame["constraints"]["rear_mode"])
+        && matches!(
+            assembly
+                .seating
+                .as_ref()
+                .and_then(|s| s.position_control.as_ref()),
+            Some(
+                seating::PositionControl::SaddleXy { .. }
+                    | seating::PositionControl::ClampXy { .. }
+            )
+        );
     if let Some(seating) = assembly
         .seating
         .as_mut()
-        .filter(|_| saddle_references.is_none())
+        .filter(|_| saddle_references.is_none() && !coupled_xy)
     {
         if seating.position_control.is_some() {
             let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
@@ -1137,6 +1128,7 @@ fn apply_assembly_changes(
                         resources,
                         crank.zip(crank),
                         assembly.front_end.as_ref().zip(assembly.front_end.as_ref()),
+                        None,
                         None,
                     )?;
                     adjusted["constraints"] = desired_constraints;

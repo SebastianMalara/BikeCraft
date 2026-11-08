@@ -539,9 +539,10 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     with chainstay or rear_horizontal. This drives the bend offset from the
     perpendicular distance to the extended rear edge of the upper straight.
     The rear modes rear_axle_seat_direct and rear_axle_seat_horizontal retain
-    that distance on subsequent edits. Saddle positioning can be manual
-    or radial height. For a bend change use a front control independent
-    of saddle-to-handlebar distance.
+    that distance on subsequent edits. Saddle or clamp XY can be paired
+    with this rear control using an independent front mode such as reach_stack.
+    Manual and radial saddle positioning also work. For a bend change use
+    a front control independent of saddle-to-handlebar distance.
     For an assembly with seating, use seating_changes to edit the position_control
     described by assembly_seating in the same transaction as frame dimensions.
     With a mounted drivetrain, values.pedal_axle_height drives BB drop from the

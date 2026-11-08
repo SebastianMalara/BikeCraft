@@ -526,13 +526,6 @@ def test_native_axle_seat_control_rejects_competing_piantone_controls():
     with pytest.raises(NativeCoreError,match='conflicts with top tube angle'):
         run('project.geometry',{'document':frame,'changes':{'seat_joint_inset':15},
             'constraints':{**select,'mode':'effective_top_tube_angle'}})
-    from bikecraft.native_runtime import preview
-    seated = run('assembly.seating',{'document':frame})['document']
-    x,_,z = preview(seated)['seating']['datums']['extended_saddle_reference']
-    seated = run('assembly.seating',{'document':seated,
-        'changes':{'position_control':{'mode':'saddle_xy','x_mm':x,'z_mm':z}}})['document']
-    with pytest.raises(NativeCoreError,match='conflicts with saddle XY positioning'):
-        run('project.geometry',{'document':seated,'constraints':select})
 
 
 @pytest.mark.parametrize('rear_mode,rear_key', [
@@ -568,3 +561,41 @@ def test_native_axle_seat_rejects_bend_change_with_cockpit_distances():
         'constraints':{'mode':'handlebar_distances','rear_mode':'rear_axle_seat_direct'}})['document']
     with pytest.raises(NativeCoreError,match='Changing the seat bend conflicts'):
         run('project.geometry',{'document':selected,'changes':{'chainstay':445}})
+
+
+@pytest.mark.parametrize('saddle_mode,datum,rear', [
+    ('saddle_xy','extended_saddle_reference','chainstay'),
+    ('clamp_xy','extended_clamp','rear_horizontal'),
+])
+def test_native_combined_axle_and_xy_recover_known_pose(saddle_mode,datum,rear):
+    from bikecraft.native_runtime import NativeCoreError, run, preview
+    doc = run('assembly.seating',{'document':run('project.new',{'preset':'gravel'})['document']})['document']
+    witness = {**doc,'frame':{**doc['frame'],'geometry':{**doc['frame']['geometry'],
+        'seat_angle':75,'seat_bend_offset':-25}},'seating':{**doc['seating'],'exposed_length_mm':230}}
+    known = preview(witness)
+    x,_,z = known['seating']['datums'][datum]
+    values = {k:known['controls'][k] for k in ('reach','stack',rear,'rear_axle_to_seat_tube')}
+    target = {'mode':saddle_mode,'x_mm':x,'z_mm':z}
+    result = run('project.geometry',{'document':doc,'mode':'reach_stack','values':values,
+        'seating_changes':{'position_control':target}})['document']
+    geometry = result['frame']['geometry']
+    assert geometry['seat_angle'] == pytest.approx(75,abs=1e-7)
+    assert geometry['seat_bend_offset'] == pytest.approx(-25,abs=1e-7)
+    assert result['seating']['exposed_length_mm'] == pytest.approx(230,abs=1e-7)
+    normalized = run('document.normalize',{'document':result})['document']
+    assert normalized == result
+    assert run('project.geometry',{'document':normalized})['document'] == result
+    revised = run('project.geometry',{'document':normalized,'changes':{'bb_drop':81}})['document']
+    solved = preview(revised)
+    assert solved['controls'][rear] == pytest.approx(values[rear],abs=1e-7)
+    assert solved['controls']['rear_axle_to_seat_tube'] == pytest.approx(values['rear_axle_to_seat_tube'],abs=1e-7)
+    assert solved['seating']['datums'][datum] == pytest.approx((x,0,z),abs=1e-7)
+    assert revised['frame']['geometry']['seat_angle'] != pytest.approx(geometry['seat_angle'],abs=1e-6)
+    locked = run('project.geometry',{'document':result,'constraints':{'locked_fields':['seat_angle']}})['document']
+    with pytest.raises(NativeCoreError,match='Locked geometry fields cannot change: .*seat_angle'):
+        run('project.geometry',{'document':locked,'changes':{'bb_drop':81}})
+    with pytest.raises(NativeCoreError,match='require an independent front control'):
+        run('project.geometry',{'document':result,'constraints':{'mode':'effective_top_tube_stack'}})
+    with pytest.raises(NativeCoreError,match='no unique valid solution'):
+        run('project.geometry',{'document':result,'mode':'reach_stack',
+            'values':{**values,'rear_axle_to_seat_tube':1000}})
