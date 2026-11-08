@@ -117,16 +117,17 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let request: Request = serde_json::from_value(payload.clone()).map_err(|_| {
         CoreError::validation("Indica progetto, fase e impostazioni della pedalata.")
     })?;
-    let english = matches!(drawing_language(request.language.as_ref())?, Language::En);
+    let selected_language = drawing_language(request.language.as_ref())?;
+    let english = matches!(selected_language, Language::En);
     if !(2..=48).contains(&request.frame_count) {
         return Err(CoreError::new(
             "validation_error",
             "/payload/frame_count",
-            if english {
-                "Choose 2 to 48 frames."
-            } else {
-                "Scegli da 2 a 48 fotogrammi."
-            },
+            selected_language.choose(
+                "Scegli da 2 a 48 fotogrammi.",
+                "Choose 2 to 48 frames.",
+                "Wähle 2 bis 48 Einzelbilder.",
+            ),
         ));
     }
     let document = if request.document.get("assembly_version").is_some() {
@@ -143,11 +144,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         resources,
     )?;
     if report["status"] != "ready" {
-        return Err(CoreError::geometry(if english {
-            "Add seating, cockpit and drivetrain to export the pedal stroke."
-        } else {
-            "Monta sella, cockpit e trasmissione per esportare la pedalata."
-        }));
+        return Err(CoreError::geometry(selected_language.choose(
+            "Monta sella, cockpit e trasmissione per esportare la pedalata.",
+            "Add seating, cockpit and drivetrain to export the pedal stroke.",
+            "Füge Sattel, Cockpit und Antrieb hinzu, um die Tretbewegung zu exportieren.",
+        )));
     }
     let fixed = fixed(&report);
     let hip = point(&report["pose"]["hip_xz_mm"]);
@@ -163,10 +164,10 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .collect();
     let [x, y, width, height] = bounds;
     let camera @ [x, y, width, height] = [x - 35., y - 68., width + 70., height + 103.];
-    let (title, crank) = if english {
-        ("Rider posture and pedal stroke", "Right crank")
-    } else {
-        ("Postura e pedalata", "Pedivella destra")
+    let (title, crank) = match selected_language {
+        Language::It => ("Postura e pedalata", "Pedivella destra"),
+        Language::En => ("Rider posture and pedal stroke", "Right crank"),
+        Language::De => ("Fahrerhaltung und Tretbewegung", "Rechte Kurbel"),
     };
     let frames: Vec<_> = poses.iter().zip(stations).map(|(pose, moving)| {
         let phase = pose["phase_deg"].as_f64().unwrap();

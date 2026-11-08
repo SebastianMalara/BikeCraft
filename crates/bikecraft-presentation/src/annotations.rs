@@ -207,7 +207,12 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
         if units == "mm" {
             layer.style.length(n, 2)
         } else {
-            format!("{n:.2} {units}")
+            let value = format!("{n:.2} {units}");
+            if matches!(layer.style.language, super::Language::De) {
+                value.replace('.', ",")
+            } else {
+                value
+            }
         }
     });
     let text = match (row.label.trim(), value_label) {
@@ -232,7 +237,12 @@ pub fn build(
     };
     let mut results = Vec::new();
     if !rows.is_empty() {
-        layer.svg.push_str(r##"<g data-drawing-annotations="true" fill="none" stroke="#24665f" stroke-width="2" aria-label="Quote e note">"##);
+        let (label, attrs) = super::drawing_copy(
+            style,
+            ["Quote e note", "Dimensions and notes", "Maße und Notizen"],
+            "aria",
+        );
+        write!(layer.svg, r##"<g data-drawing-annotations="true" fill="none" stroke="#24665f" stroke-width="2" aria-label="{label}"{attrs}>"##).unwrap();
         for row in rows {
             let start = layer.svg.len();
             write!(layer.svg, r#"<g data-annotation="{}">"#, row.id).unwrap();

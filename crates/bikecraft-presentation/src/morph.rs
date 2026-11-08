@@ -81,6 +81,7 @@ fn incompatible(field: &str, language: Language) -> CoreError {
             language.choose(
                 "I progetti devono condividere la configurazione di",
                 "Both projects must use the same configuration for",
+                "Beide Projekte müssen dieselbe Konfiguration verwenden für"
             )
         ),
     )
@@ -97,7 +98,11 @@ fn geometry(doc: &Value, assembly: bool) -> &Value {
 fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> CoreResult<()> {
     if from.get("assembly_version").is_some() != to.get("assembly_version").is_some() {
         return Err(incompatible(
-            language.choose("telaio o assieme", "frame or assembly"),
+            language.choose(
+                "telaio o assieme",
+                "frame or assembly",
+                "Rahmen oder Baugruppe",
+            ),
             language,
         ));
     }
@@ -110,7 +115,11 @@ fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> C
         }
         if left != right {
             return Err(incompatible(
-                language.choose("componenti montati", "fitted components"),
+                language.choose(
+                    "componenti montati",
+                    "fitted components",
+                    "montierte Bauteile",
+                ),
                 language,
             ));
         }
@@ -182,6 +191,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             requested_language.choose(
                 "Indica i due progetti e le impostazioni del morph.",
                 "Choose the two projects and morph settings.",
+                "Wähle die beiden Projekte und die Morph-Einstellungen.",
             ),
         )
     })?;
@@ -191,6 +201,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             language.choose(
                 "Scegli da 2 a 48 fotogrammi.",
                 "Choose between 2 and 48 frames.",
+                "Wähle 2 bis 48 Einzelbilder.",
             ),
         ));
     }
@@ -225,7 +236,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "/payload",
                 format!(
                     "{} {}. {}",
-                    language.choose("Fotogramma", "Frame"),
+                    language.choose("Fotogramma", "Frame", "Einzelbild"),
                     i + 1,
                     error.message
                 ),

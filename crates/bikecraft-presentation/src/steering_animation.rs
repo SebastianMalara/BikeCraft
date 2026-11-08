@@ -134,15 +134,16 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "Indica il progetto, gli angoli dello sterzo e le impostazioni della sequenza.",
         )
     })?;
-    let english = matches!(drawing_language(language.as_ref())?, Language::En);
+    let selected_language = drawing_language(language.as_ref())?;
+    let english = matches!(selected_language, Language::En);
     if !(2..=48).contains(&frame_count) {
         return Err(invalid(
             "/payload/frame_count",
-            if english {
-                "Choose 2 to 48 frames."
-            } else {
-                "Scegli da 2 a 48 fotogrammi."
-            },
+            selected_language.choose(
+                "Scegli da 2 a 48 fotogrammi.",
+                "Choose 2 to 48 frames.",
+                "Wähle 2 bis 48 Einzelbilder.",
+            ),
         ));
     }
     let front = matches!(analysis, Analysis::Front);
@@ -151,10 +152,10 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         if !(-limit..=limit).contains(&value) {
             return Err(invalid(
                 path,
-                if english {
-                    format!("Choose an angle from −{limit}° to +{limit}°.")
-                } else {
-                    format!("Scegli un angolo da −{limit}° a +{limit}°.")
+                match selected_language {
+                    Language::It => format!("Scegli un angolo da −{limit}° a +{limit}°."),
+                    Language::En => format!("Choose an angle from −{limit}° to +{limit}°."),
+                    Language::De => format!("Wähle einen Winkel von −{limit}° bis +{limit}°."),
                 },
             ));
         }
@@ -162,11 +163,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     if from_deg == to_deg {
         return Err(invalid(
             "/payload/to_deg",
-            if english {
-                "Choose two distinct angles."
-            } else {
-                "Scegli due angoli distinti."
-            },
+            selected_language.choose(
+                "Scegli due angoli distinti.",
+                "Choose two distinct angles.",
+                "Wähle zwei unterschiedliche Winkel.",
+            ),
         ));
     }
     let normalized = if document.get("assembly_version").is_some() {
@@ -198,10 +199,10 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let camera @ [x, y, w, h] = bounds.expect("at least two frames");
     let title_x = x + 15.;
     let title_y = y + 27.;
-    let (title, label) = if english {
-        ("Steering plan view", "Steering")
-    } else {
-        ("Pianta dello sterzo", "Sterzo")
+    let (title, label) = match selected_language {
+        Language::It => ("Pianta dello sterzo", "Sterzo"),
+        Language::En => ("Steering plan view", "Steering"),
+        Language::De => ("Lenkung in Draufsicht", "Lenkung"),
     };
     let frames: Vec<_> = stations.into_iter().map(|(angle,body)| {
         let angle_text = format!("{angle:.1}");

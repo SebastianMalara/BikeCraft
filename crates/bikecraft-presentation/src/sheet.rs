@@ -76,13 +76,15 @@ pub(crate) enum Language {
     #[default]
     It,
     En,
+    De,
 }
 
 impl Language {
-    pub(crate) fn choose<'a>(self, italian: &'a str, english: &'a str) -> &'a str {
+    pub(crate) fn choose<'a>(self, italian: &'a str, english: &'a str, german: &'a str) -> &'a str {
         match self {
             Self::It => italian,
             Self::En => english,
+            Self::De => german,
         }
     }
 }
@@ -115,6 +117,7 @@ fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
     let message = language.choose(
         "Impostazioni della tavola non valide.",
         "Invalid drawing sheet settings.",
+        "Ungültige Zeichnungsblatteinstellungen.",
     );
     let bad_template = || {
         invalid(
@@ -122,6 +125,7 @@ fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
             language.choose(
                 "Template di tavola non valido.",
                 "Invalid drawing sheet template.",
+                "Ungültige Zeichnungsblattvorlage.",
             ),
         )
     };
@@ -184,9 +188,14 @@ impl Style {
     }
 
     pub fn length(self, mm: f64, precision: usize) -> String {
-        match self.units {
+        let result = match self.units {
             Units::Mm => format!("{mm:.precision$} mm"),
             Units::In => format!("{:.3} in", mm / 25.4),
+        };
+        if matches!(self.language, Language::De) {
+            result.replace('.', ",")
+        } else {
+            result
         }
     }
 }
@@ -251,6 +260,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             feedback.choose(
                 "Scegli una scala intera tra 1:1 e 1:200.",
                 "Choose a whole-number scale from 1:1 to 1:200.",
+                "Wähle einen ganzzahligen Maßstab von 1:1 bis 1:200.",
             ),
         ));
     }
@@ -260,10 +270,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     {
         return Err(invalid(
             "/payload/settings",
-            feedback.choose(
-                "Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.",
-                "The title and subtitle must each fit on one line of up to 72 characters.",
-            ),
+            feedback.choose("Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.", "The title and subtitle must each fit on one line of up to 72 characters.", "Titel und Untertitel müssen jeweils in eine Zeile mit höchstens 72 Zeichen passen."),
         ));
     }
     super::preview_inner(doc, view, resources, Some(&settings), Style::default())
@@ -293,9 +300,9 @@ pub(crate) fn compose(
 ) -> CoreResult<Value> {
     let language = settings.language;
     let view_label = match view {
-        "side" => language.choose("Vista laterale", "Side view"),
-        "top" => language.choose("Pianta carro", "Rear triangle plan"),
-        "cockpit" => language.choose("Pianta cockpit", "Cockpit plan"),
+        "side" => language.choose("Vista laterale", "Side view", "Seitenansicht"),
+        "top" => language.choose("Pianta carro", "Rear triangle plan", "Hinterbau-Draufsicht"),
+        "cockpit" => language.choose("Pianta cockpit", "Cockpit plan", "Cockpit-Draufsicht"),
         _ => return Err(invalid("/payload/view", "Vista della tavola non valida.")),
     };
     let [short, long] = settings.paper.size();
@@ -333,9 +340,15 @@ pub(crate) fn compose(
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
         let available = format!("{available_w:.1} × {available_h:.1} mm");
+        let (required, available) = if matches!(settings.feedback_language, Language::De) {
+            (required.replace('.', ","), available.replace('.', ","))
+        } else {
+            (required, available)
+        };
         let message = match settings.feedback_language {
             Language::It => format!("Il disegno richiede {required}. Il foglio offre {available}. Scegli un foglio più grande o riduci la scala."),
             Language::En => format!("The drawing needs {required}. The sheet offers {available}. Choose a larger sheet or reduce the scale."),
+            Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
         };
         CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
     })?;
@@ -355,20 +368,24 @@ pub(crate) fn compose(
         Orientation::Landscape => "orizzontale",
     };
     let orientation_label = match settings.orientation {
-        Orientation::Portrait => language.choose(orientation, "portrait"),
-        Orientation::Landscape => language.choose(orientation, "landscape"),
+        Orientation::Portrait => language.choose(orientation, "portrait", "Hochformat"),
+        Orientation::Landscape => language.choose(orientation, "landscape", "Querformat"),
     };
     let paper = settings.paper.label();
     let units = style.unit();
     let units_label = if units == "in" {
-        language.choose("pollici", "inches")
+        language.choose("pollici", "inches", "Zoll")
     } else {
         "mm"
     };
-    let sheet_label = language.choose("Tavola tecnica", "Technical drawing");
-    let unit_heading = language.choose("quote in", "dimensions in");
-    let revision_label = language.choose("Revisione", "Revision");
-    let ruler_label = language.choose("50 mm sul foglio", "50 mm on paper");
+    let sheet_label = language.choose(
+        "Tavola tecnica",
+        "Technical drawing",
+        "Technische Zeichnung",
+    );
+    let unit_heading = language.choose("quote in", "dimensions in", "Maße in");
+    let revision_label = language.choose("Revisione", "Revision", "Revision");
+    let ruler_label = language.choose("50 mm sul foglio", "50 mm on paper", "50 mm auf dem Blatt");
     let family = settings.font.family();
     let subtitle = settings.subtitle.trim();
     let x = (width - drawn_w) / 2.;
