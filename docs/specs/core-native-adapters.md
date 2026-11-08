@@ -29,6 +29,30 @@ Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modal
 
 Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questo percorso copre la distribuzione locale su macOS arm64. Restano da verificare macOS Intel, Linux, Windows e la pubblicazione automatica.
 
+### Verifica di Studio, CLI e MCP dalla wheel installata
+
+Usa l’interprete dell’ambiente in cui hai installato la wheel. Da una cartella
+fuori dal checkout, con Node.js e Playwright disponibili, esegui:
+
+```sh
+cd /tmp
+NODE_PATH=/percorso/node_modules BIKECRAFT_BROWSER_CHANNEL=chrome \
+  /percorso/ambiente-wheel/bin/python -I /percorso/BikeCraft/scripts/verify_installed_wheel.py
+```
+
+Lo script avvia Studio dal pacchetto installato su una porta locale libera e
+riusa la prova di recupero del Worker. Dopo il bootstrap il browser lavora
+senza rete, modifica un progetto, salva il JSON e lo riapre. Lo stesso JSON
+passa a `bikecraft core-run` e al server `bikecraft-mcp` via stdio, con
+l’operazione `studio.preview`. Le due risposte native devono coincidere.
+Il documento, il reach, lo stack e l’interasse vengono confrontati anche
+con l’anteprima del Worker. Il rapporto riporta le misure e le impronte del
+documento e del catalogo.
+
+Questa prova usa il binario incluso nella wheel e verifica un progetto di
+riferimento. Il confronto completo delle operazioni e delle viste rimane
+nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).
+
 ## CAD e verifiche
 
 Il compilatore CAD consuma geometria, profili e pose risolti dal core nativo; l'adapter traduce questi dati in comandi SolidCraft. Il campo additivo `study_proxies` espone i riferimenti e le sezioni semplificate del carro per evitare un secondo solver nell'adapter. I tubi catalogati, gli inviluppi di forcella/cockpit, le ruote e i proxy rimangono modelli di studio: non certificano saldature, sgolature, giochi, compatibilità o produzione.

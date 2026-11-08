@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
+const installedWheelWitness = process.env.BIKECRAFT_INSTALLED_WHEEL_WITNESS;
 const forbiddenPosts = [];
 const pageErrors = [];
 
@@ -225,6 +226,13 @@ async function revisionAndInterruption(browser) {
 async function offlineEditing(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
   try {
+    if (installedWheelWitness) {
+      await page.addInitScript(() => {
+        document.addEventListener('bikecraft:preview', ({detail: {document, controls, metrics}}) => {
+          window.__installedWheelPreview = {document, controls, metrics};
+        });
+      });
+    }
     await page.goto(studioUrl.href);
     await waitReady(page);
     const attemptedRequests = [];
@@ -270,6 +278,11 @@ async function offlineEditing(browser) {
     await openJson(buffer);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Progetto aperto.');
     assert.equal(await reach.inputValue(), String(editedReach));
+    if (installedWheelWitness) {
+      const preview = await page.evaluate(() => window.__installedWheelPreview);
+      assert.deepEqual(preview.document, saved);
+      await fs.writeFile(installedWheelWitness, JSON.stringify({saved, preview}));
+    }
 
     await page.locator('#new').press('Enter');
     await page.locator('#new-name').fill('Progetto senza rete');
