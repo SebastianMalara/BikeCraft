@@ -1,5 +1,9 @@
-//! Cockpit-attached study shapes against fixed frame bottles.
-use super::{front_clearance::cylinder_distance, rotation, sample_sweep, status, sub, EPSILON};
+//! Cockpit-attached study shapes against fixed frame tubes and bottles.
+use super::{
+    dot,
+    front_clearance::{cylinder_distance, FixedTube},
+    rotation, sample_sweep, status, sub, EPSILON,
+};
 use crate::{
     interfaces::{add, cross, distance, scale, vector, Vector},
     CoreError, CoreResult,
@@ -27,6 +31,8 @@ struct Side {
 struct Configuration {
     left: Option<Side>,
     right: Option<Side>,
+    #[serde(default)]
+    include_frame_tubes: bool,
 }
 
 struct Capsule {
@@ -48,10 +54,7 @@ fn invalid(message: &str) -> CoreError {
     CoreError::new("validation_error", "/payload/mounted_clearance", message)
 }
 
-fn capsules(solved: &Value, input: &Value) -> CoreResult<Vec<Capsule>> {
-    let config: Configuration = serde_json::from_value(input.clone()).map_err(|_| {
-        invalid("Expected left or right hand radius or lever capsule with numeric dimensions")
-    })?;
+fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
     let mut shapes = Vec::new();
     for (side, model) in [("left", config.left), ("right", config.right)] {
         let Some(model) = model else { continue };
@@ -145,7 +148,18 @@ pub(crate) fn analyze(
 ) -> CoreResult<Value> {
     let origin = vector(&solved["geometry"]["points"]["head_top"])?;
     let axis = vector(&solved["geometry"]["steering_axis"])?;
-    let shapes = capsules(solved, input)?;
+    let config: Configuration = serde_json::from_value(input.clone()).map_err(|_| {
+        invalid("Expected left or right hand radius or lever capsule with numeric dimensions")
+    })?;
+    let tubes = if config.include_frame_tubes {
+        ["top_tube", "down_tube"]
+            .into_iter()
+            .map(|id| Ok((id, FixedTube::parse(&solved["geometry"], id)?)))
+            .collect::<CoreResult<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
+    let shapes = capsules(solved, config)?;
     let bottles = bottles(solved, document)?;
     let at = |deg: f64| {
         let rotate = rotation(origin, axis, deg);
@@ -155,7 +169,26 @@ pub(crate) fn analyze(
             let end = rotate(shape.end);
             let delta = sub(end, start);
             let length = distance(shape.start, shape.end);
+            let length_squared = dot(delta, delta);
             let segments = (length / (2. * tolerance)).ceil().clamp(1., 64.) as u32;
+            for (id, tube) in &tubes {
+                let mut row = tube.clearance(
+                    |point| {
+                        let offset = sub(point, start);
+                        let station = if length_squared > 0. {
+                            (dot(offset, delta) / length_squared).clamp(0., 1.)
+                        } else {
+                            0.
+                        };
+                        distance(offset, scale(delta, station)) - shape.radius
+                    },
+                    tolerance,
+                );
+                row["moving_id"] = json!(shape.id);
+                row["fixed_id"] = json!(id);
+                row["fixed_basis"] = json!(tube.basis());
+                pairs.insert(format!("{}:{id}", shape.id), row);
+            }
             for bottle in &bottles {
                 let mut witness = start;
                 let mut best = f64::INFINITY;
@@ -194,7 +227,9 @@ pub(crate) fn analyze(
                     .fold(0., f64::max);
                 bottles
                     .iter()
-                    .map(move |bottle| (format!("{}:{}", shape.id, bottle.id), radius))
+                    .map(|bottle| bottle.id)
+                    .chain(tubes.iter().map(|(id, _)| *id))
+                    .map(move |id| (format!("{}:{id}", shape.id), radius))
             })
             .collect();
         sample_sweep(70., step, "mounted_clearances", &radii, |sample| {

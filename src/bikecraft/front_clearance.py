@@ -30,12 +30,12 @@ def bounded_prism(prism, distance, tolerance, radius):
             'within_tolerance': upper-lower <= tolerance+2*EPSILON}
 
 
-class DownTube:
-    def __init__(self, geometry):
-        custom = geometry.get('tubing', {}).get('down_tube')
+class FixedTube:
+    def __init__(self, geometry, tube_id):
+        custom = geometry.get('tubing', {}).get(tube_id)
         self.prism = None
         if custom is None:
-            tube = geometry['tubes']['down_tube']
+            tube = geometry['tubes'][tube_id]
             start, end = tube['start'], tube['end']
             tangent = scale(sub(end, start), 1/norm(sub(end, start)))
             self.set_prism(start, end, [0,1,0], cross(tangent, [0,1,0]),
@@ -45,7 +45,7 @@ class DownTube:
         segments = custom['path']['segments']
         first, last = sections[0], sections[-1]
         profile = first['section']
-        if len(segments) == 1 and profile['kind'] in ('round', 'oval') and all(
+        if len(segments) == 1 and segments[0]['kind'] == 'line' and profile['kind'] in ('round', 'oval') and all(
                 all(s['section'][key] == profile[key] for key in ('width_mm', 'height_mm'))
                 for s in sections):
             self.set_prism(first['origin_mm'], last['origin_mm'], first['axis_u'], first['axis_v'],
@@ -98,7 +98,7 @@ class DownTube:
 
 class FrontClearances:
     def __init__(self, solved, origin, axis):
-        self.tube = DownTube(solved['geometry'])
+        self.tube = FixedTube(solved['geometry'], 'down_tube')
         self.crown = next((p for p in (solved['front_end'] or {}).get('primitives', [])
                            if p['id'] == 'fork_crown'), None)
         radius = self.tube.motion_radius(origin, axis)

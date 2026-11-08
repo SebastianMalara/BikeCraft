@@ -241,3 +241,57 @@ def test_mounted_steering_requires_explicit_geometry_and_cockpit(core):
     default = core('project.steering', {'document': doc})
     assert default == core('project.steering', {'document': doc, 'analysis': 'toe'})
     assert 'mounted_clearances' not in default
+
+
+def test_mounted_frame_tubes_report_real_witness_and_conservative_profile(core):
+    doc = core('assembly.front_end', {'document': frame(core), 'changes': {
+        'handlebar_width_mm': 220}})['document']
+    solved = core('assembly.solve', {'document': doc})
+    hand = solved['front_end']['datums']['hand_left']
+
+    def request(document, lateral, **targets):
+        return core('project.steering', {'document': document, 'analysis': 'mounted',
+            'step_deg': 35, 'mounted_clearance': {
+                **targets,
+                'left': {'lever': {'start_offset_mm': subtract([350, lateral, 528], hand),
+                                   'end_offset_mm': subtract([370, lateral, 528], hand), 'radius_mm': 8}},
+            },
+        })
+
+    baseline = request(doc, 0)
+    assert baseline['mounted_clearances'] == baseline['sweep']['mounted_clearances'] == {}
+    report = request(doc, 0, include_frame_tubes=True)
+    rows = report['mounted_clearances']
+    assert set(rows) == {'lever_left:top_tube', 'lever_left:down_tube'}
+    top = rows['lever_left:top_tube']
+    assert top['status'] == 'overlap'
+    assert top['fixed_basis'] == 'straight_ellipse'
+    assert top['lower_mm'] <= top['upper_mm'] < 0
+    assert rows['lever_left:down_tube']['status'] == 'separated'
+
+    x, y, z = top['witness_mm']
+    assert math.dist([x, y, z], [min(max(x, 350), 370), 0, 528]) - 8 == pytest.approx(
+        top['upper_mm'], abs=1e-6)
+    tube = solved['geometry']['tubes']['top_tube']
+    tangent = subtract(tube['end'], tube['start'])
+    offset = subtract(top['witness_mm'], tube['start'])
+    station = dot(offset, tangent) / dot(tangent, tangent)
+    assert 0 < station < 1
+    assert math.dist(offset, [station * component for component in tangent]) < tube['stock']['od'] / 2
+
+    doc['frame']['geometry']['tube_overrides'] = {'top_tube': {
+        'source': 'Narrow tapered oval', 'stock_length_mm': 1000,
+        'stations': [{'s_mm': s, 'kind': 'oval', 'width_mm': 16, 'height_mm': h, 'wall_mm': 1.2}
+                     for s, h in [(0, 85), (1000, 95)]],
+    }}
+    shaped = request(doc, 30, include_frame_tubes=True)
+    top = shaped['mounted_clearances']['lever_left:top_tube']
+    # The capsule lies at Y ≥ 22 mm while the tube stays within ±8 mm at zero steer.
+    # The conservative spatial lower bound still cannot prove separation.
+    assert top['fixed_basis'] == 'bounded_profile_envelope'
+    assert top['status'] == 'indeterminate'
+    assert top['lower_mm'] < 0 < top['upper_mm']
+    assert not top['within_tolerance']
+    assert shaped['sweep']['mounted_clearances']['lever_left:top_tube']['status'] == 'indeterminate'
+    with pytest.raises(ValueError):
+        request(doc, 30, include_frame_tubes='true')

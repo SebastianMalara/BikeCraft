@@ -44,6 +44,7 @@ Passa `analysis="mounted"` e `mounted_clearance` a `project_steering`, oppure sa
 
 ```json
 {
+  "include_frame_tubes": true,
   "left": {
     "hand_radius_mm": 30,
     "lever": {"start_offset_mm": [0, 0, -15], "end_offset_mm": [25, 0, -65], "radius_mm": 8}
@@ -53,9 +54,13 @@ Passa `analysis="mounted"` e `mounted_clearance` a `project_steering`, oppure sa
 
 Si può configurare anche `right`. Il raggio mano va da 5 a 100 mm e il raggio leva da 1 a 50 mm. Gli offset devono stare entro ±250 mm e la lunghezza della linea centrale della leva fra 1 e 250 mm. Specifica almeno una forma. Le quote valgono per la richiesta corrente. Le leve sono ingombri di studio dichiarati dall'utente.
 
-Ogni coppia in `mounted_clearances` usa la distanza con segno dal centro del testimone alla superficie del cilindro, meno il raggio della sfera. Un limite superiore negativo identifica una sfera testimone che interseca il cilindro. Il valore negativo esprime la metrica del modello. Per la capsula, i punti testati lungo la linea centrale danno un limite superiore. Il limite inferiore sottrae metà della spaziatura fra i punti, sfruttando il limite di variazione della distanza. La griglia lungo la capsula usa la tolleranza richiesta fino a un massimo di 64 intervalli. Le due quote includono un margine numerico.
+Ogni coppia con una borraccia in `mounted_clearances` usa la distanza con segno dal centro del testimone alla superficie del cilindro, meno il raggio della sfera. Un limite superiore negativo identifica una sfera testimone che interseca il cilindro. Il valore negativo esprime la metrica del modello. Per la capsula, i punti testati lungo la linea centrale danno un limite superiore. Il limite inferiore sottrae metà della spaziatura fra i punti, sfruttando il limite di variazione della distanza. La griglia lungo la capsula usa la tolleranza richiesta fino a un massimo di 64 intervalli. Le due quote includono un margine numerico.
 
-La scansione da −70° a +70° restituisce separatamente le pose campionate e l'intervallo per coppia, con il limite angolare descritto sopra applicato alla linea centrale in rotazione. Campioni tutti separati possono lasciare un esito indeterminato. Se nessuna borraccia fissa è risolta, le coppie sono vuote. Restano fuori borracce sulla forcella, gabbie, altri accessori, telaio contro mano o leva, dita, azionamento delle leve e forme commerciali. La modalità è disponibile in Studio, CLI e MCP.
+Studio include l’orizzontale e l’obliquo fissi. In CLI e MCP abilitali con `include_frame_tubes: true` dentro `mounted_clearance`. Le richieste precedenti senza la chiave conservano il controllo delle borracce. Le nuove coppie sono identificate con `top_tube` o `down_tube`. Per ogni tubo il calcolo minimizza la distanza con segno dalla sfera o capsula sull’inviluppo pieno esterno del tubo. `witness_mm` è un punto sull’inviluppo o nel suo volume. Un limite superiore negativo dimostra la sovrapposizione nel modello.
+
+`fixed_basis` indica come si delimita il tubo. Per un tubo tondo od ovale diritto di sezione costante si usa un prisma inscritto a 24 lati, sottraendo al limite inferiore l’errore massimo del contorno. Per un profilo sagomato o variabile si usano testimoni nelle sezioni e un limite esterno conservativo lungo la corda. Un profilo sottile può risultare indeterminato anche con un passo più fine. Il calcolo ignora cavità, sgolature, saldature e superfici reali. Sterzo, piantone e altri tubi restano fuori da questo studio.
+
+La scansione da −70° a +70° restituisce separatamente le pose campionate e l'intervallo per coppia, con il limite angolare descritto sopra applicato alla linea centrale in rotazione. Campioni tutti separati possono lasciare un esito indeterminato. Se nessuna borraccia fissa è risolta, le coppie con borracce sono assenti. Restano fuori borracce sulla forcella, gabbie, altri accessori, dita, azionamento delle leve e forme commerciali. La modalità è disponibile in Studio, CLI e MCP.
 
 ## Corsa completa della forcella
 

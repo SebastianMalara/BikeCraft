@@ -343,6 +343,7 @@ def project_steering(document: dict, angle_deg: float = 0, step_deg: float | Non
     indicate overlap of the study envelopes. A bound that includes zero
     is indeterminate. "mounted" covers -70 to +70 and compares declared hand
     spheres and lever capsules in mounted_clearance with frame-mounted bottles.
+    Set mounted_clearance.include_frame_tubes to add the fixed top and down tubes.
     Configure left and/or right. Each side accepts hand_radius_mm (5–100)
     and/or lever with start_offset_mm, end_offset_mm and radius_mm (1–50).
     Offsets are three numbers in forward, left, up order relative to that

@@ -1,11 +1,11 @@
-"""Cockpit-attached study shapes against fixed frame bottles."""
+"""Cockpit-attached study shapes against fixed frame tubes and bottles."""
 import math
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .front_clearance import cylinder_distance
+from .front_clearance import FixedTube, cylinder_distance
 from .geometry import add, cross, norm, scale, sub
-from .steering import EPSILON, classify, rotation, sample_sweep
+from .steering import EPSILON, classify, dot, rotation, sample_sweep
 
 
 class MountedClearanceError(ValueError):
@@ -29,6 +29,7 @@ class MountedClearance(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     left: Side | None = None
     right: Side | None = None
+    include_frame_tubes: bool = False
 
 
 def analyze(solved, document, angle, step, tolerance, config):
@@ -69,6 +70,10 @@ def analyze(solved, document, angle, step, tolerance, config):
             length = norm(delta)
             bottles.append((part['id'], start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
 
+    tube_ids = ('top_tube', 'down_tube') if config.include_frame_tubes else ()
+    tubes = {tube: FixedTube(solved['geometry'], tube) for tube in tube_ids}
+    fixed_ids = (*tube_ids, *(bottle[0] for bottle in bottles))
+
     def at(deg):
         rotate = rotation(origin, axis, deg)
         rows = {}
@@ -76,7 +81,20 @@ def analyze(solved, document, angle, step, tolerance, config):
             length = math.dist(start, end)
             segments = max(1, min(64, math.ceil(length / (2 * tolerance))))
             start, end = rotate(start), rotate(end)
-            points = [add(start, scale(sub(end, start), i / segments)) for i in range(segments + 1)]
+            delta = sub(end, start)
+            length_squared = dot(delta, delta)
+
+            def capsule_distance(point):
+                offset = sub(point, start)
+                station = max(0, min(1, dot(offset, delta) / length_squared)) if length_squared > 0 else 0
+                return math.dist(offset, scale(delta, station)) - radius
+
+            for tube_id, tube in tubes.items():
+                rows[f'{shape}:{tube_id}'] = {
+                    **tube.clearance(capsule_distance, tolerance),
+                    'moving_id': shape, 'fixed_id': tube_id, 'fixed_basis': tube.basis,
+                }
+            points = [add(start, scale(delta, i / segments)) for i in range(segments + 1)]
             for bottle, base, direction, height, bottle_radius in bottles:
                 def clearance(point):
                     return cylinder_distance(point, base, direction, height, bottle_radius) - radius
@@ -95,8 +113,8 @@ def analyze(solved, document, angle, step, tolerance, config):
         radii = {}
         for shape, start, end, _ in shapes:
             radius = max(norm(cross(sub(point, origin), axis)) for point in (start, end))
-            for bottle, *_ in bottles:
-                radii[f'{shape}:{bottle}'] = radius
+            for fixed_id in fixed_ids:
+                radii[f'{shape}:{fixed_id}'] = radius
         sweep = sample_sweep(70, step, 'mounted_clearances', radii,
                              lambda a: selected if a == angle else at(a))
     rotate = rotation(origin, axis, angle)

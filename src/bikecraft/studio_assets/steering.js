@@ -105,7 +105,9 @@ function bindMountedClearance(details, onInput) {
 function clearancePart(id, mounted) {
   if (!mounted) return text("steering.part." + id);
   const [moving, fixed] = id.split(":");
-  return text("steering.mountedPair", {part:text("steering.part." + moving), id:fixed.replace(/_bottle$/, "")});
+  const part = text("steering.part." + moving);
+  if (fixed.endsWith("_bottle")) return text("steering.mountedPair", {part, id:fixed.replace(/_bottle$/, "")});
+  return part + " · " + text("steering.fixed." + fixed);
 }
 
 export function bindSteering({entry, dialog, currentDocument, language, request, requestAnimation, download, onCoreError, openShoes}) {
@@ -179,7 +181,6 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
       item.textContent = text("steering.poseRow", {part:clearancePart(id, isMounted), range:formatClearanceRange(row)});
       return item;
     }));
-    return items.length;
   }
 
   function selectAngle(value) {
@@ -236,7 +237,7 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
         }
         return;
       }
-      payload.mounted_clearance = prepared.payload;
+      payload.mounted_clearance = {...prepared.payload, include_frame_tubes:true};
     }
     if (withSweep) payload.step_deg = step.valueAsNumber;
     sweep.disabled = withSweep;
@@ -244,11 +245,12 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
     try {
       const result = await request(payload);
       if (ticket !== sequence || !dialog.open) return;
-      const count = showPose(result);
+      showPose(result);
       if (withSweep && step.valueAsNumber === payload.step_deg) showSweep(result);
-      status.textContent = result.analysis === "mounted" && !count
-        ? text("steering.mountedNoBottles")
-        : text("analysis.pose", {angle:number(result.angle_deg)});
+      const poseMessage = text("analysis.pose", {angle:number(result.angle_deg)});
+      const missingBottles = result.analysis === "mounted"
+        && !Object.values(result.mounted_clearances).some(row => row.fixed_id.endsWith("_bottle"));
+      status.textContent = missingBottles ? poseMessage + " " + text("steering.mountedNoBottles") : poseMessage;
     } catch (error) {
       if (ticket !== sequence || !dialog.open) return;
       status.textContent = error.message;

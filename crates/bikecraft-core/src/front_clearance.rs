@@ -99,7 +99,7 @@ pub(crate) fn bounded_prism(
     report
 }
 
-struct Span {
+pub(super) struct Span {
     grid: Vec<Vector>,
     length: f64,
     radius: f64,
@@ -110,7 +110,7 @@ struct Section {
     height: f64,
     station: f64,
 }
-enum DownTube {
+pub(super) enum FixedTube {
     Straight(Prism, f64),
     Envelope {
         spans: Vec<Span>,
@@ -119,12 +119,12 @@ enum DownTube {
     },
 }
 
-impl DownTube {
-    fn parse(geometry: &Value) -> CoreResult<Self> {
-        let custom = &geometry["tubing"]["down_tube"];
+impl FixedTube {
+    pub(super) fn parse(geometry: &Value, id: &str) -> CoreResult<Self> {
+        let custom = &geometry["tubing"][id];
         let lateral = [0., 1., 0.];
         if custom.is_null() {
-            let tube = &geometry["tubes"]["down_tube"];
+            let tube = &geometry["tubes"][id];
             let (start, end) = (vector(&tube["start"])?, vector(&tube["end"])?);
             let axis = scale(sub(end, start), 1. / distance(start, end));
             let r = number(&tube["stock"]["od"])? / 2.;
@@ -136,10 +136,10 @@ impl DownTube {
         let sections = custom["sections"]
             .as_array()
             .filter(|s| s.len() >= 2)
-            .ok_or_else(|| CoreError::geometry("Missing down tube sections"))?;
+            .ok_or_else(|| CoreError::geometry("Missing fixed tube sections"))?;
         let segments = custom["path"]["segments"]
             .as_array()
-            .ok_or_else(|| CoreError::geometry("Missing down tube path"))?;
+            .ok_or_else(|| CoreError::geometry("Missing fixed tube path"))?;
         let profile = &sections[0]["section"];
         let elliptical = matches!(profile["kind"].as_str(), Some("round" | "oval"));
         let data: Vec<Section> = sections
@@ -155,6 +155,7 @@ impl DownTube {
             .collect::<CoreResult<_>>()?;
         let first = &data[0];
         if segments.len() == 1
+            && segments[0]["kind"] == "line"
             && elliptical
             && data
                 .iter()
@@ -231,7 +232,7 @@ impl DownTube {
         }
     }
 
-    fn clearance(&self, target: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
+    pub(super) fn clearance(&self, target: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
         match self {
             Self::Straight(prism, r) => bounded_prism(prism, target, tolerance, *r),
             Self::Envelope {
@@ -267,7 +268,7 @@ impl DownTube {
         }
     }
 
-    fn basis(&self) -> &'static str {
+    pub(super) fn basis(&self) -> &'static str {
         match self {
             Self::Straight(..) => "straight_ellipse",
             Self::Envelope { .. } => "bounded_profile_envelope",
@@ -283,13 +284,13 @@ impl DownTube {
 }
 
 pub(crate) struct FrontStudy {
-    tube: DownTube,
+    tube: FixedTube,
     crown: Option<Cylinder>,
     pub(super) radii: BTreeMap<String, f64>,
 }
 impl FrontStudy {
     pub(crate) fn parse(solved: &Value, origin: Vector, axis: Vector) -> CoreResult<Self> {
-        let tube = DownTube::parse(&solved["geometry"])?;
+        let tube = FixedTube::parse(&solved["geometry"], "down_tube")?;
         let crown = solved["front_end"]["primitives"]
             .as_array()
             .into_iter()
