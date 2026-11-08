@@ -2386,13 +2386,15 @@ async function exerciseStudioEnglish(page) {
     const {portuguese} = await import('/messages-pt.js');
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
-    const errors = Object.entries(messages).flatMap(([id, source]) => {
-      const translations = {...source, de:german[id], es:spanish[id], fr:french[id]};
-      return languages.filter(language => !translations[language]?.trim() ||
-        !translations.it?.trim() || placeholders(translations.it) !== placeholders(translations[language]))
-        .map(language => id + '/' + language);
-    });
-    for (const [language, catalog] of Object.entries({de:german, es:spanish, fr:french, pt:portuguese})) {
+    const catalogs = {de:german, es:spanish, fr:french, pt:portuguese};
+    const errors = Object.entries(messages).flatMap(([id, source]) => languages
+      .filter(language => {
+        const translation = catalogs[language]?.[id] ?? source[language];
+        return !translation?.trim() || !source.it?.trim() ||
+          placeholders(source.it) !== placeholders(translation);
+      })
+      .map(language => id + '/' + language));
+    for (const [language, catalog] of Object.entries(catalogs)) {
       for (const id of Object.keys(catalog)) if (!Object.hasOwn(messages,id)) errors.push(id + '/' + language);
     }
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
