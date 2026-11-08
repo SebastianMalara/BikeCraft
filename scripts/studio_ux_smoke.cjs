@@ -3405,6 +3405,8 @@ async function exerciseAnnotations(page) {
   await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
   const [svg] = await Promise.all([page.waitForEvent('download'), page.locator('#export-svg').press('Enter')]);
   await page.keyboard.press('Escape');
+  await page.getByRole('dialog',{name:'Esporta disegno'}).waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-drawing-export');
   assert.match(await fs.readFile(await svg.path(),'utf8'), /Reach di prova/);
   const [json] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
   const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await json.path()));

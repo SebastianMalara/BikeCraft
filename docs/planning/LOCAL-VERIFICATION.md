@@ -1,6 +1,6 @@
 # Verifica locale prima del merge
 
-Il controllo per integrare in `main` si esegue in locale. Push e pull request non avviano GitHub Actions. Il workflow `Tests` rimane disponibile per una verifica Linux da avviare manualmente.
+Il controllo per integrare in `main` si esegue in locale. Su `main` e sui rami con la stessa configurazione, push e pull request non avviano GitHub Actions. Il workflow `Tests` rimane disponibile per una verifica Linux da avviare manualmente.
 
 Prepara in un worktree pulito il commit che vuoi integrare. Per più PR dipendenti, verifica il risultato del merge dei rami insieme. I risultati appartengono al commit e all’albero stampati all’inizio della verifica.
 

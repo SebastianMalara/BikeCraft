@@ -6,6 +6,12 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 
 **Baseline:** 1/90 confronti verificati (1,1% nel perimetro). Per il 30% servono almeno **27/90**. Questa cifra misura la prova di equivalenza, non il completamento o la percentuale globale di BikeCAD Pro. La [scheda di avanzamento](progress-scorecard.md) resta la misura separata delle capacità BikeCraft. Il denominatore resta fisso per la v1; aggiunte o accorpamenti richiedono nuova versione e motivazione, con il conteggio v1 ancora confrontabile.
 
+**Sessione del 7 novembre 2026.** L’accesso alla finestra di Pro 20.1 è scaduto con il processo ancora in esecuzione. Restano da acquisire nuovi risultati Pro. Il [protocollo di confronto](../research/pro20-comparison.md) contiene le schede numeriche e la sequenza di acquisizione per le 26 operazioni candidate.
+
+**Ripresa della raccolta.** Dopo la riapertura di Pro 20.1 è stato possibile leggere il pannello Ciclista. I tentativi di raggiungere la finestra principale del modello sono scaduti. La verifica delle spec e degli artefatti disponibili ha ritrovato la prova P05 e quote di ingresso utili a preparare altre prove. Le tre operazioni richieste hanno una [prova separata in BikeCraft](../research/pro20-operational.md). Il conteggio diretto resta **1/90**.
+
+**Riscontro SVG.** Il [campione ufficiale](../research/pro20-operational.md#riferimenti-nellsvg-di-pro) permette di preparare la misura per P69. È privo della versione Pro e dell’identificazione del modello sorgente. P69 resta in attesa dell’export dal modello di prova in Pro 20.1.
+
 | ID | Famiglia | Operazione | Equivalenza osservata |
 |---|---|---|---|
 | P01 | BC-003 | Sagomare la sezione dei tubi principali | — |
