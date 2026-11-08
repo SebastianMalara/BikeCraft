@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Generate deterministic Python and native reference cases for browser WASM parity."""
+import base64
 import copy
 import json
 import math
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -179,10 +181,15 @@ def main():
         'joint':'down_bb_seat','template_format':'dxf','measure_volume':True})
     add('miter-print-letter', 'frame.miter', {'document':road, 'joint':'top_head', 'template_format':'pdf', 'paper':'letter'})
     add('miter-dxf', 'frame.miter', {'document':road, 'joint':'down_head', 'template_format':'dxf'})
-    for format in ('svg', 'pdf', 'dxf'):
-        payload = {'document':road, 'joint':'top_head', 'template_language':'de'}
-        if format != 'svg': payload['template_format'] = format
-        add('miter-german-' + format, 'frame.miter', payload)
+    for language, name, formats in [
+        ('de', 'german', ('svg', 'pdf', 'dxf')),
+        ('es', 'spanish', ('svg', 'pdf', 'dxf')),
+        ('en', 'english', ('dxf',)),
+    ]:
+        for format in formats:
+            payload = {'document':road, 'joint':'top_head', 'template_language':language}
+            if format != 'svg': payload['template_format'] = format
+            add(f'miter-{name}-{format}', 'frame.miter', payload)
     raised_seat = copy.deepcopy(documents['bent_seat'])
     raised_seat['geometry'].update(seat_joint_inset=25, tube_overrides={'top_tube':{
         'source':'Round workshop witness', 'stock_length_mm':650,
@@ -992,13 +999,30 @@ def main():
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel'):
             case['python'] = execute(case['request'])
         case['native'] = response
-    german_miter = next(case['native'] for case in requests if case['label'] == 'miter-german-svg')
-    if not german_miter['ok'] or 'Oberrohr' not in german_miter['result']['template_svg']:
-        raise RuntimeError('German miter template did not contain the expected label')
-    for case in requests:
-        if case['label'] in ('miter-german-pdf', 'miter-german-dxf') and (
-                not case['native']['ok'] or not case['native']['result'].get('template_export')):
-            raise RuntimeError('German miter export unavailable: ' + case['label'])
+    miter_exports = {case['label']: case['native'] for case in requests
+                     if case['label'].startswith(('miter-german-', 'miter-spanish-', 'miter-english-'))}
+    for name, label in [('german', 'Oberrohr'), ('spanish', 'Tubo superior → tubo de dirección')]:
+        svg = miter_exports[f'miter-{name}-svg']
+        if not svg['ok'] or label not in svg['result']['template_svg']:
+            raise RuntimeError(f'{name} miter template did not contain the expected label')
+        for format in ('pdf', 'dxf'):
+            response = miter_exports[f'miter-{name}-{format}']
+            if not response['ok'] or not response['result'].get('template_export'):
+                raise RuntimeError(f'{name} miter export unavailable: {format}')
+
+    canonical_miter = miter_exports['miter-english-dxf']['result']
+    geometry = {key:value for key,value in canonical_miter.items()
+                if key not in ('template_svg', 'template_export')}
+    for format in ('svg', 'pdf', 'dxf'):
+        result = miter_exports[f'miter-spanish-{format}']['result']
+        assert {key:value for key,value in result.items()
+                if key not in ('template_svg', 'template_export')} == geometry, format
+    spanish_miter_dxf = miter_exports['miter-spanish-dxf']['result']['template_export']
+    assert spanish_miter_dxf == canonical_miter['template_export'], 'Canonical miter DXF changed'
+    spanish_miter_pdf = miter_exports['miter-spanish-pdf']['result']['template_export']
+    caption = 'Tubo superior / tubo de dirección'.encode('cp1252').hex().upper().encode('ascii')
+    pdf_bytes = base64.b64decode(spanish_miter_pdf['content_base64'])
+    assert b'<' + caption + b'> Tj' in pdf_bytes, 'Spanish miter PDF caption missing'
     rider_results = {case['label']:case['native'] for case in requests
                      if case['request']['operation'] in ('project.rider', 'assembly.rider')}
     for label, expected in [('rider-missing', True), ('rider-pose', True), ('rider-variable-pitch', True),
@@ -1160,6 +1184,7 @@ def main():
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
         ('english-cockpit', assembly, 'cockpit', {'language':'en'}),
         ('german-cockpit', assembly, 'cockpit', {'language':'de'}),
+        ('spanish-cockpit', assembly, 'cockpit', {'language':'es'}),
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
@@ -1175,6 +1200,13 @@ def main():
     german_sheet = next(case['native'] for case in sheets if case['label'] == 'german-cockpit')
     if not german_sheet['ok'] or 'Technische Zeichnung' not in german_sheet['result']['svg']:
         raise RuntimeError('German sheet did not contain the expected label')
+    spanish_sheet = next(case['native'] for case in sheets if case['label'] == 'spanish-cockpit')
+    assert spanish_sheet['ok'], spanish_sheet
+    for caption in ('Dibujo técnico', '50 mm en la hoja', 'Alcance de potencia'):
+        assert caption in spanish_sheet['result']['svg'], caption
+    english_sheet = next(case['native'] for case in sheets if case['label'] == 'english-cockpit')
+    assert english_sheet['ok'], english_sheet
+    assert spanish_sheet['result']['sheet'] == {**english_sheet['result']['sheet'], 'language':'es'}
     pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
     pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
@@ -1187,13 +1219,21 @@ def main():
     dxf = []
     for document, view, options in [(annotated, 'side', {}), (assembly, 'top', {}),
                                     (assembly, 'cockpit', {'language':'en'}),
-                                    (assembly, 'cockpit', {'language':'de'})]:
+                                    (assembly, 'cockpit', {'language':'de'}),
+                                    (assembly, 'cockpit', {'language':'es'})]:
         payload = {'document':document,'view':view,**options}
         native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
         assert native['ok'], native
         dxf.append({'payload':payload,'native':native['result']})
-    if dxf[-1]['native']['dxf'] == dxf[-2]['native']['dxf']:
-        raise RuntimeError('German and English cockpit DXF should contain different labels')
+    english_dxf, german_dxf, spanish_dxf = (case['native']['dxf'] for case in dxf[-3:])
+    if len({english_dxf, german_dxf, spanish_dxf}) != 3:
+        raise RuntimeError('Spanish, German and English cockpit DXF should contain distinct labels')
+    # Drawing DXF stores captions as outline polylines on LABELS. All other
+    # entities, layers, units and the revision comment should remain identical.
+    label_polylines = re.compile(r'^0\nLWPOLYLINE\n100\nAcDbEntity\n8\nLABELS\n.*?(?=^0\n(?:LWPOLYLINE|ENDSEC)\n)',
+                                 re.MULTILINE | re.DOTALL)
+    assert label_polylines.sub('', spanish_dxf) == label_polylines.sub('', english_dxf), (
+        'Spanish drawing DXF changed geometry or metadata')
     images = []
     for document, format, width in [
         (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
