@@ -11,8 +11,10 @@ import pytest
 from bikecraft import cad_updates, miters_cad, native_runtime
 from bikecraft.assembly import AssemblyDocument
 from bikecraft.build_jobs import BuildJobs, JobConflict
+from bikecraft.geometry import cross, norm, sub, unit
 from bikecraft.solidcraft import BuildValidationError, build_frame, compile_assembly, compile_frame, validate_step_roundtrip
 from bikecraft.specifications import load_document
+from bikecraft.steering import dot
 
 
 FIXTURES = Path(__file__).parent / 'fixtures/core_contract/v1'
@@ -402,15 +404,50 @@ def test_bridge_miters_follow_both_stays_and_share_a_workshop_reference():
     with pytest.raises(ValueError, match='sovrapposizione'):
         compile_frame(document.geometry, document=document, miter_joints=['seat_bridge_drive'])
 
+
+def curved_bridges():
+    raw = fixture('bridge_miters')
+    raw['geometry']['rear_triangle']['bridges']['chain_bridge']['rise_mm'] = -8
     raw['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = 8
-    with pytest.raises(native_runtime.NativeCoreError, match='require a straight bridge'):
+    return raw
+
+
+def test_curved_bridge_profiles_intersect_the_real_finite_cutter():
+    raw = curved_bridges()
+    for joint, (_, host, scope) in BRIDGE_JOINTS.items():
+        result = native_runtime.run('frame.miter', {
+            'document': raw, 'joint': joint, 'template_format': 'dxf', 'measure_volume': True,
+        })
+        assert result['status'] == 'lateral_contact'
+        assert result['source']['path_kind'] == 'arc'
+        assert result['source']['study_scope'] == scope
+        assert result['target']['mating_stay_role'] == host
+        assert result['template_svg'] is result['template_export'] is None
+        target = result['target']
+        axis = unit(sub(target['end_mm'], target['start_mm']))
+        radius = target['outside_diameters_mm'][0] / 2
+        for sample in result['samples'][::45]:
+            for skin in ('outer', 'inner'):
+                cut = sample[skin]
+                relative = sub(cut['point_mm'], target['start_mm'])
+                assert 0 < dot(relative, axis) < norm(sub(target['end_mm'], target['start_mm']))
+                assert norm(cross(relative, axis)) == pytest.approx(radius, abs=1e-7)
+        assert result['solid_overlap']['volume_mm3'] > 0
+        assert result['solid_overlap']['refinement_delta_mm3'] < .01
+    rows = native_runtime.run('frame.workshop', {'document': raw})['cutlist']['members']
+    seat = next(row for row in rows if row['id'] == 'seat_bridge')
+    assert all(cut['status'] == 'lateral_contact' and cut['outer_depth_mm'] for cut in seat['cuts'])
+
+    raw['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = 20
+    with pytest.raises(native_runtime.NativeCoreError, match='cannot prove one continuous cut'):
         native_runtime.run('frame.miter', {'document': raw, 'joint': 'seat_bridge_left'})
 
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
-async def test_both_bridge_miters_preserve_the_through_hole_after_reopen(tmp_path):
-    document = load_document(fixture('bridge_miters'))
+@pytest.mark.parametrize('curved', [False, True], ids=['straight', 'curved'])
+async def test_both_bridge_miters_preserve_the_through_hole_after_reopen(tmp_path, curved):
+    document = load_document(curved_bridges() if curved else fixture('bridge_miters'))
     result = await build_frame(document.geometry, root=tmp_path, document=document,
                                miter_joints=list(BRIDGE_JOINTS))
     proof = json.loads((Path(result['directory']) / 'validation.json').read_text())

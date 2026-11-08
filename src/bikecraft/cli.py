@@ -547,6 +547,8 @@ def _main():
         result=native_runtime.run('frame.miter',payload)
         if output:
             if result['template_svg'] is None:
+                if result['source'].get('path_kind') == 'arc':
+                    raise ValueError('A curved bridge has a 3D cut profile only. Use JSON output for contour points.')
                 raise ValueError('Incomplete joint profile cannot be exported.')
             if output == 'svg':
                 print(result['template_svg'])

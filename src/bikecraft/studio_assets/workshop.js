@@ -135,7 +135,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     } else {
       const curvedStay = row.basis === "declared_path" && row.developed_length_mm - row.center_to_center_mm > 1e-6;
       entries.push(["Lunghezza fra i tagli", curvedStay && row.cuts.length === 2
-        ? row.id.endsWith("_bridge") ? "Per il ponticello curvo serve una lavorazione 3D"
+        ? row.id.endsWith("_bridge") ? "Per il ponticello curvo le profondità sono misurate separatamente lungo l’asse"
           : "Sui foderi curvi le due dime restano separate"
         : "Due profili utilizzabili non disponibili"]);
     }

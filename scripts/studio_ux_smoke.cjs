@@ -3718,7 +3718,8 @@ async function exerciseRearMiters(page) {
   let request;
   await page.route('**/api/build/start', async route => {
     request = route.request().postDataJSON();
-    await route.fulfill({json:{job_id:'f'.repeat(32),status:'complete',input_sha256:'hash',
+    const job = request.miter_joints.includes('seat_bridge_left') ? 'e' : 'f';
+    await route.fulfill({json:{job_id:job.repeat(32),status:'complete',input_sha256:'hash',
       attempt:1,error:null,miter_joints:request.miter_joints,body_count:11,download:{}}});
   });
   await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
@@ -3767,6 +3768,32 @@ async function exerciseRearMiters(page) {
   await details.getByText('Ponticello alto → sinistra',{exact:true}).waitFor();
   await details.getByText('Distanza locale fra i tagli',{exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await workshop.waitFor({state:'hidden'});
+
+  const curved = JSON.parse(await fs.readFile(bridges,'utf8'));
+  curved.geometry.rear_triangle.bridges.seat_bridge.rise_mm = 8;
+  const loadCurved = () => page.locator('#file').setInputFiles({
+    name:'ponticello-curvo.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(curved))
+  });
+  await editAndReadPreview(page, loadCurved);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await joint.selectOption('seat_bridge_left');
+  await dialog.getByRole('button',{name:'Calcola taglio 3D'}).press('Enter');
+  await dialog.getByRole('heading',{name:'Taglio del ponticello curvo'}).waitFor();
+  await dialog.getByText(/profondità esterna .* lungo l’asse curvo/).waitFor();
+  assert.equal(await dialog.locator('#download-miter').isVisible(),false);
+  assert.equal(await dialog.locator('#miter-export-options').isVisible(),false);
+  assert.equal(await buildOptions.evaluate(node => node.open),false);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-curved-bridge-miter.png')});
+  await buildOptions.locator('summary').press('Enter');
+  await buildOptions.locator('input[value="seat_bridge_drive"]').press('Space');
+  await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(request.miter_joints, ['seat_bridge_drive','seat_bridge_left']);
+  assert.equal(request.document.geometry.rear_triangle.bridges.seat_bridge.rise_mm,8);
 }
 
 async function exerciseDropoutMiter(page) {

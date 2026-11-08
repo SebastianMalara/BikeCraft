@@ -14,6 +14,8 @@ use crate::{
     CoreError, CoreResult, Resources,
 };
 
+mod curved_bridge;
+
 type Point = [f64; 3];
 const STEPS: usize = 720;
 const EPS: f64 = 1e-8;
@@ -760,9 +762,7 @@ pub(crate) fn study_resolved(
         };
         if segment["kind"] != "line" {
             if bridge {
-                return Err(CoreError::geometry(
-                    "Bridge miter templates require a straight bridge",
-                ));
+                return curved_bridge::study(frame, stay, role, joint, reverse, measure_volume);
             }
             return Err(CoreError::geometry(
                 "Stay miters require a straight terminal segment",

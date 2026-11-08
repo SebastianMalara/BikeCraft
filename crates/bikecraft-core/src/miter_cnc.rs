@@ -105,6 +105,11 @@ struct Point {
 
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
     let machine = Machine::read(profile)?;
+    if study["source"]["path_kind"] == "arc" {
+        return Err(CoreError::geometry(
+            "La simulazione CNC X/A richiede un asse rettilineo sul tratto da sgolare.",
+        ));
+    }
     let diameter = study["source"]["diameter_mm"].as_f64().ok_or_else(|| {
         CoreError::geometry(
             "La simulazione CNC X/A richiede una sezione circolare a diametro costante.",

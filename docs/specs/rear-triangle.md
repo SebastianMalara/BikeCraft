@@ -43,7 +43,7 @@ In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` co
 }
 ```
 
-Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica del foro confronta volume asportato, diametro e asse cilindrico in nativo e STEP. Le estremità del grezzo arrivano agli assi dei foderi. Per un ponticello diritto si possono applicare le [sgolature ai due capi](miter-templates.md#sgolature-dei-ponticelli-diritti). Restano i tagli dei ponticelli curvi, gli innesti sulle curve dei foderi, le sedi per dado, le filettature e la compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica del foro confronta volume asportato, diametro e asse cilindrico in nativo e STEP. Le estremità del grezzo arrivano agli assi dei foderi. Si possono applicare le sgolature ai due capi anche sui [ponticelli curvi](miter-templates.md#sgolature-3d-dei-ponticelli-curvi), se gli innesti cadono su tratti diritti dei foderi e il taglio continuo è verificabile. Restano gli innesti sulle curve dei foderi, le sedi per dado, le filettature e la compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
 
 ## Standard e compatibilità
 

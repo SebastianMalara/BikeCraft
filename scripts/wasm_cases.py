@@ -115,6 +115,13 @@ def main():
     add('miter-round-bridge', 'frame.miter', {'document':bridge_miters,'joint':'chain_bridge_drive','template_format':'pdf'})
     add('miter-oval-bridge', 'frame.miter', {'document':bridge_miters,'joint':'seat_bridge_left','template_format':'dxf'})
     add('workshop-bridge-miters', 'frame.workshop', {'document':bridge_miters})
+    curved_bridges = json.loads((FIXTURES/'bridge_miters.json').read_text())
+    curved_bridges['geometry']['rear_triangle']['bridges']['chain_bridge']['rise_mm'] = -8
+    curved_bridges['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = 8
+    add('miter-curved-round-bridge', 'frame.miter', {'document':curved_bridges,
+        'joint':'chain_bridge_drive','measure_volume':True})
+    add('miter-curved-oval-bridge', 'frame.miter', {'document':curved_bridges,'joint':'seat_bridge_left'})
+    add('workshop-curved-bridge-miters', 'frame.workshop', {'document':curved_bridges})
     dropout_miters = json.loads((FIXTURES/'dropout_miters.json').read_text())
     add('miter-left-dropout', 'frame.miter', {'document':dropout_miters,'joint':'seat_left_dropout','template_format':'pdf'})
     add('miter-drive-dropout', 'frame.miter', {'document':dropout_miters,'joint':'chain_drive_dropout','template_format':'dxf'})

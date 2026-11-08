@@ -362,9 +362,22 @@ def miter_bounds(stay, cuts):
         if end - start <= 1e-8:
             continue
         if start > segment['s0_mm'] + 1e-8 or end < segment['s1_mm'] - 1e-8:
-            axis = unit(sub(segment['end_mm'], segment['start_mm']))
-            point = lambda s: add(segment['start_mm'], scale(axis, s-segment['s0_mm']))
-            segment = {**segment, 'start_mm':point(start), 'end_mm':point(end)}
+            if segment['kind'] == 'arc':
+                radius = segment['radius_mm']
+                center = segment['center_mm']
+                radial = sub(segment['start_mm'], center)
+                tangent = cross(segment['normal'], radial)
+
+                def point(station):
+                    angle = (station - segment['s0_mm']) / radius
+                    radial_change = -2 * math.sin(angle/2)**2
+                    return add(segment['start_mm'], add(scale(radial, radial_change), scale(tangent, math.sin(angle))))
+
+                segment = {**segment, 'start_mm':point(start), 'end_mm':point(end), 'angle_rad':(end-start)/radius}
+            else:
+                axis = unit(sub(segment['end_mm'], segment['start_mm']))
+                point = lambda s: add(segment['start_mm'], scale(axis, s-segment['s0_mm']))
+                segment = {**segment, 'start_mm':point(start), 'end_mm':point(end)}
         remaining.append(segment)
     intact = stay_bounds({**stay, 'segments':remaining}) if remaining else None
     for side in ('min','max'):

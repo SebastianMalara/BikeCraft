@@ -597,6 +597,7 @@ const miterHeadOptions = $("#miter-head-options");
 const miterRearJoints = $("#miter-rear-joints");
 const miterBridgeJoints = $("#miter-bridge-joints");
 const isBridgeMiter = () => miterBridgeJoints.contains(miterJoint.selectedOptions[0]);
+const isCurvedBridgeMiter = () => miterJoint.selectedOptions[0]?.hasAttribute("data-curved");
 const isRearMiter = () => isBridgeMiter() || miterRearJoints.contains(miterJoint.selectedOptions[0]);
 const isDropoutMiter = () => miterJoint.value.endsWith("_dropout");
 const miterHeadOverride = $("#miter-head-override");
@@ -618,7 +619,8 @@ function syncMiterExport() {
   $("#miter-paper-field").hidden = miterFormat.value !== "pdf";
   $("#miter-scale").textContent = miterExportHelp[miterFormat.value];
   miterDownload.textContent = `Scarica ${miterFormat.value.toUpperCase()} 1:1`;
-  miterDownload.disabled = !currentMiter || miterExportPending;
+  miterDownload.hidden = isCurvedBridgeMiter();
+  miterDownload.disabled = !currentMiter?.template_svg || miterExportPending;
 }
 for (const control of [miterFormat, miterPaper]) {
   control.addEventListener("change", () => {
@@ -686,6 +688,9 @@ function clearMiter() {
   miterPreview.replaceChildren();
   miterHeadSetup.hidden = true;
   miterButton.disabled = false;
+  miterButton.textContent = isCurvedBridgeMiter() ? "Calcola taglio 3D" : "Calcola dima";
+  $("#miter-hood-hint").hidden = isBridgeMiter() || miterRearJoints.disabled
+    || !miterRearJoints.querySelector("[data-hood-side][disabled]");
   syncMiterExport();
   syncMiterBuild();
 }
@@ -704,9 +709,13 @@ miterEntry.addEventListener("click", () => {
     option.toggleAttribute("data-flange", hasFlange);
     option.hidden = option.disabled = !(hasFlange || hoods?.[option.dataset.hoodSide]);
   }
-  const straightBridge = role => rear?.bridges?.[role]?.segments[0]?.kind === "line";
+  const bridgeSegment = role => rear?.bridges?.[role]?.segments[0];
   const bridgeOptions = [...miterBridgeJoints.querySelectorAll("[data-bridge]")];
-  for (const option of bridgeOptions) option.hidden = option.disabled = !straightBridge(option.dataset.bridge);
+  for (const option of bridgeOptions) {
+    const segment = bridgeSegment(option.dataset.bridge);
+    option.hidden = option.disabled = !segment;
+    option.toggleAttribute("data-curved", segment?.kind === "arc");
+  }
   miterBridgeJoints.hidden = miterBridgeJoints.disabled = bridgeOptions.every(option => option.disabled);
   if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
@@ -715,13 +724,10 @@ miterEntry.addEventListener("click", () => {
     const atDropout = choice.value.endsWith("_dropout");
     const bridge = choice.dataset.bridge;
     const role = choice.value.slice(0, -"_dropout".length);
-    choice.disabled = !hasRear || (bridge ? !straightBridge(bridge) : atDropout && rear.stays[role]?.dropout_flange?.wall_mm == null);
+    choice.disabled = !hasRear || (bridge ? !bridgeSegment(bridge) : atDropout && rear.stays[role]?.dropout_flange?.wall_mm == null);
     if (atDropout || bridge) choice.closest("label").hidden = choice.disabled;
   }
   $("#miter-rear-hint").hidden = hasRear;
-  const hoodHint = $("#miter-hood-hint");
-  hoodHint.hidden = !hasRear || dropoutOptions.every(option => !option.disabled);
-  hoodHint.textContent = "Per le giunzioni lato forcellino mancanti, indica la superficie d’innesto in Modifica carro.";
   const {head_od, head_upper_od} = lastResult.effective_geometry;
   miterHeadDiameters[0].value = head_od;
   miterHeadDiameters[1].value = head_upper_od ?? head_od;
@@ -758,7 +764,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
     const sector = result.target.flange_sector;
-    if (!result.template_svg) {
+    const curvedBridge = result.source.path_kind === "arc" && result.status === "lateral_contact";
+    if (!result.template_svg && !curvedBridge) {
       miterStatus.textContent = sector?.status === "outside_sector"
         ? "Il profilo supera il settore dichiarato. Controlla l’angolo centrale, l’ampiezza e l’attacco del fodero."
         : sector?.status === "axial_edge"
@@ -782,13 +789,28 @@ $("#miter-form").addEventListener("submit", async (event) => {
       enforceLowerMiterChoice(choice);
     }
     syncMiterBuild();
-    miterStatus.textContent = result.status === "target_end_contact"
+    miterStatus.textContent = curvedBridge
+      ? "Contorni calcolati per il modello 3D. Un ponticello curvo non ha una dima piana 1:1."
+      : result.status === "target_end_contact"
       ? "La sgolatura raggiunge il bordo del tubo bersaglio. Verifica la giunzione sul pezzo reale."
       : sector?.status === "within_sector"
       ? "I profili rientrano nel settore dichiarato. Verifica la giunzione sul pezzo reale."
       : "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.";
     const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
     const [low, high] = result.outer_depth_range_mm.map(mm.format);
+    const resultTitle = $("#miter-result-title");
+    resultTitle.textContent = curvedBridge ? "Taglio del ponticello curvo" : "Anteprima dima";
+    $("#miter-export-options").hidden = curvedBridge;
+    $("#miter-scale").hidden = curvedBridge;
+    miterPreview.hidden = curvedBridge;
+    if (curvedBridge) {
+      const radius = mm.format(result.source.bend_radius_mm);
+      $("#miter-measurements").textContent = `Raggio ${radius} mm · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
+      miterResult.hidden = false;
+      syncMiterExport();
+      resultTitle.focus();
+      return;
+    }
     const section = result.source.outside_section;
     const conicalSource = section?.kind === "round_taper";
     const source = isBridgeMiter() && section?.kind === "oval"
@@ -817,7 +839,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
     miterPreview.innerHTML = result.template_svg;
     miterResult.hidden = false;
     syncMiterExport();
-    $("#miter-result-title").focus();
+    resultTitle.focus();
   } catch (error) {
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
@@ -836,7 +858,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
   }
 });
 miterDownload.addEventListener("click", async () => {
-  if (!currentMiter || miterExportPending) return;
+  if (!currentMiter?.template_svg || miterExportPending) return;
   const {joint, template_svg: svg} = currentMiter;
   const format = miterFormat.value;
   if (format === "svg") {

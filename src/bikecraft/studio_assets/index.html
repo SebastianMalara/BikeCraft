@@ -1763,7 +1763,7 @@
   </dialog>
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
     <h2 id="miter-title">Studio di sgolatura</h2>
-    <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti a sezione esterna circolare o ovale costante, oppure tondi a conicità lineare.</p>
+    <p id="miter-help">Scegli una giunzione per studiare i contorni di taglio. Per i ponticelli curvi puoi applicare la sgolatura al modello 3D.</p>
     <form id="miter-form">
       <label class="editor-label" for="miter-joint">Giunzione</label>
       <select id="miter-joint" autofocus>
@@ -1782,7 +1782,7 @@
           <option value="chain_left_dropout" data-hood-side="left" hidden disabled>Fodero basso sinistro → forcellino</option>
           <option value="chain_drive_dropout" data-hood-side="drive" hidden disabled>Fodero basso destro → forcellino</option>
         </optgroup>
-        <optgroup id="miter-bridge-joints" label="Ponticelli diritti" hidden disabled>
+        <optgroup id="miter-bridge-joints" label="Ponticelli" hidden disabled>
           <option value="chain_bridge_drive" data-bridge="chain_bridge">Ponticello basso → fodero lato trasmissione</option>
           <option value="chain_bridge_left" data-bridge="chain_bridge">Ponticello basso → fodero sinistro</option>
           <option value="seat_bridge_drive" data-bridge="seat_bridge">Ponticello alto → fodero lato trasmissione</option>
@@ -1790,7 +1790,7 @@
         </optgroup>
       </select>
       <p id="miter-rear-hint">Dichiara il carro per calcolare le dime dei foderi.</p>
-      <p id="miter-hood-hint" hidden>Per le dime lato forcellino, indica le superfici d’innesto in Modifica carro.</p>
+      <p id="miter-hood-hint" hidden>Per le giunzioni lato forcellino mancanti, indica la superficie d’innesto in Modifica carro.</p>
       <p id="miter-hood-note" hidden>La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.</p>
       <button type="submit" id="compute-miter">Calcola dima</button>
       <details id="miter-head-options" class="advanced-controls">
@@ -1834,7 +1834,7 @@
     </section>
     <details id="miter-build-options" class="advanced-controls">
       <summary>Applica sgolature al modello 3D</summary>
-      <p>Genera una nuova revisione con le giunzioni selezionate. Calcola prima la dima. I tagli usano i diametri del progetto e il disegno resta modificabile.</p>
+      <p>Genera una nuova revisione con le giunzioni selezionate. Calcola prima il taglio o la dima. I tagli usano i diametri del progetto e il disegno resta modificabile.</p>
       <fieldset id="miter-build-selection">
         <legend>Giunzioni da tagliare</legend>
         <label><input type="checkbox" value="top_head"> Orizzontale → sterzo</label>

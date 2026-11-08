@@ -53,7 +53,14 @@ def apply_to_plan(plan, document, joints, command):
             host = rear_geometry['stays'][target['mating_stay_role']]
             span = host['segments'][target['mating_segment_index']]
             diameter = max(stay['diameter_mm'], stay.get('normal_diameter_mm', stay['diameter_mm']))
-            envelope = {'start_mm': stay['start_mm'], 'end_mm': stay['end_mm'], 'outside_diameters_mm': [diameter]*2}
+            start, end = stay['start_mm'], stay['end_mm']
+            if source.get('path_kind') == 'arc':
+                sag = math.dist(stay['center_mm'], scale(add(start, end), .5))
+                padding = sag + diameter / 2
+                direction = unit(sub(end, start))
+                start, end = sub(start, scale(direction, padding)), add(end, scale(direction, padding))
+                diameter = 2 * padding
+            envelope = {'start_mm': start, 'end_mm': end, 'outside_diameters_mm': [diameter]*2}
             if not rear_triangle_cad.clear_outside_span(host, envelope, span['s0_mm'], span['s1_mm']):
                 raise ValueError(f'{joint}: il ponticello può toccare il fodero anche fuori dal tratto d’innesto.')
         elif rear:
@@ -71,8 +78,11 @@ def apply_to_plan(plan, document, joints, command):
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
         if bridge and (hole := stay.get('brake_hole')):
             center = stay['length_mm'] / 2
-            radius = hole['diameter_mm'] / 2
-            previous.append([center - radius, center + radius])
+            half_span = hole['diameter_mm'] / 2
+            if bend := stay['segments'][0].get('radius_mm'):
+                # At the innermost radius, the drill disk spans the largest angle.
+                half_span = bend * math.asin(half_span / (bend - stay['diameter_mm']/2))
+            previous.append([center - half_span, center + half_span])
         for port in plan.get('cable_port_cuts', {}).get(role, ()):
             tube_start = plan['geometry']['tubes'][role]['start']
             station = dot(sub(port['centerline_mm'], tube_start), port['tangent'])
