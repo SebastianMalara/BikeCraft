@@ -585,7 +585,8 @@ const cargo = bindCargo({
   panel: $("#cargo-panel"),
   dialogs: {frame_bag: $("#frame-bag-dialog"), rack_load: $("#rack-load-dialog")},
   apply: (changes, onSuccess, onError) => commitProjectEdit(
-    "assembly.cargo", {changes}, "Borse e carichi aggiornati.", onSuccess, onError),
+    "assembly.cargo", {changes}, {id:"cargo.updated"}, onSuccess, onError),
+  reportFailure: error => status(error, true),
 });
 
 const cables = bindCables({

@@ -800,84 +800,84 @@
     </form>
   </dialog>
   <dialog id="frame-bag-dialog" class="cargo-dialog" aria-labelledby="frame-bag-title">
-    <h2 id="frame-bag-title">Borsa nel triangolo</h2>
-    <p>Genera una sagoma dal telaio oppure modifica i vertici di una sagoma già salvata.</p>
+    <h2 id="frame-bag-title" data-l10n="cargo.bag.title">Borsa nel triangolo</h2>
+    <p data-l10n="cargo.bag.help">Genera una sagoma dal telaio oppure modifica i vertici di una sagoma già salvata.</p>
     <form>
       <div class="input-grid">
-        <label>Larghezza (mm)<input name="width_mm" type="number" min="20" max="220" step="any" required autofocus></label>
-        <label>Margine dalla sagoma del telaio (mm)<input name="gap_mm" type="number" min="0" max="60" step="any" required></label>
+        <label data-l10n="cargo.field.width">Larghezza (mm)<input name="width_mm" type="number" min="20" max="220" step="any" required autofocus></label>
+        <label data-l10n="cargo.bag.gap">Margine dalla sagoma del telaio (mm)<input name="gap_mm" type="number" min="0" max="60" step="any" required></label>
       </div>
       <details>
-        <summary>Posizione e sagoma</summary>
+        <summary data-l10n="cargo.bag.position">Posizione e sagoma</summary>
         <div class="input-grid">
-          <label>Spostamento avanti (mm)<input name="offset_x_mm" type="number" min="-300" max="300" step="any" required></label>
-          <label>Spostamento in alto (mm)<input name="offset_z_mm" type="number" min="-300" max="300" step="any" required></label>
+          <label data-l10n="cargo.field.forward">Spostamento avanti (mm)<input name="offset_x_mm" type="number" min="-300" max="300" step="any" required></label>
+          <label data-l10n="cargo.bag.up">Spostamento in alto (mm)<input name="offset_z_mm" type="number" min="-300" max="300" step="any" required></label>
         </div>
-        <label class="cargo-checkbox"><input id="bag-custom" type="checkbox"> Usa una sagoma personalizzata</label>
-        <p id="bag-custom-hint">Salva prima la sagoma generata, poi riapri la borsa per modificarne i vertici.</p>
+        <label class="cargo-checkbox" data-l10n="cargo.bag.custom"><input id="bag-custom" type="checkbox"> Usa una sagoma personalizzata</label>
+        <p id="bag-custom-hint" data-l10n="cargo.bag.customHint">Salva prima la sagoma generata, poi riapri la borsa per modificarne i vertici.</p>
         <div id="bag-points-panel" hidden>
-          <p>Inserisci i vertici in ordine lungo il bordo convesso. Il movimento centrale è l’origine delle coordinate.</p>
+          <p data-l10n="cargo.bag.verticesHelp">Inserisci i vertici in ordine lungo il bordo convesso. Il movimento centrale è l’origine delle coordinate.</p>
           <ol id="bag-points"></ol>
-          <button id="bag-add-point" type="button">Aggiungi vertice</button>
+          <button id="bag-add-point" type="button" data-l10n="cargo.bag.addVertex">Aggiungi vertice</button>
         </div>
       </details>
       <p role="alert" hidden></p>
       <div class="actions">
-        <button data-cargo-remove type="button">Rimuovi borsa</button>
-        <button data-cargo-close type="button">Annulla</button>
-        <button type="submit" class="primary">Salva borsa</button>
+        <button data-cargo-remove type="button" data-l10n="cargo.bag.remove">Rimuovi borsa</button>
+        <button data-cargo-close type="button" data-l10n="common.cancel">Annulla</button>
+        <button type="submit" class="primary" data-l10n="cargo.bag.save">Salva borsa</button>
       </div>
     </form>
   </dialog>
   <dialog id="rack-load-dialog" class="cargo-dialog" aria-labelledby="rack-load-title">
-    <h2 id="rack-load-title">Carico sul portapacchi</h2>
-    <p>L’ingombro si appoggia al piano della piattaforma e ne segue l’inclinazione.</p>
+    <h2 id="rack-load-title" data-l10n="cargo.load.title">Carico sul portapacchi</h2>
+    <p data-l10n="cargo.load.help">L’ingombro si appoggia al piano della piattaforma e ne segue l’inclinazione.</p>
     <form>
       <div class="input-grid">
-        <label>Lunghezza (mm)<input name="length_mm" type="number" min="40" max="550" step="any" required autofocus></label>
-        <label>Larghezza (mm)<input name="width_mm" type="number" min="40" max="380" step="any" required></label>
-        <label>Altezza (mm)<input name="height_mm" type="number" min="25" max="400" step="any" required></label>
+        <label data-l10n="cargo.field.length">Lunghezza (mm)<input name="length_mm" type="number" min="40" max="550" step="any" required autofocus></label>
+        <label data-l10n="cargo.field.width">Larghezza (mm)<input name="width_mm" type="number" min="40" max="380" step="any" required></label>
+        <label data-l10n="cargo.field.height">Altezza (mm)<input name="height_mm" type="number" min="25" max="400" step="any" required></label>
       </div>
       <details>
-        <summary>Spostamento sulla piattaforma</summary>
+        <summary data-l10n="cargo.load.position">Spostamento sulla piattaforma</summary>
         <div class="input-grid">
-          <label>Spostamento avanti (mm)<input name="offset_mm" type="number" min="-350" max="350" step="any" required></label>
-          <label>Spostamento a sinistra (mm)<input name="lateral_mm" type="number" min="-180" max="180" step="any" required></label>
+          <label data-l10n="cargo.field.forward">Spostamento avanti (mm)<input name="offset_mm" type="number" min="-350" max="350" step="any" required></label>
+          <label data-l10n="cargo.load.left">Spostamento a sinistra (mm)<input name="lateral_mm" type="number" min="-180" max="180" step="any" required></label>
         </div>
       </details>
       <p role="alert" hidden></p>
       <div class="actions">
-        <button data-cargo-remove type="button">Rimuovi carico</button>
-        <button data-cargo-close type="button">Annulla</button>
-        <button type="submit" class="primary">Salva carico</button>
+        <button data-cargo-remove type="button" data-l10n="cargo.load.remove">Rimuovi carico</button>
+        <button data-cargo-close type="button" data-l10n="common.cancel">Annulla</button>
+        <button type="submit" class="primary" data-l10n="cargo.load.save">Salva carico</button>
       </div>
     </form>
   </dialog>
   <template id="pannier-dialog-template">
     <dialog class="cargo-dialog">
       <h2></h2>
-      <p>La borsa segue il bordo della piattaforma. La posizione degli agganci è di studio.</p>
+      <p data-l10n="cargo.pannier.help">La borsa segue il bordo della piattaforma. La posizione degli agganci è di studio.</p>
       <form>
         <div class="input-grid">
-          <label>Lunghezza (mm)<input name="length_mm" type="number" min="80" max="450" step="any" required autofocus></label>
-          <label>Profondità laterale (mm)<input name="width_mm" type="number" min="35" max="250" step="any" required></label>
-          <label>Altezza (mm)<input name="height_mm" type="number" min="80" max="450" step="any" required></label>
+          <label data-l10n="cargo.field.length">Lunghezza (mm)<input name="length_mm" type="number" min="80" max="450" step="any" required autofocus></label>
+          <label data-l10n="cargo.pannier.depth">Profondità laterale (mm)<input name="width_mm" type="number" min="35" max="250" step="any" required></label>
+          <label data-l10n="cargo.field.height">Altezza (mm)<input name="height_mm" type="number" min="80" max="450" step="any" required></label>
         </div>
         <details>
-          <summary>Posizione rispetto alla piattaforma</summary>
+          <summary data-l10n="cargo.pannier.position">Posizione rispetto alla piattaforma</summary>
           <div class="input-grid">
-            <label>Spostamento avanti (mm)<input name="offset_mm" type="number" min="-280" max="240" step="any" required></label>
-            <label>Abbassamento dal piano (mm)<input name="drop_mm" type="number" min="-100" max="200" step="any" required></label>
-            <label>Distanza dal bordo (mm)<input name="rail_gap_mm" type="number" min="-30" max="120" step="any" required></label>
+            <label data-l10n="cargo.field.forward">Spostamento avanti (mm)<input name="offset_mm" type="number" min="-280" max="240" step="any" required></label>
+            <label data-l10n="cargo.pannier.drop">Abbassamento dal piano (mm)<input name="drop_mm" type="number" min="-100" max="200" step="any" required></label>
+            <label data-l10n="cargo.pannier.edgeGap">Distanza dal bordo (mm)<input name="rail_gap_mm" type="number" min="-30" max="120" step="any" required></label>
           </div>
-          <p>Una distanza negativa porta il lato interno della borsa sotto il bordo.</p>
+          <p data-l10n="cargo.pannier.gapHelp">Una distanza negativa porta il lato interno della borsa sotto il bordo.</p>
         </details>
         <p role="alert" hidden></p>
         <div class="actions">
-          <button data-cargo-copy type="button">Copia misure dall’altro lato</button>
-          <button data-cargo-remove type="button">Rimuovi borsa laterale</button>
-          <button data-cargo-close type="button">Annulla</button>
-          <button type="submit" class="primary">Salva borsa laterale</button>
+          <button data-cargo-copy type="button" data-l10n="cargo.pannier.copy">Copia misure dall’altro lato</button>
+          <button data-cargo-remove type="button" data-l10n="cargo.pannier.remove">Rimuovi borsa laterale</button>
+          <button data-cargo-close type="button" data-l10n="common.cancel">Annulla</button>
+          <button type="submit" class="primary" data-l10n="cargo.pannier.save">Salva borsa laterale</button>
         </div>
       </form>
     </dialog>
@@ -908,18 +908,18 @@
     <button id="rack-open" type="button" disabled data-l10n="rack.configure">Configura portapacchi</button>
     <div id="rack-summary" hidden></div>
     <details id="cargo-panel">
-      <summary>Borse e carichi</summary>
+      <summary data-l10n="cargo.heading">Borse e carichi</summary>
       <div class="actions">
-        <button id="frame-bag-open" type="button" disabled>Configura borsa</button>
-        <button id="rack-load-open" type="button" aria-describedby="rack-load-hint" disabled>Configura carico</button>
+        <button id="frame-bag-open" type="button" disabled data-l10n="cargo.bag.configure">Configura borsa</button>
+        <button id="rack-load-open" type="button" aria-describedby="rack-load-hint" disabled data-l10n="cargo.load.configure">Configura carico</button>
       </div>
-      <p id="rack-load-hint">Configura un portapacchi per aggiungere il carico.</p>
+      <p id="rack-load-hint" data-l10n="cargo.load.requiresRack">Configura un portapacchi per aggiungere il carico.</p>
       <div id="cargo-summary" hidden></div>
       <details id="panniers-panel">
-        <summary>Borse laterali</summary>
+        <summary data-l10n="cargo.pannier.heading">Borse laterali</summary>
         <div class="actions">
-          <button id="pannier-left-open" type="button" aria-describedby="rack-load-hint" disabled>Borsa sinistra</button>
-          <button id="pannier-right-open" type="button" aria-describedby="rack-load-hint" disabled>Borsa destra</button>
+          <button id="pannier-left-open" type="button" aria-describedby="rack-load-hint" disabled data-l10n="cargo.pannier.leftEntry">Borsa sinistra</button>
+          <button id="pannier-right-open" type="button" aria-describedby="rack-load-hint" disabled data-l10n="cargo.pannier.rightEntry">Borsa destra</button>
         </div>
         <div id="panniers-summary" hidden></div>
       </details>

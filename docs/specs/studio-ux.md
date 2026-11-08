@@ -773,3 +773,9 @@ Distinta e riferimenti di officina, studio CNC ed editor del carro localizzano c
 ## Lingua della distinta e delle masse
 
 Distinta, editor delle masse, baricentri e reazioni a terra localizzano controlli, stati, riepiloghi numerici e correzioni. Il cambio lingua mantiene la voce selezionata e conserva fonti, identificativi e valori nel progetto. I rapporti JSON e CSV conservano il contratto del motore.
+
+Anche l’editor delle tolleranze degli appoggi e i relativi esiti seguono la lingua di Studio. La prova applica, corregge e rimuove le tolleranze preservando la fonte dichiarata e le reazioni nominali.
+
+## Lingua di borse e carichi
+
+Borsa nel triangolo, carico sul portapacchi e borse laterali localizzano quote, avvisi, percentuali e controlli di interferenza. La prova riapre i campi avanzati dopo un errore, conserva le coordinate salvate e riapre il JSON con gli stessi ingombri.

@@ -1,5 +1,7 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const pannierDefaults = {length_mm: 260, width_mm: 110, height_mm: 300, offset_mm: -15, drop_mm: 25, rail_gap_mm: 12};
-const pannierLabels = {pannier_left: "Borsa laterale sinistra", pannier_right: "Borsa laterale destra"};
+const pannierLabels = {pannier_left: "cargo.pannier.left", pannier_right: "cargo.pannier.right"};
 const mirror = {pannier_left: "pannier_right", pannier_right: "pannier_left"};
 const defaults = {
   frame_bag: {width_mm: 64, gap_mm: 12, offset_x_mm: 0, offset_z_mm: 0},
@@ -7,17 +9,20 @@ const defaults = {
   pannier_left: pannierDefaults,
   pannier_right: pannierDefaults,
 };
-const labels = {down_tube: "Obliquo", head_tube: "Sterzo", top_tube: "Orizzontale", seat_tube: "Piantone",
-  rear_tire: "Gomma posteriore", rear_fender: "Parafango posteriore", rack_load: "Carico sulla piattaforma"};
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const percent = new Intl.NumberFormat("it-IT", {style: "percent", maximumFractionDigits: 1});
-const messages = {
-  "The requested inset leaves no frame bag outline.": "Il margine richiesto non lascia spazio per una sagoma. Riduci il margine.",
-  "Frame bag outline must be a strictly convex polygon.": "I vertici devono formare un contorno convesso, senza incroci o punti duplicati.",
-  "Rack cargo requires a configured rear rack.": "Il carico richiede un portapacchi posteriore.",
+const clearanceTargets = new Set(["down_tube", "head_tube", "top_tube", "seat_tube",
+  "rear_tire", "rear_fender", "rack_load"]);
+const errors = {
+  "The requested inset leaves no frame bag outline.": "cargo.error.inset",
+  "Frame bag outline must be a strictly convex polygon.": "cargo.error.convex",
+  "Rack cargo requires a configured rear rack.": "cargo.error.rack",
+  "An open frame requires a custom frame bag outline.": "cargo.error.openFrame",
+  "Invalid frame bag dimensions.": "cargo.error.bagDimensions",
+  "Invalid rack load dimensions.": "cargo.error.loadDimensions",
+  "Invalid pannier dimensions.": "cargo.error.pannierDimensions",
 };
+const lowerBound = value => number(Math.floor(value * 100) / 100);
 
-export function bindCargo({panel, dialogs, apply}) {
+export function bindCargo({panel, dialogs, apply, reportFailure}) {
   const entry = {
     frame_bag: panel.querySelector("#frame-bag-open"),
     rack_load: panel.querySelector("#rack-load-open"),
@@ -33,7 +38,8 @@ export function bindCargo({panel, dialogs, apply}) {
     dialog.id = kind.replace("_", "-") + "-dialog";
     const heading = dialog.querySelector("h2");
     heading.id = dialog.id + "-title";
-    heading.textContent = title;
+    bindMessage(heading, title);
+    for (const node of dialog.querySelectorAll("[data-l10n]")) bindMessage(node, node.dataset.l10n);
     dialog.setAttribute("aria-labelledby", heading.id);
     template.before(dialog);
     dialogs[kind] = dialog;
@@ -63,7 +69,7 @@ export function bindCargo({panel, dialogs, apply}) {
 
   function updatePoints() {
     [...points.children].forEach((row, index) => {
-      row.querySelector("strong").textContent = "Vertice " + (index + 1);
+      bindMessage(row.querySelector("strong"), "cargo.bag.vertex", {index:index + 1});
       row.querySelector("button").disabled = points.children.length <= 3;
     });
     add.disabled = points.children.length >= 12;
@@ -73,9 +79,9 @@ export function bindCargo({panel, dialogs, apply}) {
     const row = document.createElement("li");
     row.innerHTML = `<strong></strong>
       <div class="input-grid">
-        <label>X avanti (mm)<input type="number" min="-1200" max="1200" step="any" required></label>
-        <label>Z in alto (mm)<input type="number" min="-1200" max="1200" step="any" required></label>
-      </div><div class="actions"><button type="button">Rimuovi vertice</button></div>`;
+        <label>${text("cargo.bag.vertexX")}<input type="number" min="-1200" max="1200" step="any" required></label>
+        <label>${text("cargo.bag.vertexZ")}<input type="number" min="-1200" max="1200" step="any" required></label>
+      </div><div class="actions"><button type="button">${text("cargo.bag.removeVertex")}</button></div>`;
     const coordinates = row.querySelectorAll("input");
     coordinates[0].value = x;
     coordinates[1].value = z;
@@ -98,13 +104,17 @@ export function bindCargo({panel, dialogs, apply}) {
 
   function showError(dialog, error) {
     const alert = dialog.querySelector('[role="alert"]');
-    const message = error?.message || "";
-    alert.textContent = messages[message] || message;
+    const message = error?.message ?? "";
+    const key = errors[message];
+    bindMessage(alert, key);
+    if (!key) alert.textContent = message;
     alert.hidden = !message;
     if (message) {
+      if (key === "cargo.error.convex") dialog.querySelector("details").open = true;
       alert.tabIndex = -1;
       alert.focus();
     }
+    return alert.textContent;
   }
 
   function fill(kind, record) {
@@ -152,7 +162,7 @@ export function bindCargo({panel, dialogs, apply}) {
     busy = true;
     updateButtons();
     showError(dialogs[kind]);
-    await apply({[kind]: value}, () => close(kind), error => showError(dialogs[kind], error));
+    await apply({[kind]: value}, () => close(kind), error => reportFailure(showError(dialogs[kind], error)));
     busy = false;
     updateButtons();
   }
@@ -187,17 +197,19 @@ export function bindCargo({panel, dialogs, apply}) {
   custom.addEventListener("change", toggleCustom);
   add.addEventListener("click", () => addVertex([0, 0]).focus());
 
-  function renderPart(container, title, status, clearance) {
+  function renderPart(container, title, status, clearance, values) {
     const heading = document.createElement("h4");
-    heading.textContent = title;
+    bindMessage(heading, title);
     const note = document.createElement("p");
-    note.textContent = status;
+    bindMessage(note, status, values);
     const list = document.createElement("ul");
     for (const [key, report] of Object.entries(clearance)) {
       const item = document.createElement("li");
-      const value = {separated: "Almeno " + mm.format(Math.floor(report.lower_mm * 100) / 100) + " mm di luce",
-        overlap: "Sovrapposizione", indeterminate: "Luce indeterminata"}[report.status];
-      item.textContent = (labels[key] ?? "Borraccia " + key.replace(/_bottle$/, "")) + " · " + value;
+      bindMessage(item, "cargo.clearance.row", () => ({
+        part:clearanceTargets.has(key) ? text("cargo.target." + key)
+          : text("cargo.target.bottle", {id:key.replace(/_bottle$/, "")}),
+        result:text("cargo.clearance." + report.status, {distance:lowerBound(report.lower_mm)}),
+      }));
       list.append(item);
     }
     container.append(heading, note, list);
@@ -215,30 +227,31 @@ export function bindCargo({panel, dialogs, apply}) {
         if (rack) entry[kind].removeAttribute("aria-describedby");
         else entry[kind].setAttribute("aria-describedby", hint.id);
       }
-      entry.frame_bag.textContent = saved.frame_bag ? "Modifica borsa" : "Configura borsa";
-      entry.rack_load.textContent = saved.rack_load ? "Modifica carico" : "Configura carico";
+      bindMessage(entry.frame_bag, saved.frame_bag ? "cargo.bag.edit" : "cargo.bag.configure");
+      bindMessage(entry.rack_load, saved.rack_load ? "cargo.load.edit" : "cargo.load.configure");
       summary.hidden = !report;
       summary.replaceChildren();
-      if (report?.frame_bag) renderPart(summary, "Borsa nel triangolo",
-        report.frame_bag.placement === "inside_reference" ? "Sagoma all’interno del riferimento telaio." : "Sagoma oltre il riferimento telaio.",
+      if (report?.frame_bag) renderPart(summary, "cargo.bag.title",
+        report.frame_bag.placement === "inside_reference" ? "cargo.bag.inside" : "cargo.bag.outside",
         report.frame_bag.clearance);
-      if (report?.rack_load) renderPart(summary, "Carico sul portapacchi",
-        {contained: "Base interamente sulla piattaforma.", no_contact: "Base fuori dalla piattaforma.",
-          overhang: "Sbalzo. Base sulla piattaforma " + percent.format(report.rack_load.deck_coverage_fraction) + "."}[report.rack_load.support],
-        report.rack_load.clearance);
+      if (report?.rack_load) renderPart(summary, "cargo.load.title",
+        {contained:"cargo.load.contained", no_contact:"cargo.load.noContact", overhang:"cargo.load.overhang"}[report.rack_load.support],
+        report.rack_load.clearance, () => ({coverage:number(report.rack_load.deck_coverage_fraction * 100, 1) + "%"}));
       panniersSummary.replaceChildren();
       panniersSummary.hidden = !report?.pannier_left && !report?.pannier_right;
       for (const [kind, title] of Object.entries(pannierLabels)) {
         const bag = report?.[kind];
         if (!bag) continue;
         const sweep = bag.shoe_sweep;
-        const foot = {
-          not_evaluated: "Scarpa non valutata. Configura la scarpa di questo lato in Trasmissione.",
-          separated: "Scarpa · Almeno " + mm.format(Math.floor((sweep.lower_mm ?? 0) * 100) / 100) + " mm di luce sul giro.",
-          overlap: "Scarpa · Sovrapposizione con pedivella destra a " + mm.format(sweep.witness_angle_deg ?? 0) + "°.",
-          indeterminate: "Scarpa · Luce indeterminata sul giro di pedale.",
+        const status = {
+          not_evaluated:"cargo.pannier.shoeUnknown", separated:"cargo.pannier.shoeSeparated",
+          overlap:"cargo.pannier.shoeOverlap", indeterminate:"cargo.pannier.shoeIndeterminate",
         }[sweep.status];
-        renderPart(panniersSummary, title, foot, bag.clearance);
+        renderPart(panniersSummary, title, status, bag.clearance, () => ({
+          distance:lowerBound(sweep.lower_mm ?? 0),
+          side:text(kind === "pannier_left" ? "cargo.pannier.sideLeft" : "cargo.pannier.sideRight"),
+          angle:number(sweep.witness_angle_deg ?? 0),
+        }));
       }
       updateButtons();
     },

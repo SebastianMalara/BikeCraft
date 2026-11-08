@@ -848,6 +848,111 @@ async function exerciseBcadImport(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),reopened.document);
 }
 
+async function exerciseCargoEnglish(page, capture = "") {
+  const language = async locale => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(locale);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await language('en');
+  if (!await page.locator('#panel-tubes[open]').count()) await openPanel(page, 'panel-tubes', 'Enter');
+  if (!await page.locator('#accessories-panel[open]').count()) await page.locator('#accessories-panel > summary').press('Enter');
+  const section = page.locator('#cargo-panel');
+  if (!await section.evaluate(el => el.open)) await section.getByText('Bags and loads', {exact:true}).press('Enter');
+  await section.getByText('Configure a rear rack to add a load.', {exact:true}).waitFor();
+  assert.equal(await section.getByRole('button', {name:'Configure load'}).isDisabled(), true);
+  await section.getByRole('button', {name:'Configure bag'}).press('Enter');
+  const bag = page.getByRole('dialog', {name:'Frame bag'});
+  const bagSave = bag.getByRole('button', {name:'Save bag', exact:true});
+  assert.equal(await bag.getByLabel('Width (mm)').evaluate(el => el === document.activeElement), true);
+  const generated = await editAndReadPreview(page, () => bagSave.press('Enter'));
+  await bag.waitFor({state:'hidden'});
+  await section.getByText(/Down tube · At least .* mm of clearance/).waitFor();
+  await section.getByRole('button', {name:'Edit bag', exact:true}).press('Enter');
+  const bagDetails = bag.getByText('Position and outline', {exact:true});
+  await bagDetails.press('Space');
+  await bag.getByLabel('Use a custom outline').press('Space');
+  const vertices = bag.locator('#bag-points > li');
+  assert.equal(await vertices.nth(0).locator('strong').textContent(), 'Vertex 1');
+  const vertex = vertices.nth(0);
+  const x = vertex.getByLabel('X forward (mm)');
+  const z = vertex.getByLabel('Z up (mm)');
+  const original = [await x.inputValue(), await z.inputValue()];
+  await x.fill(await vertices.nth(1).getByLabel('X forward (mm)').inputValue());
+  await z.fill(await vertices.nth(1).getByLabel('Z up (mm)').inputValue());
+  await bagDetails.press('Enter');
+  await bagSave.press('Enter');
+  const error = bag.getByRole('alert');
+  await error.filter({hasText:/vertices must form a convex outline/}).waitFor();
+  assert.equal(await error.evaluate(el => el === document.activeElement), true);
+  assert.equal(await x.isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), generated.document);
+  if (capture) await bag.screenshot({path:path.join(artifacts, `bikecraft-ux-cargo-english-${capture}.png`)});
+  await x.fill(original[0]);
+  await z.fill(original[1]);
+  const custom = await editAndReadPreview(page, () => bagSave.press('Enter'));
+  await bag.waitFor({state:'hidden'});
+  assert.equal(custom.document.cargo.frame_bag.outline_mm.length, 4);
+  assert.equal(await section.getByRole('button', {name:'Edit bag', exact:true}).evaluate(el => el === document.activeElement), true);
+
+  await page.locator('#rack-open').press('Enter');
+  const rack = page.locator('#rack-dialog');
+  await editAndReadPreview(page, () => rack.getByRole('button', {name:'Save rack', exact:true}).press('Enter'));
+  await rack.waitFor({state:'hidden'});
+  await section.getByRole('button', {name:'Configure load', exact:true}).press('Enter');
+  const load = page.getByRole('dialog', {name:'Rack load'});
+  await load.getByLabel('Length (mm)').fill('360');
+  await load.getByText('Offset on the rack deck', {exact:true}).press('Enter');
+  await load.getByLabel('Left offset (mm)').fill('2.5');
+  const loaded = await editAndReadPreview(page, () => load.getByRole('button', {name:'Save load'}).press('Enter'));
+  await load.waitFor({state:'hidden'});
+  assert.equal(loaded.document.cargo.rack_load.lateral_mm, 2.5);
+  assert.equal(loaded.cargo.rack_load.support, 'overhang');
+  const coverage = loaded.cargo.rack_load.deck_coverage_fraction;
+  const percent = locale => new Intl.NumberFormat(locale, {style:'percent', maximumFractionDigits:1}).format(coverage);
+  await section.getByText(`Overhang. ${percent('en')} of the base is on the rack deck.`, {exact:true}).waitFor();
+
+  const panniers = page.locator('#panniers-panel');
+  await panniers.getByText('Panniers', {exact:true}).press('Enter');
+  await panniers.getByRole('button', {name:'Right pannier', exact:true}).press('Enter');
+  const right = page.getByRole('dialog', {name:'Right pannier'});
+  const rightDetails = right.getByText('Position relative to the rack deck', {exact:true});
+  await rightDetails.press('Enter');
+  const gap = right.getByLabel('Gap from deck edge (mm)');
+  await gap.fill('121');
+  await rightDetails.press('Enter');
+  const rightSave = right.getByRole('button', {name:'Save pannier'});
+  await rightSave.press('Enter');
+  assert.equal(await gap.isVisible(), true);
+  assert.equal(await gap.inputValue(), '121');
+  await gap.fill('12');
+  await right.getByLabel('Forward offset (mm)').fill('65.5');
+  await editAndReadPreview(page, () => rightSave.press('Enter'));
+  await right.waitFor({state:'hidden'});
+  await panniers.getByText(/Shoe clearance not evaluated/).waitFor();
+  await panniers.getByRole('button', {name:'Left pannier', exact:true}).press('Enter');
+  const left = page.getByRole('dialog', {name:'Left pannier'});
+  await left.getByRole('button', {name:'Copy dimensions from the other side'}).press('Enter');
+  await left.getByText('Position relative to the rack deck', {exact:true}).press('Enter');
+  assert.equal(await left.getByLabel('Forward offset (mm)').inputValue(), '65.5');
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await left.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  const paired = await editAndReadPreview(page, () => left.getByRole('button', {name:'Save pannier'}).press('Enter'));
+  await left.waitFor({state:'hidden'});
+  assert.deepEqual(paired.document.cargo.pannier_left, paired.document.cargo.pannier_right);
+  assert.deepEqual(paired.document.cargo.frame_bag, custom.document.cargo.frame_bag);
+  assert.deepEqual(paired.document.cargo.rack_load, loaded.document.cargo.rack_load);
+  await language('it');
+  await section.getByText(`Sbalzo. Base sulla piattaforma ${percent('it')}.`, {exact:true}).waitFor();
+  await language('en');
+  await section.getByText(`Overhang. ${percent('en')} of the base is on the rack deck.`, {exact:true}).waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const saved = await download.path();
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(saved));
+  assert.deepEqual(reopened.document, paired.document);
+}
+
 async function exercisePanniers(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   await page.locator('#accessories-panel > summary').press('Enter');
@@ -8216,6 +8321,13 @@ async function run() {
     await cargoPage.goto(studioUrl.href);
     await waitUntilReady(cargoPage);
     await exerciseCargo(cargoPage);
+    const cargoEnglish = await browser.newPage({viewport:{width:720,height:500}});
+    cargoEnglish.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cargoEnglish);
+    await cargoEnglish.goto(studioUrl.href);
+    await waitUntilReady(cargoEnglish);
+    await exerciseCargoEnglish(cargoEnglish, 'reflow');
+    await cargoEnglish.close();
 
     const cablePage = await browser.newPage({viewport: {width: 390, height: 844}});
     cablePage.on('pageerror', (error) => pageErrors.push(error.message));
