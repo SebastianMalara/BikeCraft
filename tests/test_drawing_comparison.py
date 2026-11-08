@@ -72,6 +72,19 @@ async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path)
     args = [sys.executable,'-m','bikecraft.cli','drawing-compare',str(current_path),str(reference_path),
             '--anchor','rear_axle','--format','csv']
     assert subprocess.check_output(args) == result['csv'].encode('utf-8')
+    english = native_runtime.drawing_compare(current, reference, 'rear_axle', language='en')
+    assert native_runtime.drawing_compare(current, reference, 'rear_axle', language='it') == result
+    assert english['view_box'] == result['view_box']
+    assert english['reference_offset_mm'] == result['reference_offset_mm']
+    assert ET.fromstring(english['svg']).attrib['aria-label'] == 'Geometry comparison'
+    def paths(result):
+        return [node.attrib['d'] for node in ET.fromstring(result['svg']).iter('{http://www.w3.org/2000/svg}path')]
+    assert paths(english) == paths(result)
+    for row, original in zip(csv.DictReader(io.StringIO(english['csv'])), parsed, strict=True):
+        assert {key: value for key, value in row.items() if key != 'label'} == {
+            key: value for key, value in original.items() if key != 'label'}
+    assert 'Wheelbase in frame coordinates' in english['csv']
+    assert subprocess.check_output([*args, '--language', 'en']) == english['csv'].encode('utf-8')
     env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
     server = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(server) as (reader, writer):
@@ -82,6 +95,11 @@ async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path)
             })
             assert not response.isError
             assert decode_result(response)['csv'] == result['csv']
+            response = await session.call_tool('drawing_compare', {
+                'current':current, 'reference':reference, 'anchor':'rear_axle', 'language':'en',
+            })
+            assert not response.isError
+            assert decode_result(response) == english
 
 
 def test_current_layer_and_validation():
@@ -109,6 +127,7 @@ def test_calibration_recovers_rotation_scale_and_third_point():
     result = native_runtime.photo_calibration((1200,800), src[:2], dst[:2])
     assert result['scale_mm_per_px'] == pytest.approx(scale)
     assert result['rotation_svg_deg'] == pytest.approx(math.degrees(angle))
+    assert native_runtime.photo_calibration((1200,800), src[:2], dst[:2], language='en') == result
     a,b,c,d,e,f = result['matrix_svg']
     x,y = src[2]
     assert (a*x+c*y+e, b*x+d*y+f) == pytest.approx(truth(src[2]),abs=1e-10)
@@ -116,3 +135,5 @@ def test_calibration_recovers_rotation_scale_and_third_point():
                              (src[:2],[(0,0),(0,0)])]:
         with pytest.raises(native_runtime.NativeCoreError):
             native_runtime.photo_calibration((1200,800),pixels,targets)
+    with pytest.raises(native_runtime.NativeCoreError, match='at least one pixel apart'):
+        native_runtime.photo_calibration((1200,800), [src[0]] * 2, dst[:2], language='en')

@@ -1,8 +1,8 @@
 //! Solve a sequence of compatible frames in one metric viewport.
 use super::{
     comparison::{nested, union, view_box},
-    preview_inner,
-    sheet::{document_revision, Style},
+    drawing_language, preview_inner,
+    sheet::{document_revision, Language, Style},
     solve_drawing,
 };
 use bikecraft_core::{CoreError, CoreResult, Resources};
@@ -60,6 +60,8 @@ struct Request {
     frame_count: usize,
     #[serde(default)]
     alignment: Alignment,
+    #[serde(default)]
+    language: Language,
 }
 
 fn default_frames() -> usize {
@@ -70,11 +72,17 @@ fn invalid(path: &str, message: impl Into<String>) -> CoreError {
     CoreError::new("validation_error", path, message)
 }
 
-fn incompatible(field: &str) -> CoreError {
+fn incompatible(field: &str, language: Language) -> CoreError {
     CoreError::new(
         "morph_incompatible",
         "/payload/to",
-        format!("I progetti devono condividere la configurazione di {field}."),
+        format!(
+            "{} {field}.",
+            language.choose(
+                "I progetti devono condividere la configurazione di",
+                "Both projects must use the same configuration for",
+            )
+        ),
     )
 }
 
@@ -86,9 +94,12 @@ fn geometry(doc: &Value, assembly: bool) -> &Value {
     }
 }
 
-fn compatible(from: &Value, to: &Value, assembly: bool) -> CoreResult<()> {
+fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> CoreResult<()> {
     if from.get("assembly_version").is_some() != to.get("assembly_version").is_some() {
-        return Err(incompatible("telaio o assieme"));
+        return Err(incompatible(
+            language.choose("telaio o assieme", "frame or assembly"),
+            language,
+        ));
     }
     if assembly {
         let mut left = from.as_object().expect("normalized assembly").clone();
@@ -98,7 +109,10 @@ fn compatible(from: &Value, to: &Value, assembly: bool) -> CoreResult<()> {
             right.shift_remove(key);
         }
         if left != right {
-            return Err(incompatible("componenti montati"));
+            return Err(incompatible(
+                language.choose("componenti montati", "fitted components"),
+                language,
+            ));
         }
     }
     let a = geometry(from, assembly)
@@ -121,7 +135,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool) -> CoreResult<()> {
                 continue;
             }
         }
-        return Err(incompatible(key));
+        return Err(incompatible(key, language));
     }
     Ok(())
 }
@@ -155,21 +169,29 @@ fn interpolate(from: &Value, to: &Value, assembly: bool, progress: f64) -> Value
 }
 
 pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let requested_language = drawing_language(payload.get("language"))?;
     let Request {
         from,
         to,
         frame_count,
         alignment,
+        language,
     } = serde_json::from_value(payload.clone()).map_err(|_| {
         invalid(
             "/payload",
-            "Indica i due progetti e le impostazioni del morph.",
+            requested_language.choose(
+                "Indica i due progetti e le impostazioni del morph.",
+                "Choose the two projects and morph settings.",
+            ),
         )
     })?;
     if !(2..=48).contains(&frame_count) {
         return Err(invalid(
             "/payload/frame_count",
-            "Scegli da 2 a 48 fotogrammi.",
+            language.choose(
+                "Scegli da 2 a 48 fotogrammi.",
+                "Choose between 2 and 48 frames.",
+            ),
         ));
     }
     let normalized = |doc: &Value, field: &str| {
@@ -180,7 +202,9 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let from = normalized(&from, "from")?;
     let to = normalized(&to, "to")?;
     let assembly = from.get("assembly_version").is_some();
-    compatible(&from, &to, assembly)?;
+    compatible(&from, &to, assembly, language)?;
+    let mut style = Style::overlay();
+    style.language = language;
     let mut bounds = None;
     let mut rendered = Vec::with_capacity(frame_count);
     let mut samples = Vec::with_capacity(frame_count);
@@ -195,15 +219,18 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             intermediate = interpolate(&from, &to, assembly, progress);
             &intermediate
         };
-        let drawing = preview_inner(document, "side", resources, None, Style::overlay()).map_err(
-            |error| {
-                CoreError::new(
-                    error.code,
-                    "/payload",
-                    format!("Fotogramma {}. {}", i + 1, error.message),
-                )
-            },
-        )?;
+        let drawing = preview_inner(document, "side", resources, None, style).map_err(|error| {
+            CoreError::new(
+                error.code,
+                "/payload",
+                format!(
+                    "{} {}. {}",
+                    language.choose("Fotogramma", "Frame"),
+                    i + 1,
+                    error.message
+                ),
+            )
+        })?;
         let [x, y, w, h] = view_box(drawing["svg"].as_str().expect("generated SVG"));
         let dx = match alignment {
             Alignment::Bb => 0.,

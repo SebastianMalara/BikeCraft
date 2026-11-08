@@ -1505,93 +1505,93 @@
     </div>
   </dialog>
   <dialog id="comparison-dialog" aria-labelledby="comparison-title" aria-describedby="comparison-help">
-    <h2 id="comparison-title">Confronta la vista laterale</h2>
-    <p id="comparison-help">Sovrapponi una revisione o una foto al progetto aperto.</p>
-    <label for="comparison-mode">Riferimento</label>
+    <h2 id="comparison-title" data-l10n="comparison.title">Confronta la vista laterale</h2>
+    <p id="comparison-help" data-l10n="comparison.help">Sovrapponi una revisione o una foto al progetto aperto.</p>
+    <label for="comparison-mode" data-l10n="comparison.reference">Riferimento</label>
     <select id="comparison-mode" autofocus>
-      <option value="revision">Revisione del progetto</option>
-      <option value="photo">Foto calibrata</option>
+      <option value="revision" data-l10n="comparison.revision">Revisione del progetto</option>
+      <option value="photo" data-l10n="comparison.photo">Foto calibrata</option>
     </select>
-    <section id="comparison-revision" aria-label="Riferimento di progetto">
+    <section id="comparison-revision" data-l10n-aria-label="comparison.revisionRegion" aria-label="Riferimento di progetto">
       <div class="actions">
-        <button id="comparison-capture" type="button">Fissa revisione corrente</button>
-        <button id="comparison-clear-reference" type="button" disabled>Rimuovi revisione</button>
+        <button id="comparison-capture" type="button" data-l10n="comparison.capture">Fissa revisione corrente</button>
+        <button id="comparison-clear-reference" type="button" disabled data-l10n="comparison.clearRevision">Rimuovi revisione</button>
       </div>
       <details class="advanced-controls" id="comparison-revision-options">
-        <summary>Apri un progetto o cambia allineamento</summary>
-        <label for="comparison-json">Progetto JSON di riferimento</label>
+        <summary data-l10n="comparison.revisionOptions">Apri un progetto o cambia allineamento</summary>
+        <label for="comparison-json" data-l10n="comparison.json">Progetto JSON di riferimento</label>
         <input id="comparison-json" type="file" accept=".json,application/json">
-        <label for="comparison-anchor">Punto di allineamento</label>
+        <label for="comparison-anchor" data-l10n="comparison.anchor">Punto di allineamento</label>
         <select id="comparison-anchor">
-          <option value="bb">Movimento centrale</option>
-          <option value="rear_axle">Asse posteriore</option>
-          <option value="front_axle">Asse anteriore</option>
-          <option value="head_top">Sommità dello sterzo</option>
+          <option value="bb" data-l10n="comparison.anchor.bb">Movimento centrale</option>
+          <option value="rear_axle" data-l10n="comparison.anchor.rear_axle">Asse posteriore</option>
+          <option value="front_axle" data-l10n="comparison.anchor.front_axle">Asse anteriore</option>
+          <option value="head_top" data-l10n="comparison.anchor.head_top">Sommità dello sterzo</option>
         </select>
       </details>
     </section>
-    <section id="comparison-photo" aria-label="Riferimento fotografico" hidden>
-      <label for="comparison-image">Foto locale (JPG, PNG o WebP)</label>
+    <section id="comparison-photo" data-l10n-aria-label="comparison.photoRegion" aria-label="Riferimento fotografico" hidden>
+      <label for="comparison-image" data-l10n="comparison.photoFile">Foto locale (JPG, PNG o WebP)</label>
       <input id="comparison-image" type="file" accept="image/jpeg,image/png,image/webp">
       <p id="comparison-photo-name"></p>
       <div id="comparison-calibration" hidden>
         <details class="advanced-controls" id="comparison-points">
-          <summary>Allinea con due punti</summary>
-          <p>Seleziona A e B sulla foto o digita le coordinate in pixel. Associa ciascun punto a un riferimento del progetto o a coordinate X/Z note.</p>
-          <label for="comparison-pick-point">Punto da posizionare</label>
+          <summary data-l10n="comparison.calibrateWith">Allinea con due punti</summary>
+          <p data-l10n="comparison.pointHelp">Seleziona A e B sulla foto o digita le coordinate in pixel. Associa ciascun punto a un riferimento del progetto o a coordinate X/Z note.</p>
+          <label for="comparison-pick-point" data-l10n="comparison.pointToPlace">Punto da posizionare</label>
           <select id="comparison-pick-point"><option value="0">A</option><option value="1">B</option></select>
-          <svg id="comparison-photo-picker" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Foto per scegliere i punti A e B"></svg>
+          <svg id="comparison-photo-picker" xmlns="http://www.w3.org/2000/svg" role="img" data-l10n-aria-label="comparison.picker" aria-label="Foto per scegliere i punti A e B"></svg>
           <div id="comparison-point-fields" class="input-grid"></div>
-          <p>Usa una foto laterale. Prospettiva e distorsione possono alterare le misure.</p>
-          <button id="comparison-calibrate" type="button">Applica calibrazione</button>
+          <p data-l10n="comparison.photoHelp">Usa una foto laterale. Prospettiva e distorsione possono alterare le misure.</p>
+          <button id="comparison-calibrate" type="button" data-l10n="comparison.applyCalibration">Applica calibrazione</button>
         </details>
         <details class="advanced-controls" id="comparison-photo-templates">
-          <summary>Template di calibrazione</summary>
-          <p>Il template salva i punti applicati. Per riusarlo, apri la stessa foto e poi il template.</p>
-          <label for="comparison-photo-template-file">Apri template di calibrazione</label>
+          <summary data-l10n="comparison.templates">Template di calibrazione</summary>
+          <p data-l10n="comparison.templateHelp">Il template salva i punti applicati. Per riusarlo, apri la stessa foto e poi il template.</p>
+          <label for="comparison-photo-template-file" data-l10n="comparison.openTemplate">Apri template di calibrazione</label>
           <input id="comparison-photo-template-file" type="file" accept=".json,application/json" disabled>
-          <div class="actions"><button id="comparison-photo-template-save" type="button" disabled>Scarica template di calibrazione</button></div>
+          <div class="actions"><button id="comparison-photo-template-save" type="button" disabled data-l10n="comparison.saveTemplate">Scarica template di calibrazione</button></div>
         </details>
-        <button id="comparison-clear-photo" type="button">Rimuovi foto</button>
+        <button id="comparison-clear-photo" type="button" data-l10n="comparison.clearPhoto">Rimuovi foto</button>
       </div>
     </section>
     <p id="comparison-status" role="status"></p>
     <div id="comparison-preview"></div>
     <p id="comparison-legend"></p>
-    <label id="comparison-opacity-row" hidden>Opacità riferimento
+    <label id="comparison-opacity-row" hidden data-l10n="comparison.opacity">Opacità riferimento
       <input id="comparison-opacity" type="range" min="0" max="100" value="55">
     </label>
     <details id="comparison-differences" class="advanced-controls" hidden>
-      <summary>Quote a confronto</summary>
+      <summary data-l10n="comparison.deltas">Quote a confronto</summary>
       <dl id="comparison-delta-list"></dl>
-      <button id="comparison-delta-download" type="button" disabled>Scarica differenze CSV</button>
+      <button id="comparison-delta-download" type="button" disabled data-l10n="comparison.downloadDeltas">Scarica differenze CSV</button>
     </details>
     <details id="comparison-morph" class="advanced-controls" hidden>
-      <summary>Morph in GIF</summary>
-      <p>Genera geometrie intermedie dalla revisione di riferimento al progetto corrente.</p>
+      <summary data-l10n="comparison.morph">Morph in GIF</summary>
+      <p data-l10n="comparison.morphHelp">Genera geometrie intermedie dalla revisione di riferimento al progetto corrente.</p>
       <form id="comparison-morph-form">
         <div class="input-grid">
-          <label>Fotogrammi<input id="morph-frames" type="number" min="2" max="48" value="12" required></label>
-          <label>Larghezza (px)<input id="morph-width" type="number" min="160" max="1200" value="800" required></label>
-          <label>Intervallo (ms)<input id="morph-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
+          <label data-l10n="comparison.frames">Fotogrammi<input id="morph-frames" type="number" min="2" max="48" value="12" required></label>
+          <label data-l10n="comparison.width">Larghezza (px)<input id="morph-width" type="number" min="160" max="1200" value="800" required></label>
+          <label data-l10n="comparison.delay">Intervallo (ms)<input id="morph-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
           <div>
-            <label for="morph-alignment">Allineamento del GIF</label>
+            <label for="morph-alignment" data-l10n="comparison.gifAlignment">Allineamento del GIF</label>
             <select id="morph-alignment">
-              <option value="bb">Movimento centrale</option>
-              <option value="rear_wheel">Bordo ruota posteriore</option>
-              <option value="center">Centro orizzontale</option>
+              <option value="bb" data-l10n="comparison.anchor.bb">Movimento centrale</option>
+              <option value="rear_wheel" data-l10n="comparison.rearWheel">Bordo ruota posteriore</option>
+              <option value="center" data-l10n="comparison.center">Centro orizzontale</option>
             </select>
           </div>
         </div>
-        <label class="choice"><input id="morph-repeat" type="checkbox" checked> Ripeti in ciclo</label>
-        <label class="choice"><input id="morph-boomerang" type="checkbox"> Torna al riferimento</label>
-        <button id="morph-download" type="submit" class="primary">Scarica morph GIF</button>
+        <label class="choice" data-l10n="comparison.repeat"><input id="morph-repeat" type="checkbox" checked> Ripeti in ciclo</label>
+        <label class="choice" data-l10n="comparison.boomerang"><input id="morph-boomerang" type="checkbox"> Torna al riferimento</label>
+        <button id="morph-download" type="submit" class="primary" data-l10n="comparison.downloadMorph">Scarica morph GIF</button>
       </form>
     </details>
     <p id="morph-status" role="status" hidden></p>
     <div class="actions">
-      <button id="comparison-close" type="button">Chiudi</button>
-      <button id="comparison-download" type="button" disabled>Scarica confronto SVG</button>
+      <button id="comparison-close" type="button" data-l10n="common.close">Chiudi</button>
+      <button id="comparison-download" type="button" disabled data-l10n="comparison.downloadSvg">Scarica confronto SVG</button>
     </div>
   </dialog>
 

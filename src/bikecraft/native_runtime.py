@@ -167,26 +167,34 @@ def construction_table(documents, fields=None):
 
 
 
-def drawing_compare(current, reference=None, anchor="bb"):
+def drawing_compare(current, reference=None, anchor="bb", *, language=None):
     payload = {"current": current, "anchor": anchor}
     if reference is not None:
         payload["reference"] = reference
+    if language is not None:
+        payload["language"] = language
     return run("studio.compare", payload)
 
 
-def photo_calibration(image_size_px, source_points_px, target_points_mm):
-    return run("studio.calibrate_photo", {
+def photo_calibration(image_size_px, source_points_px, target_points_mm, *, language=None):
+    payload = {
         "image_size_px": list(image_size_px),
         "source_points_px": [list(point) for point in source_points_px],
         "target_points_mm": [list(point) for point in target_points_mm],
-    })
+    }
+    if language is not None:
+        payload["language"] = language
+    return run("studio.calibrate_photo", payload)
 
 
 
 def morph_gif(start, end, *, frame_count=12, alignment="bb", width_px=800,
-              delay_ms=120, repeat=True, boomerang=False):
+              delay_ms=120, repeat=True, boomerang=False, language=None):
+    morph = {"from": start, "to": end, "frame_count": frame_count, "alignment": alignment}
+    if language is not None:
+        morph["language"] = language
     return run("studio.morph_gif", {
-        "morph": {"from": start, "to": end, "frame_count": frame_count, "alignment": alignment},
+        "morph": morph,
         "gif": {"width_px": width_px, "delay_ms": delay_ms, "repeat": repeat, "boomerang": boomerang},
     })
 

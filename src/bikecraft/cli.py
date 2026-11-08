@@ -168,12 +168,14 @@ def _main():
     p.add_argument('reference',type=Path)
     p.add_argument('--anchor',choices=['bb','rear_axle','front_axle','head_top'],default='bb')
     p.add_argument('--format',choices=['json','svg','csv'],default='json')
+    p.add_argument('--language',choices=['it','en'],help='Language for the comparison labels')
     p=sub.add_parser('calibrate-photo',help='Compute a photo overlay matrix from two point pairs')
     p.add_argument('calibration',type=Path,help='JSON with image_size_px, source_points_px and target_points_mm')
     p=sub.add_parser('morph',help='Export a solved geometry morph as animated GIF')
     p.add_argument('start',type=Path)
     p.add_argument('end',type=Path)
     p.add_argument('--alignment',choices=['bb','rear_wheel','center'],default='bb')
+    p.add_argument('--language',choices=['it','en'],help='Language for morph feedback')
     gif_options(p)
     p=sub.add_parser('steering-gif',help='Export sampled steering poses as a plan-view GIF')
     p.add_argument('spec',type=Path)
@@ -430,7 +432,7 @@ def _main():
         return
     if args.command=='drawing-compare':
         result = native_runtime.drawing_compare(json.loads(args.current.read_text()),
-            json.loads(args.reference.read_text()),args.anchor)
+            json.loads(args.reference.read_text()),args.anchor,language=args.language)
         if args.format == 'csv':
             sys.stdout.buffer.write(result['csv'].encode('utf-8'))
         else:
@@ -443,7 +445,7 @@ def _main():
     if args.command=='morph':
         result = native_runtime.morph_gif(json.loads(args.start.read_text()),json.loads(args.end.read_text()),
             frame_count=args.frames,alignment=args.alignment,width_px=args.width_px,
-            delay_ms=args.delay_ms,repeat=args.repeat,boomerang=args.boomerang)
+            delay_ms=args.delay_ms,repeat=args.repeat,boomerang=args.boomerang,language=args.language)
         _write_binary(result)
         return
     if args.command=='steering-gif':

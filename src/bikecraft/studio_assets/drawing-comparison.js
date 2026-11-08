@@ -1,12 +1,7 @@
-const anchorNames = {
-  bb: "Movimento centrale",
-  rear_axle: "Asse posteriore",
-  front_axle: "Asse anteriore",
-  head_top: "Sommità dello sterzo",
-};
+import {bindMessage, localizedOption, number, signedDecimal, text} from "./i18n.js";
+
+const anchorIds = ["bb", "rear_axle", "front_axle", "head_top"];
 const svgNs = "http://www.w3.org/2000/svg";
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 3});
-const signed = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 3, signDisplay: "exceptZero"});
 
 function svgElement(tag, attributes) {
   const element = document.createElementNS(svgNs, tag);
@@ -28,20 +23,19 @@ function inputField(name, min) {
 function pointFields(point, defaultAnchor) {
   const field = document.createElement("fieldset");
   const legend = document.createElement("legend");
-  legend.textContent = "Punto " + point;
+  bindMessage(legend, "comparison.point", {point});
   const x = inputField(point + " · X (px)", 0);
   const y = inputField(point + " · Y (px)", 0);
   const pixels = document.createElement("div");
   pixels.className = "input-grid";
   pixels.append(x.label, y.label);
   const targetLabel = document.createElement("label");
-  targetLabel.textContent = "Corrispondenza di " + point;
+  bindMessage(targetLabel, "comparison.pointMatch", {point});
   const target = document.createElement("select");
   target.id = "comparison-target-" + point.toLowerCase();
   targetLabel.htmlFor = target.id;
-  for (const [id, label] of [...Object.entries(anchorNames), ["manual", "Coordinate note"]]) {
-    target.append(new Option(label, id, false, id === defaultAnchor));
-  }
+  target.append(...[...anchorIds, "manual"].map(id => localizedOption("comparison.anchor." + id, id)));
+  target.value = defaultAnchor;
   const manual = document.createElement("div");
   manual.className = "input-grid";
   manual.hidden = true;
@@ -54,14 +48,14 @@ function pointFields(point, defaultAnchor) {
 }
 
 async function openPhoto(file) {
-  if (file.size > 12_000_000) throw new Error("La foto supera 12 MB.");
+  if (file.size > 12_000_000) throw new Error(text("comparison.photoTooBig"));
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
   let type;
   if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) type = "image/jpeg";
   if (ascii(0, 8) === "\x89PNG\r\n\x1a\n") type = "image/png";
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") type = "image/webp";
-  if (!type) throw new Error("Scegli una foto JPG, PNG o WebP.");
+  if (!type) throw new Error(text("comparison.photoFormat"));
   const url = URL.createObjectURL(file.slice(0, file.size, type));
   try {
     const image = new Image();
@@ -69,12 +63,12 @@ async function openPhoto(file) {
     try {
       await image.decode();
     } catch {
-      throw new Error("La foto non è leggibile.");
+      throw new Error(text("comparison.photoUnreadable"));
     }
     const width = image.naturalWidth;
     const height = image.naturalHeight;
     if (!width || !height || width > 16000 || height > 16000 || width * height > 40_000_000) {
-      throw new Error("La foto supera 16.000 pixel per lato o 40 megapixel.");
+      throw new Error(text("comparison.photoSize"));
     }
     return {url, width, height, name:file.name, file};
   } catch (error) {
@@ -96,14 +90,14 @@ function readPhotoTemplate(value) {
       !Array.isArray(data.points) || data.points.length !== 2 ||
       !data.points.every(point => pointPair(point?.pixel) &&
         (point.datum === undefined ? pointPair(point.xz_mm)
-          : typeof point.datum === "string" && Object.hasOwn(anchorNames, point.datum) && point.xz_mm === undefined))) {
-    throw new Error("Template di calibrazione non valido.");
+          : typeof point.datum === "string" && anchorIds.includes(point.datum) && point.xz_mm === undefined))) {
+    throw new Error(text("comparison.invalidTemplate"));
   }
   return data;
 }
 
 function photoDigest(photo) {
-  if (!globalThis.crypto?.subtle) throw new Error("Apri Studio in locale per usare i template di calibrazione.");
+  if (!globalThis.crypto?.subtle) throw new Error(text("comparison.templateLocal"));
   photo.sha256 ??= photo.file.arrayBuffer()
     .then(buffer => crypto.subtle.digest("SHA-256", buffer))
     .then(hash => Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join(""));
@@ -149,6 +143,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   let opening = 0;
 
   const isPhoto = () => mode.value === "photo";
+  const language = () => document.documentElement.lang;
   const controls = [mode, anchor, jsonFile, imageFile, capture, pickPoint,
     ...points.flatMap(({x,y,target,mx,mz}) => [x,y,target,mx,mz]),
     ...morphForm.querySelectorAll("input, select, button")];
@@ -187,9 +182,15 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       });
       preview.firstElementChild.prepend(image);
     }
-    const activeLabel = rendered ? "Corrente · " + rendered.project + " · " + rendered.revision.slice(0, 12) : "";
-    legend.textContent = activeLabel + (other ? " | Riferimento · " + other.project + " · " + other.revision.slice(0, 12)
-      : alignedPhoto ? " | Foto · " + photo.name + " · " + number.format(alignedPhoto.scale_mm_per_px) + " mm/px" : "");
+    const layerLabel = (key, layer) => text("comparison." + key, {
+      project:layer.project, revision:layer.revision.slice(0, 12),
+    });
+    const labels = rendered ? [layerLabel("legendCurrent", rendered)] : [];
+    if (other) labels.push(layerLabel("legendReference", other));
+    if (alignedPhoto) labels.push(text("comparison.legendPhoto", {
+      file:photo.name, scale:number(alignedPhoto.scale_mm_per_px, 3),
+    }));
+    legend.textContent = labels.join(" | ");
     $("#comparison-opacity-row").hidden = !other && !alignedPhoto;
     differences.hidden = !other;
     deltas.replaceChildren();
@@ -197,8 +198,8 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       const label = document.createElement("dt");
       const value = document.createElement("dd");
       label.textContent = row.label;
-      value.textContent = number.format(row.reference) + " → " + number.format(row.current)
-        + " " + row.unit + " (" + signed.format(row.delta) + ")";
+      value.textContent = number(row.reference, 3) + " → " + number(row.current, 3)
+        + " " + row.unit + " (" + signedDecimal(row.delta) + ")";
       deltas.append(label, value);
     }
     updateOpacity();
@@ -227,7 +228,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     const ticket = opening;
     const active = () => dialog.open && opening === ticket;
     pending = true;
-    status.textContent = "Preparazione del confronto…";
+    status.textContent = text("comparison.preparing");
     sync();
     try {
       await work(active);
@@ -244,7 +245,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
 
   function refresh(candidate = reference, success = "", trigger, replace = false) {
     perform(async active => {
-      const payload = {current:current(), anchor:anchor.value};
+      const payload = {current:current(), anchor:anchor.value, language:language()};
       if (!isPhoto() && candidate) payload.reference = candidate;
       const response = await request("studio.compare", payload);
       if (!active()) return;
@@ -254,7 +255,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
         morphStatus.textContent = "";
       }
       paint();
-      status.textContent = success || (isPhoto() || reference ? "" : "Fissa una revisione, poi modifica il progetto e riapri il confronto.");
+      status.textContent = success || (isPhoto() || reference ? "" : text("comparison.captureHelp"));
     }, trigger);
   }
 
@@ -279,28 +280,28 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   });
   anchor.addEventListener("change", () => refresh(reference, "", anchor));
   capture.addEventListener("click", () => refresh(structuredClone(current()),
-    "Revisione fissata in questa scheda.", capture, true));
-  clearReference.addEventListener("click", () => refresh(null, "Revisione rimossa.", capture, true));
+    text("comparison.captured"), capture, true));
+  clearReference.addEventListener("click", () => refresh(null, text("comparison.revisionRemoved"), capture, true));
   jsonFile.addEventListener("change", () => {
     const [file] = jsonFile.files;
     jsonFile.value = "";
     if (!file) return;
     perform(async active => {
-      if (file.size > 512_000) throw new Error("Il progetto supera 512 kB.");
+      if (file.size > 512_000) throw new Error(text("comparison.projectTooBig"));
       let candidate;
       try {
         candidate = JSON.parse(await file.text());
       } catch {
-        throw new Error("Il file JSON non è leggibile.");
+        throw new Error(text("comparison.unreadableJson"));
       }
       if (!active()) return;
-      const response = await request("studio.compare", {current:current(), reference:candidate, anchor:anchor.value});
+      const response = await request("studio.compare", {current:current(), reference:candidate, anchor:anchor.value, language:language()});
       if (!active()) return;
       reference = candidate;
       morphStatus.textContent = "";
       result = response;
       paint();
-      status.textContent = "Riferimento aperto · " + file.name;
+      status.textContent = text("comparison.referenceOpened", {file:file.name});
     }, jsonFile);
   });
   imageFile.addEventListener("change", () => {
@@ -325,7 +326,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       pointPanel.open = true;
       paintPicker();
       paint();
-      status.textContent = "Foto aperta. Indica due punti per allinearla.";
+      status.textContent = text("comparison.photoOpened");
     }, imageFile);
   });
   clearPhoto.addEventListener("click", () => {
@@ -334,12 +335,12 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     $("#comparison-photo-name").textContent = "";
     paintPicker();
     paint();
-    status.textContent = "Foto rimossa.";
+    status.textContent = text("comparison.photoRemoved");
     imageFile.focus();
   });
   function pointsChanged() {
     paintPicker();
-    if (photo?.calibration) status.textContent = "La vista mostra l’allineamento precedente. Applica la calibrazione per aggiornarlo.";
+    if (photo?.calibration) status.textContent = text("comparison.staleCalibration");
   }
   $("#comparison-point-fields").addEventListener("input", pointsChanged);
   picker.addEventListener("click", event => {
@@ -358,10 +359,10 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     const source = recipe.map(point => point.pixel);
     const target = recipe.map(point => point.xz_mm ?? result.current.datums_mm[point.datum]);
     if (![...source, ...target].every(pointPair)) {
-      throw new Error("Compila le coordinate di entrambi i punti.");
+      throw new Error(text("comparison.fillPoints"));
     }
     return request("studio.calibrate_photo", {
-      image_size_px:[photo.width,photo.height], source_points_px:source, target_points_mm:target,
+      image_size_px:[photo.width,photo.height], source_points_px:source, target_points_mm:target, language:language(),
     });
   }
 
@@ -369,7 +370,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     photo.calibration = calibration;
     photo.recipe = recipe;
     paint();
-    status.textContent = "Foto allineata · " + number.format(calibration.rotation_svg_deg) + "° nella vista.";
+    status.textContent = text("comparison.aligned", {angle:number(calibration.rotation_svg_deg, 3)});
   }
 
   calibrate.addEventListener("click", () => {
@@ -397,7 +398,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
         points:photo.recipe, opacity:opacity.valueAsNumber};
       const template = {template_version:1, kind:"photo_calibration", data};
       download(JSON.stringify(template, null, 2) + "\n", "application/json", "bikecraft-foto.template.json");
-      status.textContent = "Template di calibrazione pronto. Conserva anche il file della foto.";
+      status.textContent = text("comparison.templateReady");
     }, saveTemplate);
   });
 
@@ -406,18 +407,18 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     templateFile.value = "";
     if (!file || templateFile.disabled) return;
     perform(async active => {
-      if (file.size > 16_384) throw new Error("Il template di calibrazione supera 16 kB.");
+      if (file.size > 16_384) throw new Error(text("comparison.templateTooBig"));
       let value;
       try {
         value = JSON.parse(await file.text());
       } catch {
-        throw new Error("Il template di calibrazione non è un JSON leggibile.");
+        throw new Error(text("comparison.templateJson"));
       }
       if (!active()) return;
       const data = readPhotoTemplate(value);
       if (data.image_size_px[0] !== photo.width || data.image_size_px[1] !== photo.height ||
           data.sha256 !== await photoDigest(photo)) {
-        throw new Error("Il template appartiene a un’altra foto. Apri il file originale.");
+        throw new Error(text("comparison.templateOtherPhoto"));
       }
       if (!active()) return;
       const calibration = await fitPhoto(data.points);
@@ -432,7 +433,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
       opacity.value = data.opacity;
       paintPicker();
       showCalibration(calibration, data.points);
-      status.textContent = "Template applicato. " + status.textContent;
+      status.textContent = text("comparison.templateApplied", {status:status.textContent});
     }, templateFile);
   });
 
@@ -442,22 +443,22 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     if (pending || isPhoto() || !reference || !result?.reference) return;
     const payload = {
       from:reference, to:current(), frame_count:$("#morph-frames").valueAsNumber,
-      alignment:$("#morph-alignment").value,
+      alignment:$("#morph-alignment").value, language:language(),
     };
     const settings = {
       width_px:$("#morph-width").valueAsNumber, delay_ms:$("#morph-delay").valueAsNumber,
       repeat:$("#morph-repeat").checked, boomerang:$("#morph-boomerang").checked,
     };
     perform(async active => {
-      morphStatus.textContent = "Calcolo dei fotogrammi…";
+      morphStatus.textContent = text("comparison.calculating");
       try {
         const animation = await request("studio.morph", payload);
         if (!active()) return;
-        morphStatus.textContent = "Codifica del GIF…";
+        morphStatus.textContent = text("comparison.encoding");
         const gif = await request("studio.gif", {frames:animation.frames, settings});
         if (!active()) return;
         download(gif, "image/gif", "morph-bikecraft.gif");
-        morphStatus.textContent = "GIF pronto.";
+        morphStatus.textContent = text("comparison.gifReady");
         status.textContent = "";
       } catch (error) {
         if (active()) {

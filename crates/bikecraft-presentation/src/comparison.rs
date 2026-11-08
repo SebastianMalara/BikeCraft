@@ -1,7 +1,7 @@
 //! Geometry-aligned drawing layers and two-point photograph calibration.
 use super::{
-    preview_inner,
-    sheet::{document_revision, Style},
+    drawing_language, preview_inner,
+    sheet::{document_revision, Language, Style},
 };
 use bikecraft_core::{write_csv_row, CoreError, CoreResult, Resources};
 use serde::Deserialize;
@@ -27,8 +27,15 @@ pub(super) fn view_box(svg: &str) -> [f64; 4] {
     std::array::from_fn(|_| numbers.next().expect("four viewBox numbers"))
 }
 
-fn render(document: &Value, name: &str, resources: &Resources) -> CoreResult<Value> {
-    preview_inner(document, "side", resources, None, Style::overlay()).map_err(|error| {
+fn render(
+    document: &Value,
+    name: &str,
+    resources: &Resources,
+    language: Language,
+) -> CoreResult<Value> {
+    let mut style = Style::overlay();
+    style.language = language;
+    preview_inner(document, "side", resources, None, style).map_err(|error| {
         let suffix = error.path.strip_prefix("/payload").unwrap_or(&error.path);
         CoreError::new(
             error.code,
@@ -36,9 +43,9 @@ fn render(document: &Value, name: &str, resources: &Resources) -> CoreResult<Val
             format!(
                 "{}. {}",
                 if name == "current" {
-                    "Progetto corrente"
+                    language.choose("Progetto corrente", "Current project")
                 } else {
-                    "Riferimento"
+                    language.choose("Riferimento", "Reference project")
                 },
                 error.message
             ),
@@ -79,18 +86,19 @@ pub(super) fn nested(layer: &Value, [dx, dz]: Point) -> String {
     )
 }
 
-fn deltas(current: &Value, reference: &Value) -> Vec<Value> {
+fn deltas(current: &Value, reference: &Value, language: Language) -> Vec<Value> {
     [
-        ("reach", "Reach", "mm", "/controls/reach"),
-        ("stack", "Stack", "mm", "/controls/stack"),
-        ("bb_drop", "BB drop", "mm", "/controls/bb_drop"),
-        ("chainstay", "Carro diretto", "mm", "/controls/chainstay"),
-        ("front_center", "Avancentro nel telaio", "mm", "/controls/front_center"),
-        ("wheelbase", "Interasse nel telaio", "mm", "/metrics/wheelbase"),
-        ("head_angle", "Angolo sterzo nel telaio", "°", "/effective_geometry/head_angle"),
-        ("head_length", "Lunghezza sterzo", "mm", "/controls/head_length"),
-        ("trail", "Avancorsa a terra", "mm", "/metrics/trail_mm"),
-    ].into_iter().filter_map(|(id,label,unit,path)| {
+        ("reach", "Reach", "Reach", "mm", "/controls/reach"),
+        ("stack", "Stack", "Stack", "mm", "/controls/stack"),
+        ("bb_drop", "BB drop", "BB drop", "mm", "/controls/bb_drop"),
+        ("chainstay", "Carro diretto", "Direct chainstay length", "mm", "/controls/chainstay"),
+        ("front_center", "Avancentro nel telaio", "Front centre in frame coordinates", "mm", "/controls/front_center"),
+        ("wheelbase", "Interasse nel telaio", "Wheelbase in frame coordinates", "mm", "/metrics/wheelbase"),
+        ("head_angle", "Angolo sterzo nel telaio", "Frame head angle", "°", "/effective_geometry/head_angle"),
+        ("head_length", "Lunghezza sterzo", "Head tube length", "mm", "/controls/head_length"),
+        ("trail", "Avancorsa a terra", "Ground trail", "mm", "/metrics/trail_mm"),
+    ].into_iter().filter_map(|(id,it,en,unit,path)| {
+        let label = language.choose(it, en);
         let value = current.pointer(path)?.as_f64()?;
         let baseline = reference.pointer(path)?.as_f64()?;
         Some(json!({"id":id,"label":label,"unit":unit,"current":value,"reference":baseline,"delta":value-baseline}))
@@ -132,13 +140,23 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .ok_or_else(|| invalid("/payload", "Expected object"))?;
     if fields
         .keys()
-        .any(|key| !["current", "reference", "anchor"].contains(&key.as_str()))
+        .any(|key| !["current", "reference", "anchor", "language"].contains(&key.as_str()))
     {
-        return Err(invalid("/payload", "Usa solo current, reference e anchor."));
+        return Err(invalid(
+            "/payload",
+            "Expected current, reference, anchor and optional language",
+        ));
     }
-    let current_document = fields
-        .get("current")
-        .ok_or_else(|| invalid("/payload/current", "Indica il progetto corrente."))?;
+    let language = drawing_language(fields.get("language"))?;
+    let current_document = fields.get("current").ok_or_else(|| {
+        invalid(
+            "/payload/current",
+            language.choose(
+                "Indica il progetto corrente.",
+                "Choose the current project.",
+            ),
+        )
+    })?;
     let anchor = fields
         .get("anchor")
         .map_or(Some("bb"), Value::as_str)
@@ -146,22 +164,28 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .ok_or_else(|| {
             invalid(
                 "/payload/anchor",
-                "Scegli movimento, asse ruota o sommità sterzo.",
+                language.choose(
+                    "Scegli movimento, asse ruota o sommità sterzo.",
+                    "Choose the bottom bracket, a wheel axle or the top of the head tube.",
+                ),
             )
         })?;
-    let current_rendered = render(current_document, "current", resources)?;
+    let current_rendered = render(current_document, "current", resources, language)?;
     let current = layer(&current_rendered);
     let current_box = view_box(current["svg"].as_str().expect("generated SVG"));
     let Some(reference_document) = fields.get("reference") else {
         return Ok(json!({"current":current,"view_box":current_box,"reference":null,"deltas":[]}));
     };
-    let reference_rendered = render(reference_document, "reference", resources)?;
+    let reference_rendered = render(reference_document, "reference", resources, language)?;
     let reference = layer(&reference_rendered);
     let point = |model: &Value| -> CoreResult<Point> {
         serde_json::from_value(model["datums_mm"][anchor].clone()).map_err(|_| {
             invalid(
                 "/payload/anchor",
-                "Riferimento non disponibile per entrambi i progetti.",
+                language.choose(
+                    "Riferimento non disponibile per entrambi i progetti.",
+                    "The alignment point must exist in both projects.",
+                ),
             )
         })
     };
@@ -174,10 +198,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let reference_svg = nested(&reference, [dx, dz]);
     // Keep both models in millimetre coordinates and distinguish the reference
     // by color and lower opacity. No user strings enter the filter or viewBox.
+    let label = language.choose("Confronto geometrico", "Geometry comparison");
     let svg = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" role="img" aria-label="Confronto geometrico"><defs><filter id="reference-color" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .38 0 0 0 0 .23 0 0 0 0 .60 0 0 0 1 0"/></filter></defs><g data-comparison-layer="reference" filter="url(#reference-color)" opacity=".55">{reference_svg}</g><g data-comparison-layer="current">{current_svg}</g></svg>"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" role="img" aria-label="{label}"><defs><filter id="reference-color" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .38 0 0 0 0 .23 0 0 0 0 .60 0 0 0 1 0"/></filter></defs><g data-comparison-layer="reference" filter="url(#reference-color)" opacity=".55">{reference_svg}</g><g data-comparison-layer="current">{current_svg}</g></svg>"##
     );
-    let deltas = deltas(&current_rendered, &reference_rendered);
+    let deltas = deltas(&current_rendered, &reference_rendered, language);
     let csv = delta_csv(&current, &reference, anchor, &deltas);
     Ok(json!({
         "view_box":bounds, "current":current, "reference":reference, "anchor":anchor,
@@ -191,12 +216,15 @@ struct Calibration {
     image_size_px: [u32; 2],
     source_points_px: [Point; 2],
     target_points_mm: [Point; 2],
+    #[serde(default)]
+    language: Language,
 }
 
 pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
-    let Calibration { image_size_px: [width, height], source_points_px: [p,q], target_points_mm: [a,b] } =
+    let requested_language = drawing_language(payload.get("language"))?;
+    let Calibration { image_size_px: [width, height], source_points_px: [p,q], target_points_mm: [a,b], language } =
         serde_json::from_value(payload.clone())
-            .map_err(|_| invalid("/payload", "Indica dimensioni dell’immagine, due punti in pixel e due coordinate X/Z in millimetri."))?;
+            .map_err(|_| invalid("/payload", requested_language.choose("Indica dimensioni dell’immagine, due punti in pixel e due coordinate X/Z in millimetri.", "Enter the image size, two pixel points and two X/Z coordinates in millimetres.")))?;
     if width == 0
         || height == 0
         || width > 16000
@@ -205,14 +233,20 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
     {
         return Err(invalid(
             "/payload/image_size_px",
-            "L’immagine supera il limite di 16.000 pixel per lato o 40 megapixel.",
+            language.choose(
+                "L’immagine supera il limite di 16.000 pixel per lato o 40 megapixel.",
+                "The image exceeds 16,000 pixels on one side or 40 megapixels.",
+            ),
         ));
     }
     for [x, y] in [p, q] {
         if !(0. ..=f64::from(width)).contains(&x) || !(0. ..=f64::from(height)).contains(&y) {
             return Err(invalid(
                 "/payload/source_points_px",
-                "I punti devono essere dentro l’immagine.",
+                language.choose(
+                    "I punti devono essere dentro l’immagine.",
+                    "Both points must be inside the image.",
+                ),
             ));
         }
     }
@@ -222,7 +256,10 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
     {
         return Err(invalid(
             "/payload/target_points_mm",
-            "Le coordinate devono essere entro ±100.000 mm.",
+            language.choose(
+                "Le coordinate devono essere entro ±100.000 mm.",
+                "Coordinates must be within ±100,000 mm.",
+            ),
         ));
     }
     let [px, py] = [q[0] - p[0], q[1] - p[1]];
@@ -231,13 +268,19 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
     if square < 1. {
         return Err(invalid(
             "/payload/source_points_px",
-            "Scegli due punti distanti almeno un pixel.",
+            language.choose(
+                "Scegli due punti distanti almeno un pixel.",
+                "Choose two points at least one pixel apart.",
+            ),
         ));
     }
     if mx.hypot(my) < 0.001 {
         return Err(invalid(
             "/payload/target_points_mm",
-            "Scegli due coordinate distinte.",
+            language.choose(
+                "Scegli due coordinate distinte.",
+                "Choose two different coordinates.",
+            ),
         ));
     }
     let cos_scale = (mx * px + my * py) / square;

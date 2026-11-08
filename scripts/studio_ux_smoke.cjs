@@ -4826,6 +4826,81 @@ async function exerciseDrawingComparison(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseComparisonEnglish(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const road = path.join(root,'road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await page.getByRole('button',{name:'Confronta',exact:true}).press('Enter');
+  const originalDialog = page.getByRole('dialog',{name:'Confronta la vista laterale'});
+  const capture = originalDialog.getByRole('button',{name:'Fissa revisione corrente'});
+  await capture.press('Enter');
+  await originalDialog.locator('#comparison-status').filter({hasText:'Revisione fissata'}).waitFor();
+  await page.keyboard.press('Escape');
+  const current = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'gravel.json')));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  const entry = page.getByRole('button',{name:'Compare',exact:true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Compare side views'});
+  const status = dialog.locator('#comparison-status');
+  await dialog.locator('#comparison-legend').filter({hasText:/Current · Gravel.*Reference · Strada/}).waitFor();
+  await dialog.getByRole('img',{name:'Geometry comparison',exact:true}).waitFor();
+  await dialog.getByText('Open a project or change alignment',{exact:true}).press('Enter');
+  await dialog.getByLabel('Reference project JSON').setInputFiles({
+    name:'Schema invalido.json',mimeType:'application/json',buffer:Buffer.from('{"schema_version":99}'),
+  });
+  await status.filter({hasText:'Reference project. Unsupported schema_version'}).waitFor();
+  assert.equal(await dialog.locator('[data-comparison-layer=reference]').count(),1);
+  await dialog.getByText('Open a project or change alignment',{exact:true}).press('Enter');
+  await dialog.getByText('Dimension differences',{exact:true}).press('Enter');
+  await dialog.getByText('Wheelbase in frame coordinates',{exact:true}).waitFor();
+  const [csv] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Download differences CSV'}).press('Enter')]);
+  assert.match(await fs.readFile(await csv.path(),'utf8'),/"Strada".*"Gravel".*"wheelbase","Wheelbase in frame coordinates"/);
+  const [svg] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Download comparison SVG'}).press('Enter')]);
+  assert.match(await fs.readFile(await svg.path(),'utf8'),/aria-label="Geometry comparison"/);
+  await dialog.getByText('Animated GIF morph',{exact:true}).press('Enter');
+  await dialog.getByLabel('Frames',{exact:true}).fill('2');
+  await dialog.getByLabel('Width (px)',{exact:true}).fill('160');
+  const [gif] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Download morph GIF'}).press('Enter')]);
+  assert.equal((await fs.readFile(await gif.path())).toString('ascii',0,6),'GIF89a');
+  await dialog.locator('#morph-status').filter({hasText:'GIF ready.'}).waitFor();
+  await assertNoHorizontalOverflow(page);
+
+  await dialog.getByLabel('Reference',{exact:true}).selectOption('photo');
+  await dialog.locator('#comparison-preview svg').first().waitFor();
+  const fixturePhoto = execFileSync(process.env.BIKECRAFT_PYTHON || 'python3',
+    ['-m','bikecraft.cli','draw',road,'--format','png','--width-px','400']);
+  await dialog.getByLabel('Local photo (JPG, PNG or WebP)').setInputFiles({
+    name:'Foto personale.png',mimeType:'image/png',buffer:fixturePhoto,
+  });
+  await status.filter({hasText:'Photo opened.'}).waitFor();
+  await dialog.getByRole('img',{name:'Photo for choosing points A and B'}).waitFor();
+  assert.equal(await dialog.getByLabel('Match for A').inputValue(),'rear_axle');
+  assert.equal(await dialog.getByLabel('Match for B').inputValue(),'front_axle');
+  for (const label of ['A · X (px)','A · Y (px)','B · X (px)','B · Y (px)']) {
+    await dialog.getByLabel(label,{exact:true}).fill('60');
+  }
+  const apply = dialog.getByRole('button',{name:'Apply calibration'});
+  await apply.press('Enter');
+  await status.filter({hasText:'Choose two points at least one pixel apart.'}).waitFor();
+  await dialog.getByLabel('B · X (px)',{exact:true}).fill('260');
+  await page.route('**/api/**', route=>route.abort());
+  await apply.press('Enter');
+  await status.filter({hasText:'Photo aligned'}).waitFor();
+  await dialog.locator('#comparison-legend').filter({hasText:'Photo · Foto personale.png'}).waitFor();
+  assert.equal(await dialog.locator('image[data-comparison-layer=reference]').count(),1);
+  await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current.document);
+}
+
 async function exercisePhotoCalibrationTemplate(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const road = path.join(root,'road.json');
@@ -7414,6 +7489,13 @@ async function run() {
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
     await comparisonPage.close();
+    const comparisonEnglish = await browser.newPage({viewport:{width:390,height:844}});
+    comparisonEnglish.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(comparisonEnglish);
+    await comparisonEnglish.goto(studioUrl.href);
+    await waitUntilReady(comparisonEnglish);
+    await exerciseComparisonEnglish(comparisonEnglish);
+    await comparisonEnglish.close();
     const photoTemplatePage = await browser.newPage({viewport:{width:390,height:844}});
     photoTemplatePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(photoTemplatePage);

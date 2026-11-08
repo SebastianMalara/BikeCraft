@@ -749,3 +749,11 @@ Le prove coprono misure mancanti, decimali nelle formule, riapertura ed export d
 La tabella conserva i gruppi di quote, le colonne scelte e l’ordine dei progetti. Le etichette, i conteggi e gli errori più comuni seguono la lingua di Studio. Un errore di schema indica il file da correggere e, se disponibile, il percorso nel documento. Il CSV conserva intestazioni stabili, valori decimali, revisioni e nomi dei progetti per l’uso con gli strumenti di officina.
 
 I controlli geometrici UCI localizzano i comandi, le misure, i risultati, le fonti e i limiti. Il rapporto JSON resta quello del motore, comprese le sue etichette. Una misura non valida mantiene i dati inseriti e il rapporto precedente, con un messaggio che identifica la misura. La localizzazione non cambia il profilo del regolamento né la verifica delle quote.
+
+## Lingua del confronto tra revisioni
+
+Comandi, allineamento, quote a confronto, calibrazione e messaggi del morph seguono la lingua di Studio. Il cambio lingua conserva la revisione fissata, la foto e le coordinate già inserite. Lo SVG localizza le etichette accessibili e il CSV traduce le descrizioni delle quote. Intestazioni, identificativi, valori, nomi di progetto e allineamento geometrico restano dati stabili. Il GIF mostra le stesse geometrie. CLI e MCP conservano l’italiano quando la lingua è omessa e accettano l’inglese su richiesta.
+
+## Lingua delle quote e note
+
+L’editor delle annotazioni e il selettore sul disegno localizzano tipi, riferimenti, suggerimenti, misure e messaggi di correzione. Le etichette scritte dall’utente, i riferimenti geometrici e gli identificativi restano dati del progetto. La prova verifica il recupero da punti coincidenti, l’applicazione da tastiera e la riapertura dell’annotazione.
