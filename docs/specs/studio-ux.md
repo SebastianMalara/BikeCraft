@@ -47,6 +47,10 @@ Nel gruppo **Tubi e costruzione**, le quote base e foro restano in **Sterzo e gi
 
 Nel dialogo **Studio di sgolatura**, la dima rimane l’azione principale. Per le giunzioni allo sterzo, il dettaglio chiuso **Quote per il pretaglio allo sterzo** mostra i diametri locali e l’eventuale riferimento geometrico. Il testo distingue la faccia terminale e spiega quando il riferimento non è disponibile. In **Quote d’officina → Distinta di taglio**, il dettaglio del tubo mostra le distanze sui bordi alto e basso se entrambi i tagli sono utilizzabili.
 
+### Dima con sorgente rastremata
+
+Nel dialogo **Studio di sgolatura** la procedura resta scegliere la giunzione, calcolare la dima e scaricare il formato desiderato. Quando il tubo è rastremato, il risultato mostra diametri e settore conico. I riferimenti di orientamento e la scala sono nel disegno. Le sezioni fuori perimetro mostrano le forme supportate e permettono di scegliere un’altra giunzione.
+
 ### Icone di orientamento
 
 Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.

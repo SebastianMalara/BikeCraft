@@ -83,13 +83,19 @@ def append_cutter(plan, command, name, source, target):
     tapered = radius != upper_radius
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
-    if tapered or source.get('outside_section', {}).get('kind') == 'oval':
+    source_kind = source.get('outside_section', {}).get('kind')
+    if tapered or source_kind in ('oval', 'round_taper'):
         # Put the cylinder seam away from the near-side contact. A seam
         # through that contact can degrade the boolean and STEP round-trip.
         inward = source['inward_axis']
         away = sub(scale(axis, dot(axis, inward)), inward)
         if norm(away) > 1e-8:
             x_axis = unit(away)
+    if source_kind == 'round_taper' and not tapered:
+        # Keep the cylindrical cutter seam off the stock's reference plane.
+        # Coincident trim seams can leave a self-intersecting wire in STEP.
+        angle = math.pi / 4
+        x_axis = add(scale(x_axis, math.cos(angle)), scale(cross(axis, x_axis), math.sin(angle)))
     taper = math.degrees(math.atan2(upper_radius - radius, length))
     taper_option = {'taper':f'{taper} deg'} if tapered else {}
     plan['commands'].extend([
@@ -200,6 +206,16 @@ def stock_bounds(tube, cuts, custom_tube=None):
                   'max':[max(a, b) + r for a, b, r in zip(start, end, extents)]}
     else:
         bounds = tubing_cad.section_envelope(custom_tube)
+        stations = custom_tube['sections']
+        intact = [station for station, keep in ((stations[0], start_intact), (stations[-1], end_intact)) if keep]
+        for side in ('min', 'max'):
+            if intact:
+                end_bounds = tubing_cad.section_envelope({'sections':intact})[side]
+                anchors = [abs(a-b) <= 1e-6 for a,b in zip(bounds[side], end_bounds)]
+            else:
+                anchors = [False] * 3
+            bounds[side+'_anchored'] = anchors
+        return bounds
     bounds.update(min_anchored=[], max_anchored=[])
     for component in axis:
         if abs(component) <= 1e-10:

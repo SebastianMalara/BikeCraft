@@ -148,3 +148,16 @@ def test_workshop_rejects_invalid_setup_and_cli_exports_csv():
                                    '--format','fixture-csv','--head-lower-extension-mm','12'],text=True)
     row = next(r for r in csv.DictReader(io.StringIO(raw)) if r['id'] == 'head_lower_support')
     assert row['basis'] == 'setup_offset' and row['head_lower_extension_mm'] == '12.000000'
+
+
+def test_cutlist_pairs_a_tapered_tube_by_generator_across_different_end_diameters():
+    doc = fixture('round_taper_miter')
+    top = parts(report(doc))['top_tube']
+    seat, head = [native_runtime.run('frame.miter', {'document':doc,'joint':joint})
+                  for joint in ('top_seat','top_head')]
+    assert seat['wrap_mm'] != head['wrap_mm']
+    axis = seat['source']['inward_axis']
+    for index, key in ((0,'outer_top_span_mm'),(360,'outer_bottom_span_mm')):
+        a,b = [r['samples'][index]['outer']['point_mm'] for r in (seat,head)]
+        axial = sum((y-x)*v for x,y,v in zip(a,b,axis))
+        assert top['finished'][key] == pytest.approx(axial,abs=1e-8)

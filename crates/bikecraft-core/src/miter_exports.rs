@@ -73,7 +73,8 @@ pub(crate) struct Template<'a> {
     label: &'a str,
     touches_edge: bool,
     width: f64,
-    clock: [f64; 5],
+    clock: [[Point; 2]; 5],
+    cone_diameters: Option<Point>,
     depth: f64,
     outer: Vec<Point>,
     inner: Vec<Point>,
@@ -92,8 +93,72 @@ impl<'a> Template<'a> {
             label,
             touches_edge,
             width: clock[4],
-            clock,
+            clock: clock.map(|x| [[x, 0.], [x, depth + 5.]]),
+            cone_diameters: None,
             depth,
+            outer,
+            inner,
+        }
+    }
+
+    pub(crate) fn conical(
+        label: &'a str,
+        touches_edge: bool,
+        radius: f64,
+        slope: f64,
+        length: f64,
+        mut outer: Vec<Point>,
+        mut inner: Vec<Point>,
+    ) -> Self {
+        let slant = slope.hypot(1.);
+        let sector = std::f64::consts::TAU * slope.abs() / slant;
+        let wrap = std::f64::consts::TAU * radius;
+        let project = |[s, z]: Point| {
+            let angle = sector * (s / wrap - 0.5);
+            let radial = (radius + slope * z) * slant / slope.abs();
+            // Equivalent to subtracting the slant radius at z=0 from the
+            // polar vertical coordinate, without subtracting large numbers
+            // for a nearly cylindrical tube.
+            [
+                radial * angle.sin(),
+                slant * z - slope.signum() * 2. * radial * (angle / 2.).sin().powi(2),
+            ]
+        };
+        let depth = outer.iter().chain(&inner).map(|p| p[1]).fold(0., f64::max);
+        let mut clock = std::array::from_fn(|i| {
+            let s = wrap * i as f64 / 4.;
+            [
+                project([s, 0.]),
+                project([s, (depth + 5. / slant).min(length)]),
+            ]
+        });
+        for p in outer.iter_mut().chain(&mut inner) {
+            *p = project(*p);
+        }
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        for p in outer.iter().chain(&inner).chain(clock.iter().flatten()) {
+            for axis in 0..2 {
+                lo[axis] = lo[axis].min(p[axis]);
+                hi[axis] = hi[axis].max(p[axis]);
+            }
+        }
+        for p in outer
+            .iter_mut()
+            .chain(&mut inner)
+            .chain(clock.iter_mut().flatten())
+        {
+            for axis in 0..2 {
+                p[axis] -= lo[axis];
+            }
+        }
+        Self {
+            label,
+            touches_edge,
+            width: hi[0] - lo[0],
+            depth: hi[1] - lo[1],
+            cone_diameters: Some([2. * radius, 2. * (radius + slope * length)]),
+            clock,
             outer,
             inner,
         }
@@ -108,7 +173,9 @@ impl<'a> Template<'a> {
     ) -> Value {
         match format {
             Export::Pdf(paper) => {
-                let section = if (width - height).abs() <= 1e-8 {
+                let section = if let Some([a, b]) = self.cone_diameters {
+                    format!("Cono {a:.2} / {b:.2} mm")
+                } else if (width - height).abs() <= 1e-8 {
                     format!("Diametro {width:.2} mm")
                 } else {
                     format!("Sezione {width:.2} x {height:.2} mm")
@@ -146,9 +213,10 @@ impl<'a> Template<'a> {
         }
         let _ = write!(
             svg,
-            r#"<text x="10" y="27">Alto</text><text x="{:.6}" y="27" text-anchor="middle">Basso</text><text x="{:.6}" y="27" text-anchor="end">Alto</text></g><g fill="none" stroke-width="0.25">"#,
-            10. + self.clock[2],
-            10. + width
+            r#"<text x="{:.6}" y="27">Alto</text><text x="{:.6}" y="27" text-anchor="middle">Basso</text><text x="{:.6}" y="27" text-anchor="end">Alto</text></g><g fill="none" stroke-width="0.25">"#,
+            10. + self.clock[0][0][0],
+            10. + self.clock[2][0][0],
+            10. + self.clock[4][0][0]
         );
         for (path, dash) in [
             (&self.outer, ""),
@@ -162,21 +230,41 @@ impl<'a> Template<'a> {
         }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
-        for offset in self.clock {
-            let x = 10. + offset;
-            let _ = write!(
-                svg,
-                r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
-            );
+        for [[x, y], [end_x, end_y]] in self.clock {
+            if self.cone_diameters.is_some() {
+                let _ = write!(
+                    svg,
+                    r##"<path d="M{:.6},{:.6} L{:.6},{:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##,
+                    10. + x,
+                    30. + y,
+                    10. + end_x,
+                    30. + end_y,
+                );
+            } else {
+                let x = 10. + x;
+                let _ = write!(
+                    svg,
+                    r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
+                );
+            }
         }
+        let caption = self.extent_caption();
         let _ = write!(
             svg,
-            r##"<path id="scale-100mm" d="M10,{ruler:.6} h100 m0,-2 v4 M10,{:.6} v4" stroke="#172d26"/></g><g fill="#172d26" font-family="sans-serif" font-size="3.2"><text x="10" y="{:.6}">Controllo stampa · 100 mm</text><text x="10" y="{:.6}">Sviluppo esterno · {width:.3} mm</text></g></svg>"##,
+            r##"<path id="scale-100mm" d="M10,{ruler:.6} h100 m0,-2 v4 M10,{:.6} v4" stroke="#172d26"/></g><g fill="#172d26" font-family="sans-serif" font-size="3.2"><text x="10" y="{:.6}">Controllo stampa · 100 mm</text><text x="10" y="{:.6}">{caption}</text></g></svg>"##,
             ruler - 2.,
             ruler + 6.,
             ruler + 12.
         );
         svg
+    }
+
+    fn extent_caption(&self) -> String {
+        if self.cone_diameters.is_some() {
+            format!("Settore conico · Ingombro {:.3} mm", self.width)
+        } else {
+            format!("Sviluppo esterno · {:.3} mm", self.width)
+        }
     }
 
     fn dxf(&self, joint: &str, stock: &str) -> String {
@@ -185,7 +273,12 @@ impl<'a> Template<'a> {
             .filter(|c| c.is_ascii_graphic())
             .take(40)
             .collect();
-        let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / upper seam at X=0\n");
+        let datum = if self.cone_diameters.is_some() {
+            "conical sector"
+        } else {
+            "upper seam at X=0"
+        };
+        let mut out = format!("999\nBikeCraft {joint} / {stock} / mm / {datum}\n");
         out.push_str("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n9\n$MEASUREMENT\n70\n1\n0\nENDSEC\n");
         out.push_str("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n5\n1\n330\n0\n100\nAcDbSymbolTable\n70\n5\n");
         for (layer, color) in [
@@ -200,8 +293,8 @@ impl<'a> Template<'a> {
         out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
         dxf_path(&mut out, "OUTER", &self.outer);
         dxf_path(&mut out, "INNER", &self.inner);
-        for x in self.clock {
-            dxf_path(&mut out, "CLOCK", &[[x, 0.], [x, self.depth + 5.]]);
+        for line in self.clock {
+            dxf_path(&mut out, "CLOCK", &line);
         }
         let scale_y = self.depth + 14.;
         dxf_path(&mut out, "SCALE", &[[0., scale_y], [100., scale_y]]);
@@ -266,11 +359,15 @@ impl<'a> Template<'a> {
             height - 24.,
             9.,
             &format!(
-                "{}  |  Grezzo {}  |  {}  |  Sviluppo {:.3} mm",
+                "{}  |  Grezzo {}  |  {}  |  {}",
                 tiles.paper.id().to_ascii_uppercase(),
                 stock,
                 section,
-                self.width,
+                if self.cone_diameters.is_some() {
+                    format!("Settore conico - Ingombro {:.3} mm", self.width)
+                } else {
+                    format!("Sviluppo {:.3} mm", self.width)
+                },
             ),
         );
         pdf_text(
@@ -317,11 +414,8 @@ impl<'a> Template<'a> {
             .set_stroke_gray(0.55)
             .set_line_width(pt(0.18))
             .set_dash_pattern([pt(1.), pt(1.)], 0.);
-        for x in self.clock {
-            pdf_path(
-                &mut content,
-                [project([x, 0.]), project([x, self.depth + 5.])],
-            );
+        for line in self.clock {
+            pdf_path(&mut content, line.map(project));
         }
         content
             .set_stroke_gray(0.05)
@@ -332,7 +426,7 @@ impl<'a> Template<'a> {
         pdf_path(&mut content, self.inner.iter().copied().map(project));
         content.restore_state();
         for (index, label) in [(0, "ALTO"), (2, "BASSO"), (4, "ALTO")] {
-            let x = self.clock[index];
+            let x = self.clock[index][0][0];
             if row == 0 && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
                 pdf_text(&mut content, place, top + 2., 7., label);

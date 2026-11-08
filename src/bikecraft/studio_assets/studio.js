@@ -721,12 +721,17 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
     const [low, high] = result.outer_depth_range_mm.map(mm.format);
     const section = result.source.outside_section;
-    const source = section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
+    const conicalSource = section?.kind === "round_taper";
+    const source = conicalSource
+      ? `Tondo rastremato ${mm.format(section.joint_diameter_mm)} → ${mm.format(section.far_diameter_mm)} mm · `
+      : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
     const diameters = result.target.outside_diameters_mm;
     const taperLabel = payload.head_diameters_mm ? "Sterzo di studio" : "Sterzo del progetto";
     const target = payload.head_diameters_mm || diameters[0] !== diameters[1]
       ? `${taperLabel} ${diameters.map(mm.format).join(" / ")} mm · ` : "";
-    $("#miter-measurements").textContent = `${source}${target}Sviluppo ${mm.format(result.wrap_mm)} mm · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
+    const development = conicalSource ? `Settore conico ${mm.format(section.sector_angle_deg)}°`
+      : `Sviluppo ${mm.format(result.wrap_mm)} mm`;
+    $("#miter-measurements").textContent = `${source}${target}${development} · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
     const setup = result.head_setup;
     miterHeadSetup.hidden = !setup;
     if (setup) {
@@ -745,8 +750,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
   } catch (error) {
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
-    miterStatus.textContent = error.message.includes("straight source of constant")
-      ? "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante."
+    miterStatus.textContent = error.message.includes("Miter development requires")
+      ? "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."
       : error.message.includes("round seat target")
         ? "Per questa dima serve un piantone circolare a diametro esterno costante."
         : error.message;

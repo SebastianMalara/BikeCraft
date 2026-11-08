@@ -270,6 +270,7 @@ struct Source {
     axis: Point,
     section: Section,
     profile: Vec<[f64; 2]>,
+    taper: f64,
 }
 
 impl Source {
@@ -284,7 +285,10 @@ impl Source {
             let [[s0, w0], [s1, w1]] = [pair[0], pair[1]];
             let slope = (w1 - w0) / (s1 - s0);
             let point = add(self.origin, ray.offset(depth * (w0 - slope * s0)));
-            let direction = sub(self.axis, scale(ray.inset_direction(), depth * slope));
+            let direction = add(
+                self.axis,
+                scale(ray.inset_direction(), self.taper - depth * slope),
+            );
             for target in targets {
                 target.intersection(point, direction, s0..s1, &mut hits);
             }
@@ -293,7 +297,7 @@ impl Source {
             }
             let jacobian = |s| {
                 let wall = w0 + slope * (s - s0);
-                ray.wall_jacobian(depth * wall) * wall
+                ray.wall_jacobian(depth * wall - self.taper * s) * wall
             };
             for span in hits.drain(..) {
                 let mid = (span.start + span.end) / 2.;
@@ -334,7 +338,7 @@ impl Source {
             let slope = if inner { (w1 - w0) / (s1 - s0) } else { 0. };
             let inset = if inner { w0 - slope * s0 } else { 0. };
             let point = add(self.origin, ray.offset(inset));
-            let direction = sub(self.axis, scale(ray.inset_direction(), slope));
+            let direction = add(self.axis, scale(ray.inset_direction(), self.taper - slope));
             for target in targets {
                 let first = hits.len();
                 target.intersection(point, direction, s0..s1, &mut hits);
@@ -359,7 +363,7 @@ impl Source {
         };
         let point_mm = add(
             add(self.origin, scale(self.axis, axial_mm)),
-            ray.offset(wall),
+            ray.offset(wall - self.taper * axial_mm),
         );
         Some(Cut {
             axial_mm,
@@ -533,6 +537,7 @@ pub(crate) fn study_resolved(
     let side = [0., 1., 0.];
     let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
     let mut section = Section::round(up, side, tube["stock"]["od"].as_f64().unwrap() / 2.);
+    let mut taper = 0.;
     if let Some(stock) = spec.tube_overrides.get(role) {
         let stations = frame["tubing"][role]["stations"]
             .as_array()
@@ -546,16 +551,28 @@ pub(crate) fn study_resolved(
             })
         };
         let [width, height] = dimensions(first);
+        let [end_width, _] = dimensions(stations.last().unwrap());
+        let round = first["section"]["kind"] == "round";
+        let drift = end_width - width;
         if !stock.bends.is_empty()
             || !matches!(first["section"]["kind"].as_str(), Some("round" | "oval"))
             || stations.iter().any(|station| {
                 let [w, h] = dimensions(station);
-                (w - width).abs() > EPS || (h - height).abs() > EPS
+                if round {
+                    let fraction = station["s_mm"].as_f64().unwrap() / length;
+                    (w - width - drift * fraction).abs() > EPS || (h - w).abs() > EPS
+                } else {
+                    (w - width).abs() > EPS || (h - height).abs() > EPS
+                }
             })
         {
             return Err(CoreError::geometry(
-                "Miter development requires a straight source of constant round or elliptical outer section",
+                "Miter development requires a straight source with a constant round or elliptical section, or a single linear round taper",
             ));
+        }
+        if round && drift.abs() > EPS {
+            taper = if is_head { -drift } else { drift } / (2. * length);
+            section = Section::round(up, side, if is_head { end_width } else { width } / 2.);
         }
         if first["section"]["kind"] == "oval" {
             section = Section {
@@ -581,6 +598,7 @@ pub(crate) fn study_resolved(
         axis,
         section,
         profile,
+        taper,
     };
     let (start, end, diameters) = if is_head {
         (
@@ -650,26 +668,33 @@ pub(crate) fn study_resolved(
         min.zip(max).map(|(min, max)| [min, max])
     };
     let template = (missing == 0 && (render_svg || export.is_some())).then(|| {
-        Template::new(
-            label,
-            status == "target_end_contact",
-            clock,
-            samples
-                .iter()
-                .map(|sample| [sample.wrap_mm, sample.outer.as_ref().unwrap().axial_mm])
-                .collect(),
-            samples
-                .iter()
-                .map(|sample| [sample.wrap_mm, sample.inner.as_ref().unwrap().axial_mm])
-                .collect(),
-        )
+        let outer = samples
+            .iter()
+            .map(|sample| [sample.wrap_mm, sample.outer.as_ref().unwrap().axial_mm])
+            .collect();
+        let inner = samples
+            .iter()
+            .map(|sample| [sample.wrap_mm, sample.inner.as_ref().unwrap().axial_mm])
+            .collect();
+        if taper != 0. {
+            return Template::conical(
+                label,
+                status == "target_end_contact",
+                source.section.radii[0],
+                taper,
+                length,
+                outer,
+                inner,
+            );
+        }
+        Template::new(label, status == "target_end_contact", clock, outer, inner)
     });
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
     let mut result = json!({
         "joint": joint, "status":status, "sample_step_deg":(!oval).then_some(360. / STEPS as f64),
-        "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":(!oval).then_some(width),
+        "source": {"role":role, "stock_code":tube["stock"]["code"], "stock_source":tube["stock"]["source_id"], "diameter_mm":(!oval && taper == 0.).then_some(width),
             "center_to_center_mm":length, "stock_length_mm":tube["stock"]["length"],
             "trim_start_mm":tube["trim_start"],"trim_end_mm":tube["trim_end"],
             "origin_mm":origin, "inward_axis":axis, "seam_direction":up, "quarter_turn_direction":side,
@@ -685,6 +710,13 @@ pub(crate) fn study_resolved(
     });
     if is_head && missing == 0 {
         result["head_setup"] = head_setup(&source, &targets[0], &samples, edge > 0);
+    }
+    if taper != 0. {
+        let end_diameter = width + 2. * taper * length;
+        result["source"]["outside_section"] = json!({
+            "kind":"round_taper", "joint_diameter_mm":width, "far_diameter_mm":end_diameter,
+            "sector_angle_deg":360. * taper.abs() / taper.hypot(1.),
+        });
     }
     if oval {
         result["source"]["outside_section"] = json!({
@@ -724,7 +756,7 @@ pub(crate) fn study_resolved(
                 let center =
                     -dot(perpendicular(sub(a, start)), direction) / dot(direction, direction);
                 let [a, b] = source.section.radii;
-                let half = (a.max(b) + max_radius) / radial_projection;
+                let half = (a.max(b) + (taper * length).max(0.) + max_radius) / radial_projection;
                 lo = lo.max(center - half);
                 hi = hi.min(center + half);
             }
@@ -765,10 +797,27 @@ mod tests {
             origin: [0.; 3],
             axis: [1., 0., 0.],
             section: Section::round([0., 0., 1.], [0., 1., 0.], 12.),
+            taper: 0.,
             profile: vec![[0., 1.], [24., 1.], [80., 1.]],
         };
         let actual = source.overlap_volume(&[target], 360, 4);
         let expected = 15. * std::f64::consts::PI * (12_f64.powi(2) - 11_f64.powi(2));
+        assert!((actual - expected).abs() < EPS);
+    }
+
+    #[test]
+    fn tapered_wall_overlap_matches_a_difference_of_frusta() {
+        let target = Target::new([20., 0., 0.], [35., 0., 0.], [50.; 2]).unwrap();
+        let source = Source {
+            origin: [0.; 3],
+            axis: [1., 0., 0.],
+            section: Section::round([0., 0., 1.], [0., 1., 0.], 12.),
+            profile: vec![[0., 1.], [80., 2.]],
+            taper: 0.02,
+        };
+        let frustum = |a: f64, b: f64| PI * 15. / 3. * (a * a + a * b + b * b);
+        let expected = frustum(12.4, 12.7) - frustum(12.4 - 1.25, 12.7 - 1.4375);
+        let actual = source.overlap_volume(&[target], 360, 4);
         assert!((actual - expected).abs() < EPS);
     }
 
@@ -783,6 +832,7 @@ mod tests {
                 radii: [13., 17.],
                 oval: true,
             },
+            taper: 0.,
             profile: vec![[0., 1.], [80., 1.]],
         };
         let actual = source.overlap_volume(&[target], 360, 4);
@@ -797,6 +847,7 @@ mod tests {
             origin: [0.; 3],
             axis: [1., 0., 0.],
             section: Section::round([0., 0., 1.], [0., 1., 0.], 12.),
+            taper: 0.,
             profile: vec![[0., 1.], [24., 1.], [80., 1.]],
         };
         let up = source.section.generator(0.);
@@ -820,6 +871,7 @@ mod tests {
             origin: [0.; 3],
             axis: [1., 0., 0.],
             section: Section::round([0., 0., 1.], [0., 1., 0.], 12.),
+            taper: 0.,
             profile: vec![[0., 1.], [80., 1.]],
         };
         let targets = [target];

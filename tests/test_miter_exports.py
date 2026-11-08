@@ -1,6 +1,7 @@
 """Physical sheet sizes, shared curve coordinates and export boundaries."""
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -153,3 +154,49 @@ async def test_oval_taper_pdf_agrees_between_cli_and_mcp():
     assert report['source']['outside_section']['kind'] == 'oval'
     assert report['target']['diameter_basis'] == 'explicit_analysis_input'
     assert decode(report) == expected
+
+@pytest.mark.parametrize('reverse',[False,True])
+def test_conical_source_preserves_sector_metric_and_shared_exports(reverse):
+    document = json.loads(ROAD.with_name('round_taper_miter.json').read_text())
+    document['geometry']['tube_overrides']['top_tube']['reverse'] = reverse
+    pdf = study(document,'pdf')
+    dxf = study(document,'dxf')
+    source = dxf['source']['outside_section']
+    assert source['kind'] == 'round_taper'
+    assert dxf['source']['diameter_mm'] is None
+    assert pdf['template_export']['pages'] == 1
+    assert b'Settore conico' in decode(pdf)
+    svg_paths = re.findall(r'<polyline[^>]+points="([^"]+)"', dxf['template_svg'])
+    pdf_paths = re.findall(rb'([0-9.]+ [0-9.]+ m\n(?:[0-9.]+ [0-9.]+ l\n){720})', decode(pdf))
+    assert len(pdf_paths) == 2
+    lines = list(dxf_polylines(decode(dxf)))
+    reference_length = dxf['source']['center_to_center_mm']
+    radius = source['joint_diameter_mm']/2
+    slope = (source['far_diameter_mm']/2-radius)/reference_length
+    assert slope == pytest.approx((1 if reverse else -1)*4/660)
+    slant = math.hypot(1,slope)
+    sector = 2*math.pi*abs(slope)/slant
+    assert source['sector_angle_deg'] == pytest.approx(math.degrees(sector))
+
+    for k, trace in enumerate(('outer','inner')):
+        layer, points = lines[k]
+        assert layer.lower() == trace and len(points)==721
+        svg_points = [tuple(map(float,item.split(','))) for item in svg_paths[k].split()]
+        pdf_points = [tuple(float(value)*MM_PER_POINT for value in line.split()[:2])
+                      for line in pdf_paths[k].splitlines()]
+        # Remove the page translation. PDF and DXF both use a Y-up plane.
+        for i in (0,1,90,180,360,540,719,720):
+            x,y = svg_points[i]
+            assert (x-10,30-y) == pytest.approx(points[i],abs=2e-6)
+            assert tuple(pdf_points[i][j]-pdf_points[0][j] for j in range(2)) == pytest.approx(
+                tuple(points[i][j]-points[0][j] for j in range(2)), abs=.0002)
+        for i,j in ((0,1),(0,180),(1,719),(0,720),(180,540),(360,540)):
+            z1,z2 = (dxf['samples'][n][trace]['axial_mm'] for n in (i,j))
+            l1,l2 = ((radius+slope*z)*slant/abs(slope) for z in (z1,z2))
+            expected = math.hypot((z2-z1)*slant,2*math.sqrt(l1*l2)*math.sin(sector*(j-i)/1440))
+            assert math.dist(points[i],points[j]) == pytest.approx(expected,abs=2e-6)
+
+    clock = [line for layer,line in lines if layer=='CLOCK']
+    assert len(clock)==5 and clock[0][0][0] != clock[0][1][0]
+    scale = next(line for layer,line in lines if layer=='SCALE')
+    assert math.dist(*scale) == pytest.approx(100,abs=1e-6)

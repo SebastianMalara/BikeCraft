@@ -128,6 +128,24 @@ def loft_commands(role, tube):
     return commands
 
 
+def round_taper_profile(tube):
+    """Axial section of straight, linearly tapered round stock."""
+    if len(tube['path']['segments']) != 1 or tube['path']['segments'][0]['kind'] != 'line':
+        return None
+    stations = tube['stations']
+    length = tube['path']['length_mm']
+    first, last = (station['section']['width_mm']/2 for station in (stations[0], stations[-1]))
+    if abs(last-first) <= 1e-8:
+        return None
+    for station in stations:
+        section = station['section']
+        radius = first + (last-first)*station['s_mm']/length
+        if section['kind'] != 'round' or abs(radius-section['width_mm']/2) > 1e-8:
+            return None
+    inner = [[s['s_mm'], s['section']['width_mm']/2 - s['section']['wall_mm']] for s in reversed(stations)]
+    return [[0, first], [length, last], *inner]
+
+
 def section_envelope(tube):
     """Envelope at the shared resolved planes, including exact ellipse extrema."""
     lower = [math.inf]*3

@@ -3476,6 +3476,31 @@ async function exerciseSavedHeadTaper(page) {
   assert.equal(await page.locator('#drawing [data-view-part="head_tube"] polyline').count(),1);
 }
 
+async function exerciseConicalMiter(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/round_taper_miter.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#open-miter').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  const compute = dialog.getByRole('button',{name:'Calcola dima'});
+  const joint = dialog.getByLabel('Giunzione');
+  await joint.selectOption('top_head');
+  await compute.press('Enter');
+  await dialog.getByText(/Tondo rastremato.*Settore conico/).waitFor();
+  assert.equal(await dialog.locator('#miter-preview polyline').count(),2);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-conical-miter-mobile.png')});
+  await dialog.getByLabel('Formato dima').selectOption('pdf');
+  const [pdf] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica PDF 1:1'}).press('Enter')]);
+  assert.match(await fs.readFile(await pdf.path(),'latin1'), /Settore conico/);
+  await joint.selectOption('top_seat');
+  await compute.press('Enter');
+  await dialog.getByText(/Tondo rastremato.*Settore conico/).waitFor();
+  assert.equal(await dialog.locator('#miter-head-setup').isVisible(),false);
+}
+
 async function exerciseOvalMiters(page) {
   const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
@@ -4830,6 +4855,12 @@ async function run() {
     await waitUntilReady(ovalMiterPage);
     await exerciseOvalMiters(ovalMiterPage);
     await exerciseSavedHeadTaper(ovalMiterPage);
+    const conePage = await browser.newPage({viewport:{width:390,height:844}});
+    conePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(conePage);
+    await conePage.goto(studioUrl.href);
+    await waitUntilReady(conePage);
+    await exerciseConicalMiter(conePage);
     await ovalMiterPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));

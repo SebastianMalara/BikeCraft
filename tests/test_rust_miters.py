@@ -193,7 +193,7 @@ def test_miter_assembly_and_unsupported_inputs():
     assert result['template_svg'] is None
 
 
-def test_miter_accepts_custom_round_stock_and_rejects_tapered_source():
+def test_miter_accepts_custom_round_stock_and_rejects_nonlinear_taper():
     doc = fixture('road')
     stations = [
         {'s_mm':s, 'kind':'round', 'width_mm':28, 'height_mm':28, 'wall_mm':w}

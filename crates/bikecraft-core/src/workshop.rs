@@ -257,10 +257,19 @@ fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Fin
     let span = |a: &Value, b: &Value, key| {
         Some(length - a[key]["axial_mm"].as_f64()? - b[key]["axial_mm"].as_f64()?)
     };
+    let taper = start["source"]["outside_section"]["kind"] == "round_taper";
+    let angular_scale = |report: &Value| {
+        if taper {
+            report["wrap_mm"].as_f64()
+        } else {
+            Some(1.)
+        }
+    };
+    let (start_scale, end_scale) = (angular_scale(start)?, angular_scale(end)?);
     let mut min = f64::INFINITY;
     let mut max: f64 = 0.;
     for (a, b) in left.iter().zip(right) {
-        if (a["wrap_mm"].as_f64()? - b["wrap_mm"].as_f64()?).abs() > EPS {
+        if (a["wrap_mm"].as_f64()? / start_scale - b["wrap_mm"].as_f64()? / end_scale).abs() > EPS {
             return None;
         }
         for key in ["outer", "inner"] {

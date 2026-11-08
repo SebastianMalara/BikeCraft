@@ -102,7 +102,9 @@ struct Point {
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
     let machine = Machine::read(profile)?;
     let diameter = study["source"]["diameter_mm"].as_f64().ok_or_else(|| {
-        CoreError::geometry("La simulazione CNC X/A richiede una sezione circolare.")
+        CoreError::geometry(
+            "La simulazione CNC X/A richiede una sezione circolare a diametro costante.",
+        )
     })?;
     if study["status"] != "lateral_contact" {
         return Err(CoreError::geometry(

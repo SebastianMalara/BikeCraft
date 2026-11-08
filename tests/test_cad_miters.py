@@ -228,3 +228,21 @@ async def test_saved_conical_head_and_cuts_survive_roundtrip(tmp_path, case):
         revised_plan = json.loads((Path(revised['directory'])/'plan.json').read_text())
         assert all('cutter_end_radius_mm' not in cuts[0]
                    for cuts in revised_plan['miter_cuts'].values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_tapered_round_stock_with_two_miters_reopens_as_one_shell(tmp_path):
+    document = load_document(fixture('round_taper_miter'))
+    build = await build_frame(document.geometry, root=tmp_path, document=document,
+                              miter_joints=['top_head','top_seat'])
+    folder = Path(build['directory'])
+    plan = json.loads((folder/'plan.json').read_text())
+    witness = cad_updates.plan_index(plan)['bodies']['top_tube']
+    assert witness['command']['command'] == 'solid.revolve'
+    proof = json.loads((folder/'validation.json').read_text())
+    native = next(row for row in proof['tube_checks'] if row['body']=='top_tube')
+    assert native['relative_error'] < .001
+    for stage in ('native_roundtrip','step_roundtrip'):
+        row = next(row for row in proof[stage]['body_checks'] if row['body']=='top_tube')
+        assert row['shells']==1 and row['miter_topology_passed']

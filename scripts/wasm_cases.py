@@ -106,6 +106,10 @@ def main():
         'head_diameters_mm':[55,48],'template_format':'pdf','measure_volume':True})
     add('miter-oval-seat', 'frame.miter', {'document':oval_miter,'joint':'top_seat','template_format':'dxf'})
     add('workshop-oval-tube', 'frame.workshop', {'document':oval_miter})
+    round_taper = json.loads((FIXTURES/'round_taper_miter.json').read_text())
+    add('miter-round-taper', 'frame.miter', {'document':round_taper,'joint':'top_head','template_format':'pdf','measure_volume':True})
+    add('workshop-round-taper', 'frame.workshop', {'document':round_taper})
+    add('cnc-round-taper-unsupported', 'frame.miter_cnc', {'document':round_taper,'joint':'top_head','machine':machine})
     tapered_head = {**oval_miter, 'geometry':{**oval_miter['geometry'], 'head_upper_od':48}}
     add('edit-tapered-head', 'project.geometry', {'document':oval_miter,'changes':{'head_upper_od':48}})
     add('miter-saved-taper', 'frame.miter', {'document':tapered_head,'joint':'top_head',

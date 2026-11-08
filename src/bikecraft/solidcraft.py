@@ -222,7 +222,13 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
         cmds += [command('sketch.constraint.fix',entities=path,fixed=True),command('sketch.finish'),
                  command('solid.pipe',path_sketch='Seat_path_PROXY',path=path,diameter='Seat_OD',wall='Seat_wall',operation='new',body_name='Bent_seat_tube_PROXY',name='Seat_tube_sweep')]
     for role, tube in custom_tubes.items():
-        cmds += tubing_cad.loft_commands(role, tube)
+        taper = tubing_cad.round_taper_profile(tube)
+        if taper is None:
+            cmds += tubing_cad.loft_commands(role, tube)
+        else:
+            start, end = tube['path']['points']
+            axis = unit(sub(end, start))
+            cmds += revolve_profile(tubing_cad.body_name(role), start, axis, radial_axis(axis), taper)
     if geometry.get('rear_triangle'):
         cmds += rear_triangle_cad.compile_rear(geometry['rear_triangle'])
     else:
