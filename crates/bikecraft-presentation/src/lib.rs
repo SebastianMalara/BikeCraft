@@ -230,7 +230,10 @@ fn extra_tube_projection(
 fn draw_length(style: Style, mm: f64) -> String {
     if style.scale.is_none() {
         let value = num(mm);
-        let value = if matches!(style.language, Language::De | Language::Es | Language::Fr) {
+        let value = if matches!(
+            style.language,
+            Language::De | Language::Es | Language::Fr | Language::Pt
+        ) {
             value.replace('.', ",")
         } else {
             value
@@ -268,20 +271,21 @@ pub enum PlanChainline {
 // Studio keeps both variants on the affected SVG nodes for in-place language changes.
 fn drawing_copy(
     style: Style,
-    [italian, english, german, spanish, french]: [&str; 5],
+    [italian, english, german, spanish, french, portuguese]: [&str; 6],
     attribute: &str,
 ) -> (String, String) {
     let label = esc(style
         .language
-        .choose(italian, english, german, spanish, french));
+        .choose(italian, english, german, spanish, french, portuguese));
     let switch = if style.switchable_labels {
         format!(
-            r#" data-drawing-{attribute}-it="{}" data-drawing-{attribute}-en="{}" data-drawing-{attribute}-de="{}" data-drawing-{attribute}-es="{}" data-drawing-{attribute}-fr="{}""#,
+            r#" data-drawing-{attribute}-it="{}" data-drawing-{attribute}-en="{}" data-drawing-{attribute}-de="{}" data-drawing-{attribute}-es="{}" data-drawing-{attribute}-fr="{}" data-drawing-{attribute}-pt="{}""#,
             esc(italian),
             esc(english),
             esc(german),
             esc(spanish),
-            esc(french)
+            esc(french),
+            esc(portuguese)
         )
     } else {
         String::new()
@@ -289,16 +293,17 @@ fn drawing_copy(
     (label, switch)
 }
 
-fn drawing_title(style: Style, labels: [&str; 5], name: &str) -> (String, String, String) {
+fn drawing_title(style: Style, labels: [&str; 6], name: &str) -> (String, String, String) {
     let (aria, attributes) = drawing_copy(style, labels, "aria");
     let italian = format!("{} · {name}", labels[0]);
     let english = format!("{} · {name}", labels[1]);
     let german = format!("{} · {name}", labels[2]);
     let spanish = format!("{} · {name}", labels[3]);
     let french = format!("{} · {name}", labels[4]);
+    let portuguese = format!("{} · {name}", labels[5]);
     let (title, copy) = drawing_copy(
         style,
-        [&italian, &english, &german, &spanish, &french],
+        [&italian, &english, &german, &spanish, &french, &portuguese],
         "text",
     );
     (aria, attributes, format!("<title{copy}>{title}</title>"))
@@ -324,10 +329,20 @@ fn plan_chainline(
                 "Kettenlinie des gewählten Gangs",
                 "Línea de cadena de la marcha seleccionada",
                 "Ligne de chaîne du rapport sélectionné",
+                "Linha de corrente da mudança selecionada",
             ],
             [
-                ["Pignone", "Sprocket", "Ritzel", "Piñón", "Pignon"],
-                ["Corona", "Chainring", "Kettenblatt", "Plato", "Plateau"],
+                [
+                    "Pignone", "Sprocket", "Ritzel", "Piñón", "Pignon", "Carreto",
+                ],
+                [
+                    "Corona",
+                    "Chainring",
+                    "Kettenblatt",
+                    "Plato",
+                    "Plateau",
+                    "Prato",
+                ],
             ],
         ),
         (
@@ -340,6 +355,7 @@ fn plan_chainline(
                 "Mittlere Kettenlinie",
                 "Línea de cadena media",
                 "Ligne de chaîne moyenne",
+                "Linha média de corrente",
             ],
             [
                 [
@@ -348,6 +364,7 @@ fn plan_chainline(
                     "Mittlere Ritzel",
                     "Media de piñones",
                     "Moyenne des pignons",
+                    "Média dos carretos",
                 ],
                 [
                     "Media corone",
@@ -355,6 +372,7 @@ fn plan_chainline(
                     "Mittlere Kettenblätter",
                     "Media de platos",
                     "Moyenne des plateaux",
+                    "Média dos pratos",
                 ],
             ],
         ),
@@ -401,9 +419,14 @@ fn plan_chainline(
                 label[4],
                 format!("{distance:.1}").replace('.', ",")
             );
+            let portuguese = format!(
+                "{} {} mm",
+                label[5],
+                format!("{distance:.1}").replace('.', ",")
+            );
             let (label, copy) = drawing_copy(
                 style,
-                [&italian, &english, &german, &spanish, &french],
+                [&italian, &english, &german, &spanish, &french, &portuguese],
                 "text",
             );
             write!(markup, r##"<line x1="{x:.3}" y1="0" x2="{x:.3}" y2="{distance:.3}" stroke="#7c4b2b" stroke-width="1.5"/><circle cx="{x:.3}" cy="{distance:.3}" r="2.5"/><text x="{label_x:.3}" y="{label_y:.3}" text-anchor="{anchor}"{copy}>{label}</text>"##).unwrap();
@@ -496,6 +519,7 @@ fn rear_projection(
                     "Durchgangsbohrung",
                     "Agujero pasante",
                     "Trou traversant",
+                    "Furo passante",
                 ],
                 "text",
             );
@@ -511,6 +535,7 @@ fn rear_projection(
                         "Muttersitz",
                         "Asiento de la tuerca",
                         "Logement d’écrou",
+                        "Alojamento da porca",
                     ],
                     "text",
                 );
@@ -1356,6 +1381,7 @@ fn render(
                     "Obere Sitzrohrhülse",
                     "Manguito superior del tubo del sillín",
                     "Manchon supérieur du tube de selle",
+                    "Casquilho superior do tubo do selim",
                 ],
             ),
             (
@@ -1366,6 +1392,7 @@ fn render(
                     "Untere Sitzrohrhülse",
                     "Manguito inferior del tubo del sillín",
                     "Manchon inférieur du tube de selle",
+                    "Casquilho inferior do tubo do selim",
                 ],
             ),
         ] {
@@ -1618,6 +1645,7 @@ fn render(
             "Rahmen-Seitenansicht",
             "Vista lateral del cuadro",
             "Vue latérale du cadre",
+            "Vista lateral do quadro",
         ]
     } else {
         [
@@ -1626,6 +1654,7 @@ fn render(
             "Hinterbau-Draufsicht",
             "Planta del triángulo trasero",
             "Triangle arrière en plan",
+            "Vista superior da traseira",
         ]
     };
     let (aria, copy, title) = drawing_title(style, labels, &spec.name);
@@ -1716,9 +1745,17 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
                 "Steuersatz",
                 "Juego de dirección",
                 "Jeu de direction",
+                "Caixa de direção",
             ],
-            "stem" => ["Attacco", "Stem", "Vorbau", "Potencia", "Potence"],
-            _ => ["Manubrio", "Handlebar", "Lenker", "Manillar", "Cintre"],
+            "stem" => ["Attacco", "Stem", "Vorbau", "Potencia", "Potence", "Avanço"],
+            _ => [
+                "Manubrio",
+                "Handlebar",
+                "Lenker",
+                "Manillar",
+                "Cintre",
+                "Guiador",
+            ],
         };
         let (label, copy) = drawing_copy(style, labels, "text");
         let a = p(&c["start_mm"]);
@@ -1739,14 +1776,20 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     let reach_es = format!("Alcance de potencia {}", stem_reach.replace('.', ","));
     let width_fr = format!("Largeur {}", bar_width.replace('.', ","));
     let reach_fr = format!("Avancée potence {}", stem_reach.replace('.', ","));
+    let width_pt = format!("Largura {}", bar_width.replace('.', ","));
+    let reach_pt = format!("Alcance do avanço {}", stem_reach.replace('.', ","));
     let (width_label, width_copy) = drawing_copy(
         style,
-        [&width_it, &width_en, &width_de, &width_es, &width_fr],
+        [
+            &width_it, &width_en, &width_de, &width_es, &width_fr, &width_pt,
+        ],
         "text",
     );
     let (reach_label, reach_copy) = drawing_copy(
         style,
-        [&reach_it, &reach_en, &reach_de, &reach_es, &reach_fr],
+        [
+            &reach_it, &reach_en, &reach_de, &reach_es, &reach_fr, &reach_pt,
+        ],
         "text",
     );
     write!(m,"<g data-view-part=\"dimensions\"><g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\"{width_copy}>{width_label}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\"{reach_copy}>{reach_label}</text></g></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
@@ -1776,6 +1819,7 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
             "Cockpit-Draufsicht",
             "Planta del cockpit",
             "Poste de pilotage en plan",
+            "Vista superior do guiador",
         ],
         &spec.name,
     );
@@ -1806,10 +1850,11 @@ fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
         Some(value) if value == "de" => Ok(Language::De),
         Some(value) if value == "es" => Ok(Language::Es),
         Some(value) if value == "fr" => Ok(Language::Fr),
+        Some(value) if value == "pt" => Ok(Language::Pt),
         _ => Err(CoreError::new(
             "validation_error",
             "/payload/language",
-            "Expected it, en, de, es or fr",
+            "Expected it, en, de, es, fr or pt",
         )),
     }
 }
@@ -2459,6 +2504,103 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("Manivelle droite · 17,3°"));
+        assert_eq!(localized, original);
+    }
+    #[test]
+    fn portuguese_presentation_preserves_geometry_and_reports() {
+        let resources = resources();
+        let document = bikecraft_core::projects::new("road", Some("Referenz"), &resources).unwrap();
+        let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
+        for (view, label) in [
+            ("side", "Vista lateral do quadro"),
+            ("top", "Vista superior da traseira"),
+            ("cockpit", "Vista superior do guiador"),
+        ] {
+            let mut base = preview(&assembly, view, &resources).unwrap();
+            let mut translated =
+                preview_in_language(&assembly, view, &resources, Some(&json!("pt")), None).unwrap();
+            base.as_object_mut().unwrap().remove("svg");
+            let svg = translated.as_object_mut().unwrap().remove("svg").unwrap();
+            assert!(svg
+                .as_str()
+                .unwrap()
+                .contains(&format!("aria-label=\"{label}\"")));
+            assert_eq!(translated, base);
+        }
+        let svg = preview_switchable(&assembly, "side", &resources).unwrap()["svg"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(svg.contains("data-drawing-aria-pt=\"Vista lateral do quadro\""));
+        assert!(svg.contains("data-drawing-text-pt=\"Vista lateral do quadro · Referenz\""));
+        let mut annotated = assembly.clone();
+        annotated["frame"]["drawing_annotations"] = json!([{
+            "id":"note-1", "kind":"note", "label":"Original note", "anchors":[{"kind":"datum", "datum":"bb"}], "offset_mm":15
+        }]);
+        let annotated_svg = preview_switchable(&annotated, "side", &resources).unwrap()["svg"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(annotated_svg.contains("data-drawing-aria-pt=\"Cotas e notas\""));
+        assert!(annotated_svg.contains("Original note"));
+        let calibration_error =
+            comparison::calibration(&json!({"language":"pt"}), &resources).unwrap_err();
+        assert!(calibration_error.message.contains("dimensões da imagem"));
+        let sheet = sheet::from_payload(
+            &json!({"document": assembly, "view":"cockpit", "settings":{"language":"pt"}}),
+            &resources,
+        )
+        .unwrap();
+        let svg = sheet["svg"].as_str().unwrap();
+        assert!(svg.contains("Desenho técnico"));
+        assert!(svg.contains("50 mm na folha"));
+        assert!(svg.contains("Alcance do avanço"));
+        assert_eq!(sheet["sheet"]["ruler_mm"], 50);
+        let invalid = sheet::from_payload(
+            &json!({"document":document, "ui_language":"pt", "settings":{"scale":201}}),
+            &resources,
+        )
+        .unwrap_err();
+        assert!(invalid.message.contains("escala"));
+        let comparison = comparison::from_payload(
+            &json!({"current":document, "reference":document, "language":"pt"}),
+            &resources,
+        )
+        .unwrap();
+        assert!(comparison["svg"]
+            .as_str()
+            .unwrap()
+            .contains("Comparação geométrica"));
+        assert!(comparison["deltas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["label"] == "Descida do pedaleiro"));
+        let animation = steering_animation::from_payload(&json!({"document":document, "from_deg":-30, "to_deg":30, "frame_count":3, "analysis":"front", "language":"pt"}), &resources).unwrap();
+        assert!(animation["frames"][0]
+            .as_str()
+            .unwrap()
+            .contains("Direção -30,0°"));
+        let morph = morph::from_payload(
+            &json!({"from":document, "to":document, "frame_count":2, "language":"pt"}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(morph["frames"].as_array().unwrap().len(), 2);
+        let seated: Value =
+            serde_json::from_str(include_str!("../../../examples/gravel-seating.json")).unwrap();
+        let rider_bike = assembly::add_drivetrain(&seated, &json!({}), &resources).unwrap();
+        let rider_payload = json!({"document":rider_bike, "phase_deg":17.3, "frame_count":3});
+        let mut original = rider_animation::from_payload(&rider_payload, &resources).unwrap();
+        let mut localized_payload = rider_payload.clone();
+        localized_payload["language"] = json!("pt");
+        let mut localized = rider_animation::from_payload(&localized_payload, &resources).unwrap();
+        original.as_object_mut().unwrap().remove("frames");
+        let frames = localized.as_object_mut().unwrap().remove("frames").unwrap();
+        assert!(frames[0]
+            .as_str()
+            .unwrap()
+            .contains("Braço direito do pedaleiro · 17,3°"));
         assert_eq!(localized, original);
     }
     #[test]

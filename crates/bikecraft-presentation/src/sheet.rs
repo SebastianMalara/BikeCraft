@@ -79,6 +79,7 @@ pub(crate) enum Language {
     De,
     Es,
     Fr,
+    Pt,
 }
 
 impl Language {
@@ -89,6 +90,7 @@ impl Language {
         german: &'a str,
         spanish: &'a str,
         french: &'a str,
+        portuguese: &'a str,
     ) -> &'a str {
         match self {
             Self::It => italian,
@@ -96,6 +98,7 @@ impl Language {
             Self::De => german,
             Self::Es => spanish,
             Self::Fr => french,
+            Self::Pt => portuguese,
         }
     }
 }
@@ -131,6 +134,7 @@ fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
         "Ungültige Zeichnungsblatteinstellungen.",
         "Ajustes de hoja de dibujo no válidos.",
         "Réglages du plan invalides.",
+        "Definições da folha de desenho inválidas.",
     );
     let bad_template = || {
         invalid(
@@ -141,6 +145,7 @@ fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
                 "Ungültige Zeichnungsblattvorlage.",
                 "Plantilla de hoja de dibujo no válida.",
                 "Modèle de plan invalide.",
+                "Modelo de folha de desenho inválido.",
             ),
         )
     };
@@ -207,7 +212,10 @@ impl Style {
             Units::Mm => format!("{mm:.precision$} mm"),
             Units::In => format!("{:.3} in", mm / 25.4),
         };
-        if matches!(self.language, Language::De | Language::Es | Language::Fr) {
+        if matches!(
+            self.language,
+            Language::De | Language::Es | Language::Fr | Language::Pt
+        ) {
             result.replace('.', ",")
         } else {
             result
@@ -278,6 +286,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Wähle einen ganzzahligen Maßstab von 1:1 bis 1:200.",
                 "Elegir una escala entera entre 1:1 y 1:200.",
                 "Choisir une échelle entière de 1:1 à 1:200.",
+                "Escolher uma escala inteira de 1:1 a 1:200.",
             ),
         ));
     }
@@ -287,7 +296,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     {
         return Err(invalid(
             "/payload/settings",
-            feedback.choose("Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.", "The title and subtitle must each fit on one line of up to 72 characters.", "Titel und Untertitel müssen jeweils in eine Zeile mit höchstens 72 Zeichen passen.", "El título y el subtítulo deben ocupar una línea de hasta 72 caracteres cada uno.", "Le titre et le sous-titre doivent tenir chacun sur une ligne de 72 caractères maximum."),
+            feedback.choose("Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.", "The title and subtitle must each fit on one line of up to 72 characters.", "Titel und Untertitel müssen jeweils in eine Zeile mit höchstens 72 Zeichen passen.", "El título y el subtítulo deben ocupar una línea de hasta 72 caracteres cada uno.", "Le titre et le sous-titre doivent tenir chacun sur une ligne de 72 caractères maximum.", "O título e o subtítulo devem caber cada um numa linha de até 72 caracteres."),
         ));
     }
     super::preview_inner(doc, view, resources, Some(&settings), Style::default())
@@ -323,6 +332,7 @@ pub(crate) fn compose(
             "Seitenansicht",
             "Vista lateral",
             "Vue latérale",
+            "Vista lateral",
         ),
         "top" => language.choose(
             "Pianta carro",
@@ -330,6 +340,7 @@ pub(crate) fn compose(
             "Hinterbau-Draufsicht",
             "Planta del triángulo trasero",
             "Triangle arrière en plan",
+            "Vista superior da traseira",
         ),
         "cockpit" => language.choose(
             "Pianta cockpit",
@@ -337,6 +348,7 @@ pub(crate) fn compose(
             "Cockpit-Draufsicht",
             "Planta del cockpit",
             "Poste de pilotage en plan",
+            "Vista superior do guiador",
         ),
         _ => return Err(invalid("/payload/view", "Vista della tavola non valida.")),
     };
@@ -375,7 +387,7 @@ pub(crate) fn compose(
         let [required_w, required_h] = last_size;
         let required = format!("{required_w:.1} × {required_h:.1} mm");
         let available = format!("{available_w:.1} × {available_h:.1} mm");
-        let (required, available) = if matches!(settings.feedback_language, Language::De | Language::Es | Language::Fr) {
+        let (required, available) = if matches!(settings.feedback_language, Language::De | Language::Es | Language::Fr | Language::Pt) {
             (required.replace('.', ","), available.replace('.', ","))
         } else {
             (required, available)
@@ -386,6 +398,7 @@ pub(crate) fn compose(
             Language::De => format!("Die Zeichnung benötigt {required}. Das Blatt bietet {available}. Wähle ein größeres Blatt oder verringere den Maßstab."),
             Language::Es => format!("El dibujo necesita {required}. La hoja ofrece {available}. Elegir una hoja mayor o reducir la escala."),
             Language::Fr => format!("Le dessin nécessite {required}. La feuille offre {available}. Choisir une feuille plus grande ou réduire l’échelle."),
+            Language::Pt => format!("O desenho necessita de {required}. A folha disponibiliza {available}. Escolher uma folha maior ou reduzir a escala."),
         };
         CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
     })?;
@@ -411,6 +424,7 @@ pub(crate) fn compose(
             "Hochformat",
             "vertical",
             "portrait",
+            "vertical",
         ),
         Orientation::Landscape => language.choose(
             orientation,
@@ -418,12 +432,20 @@ pub(crate) fn compose(
             "Querformat",
             "horizontal",
             "paysage",
+            "horizontal",
         ),
     };
     let paper = settings.paper.label();
     let units = style.unit();
     let units_label = if units == "in" {
-        language.choose("pollici", "inches", "Zoll", "pulgadas", "pouces")
+        language.choose(
+            "pollici",
+            "inches",
+            "Zoll",
+            "pulgadas",
+            "pouces",
+            "polegadas",
+        )
     } else {
         "mm"
     };
@@ -433,6 +455,7 @@ pub(crate) fn compose(
         "Technische Zeichnung",
         "Dibujo técnico",
         "Plan technique",
+        "Desenho técnico",
     );
     let unit_heading = language.choose(
         "quote in",
@@ -440,15 +463,23 @@ pub(crate) fn compose(
         "Maße in",
         "cotas en",
         "cotes en",
+        "cotas em",
     );
-    let revision_label =
-        language.choose("Revisione", "Revision", "Revision", "Revisión", "Révision");
+    let revision_label = language.choose(
+        "Revisione",
+        "Revision",
+        "Revision",
+        "Revisión",
+        "Révision",
+        "Revisão",
+    );
     let ruler_label = language.choose(
         "50 mm sul foglio",
         "50 mm on paper",
         "50 mm auf dem Blatt",
         "50 mm en la hoja",
         "50 mm sur la feuille",
+        "50 mm na folha",
     );
     let family = settings.font.family();
     let subtitle = settings.subtitle.trim();

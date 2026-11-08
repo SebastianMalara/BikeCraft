@@ -83,7 +83,8 @@ fn incompatible(field: &str, language: Language) -> CoreError {
                 "Both projects must use the same configuration for",
                 "Beide Projekte müssen dieselbe Konfiguration verwenden für",
                 "Ambos proyectos deben usar la misma configuración para",
-                "Les deux projets doivent partager la même configuration pour"
+                "Les deux projets doivent partager la même configuration pour",
+                "Os dois projetos têm de usar a mesma configuração para"
             )
         ),
     )
@@ -106,6 +107,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> C
                 "Rahmen oder Baugruppe",
                 "cuadro o conjunto",
                 "cadre ou assemblage",
+                "quadro ou conjunto",
             ),
             language,
         ));
@@ -125,6 +127,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> C
                     "montierte Bauteile",
                     "componentes montados",
                     "composants montés",
+                    "componentes montados",
                 ),
                 language,
             ));
@@ -200,6 +203,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Wähle die beiden Projekte und die Morph-Einstellungen.",
                 "Elegir los dos proyectos y los ajustes de transición.",
                 "Choisir les deux projets et les réglages de transition.",
+                "Escolher os dois projetos e as definições da transição.",
             ),
         )
     })?;
@@ -212,6 +216,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Wähle 2 bis 48 Einzelbilder.",
                 "Elegir entre 2 y 48 fotogramas.",
                 "Choisir de 2 à 48 images.",
+                "Escolher entre 2 e 48 fotogramas.",
             ),
         ));
     }
@@ -246,7 +251,14 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "/payload",
                 format!(
                     "{} {}. {}",
-                    language.choose("Fotogramma", "Frame", "Einzelbild", "Fotograma", "Image"),
+                    language.choose(
+                        "Fotogramma",
+                        "Frame",
+                        "Einzelbild",
+                        "Fotograma",
+                        "Image",
+                        "Fotograma"
+                    ),
                     i + 1,
                     error.message
                 ),
