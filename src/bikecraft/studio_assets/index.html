@@ -1749,6 +1749,22 @@
         <p class="rider-legend"><span>Destra · linea continua</span><span>Sinistra · tratteggio</span></p>
         <dl id="rider-metrics"></dl>
         <p id="rider-cycle"></p>
+        <details class="advanced-controls">
+          <summary>GIF della pedalata</summary>
+          <p>Un giro dalla fase corrente, con inquadratura laterale fissa.</p>
+          <form id="rider-gif-form">
+            <fieldset id="rider-gif-controls">
+              <div class="input-grid">
+                <label>Fotogrammi<input id="rider-gif-frames" type="number" min="2" max="48" step="1" value="36" required></label>
+                <label>Larghezza (px)<input id="rider-gif-width" type="number" min="160" max="1200" step="1" value="640" required></label>
+                <label>Intervallo (ms)<input id="rider-gif-delay" type="number" min="20" max="5000" step="10" value="140" required></label>
+              </div>
+              <label class="choice"><input id="rider-gif-repeat" type="checkbox" checked> Ripeti il giro</label>
+              <button id="rider-gif-download" type="submit">Scarica GIF</button>
+            </fieldset>
+          </form>
+          <p id="rider-gif-status" role="status"></p>
+        </details>
       </section>
     </div>
     <div class="actions">

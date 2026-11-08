@@ -91,7 +91,7 @@ impl Target {
                     configuration[axis] = json!(value);
                 }
                 let candidate = assembly::set_rider(document, &configuration)?;
-                rider::study(&candidate, None, None, false, resources)?;
+                rider::study(&candidate, None, None, None, resources)?;
                 return Ok(candidate);
             }
         };

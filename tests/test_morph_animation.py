@@ -2,14 +2,18 @@
 import base64
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
 
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 import pytest
 
 from bikecraft import native_runtime
+from bikecraft.solidcraft import decode_result
 
 FIXTURES = Path('tests/fixtures/core_contract/v1')
 
@@ -136,3 +140,69 @@ def test_steering_gif_reuses_pose_solver_and_fixed_camera():
     assert subprocess.check_output(cli) == raw
     with pytest.raises(native_runtime.NativeCoreError,match='70'):
         native_runtime.steering_gif(document,-100,30,analysis='toe')
+
+
+def rider_bike():
+    seated = json.loads(Path('examples/gravel-seating.json').read_text())
+    return native_runtime.run('assembly.drivetrain', {'document':seated, 'changes':{
+        'pedal_fit': {'right': {'pitch_deg':7,'yaw_deg':5}},
+    }})['document']
+
+
+def test_rider_gif_uses_fixed_camera_and_actual_ordered_poses():
+    document = rider_bike()
+    configuration = {'torso_deg': 50, 'foot_motion': {
+        'phase_a_deg':330, 'pitch_a_deg':-10, 'phase_b_deg':30, 'pitch_b_deg':15,
+    }}
+    payload = {'document':document, 'configuration':configuration, 'phase_deg':17.3, 'frame_count':7}
+    sequence = native_runtime.run('studio.rider_animation', payload)
+    assert sequence['camera'] == 'side_xz'
+    assert sequence['direction'] == 'decreasing_phase'
+    assert sequence['revision'] == native_runtime.drawing_sheet(document)['sheet']['revision']
+    assert sequence['configuration']['torso_deg'] == 50
+    assert len({frame.split('>',1)[0] for frame in sequence['frames']}) == 1
+    assert len(set(sequence['frames'])) == 7
+    assert [sample['phase_deg'] for sample in sequence['samples']] == pytest.approx([
+        (17.3 - index * 360/7) % 360 for index in range(7)
+    ])
+    for sample in sequence['samples']:
+        pose = native_runtime.run('project.rider', {
+            'document':document,'configuration':configuration,'phase_deg':sample['phase_deg'],
+        })['pose']
+        for side in ('right','left'):
+            assert sample[f'{side}_pedal_axis_xz_mm'] == pytest.approx(pose[side]['pedal_axis_xz_mm'])
+            assert sample[f'{side}_knee_deg'] == pytest.approx(pose[side]['knee']['angle_deg'])
+
+    gif = native_runtime.rider_gif(document,configuration=configuration,phase_deg=17.3,
+                                   frame_count=7,width_px=240,delay_ms=140)
+    dimensions, frames, delays, repeat = gif_blocks(base64.b64decode(gif['content_base64'],validate=True))
+    assert dimensions == (240,gif['height_px'])
+    assert len(set(frames)) == len(frames) == gif['frame_count'] == 7
+    assert delays == [14] * 7 and repeat == 0
+    for kwargs in ({'frame_count':49}, {'phase_deg':361}, {'delay_ms':33}):
+        with pytest.raises(native_runtime.NativeCoreError):
+            native_runtime.rider_gif(document, **kwargs)
+    with pytest.raises(native_runtime.NativeCoreError,match='Monta sella'):
+        native_runtime.rider_gif(project('road'))
+
+
+@pytest.mark.asyncio
+async def test_rider_gif_cli_and_real_mcp_agree(tmp_path):
+    document = rider_bike()
+    path = tmp_path / 'bike.json'
+    path.write_text(json.dumps(document))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = [sys.executable,'-m','bikecraft.cli','rider-gif',str(path),
+           '--phase-deg','90','--frames','4','--width-px','240','--delay-ms','110','--no-repeat']
+    data = subprocess.check_output(cli,env=env)
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            report = decode_result(await session.call_tool('rider_gif', {
+                'document':document, 'phase_deg':90, 'frame_count':4,
+                'width_px':240, 'delay_ms':110, 'repeat':False,
+            }))
+    assert report['filename'] == 'pedalata-bikecraft.gif'
+    assert base64.b64decode(report['content_base64'],validate=True) == data
+    assert gif_blocks(data)[2:] == ([11]*4,None)

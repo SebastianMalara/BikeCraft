@@ -286,6 +286,14 @@ const rider = bindRider({
       throw error;
     }
   },
+  requestAnimation: async (operation, payload) => {
+    try {
+      return await core.request(++revision, {operation, payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
   save: (configuration, onError) => commitProjectEdit(
     "assembly.rider", {configuration}, "Impostazioni del manichino aggiornate.", undefined, onError),
 });

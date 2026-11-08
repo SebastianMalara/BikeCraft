@@ -99,7 +99,7 @@ function fieldGroup(container, definitions) {
   }));
 }
 
-export function bindRider({entry, dialog, current, request, save, download}) {
+export function bindRider({entry, dialog, current, request, requestAnimation, save, download}) {
   const get = id => dialog.querySelector("#rider-" + id);
   const phase = get("phase");
   const torso = get("torso");
@@ -108,6 +108,7 @@ export function bindRider({entry, dialog, current, request, save, download}) {
   const pitch = fieldGroup(get("pitch-fields"), pitchFields);
   let ready = false;
   let saving = false;
+  let exporting = false;
   let loading = false;
   let saved = false;
   let initialized = false;
@@ -118,18 +119,19 @@ export function bindRider({entry, dialog, current, request, save, download}) {
   let timer;
 
   function sync() {
-    entry.disabled = !ready;
-    get("controls").disabled = saving;
+    entry.disabled = !ready || exporting;
+    get("controls").disabled = saving || exporting;
     get("close").disabled = saving;
-    const usable = ready && report?.status === "ready" && !saving && !loading;
+    const usable = ready && report?.status === "ready" && !saving && !loading && !exporting;
     const playing = playback?.running ?? false;
     get("save").disabled = !usable || playing || cycleLoading;
     get("remove").hidden = !saved;
-    get("remove").disabled = saving || !ready || playing || cycleLoading;
+    get("remove").disabled = saving || exporting || !ready || playing || cycleLoading;
     get("download").disabled = !usable || playing;
     get("play").disabled = !usable || cycleLoading;
     get("play").textContent = playing ? "Pausa" : "Riproduci un giro";
     get("cycle-export").disabled = !usable || cycleLoading;
+    get("gif-controls").disabled = !usable || cycleLoading;
   }
 
   function message(text = "", focus = false) {
@@ -302,7 +304,8 @@ export function bindRider({entry, dialog, current, request, save, download}) {
   }
 
   function schedule() {
-    if (!initialized || saving) return;
+    if (!initialized || saving || exporting) return;
+    get("gif-status").textContent = "";
     clearPlayback();
     const revision = ++ticket;
     clearTimeout(timer);
@@ -338,6 +341,7 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     for (const details of dialog.querySelectorAll("details")) details.open = false;
     message();
     get("status").textContent = "Lettura degli appoggi…";
+    get("gif-status").textContent = "";
     dialog.showModal();
     sync();
     void calculate({}, ++ticket);
@@ -362,6 +366,39 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     }
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) pausePlayback(); });
+  get("gif-form").addEventListener("input", () => { get("gif-status").textContent = ""; });
+  get("gif-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (exporting || get("gif-controls").disabled) return;
+    pausePlayback();
+    const revision = ++ticket;
+    const active = () => revision === ticket && dialog.open;
+    const payload = {document:current(), configuration:report.configuration,
+      phase_deg:report.phase_deg, frame_count:get("gif-frames").valueAsNumber};
+    const settings = {width_px:get("gif-width").valueAsNumber, delay_ms:get("gif-delay").valueAsNumber,
+      repeat:get("gif-repeat").checked};
+    exporting = true;
+    get("gif-status").textContent = "Calcolo dei fotogrammi…";
+    sync();
+    try {
+      const scene = await requestAnimation("studio.rider_animation",payload);
+      if (!active()) return;
+      get("gif-status").textContent = "Codifica del GIF…";
+      const gif = await requestAnimation("studio.gif",{frames:scene.frames, settings});
+      if (!active()) return;
+      download(gif,"image/gif","pedalata-bikecraft.gif");
+      get("gif-status").textContent = "GIF della pedalata pronto.";
+    } catch (error) {
+      if (active()) get("gif-status").textContent = error.message;
+    } finally {
+      exporting = false;
+      sync();
+      if (active() && (document.activeElement === dialog || !dialog.contains(document.activeElement))) {
+        get("gif-download").focus();
+      }
+      if (!dialog.open && document.activeElement === document.body && !entry.disabled) entry.focus();
+    }
+  });
   get("download").addEventListener("click", () => {
     if (report?.status === "ready") download(JSON.stringify(report,null,2) + "\n", "application/json", "studio-postura.json");
   });

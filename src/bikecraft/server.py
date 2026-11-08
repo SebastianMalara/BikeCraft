@@ -732,6 +732,15 @@ def steering_gif(document: dict, from_deg: float, to_deg: float, analysis: Liter
 
 
 @mcp.tool()
+def rider_gif(document: dict, configuration: dict | None = None,
+              phase_deg: StrictFloat | None = None, frame_count: int = 36,
+              width_px: int = 640, delay_ms: int = 140, repeat: bool = True) -> dict:
+    """Export one forward pedal revolution with a fixed side camera as a Base64 GIF."""
+    return native_runtime.rider_gif(document, configuration=configuration, phase_deg=phase_deg,
+        frame_count=frame_count, width_px=width_px, delay_ms=delay_ms, repeat=repeat)
+
+
+@mcp.tool()
 def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,

@@ -4,6 +4,7 @@ mod appearance;
 pub mod comparison;
 pub mod construction;
 pub mod morph;
+pub mod rider_animation;
 pub mod sheet;
 pub mod steering_animation;
 use bikecraft_core::{

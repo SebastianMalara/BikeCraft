@@ -25,3 +25,15 @@ bikecraft steering-gif progetto.json --from-deg -30 --to-deg 30 --analysis front
 ```
 
 MCP `steering_gif` restituisce il GIF, la revisione, l’inquadratura e i campioni con angolo, asse anteriore e limiti degli ingombri. Gli estremi ammessi sono ±70° per scarpa e pneumatico e ±110° per l’avantreno. Sono limiti di studio. Le operazioni native sono `studio.steering_animation` e `studio.steering_gif`.
+
+## GIF della pedalata
+
+In **Sella → Studia la postura → GIF della pedalata**, scegli fotogrammi, larghezza, intervallo e ripetizione. Il GIF segue un giro in avanti dalla fase corrente, a bici e busto fermi. La camera laterale include tutte le pose. Le quote del manichino sono quelle in uso al momento dell’export, anche se sono ancora nella bozza del dialogo. Il salvataggio del progetto rimane separato.
+
+```sh
+bikecraft rider-gif progetto.json --phase-deg 90 --frames 36 --width-px 640 --delay-ms 140 > pedalata.gif
+```
+
+Con `--configuration` si può usare un file di misure del manichino e con `--no-repeat` riprodurre un solo giro. In MCP, `rider_gif` restituisce il GIF in Base64, la revisione della bici, la configurazione effettiva, la camera e i campioni con fase e posizioni degli assi dei pedali. Il motore espone `studio.rider_animation` e `studio.rider_gif`.
+
+L’intervallo accetta da 20 a 5.000 ms in multipli di 10. La larghezza accetta da 160 a 1.200 px e il numero di fotogrammi da 2 a 48, entro il limite complessivo del codificatore. Il GIF è una sequenza di studio. Nella guida di BikeCAD Pro sono documentati anche più giri, busto in movimento e traslazione della bici. [Guida GIF di BikeCAD](https://www.bikecad.ca/animated_gif)

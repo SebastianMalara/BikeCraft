@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::f64::consts::PI;
 
 type Point = [f64; 2];
-const CYCLE_SAMPLES: u16 = 72;
+pub(crate) const CYCLE_SAMPLES: u16 = 72;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -338,13 +338,20 @@ fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
     Ok(json!({"paths_xz_mm":paths,"wheels":wheels}))
 }
 
-pub(crate) fn study(
+pub fn study(
     document: &Value,
     config: Option<&Value>,
     phase: Option<&Value>,
-    include_frames: bool,
+    frame_count: Option<u16>,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    if frame_count.is_some_and(|count| !(2..=CYCLE_SAMPLES).contains(&count)) {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/frame_count",
+            "Scegli da 2 a 72 pose del giro.",
+        ));
+    }
     let doc = assembly::promote_document(document)?;
     let config = config
         .or_else(|| doc.get("rider"))
@@ -406,8 +413,9 @@ pub(crate) fn study(
         "cycle":{"samples_per_leg":CYCLE_SAMPLES,"step_deg":step,
             "left":cycle(&left,180.,crank,hip,&config),"right":cycle(&right,0.,crank,hip,&config)},
         "bicycle":bicycle(&solved, omit_top_tube)?});
-    if include_frames {
-        let frames: Vec<_> = (0..CYCLE_SAMPLES)
+    if let Some(count) = frame_count {
+        let step = 360. / f64::from(count);
+        let frames: Vec<_> = (0..count)
             .map(|index| {
                 let phase = (phase - step * f64::from(index)).rem_euclid(360.);
                 json!({"phase_deg":phase,"left":left.leg(phase + 180.,crank,hip,&config),
@@ -415,6 +423,7 @@ pub(crate) fn study(
             })
             .collect();
         report["cycle"]["direction"] = json!("decreasing_phase");
+        report["cycle"]["frame_step_deg"] = json!(step);
         report["cycle"]["frames"] = json!(frames);
     }
     Ok(report)

@@ -375,7 +375,7 @@ P75 passa a parziale nel report di implementazione. Studio, CLI e MCP esportano 
 
 ## Incremento BC-017 · GIF delle pose di sterzo
 
-Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revisione del progetto. I campioni usano gli stessi assi e limiti di clearance dello studio della sterzata. Verificati entrambi i canali del motore, file animato, angoli distinti, recupero e interfaccia. P75 resta parziale. La pedalata è riproducibile in Studio ed esportabile come sequenza JSON. Restano il GIF del rider e il confronto diretto. Il registro BikeCAD Pro resta **1/90**. [Contratto](drawing-morph.md#gif-dello-sterzo)
+Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revisione del progetto. I campioni usano gli stessi assi e limiti di clearance dello studio della sterzata. Verificati entrambi i canali del motore, file animato, angoli distinti, recupero e interfaccia. P75 resta parziale. Studio, CLI e MCP esportano la pedalata anche in GIF, con un giro a busto fisso, regolazione di tempi e dimensioni e ripetizione facoltativa. I test leggono il file, confrontano le pose con il risolutore e verificano gli stessi byte tra motore nativo e WASM. Restano busto in movimento, traslazione della bici, più giri e confronto diretto. Il registro BikeCAD Pro resta **1/90**. [GIF dello sterzo](drawing-morph.md#gif-dello-sterzo) · [GIF della pedalata](drawing-morph.md#gif-della-pedalata) · [Guida BikeCAD](https://www.bikecad.ca/animated_gif)
 
 ## Incremento BC-018 · Inquadratura e scala della vista
 

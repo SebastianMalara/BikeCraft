@@ -541,3 +541,9 @@ Verificati tastiera, misura mancante, schema personalizzato con stima, visualizz
 Sopra il grafico di **Postura e pedalata**, **Riproduci un giro** avvia una singola rotazione dalla fase corrente. Il comando diventa **Pausa**, mantiene il focus e lascia la posa leggibile. Il cursore e le misure interrompono la riproduzione quando vengono modificati. L’annuncio di stato cambia all’avvio e alla pausa. Il grafico mantiene la stessa inquadratura durante tutto il giro. **Scarica giro JSON** riusa la sequenza già calcolata, oppure la prepara senza avviare la riproduzione.
 
 Verificati tastiera, pausa e ripresa, fine del giro, modifica durante la riproduzione, chiusura, export, riuso di una singola richiesta, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](rider-study.md#riprodurre-un-giro) · [Dialogo a 390 px](../images/rider-playback-mobile.png)
+
+### GIF della pedalata
+
+**GIF della pedalata** è una sezione richiudibile sotto il grafico. I controlli esplicitano fotogrammi, pixel, millisecondi e ripetizione. L’export usa la posa corrente, mette in pausa la riproduzione e indica calcolo, codifica ed esito accanto al comando. Le misure del progetto e la bozza restano disponibili. Il focus torna a **Scarica GIF** quando la codifica lo ha spostato.
+
+Verificati tastiera, valori fuori intervallo e correzione, fase e busto della bozza, download con nome e larghezza corretti, ripetizione disattivata, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](drawing-morph.md#gif-della-pedalata) · [Controlli a 390 px](../images/rider-gif-mobile.png)

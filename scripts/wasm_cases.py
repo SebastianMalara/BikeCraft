@@ -884,6 +884,14 @@ def main():
     assert steering_gif['ok'] and steering_sequence['ok']
     steering_animation = {'payload':steering_payload,'settings':steering_settings,'native':steering_sequence,
                           'base64':steering_gif['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    rider_payload = {'document':rider_bike,'configuration':rider_config,'phase_deg':17.3,'frame_count':7}
+    rider_settings = {'width_px':240,'delay_ms':140,'repeat':True}
+    rider_gif = native_execute({'contract_version':1,'operation':'studio.rider_gif',
+                               'payload':{'rider':rider_payload,'gif':rider_settings}})
+    rider_sequence = native_execute({'contract_version':1,'operation':'studio.rider_animation','payload':rider_payload})
+    assert rider_gif['ok'] and rider_sequence['ok']
+    rider_animation = {'payload':rider_payload,'settings':rider_settings,'native':rider_sequence,
+                       'base64':rider_gif['result']['content_base64']}
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

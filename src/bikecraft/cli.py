@@ -98,12 +98,13 @@ def _main():
     def miter_options(subparser):
         subparser.add_argument('--miter-joint', choices=miters_cad.JOINTS, action='append',
                                help='Apply this study miter to the CAD build. Repeat for more joints.')
-    def gif_options(p):
-        p.add_argument('--frames',type=int,default=12)
-        p.add_argument('--width-px',type=int,default=800)
-        p.add_argument('--delay-ms',type=int,default=120)
+    def gif_options(p, *, frames=12, width=800, delay=120, allow_boomerang=True):
+        p.add_argument('--frames',type=int,default=frames)
+        p.add_argument('--width-px',type=int,default=width)
+        p.add_argument('--delay-ms',type=int,default=delay)
         p.add_argument('--no-repeat',dest='repeat',action='store_false')
-        p.add_argument('--boomerang',action='store_true')
+        if allow_boomerang:
+            p.add_argument('--boomerang',action='store_true')
     for name in ['solve','plan','build','interfaces','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name in ('plan', 'build'): miter_options(p)
@@ -175,6 +176,11 @@ def _main():
     p.add_argument('--to-deg',type=float,required=True)
     p.add_argument('--analysis',choices=['front','toe'],default='front')
     gif_options(p)
+    p=sub.add_parser('rider-gif',help='Export one revolution of the rider in a fixed side view')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--configuration',type=Path,help='Override the saved rider settings with JSON')
+    p.add_argument('--phase-deg',type=float,help='First right crank phase')
+    gif_options(p, frames=36, width=640, delay=140, allow_boomerang=False)
     p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
@@ -421,6 +427,13 @@ def _main():
         result = native_runtime.steering_gif(json.loads(args.spec.read_text()),args.from_deg,args.to_deg,
             analysis=args.analysis,frame_count=args.frames,width_px=args.width_px,delay_ms=args.delay_ms,
             repeat=args.repeat,boomerang=args.boomerang)
+        _write_binary(result)
+        return
+    if args.command=='rider-gif':
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        result = native_runtime.rider_gif(json.loads(args.spec.read_text()),
+            configuration=configuration, phase_deg=args.phase_deg, frame_count=args.frames,
+            width_px=args.width_px, delay_ms=args.delay_ms, repeat=args.repeat)
         _write_binary(result)
         return
     if args.command=='draw':

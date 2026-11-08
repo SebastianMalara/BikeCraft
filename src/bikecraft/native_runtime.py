@@ -84,7 +84,7 @@ def execute(request):
     raw = json.dumps(request, ensure_ascii=True, allow_nan=False, separators=(",", ":")) + "\n"
     binary = binary_path()
     operation = request.get("operation") if isinstance(request, dict) else None
-    timeout = {"studio.construction": 30, "studio.morph_gif": 60, "studio.steering_gif": 60}.get(operation, TIMEOUT_SECONDS) if isinstance(operation, str) else TIMEOUT_SECONDS
+    timeout = {"studio.construction": 30, "studio.morph_gif": 60, "studio.steering_gif": 60, "studio.rider_gif": 60}.get(operation, TIMEOUT_SECONDS) if isinstance(operation, str) else TIMEOUT_SECONDS
     try:
         with as_file(files("bikecraft").joinpath("data/catalog.json")) as catalog:
             catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
@@ -185,4 +185,17 @@ def steering_gif(document, from_deg, to_deg, *, analysis="front", frame_count=12
         "steering": {"document":document,"from_deg":from_deg,"to_deg":to_deg,
                      "frame_count":frame_count,"analysis":analysis},
         "gif": {"width_px":width_px,"delay_ms":delay_ms,"repeat":repeat,"boomerang":boomerang},
+    })
+
+
+
+def rider_gif(document, *, configuration=None, phase_deg=None, frame_count=36,
+              width_px=640, delay_ms=140, repeat=True):
+    rider = {"document":document, "frame_count":frame_count}
+    if configuration is not None:
+        rider["configuration"] = configuration
+    if phase_deg is not None:
+        rider["phase_deg"] = phase_deg
+    return run("studio.rider_gif", {
+        "rider":rider, "gif":{"width_px":width_px, "delay_ms":delay_ms, "repeat":repeat},
     })

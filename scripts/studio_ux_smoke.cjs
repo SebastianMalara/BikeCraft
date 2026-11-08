@@ -30,6 +30,9 @@ async function observePreview(page) {
       window.Worker = class extends NativeWorker {
         postMessage(packet, ...options) {
           if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
+          if (packet.payload?.operation === 'studio.rider_animation') {
+            window.__riderAnimationPayload = packet.payload.payload;
+          }
           super.postMessage(packet, ...options);
         }
         addEventListener(type, listener, options) {
@@ -1019,6 +1022,50 @@ async function exerciseAccessories(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
+}
+
+async function exerciseRiderGif(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  await openPanel(page,'panel-drivetrain','Enter');
+  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await openPanel(page,'panel-seating','Enter');
+  const entry = page.getByRole('button',{name:'Studia la postura'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
+  await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
+  await dialog.getByRole('slider',{name:'Fase pedivella destra'}).press('ArrowRight');
+  await dialog.getByRole('status').filter({hasText:'Destra a 3,6°'}).waitFor();
+  await dialog.getByRole('slider',{name:'Inclinazione busto'}).press('ArrowRight');
+  await dialog.getByText('GIF della pedalata',{exact:true}).press('Enter');
+  const gif = dialog.locator('#rider-gif-form');
+  const submit = gif.getByRole('button',{name:'Scarica GIF'});
+  await page.waitForFunction(() => !document.querySelector('#rider-gif-controls').disabled);
+  await gif.getByLabel('Fotogrammi').fill('49');
+  await submit.press('Enter');
+  assert.equal(await gif.evaluate(form => form.checkValidity()),false);
+  assert.equal(await page.evaluate(() => window.__riderAnimationPayload),undefined);
+  await gif.getByLabel('Fotogrammi').fill('7');
+  await gif.getByLabel('Larghezza (px)').fill('240');
+  await gif.getByLabel('Intervallo (ms)').fill('110');
+  await gif.getByRole('checkbox',{name:'Ripeti il giro'}).press('Space');
+  await assertNoHorizontalOverflow(page);
+  await gif.screenshot({path:path.join(artifacts,'bikecraft-ux-rider-gif-mobile.png')});
+  const [download] = await Promise.all([page.waitForEvent('download'),submit.press('Enter')]);
+  assert.equal(download.suggestedFilename(),'pedalata-bikecraft.gif');
+  const bytes = await fs.readFile(await download.path());
+  assert.equal(bytes.toString('ascii',0,6),'GIF89a');
+  assert.equal(bytes.readUInt16LE(6),240);
+  assert.equal(bytes.includes(Buffer.from('NETSCAPE2.0')),false);
+  const payload = await page.evaluate(() => window.__riderAnimationPayload);
+  assert.equal(payload.frame_count,7);
+  assert.equal(payload.phase_deg,3.6);
+  assert.equal(payload.configuration.torso_deg,41);
+  await dialog.getByRole('status').filter({hasText:'GIF della pedalata pronto'}).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'rider-gif-download');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),bike.document);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
 }
 
 async function exerciseRiderPlayback(page) {
@@ -4550,6 +4597,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const riderGifPage = await browser.newPage({viewport:{width:390,height:844}});
+    riderGifPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(riderGifPage);
+    await riderGifPage.goto(studioUrl.href);
+    await waitUntilReady(riderGifPage);
+    await exerciseRiderGif(riderGifPage);
+    await riderGifPage.close();
     const riderPlaybackPage = await browser.newPage({viewport:{width:390,height:844}});
     riderPlaybackPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(riderPlaybackPage);

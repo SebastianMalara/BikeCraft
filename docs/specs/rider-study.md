@@ -12,6 +12,8 @@ Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa 
 
 **Scarica giro JSON** salva 72 pose a passi di 5°, ordinate a fase decrescente della pedivella destra. Include anche i riferimenti comuni della bici, le impostazioni e l’analisi campionata del giro. Il primo fotogramma corrisponde alla fase scelta prima di preparare il giro. Il comando **Scarica studio** resta disponibile per una posa singola.
 
+**GIF della pedalata** esporta lo stesso studio laterale con una sola inquadratura. L’export parte dalla fase mostrata e usa le misure correnti del dialogo. Scegli da 2 a 48 fotogrammi, larghezza da 160 a 1.200 px, intervallo in passi di 10 ms e ripetizione. I valori iniziali sono 36 fotogrammi, 640 px e 140 ms. Se la pedalata è in riproduzione, l’export la mette in pausa sulla fase da esportare. [Contratto GIF](drawing-morph.md#gif-della-pedalata)
+
 ## Convenzioni del modello
 
 - **Coordinate**. Origine al BB, X verso l’anteriore e Z in alto nel riferimento del telaio. Gli angoli della pedivella partono dalla posizione orizzontale in avanti e crescono verso l’alto. Le due pedivelle hanno 180° di differenza.

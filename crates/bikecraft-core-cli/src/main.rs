@@ -285,6 +285,16 @@ fn steering_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Va
     )
 }
 
+fn rider_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    gif_payload(
+        payload,
+        resources,
+        "rider",
+        "pedalata-bikecraft.gif",
+        bikecraft_presentation::rider_animation::from_payload,
+    )
+}
+
 // Host presentation extension, separate from the pure domain operation list.
 fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let mut response = execute_json_bytes(input, resources);
@@ -307,6 +317,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
                 | "studio.morph_gif"
                 | "studio.steering_animation"
                 | "studio.steering_gif"
+                | "studio.rider_animation"
+                | "studio.rider_gif"
         )
     ) || response["errors"][0]["code"] != "unknown_operation"
     {
@@ -334,6 +346,8 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
             bikecraft_presentation::steering_animation::from_payload
         }
         Some("studio.steering_gif") => steering_gif_payload,
+        Some("studio.rider_animation") => bikecraft_presentation::rider_animation::from_payload,
+        Some("studio.rider_gif") => rider_gif_payload,
         Some("studio.compare") => bikecraft_presentation::comparison::from_payload,
         Some("studio.calibrate_photo") => bikecraft_presentation::comparison::calibration,
         Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
@@ -358,7 +372,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","steering_animation_operation":"studio.steering_animation","steering_gif_operation":"studio.steering_gif","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","steering_animation_operation":"studio.steering_animation","steering_gif_operation":"studio.steering_gif","rider_animation_operation":"studio.rider_animation","rider_gif_operation":"studio.rider_gif","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

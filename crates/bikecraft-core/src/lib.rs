@@ -39,6 +39,7 @@ mod topology;
 pub mod tubing;
 mod uci;
 mod workshop;
+pub use rider::study as rider_study;
 pub use workshop::write_csv_row;
 
 use serde::Serialize;
@@ -433,7 +434,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 object_member(p, "document")?,
                 p.get("configuration"),
                 p.get("phase_deg"),
-                include_frames,
+                include_frames.then_some(rider::CYCLE_SAMPLES),
                 resources,
             )
         }
