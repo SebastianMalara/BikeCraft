@@ -224,7 +224,7 @@
             <input id="field-name" type="text">
             <div id="component-library-entry" class="library-entry">
               <button id="open-component-library" type="button" disabled data-l10n="inspector.library">Libreria parti</button>
-              <p>Riusa parti incluse o salvate in questo browser.</p>
+              <p data-l10n="inspector.libraryHelp">Riusa parti incluse o salvate in questo browser.</p>
             </div>
             <section class="group" id="tube-profiles" aria-labelledby="tube-profiles-title">
               <h3 id="tube-profiles-title" data-l10n="tube.profiles">Profili e curve</h3>
@@ -266,7 +266,7 @@
             <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
               <h3 id="miter-entry-title" data-l10n="miter.entry.heading">Sgolature</h3>
               <button id="open-miter" type="button" disabled data-l10n="miter.entry.open">Studia una giunzione</button>
-              <button id="open-miter-cnc" type="button" disabled>Simula percorso CNC</button>
+              <button id="open-miter-cnc" type="button" disabled data-l10n="cnc.entry">Simula percorso CNC</button>
             </section>
             <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
               <h3 id="rear-triangle-title" data-l10n="rear.panel">Carro e forcellini</h3>
@@ -1185,7 +1185,7 @@
       <input id="steering-slider" type="range" min="-70" max="70" step="any" value="0">
     </label>
     <p id="steering-status" role="status"></p>
-    <svg id="steering-plot" role="img" aria-label="Pianta dell’avantreno e delle scarpe" hidden></svg>
+    <svg id="steering-plot" role="img" aria-label="Pianta dell’avantreno e delle scarpe" data-l10n-aria-label="steering.plot" hidden></svg>
     <p id="steering-legend"></p>
     <ul id="steering-pose"></ul>
     <div id="steering-no-shoes" hidden>
