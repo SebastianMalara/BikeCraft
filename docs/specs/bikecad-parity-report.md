@@ -254,6 +254,8 @@ P44 include la sezione aero a goccia con proiezioni diverse sui due lati. La tra
 
 P44 mantiene ora il target anche con BB drop fisso negli edit senza una quota esplicita. Le prove comprendono profilo del piantone in Studio, pneumatico montato da CLI e MCP e rifiuto di uno spostamento diretto dell’asse finché il gap pilota il carro. Il registro diretto resta **1/90**. [Persistenza e limiti](rear-wheel-gap.md)
 
+BC-012 aggiunge il controllo asse–piantone insieme al carro diretto o orizzontale. I test verificano offset di entrambi i segni, persistenza e blocchi. Il riferimento perpendicolare, il piantone standard e la posizione manuale della sella delimitano l’incremento. Il registro diretto resta **1/90**. [Contratto](rear-wheel-gap.md#asse-posteriorepiantone) · [Documentazione Pro](https://www.bikecad.ca/rear_end_geo)
+
 BC-012 resta **parziale e aperta** per le geometrie fuori dal ramo posteriore e i vincoli associativi generali.
 
 ## Incremento BC-012/016 · Posizione sella pilotante

@@ -97,7 +97,7 @@ const presetCopy = {
 };
 const groups = [
   ["Posizione", [["reach", "Reach"], ["stack", "Stack"], ["handlebar_x", "Manubrio dal BB · X"], ["handlebar_z", "Manubrio dal BB · Z"], ["bb_to_handlebar", "Distanza BB–manubrio"], ["saddle_to_handlebar", "Distanza sella–manubrio"], ["bb_to_hands", "Distanza BB–mani"], ["bb_to_hands_angle", "Angolo BB–mani"], ["effective_top_tube", "Orizzontale effettivo"], ["top_tube_angle", "Inclinazione orizzontale"], ["front_center", "Avancentro orizzontale"], ["head_angle", "Angolo sterzo"], ["head_length", "Tubo sterzo"], ["seat_angle", "Angolo sella (corda)"], ["seat_length", "Lunghezza piantone"]]],
-  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
+  ["Carro e movimento", [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], ["rear_wheel_gap", "Distanza ruota–piantone"], ["rear_axle_to_seat_tube", "Asse posteriore–piantone"], ["bb_drop", "BB drop"], ["bb_height", "Altezza BB da terra"], ["pedal_axle_height", "Altezza minima asse pedale"], ["rear_old", "Battuta mozzo (OLD)"], ["rear_tire_width", "Larghezza gomma"], ["bb_width", "Larghezza BB"], ["bb_bore", "Foro BB"], ["bb_od", "Ø esterno BB"], ["chainstay_layout", "Tipo di carro"]]],
   ["Piantone", [["seat_bend_height", "Altezza piega"], ["seat_bend_offset", "Offset piega"], ["seat_od", "Ø esterno"], ["seat_wall", "Parete"]]],
   ["Ruote e forcella", [["front_bsd", "BSD anteriore"], ["rear_bsd", "BSD posteriore"], ["front_tire_height", "Gomma ant. (h)"], ["rear_tire_height", "Gomma post. (h)"], ["fork_length", "Asse-corona"], ["fork_offset", "Offset forcella"], ["lower_headset_stack", "Stack serie sterzo inferiore"]]],
   ["Sterzo e giunzioni", [["head_od", "Ø esterno alla base"], ["head_id", "Ø foro interno"], ["head_upper_od", "Ø esterno in sommità"], ["top_joint_inset", "Arretramento giunzione alta"], ["down_joint_inset", "Arretramento giunzione bassa"], ["seat_joint_inset", "Risalto del piantone"]]],
@@ -106,6 +106,8 @@ const groups = [
 const fieldLabels = new Map(groups.flatMap(([, entries]) => entries));
 const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle", "bb_to_hands_angle"]);
 const rearGapKey = "rear_wheel_gap";
+const axleSeatKey = "rear_axle_to_seat_tube";
+const axleSeatModes = new Map([["rear_axle_seat_direct", "chainstay"], ["rear_axle_seat_horizontal", "rear_horizontal"]]);
 const pedalHeightKey = "pedal_axle_height";
 const handlebarMode = "handlebar_xy";
 const barDistancesMode = "handlebar_distances";
@@ -113,8 +115,8 @@ const handMode = "hand_polar";
 const handFields = new Set(["bb_to_hands", "bb_to_hands_angle"]);
 const barDistanceFields = new Set(["bb_to_handlebar", "saddle_to_handlebar"]);
 const handlebarFields = new Map([["handlebar_x", "reach"], ["handlebar_z", "stack"]]);
-const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, "bb_drop", "bb_height", pedalHeightKey]);
-const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, "bb_height", pedalHeightKey, ...handlebarFields.keys(), ...barDistanceFields, ...handFields]);
+const rearControlFields = new Set(["chainstay", "rear_horizontal", rearGapKey, axleSeatKey, "bb_drop", "bb_height", pedalHeightKey]);
+const derivedFields = new Set(["effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal", rearGapKey, axleSeatKey, "bb_height", pedalHeightKey, ...handlebarFields.keys(), ...barDistanceFields, ...handFields]);
 const pairedFields = new Set(["reach", "stack", "chainstay", "bb_drop", ...derivedFields]);
 const modeOptions = {
   reach_stack: ["Reach + stack", ["reach", "stack"], "Coordinate orizzontale e verticale dal BB alla sommità dello sterzo."],
@@ -1928,6 +1930,12 @@ const rearGapReasons = new Map([
   ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
   ["Rear wheel gap and ground height have no unique valid solution", "Nessuna posizione univoca per questa distanza e altezza. Prova quote più vicine a quelle precedenti."],
   ["Chainstay and BB drop are derived from rear gap and ground height", "Carro diretto e BB drop sono calcolati dalla distanza ruota–piantone e dall’altezza. Scegli Carro diretto per spostare l’asse."],
+  ["Axle-to-seat control requires an available reference on a standard seat tube", "Usa il piantone standard per impostare la distanza asse–piantone."],
+  ["Axle-to-seat control requires the standard seat tube", "Scegli una quota diretta del carro prima di applicare un profilo personalizzato al piantone."],
+  ["Axle-to-seat control conflicts with top tube angle when the seat joint is inset", "Con il giunto arretrato, scegli un riferimento anteriore diverso dall’inclinazione dell’orizzontale per pilotare anche la piega."],
+  ["Axle-to-seat control requires manual saddle positioning", "Scegli la posizione manuale della sella per pilotare la piega del piantone."],
+  ["Axle-to-seat distance has no unique offset in the supported range", "Queste quote non individuano una piega univoca. Prova una distanza o un carro più vicini al valore precedente."],
+  ["Seat bend offset is derived when axle-to-seat distance drives the geometry", "L’offset della piega è calcolato. Scegli Carro diretto o Carro orizzontale per modificarlo indipendentemente."],
   ["Chainstay is derived when rear wheel gap drives the geometry", "La distanza ruota–piantone governa l’asse posteriore. Scegli Carro diretto prima di spostare l’asse."],
   ["Pedal axle height requires a mounted drivetrain", "Aggiungi la trasmissione per impostare l’altezza minima dell’asse pedale."],
   ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
@@ -1939,6 +1947,9 @@ function geometryErrorMessage(error) {
   const message = error.message;
   if (message.startsWith("Seat joint inset must keep")) {
     return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
+  }
+  if (axleSeatModes.has(constraints.rear_mode) && /Locked geometry fields cannot change: .*seat_bend_offset/.test(message)) {
+    return "L’offset della piega è bloccato. Sbloccalo in Tubi e costruzione per cambiare la distanza asse–piantone.";
   }
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*bb_drop/.test(message)) {
     return "Il BB drop è bloccato. Sbloccalo nelle quote calcolate per modificare la distanza o l’altezza.";
@@ -1987,10 +1998,15 @@ for (const [title, entries] of groups) {
   }
   if (title === "Carro e movimento") {
     addModeSelector(section, "rear_mode", "rear-mode", "Quota di riferimento del carro",
-      [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], [rearGapKey, "Distanza ruota–piantone"]],
-      (value) => value === rearGapKey
+      [["chainstay", "Carro diretto"], ["rear_horizontal", "Carro orizzontale"], [rearGapKey, "Distanza ruota–piantone"],
+        ["rear_axle_seat_direct", "Asse–piantone + carro diretto"], ["rear_axle_seat_horizontal", "Asse–piantone + carro orizzontale"]],
+      (value) => axleSeatModes.has(value)
+        ? "Perpendicolare dall’asse al prolungamento del bordo posteriore del tratto superiore. BikeCraft calcola l’offset della piega."
+        : value === rearGapKey
         ? "La distanza resta fissa quando cambiano piantone, pneumatico o BB drop."
-        : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio.");
+        : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio."
+          + (documentState?.seating?.position_control ? " Per pilotare la piega imposta la sella in modalità manuale."
+            : documentState && !Number.isFinite(geometryControls[axleSeatKey]) ? " La quota asse–piantone richiede un piantone standard con riferimento disponibile." : ""));
     modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
       [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"], [pedalHeightKey, "Pedale al punto più basso"]],
@@ -2485,7 +2501,8 @@ function frameFieldLocked(key) {
 }
 
 function canDrag(handle) {
-  const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop"];
+  const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop",
+    ...(axleSeatModes.has(constraints.rear_mode) ? ["seat_bend_offset"] : [])];
   const supported = handle === "head"
     ? ["reach_stack", "effective_top_tube_stack"].includes(constraints.mode)
     : constraints.bb_mode === "bb_drop" && constraints.rear_mode !== rearGapKey;
@@ -2634,13 +2651,16 @@ function coreFailed(error, resume) {
 }
 
 function activeControls() {
-  return new Set([...modeOptions[constraints.mode][1], constraints.rear_mode, constraints.bb_mode]);
+  const rear = axleSeatModes.get(constraints.rear_mode);
+  return new Set([...modeOptions[constraints.mode][1], ...(rear ? [rear, axleSeatKey] : [constraints.rear_mode]), constraints.bb_mode]);
 }
 
 function syncGeometry(spec, wheels) {
   const active = activeControls();
   const gapAvailable = Number.isFinite(geometryControls[rearGapKey]);
   const gapDrives = constraints.rear_mode === rearGapKey;
+  const axleSeatDrives = axleSeatModes.has(constraints.rear_mode);
+  const axleSeatAvailable = Number.isFinite(geometryControls[axleSeatKey]) && !documentState.seating?.position_control;
   for (const [key, {select, help, helpText}] of modeSelectors) {
     select.value = constraints[key];
     help.textContent = helpText(constraints[key]);
@@ -2656,6 +2676,9 @@ function syncGeometry(spec, wheels) {
   handContactLink.hidden = !handsAvailable || constraints.mode !== handMode;
   modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
     !gapDrives && !gapAvailable;
+  for (const mode of axleSeatModes.keys()) {
+    modeSelectors.get("rear_mode").select.querySelector(`option[value="${mode}"]`).disabled = !axleSeatDrives && !axleSeatAvailable;
+  }
   const pedalAvailable = Number.isFinite(geometryControls[pedalHeightKey]);
   modeSelectors.get("bb_mode").select.querySelector(`option[value="${pedalHeightKey}"]`).disabled = !pedalAvailable;
   const gapDetail = geometryControls.rear_wheel_gap_detail;
@@ -2673,7 +2696,7 @@ function syncGeometry(spec, wheels) {
   ].filter(Boolean).join(" ");
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
-    const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key);
+    const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key === axleSeatKey ? "seat_bend_offset" : key);
     const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(drivenField)
       || ((barDistanceFields.has(key) || handFields.has(key)) && ["reach", "stack"].some((field) => constraints.locked_fields.includes(field)));
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
@@ -2686,7 +2709,8 @@ function syncGeometry(spec, wheels) {
       input.disabled = locked || customized;
       continue;
     }
-    const unavailable = missingComponent || (key === rearGapKey && !gapAvailable);
+    const unavailable = missingComponent || (key === rearGapKey && !gapAvailable)
+      || (key === axleSeatKey && !axleSeatAvailable);
     input.disabled = customized || unavailable;
     input.hidden = unavailable;
     const derived = pairedFields.has(key) && !active.has(key);
@@ -2696,7 +2720,8 @@ function syncGeometry(spec, wheels) {
       if (field.parentElement !== parent) parent.append(field);
     }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
-    const seatDriven = key === "seat_angle" && seatingControlsSeatAngle();
+    const seatDriven = (key === "seat_angle" && seatingControlsSeatAngle())
+      || (key === "seat_bend_offset" && axleSeatDrives);
     const unit = angleFields.has(key) ? "°" : "mm";
     const indicator = unavailable ? " · non disponibile" : locked ? " · bloccato" : mountedWheel ? " · ruota"
       : fixedStack ? " · fisso" : derived || seatDriven ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
@@ -3962,9 +3987,10 @@ drawing.addEventListener("pointerup", (event) => {
   const stack = Number((-y).toFixed(1));
   const seatAngle = inputs.get("seat_angle").valueAsNumber * Math.PI / 180;
   const horizontal = driving === "reach" ? x : x + stack / Math.tan(seatAngle);
+  const rear = axleSeatModes.get(constraints.rear_mode) ?? constraints.rear_mode;
   const change = handle === "head"
     ? {[driving]: horizontal, stack}
-    : {[constraints.rear_mode]: constraints.rear_mode === "chainstay" ? Math.hypot(x, y) : -x, bb_drop: -y};
+    : {[rear]: rear === "chainstay" ? Math.hypot(x, y) : -x, bb_drop: -y};
   if (handle === "rear" && x >= 0) return;
   for (const [key, value] of Object.entries(change)) inputs.get(key).value = value.toFixed(1);
   scheduleUpdate(true);

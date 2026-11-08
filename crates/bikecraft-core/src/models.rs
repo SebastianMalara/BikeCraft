@@ -199,7 +199,6 @@ impl FrameSpec {
             (self.rear_tire_height, 10., 150.),
         ];
         let inclusive_zero = [
-            (self.seat_bend_offset, 70.),
             (self.seat_joint_inset, 100.),
             (self.top_joint_inset, 100.),
             (self.down_joint_inset, 100.),
@@ -212,6 +211,8 @@ impl FrameSpec {
             || inclusive_zero
                 .iter()
                 .any(|&(x, b)| !x.is_finite() || x < 0. || x >= b)
+            || !self.seat_bend_offset.is_finite()
+            || self.seat_bend_offset.abs() >= 70.
             || !self.bb_drop.is_finite()
             || self.bb_drop < -100.
             || self.bb_drop > 150.

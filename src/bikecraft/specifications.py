@@ -44,7 +44,7 @@ class GeometryConstraints(StrictModel):
                   'front_center_head_length', 'handlebar_xy', 'handlebar_distances', 'hand_polar'] = 'reach_stack'
     locked_fields: list[str] = Field(default_factory=list)
     frame_locked: bool = False
-    rear_mode: Literal['chainstay', 'rear_horizontal', 'rear_wheel_gap'] = 'chainstay'
+    rear_mode: Literal['chainstay', 'rear_horizontal', 'rear_wheel_gap', 'rear_axle_seat_direct', 'rear_axle_seat_horizontal'] = 'chainstay'
     bb_mode: Literal['bb_drop', 'bb_height', 'pedal_axle_height'] = 'bb_drop'
 
     @field_validator('locked_fields')

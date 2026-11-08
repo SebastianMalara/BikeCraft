@@ -220,6 +220,70 @@ fn coupled_rear_gap(constraints: &Value) -> bool {
         && (constraints["bb_mode"] == "bb_height" || constraints["bb_mode"] == "pedal_axle_height")
 }
 
+pub(crate) const AXLE_SEAT_DIRECT: &str = "rear_axle_seat_direct";
+pub(crate) const AXLE_SEAT_HORIZONTAL: &str = "rear_axle_seat_horizontal";
+const AXLE_SEAT_DISTANCE: &str = "rear_axle_to_seat_tube";
+
+pub(crate) fn axle_seat_mode(mode: &Value) -> bool {
+    mode == AXLE_SEAT_DIRECT || mode == AXLE_SEAT_HORIZONTAL
+}
+
+fn rear_axle_from_seat_top(spec: &models::FrameSpec) -> (f64, f64) {
+    let (cap, _) = geometry::seat_points(spec);
+    let rear = (spec.chainstay.powi(2) - spec.bb_drop.powi(2)).sqrt();
+    (cap[0] + rear, cap[2] - spec.bb_drop)
+}
+
+/// Perpendicular distance to the extended rear edge of the upper straight.
+pub fn rear_axle_to_seat_tube(spec: &models::FrameSpec) -> Option<f64> {
+    if spec.tube_overrides.contains_key("seat_tube") {
+        return None;
+    }
+    let (x, z) = rear_axle_from_seat_top(spec);
+    let k = 1. / spec.seat_angle.to_radians().tan()
+        + spec.seat_bend_offset / (z + spec.bb_drop - spec.seat_bend_height);
+    let distance = (x + z * k) / k.hypot(1.) - spec.seat_od / 2.;
+    (distance.is_finite() && distance > 0.).then_some(distance)
+}
+
+fn solve_axle_seat(g: &mut Value, target: f64) -> CoreResult<()> {
+    let spec = models::frame_spec(g)?;
+    if spec.tube_overrides.contains_key("seat_tube") {
+        return Err(err("Axle-to-seat control requires the standard seat tube"));
+    }
+    let fail = || err("Axle-to-seat distance has no unique offset in the supported range");
+    if target <= 0. {
+        return Err(fail());
+    }
+    if rear_axle_to_seat_tube(&spec).is_some_and(|current| (current - target).abs() <= 1e-9) {
+        return Ok(());
+    }
+    let (x, z) = rear_axle_from_seat_top(&spec);
+    let ratio = (target + spec.seat_od / 2.) / x.hypot(z);
+    if !(0. ..=1.).contains(&ratio) {
+        return Err(fail());
+    }
+    let center = z.atan2(x);
+    let swing = ratio.acos();
+    let height = z + spec.bb_drop - spec.seat_bend_height;
+    let cot = 1. / spec.seat_angle.to_radians().tan();
+    let mut solution: Option<f64> = None;
+    for phi in [center - swing, center + swing] {
+        if phi.abs() >= std::f64::consts::FRAC_PI_2 {
+            continue;
+        }
+        let offset = height * (phi.tan() - cot);
+        if offset.abs() >= 70. {
+            continue;
+        }
+        if solution.is_some_and(|other| (other - offset).abs() > 1e-8) {
+            return Err(fail());
+        }
+        solution = Some(offset);
+    }
+    set(g, "seat_bend_offset", solution.ok_or_else(fail)?)
+}
+
 fn preserve_fixed_drop_gap(g: &mut Value, original: &Value, target: Option<f64>) -> CoreResult<()> {
     let inherited = target.is_none();
     let target = if let Some(target) = target {
@@ -465,6 +529,7 @@ pub(crate) fn apply_geometry_with_components(
             "chainstay",
             "rear_horizontal",
             "rear_wheel_gap",
+            AXLE_SEAT_DISTANCE,
             "bb_drop",
             "bb_height",
             "pedal_axle_height",
@@ -487,6 +552,9 @@ pub(crate) fn apply_geometry_with_components(
                 > 1
         {
             return Err(err("Choose one control per rear/BB dimension"));
+        }
+        if v.contains_key(AXLE_SEAT_DISTANCE) && v.contains_key("rear_wheel_gap") {
+            return Err(err("Choose rear wheel gap or axle-to-seat distance"));
         }
         for k in v.keys() {
             number(values, k)?;
@@ -534,27 +602,47 @@ pub(crate) fn apply_geometry_with_components(
             }
         }
         d["constraints"]["mode"] = json!(mode);
-        for (state, keys) in [
-            (
-                "rear_mode",
-                &["chainstay", "rear_horizontal", "rear_wheel_gap"][..],
-            ),
-            (
-                "bb_mode",
-                &["bb_drop", "bb_height", "pedal_axle_height"][..],
-            ),
-        ] {
-            if let Some(selected) = keys.iter().find(|k| v.contains_key(**k)) {
-                if constraints
-                    .and_then(|c| c.get(state))
-                    .is_some_and(|x| x != *selected)
-                {
-                    return Err(err(&format!(
-                        "{state} conflicts with supplied {selected} control"
-                    )));
+        let rear_value = ["chainstay", "rear_horizontal", "rear_wheel_gap"]
+            .into_iter()
+            .find(|key| v.contains_key(*key));
+        let explicit_mode = constraints.and_then(|c| c.get("rear_mode"));
+        let current = &d["constraints"]["rear_mode"];
+        let requested = if v.contains_key(AXLE_SEAT_DISTANCE)
+            || (axle_seat_mode(current) && rear_value != Some("rear_wheel_gap"))
+        {
+            Some(match rear_value {
+                Some("rear_horizontal") => AXLE_SEAT_HORIZONTAL,
+                Some("chainstay") => AXLE_SEAT_DIRECT,
+                _ if *current == AXLE_SEAT_HORIZONTAL || *current == "rear_horizontal" => {
+                    AXLE_SEAT_HORIZONTAL
                 }
-                d["constraints"][state] = json!(selected);
+                _ => AXLE_SEAT_DIRECT,
+            })
+        } else {
+            rear_value
+        };
+        if let Some(requested) = requested {
+            if explicit_mode.is_some_and(|mode| mode != requested) {
+                let control = rear_value.unwrap_or(AXLE_SEAT_DISTANCE);
+                return Err(err(&format!(
+                    "rear_mode conflicts with supplied {control} control"
+                )));
             }
+            d["constraints"]["rear_mode"] = json!(requested);
+        }
+        if let Some(selected) = ["bb_drop", "bb_height", "pedal_axle_height"]
+            .into_iter()
+            .find(|key| v.contains_key(*key))
+        {
+            if constraints
+                .and_then(|c| c.get("bb_mode"))
+                .is_some_and(|mode| mode != selected)
+            {
+                return Err(err(&format!(
+                    "bb_mode conflicts with supplied {selected} control"
+                )));
+            }
+            d["constraints"]["bb_mode"] = json!(selected);
         }
         let rear = if v.contains_key("rear_horizontal") {
             let r = number(values, "rear_horizontal")?;
@@ -562,6 +650,11 @@ pub(crate) fn apply_geometry_with_components(
                 return Err(err("Rear horizontal distance must be positive"));
             }
             Some(r)
+        } else if d["constraints"]["rear_mode"] == AXLE_SEAT_HORIZONTAL {
+            Some(
+                (number(&original, "chainstay")?.powi(2) - number(&original, "bb_drop")?.powi(2))
+                    .sqrt(),
+            )
         } else {
             None
         };
@@ -648,7 +741,8 @@ pub(crate) fn apply_geometry_with_components(
             Some(value) => value.as_f64().unwrap(),
             None => bb_height(&original)? - old_crank,
         };
-        let horizontal = d["constraints"]["rear_mode"] == "rear_horizontal";
+        let horizontal = d["constraints"]["rear_mode"] == "rear_horizontal"
+            || d["constraints"]["rear_mode"] == AXLE_SEAT_HORIZONTAL;
         let g = &mut d["geometry"];
         let spec = models::frame_spec(g)?;
         let height = target + crank;
@@ -660,6 +754,46 @@ pub(crate) fn apply_geometry_with_components(
                 set(g, "chainstay", rear.hypot(drop))?;
             }
         }
+    }
+    if axle_seat_mode(&d["constraints"]["rear_mode"]) {
+        if d["constraints"]["mode"] == "effective_top_tube_angle"
+            && d["geometry"]["seat_joint_inset"]
+                .as_f64()
+                .is_some_and(|inset| inset > 0.)
+        {
+            return Err(err(
+                "Axle-to-seat control conflicts with top tube angle when the seat joint is inset",
+            ));
+        }
+        if slider_only_locked || changes.is_some_and(|c| c.get("seat_bend_offset").is_some()) {
+            return Err(err(
+                "Seat bend offset is derived when axle-to-seat distance drives the geometry",
+            ));
+        }
+        if d["constraints"]["rear_mode"] == AXLE_SEAT_HORIZONTAL
+            && changes.is_some_and(|c| c.get("chainstay").is_some())
+        {
+            return Err(err(
+                "Direct chainstay is derived when the horizontal axle-to-seat mode is active",
+            ));
+        }
+        if d["constraints"]["rear_mode"] == AXLE_SEAT_HORIZONTAL && mode.is_none() && !pedal_mode {
+            let horizontal = (number(&original, "chainstay")?.powi(2)
+                - number(&original, "bb_drop")?.powi(2))
+            .sqrt();
+            let drop = number(&d["geometry"], "bb_drop")?;
+            set(&mut d["geometry"], "chainstay", horizontal.hypot(drop))?;
+        }
+        let target = match values
+            .and_then(|v| v.get(AXLE_SEAT_DISTANCE))
+            .and_then(Value::as_f64)
+        {
+            Some(target) => target,
+            None => rear_axle_to_seat_tube(&models::frame_spec(&original)?).ok_or_else(|| {
+                err("Axle-to-seat control requires an available reference on a standard seat tube")
+            })?,
+        };
+        solve_axle_seat(&mut d["geometry"], target)?;
     }
     if d["geometry"]["tube_overrides"]
         .as_object()

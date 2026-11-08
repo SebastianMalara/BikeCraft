@@ -60,7 +60,7 @@ class FrameSpec(StrictModel):
     seat_od: float = Field(default=28.6, gt=20, lt=50)
     seat_wall: float = Field(default=0.8, gt=0, lt=5)
     seat_bend_height: float = Field(default=130, gt=20, lt=300)
-    seat_bend_offset: float = Field(default=18, ge=0, lt=70)
+    seat_bend_offset: float = Field(default=18, gt=-70, lt=70)
     seat_joint_inset: float = Field(default=0, ge=0, lt=100, exclude_if=lambda value: value == 0, description="Distance from the physical seat tube top down its upper straight axis to the top tube joint, in mm")
     top_joint_inset: float = Field(default=25, ge=0, lt=100)
     down_joint_inset: float = Field(default=35, ge=0, lt=100)

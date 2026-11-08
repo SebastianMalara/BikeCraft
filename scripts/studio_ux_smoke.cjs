@@ -4705,6 +4705,48 @@ async function exerciseSeatingPosition(page) {
   samePose(clampXY, reopened);
 }
 
+async function exerciseAxleSeatControl(page) {
+  const edit = action => editAndReadPreview(page,action);
+  const mode = page.getByLabel('Quota di riferimento del carro');
+  const details = mode.locator('xpath=ancestor::details[1]');
+  const distance = page.locator('#field-rear_axle_to_seat_tube');
+  const baseline = await page.evaluate(() => window.__lastPreview);
+  assert.equal(await distance.isVisible(),false);
+  await details.locator('summary').press('Space');
+  const activated = await edit(() => mode.selectOption('rear_axle_seat_direct'));
+  assert.deepEqual(activated.document.geometry,baseline.document.geometry);
+  assert.equal(await distance.isEditable(),true);
+  const target = Math.round(activated.controls.rear_axle_to_seat_tube - 8);
+  const moved = await edit(() => distance.fill(String(target)));
+  assert.equal(moved.controls.chainstay,activated.controls.chainstay);
+  assert.ok(moved.document.geometry.seat_bend_offset < 0);
+  assert.ok(Math.abs(moved.controls.rear_axle_to_seat_tube-target) < 1e-6);
+  const horizontal = await edit(() => mode.selectOption('rear_axle_seat_horizontal'));
+  assert.deepEqual(horizontal.document.geometry,moved.document.geometry);
+  const rear = page.locator('#field-rear_horizontal');
+  const revised = await edit(() => rear.fill(String(Math.round(horizontal.controls.rear_horizontal+5))));
+  assert.ok(Math.abs(revised.controls.rear_axle_to_seat_tube-target) < 1e-6);
+  assert.notEqual(revised.document.geometry.seat_bend_offset,horizontal.document.geometry.seat_bend_offset);
+  await distance.fill('999');
+  await page.locator('#field-rear_axle_to_seat_tube[aria-invalid="true"]').waitFor();
+  await page.locator('#status').filter({hasText:'non individuano una piega univoca'}).waitFor();
+  assert.deepEqual((await page.evaluate(() => window.__lastPreview)).document,revised.document);
+  await page.getByRole('button',{name:'Ripristina quote valide'}).press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await distance.inputValue()),target);
+  await assertNoHorizontalOverflow(page);
+  await distance.locator('xpath=ancestor::section[1]').screenshot({
+    path:path.join(artifacts,'bikecraft-ux-axle-seat-mobile.png'),
+  });
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await file.path());
+  const reopened = await edit(() => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(),mimeType:'application/json',buffer,
+  }));
+  assert.deepEqual(reopened.document,revised.document);
+  assert.equal(reopened.constraints.rear_mode,'rear_axle_seat_horizontal');
+}
+
 async function exerciseRearWheelGap(page) {
   const input = page.locator('#field-rear_wheel_gap');
   const hint = page.locator('#rear-wheel-gap-hint');
@@ -5380,6 +5422,14 @@ async function run() {
     await gapPage.goto(studioUrl.href);
     await waitUntilReady(gapPage);
     await exerciseRearWheelGap(gapPage);
+
+    const axleSeatPage = await browser.newPage({viewport:{width:390,height:844}});
+    axleSeatPage.on('pageerror',error => pageErrors.push(error.message));
+    await observePreview(axleSeatPage);
+    await axleSeatPage.goto(studioUrl.href);
+    await waitUntilReady(axleSeatPage);
+    await exerciseAxleSeatControl(axleSeatPage);
+    await axleSeatPage.close();
 
     const seatingPositionPage = await browser.newPage({viewport: {width: 390, height: 844}});
     seatingPositionPage.on('pageerror', (error) => pageErrors.push(error.message));

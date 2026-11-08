@@ -92,12 +92,17 @@ def geometry_controls(document: SpecDocument, crank_length=None):
     jx = spec.reach + spec.top_joint_inset*math.cos(ha)
     jz = spec.stack - spec.top_joint_inset*math.sin(ha)
     height = _bb_height(spec)
+    rear = math.sqrt(spec.chainstay**2-spec.bb_drop**2)
+    upper_z = spec.seat_length * math.sin(sa)
+    k = 1/math.tan(sa) + spec.seat_bend_offset/(upper_z-spec.seat_bend_height)
+    axle_seat = (rear-spec.seat_length*math.cos(sa)+(upper_z-spec.bb_drop)*k)/math.hypot(1,k)-spec.seat_od/2
     return {'reach': spec.reach, 'stack': spec.stack,
             'effective_top_tube': spec.reach + spec.stack / math.tan(sa),
             'top_tube_angle': math.degrees(math.atan2(jz-sz, jx-sx)),
             'front_center': _axle(spec)[0], 'head_length': spec.head_length,
             'chainstay': spec.chainstay,
-            'rear_horizontal': math.sqrt(spec.chainstay**2-spec.bb_drop**2),
+            'rear_horizontal': rear,
+            'rear_axle_to_seat_tube': axle_seat if axle_seat > 0 and 'seat_tube' not in spec.tube_overrides else None,
             'bb_drop': spec.bb_drop, 'bb_height': height,
             **({'pedal_axle_height': height-crank_length} if crank_length is not None else {}),
             'rear_wheel_gap': gap['rear_wheel_gap_mm'], 'rear_wheel_gap_detail': gap}
@@ -204,6 +209,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     if constraints is not None:
         if not isinstance(constraints, dict): raise ValueError('Constraints must be an object')
         data['constraints'].update(constraints)
+    if (data['constraints']['rear_mode'] in ('rear_axle_seat_direct','rear_axle_seat_horizontal')
+            or isinstance(values,dict) and 'rear_axle_to_seat_tube' in values):
+        raise ValueError('Axle-to-seat control requires the native core')
     if mode is not None:
         if not isinstance(mode, str) or mode not in expected:
             raise ValueError(f'Unknown geometry control mode: {mode}')

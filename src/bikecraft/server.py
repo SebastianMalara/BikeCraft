@@ -535,6 +535,11 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     new target or change the rear mode, including when using bb_drop. Select
     a direct rear control before moving the axle independently. For mounted
     wheels, use wheel_changes with front or rear edits such as tire_height_mm.
+    With the standard seat tube, pair values.rear_axle_to_seat_tube (mm)
+    with chainstay or rear_horizontal. This drives the bend offset from the
+    perpendicular distance to the extended rear edge of the upper straight.
+    The rear modes rear_axle_seat_direct and rear_axle_seat_horizontal retain
+    that distance on subsequent edits. Use manual saddle positioning.
     For an assembly with seating, use seating_changes to edit the position_control
     described by assembly_seating in the same transaction as frame dimensions.
     With a mounted drivetrain, values.pedal_axle_height drives BB drop from the

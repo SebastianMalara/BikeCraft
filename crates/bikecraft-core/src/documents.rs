@@ -121,7 +121,13 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
         ),
         (
             "rear_mode",
-            &["chainstay", "rear_horizontal", "rear_wheel_gap"],
+            &[
+                "chainstay",
+                "rear_horizontal",
+                "rear_wheel_gap",
+                crate::projects::AXLE_SEAT_DIRECT,
+                crate::projects::AXLE_SEAT_HORIZONTAL,
+            ],
         ),
         ("bb_mode", &["bb_drop", "bb_height", "pedal_axle_height"]),
     ] {

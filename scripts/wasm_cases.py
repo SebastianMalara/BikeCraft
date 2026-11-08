@@ -723,10 +723,11 @@ def main():
     add('rear-gap-locked', 'project.geometry', {'document':gap_locked, 'mode':'reach_stack', 'values':gap_values})
     add('rear-gap-mounted', 'project.geometry', {'document':assembly, 'mode':'reach_stack', 'values':gap_values,
         'wheel_changes':{'rear':{'tire_height_mm':60}}})
-    native_gap_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
+    native_rear_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
                         'rear-gap-coupled-unreachable': False, 'rear-gap-oval-coupled': True,
                         'rear-gap-aero-coupled': True, 'rear-gap-fixed-persistent': True,
-                        'rear-gap-fixed-locked': False}
+                        'rear-gap-fixed-locked': False, 'rear-axle-seat-direct': True,
+                        'rear-axle-seat-horizontal': True}
     add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
     add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
@@ -740,14 +741,19 @@ def main():
     locked_fixed_gap = copy.deepcopy(fixed_gap)
     locked_fixed_gap['frame']['constraints']['locked_fields'] = ['chainstay']
     add('rear-gap-fixed-locked','project.geometry',{'document':locked_fixed_gap,**mounted_edit})
+    axle_base = {key:straight_gap['geometry'][key] for key in ('reach','stack')}
+    for label, controls in [('direct',{'chainstay':435,'rear_axle_to_seat_tube':365}),
+                            ('horizontal',{'rear_horizontal':410,'rear_axle_to_seat_tube':390})]:
+        add('rear-axle-seat-'+label,'project.geometry',{'document':straight_gap,'mode':'reach_stack',
+            'values':{**axle_base,**controls}})
     binary = ROOT / 'target/release/bikecraft-core-cli'
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['label'] in native_gap_cases:
-            if response['ok'] != native_gap_cases[case['label']]:
+        if case['label'] in native_rear_cases:
+            if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
             case['python'] = execute(case['request'])

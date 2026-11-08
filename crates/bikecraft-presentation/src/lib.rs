@@ -1512,6 +1512,8 @@ fn preview_inner(
     let height = rr - (rear[0] * theta.sin() + spec.bb_drop * theta.cos());
     let rear_gap = bikecraft_core::rear_gap::measure(&spec);
     let mut controls = json!({"rear_wheel_gap":rear_gap["rear_wheel_gap_mm"],"rear_wheel_gap_detail":rear_gap,"reach":spec.reach,"stack":spec.stack,"effective_top_tube":spec.reach+spec.stack/sa.tan(),"top_tube_angle":(jz-sz).atan2(jx-sx).to_degrees(),"front_center":front[0],"head_length":spec.head_length,"chainstay":spec.chainstay,"rear_horizontal":(spec.chainstay*spec.chainstay-spec.bb_drop*spec.bb_drop).sqrt(),"bb_drop":spec.bb_drop,"bb_height":height});
+    controls["rear_axle_to_seat_tube"] =
+        json!(bikecraft_core::projects::rear_axle_to_seat_tube(&spec));
     if let Some(height) = resolved
         .as_ref()
         .and_then(|r| r["ground"].get("pedal_axle_height_mm"))

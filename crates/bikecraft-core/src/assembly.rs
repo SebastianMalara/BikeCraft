@@ -338,6 +338,20 @@ impl Assembly {
         Ok(assembly)
     }
 
+    fn validate_axle_seat_control(&self) -> CoreResult<()> {
+        if projects::axle_seat_mode(&self.frame["constraints"]["rear_mode"])
+            && self
+                .seating
+                .as_ref()
+                .is_some_and(|s| s.position_control.is_some())
+        {
+            return Err(CoreError::geometry(
+                "Axle-to-seat control requires manual saddle positioning",
+            ));
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> CoreResult<()> {
         if let Some(rider) = &self.rider {
             rider.validate()?;
@@ -364,6 +378,7 @@ impl Assembly {
                 "Pedal axle height requires a mounted drivetrain",
             ));
         }
+        self.validate_axle_seat_control()?;
         if self.component_presets.values().any(|v| !v.is_object()) {
             return Err(CoreError::validation("Component bindings must be objects"));
         }
@@ -1032,6 +1047,7 @@ fn apply_assembly_changes(
     }
     assembly.frame = updated;
     assembly.wheels = wheels;
+    assembly.validate_axle_seat_control()?;
     if let Some(seating) = assembly
         .seating
         .as_mut()

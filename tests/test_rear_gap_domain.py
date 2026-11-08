@@ -477,3 +477,56 @@ def test_native_fixed_drop_slider_needs_direct_mode_when_frame_is_locked():
     before = preview(locked)['controls']
     after = preview(released)['controls']
     assert after['rear_horizontal'] == pytest.approx(before['rear_horizontal']+3,abs=1e-7)
+
+
+@pytest.mark.parametrize('offset,rear_key,rear_value,drop', [
+    (-24,'chainstay',435,82), (28,'rear_horizontal',415,72),
+])
+def test_native_axle_seat_control_solves_signed_bend(offset,rear_key,rear_value,drop):
+    from bikecraft.native_runtime import run, preview, NativeCoreError
+    doc = run('project.new',{'preset':'gravel'})['document']
+    spec = doc['geometry']
+    angle = math.radians(spec['seat_angle'])
+    cap = (-spec['seat_length']*math.cos(angle),spec['seat_length']*math.sin(angle))
+    corner = (-spec['seat_bend_height']/math.tan(angle)+offset,spec['seat_bend_height'])
+    direction = (cap[0]-corner[0],cap[1]-corner[1])
+    x = math.sqrt(rear_value**2-drop**2) if rear_key == 'chainstay' else rear_value
+    rear_normal = (-direction[1],direction[0])
+    target = ((-x-cap[0])*rear_normal[0]+(drop-cap[1])*rear_normal[1])/math.hypot(*direction)-spec['seat_od']/2
+    values = {'reach':spec['reach'],'stack':spec['stack'],rear_key:rear_value,
+              'bb_drop':drop,'rear_axle_to_seat_tube':target}
+    result = run('project.geometry',{'document':doc,'mode':'reach_stack','values':values})['document']
+    measured = preview(result)['controls']
+    assert measured['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
+    assert result['geometry']['seat_bend_offset'] == pytest.approx(offset,abs=1e-7)
+    assert measured[rear_key] == pytest.approx(rear_value,abs=1e-7)
+    assert run('document.normalize',{'document':result})['document'] == result
+    later = run('project.geometry',{'document':result,'changes':{'bb_drop':drop+5}})['document']
+    later_controls = preview(later)['controls']
+    assert later_controls['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
+    assert later_controls[rear_key] == pytest.approx(rear_value,abs=1e-7)
+    locked = run('project.geometry',{'document':result,'constraints':{'locked_fields':['seat_bend_offset']}})['document']
+    with pytest.raises(NativeCoreError,match='Locked geometry fields cannot change: .*seat_bend_offset'):
+        run('project.geometry',{'document':locked,'changes':{'bb_drop':drop+5}})
+    for extra,error in [({'rear_axle_to_seat_tube':1000},'no unique offset'),
+                        ({'rear_wheel_gap':15},'Choose one control per rear/BB dimension')]:
+        with pytest.raises(NativeCoreError,match=error):
+            run('project.geometry',{'document':doc,'mode':'reach_stack','values':{**values,**extra}})
+
+
+def test_native_axle_seat_control_rejects_competing_piantone_controls():
+    import json
+    from pathlib import Path
+    from bikecraft.native_runtime import NativeCoreError, run
+    frame = run('project.new',{'preset':'gravel'})['document']
+    select = {'rear_mode':'rear_axle_seat_direct'}
+    shaped = json.loads(Path('examples/advanced-tubing.json').read_text())
+    with pytest.raises(NativeCoreError,match='requires an available reference'):
+        run('project.geometry',{'document':shaped,'constraints':select})
+    with pytest.raises(NativeCoreError,match='conflicts with top tube angle'):
+        run('project.geometry',{'document':frame,'changes':{'seat_joint_inset':15},
+            'constraints':{**select,'mode':'effective_top_tube_angle'}})
+    seated = run('assembly.seating',{'document':frame,
+        'changes':{'position_control':{'mode':'height','height_mm':750}}})['document']
+    with pytest.raises(NativeCoreError,match='requires manual saddle positioning'):
+        run('project.geometry',{'document':seated,'constraints':select})
