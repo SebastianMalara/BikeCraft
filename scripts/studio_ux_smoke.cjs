@@ -6229,7 +6229,19 @@ async function exerciseMiterEnglish(page, capture = "") {
   for (const type of ['svg','pdf','dxf']) {
     const [filename, bytes] = await downloadFormat(type);
     assert.equal(filename, canonical.get(type)[0]);
-    assert.ok(bytes.equals(canonical.get(type)[1]), `${type} export changed with the UI language`);
+    if (type === 'dxf') assert.ok(bytes.equals(canonical.get(type)[1]), 'DXF geometry changed with language');
+    if (type === 'svg') {
+      const translated = bytes.toString('utf8');
+      const original = canonical.get(type)[1].toString('utf8');
+      assert.match(translated, /Solid outer · dashed inner · print at 100%/);
+      assert.match(translated, /Print check · 100 mm/);
+      assert.deepEqual([...translated.matchAll(/<polyline[^>]+points="([^"]+)"/g)].map(m => m[1]),
+        [...original.matchAll(/<polyline[^>]+points="([^"]+)"/g)].map(m => m[1]));
+    }
+    if (type === 'pdf') {
+      assert.match(bytes.toString('latin1'), /Print check: 100 mm/);
+      assert.match(bytes.toString('latin1'), /Print at 100%/);
+    }
   }
   await dialog.getByText('Units are millimetres. Contours, orientation guides and the scale check are on separate layers.', {exact:true}).waitFor();
 

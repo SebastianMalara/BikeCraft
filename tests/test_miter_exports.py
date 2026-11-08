@@ -200,3 +200,53 @@ def test_conical_source_preserves_sector_metric_and_shared_exports(reverse):
     assert len(clock)==5 and clock[0][0][0] != clock[0][1][0]
     scale = next(line for layer,line in lines if layer=='SCALE')
     assert math.dist(*scale) == pytest.approx(100,abs=1e-6)
+
+
+def test_template_language_preserves_geometry_and_canonical_dxf(tmp_path):
+    document = json.loads(ROAD.read_text())
+    default = study(document, 'pdf')
+    italian = study(document, 'pdf', template_language='it')
+    english = study(document, 'pdf', template_language='en')
+    assert decode(default) == decode(italian)
+    assert b'Controllo stampa: 100 mm' in decode(default)
+    assert b'Print check: 100 mm' in decode(english)
+    assert b'Solid outer / dashed inner. Print at 100%.' in decode(english)
+    assert pdf_sizes(decode(default)) == pdf_sizes(decode(english))
+    # Compare vector commands, including the 100 mm scale.
+    commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
+    assert re.findall(commands, decode(default)) == re.findall(commands, decode(english))
+    paths = lambda svg: re.findall(r'<polyline[^>]+points="([^"]+)"', svg)
+    assert paths(default['template_svg']) == paths(english['template_svg'])
+    assert 'Print check · 100 mm' in english['template_svg']
+    assert 'Controllo stampa · 100 mm' in default['template_svg']
+    assert decode(study(document, 'dxf')) == decode(study(document, 'dxf', template_language='en'))
+    assert default['samples'] == english['samples']
+    # Extract PDF text with an independent reader when available.
+    import shutil
+    if shutil.which('pdftotext'):
+        output = tmp_path/'english.pdf'
+        output.write_bytes(decode(english))
+        extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
+        assert 'Print check: 100 mm' in extracted
+        assert 'Print at 100%' in extracted
+
+
+def test_english_tiled_registration_and_instructions():
+    document = json.loads(ROAD.read_text())
+    document['geometry'].update(head_od=89, top_joint_inset=42, tube_overrides={
+        'top_tube': {'source':'Wide test stock', 'stock_length_mm':680, 'stations':[
+            {'s_mm':s, 'kind':'round', 'width_mm':72, 'height_mm':72, 'wall_mm':1}
+            for s in (0, 680)]}})
+    it = study(document, 'pdf')
+    en = study(document, 'pdf', template_language='en')
+    assert en['template_export']['pages'] == 2
+    assert b'Sheet 1/2' in decode(en) and b'Sheet 2/2' in decode(en)
+    assert b'Align crosses on adjacent sheets. Overlap 15 mm.' in decode(en)
+    commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
+    assert re.findall(commands, decode(it)) == re.findall(commands, decode(en))
+    assert en['template_export']['overlap_mm'] == it['template_export']['overlap_mm'] == 15
+
+
+def test_unknown_template_language_is_rejected():
+    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it or en'):
+        study(json.loads(ROAD.read_text()), 'pdf', template_language='fr')

@@ -280,6 +280,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "measure_volume",
             "template_format",
             "paper",
+            "template_language",
         ],
         // The pure core validates normalized documents. File decoding is a host operation.
         "import.csv" | "import.bcad" => {
@@ -432,6 +433,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             },
                             false,
                             None,
+                            Default::default(),
                             false,
                         )
                     };
@@ -444,7 +446,15 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     }
                     return Ok(pair);
                 }
-                let study = miters::study(&spec, resources, joint, diameters, false, None)?;
+                let study = miters::study(
+                    &spec,
+                    resources,
+                    joint,
+                    diameters,
+                    false,
+                    None,
+                    Default::default(),
+                )?;
                 return miter_cnc::postprocess(&study, machine);
             }
             let measure_volume = match p.get("measure_volume") {
@@ -454,7 +464,16 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
             let export = miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?;
-            miters::study(&spec, resources, joint, diameters, measure_volume, export)
+            let language = miter_exports::Language::parse(p.get("template_language"))?;
+            miters::study(
+                &spec,
+                resources,
+                joint,
+                diameters,
+                measure_volume,
+                export,
+                language,
+            )
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.fit" | "project.fit.apply" => fit::study(

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::{
     geometry::{self, add, cross, dot, norm, scale, sub, unit},
-    miter_exports::{Export, Template},
+    miter_exports::{Export, Language, Template},
     models::FrameSpec,
     CoreError, CoreResult, Resources,
 };
@@ -590,6 +590,7 @@ pub(crate) fn study(
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
     export: Option<Export>,
+    language: Language,
 ) -> CoreResult<Value> {
     let frame = geometry::solve(spec, resources)?;
     study_resolved(
@@ -599,6 +600,7 @@ pub(crate) fn study(
         head_diameters,
         measure_volume,
         export,
+        language,
         true,
     )
 }
@@ -695,6 +697,7 @@ pub(crate) fn study_resolved(
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
     export: Option<Export>,
+    language: Language,
     render_svg: bool,
 ) -> CoreResult<Value> {
     let (role, label, rear) = match joint {
@@ -767,6 +770,7 @@ pub(crate) fn study_resolved(
                 Some(target),
                 measure_volume,
                 export,
+                language,
                 render_svg,
             ) {
                 return Ok(result);
@@ -781,6 +785,7 @@ pub(crate) fn study_resolved(
                 arc.map(curved_bridge::BridgeTarget::Arc),
                 measure_volume,
                 export,
+                language,
                 render_svg,
             );
         }
@@ -1061,6 +1066,7 @@ pub(crate) fn study_resolved(
         }
         Template::new(label, status == "target_end_contact", clock, outer, inner)
     });
+    let template = template.map(|value| value.localized(language, joint));
     let svg = template.as_ref().map(Template::svg);
     let oval = source.section.oval;
     let [width, height] = source.section.radii.map(|radius| 2. * radius);
