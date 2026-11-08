@@ -5828,6 +5828,40 @@ async function exerciseDrawingComparison(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseComparisonEvidence(page) {
+  const referencePath = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  const current = JSON.parse(await fs.readFile(referencePath,'utf8'));
+  const reference = '<img src=x onerror=window.__comparisonEvidenceInjected=true>';
+  current.evidence ??= {};
+  current.evidence.reach = {basis:'measured', reference, note:'Misura di verifica.'};
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'reach-misurato.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(current)),
+  }));
+  const entry = page.locator('#open-comparison');
+  await entry.press('Enter');
+  const dialog = page.locator('#comparison-dialog');
+  const evidence = dialog.locator('#comparison-evidence');
+  await dialog.locator('#comparison-preview svg').first().waitFor();
+  assert.equal(await evidence.isVisible(),false);
+  await dialog.locator('#comparison-revision-options > summary').press('Enter');
+  await dialog.locator('#comparison-json').setInputFiles(referencePath);
+  await evidence.waitFor();
+  assert.equal(await evidence.evaluate(node => node.open),false);
+  await evidence.locator('summary').press('Space');
+  const list = evidence.locator('#comparison-evidence-list');
+  await list.getByText('Reach',{exact:true}).waitFor();
+  await list.getByText(reference,{exact:false}).waitFor();
+  await list.getByText('Misura di verifica.',{exact:false}).waitFor();
+  assert.equal(await list.locator('img').count(),0);
+  assert.equal(await page.evaluate(() => window.__comparisonEvidenceInjected),undefined);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1),true);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement),true);
+}
+
 async function exerciseComparisonEnglish(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const road = path.join(root,'road.json');
@@ -8942,6 +8976,13 @@ async function run() {
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
     await comparisonPage.close();
+    const comparisonEvidence = await browser.newPage({viewport:{width:390,height:844}});
+    comparisonEvidence.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(comparisonEvidence);
+    await comparisonEvidence.goto(studioUrl.href);
+    await waitUntilReady(comparisonEvidence);
+    await exerciseComparisonEvidence(comparisonEvidence);
+    await comparisonEvidence.close();
     const comparisonEnglish = await browser.newPage({viewport:{width:390,height:844}});
     comparisonEnglish.on('pageerror', error=>pageErrors.push(error.message));
     await observePreview(comparisonEnglish);

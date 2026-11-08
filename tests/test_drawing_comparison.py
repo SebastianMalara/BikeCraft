@@ -1,4 +1,5 @@
 """Geometric witnesses for revision alignment and photo calibration."""
+from copy import deepcopy
 import csv
 import io
 import json
@@ -102,9 +103,26 @@ async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path)
             assert decode_result(response) == english
 
 
+@pytest.mark.parametrize('fixture', ['road', 'assembly_flat'])
+def test_compare_reports_frame_evidence_separately_from_geometry(fixture):
+    reference = native_runtime.run('document.normalize', {'document':load(fixture)})['document']
+    current = deepcopy(reference)
+    frame = current.get('frame', current)
+    before = deepcopy(frame['evidence']['reach'])
+    measurement = {'basis':'measured', 'reference':'Workshop log 17', 'note':'Reach from the fixture datum.'}
+    frame['evidence']['reach'] = measurement
+    result = native_runtime.drawing_compare(current, reference)
+    assert result['evidence_changes'] == [{'field':'reach', 'before':before, 'after':measurement}]
+    assert all(row['delta'] == 0 for row in result['deltas'])
+    assert result['current']['revision'] != result['reference']['revision']
+    assert all('Workshop log 17' not in result[key] for key in ('svg','csv'))
+    assert native_runtime.drawing_compare(current, current)['evidence_changes'] == []
+
+
 def test_current_layer_and_validation():
     result = native_runtime.drawing_compare(load('road'))
     assert result['reference'] is None
+    assert result['evidence_changes'] == []
     assert 'csv' not in result
     assert result['current']['datums_mm']['bb'] == [0,0]
     assert result['view_box'] == result['current']['view_box']

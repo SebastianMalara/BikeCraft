@@ -3,7 +3,7 @@ use super::{
     drawing_language, preview_inner,
     sheet::{document_revision, Language, Style},
 };
-use bikecraft_core::{write_csv_row, CoreError, CoreResult, Resources};
+use bikecraft_core::{documents, write_csv_row, CoreError, CoreResult, Resources};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -189,7 +189,9 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let current = layer(&current_rendered);
     let current_box = view_box(current["svg"].as_str().expect("generated SVG"));
     let Some(reference_document) = fields.get("reference") else {
-        return Ok(json!({"current":current,"view_box":current_box,"reference":null,"deltas":[]}));
+        return Ok(
+            json!({"current":current,"view_box":current_box,"reference":null,"deltas":[],"evidence_changes":[]}),
+        );
     };
     let reference_rendered = render(reference_document, "reference", resources, language)?;
     let reference = layer(&reference_rendered);
@@ -230,9 +232,18 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     );
     let deltas = deltas(&current_rendered, &reference_rendered, language);
     let csv = delta_csv(&current, &reference, anchor, &deltas);
+    let current_document = &current_rendered["document"];
+    let reference_document = &reference_rendered["document"];
+    let evidence_report = documents::compare(
+        reference_document
+            .get("frame")
+            .unwrap_or(reference_document),
+        current_document.get("frame").unwrap_or(current_document),
+    )?;
     Ok(json!({
         "view_box":bounds, "current":current, "reference":reference, "anchor":anchor,
         "reference_offset_mm":[dx,dz], "svg":svg, "deltas":deltas, "csv":csv,
+        "evidence_changes":evidence_report["evidence_changes"],
     }))
 }
 
