@@ -20,6 +20,12 @@ Nella guida BikeCAD la regolazione di un forcellino track o scorrevole ha due co
 
 Un dimple della guida BikeCAD ha lato, posizione, larghezza o diametro e profondità; la misura longitudinale usa riferimenti diversi secondo la superficie interna o esterna. Non equivale a una sagoma produttiva o a parete residua verificata. [Cutout e dimples](https://www.bikecad.ca/chainstay_dimples)
 
+## Controllo continuo del singolo fodero
+
+Il risolutore controlla l'inviluppo del fodero tondo su tutto il percorso analitico, anche con pieghe su piani diversi. La curvatura limita il rischio di sovrapposizione tra sezioni vicine lungo il tubo. Per le sezioni più lontane, il risolutore suddivide il percorso e confronta un limite inferiore della distanza tra gli assi con il diametro esterno.
+
+Il campo `continuous_envelope` del fodero, disponibile in CLI con `solve` e in MCP con `frame_solve`, restituisce `separated` quando la separazione è dimostrata. Se gli inviluppi possono sovrapporsi o si raggiunge il limite di suddivisione, restituisce `inconclusive` e due intervalli misurati in mm dall'inizio del percorso. In Studio, apri **Tubi e costruzione → Carro e forcellini** e seleziona il fodero in **Parte del carro** per leggere l'esito. Il controllo riguarda il singolo fodero analitico. Le interferenze tra parti e i loft campionati richiedono verifiche distinte. [Prove](../../tests/test_rear_triangle.py)
+
 ## Ponticelli dei foderi
 
 In Studio apri **Tubi e costruzione → Configura carro → Ponticelli del carro** e attiva il ponticello dei foderi bassi, alti o entrambi. Scegli se misurare lungo il fodero sinistro o dall’asse posteriore, quindi indica distanza, diametro e parete. In **Curvatura e asimmetria** puoi impostare una freccia e spostare l’attacco lato trasmissione. Entrambe le viste del telaio mostrano il risultato. Selezionando il ponticello puoi leggere lunghezza sviluppata, distanza asse–centro nella vista laterale e, con ruota montata, l’intervallo di luce dell’ingombro rispetto allo pneumatico.

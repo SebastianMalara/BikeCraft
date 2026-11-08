@@ -626,6 +626,10 @@ def main():
         'changes': {'lower_radius_mm': 0}})
     add('rack-slot-site', 'assembly.solve', {'document': rack_carrier})
     add('rear-defaults', 'project.rear_triangle', {'document':road})
+    close_stay = copy.deepcopy(seeded_rear)
+    close_stay['geometry']['rear_triangle']['stays']['chain_left'].update(
+        json.loads((FIXTURES/'stay-envelope-close.json').read_text()))
+    add('rear-stay-envelope-close','frame.solve',{'document':close_stay})
     rear_config = copy.deepcopy(seeded_rear['geometry']['rear_triangle'])
     rear_config['dropouts'].update(mode='slider', left_reference_y_mm=67.5, drive_reference_y_mm=-67.5,
                                    plate_length_mm=52, slider_min_mm=-12, slider_max_mm=12, slider_position_mm=0)

@@ -218,7 +218,8 @@ def resolve_stay(spec,start,end):
         length=spec.bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':spec.bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
     length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
     resolved = _circular_path(segments, spec.diameter_mm, spec.wall_mm)
-    return {**resolved, 'points': points, 'self_intersection_status': 'not_certified'}
+    return {**resolved, 'points': points, 'self_intersection_status': 'not_certified',
+            'continuous_envelope': _stay_envelope(segments, spec.diameter_mm)}
 
 
 def _arc_radial(segment, angle):
@@ -230,6 +231,46 @@ def _path_point(segment, fraction):
     if segment['kind'] == 'arc':
         return _add(segment['center_mm'], _arc_radial(segment, segment['angle_rad'] * fraction))
     return _add(segment['start_mm'], _mul(_sub(segment['end_mm'], segment['start_mm']), fraction))
+
+
+def _stay_envelope(segments, diameter):
+    def report(reason=None, intervals=None):
+        return {'status':'separated' if reason is None else 'inconclusive',
+                'method':'curvature_and_distance_bounds', 'reason':reason, 'intervals_mm':intervals}
+
+    epsilon = 1e-7
+    radius = min((s['radius_mm'] for s in segments if s['kind'] == 'arc'), default=None)
+    if radius is None:
+        return report()
+    length = segments[-1]['s1_mm']
+    # Over short arcs, projection on the midpoint tangent separates the normal disks.
+    local_limit = math.pi * radius - epsilon
+
+    def center(s):
+        segment = next((p for p in segments if s <= p['s1_mm']), segments[-1])
+        return _path_point(segment, (s - segment['s0_mm']) / (segment['s1_mm'] - segment['s0_mm']))
+
+    pending = [((0., length), (0., length))]
+    examined = 0
+    while pending:
+        a, b = pending.pop()
+        if b[1] - a[0] <= local_limit:
+            continue
+        examined += 1
+        sa, sb = a[1] - a[0], b[1] - b[0]
+        m, n = a[0] + sa / 2, b[0] + sb / 2
+        distance = _norm(_sub(center(m), center(n)))
+        if distance - (sa + sb) / 2 > diameter + epsilon:
+            continue
+        if n - m > local_limit and distance <= diameter + epsilon:
+            return report('envelopes_may_overlap', [list(a), list(b)])
+        if max(sa, sb) <= 0.01 or examined >= 8192:
+            return report('subdivision_limit', [list(a), list(b)])
+        if sa >= sb:
+            pending.extend((((m, a[1]), b), ((a[0], m), b)))
+        else:
+            pending.extend(((a, (n, b[1])), (a, (b[0], n))))
+    return report()
 
 
 def _circular_path(segments, diameter, wall):
@@ -432,7 +473,7 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
     result = {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
       'Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.',
       'Dropout reference planes and OLD are separately declared; no hub compatibility is certified.',
-      'Stay self-intersection and complete component clearance are not certified.',
+      'The stay envelope report concerns the analytic path. Sampled lofts and complete component clearance are not certified.',
       *(['Dropout hood cylinders are miter study envelopes; CAD plates and clearance exclude their material.']
         if d.hoods or any(flange.wall_mm is None for flange in flanges) else []),
       *(['Declared flange walls are separate CAD solids. Clearance checks exclude the flanges.']

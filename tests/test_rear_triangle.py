@@ -1,5 +1,7 @@
 """Independent BC-008 frame, slider, interface and path witnesses."""
 import copy
+import json
+from pathlib import Path
 import math
 import pytest
 from bikecraft.native_runtime import execute as native
@@ -296,10 +298,16 @@ def test_two_non_coplanar_bends_have_tangent_sections_and_exact_spacing(engine):
     doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
     config=copy.deepcopy(doc['geometry']['rear_triangle'])
     config['stays']['chain_left']['bends']=[{'fraction':.3,'offset_y_mm':18,'offset_z_mm':12,'radius_mm':60},
-                                           {'fraction':.65,'offset_y_mm':-10,'offset_z_mm':-6,'radius_mm':60}]
+                                           {'fraction':.65,'offset_y_mm':-10,'offset_z_mm':16,'radius_mm':60}]
     changed=call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
     stay=call(engine,'frame.solve',{'document':changed})['rear_triangle']['stays']['chain_left']
     assert [s['kind'] for s in stay['segments']]==['line','arc','line','arc','line']
+    assert stay['continuous_envelope'] == {
+        'status':'separated','method':'curvature_and_distance_bounds','reason':None,'intervals_mm':None,
+    }
+    assert stay['length_mm'] > math.pi * 60
+    normals = [segment['normal'] for segment in stay['segments'] if segment['kind']=='arc']
+    assert abs(sum(a*b for a,b in zip(*normals))) < 0.999
     assert stay['sample_max_interval_mm']<=2+1e-9
     assert stay['sections'][0]['s_mm']==0 and stay['sections'][-1]['s_mm']==pytest.approx(stay['length_mm'])
     for sample in stay['sections']:
@@ -308,6 +316,34 @@ def test_two_non_coplanar_bends_have_tangent_sections_and_exact_spacing(engine):
         assert sum(a*b for a,b in zip(u,t))==pytest.approx(0,abs=1e-9)
         assert sum(a*b for a,b in zip(v,t))==pytest.approx(0,abs=1e-9)
         assert sum(a*a for a in t)==pytest.approx(1,abs=1e-9)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_continuous_stay_envelope_reports_distant_close_regions(engine):
+    doc = call(engine,'project.rear_triangle',{'document':frame()})['document']
+    patch = json.loads(Path('tests/fixtures/core_contract/v1/stay-envelope-close.json').read_text())
+    doc['geometry']['rear_triangle']['stays']['chain_left'].update(patch)
+    stay = call(engine,'frame.solve',{'document':doc})['rear_triangle']['stays']['chain_left']
+    report = stay['continuous_envelope']
+    assert report['status'] == 'inconclusive'
+    assert report['reason'] == 'envelopes_may_overlap'
+    a,b = [sum(interval)/2 for interval in report['intervals_mm']]
+    assert b-a > math.pi * min(bend['radius_mm'] for bend in patch['bends'])
+
+    def center(s):
+        segment = next(item for item in stay['segments'] if s <= item['s1_mm'])
+        fraction = (s - segment['s0_mm']) / (segment['s1_mm'] - segment['s0_mm'])
+        if segment['kind'] == 'line':
+            return [x + (y-x)*fraction for x,y in zip(segment['start_mm'],segment['end_mm'])]
+        # Interpolate the arc in its plane using the two endpoint radii.
+        angle = segment['angle_rad']
+        origin = segment['center_mm']
+        left = math.sin(angle*(1-fraction)) / math.sin(angle)
+        right = math.sin(angle*fraction) / math.sin(angle)
+        return [c + left*(x-c) + right*(y-c)
+                for c,x,y in zip(origin,segment['start_mm'],segment['end_mm'])]
+
+    assert math.dist(center(a),center(b)) < patch['diameter_mm']
 
 
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])

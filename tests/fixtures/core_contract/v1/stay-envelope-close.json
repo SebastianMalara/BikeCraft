@@ -1,0 +1,9 @@
+{
+  "diameter_mm": 70,
+  "wall_mm": 2,
+  "bends": [
+    {"fraction": 0.05, "offset_y_mm": -143, "offset_z_mm": -118, "radius_mm": 36.7},
+    {"fraction": 0.12, "offset_y_mm": 46, "offset_z_mm": -181, "radius_mm": 41.7},
+    {"fraction": 0.23, "offset_y_mm": -164, "offset_z_mm": 84, "radius_mm": 35.2}
+  ]
+}

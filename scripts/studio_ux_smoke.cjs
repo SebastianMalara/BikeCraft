@@ -5261,6 +5261,28 @@ async function exerciseComponentLibrary(page) {
   assert.equal(await page.evaluate(() => window.__previewSequence), beforePitchCheck);
 }
 
+async function exerciseRearEnvelope(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const document = JSON.parse(execFileSync(python,
+    ['-m','bikecraft.cli','rear-triangle',path.join(root,'road.json')]));
+  const patch = JSON.parse(await fs.readFile(path.join(root,'stay-envelope-close.json'),'utf8'));
+  Object.assign(document.geometry.rear_triangle.stays.chain_left,patch);
+  const solved = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'carro.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
+  }));
+  await openPanel(page,'panel-tubes','Enter');
+  const member = page.locator('#rear-member');
+  const status = page.locator('#rear-envelope-status');
+  await member.selectOption('chain_left');
+  assert.equal(solved.rear_triangle.stays.chain_left.continuous_envelope.status,'inconclusive');
+  assert.match(await status.textContent(),/inconcludente.*Tratti da controllare/);
+  await assertNoHorizontalOverflow(page);
+  await page.locator('#rear-triangle-selection').screenshot({path:path.join(artifacts,'bikecraft-ux-rear-envelope.png')});
+  await member.selectOption('chain_drive');
+  assert.match(await status.textContent(),/Modello analitico senza auto-intersezioni/);
+}
+
 async function exerciseRearTriangle(page) {
   const dialog = page.getByRole('dialog', {name: 'Configurazione del carro'});
   const edit = page.locator('#configure-rear-triangle');
@@ -6376,6 +6398,14 @@ async function run() {
     await rearPage.goto(studioUrl.href);
     await waitUntilReady(rearPage);
     await exerciseRearTriangle(rearPage);
+    await rearPage.close();
+    const envelopePage = await browser.newPage({viewport:{width:390,height:844}});
+    envelopePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(envelopePage);
+    await envelopePage.goto(studioUrl.href);
+    await waitUntilReady(envelopePage);
+    await exerciseRearEnvelope(envelopePage);
+    await envelopePage.close();
 
     const gapPage = await browser.newPage({viewport: {width: 390, height: 844}});
     gapPage.on('pageerror', (error) => pageErrors.push(error.message));

@@ -339,6 +339,16 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
             "Asse–faccia in laterale " + mm(bridge.brake_hole.axle_to_face_xz_mm)] : []),
           ...(nut ? ["Sede dado Ø " + mm(nut.diameter_mm), "Profondità " + mm(nut.depth_mm)] : [])].join(" · ")
       : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
+    const envelope = stay?.continuous_envelope;
+    const envelopeStatus = byId("rear-envelope-status");
+    envelopeStatus.hidden = !envelope;
+    envelopeStatus.textContent = envelope?.status === "separated"
+      ? "Modello analitico senza auto-intersezioni."
+      : "Controllo delle auto-intersezioni inconcludente.";
+    if (envelope?.intervals_mm) {
+      envelopeStatus.textContent += " Tratti da controllare dall’inizio del fodero · " +
+        envelope.intervals_mm.map(([from, to]) => mm(from) + "–" + mm(to)).join(" e ") + ".";
+    }
     const report = rear?.clearance ?? result?.rear_clearance;
     const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
     byId("rear-clearance-details").hidden = !rows.length;

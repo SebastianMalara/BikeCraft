@@ -3,6 +3,7 @@ use crate::{models::FrameSpec, CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::f64::consts::PI;
 
 type P = [f64; 3];
 fn add(a: P, b: P) -> P {
@@ -492,6 +493,63 @@ impl Segment {
         }
     }
 }
+fn stay_envelope(segments: &[Segment], diameter: f64) -> Value {
+    const EPS: f64 = 1e-7;
+    const MAX_BOXES: usize = 8192;
+    let report = |reason: Option<&str>, intervals: Option<[[f64; 2]; 2]>| {
+        json!({"status":if reason.is_none() {"separated"} else {"inconclusive"},
+            "method":"curvature_and_distance_bounds","reason":reason,"intervals_mm":intervals})
+    };
+    let Some(radius) = segments
+        .iter()
+        .filter(|s| s.center.is_some())
+        .map(|s| s.radius)
+        .reduce(f64::min)
+    else {
+        return report(None, None);
+    };
+    let length = segments.last().unwrap().s1;
+    // For arc separation L <= pi*r, projecting on the midpoint tangent
+    // gives center advance >= 2*r*sin(L/(2*r)). The normal disks can
+    // close that gap by at most diameter*sin(L/(2*r)).
+    let local_limit = PI * radius - EPS;
+    let center = |s: f64| {
+        let segment = segments
+            .iter()
+            .find(|segment| s <= segment.s1)
+            .unwrap_or_else(|| segments.last().unwrap());
+        segment.point((s - segment.s0) / (segment.s1 - segment.s0))
+    };
+    let mut pending = vec![([0., length], [0., length])];
+    let mut examined = 0;
+    while let Some((a, b)) = pending.pop() {
+        if b[1] - a[0] <= local_limit {
+            continue;
+        }
+        examined += 1;
+        let spans = [a[1] - a[0], b[1] - b[0]];
+        let [m, n] = [a[0] + spans[0] / 2., b[0] + spans[1] / 2.];
+        let distance = norm(sub(center(m), center(n)));
+        // By unit speed each center stays within half its interval length
+        // of the midpoint. A strict lower bound proves the disks are disjoint.
+        if distance - (spans[0] + spans[1]) / 2. > diameter + EPS {
+            continue;
+        }
+        if n - m > local_limit && distance <= diameter + EPS {
+            return report(Some("envelopes_may_overlap"), Some([a, b]));
+        }
+        if spans[0].max(spans[1]) <= 0.01 || examined >= MAX_BOXES {
+            return report(Some("subdivision_limit"), Some([a, b]));
+        }
+        if spans[0] >= spans[1] {
+            pending.extend([([m, a[1]], b), ([a[0], m], b)]);
+        } else {
+            pending.extend([(a, [n, b[1]]), (a, [b[0], n])]);
+        }
+    }
+    report(None, None)
+}
+
 fn section(point: P, tangent: P, s: f64) -> CoreResult<Value> {
     let reference = if tangent[1].abs() < 0.9 {
         [0., 1., 0.]
@@ -590,6 +648,7 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
     let mut resolved = circular_path(&segments, spec.diameter_mm, spec.wall_mm)?;
     resolved["points"] = json!(points);
     resolved["self_intersection_status"] = json!("not_certified");
+    resolved["continuous_envelope"] = stay_envelope(&segments, spec.diameter_mm);
     Ok((resolved, segments))
 }
 
@@ -942,7 +1001,7 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
         }
         stays.insert(role.clone(), resolved);
     }
-    let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","Stay self-intersection and complete component clearance are not certified."]});
+    let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","The stay envelope report concerns the analytic path. Sampled lofts and complete component clearance are not certified."]});
     result["dropouts"]["interface_check"] = interface_check(d.axle_diameter_mm, None);
     if !spec.bridges.is_empty() {
         let bridges = spec
