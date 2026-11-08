@@ -52,6 +52,24 @@
       "title": "Paragon DR0079 drawing",
       "reviewed_on": "2026-10-28",
       "redistribution": "Drawing requires permission for reproduction; linked, not bundled"
+    },
+    {
+      "id": "openframe-v02-7d0f914",
+      "title": "OpenFrame v0.2 experimental frame assembly, pinned source",
+      "reviewed_on": "2026-11-08",
+      "url": "https://github.com/openframe-cc/openframe-v0.2-experimental/blob/7d0f91432d3b644b24582dff4d7fd32deeaab03f/Openframe_frame_only_V0.2.stp",
+      "sha256": "2ec9e2431340821f25cb0f1d8054638dfea440fbd430263e8b240e6e0fc56cc8",
+      "filename": "Openframe_frame_only_V0.2.stp",
+      "redistribution": "MIT, subject to inclusion of copyright and license notice; experimental research only"
+    },
+    {
+      "id": "openframe-v02-mit",
+      "title": "OpenFrame v0.2 experimental repository MIT license",
+      "reviewed_on": "2026-11-08",
+      "url": "https://github.com/openframe-cc/openframe-v0.2-experimental/blob/7d0f91432d3b644b24582dff4d7fd32deeaab03f/LICENSE",
+      "sha256": "30f68063db64f7ef5b550c9b29c52a74e4680e28945c2e97d7f4853841507a07",
+      "filename": "LICENSE",
+      "redistribution": "MIT; bundled notice accompanies the extracted asset"
     }
   ],
   "tubes": [
@@ -669,6 +687,59 @@
         "Drawing reference, not a verified orderable SKU. Exact geometry and compatibility require review of the drawing and matching inserts."
       ],
       "asset_license": "No redistribution permission established"
+    },
+    {
+      "id": "openframe-dl0009-v02",
+      "kind": "dropout",
+      "brand": "openframe-cc",
+      "name": "OpenFrame v0.2 experimental DL0009 lug",
+      "source_ids": [
+        "openframe-v02-7d0f914",
+        "openframe-v02-mit"
+      ],
+      "geometry_status": "published_geometry_only",
+      "geometry_quality": "exact_asset",
+      "asset": {
+        "sha256": "26465fba92b453523d1657ee933abcee0f24c38146b4bde59b65f7f5793b3519",
+        "unit": "mm",
+        "license_id": "MIT",
+        "rights_source_id": "openframe-v02-mit",
+        "attribution": "Copyright (c) 2025 openframe-cc; MIT License.",
+        "datum": {
+          "origin_mm": [
+            497.5,
+            0,
+            55.5
+          ],
+          "x_axis": [
+            -1,
+            0,
+            0
+          ],
+          "y_axis": [
+            0,
+            0,
+            1
+          ],
+          "z_axis": [
+            0,
+            1,
+            0
+          ]
+        }
+      },
+      "compatibility_conditions": [
+        "Research-only prototype. No wheel, dropout, frame, drivetrain or physical fit compatibility is established."
+      ],
+      "notes": [
+        "Single DL0009 solid extracted from the pinned OpenFrame v0.2 experimental assembly by FreeCAD 1.1.4, preserving assembly coordinates in mm. Exact asset identifies the reviewed file, not manufacturer-verified dimensions.",
+        "Datum is an inferred half-slot axis at source x=497.5, y=0 and inward face z=55.5 mm. Axes map source −X forward, +Z to BikeCraft +Y (nominal left), and +Y up. Source left/drive identity is unverified.",
+        "The geometry and 3D export are research approximations; strength, manufacture, fit, measurement bounds and suitability for riding are unverified. See docs/specs/openframe-dl0009-asset.md."
+      ],
+      "asset_license": "MIT; bundled LICENSE.txt",
+      "interfaces": {
+        "study_reference_target": "rear_axle_left"
+      }
     }
   ],
   "curation": {

@@ -43,8 +43,8 @@ def test_impossible_cuts_rejected(length,trim):
 
 def test_database_no_overwrite(tmp_path):
     path=tmp_path/'catalog.sqlite'; result=export_sqlite(path)
-    assert result['components']==28
+    assert result['components']==29
     with sqlite3.connect(path) as db:
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)
-    assert len(search(kind='dropout'))==1
+    assert {item['id'] for item in search(kind='dropout')}=={'paragon-dr0079','openframe-dl0009-v02'}
