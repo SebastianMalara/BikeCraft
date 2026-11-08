@@ -560,29 +560,29 @@
       </aside>
     </div>
     <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
-      <h2 id="downloads-title">Risultati 3D</h2>
+      <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>
       <p id="build-revision"></p>
       <p id="build-artifact-state"></p>
       <p id="build-update-source" hidden></p>
       <p id="build-update-summary" hidden></p>
       <div class="actions">
-        <a id="native" class="button-link">File SolidCraft</a>
-        <a id="step" class="button-link">File STEP</a>
-        <a id="build-report" class="button-link" hidden>Rapporto di verifica</a>
-        <a id="build-manifest" class="button-link" hidden>Manifest</a>
-        <a id="build-mass-report" class="button-link" hidden>Rapporto masse</a>
-        <a id="build-bom" class="button-link" hidden>Distinta CSV</a>
-        <a id="build-update-report" class="button-link" hidden>Rapporto di aggiornamento</a>
+        <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
+        <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
+        <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
+        <a id="build-manifest" class="button-link" hidden data-l10n="build.report.manifest">Manifest</a>
+        <a id="build-mass-report" class="button-link" hidden data-l10n="build.report.mass">Rapporto masse</a>
+        <a id="build-bom" class="button-link" hidden data-l10n="build.report.bom">Distinta CSV</a>
+        <a id="build-update-report" class="button-link" hidden data-l10n="build.report.update">Rapporto di aggiornamento</a>
       </div>
       <details id="build-source-artifacts" class="advanced-controls" hidden>
-        <summary>File della revisione di origine</summary>
+        <summary data-l10n="build.source.files">File della revisione di origine</summary>
         <div class="actions">
-          <a id="build-source-native" class="button-link" hidden>SolidCraft di origine</a>
-          <a id="build-source-step" class="button-link" hidden>STEP di origine</a>
-          <a id="build-source-manifest" class="button-link" hidden>Manifest di origine</a>
+          <a id="build-source-native" class="button-link" hidden data-l10n="build.source.native">SolidCraft di origine</a>
+          <a id="build-source-step" class="button-link" hidden data-l10n="build.source.step">STEP di origine</a>
+          <a id="build-source-manifest" class="button-link" hidden data-l10n="build.source.manifest">Manifest di origine</a>
         </div>
       </details>
-      <p>Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
+      <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
   <dialog id="rack-dialog" aria-labelledby="rack-title" aria-describedby="rack-help">
@@ -1220,13 +1220,13 @@
     </div>
   </dialog>
   <dialog id="build-options" aria-labelledby="build-options-title" aria-describedby="build-source-description build-options-help">
-    <h2 id="build-options-title">Aggiorna modello 3D</h2>
+    <h2 id="build-options-title" data-l10n="build.options.title">Aggiorna modello 3D</h2>
     <p id="build-source-description"></p>
-    <p id="build-options-help">Studio aggiorna una copia del modello verificato. I file della revisione di origine restano disponibili.</p>
+    <p id="build-options-help" data-l10n="build.options.help">Studio aggiorna una copia del modello verificato. I file della revisione di origine restano disponibili.</p>
     <div class="actions">
-      <button id="close-build-options" type="button">Chiudi</button>
-      <button id="start-fresh-build" type="button">Genera da zero</button>
-      <button id="start-update-build" class="primary" type="button" autofocus>Aggiorna 3D</button>
+      <button id="close-build-options" type="button" data-l10n="common.close">Chiudi</button>
+      <button id="start-fresh-build" type="button" data-l10n="build.fresh">Genera da zero</button>
+      <button id="start-update-build" class="primary" type="button" autofocus data-l10n="build.update">Aggiorna 3D</button>
     </div>
   </dialog>
   <dialog id="new-project" aria-labelledby="new-project-title">

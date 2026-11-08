@@ -4170,24 +4170,22 @@ function currentDrawingExport() {
   return {svg:svg.outerHTML, viewportSvg, document:documentState, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
-const buildMessages = {
-  queued: "Generazione in coda.",
-  running: "SolidCraft sta generando il modello…",
-  cancelling: "Annullamento della generazione…",
-  complete: "Generazione completata.",
-  failed: "Generazione non riuscita.",
-  cancelled: "Generazione annullata.",
-  interrupted: "Generazione interrotta.",
-};
-const updateMessages = {
-  queued: "Aggiornamento in coda.",
-  running: "SolidCraft sta aggiornando il modello…",
-  cancelling: "Annullamento dell’aggiornamento…",
-  complete: "Aggiornamento completato.",
-  failed: "Aggiornamento non riuscito.",
-  cancelled: "Aggiornamento annullato.",
-  interrupted: "Aggiornamento interrotto.",
-};
+const buildStates = new Set(["queued", "running", "cancelling", "complete", "failed", "cancelled", "interrupted"]);
+const buildErrorCodes = new Set(["worker_interrupted", "artifact_corrupt", "worker_start_failed", "timeout",
+  "validation_failed", "backend_unavailable", "build_failed", "source_unavailable", "job_conflict"]);
+const buildDiagnosticCodes = new Set(["worker_start_failed", "validation_failed", "build_failed"]);
+const buildHttpErrors = {403:"build.error.session", 404:"build.error.missing", 503:"build.error.service"};
+const buildNetworkErrors = {TypeError:"build.error.network", TimeoutError:"build.error.responseTimeout"};
+
+function buildErrorDetail(error) {
+  if (!error || error.code === "cancelled") return "";
+  const key = buildErrorCodes.has(error.code) ? "build.error." + error.code
+    : buildHttpErrors[error.status] ?? buildNetworkErrors[error.name];
+  if (!key) return error.message;
+  const detail = text(key);
+  return buildDiagnosticCodes.has(error.code) && error.message && error.message !== detail
+    ? detail + " " + error.message : detail;
+}
 
 function buildIsActive(record) {
   return ["queued", "running", "cancelling"].includes(record?.status);
@@ -4257,18 +4255,17 @@ function syncBuild(ready) {
   const feedback = $("#build-status");
   const origin = buildOrigin(buildJob);
   const unavailable = Boolean(origin && unavailableUpdateSource === origin.job_id);
-  const messages = origin ? updateMessages : buildMessages;
-  const headline = messages[record?.status] ?? (buildJob.id
-    ? "Recupero dello stato della generazione…" : origin ? "Avvio dell’aggiornamento 3D…" : "Avvio della generazione 3D…");
-  const detail = record?.error?.message;
-  const message = buildError ? "Stato della generazione non disponibile. " + buildError
-    : [headline, detail !== headline && detail].filter(Boolean).join(" ");
+  const headline = buildError ? "build.unavailable"
+    : buildStates.has(record?.status) ? (origin ? "build.updateState." : "build.state.") + record.status
+    : buildJob.id ? "build.restore" : origin ? "build.startingUpdate" : "build.starting";
+  const heading = text(headline);
+  const detail = buildErrorDetail(buildError ?? record?.error);
+  const miterCount = record?.miter_joints?.length || buildJob.payload?.miter_joints?.length;
   const currentMessage = [
-    message,
-    origin?.input_sha256 ? "Revisione di origine " + origin.input_sha256.slice(0, 12) + "." : null,
-    (record?.miter_joints?.length || buildJob.payload?.miter_joints?.length)
-      ? "Sgolature selezionate: " + (record?.miter_joints?.length || buildJob.payload.miter_joints.length) + "." : null,
-    buildIsStale(buildJob) ? "Operazione riferita a una revisione precedente." : null,
+    heading, detail !== heading && detail,
+    origin?.input_sha256 ? text("build.sourceRevision", {revision:origin.input_sha256.slice(0, 12)}) : null,
+    miterCount ? text("build.selectedMiters", {count:number(miterCount, 0)}) : null,
+    buildIsStale(buildJob) ? text("build.staleJob") : null,
   ].filter(Boolean).join(" ");
   if (feedback.textContent !== currentMessage) feedback.textContent = currentMessage;
   feedback.classList.toggle("error", Boolean(buildError || record?.status === "failed" || record?.status === "interrupted"));
@@ -4289,11 +4286,12 @@ function syncBuild(ready) {
     $("#downloads").hidden = false;
     $("#build-revision").textContent = [
       completedBuild.name, result.input_sha256?.slice(0, 12),
-      Number.isInteger(result.body_count) ? result.body_count + " solidi verificati" : null,
-      result.miter_joints?.length ? result.miter_joints.length + " sgolature" : null,
+      Number.isInteger(result.body_count) ? text(result.body_count === 1 ? "build.verifiedBody" : "build.verifiedBodies",
+        {count:number(result.body_count, 0)}) : null,
+      result.miter_joints?.length ? text(result.miter_joints.length === 1 ? "build.miter" : "build.miters",
+        {count:number(result.miter_joints.length, 0)}) : null,
     ].filter(Boolean).join(" · ");
-    $("#build-artifact-state").textContent = stale
-      ? "Risultati di una revisione precedente." : "Risultati dell’ultima revisione valida.";
+    bindMessage($("#build-artifact-state"), stale ? "build.staleResults" : "build.currentResults");
     $("#build-artifact-state").dataset.stale = String(stale);
   }
 }
@@ -4322,14 +4320,14 @@ function showBuildArtifacts(job, record) {
   }
   const source = $("#build-update-source");
   source.hidden = !record.source?.input_sha256;
-  source.textContent = source.hidden ? "" : "Revisione di origine · " + record.source.input_sha256.slice(0, 12);
+  bindMessage(source, source.hidden ? null : "build.source.revision", {revision:record.source?.input_sha256?.slice(0, 12)});
   const summary = $("#build-update-summary");
   const changes = record.update_summary;
   summary.hidden = !changes;
-  summary.textContent = changes ? [
-    "Parti CAD", changes.preserved.length + " conservate", changes.added.length + " aggiunte",
-    changes.removed.length + " rimosse", changes.replaced.length + " sostituite",
-  ].join(" · ") : "";
+  bindMessage(summary, changes ? "build.updateSummary" : null, () => ({
+    preserved:number(changes.preserved.length, 0), added:number(changes.added.length, 0),
+    removed:number(changes.removed.length, 0), replaced:number(changes.replaced.length, 0),
+  }));
 }
 
 function acceptBuildRecord(record) {
@@ -4356,7 +4354,7 @@ function buildRequestFailed(error) {
     buildJob.payload = undefined;
     return;
   }
-  buildError = error.message;
+  buildError = error;
   if (error.status === 404 && buildJob.id) {
     buildJob.id = undefined;
     buildJob.record = {status: "interrupted"};
@@ -4452,11 +4450,12 @@ $("#build").addEventListener("click", () => {
     startBuild();
     return;
   }
+  const miterCount = source.record.miter_joints?.length;
   $("#build-source-description").textContent = [
-    "Modello di origine", source.name, source.record.input_sha256?.slice(0, 12),
-    source.record.miter_joints?.length ? source.record.miter_joints.length + " sgolature da mantenere" : null,
+    text("build.source.model"), source.name, source.record.input_sha256?.slice(0, 12),
+    miterCount ? text(miterCount === 1 ? "build.source.miter" : "build.source.miters", {count:number(miterCount, 0)}) : null,
   ].filter(Boolean).join(" · ");
-  $("#start-fresh-build").textContent = source.record.miter_joints?.length ? "Genera da zero senza sgolature" : "Genera da zero";
+  bindMessage($("#start-fresh-build"), miterCount ? "build.freshWithoutMiters" : "build.fresh");
   buildOptions.showModal();
 });
 $("#close-build-options").addEventListener("click", () => buildOptions.close());

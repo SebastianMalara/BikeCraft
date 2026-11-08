@@ -4160,7 +4160,16 @@ async function exerciseHistoryAndGround(page) {
   assert.equal(await historyRedo.isDisabled(), true);
 }
 
-async function exerciseBuildJobs(page) {
+async function setBuildTestEnglish(page) {
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+}
+
+async function exerciseBuildJobs(page, english = false) {
+  if (english) await setBuildTestEnglish(page);
+  const label = (it, en) => english ? en : it;
   let job;
   const starts = [];
   const cancels = [];
@@ -4189,27 +4198,30 @@ async function exerciseBuildJobs(page) {
       job = { ...job, status: 'cancelled' };
     } else if (job.status === 'queued') {
       if (job.attempt === 1) job = { ...job, status: 'running' };
-      if (job.attempt === 2) job = { ...job, status: 'failed', error: { code: 'fixture', message: 'Verifica di prova fallita.' } };
+      if (job.attempt === 2) job = { ...job, status: 'failed', error: english ? {code:'timeout', message:'Tempo massimo di generazione superato.'}
+        : {code:'fixture', message:'Verifica di prova fallita.'} };
       if (job.attempt === 3) job = { ...job, status: 'complete', body_count: 12, download: links };
     }
     return route.fulfill({ json: job });
   };
   await page.route('**/api/build/**', mockBuild);
 
-  await openPanel(page, 'panel-geometry', 'Enter');
+  if (!await page.locator('#panel-geometry[open]').count()) await openPanel(page, 'panel-geometry', 'Enter');
   const angle = page.locator('#field-head_angle');
-  const value = Number(await angle.inputValue());
+  const value = Number(await angle.inputValue()) + 0.25;
+  await editAndReadPreview(page, () => angle.fill(String(value)));
   await page.locator('#build').press('Enter');
-  const retry = page.getByRole('button', { name: 'Riprova 3D' });
+  const retry = page.getByRole('button', { name: label('Riprova 3D', 'Retry 3D build') });
   await retry.waitFor();
+  if (english) await page.getByText('Build status unavailable. Could not reach the local service.', {exact:true}).waitFor();
   await retry.press('Enter');
-  await page.getByText('SolidCraft sta generando il modello…', { exact: true }).waitFor();
+  await page.getByText(label('SolidCraft sta generando il modello…', 'SolidCraft is building the model…'), { exact: true }).waitFor();
   assert.equal(await angle.isEditable(), true);
   assert.equal(await page.locator('#save').isEnabled(), true);
   assert.equal(await page.locator('#build').isDisabled(), true);
   assert.equal(await page.locator('#downloads').isVisible(), false);
   await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-running-mobile.png') });
+  await page.screenshot({ path: path.join(artifacts, label('bikecraft-ux-build-running-mobile.png', 'bikecraft-ux-build-running-english.png')) });
   assert.deepEqual(starts[0], starts[1], 'An interrupted start retries the exact same request key and snapshot');
   assert.equal((starts[0].document.frame ?? starts[0].document).geometry.head_angle, value);
   assert.equal(starts[0].core.contract_version, 1);
@@ -4219,39 +4231,49 @@ async function exerciseBuildJobs(page) {
     await reopened.route('**/api/build/**', mockBuild);
     await reopened.goto(studioUrl.href);
     await waitUntilReady(reopened);
-    await reopened.getByText(/SolidCraft sta generando il modello/).waitFor();
-    assert.match(await reopened.locator('#build-status').innerText(), /revisione precedente/);
-    assert.equal(await reopened.getByRole('button', { name: 'Annulla 3D' }).isEnabled(), true);
+    await reopened.getByText(label(/SolidCraft sta generando il modello/, /SolidCraft is building the model/)).waitFor();
+    assert.match(await reopened.locator('#build-status').innerText(), label(/revisione precedente/, /earlier revision/));
+    assert.equal(await reopened.getByRole('button', { name: label('Annulla 3D', 'Cancel 3D build') }).isEnabled(), true);
   } finally {
     await reopened.close();
   }
 
   await editAndReadPreview(page, () => angle.fill(String(value + 0.25)));
-  assert.match(await page.locator('#build-status').innerText(), /revisione precedente/);
-  await page.getByRole('button', { name: 'Annulla 3D' }).press('Space');
-  await page.getByText(/Annullamento della generazione/).waitFor();
+  assert.match(await page.locator('#build-status').innerText(), label(/revisione precedente/, /earlier revision/));
+  await page.getByRole('button', { name: label('Annulla 3D', 'Cancel 3D build') }).press('Space');
+  await page.getByText(label(/Annullamento della generazione/, /Cancelling the build/)).waitFor();
   await retry.waitFor();
-  assert.match(await page.locator('#build-status').innerText(), /annullata/);
+  assert.match(await page.locator('#build-status').innerText(), label(/annullata/, /Build cancelled/));
   await retry.press('Enter');
-  await page.getByText(/Verifica di prova fallita/).waitFor();
+  await page.getByText(label(/Verifica di prova fallita/, /The build exceeded its time limit/)).waitFor();
   assert.equal(await page.locator('#downloads').isVisible(), false);
   await retry.press('Enter');
-  const review = page.getByRole('link', { name: 'Rivedi risultati' });
+  const review = page.getByRole('link', { name: label('Rivedi risultati', 'Review results') });
   await review.waitFor();
   await review.press('Enter');
-  assert.match(await page.locator('#build-revision').innerText(), /aaaaaaaaaaaa · 12 solidi verificati/);
-  assert.match(await page.locator('#build-artifact-state').innerText(), /revisione precedente/);
-  assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
-  assert.equal(await page.getByRole('link', { name: 'Rapporto di verifica' }).getAttribute('href'), links.validation);
+  assert.match(await page.locator('#build-revision').innerText(), label(/aaaaaaaaaaaa · 12 solidi verificati/, /aaaaaaaaaaaa · 12 verified bodies/));
+  assert.match(await page.locator('#build-artifact-state').innerText(), label(/revisione precedente/, /earlier revision/));
+  assert.equal(await page.getByRole('link', { name: label('File STEP', 'STEP file') }).getAttribute('href'), links.step);
+  assert.equal(await page.getByRole('link', { name: label('Rapporto di verifica', 'Verification report') }).getAttribute('href'), links.validation);
   assert.equal(await page.getByRole('link', { name: 'Manifest' }).getAttribute('href'), links.manifest);
-  assert.equal(await page.getByRole('link', { name: 'Rapporto masse' }).getAttribute('href'), links.mass_report);
-  assert.equal(await page.getByRole('link', { name: 'Distinta CSV' }).getAttribute('href'), links.bom);
-  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-review-mobile.png') });
+  if (english) {
+    const bytes = "ISO-10303-21;\n";
+    await page.route("**/download/test/step", route => route.fulfill({
+      contentType:"application/step", headers:{"Content-Disposition":'attachment; filename="reference.step"'}, body:bytes,
+    }));
+    const [file] = await Promise.all([page.waitForEvent('download'),
+      page.getByRole('link', {name:'STEP file', exact:true}).press('Enter')]);
+    assert.equal(file.suggestedFilename(), 'reference.step');
+    assert.equal(await fs.readFile(await file.path(), 'utf8'), bytes);
+  }
+  assert.equal(await page.getByRole('link', { name: label('Rapporto masse', 'Mass report') }).getAttribute('href'), links.mass_report);
+  assert.equal(await page.getByRole('link', { name: label('Distinta CSV', 'Bill of materials CSV') }).getAttribute('href'), links.bom);
+  await page.screenshot({ path: path.join(artifacts, label('bikecraft-ux-build-review-mobile.png', 'bikecraft-ux-build-review-english.png')) });
   assert.deepEqual(cancels, [{ job_id: 'job-test' }]);
   assert.deepEqual(retries, [{ job_id: 'job-test' }, { job_id: 'job-test' }]);
   assert.equal(missingToken, false);
   await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
-  assert.match(await page.locator('#build-artifact-state').innerText(), /ultima revisione valida/);
+  assert.match(await page.locator('#build-artifact-state').innerText(), label(/ultima revisione valida/, /latest valid revision/));
   assert.equal(await page.locator('#downloads').isVisible(), true);
   await page.waitForFunction(() => {
     const record = JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'));
@@ -4261,12 +4283,13 @@ async function exerciseBuildJobs(page) {
   await page.reload();
   await waitUntilReady(page);
   await review.waitFor();
-  assert.match(await page.locator('#build-artifact-state').innerText(), /revisione precedente/);
-  assert.equal(await page.getByRole('link', { name: 'File STEP' }).getAttribute('href'), links.step);
+  assert.match(await page.locator('#build-artifact-state').innerText(), label(/revisione precedente/, /earlier revision/));
+  assert.equal(await page.getByRole('link', { name: label('File STEP', 'STEP file') }).getAttribute('href'), links.step);
   assert.equal(missingToken, false);
 }
 
-async function exerciseBuildUpdates(page) {
+async function exerciseBuildUpdates(page, english = false) {
+  const label = (it, en) => english ? en : it;
   const starts = [];
   const statusQueries = [];
   const makeJob = (id, character, properties = {}) => ({
@@ -4309,25 +4332,28 @@ async function exerciseBuildUpdates(page) {
 
   await page.goto(studioUrl.href);
   await waitUntilReady(page);
+  if (english) await setBuildTestEnglish(page);
   const build = page.locator('#build');
   const revision = page.locator('#build-revision');
   const angle = page.locator('#field-head_angle');
   const baseline = Number(await angle.inputValue());
   const waitBuildLabel = (label) => page.getByRole('button', { name: label, exact: true }).waitFor();
-  await waitBuildLabel('Genera 3D');
+  await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
   await build.press('Enter');
   await revision.filter({ hasText: /aaaaaaaaaaaa/ }).waitFor();
   assert.equal(starts[0].source_job_id, undefined);
   const edited = await editAndReadPreview(page, () => angle.fill(String(baseline + 0.25)));
-  await waitBuildLabel('Aggiorna 3D');
+  await waitBuildLabel(label('Aggiorna 3D', 'Update 3D'));
   await build.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Aggiorna modello 3D' });
+  const dialog = page.getByRole('dialog', { name: label('Aggiorna modello 3D', 'Update 3D model') });
   await dialog.waitFor();
   assert.match(await dialog.locator('#build-source-description').textContent(), /aaaaaaaaaaaa/);
-  assert.equal(await dialog.getByRole('button', { name: 'Genera da zero' }).isEnabled(), true);
-  assert.equal(await dialog.getByRole('button', { name: 'Aggiorna 3D' }).evaluate((button) => document.activeElement === button), true);
+  assert.equal(await dialog.getByRole('button', { name: label('Genera da zero', 'Build from scratch') }).isEnabled(), true);
+  assert.equal(await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).evaluate((button) => document.activeElement === button), true);
   await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-options-mobile.png') });
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  if (english) await dialog.screenshot({path:path.join(artifacts, 'bikecraft-ux-build-options-english.png'), scale:'css'});
+  else await page.screenshot({path:path.join(artifacts, 'bikecraft-ux-build-options-mobile.png')});
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(starts.length, 1);
@@ -4335,12 +4361,12 @@ async function exerciseBuildUpdates(page) {
   assert.equal(await build.evaluate((button) => document.activeElement === button), true);
 
   await build.press('Enter');
-  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
+  await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
   const retry = page.locator('#retry-build');
   await retry.waitFor();
   await retry.press('Enter');
   await page.locator('#build-update-summary').waitFor();
-  assert.equal(await page.locator('#build-update-summary').textContent(), 'Parti CAD · 1 conservate · 1 aggiunte · 0 rimosse · 2 sostituite');
+  assert.equal(await page.locator('#build-update-summary').textContent(), label('Parti CAD · 1 conservate · 1 aggiunte · 0 rimosse · 2 sostituite', 'CAD parts · 1 preserved · 1 added · 0 removed · 2 replaced'));
   assert.equal(await page.locator('#build-update-report').getAttribute('href'), updated.download.update_report);
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
   assert.equal(starts[1].source_job_id, original.job_id);
@@ -4350,8 +4376,13 @@ async function exerciseBuildUpdates(page) {
   await page.locator('#review-build').press('Enter');
   await page.locator('#build-source-artifacts summary').press('Space');
   assert.equal(await page.locator('#build-source-native').getAttribute('href'), updated.download.source_native);
+  if (english) {
+    await page.getByRole('heading', {name:'3D results', exact:true}).waitFor();
+    await page.getByText('Source revision · aaaaaaaaaaaa', {exact:true}).waitFor();
+    assert.equal(await page.getByRole('link', {name:'Source SolidCraft file'}).getAttribute('href'), updated.download.source_native);
+  }
   await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-build-update-review-mobile.png') });
+  await page.screenshot({ path: path.join(artifacts, label('bikecraft-ux-build-update-review-mobile.png', 'bikecraft-ux-build-update-review-english.png')) });
   await page.waitForFunction(() =>
     JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'))?.lastComplete?.id === 'updated');
 
@@ -4365,29 +4396,29 @@ async function exerciseBuildUpdates(page) {
   assert.equal(await page.locator('#build-source-step').getAttribute('href'), updated.download.source_step);
   assert.equal(await page.locator('#build-source-manifest').getAttribute('href'), updated.download.source_manifest);
   assert.deepEqual(statusQueries, [updated.job_id], 'Reload does not query the mutable origin job');
-  await waitBuildLabel('Aggiorna 3D');
+  await waitBuildLabel(label('Aggiorna 3D', 'Update 3D'));
   await page.locator('#new').press('Enter');
   await page.locator('#new-name').fill(edited.effective_geometry.name);
   await page.locator('#create-project').press('Enter');
   await page.locator('#new-project').waitFor({ state: 'hidden' });
   await waitUntilReady(page);
-  await waitBuildLabel('Genera 3D');
+  await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
 
   await page.reload();
   await waitUntilReady(page);
-  await waitBuildLabel('Aggiorna 3D');
+  await waitBuildLabel(label('Aggiorna 3D', 'Update 3D'));
   await build.press('Enter');
-  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
+  await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
   await page.locator('#fresh-build-recovery').waitFor();
-  assert.match(await page.locator('#build-status').textContent(), /Richiesta in conflitto/);
+  assert.match(await page.locator('#build-status').textContent(), label(/Richiesta in conflitto/, /The request conflicts with the build job or revision/));
   assert.equal(starts.length, 4);
   assert.equal(starts[3].source_job_id, updated.job_id);
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
   assert.equal(await page.locator('#retry-build').isVisible(), false);
   await build.press('Enter');
-  await dialog.getByRole('button', { name: 'Aggiorna 3D' }).press('Enter');
-  await page.locator('#build-status').filter({ hasText: 'Revisione di origine non disponibile.' }).waitFor();
+  await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
+  await page.locator('#build-status').filter({ hasText: label('Revisione di origine non disponibile.', 'The source revision is unavailable.') }).waitFor();
   assert.equal(starts.length, 5, 'A rejected update does not launch a fresh build');
   assert.equal(starts[4].source_job_id, updated.job_id);
   assert.notEqual(starts[4].idempotency_key, starts[3].idempotency_key);
@@ -4398,7 +4429,7 @@ async function exerciseBuildUpdates(page) {
   assert.equal(starts[5].source_job_id, undefined);
   assert.notEqual(starts[5].idempotency_key, starts[4].idempotency_key);
   await editAndReadPreview(page, () => angle.fill(String(baseline + 0.5)));
-  await waitBuildLabel('Genera 3D');
+  await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
 }
 
 async function exerciseWorkshop(page) {
@@ -8132,6 +8163,16 @@ async function run() {
     updatePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(updatePage);
     await exerciseBuildUpdates(updatePage);
+    for (const exercise of [exerciseBuildJobs, exerciseBuildUpdates]) {
+      const buildContext = await browser.newContext({viewport:{width:390,height:844}});
+      const buildEnglish = await buildContext.newPage();
+      buildEnglish.on('pageerror', error => pageErrors.push(error.message));
+      await observePreview(buildEnglish);
+      await buildEnglish.goto(studioUrl.href);
+      await waitUntilReady(buildEnglish);
+      await exercise(buildEnglish, true);
+      await buildContext.close();
+    }
     const tubesPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     tubesPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(tubesPage);
