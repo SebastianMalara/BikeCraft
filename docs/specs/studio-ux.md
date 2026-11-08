@@ -666,9 +666,9 @@ In **Distinta e masse → Baricentro e reazioni a terra**, le tolleranze si apro
 
 In **Preferenze**, **Lingua dell’interfaccia** si applica quando si salvano le preferenze. Il focus torna al pulsante di ingresso. Il cambio conserva progetto, sezione aperta, quote inserite e cronologia. La preferenza è locale al browser e viaggia nel JSON delle preferenze come `ui_language`. I file di preferenze precedenti partono in italiano. La lingua del cartiglio si controlla separatamente.
 
-Studio offre italiano, inglese e tedesco. Le quote di riepilogo usano la virgola in italiano e in tedesco e il punto in inglese. Date e conteggi seguono le convenzioni della lingua selezionata. Il documento e i nomi scelti dall’utente restano identici. Il controllo offline riguarda la sessione già avviata.
+Studio offre italiano, inglese, tedesco e spagnolo. Le quote di riepilogo usano la virgola in italiano, tedesco e spagnolo e il punto in inglese. Date e conteggi seguono le convenzioni della lingua selezionata. Il documento e i nomi scelti dall’utente restano identici. Il controllo offline riguarda la sessione già avviata.
 
-Per estendere la copertura, aggiungi una chiave che descriva il significato del messaggio in `studio_assets/messages.js` e inserisci il testo in tedesco in `studio_assets/messages-de.js`. Conserva gli stessi segnaposto in ogni lingua. Nel markup associa il nodo con `data-l10n`, oppure usa `data-l10n-aria-label` o `data-l10n-title` per gli attributi. Per messaggi dinamici usa `bindMessage` quando il testo deve aggiornarsi anche al cambio di lingua. Mantieni fuori dal catalogo nomi di progetti, parti, note e dati importati. Il runner Studio verifica la copertura delle chiavi, i segnaposto e i flussi di cambio lingua in inglese e tedesco. Per aggiungere una lingua, registrane il catalogo in `i18n.js`, la risorsa nel server Studio e le opzioni nelle preferenze. Aggiungi la lingua ai render che generano le etichette delle viste, delle tavole e delle animazioni.
+Per estendere la copertura, aggiungi una chiave che descriva il significato del messaggio in `studio_assets/messages.js` e inserisci i testi in `studio_assets/messages-de.js` e `studio_assets/messages-es.js`. Conserva gli stessi segnaposto in ogni lingua. Nel markup associa il nodo con `data-l10n`, oppure usa `data-l10n-aria-label` o `data-l10n-title` per gli attributi. Per messaggi dinamici usa `bindMessage` quando il testo deve aggiornarsi anche al cambio di lingua. Mantieni fuori dal catalogo nomi di progetti, parti, note e dati importati. Il runner Studio verifica la copertura delle chiavi, i segnaposto e i flussi di cambio lingua in inglese, tedesco e spagnolo. Per aggiungere una lingua, registrane il catalogo in `i18n.js`, la risorsa nel server Studio e le opzioni nelle preferenze. Aggiungi la lingua ai render che generano le etichette delle viste, delle tavole e delle animazioni.
 
 Le etichette generate nelle viste laterale, pianta del carro e pianta cockpit cambiano sul disegno corrente, anche offline. Inquadratura e selezione rimangono disponibili. SVG, immagini e DXF della vista corrente usano la lingua dell’interfaccia. Il DXF conserva la grafia come contorni sul livello delle etichette e mantiene la geometria a scala reale. Il dialogo **Tavola in scala** usa la lingua dell’interfaccia per i propri comandi e stati. Per la tavola generata, l’opzione **Lingua del cartiglio** governa anche le etichette della vista sulla tavola.
 
@@ -740,7 +740,7 @@ La prova inglese aggiunge un profilo ovale con una piega, verifica la parete nom
 
 **Fit assistito** traduce i due rilievi integrati, le quote, le ragioni di indisponibilità note e il rapporto delle formule. Gli schemi personalizzati mantengono il nome, le etichette e il contenuto JSON. I valori mostrati usano la convenzione decimale di Studio. L’applicazione scrive gli stessi dati del progetto nelle due lingue.
 
-**Postura e pedalata** localizza controlli, misure, ciclo, legenda e stati del GIF. L’operazione `studio.rider_animation` accetta una lingua facoltativa `it`, `en` o `de` per le scritte dei fotogrammi. Senza il campo conserva il testo storico. Pose, camera e dati del progetto restano identici. I messaggi generici del motore possono ancora usare la propria lingua.
+**Postura e pedalata** localizza controlli, misure, ciclo, legenda e stati del GIF. L’operazione `studio.rider_animation` accetta una lingua facoltativa `it`, `en`, `de` o `es` per le scritte dei fotogrammi. Senza il campo conserva il testo storico. Pose, camera e dati del progetto restano identici. I messaggi generici del motore possono ancora usare la propria lingua.
 
 Le prove coprono misure mancanti, decimali nelle formule, riapertura ed export di uno schema personalizzato, applicazione al manichino, riproduzione e GIF. Verificati tastiera, 390 px, reflow e zoom reale al 200%. La prova nativa controlla anche le scritte dei fotogrammi, la geometria e l’equivalenza CLI/MCP del flusso già disponibile.
 
@@ -752,7 +752,7 @@ I controlli geometrici UCI localizzano i comandi, le misure, i risultati, le fon
 
 ## Lingua del confronto tra revisioni
 
-Comandi, allineamento, quote a confronto, calibrazione e messaggi del morph seguono la lingua di Studio. Il cambio lingua conserva la revisione fissata, la foto e le coordinate già inserite. Lo SVG localizza le etichette accessibili e il CSV traduce le descrizioni delle quote. Intestazioni, identificativi, valori, nomi di progetto e allineamento geometrico restano dati stabili. Il GIF mostra le stesse geometrie. CLI e MCP usano l’italiano quando la lingua è omessa e accettano inglese e tedesco su richiesta.
+Comandi, allineamento, quote a confronto, calibrazione e messaggi del morph seguono la lingua di Studio. Il cambio lingua conserva la revisione fissata, la foto e le coordinate già inserite. Lo SVG localizza le etichette accessibili e il CSV traduce le descrizioni delle quote. Intestazioni, identificativi, valori, nomi di progetto e allineamento geometrico restano dati stabili. Il GIF mostra le stesse geometrie. CLI e MCP usano l’italiano quando la lingua è omessa e accettano inglese, tedesco e spagnolo su richiesta.
 
 ## Lingua delle quote e note
 
@@ -819,3 +819,7 @@ Apri **Esplora il modello 3D** nei risultati di una generazione. Studio chiede a
 Il caricamento parte all’apertura del pannello. Se fallisce, **Riprova** riavvia la richiesta e i file CAD restano scaricabili. La chiusura torna al controllo di partenza. La mesh è una rappresentazione per l’ispezione. Misure e sezioni libere restano da implementare.
 
 La prova browser verifica rendering, rotazione, zoom, ripristino, ripresa dopo risposta 503 e indicazione della revisione precedente. Una prova separata apre la mesh di una generazione SolidCraft già verificata.
+
+## Verifica dello spagnolo
+
+La prova usa **Español** nelle preferenze, controlla date, virgola decimale e plurali, scarica lo SVG dopo l’avvio offline e riapre il progetto dopo un JSON invalido. Lo Studio traduce le etichette delle viste, le tavole, i confronti e le animazioni. Le istruzioni delle dime mantengono la scala e i tracciati del modello. La lingua del cartiglio si sceglie separatamente. I riferimenti, le note e le revisioni del progetto conservano i dati salvati.
