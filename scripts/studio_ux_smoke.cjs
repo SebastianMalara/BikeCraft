@@ -102,6 +102,7 @@ async function exerciseForkSuspension(page, capture = false) {
   assert.equal(compressed.controls.front_center, extended.controls.front_center);
   assert.ok(compressed.metrics.bb_height_mm < extended.metrics.bb_height_mm);
   assert.ok(compressed.metrics.effective_head_angle_deg > extended.metrics.effective_head_angle_deg);
+  await exerciseForkTravel(page, capture);
   await sag.fill('41');
   await page.locator('#front-end-fork-compression_mm[aria-invalid="true"]').waitFor();
   assert.match(await page.locator('#front-end-error').innerText(), /corsa positiva/);
@@ -130,6 +131,45 @@ async function exerciseForkSuspension(page, capture = false) {
   assert.equal(rigid.document.front_end.suspension, undefined);
   assert.equal(rigid.effective_geometry.fork_length, extended.effective_geometry.fork_length);
   assert.equal(await travel.isDisabled(), true);
+  assert.equal(await page.locator('#open-fork-travel').isHidden(), true);
+}
+
+async function exerciseForkTravel(page, capture) {
+  const entry = page.locator('#open-fork-travel');
+  const dialog = page.getByRole('dialog', {name: 'Corsa della forcella'});
+  const slider = dialog.getByRole('slider', {name: 'Posizione lungo la corsa'});
+  const tire = dialog.locator('.travel-tire');
+  const plot = dialog.locator('#fork-travel-plot');
+  const before = await page.evaluate(() => window.__previewSequence);
+  await entry.press('Enter');
+  await slider.waitFor();
+  assert.equal(await slider.getAttribute('aria-valuetext'), '12 / 40 mm');
+  const viewBox = await plot.getAttribute('viewBox');
+  const savedAxle = await tire.getAttribute('cy');
+  await slider.press('End');
+  assert.equal(await slider.getAttribute('aria-valuetext'), '40 / 40 mm');
+  assert.ok(Number(await tire.getAttribute('cy')) < Number(savedAxle));
+  assert.equal(await plot.getAttribute('viewBox'), viewBox);
+  await dialog.getByRole('button', {name: /Mostra il campione.*Pneumatico–obliquo/}).press('Enter');
+  assert.equal(await slider.evaluate(node => node === document.activeElement), true);
+  await dialog.getByRole('button', {name: 'Riproduci la corsa'}).press('Enter');
+  await dialog.getByRole('button', {name: 'Metti in pausa'}).press('Enter');
+  const paused = await slider.inputValue();
+  await dialog.getByText('Precisione del calcolo', {exact: true}).press('Space');
+  const step = dialog.getByLabel('Passo massimo (mm)');
+  await step.fill('1');
+  await dialog.getByRole('button', {name: 'Ricalcola'}).press('Enter');
+  assert.equal(await step.evaluate(input => input.validity.rangeUnderflow), true);
+  assert.equal(await slider.inputValue(), paused);
+  await step.fill('2.5');
+  await dialog.getByRole('button', {name: 'Ricalcola'}).press('Enter');
+  await dialog.getByText('18 pose calcolate.', {exact: false}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  if (capture) await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-fork-travel.png')});
+  await slider.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement), true);
+  assert.equal(await page.evaluate(() => window.__previewSequence), before);
 }
 
 async function assertLabeledIcons(page) {

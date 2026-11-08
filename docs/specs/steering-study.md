@@ -33,3 +33,13 @@ I limiti si riferiscono all’inviluppo esterno pieno del tubo. Sgolature, forma
 Per l’avantreno usare `bikecraft steering progetto.json --analysis front --angle-deg 90 --step-deg 5` oppure `project_steering(document, analysis="front", angle_deg=90, step_deg=5)`. Le coppie sono in `front_clearances`, i vertici in `front_vertices_mm`, la base dell’obliquo in `down_tube_basis`. La scansione contiene solo le coppie che cambiano con la sterzata. La modalità iniziale `toe` mantiene l’output precedente.
 
 [Prove geometriche e dei limiti](../../tests/test_steering.py)
+
+## Corsa completa della forcella
+
+In **Forcella e cockpit → Forcella → Tipo e sospensione → Analizza tutta la corsa**, Studio parte dalla compressione salvata. Il cursore, la riproduzione con pausa e i pulsanti dei campioni critici spostano la posa di studio, con inquadratura fissa. Il progetto conserva la compressione impostata. La vista laterale proietta gli ingombri, mentre le distanze usano il modello 3D.
+
+Il motore trasla l’asse anteriore, il pneumatico e i foderi lungo il cannotto. La corona e l’obliquo restano solidali al telaio. La griglia include estensione, fine corsa e compressione salvata. Per ciascun intervallo di lunghezza (d), se (a) e (b) sono i limiti inferiori dei due campioni, il limite inferiore è `max(a − d, b − d, (a + b − d)/2)`. La distanza con segno dallo pneumatico è 1-Lipschitz rispetto alla traslazione. Il limite superiore è la minima distanza testimoniata nei campioni. Anche con i due estremi separati, una posa intermedia può avere sovrapposizione. [Prove](../../tests/test_steering.py) · [Flusso documentato in BikeCAD](https://www.bikecad.ca/comment/2794)
+
+Usa `bikecraft fork-travel progetto.json --max-step-mm 5 --tolerance-mm 1` oppure `project_fork_travel(document, max_step_mm=5, tolerance_mm=1)` in MCP. Il passo accetta 2,5–25 mm e la tolleranza spaziale richiesta 0,2–5 mm. Il risultato include campioni, intervalli, testimoni e indici delle pose peggiori osservate. Ridurre il passo può stringere i limiti di traslazione. La risoluzione spaziale e l’inviluppo del tubo possono comunque lasciare un esito indeterminato.
+
+Le coppie analizzate sono gomma–obliquo e gomma–corona, a sterzo zero. Restano separati gli studi con compressione e sterzata simultanee, gli ingombri dei parafanghi e delle altre parti e il confronto diretto con Pro.

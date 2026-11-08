@@ -265,6 +265,17 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #steering-plot circle { fill: #693d23; }
 #steering-summary li { margin: 8px 0; }
 #steering-summary li button { margin-top: 4px; white-space: normal; }
+#fork-travel-dialog { width: min(680px, calc(100% - 24px)); overflow-wrap: anywhere; }
+#fork-travel-plot { display: block; width: 100%; height: min(30vh, 270px); background: #f4f8f3; border-radius: 8px; }
+#fork-travel-slider { display: block; width: 100%; accent-color: #2c654a; }
+#fork-travel-plot polygon { fill: #d9dfda; stroke: #505d5d; stroke-width: 2; }
+#fork-travel-plot .travel-tire { fill: none; stroke: #30624c; stroke-width: 4; }
+#fork-travel-plot line { stroke: #54776b; stroke-width: 8; stroke-linecap: round; }
+#fork-travel-plot .travel-slider { stroke: #305779; stroke-width: 13; }
+#fork-travel-plot .travel-witness { fill: #9c481e; stroke: #fff; stroke-width: 2; }
+#fork-travel-summary { list-style: none; padding: 0; }
+#fork-travel-summary li button { margin-block: 4px 8px; white-space: normal; }
+#fork-travel-pose dd { margin-inline-start: 0; margin-block-end: 6px; }
 
 #lean-dialog { width: min(680px, calc(100% - 24px)); overflow-wrap: anywhere; }
 #lean-slider { width: 100%; accent-color: #2c654a; }

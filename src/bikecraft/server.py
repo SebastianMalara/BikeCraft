@@ -345,6 +345,20 @@ def project_steering(document: dict, angle_deg: float = 0, step_deg: float | Non
 
 
 @mcp.tool()
+def project_fork_travel(document: dict, max_step_mm: float = 5, tolerance_mm: float = 1) -> dict:
+    """Study tire clearance to the down tube and crown over full fork travel.
+
+    Requires a telescopic fork. Uses zero steering angle and the saved frame
+    and tire. Returns ordered poses and conservative limits between samples.
+    Overlap has a negative witness. Indeterminate bounds contain zero.
+    max_step_mm accepts 2.5 to 25, tolerance_mm accepts 0.2 to 5.
+    The study leaves the project and its saved compression intact.
+    """
+    return native_runtime.run("project.fork_travel", {"document": document,
+        "max_step_mm": max_step_mm, "tolerance_mm": tolerance_mm})
+
+
+@mcp.tool()
 def project_rear_triangle(document: dict, configuration: dict | None = None) -> dict:
     """Return a project with explicit generic stays and dropout plates.
 

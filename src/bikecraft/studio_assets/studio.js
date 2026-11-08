@@ -19,6 +19,7 @@ import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
+import {bindForkTravel} from "./fork-travel.js";
 import {bindMiterCnc} from "./miter-cnc.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
@@ -872,6 +873,21 @@ const forkSuspensionGrid = document.createElement("div");
 forkSuspensionGrid.className = "input-grid";
 const forkSuspensionResult = document.createElement("p");
 forkSuspensionResult.className = "front-end-datum";
+const forkTravelEntry = document.createElement("button");
+forkTravelEntry.id = "open-fork-travel";
+forkTravelEntry.type = "button";
+forkTravelEntry.textContent = "Analizza tutta la corsa";
+const forkTravel = bindForkTravel({
+  entry: forkTravelEntry, dialog: $("#fork-travel-dialog"), current: () => documentState,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.fork_travel", payload, resultOnly: true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
 const handDefaults = {drop_hand_position: "hoods", hand_offset_x_mm: 0, hand_offset_z_mm: 0};
 const dropHandLabels = {tops: "Presa alta", hoods: "Sulle leve", drops: "Presa bassa"};
 const dropHandPosition = document.createElement("select");
@@ -1015,7 +1031,7 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     const suspensionHelp = document.createElement("p");
     suspensionHelp.id = "front-end-fork-suspension-help";
     suspensionHelp.textContent = "Le quote pilotanti usano la forcella estesa. Il disegno e le misure a terra seguono la compressione lungo il cannotto. Usa 0 per l’estensione e il valore della corsa per il fine corsa.";
-    suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult);
+    suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry);
     details.append(fit, advanced, suspension);
   }
   if (component === "handlebar") {
@@ -2603,6 +2619,7 @@ function syncControls() {
   cables.setReady(ready);
   cargo.setReady(ready);
   steering.setReady(ready);
+  forkTravel.setReady(ready);
   bakfiets.setReady(ready);
   tandem.setReady(ready);
   powerUnit.setReady(ready);

@@ -1038,6 +1038,39 @@
       </div>
     </form>
   </dialog>
+  <dialog id="fork-travel-dialog" aria-labelledby="fork-travel-title" aria-describedby="fork-travel-help">
+    <h2 id="fork-travel-title" tabindex="-1">Corsa della forcella</h2>
+    <p id="fork-travel-help">Controlla gomma, obliquo e corona dall’estensione al fine corsa, con la ruota dritta.</p>
+    <p id="fork-travel-status" role="status"></p>
+    <section id="fork-travel-result" hidden>
+      <h3>Esito su tutta la corsa</h3>
+      <ul id="fork-travel-summary"></ul>
+      <svg id="fork-travel-plot" role="img" aria-label="Vista laterale di pneumatico, obliquo e forcella"></svg>
+      <p id="fork-travel-profile" hidden>L’obliquo usa un inviluppo esterno conservativo.</p>
+      <label>Posizione lungo la corsa
+        <input id="fork-travel-slider" type="range" min="0" max="1" step="1" value="0">
+      </label>
+      <span id="fork-travel-position" aria-hidden="true"></span>
+      <button id="fork-travel-play" type="button">Riproduci la corsa</button>
+      <h3>Posa selezionata</h3>
+      <dl id="fork-travel-pose"></dl>
+    </section>
+    <details class="advanced-controls" id="fork-travel-settings">
+      <summary>Precisione del calcolo</summary>
+      <form id="fork-travel-form">
+        <div class="input-grid">
+          <label>Passo massimo (mm)<input id="fork-travel-step" type="number" min="2.5" max="25" step="any" value="5" required></label>
+          <label>Tolleranza richiesta (mm)<input id="fork-travel-tolerance" type="number" min="0.2" max="5" step="any" value="1" required></label>
+        </div>
+        <button id="fork-travel-run" type="submit">Ricalcola</button>
+      </form>
+    </details>
+    <p>Gli ingombri sono quelli del progetto. La prova riguarda queste due coppie alla ruota dritta.</p>
+    <div class="actions">
+      <button id="fork-travel-retry" type="button" hidden>Riprova il calcolo</button>
+      <button id="fork-travel-close" type="button">Chiudi</button>
+    </div>
+  </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>

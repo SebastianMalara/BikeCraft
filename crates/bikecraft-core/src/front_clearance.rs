@@ -1,4 +1,4 @@
-//! Study-envelope distances for a rigid fork and the down tube.
+//! Study-envelope distances for the fork and the down tube.
 use super::{dot, prism_clearance, status, sub, Prism, EPSILON};
 use crate::{
     interfaces::{add, cross, distance, scale, vector, Vector},
@@ -282,13 +282,13 @@ impl DownTube {
     }
 }
 
-pub(super) struct FrontStudy {
+pub(crate) struct FrontStudy {
     tube: DownTube,
     crown: Option<Cylinder>,
     pub(super) radii: BTreeMap<String, f64>,
 }
 impl FrontStudy {
-    pub(super) fn parse(solved: &Value, origin: Vector, axis: Vector) -> CoreResult<Self> {
+    pub(crate) fn parse(solved: &Value, origin: Vector, axis: Vector) -> CoreResult<Self> {
         let tube = DownTube::parse(&solved["geometry"])?;
         let crown = solved["front_end"]["primitives"]
             .as_array()
@@ -324,6 +324,28 @@ impl FrontStudy {
             );
         }
         metrics
+    }
+
+    pub(crate) fn tire_clearances(
+        &self,
+        tire: impl Fn(Vector) -> f64,
+        tolerance: f64,
+    ) -> Map<String, Value> {
+        let mut metrics = Map::from_iter([(
+            "tire_to_down_tube".into(),
+            self.tube.clearance(&tire, tolerance),
+        )]);
+        if let Some(crown) = &self.crown {
+            metrics.insert(
+                "crown_to_tire".into(),
+                bounded_prism(&crown.prism, tire, tolerance, crown.radius),
+            );
+        }
+        metrics
+    }
+
+    pub(crate) fn tube_scene(&self) -> Value {
+        json!({"basis":self.tube.basis(),"vertices_mm":self.tube.vertices()})
     }
 
     pub(super) fn scene(

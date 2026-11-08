@@ -93,7 +93,7 @@ La quota `frame.geometry.fork_length` è la distanza diretta asse–corona a for
 
 In MCP usa `assembly_front_end` con `changes.suspension = {"travel_mm": 100, "compression_mm": 25}`. In CLI usa `bikecraft front-end progetto.json --changes '{"suspension":{"travel_mm":100,"compression_mm":25}}'`. Trasmetti l’oggetto intero a ogni modifica. Omettere la compressione significa estensione. Invia `null` per tornare a rigida. Il report `assembly_solve` espone la posa in `front_end.suspension`.
 
-L’assieme usa ingombri cilindrici generici per steli, foderi e attacchi asse, anche nel piano CAD. La posa è statica. Restano aperti i profili reali, la verifica di interferenza su tutta la corsa, l’animazione e il confronto diretto con Pro.
+L’assieme usa ingombri cilindrici generici per steli, foderi e attacchi asse, anche nel piano CAD. Lo [studio della corsa](steering-study.md#corsa-completa-della-forcella) riproduce la traslazione e verifica le distanze gomma–obliquo e gomma–corona con la ruota dritta. I profili commerciali e il confronto diretto con Pro restano aperti.
 
 ## Famiglie e campi minimi
 

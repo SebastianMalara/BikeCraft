@@ -43,6 +43,7 @@ ASSETS = {
     "/tandem.js": ("tandem.js", "text/javascript; charset=utf-8"),
     "/bakfiets.js": ("bakfiets.js", "text/javascript; charset=utf-8"),
     "/steering.js": ("steering.js", "text/javascript; charset=utf-8"),
+    "/fork-travel.js": ("fork-travel.js", "text/javascript; charset=utf-8"),
     "/workshop.js": ("workshop.js", "text/javascript; charset=utf-8"),
     "/pedal-fit.js": ("pedal-fit.js", "text/javascript; charset=utf-8"),
     "/front-derailleur.js": ("front-derailleur.js", "text/javascript; charset=utf-8"),

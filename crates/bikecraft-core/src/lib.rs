@@ -15,6 +15,7 @@ pub mod documents;
 mod drivetrain;
 mod fenders;
 mod fit;
+mod fork_travel;
 pub mod frontend;
 pub mod geometry;
 pub mod interfaces;
@@ -130,6 +131,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.template.apply",
     "project.rear_triangle",
     "project.steering",
+    "project.fork_travel",
     "project.lean",
     "project.rider",
     "assembly.rider",
@@ -244,6 +246,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "tolerance_mm",
             "analysis",
         ],
+        "project.fork_travel" => &["document", "max_step_mm", "tolerance_mm"],
         "assembly.accessories" => &["document", "mounts"],
         "assembly.fenders" | "assembly.pump" | "assembly.rack" | "assembly.cables"
         | "assembly.cargo" => &["document", "changes"],
@@ -529,6 +532,28 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
             lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
+        }
+        "project.fork_travel" => {
+            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+                None => Ok(default),
+                Some(value) => value
+                    .as_f64()
+                    .filter(|value| (min..=max).contains(value))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            format!("/payload/{key}"),
+                            format!("{key} must be between {min} and {max}"),
+                        )
+                    }),
+            };
+            let step = number("max_step_mm", 2.5, 25., 5.)?;
+            let tolerance = number("tolerance_mm", 0.2, 5., 1.)?;
+            fork_travel::analyze(
+                &solve_steering_document(object_member(p, "document")?, resources)?,
+                step,
+                tolerance,
+            )
         }
         "project.steering" => {
             let front = match p.get("analysis") {

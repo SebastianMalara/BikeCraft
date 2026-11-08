@@ -55,6 +55,11 @@ pub(crate) fn signed_section_distance([x, y]: Point, profile: &[Point]) -> f64 {
     }
 }
 
+pub(crate) fn tire_distance(point: Vector, center: Vector, profile: &[Point]) -> f64 {
+    let [x, y, z] = sub(point, center);
+    signed_section_distance([y, x.hypot(z)], profile)
+}
+
 pub(crate) struct Prism {
     pub(crate) origin: Vector,
     pub(crate) axes: [Vector; 3],
@@ -125,6 +130,10 @@ pub(crate) fn status(lower: f64, upper: f64) -> &'static str {
     } else {
         "indeterminate"
     }
+}
+
+pub(crate) fn motion_lower(a: f64, b: f64, drift: f64) -> f64 {
+    (a - drift).max(b - drift).max((a + b - drift) / 2.)
 }
 
 struct Clearance {
@@ -266,10 +275,7 @@ pub(crate) fn analyze(
             })
             .collect()
     };
-    let tire_distance = |p| {
-        let [x, y, z] = sub(p, center);
-        signed_section_distance([y, x.hypot(z)], &profile)
-    };
+    let tire_distance = |p| tire_distance(p, center, &profile);
     let at = |deg: f64| {
         let inverse = rotation(origin, axis, -deg);
         let target = |p| tire_distance(inverse(p));
@@ -320,7 +326,7 @@ pub(crate) fn analyze(
                     .windows(2)
                     .map(|pair| {
                         let (a, b) = (number(&pair[0], "lower_mm"), number(&pair[1], "lower_mm"));
-                        (a - drift).max(b - drift).max((a + b - drift) / 2.)
+                        motion_lower(a, b, drift)
                     })
                     .fold(f64::INFINITY, f64::min);
                 (

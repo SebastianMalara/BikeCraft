@@ -139,6 +139,11 @@ class SteeringPayload(DocumentPayload):
         return value
 
 
+class ForkTravelPayload(DocumentPayload):
+    max_step_mm: float = Field(default=5, ge=2.5, le=25, strict=True)
+    tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
+
+
 class WorkshopSetup(ContractModel):
     origin: Literal['bb', 'rear_axle'] = 'bb'
     tilt_deg: float = Field(default=0, ge=-45, le=45, strict=True)
@@ -218,6 +223,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
              'project.rider': ProjectRider, 'assembly.rider': AssemblyRider,
+             'project.fork_travel': ForkTravelPayload,
              'project.template.extract': TemplateExtract, 'project.template.apply': TemplateApply,
              'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
              'component.place': ComponentPlace, 'tube.cut': TubeCut,
@@ -460,6 +466,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
     if parsed.operation in ('project.rider', 'assembly.rider'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Rider studies require the native or WASM core'}])
+    if parsed.operation == 'project.fork_travel':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fork travel studies require the native or WASM core'}])
     if parsed.operation in ('project.fit', 'project.fit.apply'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fit studies require the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):

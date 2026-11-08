@@ -292,6 +292,9 @@ def main():
     suspension['front_end']['suspension'] = {'travel_mm': 100, 'compression_mm': 25}
     documents['assembly_suspension'] = suspension
     add('suspension-sag', 'assembly.solve', {'document': suspension})
+    add('fork-travel-full', 'project.fork_travel', {'document': suspension, 'max_step_mm': 11})
+    add('fork-travel-rigid', 'project.fork_travel', {'document': matched})
+    add('fork-travel-invalid-step', 'project.fork_travel', {'document': suspension, 'max_step_mm': 0})
     for label, changes in [
         ('extension', {'travel_mm': 100}),
         ('bottom-out', {'travel_mm': 100, 'compression_mm': 100}),
@@ -780,7 +783,7 @@ def main():
         if case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
+        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel'):
             case['python'] = execute(case['request'])
         case['native'] = response
     rider_results = {case['label']:case['native'] for case in requests
@@ -854,6 +857,13 @@ def main():
             raise RuntimeError('Suspension endpoint edits must preserve the extended frame')
     if 'suspension' in by_label['suspension-rigid']['result']['document']['front_end']:
         raise RuntimeError('Returning to a rigid fork must remove the suspension object')
+    travel_results = {case['label']:case['native'] for case in requests
+                      if case['request']['operation'] == 'project.fork_travel'}
+    sweep = travel_results['fork-travel-full']['result']
+    if (sweep['samples'][sweep['configured_sample_index']]['front_axle_mm'] != axle
+            or sweep['samples'][-1]['compression_mm'] != 100
+            or travel_results['fork-travel-rigid']['ok'] or travel_results['fork-travel-invalid-step']['ok']):
+        raise RuntimeError('Full fork travel did not include the saved pose or reject invalid input')
     edited = by_label['mixed-wheels-measurement-invalidated'].get('result',{}).get('document',{})
     tire = edited.get('wheels',{}).get('rear',{})
     if tire.get('tire_basis') != 'assumed' or tire.get('measurement_reference') is not None:

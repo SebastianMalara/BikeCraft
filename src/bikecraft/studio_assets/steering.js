@@ -110,7 +110,7 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
       ? "In pianta, verde indica il pneumatico, blu la corona e grigio il tubo obliquo. I punti indicano i campioni più vicini."
       : "In pianta la gomma è verde e le scarpe sono ocra. I punti indicano il campione più vicino in ciascuna scarpa.";
     get("scope").textContent = front
-      ? "Geometria di studio a forcella rigida. Parafango, sospensione e sporgenze della forcella richiedono verifiche dedicate."
+      ? "La compressione resta fissa durante la sterzata. Parafango e sporgenze della forcella richiedono verifiche dedicate."
       : "I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.";
     summary.replaceChildren();
     pose.replaceChildren();

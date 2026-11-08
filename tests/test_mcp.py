@@ -296,6 +296,14 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert suspended['document']['frame'] == attached['document']['frame']
             assert suspended['front_end']['suspension']['compression_percent'] == 25
             assert suspended['front_end']['datums']['front_axle'] != resolved['front_end']['datums']['front_axle']
+            travel = decode_result(await s.call_tool('project_fork_travel', {
+                'document': suspended['document'], 'max_step_mm': 12}))
+            samples = travel['samples']
+            assert [row['compression_mm'] for row in samples] == [0, 12, 15, 24, 36, 48, 60]
+            assert samples[travel['configured_sample_index']]['front_axle_mm'] == suspended['front_end']['datums']['front_axle']
+            assert set(travel['clearances']) == {'tire_to_down_tube', 'crown_to_tire'}
+            assert (await s.call_tool('project_fork_travel', {
+                'document': attached['document']})).isError
             assert (await s.call_tool('assembly_front_end', {
                 'document': suspended['document'],
                 'changes': {'suspension': {'travel_mm': 60, 'compression_mm': 61}}})).isError

@@ -260,6 +260,10 @@ def _main():
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--step-deg', type=float)
     p.add_argument('--tolerance-mm', type=float, default=1)
+    p=sub.add_parser('fork-travel', help='Check tire clearance through full telescopic fork travel')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--max-step-mm', type=float, default=5)
+    p.add_argument('--tolerance-mm', type=float, default=1)
     p=sub.add_parser('rear-triangle', help='Configure generic rear stays and dropout plates')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Explicit rear triangle configuration JSON; omitted creates generic defaults')
@@ -590,6 +594,9 @@ def _main():
     elif args.command=='steering':
         result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
             'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})
+    elif args.command=='fork-travel':
+        result=native_runtime.run('project.fork_travel', {'document':json.loads(args.spec.read_text()),
+            'max_step_mm':args.max_step_mm, 'tolerance_mm':args.tolerance_mm})
     elif args.command=='rear-triangle':
         payload={'document':json.loads(args.spec.read_text())}
         if args.configuration is not None:

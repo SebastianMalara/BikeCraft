@@ -133,6 +133,38 @@ def test_cylinder_distance_has_known_sign_and_corner():
     assert cylinder_distance([7, 0, 14], [0, 0, 0], [0, 0, 1], 10, 4) == 5
 
 
+def test_fork_travel_finds_overlap_between_clear_endpoints():
+    core = native_runtime.run
+    original = frame(core)
+    document = core('assembly.front_end', {'document': original, 'changes': {
+        'suspension': {'travel_mm': 100, 'compression_mm': 23.5}}})['document']
+    mounted = core('assembly.solve', {'document': document})
+    result = core('project.fork_travel', {'document': document, 'max_step_mm': 25})
+    samples = result['samples']
+    assert [row['compression_mm'] for row in samples] == [0, 23.5, 25, 50, 75, 100]
+    assert document['frame'] == original
+    assert samples[result['configured_sample_index']]['front_axle_mm'] == mounted['geometry']['points']['front_axle']
+    assert subtract(samples[-1]['front_axle_mm'], samples[0]['front_axle_mm']) == pytest.approx(
+        [100 * axis for axis in mounted['geometry']['steering_axis']])
+    assert samples[0]['fork_path_mm'][0] == samples[-1]['fork_path_mm'][0]
+    assert subtract(samples[-1]['fork_path_mm'][2], samples[-1]['fork_path_mm'][1]) == pytest.approx(
+        subtract(samples[0]['fork_path_mm'][2], samples[0]['fork_path_mm'][1]))
+
+    pair = 'crown_to_tire'
+    assert samples[0]['clearances'][pair]['status'] == samples[-1]['clearances'][pair]['status'] == 'separated'
+    fine = core('project.fork_travel', {'document': document, 'max_step_mm': 2.5})
+    for name, interval in fine['clearances'].items():
+        assert result['clearances'][name]['lower_mm'] <= interval['upper_mm']
+    interval = fine['clearances'][pair]
+    assert interval['status'] == 'overlap'
+    sample = fine['samples'][interval['worst_sample_index']]
+    assert 0 < sample['compression_mm'] < 100
+    witness = sample['clearances'][pair]['witness_mm']
+    x, y, z = subtract(witness, sample['front_axle_mm'])
+    profile = mounted['wheels']['front']['profiles']['tire']
+    assert signed_section_distance((y, math.hypot(x, z)), profile) == pytest.approx(interval['upper_mm'], abs=1e-6)
+
+
 @pytest.mark.parametrize('widths,basis', [((44, 44), 'straight_ellipse'), ((44, 51), 'bounded_profile_envelope')])
 def test_down_tube_basis(core, widths, basis):
     document = frame(core)
