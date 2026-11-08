@@ -27,7 +27,7 @@ pub(crate) fn unit(a: P) -> CoreResult<P> {
     }
     Ok(scale(a, 1. / n))
 }
-fn cross(a: P, b: P) -> P {
+pub(crate) fn cross(a: P, b: P) -> P {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],

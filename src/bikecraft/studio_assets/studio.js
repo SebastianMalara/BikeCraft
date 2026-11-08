@@ -584,6 +584,8 @@ const miterDialog = $("#miter-dialog");
 const miterJoint = $("#miter-joint");
 const miterButton = $("#compute-miter");
 const miterHeadOptions = $("#miter-head-options");
+const miterRearJoints = $("#miter-rear-joints");
+const isRearMiter = () => miterRearJoints.contains(miterJoint.selectedOptions[0]);
 const miterHeadOverride = $("#miter-head-override");
 const miterHeadDiameters = [$("#miter-head-lower"), $("#miter-head-upper")];
 function syncMiterHeadOptions() {
@@ -622,7 +624,7 @@ const miterBuild = $("#start-miter-build");
 const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
 const selectedMiters = () => miterChoices.filter(choice => choice.checked).map(choice => choice.value);
 function syncMiterBuild() {
-  miterBuildOptions.hidden = currentMiter?.target.diameter_basis === "explicit_analysis_input";
+  miterBuildOptions.hidden = isRearMiter() || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
 }
@@ -670,6 +672,10 @@ miterEntry.addEventListener("click", () => {
   miterHeadOptions.open = false;
   miterHeadSetup.open = false;
   miterHeadOverride.checked = false;
+  const hasRear = Boolean(lastResult.rear_triangle);
+  if (!hasRear && isRearMiter()) miterJoint.value = "top_head";
+  miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
+  $("#miter-rear-hint").hidden = hasRear;
   const {head_od, head_upper_od} = lastResult.effective_geometry;
   miterHeadDiameters[0].value = head_od;
   miterHeadDiameters[1].value = head_upper_od ?? head_od;
@@ -704,13 +710,15 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (!result.template_svg) {
-      miterStatus.textContent = "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
+      miterStatus.textContent = isRearMiter()
+        ? "La sgolatura è incompleta. Controlla l’attacco del fodero e che il taglio rientri nel tratto rettilineo iniziale."
+        : "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
       return;
     }
     currentMiter = result;
     currentMiterPayload = payload;
     const choice = miterChoices.find(item => item.value === result.joint);
-    if (!selectedMiters().length || (lowerMiterChoices.includes(choice) && lowerMiterChoices.some(item => item.checked))) {
+    if (choice && (!selectedMiters().length || (lowerMiterChoices.includes(choice) && lowerMiterChoices.some(item => item.checked)))) {
       choice.checked = true;
       enforceLowerMiterChoice(choice);
     }
@@ -722,7 +730,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const [low, high] = result.outer_depth_range_mm.map(mm.format);
     const section = result.source.outside_section;
     const conicalSource = section?.kind === "round_taper";
-    const source = conicalSource
+    const source = isRearMiter() ? `Tratto rettilineo dal giunto ${mm.format(result.source.straight_span_mm)} mm · ` : conicalSource
       ? `Tondo rastremato ${mm.format(section.joint_diameter_mm)} → ${mm.format(section.far_diameter_mm)} mm · `
       : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
     const diameters = result.target.outside_diameters_mm;

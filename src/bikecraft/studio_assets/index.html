@@ -1664,7 +1664,14 @@
         <option value="down_head">Obliquo → sterzo</option>
         <option value="down_bb">Obliquo → solo movimento centrale</option>
         <option value="down_bb_seat">Obliquo → movimento e piantone</option>
+        <optgroup id="miter-rear-joints" label="Carro dichiarato" hidden disabled>
+          <option value="seat_left_seat">Fodero alto sinistro → piantone</option>
+          <option value="seat_drive_seat">Fodero alto destro → piantone</option>
+          <option value="chain_left_bb">Fodero basso sinistro → movimento</option>
+          <option value="chain_drive_bb">Fodero basso destro → movimento</option>
+        </optgroup>
       </select>
+      <p id="miter-rear-hint">Dichiara il carro per calcolare le dime dei foderi.</p>
       <button type="submit" id="compute-miter">Calcola dima</button>
       <details id="miter-head-options" class="advanced-controls">
         <summary>Diametri dello sterzo per la dima</summary>

@@ -31,3 +31,6 @@ Le prove confrontano le coordinate con formule trigonometriche indipendenti, ver
 
 
 Per due tagli abbinabili, la distinta JSON e CSV riporta anche `outer_top_span_mm` e `outer_bottom_span_mm`. Sono le distanze assiali fra i due tagli lungo le generatrici esterne di alto e basso, nel piano laterale del telaio. In Studio sono nel dettaglio del tubo. Se manca un taglio utilizzabile, i campi restano vuoti. Le quote sono distinte dagli estremi campionati su tutta la sezione.
+
+
+Per un carro dichiarato la distinta riporta separatamente le sgolature dei foderi alti verso il piantone e dei foderi bassi verso il movimento. La colonna del taglio finale resta `not_modeled` sul lato forcellino. [Dime dei foderi](miter-templates.md#dime-dei-foderi-del-carro)

@@ -30,7 +30,9 @@ const basisLabels = {
   declared_dimension: "Dimensione dichiarata", declared_path: "Percorso dichiarato",
 };
 
-const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale → piantone", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento", down_bb_seat:"Obliquo → movimento e piantone"};
+const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale → piantone", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento", down_bb_seat:"Obliquo → movimento e piantone",
+  seat_left_seat:"Fodero alto sinistro → piantone", seat_drive_seat:"Fodero alto destro → piantone",
+  chain_left_bb:"Fodero basso sinistro → movimento", chain_drive_bb:"Fodero basso destro → movimento"};
 const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",

@@ -9,6 +9,7 @@ from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
+from .core_contract import MiterCadJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
@@ -20,7 +21,7 @@ from .annotations import AnnotationList
 
 mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
-MiterJoints = list[Literal['top_head', 'down_head', 'down_bb', 'top_seat', 'down_bb_seat']]
+MiterJoints = list[MiterCadJoint]
 
 
 @mcp.tool()
@@ -618,7 +619,7 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
 
 
 @mcp.tool()
-def frame_miter_cnc(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat'],
+def frame_miter_cnc(document: dict, joint: MiterCadJoint,
                     machine: dict, head_diameters_mm: tuple[StrictFloat, StrictFloat] | None = None) -> dict:
     """Return a simulation-only LinuxCNC X/A program for one straight round tube end."""
     payload = {'document':document, 'joint':joint, 'machine':machine}
@@ -628,7 +629,7 @@ def frame_miter_cnc(document: dict, joint: Literal['top_head', 'top_seat', 'down
 
 
 @mcp.tool()
-def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_head', 'down_bb', 'down_bb_seat'],
+def frame_miter(document: dict, joint: MiterStudyJoint,
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
                 paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:
@@ -636,7 +637,8 @@ def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_hea
 
     Request a template or sampled profile. PDF defaults to A4. Head diameters
     are lower then upper. Complete head joints include local edge diameters
-    and a geometric precut reference when all contact is lateral.
+    and a geometric precut reference when all contact is lateral. For a
+    declared rear triangle, choose the left or drive stay and front joint.
     """
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:

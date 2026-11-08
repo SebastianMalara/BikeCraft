@@ -212,6 +212,10 @@ Le dime allo sterzo indicano il diametro nominale al bordo alto e basso. Su cont
 
 Studio, CLI e MCP sviluppano le dime 1:1 a settore per una sorgente tonda diritta a conicità lineare. La distinta accoppia le generatrici anche con diametri diversi alle estremità. Il CAD verifica la riapertura di un tubo rastremato con entrambi i tagli. Le prove numeriche coprono sviluppo, inversione del grezzo, parete variabile e scala. P50–P52 restano parziali e il confronto diretto resta **1/90**. [Contratto](miter-templates.md#dima-per-un-tubo-tondo-rastremato)
 
+## Incremento BC-008/013 · Dime dei foderi
+
+Studio, CLI e MCP sviluppano le quattro giunzioni anteriori dei foderi dichiarati e le riportano separatamente in distinta. Le prove verificano orientazione tridimensionale, simmetria, cilindri finiti e tratto rettilineo prima di una curva. Restano i tagli ai forcellini e l’applicazione CAD dei tagli al carro. P50–P52 restano parziali e il registro di confronto diretto è **1/90**. [Contratto](miter-templates.md#dime-dei-foderi-del-carro) · [Funzioni BikeCAD documentate](https://www.bikecad.ca/miter_templates_at_motor_mount)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)

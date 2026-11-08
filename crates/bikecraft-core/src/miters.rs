@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::{
-    geometry::{self, add, dot, norm, scale, sub, unit},
+    geometry::{self, add, cross, dot, norm, scale, sub, unit},
     miter_exports::{Export, Template},
     models::FrameSpec,
     CoreError, CoreResult, Resources,
@@ -508,14 +508,19 @@ pub(crate) fn study_resolved(
     export: Option<Export>,
     render_svg: bool,
 ) -> CoreResult<Value> {
-    let (role, is_head, label) = match joint {
-        "top_head" => ("top_tube", true, "Orizzontale → sterzo"),
-        "top_seat" => ("top_tube", false, "Orizzontale → piantone"),
-        "down_head" => ("down_tube", true, "Obliquo → sterzo"),
-        "down_bb" => ("down_tube", false, "Obliquo → movimento"),
-        "down_bb_seat" => ("down_tube", false, "Obliquo → movimento e piantone"),
+    let (role, label, rear) = match joint {
+        "top_head" => ("top_tube", "Orizzontale → sterzo", false),
+        "top_seat" => ("top_tube", "Orizzontale → piantone", false),
+        "down_head" => ("down_tube", "Obliquo → sterzo", false),
+        "down_bb" => ("down_tube", "Obliquo → movimento", false),
+        "down_bb_seat" => ("down_tube", "Obliquo → movimento e piantone", false),
+        "seat_left_seat" => ("seat_left", "Fodero alto sinistro → piantone", true),
+        "seat_drive_seat" => ("seat_drive", "Fodero alto destro → piantone", true),
+        "chain_left_bb" => ("chain_left", "Fodero basso sinistro → movimento", true),
+        "chain_drive_bb" => ("chain_drive", "Fodero basso destro → movimento", true),
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
+    let is_head = matches!(joint, "top_head" | "down_head");
     if role == "top_tube" && !spec.has_top_tube() {
         return Err(CoreError::geometry(
             "The standard top tube is absent from this topology",
@@ -528,14 +533,47 @@ pub(crate) fn study_resolved(
             ));
         }
     }
-    let tube = &frame["tubes"][role];
+    let stay = &frame["rear_triangle"]["stays"][role];
+    let rear_tube;
+    let tube = if rear {
+        if stay.is_null() {
+            return Err(CoreError::geometry(
+                "Stay miters require a declared rear triangle",
+            ));
+        }
+        let segment = &stay["segments"][0];
+        if segment["kind"] != "line" {
+            return Err(CoreError::geometry(
+                "Stay miters require a straight terminal segment",
+            ));
+        }
+        let length = segment["s1_mm"]
+            .as_f64()
+            .expect("resolved straight segment length");
+        let wall = stay["wall_mm"].as_f64().expect("resolved stay wall");
+        rear_tube = json!({"start":segment["start_mm"],"end":segment["end_mm"],
+            "profile":[[0.,wall],[length,wall]],
+            "stock":{"code":"DECLARED", "source_id":"declared rear stay", "od":stay["diameter_mm"]}});
+        &rear_tube
+    } else {
+        &frame["tubes"][role]
+    };
     let a = decode_point(&tube["start"]);
     let b = decode_point(&tube["end"]);
     let (origin, far) = if is_head { (b, a) } else { (a, b) };
     let axis = unit(sub(far, origin))?;
     let length = norm(sub(far, origin));
-    let side = [0., 1., 0.];
     let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
+    let side = if rear {
+        let quarter = cross(axis, up);
+        if quarter[1] < 0. {
+            scale(quarter, -1.)
+        } else {
+            quarter
+        }
+    } else {
+        [0., 1., 0.]
+    };
     let mut section = Section::round(up, side, tube["stock"]["od"].as_f64().unwrap() / 2.);
     let mut taper = 0.;
     if let Some(stock) = spec.tube_overrides.get(role) {
@@ -606,7 +644,7 @@ pub(crate) fn study_resolved(
             decode_point(&frame["points"]["head_top"]),
             head_diameters.unwrap_or_else(|| spec.head_diameters()),
         )
-    } else if joint == "top_seat" {
+    } else if matches!(joint, "top_seat" | "seat_left_seat" | "seat_drive_seat") {
         seat_envelope(spec, frame, true)?
     } else {
         (
@@ -648,7 +686,20 @@ pub(crate) fn study_resolved(
                 || p.inner.as_ref().is_some_and(|c| c.on_target_end)
         })
         .count();
-    let status = if missing > 0 {
+    let detached = if rear {
+        samples[..STEPS]
+            .iter()
+            .filter(|p| {
+                [p.outer.as_ref(), p.inner.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .any(|cut| cut.entry_mm > EPS)
+            })
+            .count()
+    } else {
+        0
+    };
+    let status = if missing > 0 || detached > 0 {
         "incomplete"
     } else if edge > 0 {
         "target_end_contact"
@@ -667,7 +718,7 @@ pub(crate) fn study_resolved(
         let max = cuts.map(|c| c.axial_mm).reduce(f64::max);
         min.zip(max).map(|(min, max)| [min, max])
     };
-    let template = (missing == 0 && (render_svg || export.is_some())).then(|| {
+    let template = (status != "incomplete" && (render_svg || export.is_some())).then(|| {
         let outer = samples
             .iter()
             .map(|sample| [sample.wrap_mm, sample.outer.as_ref().unwrap().axial_mm])
@@ -708,6 +759,14 @@ pub(crate) fn study_resolved(
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
             "No weld allowance, structural assessment or change to the STEP model."]
     });
+    if rear {
+        let full_end = decode_point(&stay["end_mm"]);
+        result["source"]["center_to_center_mm"] = json!(norm(sub(full_end, a)));
+        result["source"]["straight_span_mm"] = json!(length);
+        result["source"]["declared_stay_length_mm"] = stay["length_mm"].clone();
+        result["source"]["study_scope"] = json!("start_segment");
+        result["detached_generators"] = json!(detached);
+    }
     if is_head && missing == 0 {
         result["head_setup"] = head_setup(&source, &targets[0], &samples, edge > 0);
     }

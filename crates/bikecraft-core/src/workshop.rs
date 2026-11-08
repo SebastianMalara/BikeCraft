@@ -471,11 +471,35 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         spec.bb_width,
     ));
     let explicit = frame["rear_triangle"]["stays"].as_object();
-    for (id, key, side, chain) in [
-        ("chainstay_left", "chain_left", "Left", true),
-        ("chainstay_drive", "chain_drive", "Drive", true),
-        ("seatstay_left", "seat_left", "Left", false),
-        ("seatstay_drive", "seat_drive", "Drive", false),
+    for (id, key, side, chain, joint) in [
+        (
+            "chainstay_left",
+            "chain_left",
+            "Left",
+            true,
+            "chain_left_bb",
+        ),
+        (
+            "chainstay_drive",
+            "chain_drive",
+            "Drive",
+            true,
+            "chain_drive_bb",
+        ),
+        (
+            "seatstay_left",
+            "seat_left",
+            "Left",
+            false,
+            "seat_left_seat",
+        ),
+        (
+            "seatstay_drive",
+            "seat_drive",
+            "Drive",
+            false,
+            "seat_drive_seat",
+        ),
     ] {
         let row = if let Some(stays) = explicit {
             let stay = &stays[key];
@@ -483,7 +507,14 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
             let length = stay["length_mm"]
                 .as_f64()
                 .ok_or_else(|| CoreError::geometry("Missing resolved stay length"))?;
-            Member::new(id, "declared_path", chord, length)
+            let mut row = Member::new(id, "declared_path", chord, length);
+            let cut = match miters::study_resolved(spec, frame, joint, None, false, None, false) {
+                Ok(report) => Cut::modeled(joint, &report)?,
+                Err(e) if e.code == "geometry_error" => Cut::unsupported(joint),
+                Err(e) => return Err(e),
+            };
+            row.cuts.push(cut);
+            row
         } else if chain {
             let skip = usize::from(side == "Drive" && spec.chainstay_layout == "legacy_yoke");
             let (chord, length) = rounded_length(&frame["chainstay_paths"][side], skip)?;
@@ -615,6 +646,10 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         let start = match m.id.as_str() {
             "top_tube" => "top_seat",
             "down_tube" => "down_bb_seat",
+            "chainstay_left" => "chain_left_bb",
+            "chainstay_drive" => "chain_drive_bb",
+            "seatstay_left" => "seat_left_seat",
+            "seatstay_drive" => "seat_drive_seat",
             _ => "",
         };
         let fields = [

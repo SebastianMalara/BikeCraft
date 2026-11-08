@@ -348,3 +348,71 @@ def test_head_setup_omits_precut_when_the_trace_reaches_a_terminal_face():
     assert 'head_setup' not in solve(fixture('road'), 'down_bb')
     incomplete = solve(fixture('road'), 'top_head', head_diameters_mm=[30,30])
     assert incomplete['status'] == 'incomplete' and 'head_setup' not in incomplete
+
+
+@pytest.mark.parametrize('joint,role', [
+    ('seat_left_seat','seat_left'), ('seat_drive_seat','seat_drive'),
+    ('chain_left_bb','chain_left'), ('chain_drive_bb','chain_drive'),
+])
+def test_declared_rear_joint_points_match_the_3d_tube_and_finite_target(joint, role):
+    document = fixture('rear_miters')
+    report = solve(document,joint)
+    assert report['status']=='lateral_contact' and report['template_svg']
+    source, target = report['source'],report['target']
+    stay = native_runtime.run('frame.solve',{'document':document})['rear_triangle']['stays'][role]
+    assert source['origin_mm'] == pytest.approx(stay['segments'][0]['start_mm'])
+    assert source['straight_span_mm'] == pytest.approx(stay['segments'][0]['s1_mm'])
+    assert source['declared_stay_length_mm'] == pytest.approx(stay['length_mm'])
+    assert source['stock_length_mm'] is None
+    if role.startswith('seat'):
+        assert source['straight_span_mm'] < source['declared_stay_length_mm']
+        assert abs(source['inward_axis'][1]) > .01
+    target_length = dist(target['start_mm'],target['end_mm'])
+    axis = scale(add(target['end_mm'],scale(target['start_mm'],-1)),1/target_length)
+    radius = source['diameter_mm']/2
+    wall = stay['wall_mm']
+    assert report['wrap_mm'] == pytest.approx(2*pi*radius)
+    for i in range(0,721,31):
+        theta = 2*pi*i/720
+        direction = add(scale(source['seam_direction'],cos(theta)),
+                        scale(source['quarter_turn_direction'],sin(theta)))
+        for trace, r in (('outer',radius),('inner',radius-wall)):
+            cut = report['samples'][i][trace]
+            assert 0 < cut['axial_mm'] < source['straight_span_mm']
+            center = add(source['origin_mm'],scale(source['inward_axis'],cut['axial_mm']))
+            assert cut['point_mm'] == pytest.approx(add(center,scale(direction,r)),abs=1e-8)
+            relative = add(cut['point_mm'],scale(target['start_mm'],-1))
+            along = sum(a*b for a,b in zip(relative,axis))
+            assert 0 < along < target_length
+            assert hypot(*add(relative,scale(axis,-along))) == pytest.approx(
+                target['outside_diameters_mm'][0]/2,abs=1e-8)
+
+
+def test_rear_miters_mirror_as_separate_joints_and_withhold_a_cut_reaching_the_bend():
+    document = fixture('rear_miters')
+    left = solve(document,'seat_left_seat')
+    right = solve(document,'seat_drive_seat')
+    for i in range(0,721,45):
+        a,b = left['samples'][i]['outer'],right['samples'][720-i]['outer']
+        assert a['axial_mm'] == pytest.approx(b['axial_mm'],abs=1e-8)
+        x,y,z = a['point_mm']
+        assert b['point_mm'] == pytest.approx([x,-y,z],abs=1e-8)
+    document['geometry']['rear_triangle']['stays']['seat_left']['bends'] = [
+        {'fraction':.04,'offset_y_mm':2.,'radius_mm':18.},
+    ]
+    partial = solve(document,'seat_left_seat',template_format='pdf')
+    assert partial['status']=='incomplete' and partial['template_export'] is None
+    assert partial['missing_generators'] > 0
+    assert solve(document,'seat_drive_seat')['status']=='lateral_contact'
+    with pytest.raises(native_runtime.NativeCoreError,match='declared rear triangle'):
+        solve(fixture('road'),'seat_left_seat')
+
+
+def test_rear_miter_does_not_export_an_intersection_detached_from_the_stock_end():
+    document = fixture('rear_miters')
+    document['geometry']['rear_triangle']['stays']['seat_left']['start_offset_mm'][0] = 27.
+    result = solve(document,'seat_left_seat',template_format='dxf')
+    assert result['missing_generators'] == 0
+    assert result['detached_generators'] > 0
+    assert result['status']=='incomplete'
+    assert result['template_svg'] is None and result['template_export'] is None

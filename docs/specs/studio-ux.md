@@ -51,6 +51,10 @@ Nel dialogo **Studio di sgolatura**, la dima rimane l’azione principale. Per l
 
 Nel dialogo **Studio di sgolatura** la procedura resta scegliere la giunzione, calcolare la dima e scaricare il formato desiderato. Quando il tubo è rastremato, il risultato mostra diametri e settore conico. I riferimenti di orientamento e la scala sono nel disegno. Le sezioni fuori perimetro mostrano le forme supportate e permettono di scegliere un’altra giunzione.
 
+### Dime del carro
+
+Il selettore delle giunzioni di **Studio di sgolatura** mostra le quattro opzioni del carro in un gruppo dedicato quando il progetto ha un carro dichiarato. Nei progetti senza carro il testo indica come accedere alle dime dei foderi. Il risultato mostra la lunghezza del tratto iniziale studiato. Una dima incompleta rimanda all’attacco e alla prima curva. I comandi 3D restano disponibili nelle giunzioni principali del telaio. **Distinta di taglio** mostra la sgolatura anteriore nel dettaglio del fodero.
+
 ### Icone di orientamento
 
 Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.

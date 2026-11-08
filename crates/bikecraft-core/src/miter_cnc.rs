@@ -100,6 +100,11 @@ struct Point {
 }
 
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
+    if study["source"]["study_scope"] == "start_segment" {
+        return Err(CoreError::geometry(
+            "Il postprocessore X/A non gestisce i foderi del carro.",
+        ));
+    }
     let machine = Machine::read(profile)?;
     let diameter = study["source"]["diameter_mm"].as_f64().ok_or_else(|| {
         CoreError::geometry(

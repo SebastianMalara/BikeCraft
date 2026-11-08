@@ -1,13 +1,15 @@
 """Compile and validate optional finite-envelope cuts on frame joints."""
 import math
+from typing import get_args
 
 from . import native_runtime, tubing_cad
+from .core_contract import MiterCadJoint
 from .geometry import add, cross, norm, radial_axis, scale, sub, unit
 from .steering import dot
 
 # Cut the seat end before the head end. In the reverse order SolidCraft can
 # produce a volume outside tolerance on a narrow, variable-wall top tube.
-JOINTS = ('top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb_seat')
+JOINTS = get_args(MiterCadJoint)
 
 
 def selection(value):

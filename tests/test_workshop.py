@@ -161,3 +161,17 @@ def test_cutlist_pairs_a_tapered_tube_by_generator_across_different_end_diameter
         a,b = [r['samples'][index]['outer']['point_mm'] for r in (seat,head)]
         axial = sum((y-x)*v for x,y,v in zip(a,b,axis))
         assert top['finished'][key] == pytest.approx(axial,abs=1e-8)
+
+
+def test_declared_rear_cutlist_keeps_the_front_cuts_separate_from_the_dropouts():
+    doc = fixture('rear_miters')
+    result = report(doc)
+    members = parts(result)
+    by_id = {row['member']:row for row in csv.DictReader(io.StringIO(result['cutlist_csv']))}
+    for role, joint in [('seatstay_left','seat_left_seat'), ('seatstay_drive','seat_drive_seat'),
+                        ('chainstay_left','chain_left_bb'), ('chainstay_drive','chain_drive_bb')]:
+        cut, = members[role]['cuts']
+        assert (cut['joint'],cut['status']) == (joint,'lateral_contact')
+        assert members[role]['finished'] is None
+        assert by_id[role]['cut_start_status']=='lateral_contact'
+        assert by_id[role]['cut_end_status']=='not_modeled'
