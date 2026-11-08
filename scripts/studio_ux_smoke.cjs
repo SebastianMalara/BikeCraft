@@ -4122,6 +4122,56 @@ async function exerciseWorkshop(page) {
   assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
 }
 
+async function exerciseWorkshopCncEnglish(page) {
+  const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.getByRole('button', {name:'Dimensions and cut list'}).press('Enter');
+  const workshop = page.getByRole('dialog', {name:'Workshop dimensions'});
+  const coords = workshop.getByRole('table', {name:'Fixture coordinates'});
+  await coords.waitFor();
+  await workshop.getByText('Fixture setup', {exact:true}).press('Enter');
+  await workshop.getByLabel('Lower extension (mm)').fill('-80');
+  await workshop.getByLabel('Upper extension (mm)').fill('-80');
+  await workshop.getByRole('button', {name:'Recalculate dimensions'}).press('Enter');
+  await workshop.getByRole('status').filter({hasText:'The two supports must remain in order.'}).waitFor();
+  await workshop.getByRole('button', {name:'Reset'}).press('Enter');
+  await workshop.getByText('Dimensions updated.', {exact:true}).waitFor();
+  const [csv] = await Promise.all([page.waitForEvent('download'), workshop.getByRole('button', {name:'Download dimensions CSV'}).press('Enter')]);
+  assert.match(await fs.readFile(await csv.path(),'utf8'), /bb_center/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-workshop');
+  await page.locator('#open-miter-cnc').press('Enter');
+  await page.getByRole('dialog', {name:'CNC mitre simulation'}).waitFor();
+  const cnc = page.locator('#miter-cnc-dialog');
+  const calculate = cnc.getByRole('button', {name:'Calculate path'});
+  const output = cnc.getByRole('button', {name:'Download simulation G-code'});
+  const profile = JSON.parse(await fs.readFile(path.resolve(__dirname, '../src/bikecraft/studio_assets/miter-cnc-example.json'), 'utf8'));
+  const upload = data => cnc.getByLabel('Machine profile JSON').setInputFiles({name:'machine.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))});
+  await upload({...profile, a_range_deg:[-10,100]});
+  await calculate.press('Enter');
+  await cnc.getByRole('alert').filter({hasText:'exceeds the declared X or A travel'}).waitFor();
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  await cnc.getByRole('alert').filter({hasText:'corsa dichiarata'}).waitFor();
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  await cnc.getByRole('alert').filter({hasText:'exceeds the declared X or A travel'}).waitFor();
+  assert.equal(await output.isDisabled(), true);
+  await upload(profile);
+  await calculate.press('Enter');
+  await cnc.getByRole('status').filter({hasText:'Path ready for backplot.'}).waitFor();
+  assert.equal(await cnc.locator('#cnc-plot polyline').count(), 2);
+  const [file] = await Promise.all([page.waitForEvent('download'), output.press('Enter')]);
+  assert.match(await fs.readFile(await file.path(),'utf8'), /SIMULATION ONLY.*\n[\s\S]*G93\nG1 X/);
+  await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-miter-cnc');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+}
+
 async function exerciseDrawingSheet(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -7767,6 +7817,13 @@ async function run() {
     await waitUntilReady(workshopPage);
     await exerciseWorkshop(workshopPage);
     await workshopPage.close();
+    const workshopCncEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    workshopCncEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(workshopCncEnglishPage);
+    await workshopCncEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(workshopCncEnglishPage);
+    await exerciseWorkshopCncEnglish(workshopCncEnglishPage);
+    await workshopCncEnglishPage.close();
     const libraryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     libraryPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(libraryPage);

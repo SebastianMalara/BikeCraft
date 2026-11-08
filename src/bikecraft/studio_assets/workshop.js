@@ -1,54 +1,55 @@
+import {bindMessage, number as localizedNumber, text} from "./i18n.js";
+
 const pointLabels = {
-  bb_center: "Centro movimento", bb_left: "Faccia BB sinistra", bb_drive: "Faccia BB trasmissione",
-  rear_axle: "Centro asse posteriore", rear_left: "Battuta mozzo sinistra (nominale)",
-  rear_drive: "Battuta mozzo trasmissione (nominale)",
-  head_lower: "Centro faccia sterzo inferiore", head_upper: "Centro faccia sterzo superiore",
-  head_lower_support: "Appoggio sterzo inferiore", head_upper_support: "Appoggio sterzo superiore",
-  seat_top: "Sommità piantone", top_seat_joint: "Giunto orizzontale sul piantone",
-  top_head_joint: "Giunto orizzontale sullo sterzo", dropout_left_reference: "Riferimento forcellino sinistro",
-  dropout_drive_reference: "Riferimento forcellino trasmissione",
+  bb_center: "shop.pointLabels.bb_center", bb_left: "shop.pointLabels.bb_left", bb_drive: "shop.pointLabels.bb_drive",
+  rear_axle: "shop.pointLabels.rear_axle", rear_left: "shop.pointLabels.rear_left",
+  rear_drive: "shop.pointLabels.rear_drive",
+  head_lower: "shop.pointLabels.head_lower", head_upper: "shop.pointLabels.head_upper",
+  head_lower_support: "shop.pointLabels.head_lower_support", head_upper_support: "shop.pointLabels.head_upper_support",
+  seat_top: "shop.pointLabels.seat_top", top_seat_joint: "shop.pointLabels.top_seat_joint",
+  top_head_joint: "shop.pointLabels.top_head_joint", dropout_left_reference: "shop.pointLabels.dropout_left_reference",
+  dropout_drive_reference: "shop.pointLabels.dropout_drive_reference",
 };
 
 const settingLabels = {
-  bb_drop_frame: "BB drop nel telaio", rear_horizontal_frame: "Carro orizzontale nel telaio",
-  rear_old: "Battuta nominale mozzo", bb_width: "Larghezza scatola movimento",
-  head_angle_frame: "Angolo sterzo nel telaio", seat_chord_frame: "Corda piantone nel telaio",
-  seat_upper_tangent_frame: "Tangente superiore nel telaio", head_axis_fixture: "Asse sterzo nella dima",
-  seat_chord_fixture: "Corda piantone nella dima", seat_upper_tangent_fixture: "Tangente superiore nella dima",
+  bb_drop_frame: "shop.settingLabels.bb_drop_frame", rear_horizontal_frame: "shop.settingLabels.rear_horizontal_frame",
+  rear_old: "shop.settingLabels.rear_old", bb_width: "shop.settingLabels.bb_width",
+  head_angle_frame: "shop.settingLabels.head_angle_frame", seat_chord_frame: "shop.settingLabels.seat_chord_frame",
+  seat_upper_tangent_frame: "shop.settingLabels.seat_upper_tangent_frame", head_axis_fixture: "shop.settingLabels.head_axis_fixture",
+  seat_chord_fixture: "shop.settingLabels.seat_chord_fixture", seat_upper_tangent_fixture: "shop.settingLabels.seat_upper_tangent_fixture",
 };
 
 const memberLabels = {
-  top_tube: "Orizzontale", down_tube: "Obliquo", seat_tube: "Piantone",
-  head_tube: "Sterzo", bb_shell: "Scatola movimento", chainstay_left: "Fodero basso sinistro",
-  chainstay_drive: "Fodero basso trasmissione", seatstay_left: "Fodero alto sinistro",
-  seatstay_drive: "Fodero alto trasmissione", chain_bridge: "Ponticello foderi bassi",
-  seat_bridge: "Ponticello foderi alti",
+  top_tube: "shop.memberLabels.top_tube", down_tube: "shop.memberLabels.down_tube", seat_tube: "shop.memberLabels.seat_tube",
+  head_tube: "shop.memberLabels.head_tube", bb_shell: "shop.memberLabels.bb_shell", chainstay_left: "shop.memberLabels.chainstay_left",
+  chainstay_drive: "shop.memberLabels.chainstay_drive", seatstay_left: "shop.memberLabels.seatstay_left",
+  seatstay_drive: "shop.memberLabels.seatstay_drive", chain_bridge: "shop.memberLabels.chain_bridge",
+  seat_bridge: "shop.memberLabels.seat_bridge",
 };
 
 const basisLabels = {
-  catalog_stock: "Grezzo di catalogo", custom_stock: "Grezzo personalizzato",
-  study_geometry: "Geometria di studio", study_geometry_from_yoke: "Geometria di studio dal giogo",
-  declared_dimension: "Dimensione dichiarata", declared_path: "Percorso dichiarato",
+  catalog_stock: "shop.basisLabels.catalog_stock", custom_stock: "shop.basisLabels.custom_stock",
+  study_geometry: "shop.basisLabels.study_geometry", study_geometry_from_yoke: "shop.basisLabels.study_geometry_from_yoke",
+  declared_dimension: "shop.basisLabels.declared_dimension", declared_path: "shop.basisLabels.declared_path",
 };
 
-const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale → piantone", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento", down_bb_seat:"Obliquo → movimento e piantone",
-  seat_left_seat:"Fodero alto sinistro → piantone", seat_drive_seat:"Fodero alto destro → piantone",
-  chain_left_bb:"Fodero basso sinistro → movimento", chain_drive_bb:"Fodero basso destro → movimento",
-  seat_left_dropout:"Fodero alto sinistro → forcellino", seat_drive_dropout:"Fodero alto destro → forcellino",
-  chain_left_dropout:"Fodero basso sinistro → forcellino", chain_drive_dropout:"Fodero basso destro → forcellino",
-  chain_bridge_drive:"Ponticello basso → lato trasmissione", chain_bridge_left:"Ponticello basso → sinistra",
-  seat_bridge_drive:"Ponticello alto → lato trasmissione", seat_bridge_left:"Ponticello alto → sinistra"};
+const jointLabels = {top_head: "shop.jointLabels.top_head", top_seat: "shop.jointLabels.top_seat", down_head: "shop.jointLabels.down_head", down_bb: "shop.jointLabels.down_bb", down_bb_seat: "shop.jointLabels.down_bb_seat",
+  seat_left_seat: "shop.jointLabels.seat_left_seat", seat_drive_seat: "shop.jointLabels.seat_drive_seat",
+  chain_left_bb: "shop.jointLabels.chain_left_bb", chain_drive_bb: "shop.jointLabels.chain_drive_bb",
+  seat_left_dropout: "shop.jointLabels.seat_left_dropout", seat_drive_dropout: "shop.jointLabels.seat_drive_dropout",
+  chain_left_dropout: "shop.jointLabels.chain_left_dropout", chain_drive_dropout: "shop.jointLabels.chain_drive_dropout",
+  chain_bridge_drive: "shop.jointLabels.chain_bridge_drive", chain_bridge_left: "shop.jointLabels.chain_bridge_left",
+  seat_bridge_drive: "shop.jointLabels.seat_bridge_drive", seat_bridge_left: "shop.jointLabels.seat_bridge_left"};
 const statusLabels = {
-  lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
-  incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",
+  lateral_contact: "shop.statusLabels.lateral_contact", target_end_contact: "shop.statusLabels.target_end_contact",
+  incomplete: "shop.statusLabels.incomplete", unsupported_profile: "shop.statusLabels.unsupported_profile",
 };
 const flangeLabels = {
-  outside_sector:"Profilo oltre il settore della flangia",
-  axial_edge:"Impronta al limite laterale della flangia o oltre",
-  unresolved_footprint:"Limiti dell’impronta non risolti",
+  outside_sector: "shop.flangeLabels.outside_sector",
+  axial_edge: "shop.flangeLabels.axial_edge",
+  unresolved_footprint: "shop.flangeLabels.unresolved_footprint",
 };
-const display = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2, useGrouping: false});
-const number = value => Number.isFinite(value) ? display.format(value) : "—";
+const number = value => Number.isFinite(value) ? localizedNumber(value, 2) : "—";
 const length = value => value == null ? "—" : number(value) + " mm";
 const range = values => values ? values.map(number).join("–") + " mm" : "—";
 
@@ -97,7 +98,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
   let serial = 0;
 
   function syncExport() {
-    exportButton.textContent = view === "fixture" ? "Scarica quote CSV" : "Scarica distinta CSV";
+    bindMessage(exportButton, view === "fixture" ? "shop.downloadFixture" : "shop.downloadCutlist");
     exportButton.disabled = !report || (view === "fixture" && stale);
   }
 
@@ -115,29 +116,29 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     if (!row) return;
     const stock = row.stock;
     const entries = [
-      ["Riferimento", basisLabels[row.basis]],
-      ["Codice grezzo", stock.code ?? "—"],
-      ["Fonte grezzo", stock.source ?? "—"],
-      ["Grezzo invertito", stock.reversed == null ? "—" : stock.reversed ? "Sì" : "No"],
-      ["Rifilo iniziale", length(stock.trim_start_mm)],
-      ["Rifilo finale", length(stock.trim_end_mm)],
+      [text("shop.label0"), text(basisLabels[row.basis])],
+      [text("shop.label1"), stock.code ?? "—"],
+      [text("shop.label2"), stock.source ?? "—"],
+      [text("shop.label3"), stock.reversed == null ? "—" : stock.reversed ? text("shop.label4") : text("shop.label5")],
+      [text("shop.label6"), length(stock.trim_start_mm)],
+      [text("shop.label7"), length(stock.trim_end_mm)],
     ];
     for (const cut of row.cuts) {
-      entries.push([jointLabels[cut.joint], flangeLabels[cut.flange_status] ?? statusLabels[cut.status]]);
-      if (cut.outer_depth_mm) entries.push(["Profondità esterna", range(cut.outer_depth_mm)]);
-      if (cut.inner_depth_mm) entries.push(["Profondità interna", range(cut.inner_depth_mm)]);
+      entries.push([text(jointLabels[cut.joint]), text(flangeLabels[cut.flange_status] ?? statusLabels[cut.status])]);
+      if (cut.outer_depth_mm) entries.push([text("shop.label8"), range(cut.outer_depth_mm)]);
+      if (cut.inner_depth_mm) entries.push([text("shop.label9"), range(cut.inner_depth_mm)]);
     }
     if (row.finished) {
-      entries.push(["Distanza locale fra i tagli", range(row.finished.pointwise_span_mm)]);
-      entries.push(["Ingombro assiale campionato", length(row.finished.axial_envelope_mm)]);
-      entries.push(["Distanza sul bordo esterno alto", length(row.finished.outer_top_span_mm)]);
-      entries.push(["Distanza sul bordo esterno basso", length(row.finished.outer_bottom_span_mm)]);
+      entries.push([text("shop.label10"), range(row.finished.pointwise_span_mm)]);
+      entries.push([text("shop.label11"), length(row.finished.axial_envelope_mm)]);
+      entries.push([text("shop.label12"), length(row.finished.outer_top_span_mm)]);
+      entries.push([text("shop.label13"), length(row.finished.outer_bottom_span_mm)]);
     } else {
       const curvedStay = row.basis === "declared_path" && row.developed_length_mm - row.center_to_center_mm > 1e-6;
-      entries.push(["Lunghezza fra i tagli", curvedStay && row.cuts.length === 2
-        ? row.id.endsWith("_bridge") ? "Per il ponticello curvo le profondità sono misurate separatamente lungo l’asse"
-          : "Sui foderi curvi le due dime restano separate"
-        : "Due profili utilizzabili non disponibili"]);
+      entries.push([text("shop.label14"), curvedStay && row.cuts.length === 2
+        ? row.id.endsWith("_bridge") ? text("shop.label15")
+          : text("shop.label16")
+        : text("shop.label17")]);
     }
     pairs(find("member-summary"), entries);
   }
@@ -145,15 +146,15 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
   function render() {
     const {points, settings} = report.fixture;
     find("points").replaceChildren(...points.map(row =>
-      tableRow(pointLabels[row.id] ?? row.id, row.point_mm.map(number))));
+      tableRow(pointLabels[row.id] ? text(pointLabels[row.id]) : row.id, row.point_mm.map(number))));
     pairs(find("settings"), settings.map(row =>
-      [settingLabels[row.id] ?? row.id, number(row.value) + (row.unit === "deg" ? "°" : " mm")]));
+      [settingLabels[row.id] ? text(settingLabels[row.id]) : row.id, number(row.value) + (row.unit === "deg" ? "°" : " mm")]));
     const previous = member.value;
     const rows = report.cutlist.members;
     find("members").replaceChildren(...rows.map(row =>
-      tableRow(memberLabels[row.id] ?? row.id,
+      tableRow(memberLabels[row.id] ? text(memberLabels[row.id]) : row.id,
         [row.center_to_center_mm, row.developed_length_mm, row.stock.length_mm].map(number))));
-    member.replaceChildren(...rows.map(row => new Option(memberLabels[row.id] ?? row.id, row.id)));
+    member.replaceChildren(...rows.map(row => new Option(memberLabels[row.id] ? text(memberLabels[row.id]) : row.id, row.id)));
     member.value = rows.some(row => row.id === previous) ? previous : "down_tube";
     showMember();
     find("fixture-results").hidden = false;
@@ -168,7 +169,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     syncExport();
     const status = report ? fixtureStatus : loadStatus;
     status.classList.remove("error");
-    status.textContent = "Calcolo delle quote…";
+    bindMessage(status, "shop.calculating");
     const setup = {origin:origin.value, tilt_deg:tilt.valueAsNumber,
       head_lower_extension_mm:lower.valueAsNumber, head_upper_extension_mm:upper.valueAsNumber};
     try {
@@ -176,17 +177,15 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
       if (!dialog.open || revision !== serial) return;
       report = result;
       stale = false;
-      status.textContent = "";
-      fixtureStatus.textContent = "Quote aggiornate.";
+      bindMessage(status, "");
+      bindMessage(fixtureStatus, "shop.updated");
       render();
     } catch (error) {
       if (!dialog.open || revision !== serial) return;
-      const message = error.message === "Invalid fixture tilt, extension or support spacing"
-        ? "Controlla inclinazione e prolunghe. I due appoggi devono rimanere in ordine."
-        : error.message;
-      loadStatus.textContent = "";
+      const message = error.message === "Invalid fixture tilt, extension or support spacing" ? "shop.invalidFixture" : "shop.failure";
+      bindMessage(loadStatus, "");
       fixtureStatus.classList.add("error");
-      fixtureStatus.textContent = message;
+      bindMessage(fixtureStatus, message);
       if (!report) show("fixture");
       find("setup").open = true;
     } finally {
@@ -199,7 +198,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     snapshot = activeDocument();
     find("fixture-results").hidden = true;
     find("cutlist-results").hidden = true;
-    fixtureStatus.textContent = "";
+    bindMessage(fixtureStatus, "");
     fixtureStatus.classList.remove("error");
     find("setup").open = false;
     find("member-details").open = false;
@@ -216,7 +215,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     serial++;
     report = undefined;
     snapshot = undefined;
-    loadStatus.textContent = "";
+    bindMessage(loadStatus, "");
     apply.disabled = false;
     if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
       entry.focus();
@@ -230,9 +229,9 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     serial++;
     stale = true;
     apply.disabled = false;
-    loadStatus.textContent = "";
+    bindMessage(loadStatus, "");
     fixtureStatus.classList.remove("error");
-    fixtureStatus.textContent = "Quote da aggiornare.";
+    bindMessage(fixtureStatus, "shop.stale");
     syncExport();
   });
   find("reset").addEventListener("click", () => {
@@ -248,5 +247,6 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     if (view === "fixture") download(report.fixture_csv, "quote-attrezzaggio.csv");
     else download(report.cutlist_csv, "distinta-taglio.csv");
   });
+  new MutationObserver(() => { if (dialog.open && report) render(); }).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
   return {setReady: ready => {entry.disabled = !ready;}};
 }

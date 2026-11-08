@@ -1,4 +1,8 @@
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2});
+import {bindMessage, localizedOption, number, text} from "./i18n.js";
+import {messages} from "./messages.js";
+
+const textInItalian = id => messages[id].it;
+
 const namespace = "http://www.w3.org/2000/svg";
 const mainPairs = {
   top_head: ["top_seat"], top_seat: ["top_head"],
@@ -21,7 +25,6 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
   let report;
   let generation = 0;
   const rearJoints = [...get("rear-joints").querySelectorAll("option")];
-  const jointLabel = id => [...get("joint").options].find(option => option.value === id).text;
   const selectedProgram = () => report?.programs ? report.programs[Number(get("program").value)] : report;
 
   function syncPairOptions() {
@@ -32,8 +35,8 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
       .map(option => option.value) : []);
     const end = get("end-joint");
     const previous = end.value;
-    end.replaceChildren(new Option("Una sola estremità", ""),
-      ...allowed.map(joint => new Option(jointLabel(joint), joint)));
+    end.replaceChildren(localizedOption("cnc.single", ""),
+      ...allowed.map(joint => localizedOption("shop.jointLabels." + joint, joint)));
     end.value = allowed.includes(previous) ? previous : "";
     get("pair").hidden = !allowed.length;
   }
@@ -61,16 +64,22 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     get("drill-gcode").disabled = get("drill-gcode").hidden = !report?.drill || pending;
   }
 
-  function error(message = "") {
-    get("error").textContent = message;
-    get("error").hidden = !message;
-    if (message && dialog.open) get("error").focus();
+  function error(id = "") {
+    bindMessage(get("error"), id);
+    get("error").hidden = !id;
+    if (id && dialog.open) get("error").focus();
+  }
+  function failureId(failure) {
+    if (failure.message?.includes("prima parete")) return "cnc.drillWall";
+    if (failure.message?.includes("corsa dichiarata")) return "cnc.range";
+    const known = ["cnc.machineInvalid","cnc.machineSettings","cnc.axisStraight","cnc.sectionRound","cnc.completeMiter","cnc.toolRadius","cnc.contourIncomplete","cnc.feedInvalid","cnc.pairOpposite","cnc.curvedStay","cnc.pairAxis","cnc.pairDiameter","cnc.pairOverlap","cnc.drillInvalid","cnc.drillSettings","cnc.drillMount","cnc.drillRadial","cnc.drillTool","cnc.drillMiter","cnc.drillOverlap"];
+    return known.find(id => failure.message?.includes(textInItalian(id))) ?? "cnc.failure";
   }
 
   function invalidate() {
     report = undefined;
     get("result").hidden = true;
-    get("status").textContent = "";
+    bindMessage(get("status"), "");
     error();
     sync();
   }
@@ -87,17 +96,15 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
       plot.append(svgElement("polyline",{points,class:style}));
     }
     const xs = result.points.map(point => point.x_mm);
-    const min = number.format(Math.min(...xs));
-    const max = number.format(Math.max(...xs));
-    const a0 = number.format(result.points[0].a_deg);
-    const a1 = number.format(result.points.at(-1).a_deg);
-    get("summary").textContent = `X ${min}…${max} mm · A ${a0}° → ${a1}° · ${number.format(result.contour_feed_minutes)} min di contorno`;
+    bindMessage(get("summary"), "cnc.summary", () => ({
+      min:number(Math.min(...xs), 2), max:number(Math.max(...xs), 2),
+      a0:number(result.points[0].a_deg, 2), a1:number(result.points.at(-1).a_deg, 2),
+      minutes:number(result.contour_feed_minutes, 2)}));
     const setup = get("setup");
     const scope = result.source.study_scope;
-    setup.textContent = report.programs
-      ? `Zero X/A comune · ${number.format(report.datum_span_mm)} mm tra i riferimenti delle due estremità.`
-      : scope ? `Allinea a X il tratto diritto lato ${scope === "end_segment" ? "forcellino" : "telaio"} (${number.format(result.source.straight_span_mm)} mm).` : "";
-    setup.hidden = !setup.textContent;
+    const setupId = report.programs ? "cnc.pairSetup" : scope ? (scope === "end_segment" ? "cnc.dropoutSetup" : "cnc.frameSetup") : "";
+    bindMessage(setup, setupId, () => ({span:number(report.programs ? report.datum_span_mm : result.source.straight_span_mm, 2)}));
+    setup.hidden = !setupId;
     get("result").hidden = false;
   }
 
@@ -107,10 +114,10 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     details.hidden = !drill;
     if (!drill) return;
     const {surface_z_mm,depth_mm,retract_z_mm} = drill.settings;
-    get("drill-depth").textContent = `Z superficie ${number.format(surface_z_mm)} mm · fondo ${number.format(surface_z_mm-depth_mm)} mm · rientro ${number.format(retract_z_mm)} mm`;
+    bindMessage(get("drill-depth"), "cnc.drillDepth", () => ({surface:number(surface_z_mm,2), bottom:number(surface_z_mm-depth_mm,2), retract:number(retract_z_mm,2)}));
     get("drill-points").replaceChildren(...drill.holes.map(hole => {
       const row = document.createElement("li");
-      row.textContent = `${hole.mount_id} · foro ${hole.boss} · X ${number.format(hole.x_mm)} mm · A ${number.format(hole.a_deg)}°`;
+      bindMessage(row, "cnc.drillPoint", () => ({mount:hole.mount_id, boss:hole.boss, x:number(hole.x_mm,2), a:number(hole.a_deg,2)}));
       return row;
     }));
   }
@@ -122,16 +129,16 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     invalidate();
     if (!file) return;
     try {
-      if (file.size > 32_000) throw new Error("Il profilo supera 32 kB.");
+      if (file.size > 32_000) throw new Error("cnc.profileLarge");
       const parsed = JSON.parse(await file.text());
       if (ticket !== generation || !dialog.open) return;
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Il profilo deve essere un oggetto JSON.");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("cnc.profileObject");
       machine = parsed;
-      get("status").textContent = "Profilo caricato. Calcola il percorso per verificarlo.";
+      bindMessage(get("status"), "cnc.loaded");
     } catch (failure) {
       if (ticket !== generation || !dialog.open) return;
       get("profile").value = "";
-      error(failure instanceof SyntaxError ? "Il profilo macchina non è un JSON valido." : failure.message);
+      error(failure instanceof SyntaxError ? "cnc.profileInvalid" : ["cnc.profileLarge", "cnc.profileObject"].includes(failure.message) ? failure.message : "cnc.failure");
     } finally {
       if (ticket === generation) sync();
     }
@@ -144,21 +151,21 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     if (!ready || pending || !machine) return;
     invalidate();
     pending = true;
-    get("status").textContent = "Verifica del profilo e delle corse…";
+    bindMessage(get("status"), "cnc.checking");
     sync();
     try {
       const end = get("end-joint").value;
       report = await request({document:current(), joint:get("joint").value, machine, ...(end && {end_joint:end})});
       get("program-row").hidden = !report.programs;
       get("program").replaceChildren(...(report.programs ?? []).map((program,index) =>
-        new Option(jointLabel(program.joint), index)));
+        localizedOption("shop.jointLabels." + program.joint, index)));
       show(selectedProgram());
       showDrill(report.drill);
-      get("status").textContent = "Percorso pronto per il backplot.";
+      bindMessage(get("status"), "cnc.ready");
       get("result-title").focus();
     } catch (failure) {
-      get("status").textContent = "";
-      error(failure.message);
+      bindMessage(get("status"), "");
+      error(failureId(failure));
     } finally {
       pending = false;
       sync();
@@ -187,5 +194,8 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => { if (pending) event.preventDefault(); });
   dialog.addEventListener("close", () => { generation++; if (!entry.disabled) entry.focus(); });
+  const translateOptgroup = () => { get("rear-joints").label = text("cnc.rear"); };
+  new MutationObserver(translateOptgroup).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
+  translateOptgroup();
   return {dialog, setReady(value) { ready = value; sync(); }};
 }
