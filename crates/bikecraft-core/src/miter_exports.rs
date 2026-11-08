@@ -12,6 +12,7 @@ pub(crate) enum Language {
     #[default]
     It,
     En,
+    De,
 }
 impl Language {
     pub(crate) fn parse(value: Option<&Value>) -> CoreResult<Self> {
@@ -19,37 +20,106 @@ impl Language {
             None => Ok(Self::It),
             Some(v) if v == "it" => Ok(Self::It),
             Some(v) if v == "en" => Ok(Self::En),
-            _ => Err(CoreError::validation("Template language must be it or en")),
+            Some(v) if v == "de" => Ok(Self::De),
+            _ => Err(CoreError::validation(
+                "Template language must be it, en or de",
+            )),
         }
     }
-    fn choose<'a>(self, it: &'a str, en: &'a str) -> &'a str {
+    fn choose<'a>(self, it: &'a str, en: &'a str, de: &'a str) -> &'a str {
         match self {
             Self::It => it,
             Self::En => en,
+            Self::De => de,
         }
     }
+    fn number(self, value: f64, digits: usize) -> String {
+        let text = format!("{value:.digits$}");
+        if matches!(self, Self::De) {
+            text.replace('.', ",")
+        } else {
+            text
+        }
+    }
+
     pub(crate) fn label<'a>(self, joint: &str, original: &'a str) -> &'a str {
         if matches!(self, Self::It) {
             return original;
         }
         match joint {
-            "top_head" => "Top tube → head tube",
-            "top_seat" => "Top tube → seat tube",
-            "down_head" => "Down tube → head tube",
-            "down_bb" => "Down tube → bottom bracket only",
-            "down_bb_seat" => "Down tube → bottom bracket and seat tube",
-            "seat_left_seat" => "Left seatstay → seat tube",
-            "seat_drive_seat" => "Right seatstay → seat tube",
-            "chain_left_bb" => "Left chainstay → bottom bracket",
-            "chain_drive_bb" => "Right chainstay → bottom bracket",
-            "seat_left_dropout" => "Left seatstay → dropout",
-            "seat_drive_dropout" => "Right seatstay → dropout",
-            "chain_left_dropout" => "Left chainstay → dropout",
-            "chain_drive_dropout" => "Right chainstay → dropout",
-            "chain_bridge_drive" => "Chainstay bridge → drive-side stay",
-            "chain_bridge_left" => "Chainstay bridge → left stay",
-            "seat_bridge_drive" => "Seatstay bridge → drive-side stay",
-            "seat_bridge_left" => "Seatstay bridge → left stay",
+            "top_head" => self.choose(original, "Top tube → head tube", "Oberrohr → Steuerrohr"),
+            "top_seat" => self.choose(original, "Top tube → seat tube", "Oberrohr → Sitzrohr"),
+            "down_head" => self.choose(original, "Down tube → head tube", "Unterrohr → Steuerrohr"),
+            "down_bb" => self.choose(
+                original,
+                "Down tube → bottom bracket only",
+                "Unterrohr → Tretlagergehäuse",
+            ),
+            "down_bb_seat" => self.choose(
+                original,
+                "Down tube → bottom bracket and seat tube",
+                "Unterrohr → Tretlagergehäuse und Sitzrohr",
+            ),
+            "seat_left_seat" => self.choose(
+                original,
+                "Left seatstay → seat tube",
+                "Linke Sitzstrebe → Sitzrohr",
+            ),
+            "seat_drive_seat" => self.choose(
+                original,
+                "Right seatstay → seat tube",
+                "Rechte Sitzstrebe → Sitzrohr",
+            ),
+            "chain_left_bb" => self.choose(
+                original,
+                "Left chainstay → bottom bracket",
+                "Linke Kettenstrebe → Tretlagergehäuse",
+            ),
+            "chain_drive_bb" => self.choose(
+                original,
+                "Right chainstay → bottom bracket",
+                "Rechte Kettenstrebe → Tretlagergehäuse",
+            ),
+            "seat_left_dropout" => self.choose(
+                original,
+                "Left seatstay → dropout",
+                "Linke Sitzstrebe → Ausfallende",
+            ),
+            "seat_drive_dropout" => self.choose(
+                original,
+                "Right seatstay → dropout",
+                "Rechte Sitzstrebe → Ausfallende",
+            ),
+            "chain_left_dropout" => self.choose(
+                original,
+                "Left chainstay → dropout",
+                "Linke Kettenstrebe → Ausfallende",
+            ),
+            "chain_drive_dropout" => self.choose(
+                original,
+                "Right chainstay → dropout",
+                "Rechte Kettenstrebe → Ausfallende",
+            ),
+            "chain_bridge_drive" => self.choose(
+                original,
+                "Chainstay bridge → drive-side stay",
+                "Kettenstrebenbrücke → rechte Strebe",
+            ),
+            "chain_bridge_left" => self.choose(
+                original,
+                "Chainstay bridge → left stay",
+                "Kettenstrebenbrücke → linke Strebe",
+            ),
+            "seat_bridge_drive" => self.choose(
+                original,
+                "Seatstay bridge → drive-side stay",
+                "Sitzstrebenbrücke → rechte Strebe",
+            ),
+            "seat_bridge_left" => self.choose(
+                original,
+                "Seatstay bridge → left stay",
+                "Sitzstrebenbrücke → linke Strebe",
+            ),
             _ => original,
         }
     }
@@ -238,18 +308,23 @@ impl<'a> Template<'a> {
             Export::Pdf(paper) => {
                 let section = if let Some([a, b]) = self.cone_diameters {
                     format!(
-                        "{} {a:.2} / {b:.2} mm",
-                        self.language.choose("Cono", "Cone")
+                        "{} {} / {} mm",
+                        self.language.choose("Cono", "Cone", "Konus"),
+                        self.language.number(a, 2),
+                        self.language.number(b, 2)
                     )
                 } else if (width - height).abs() <= 1e-8 {
                     format!(
-                        "{} {width:.2} mm",
-                        self.language.choose("Diametro", "Diameter")
+                        "{} {} mm",
+                        self.language.choose("Diametro", "Diameter", "Durchmesser"),
+                        self.language.number(width, 2)
                     )
                 } else {
                     format!(
-                        "{} {width:.2} x {height:.2} mm",
-                        self.language.choose("Sezione", "Section")
+                        "{} {} x {} mm",
+                        self.language.choose("Sezione", "Section", "Querschnitt"),
+                        self.language.number(width, 2),
+                        self.language.number(height, 2)
                     )
                 };
                 let (bytes, tiles) = self.pdf(paper, stock, &section);
@@ -276,18 +351,24 @@ impl<'a> Template<'a> {
             ..
         } = *self;
         let language = self.language;
-        let title = language.choose("Studio di sgolatura", "Miter study");
+        let title = language.choose("Studio di sgolatura", "Miter study", "Ausklinkschablone");
         let legend = language.choose(
             "Esterno continuo · interno tratteggiato · stampa al 100%",
             "Solid outer · dashed inner · print at 100%",
+            "Außen durchgezogen · innen gestrichelt · bei 100 % drucken",
         );
         let edge = language.choose(
             "Il profilo raggiunge un bordo del tubo bersaglio.",
             "The profile reaches an edge of the target tube.",
+            "Das Profil erreicht eine Kante des Anschlussrohrs.",
         );
-        let top = language.choose("Alto", "Top");
-        let bottom_label = language.choose("Basso", "Bottom");
-        let ruler_label = language.choose("Controllo stampa · 100 mm", "Print check · 100 mm");
+        let top = language.choose("Alto", "Top", "Oben");
+        let bottom_label = language.choose("Basso", "Bottom", "Unten");
+        let ruler_label = language.choose(
+            "Controllo stampa · 100 mm",
+            "Print check · 100 mm",
+            "Druckkontrolle · 100 mm",
+        );
         let paper_width = width.max(115.) + 20.;
         let paper_height = depth + 66.;
         let mut svg = format!(
@@ -347,17 +428,23 @@ impl<'a> Template<'a> {
     fn extent_caption(&self) -> String {
         if self.cone_diameters.is_some() {
             format!(
-                "{} {:.3} mm",
-                self.language
-                    .choose("Settore conico · Ingombro", "Conical sector · Extent"),
-                self.width
+                "{} {} mm",
+                self.language.choose(
+                    "Settore conico · Ingombro",
+                    "Conical sector · Extent",
+                    "Konusabwicklung · Breite"
+                ),
+                self.language.number(self.width, 3)
             )
         } else {
             format!(
-                "{} {:.3} mm",
-                self.language
-                    .choose("Sviluppo esterno ·", "Outer development ·"),
-                self.width
+                "{} {} mm",
+                self.language.choose(
+                    "Sviluppo esterno ·",
+                    "Outer development ·",
+                    "Außenabwicklung ·"
+                ),
+                self.language.number(self.width, 3)
             )
         }
     }
@@ -413,7 +500,12 @@ impl<'a> Template<'a> {
             .viewer_preferences()
             .pair(Name(b"PrintScaling"), Name(b"None"));
         pdf.document_info(info).title(TextStr(self.label));
-        pdf.type1_font(font).base_font(Name(b"Helvetica"));
+        let mut font_definition = pdf.type1_font(font);
+        font_definition.base_font(Name(b"Helvetica"));
+        if matches!(self.language, Language::De) {
+            font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
+        }
+        font_definition.finish();
         let page_refs = (0..tiles.count()).map(|i| Ref::new(5 + i as i32 * 2));
         pdf.pages(tree)
             .kids(page_refs.clone())
@@ -447,8 +539,8 @@ impl<'a> Template<'a> {
             .map(|c| if c.is_ascii_graphic() { c } else { ' ' })
             .take(24)
             .collect();
-        pdf_text(&mut content, MARGIN, height - 17., 13., &label);
-        pdf_text(
+        self.pdf_text(&mut content, MARGIN, height - 17., 13., &label);
+        self.pdf_text(
             &mut content,
             MARGIN,
             height - 24.,
@@ -456,26 +548,30 @@ impl<'a> Template<'a> {
             &format!(
                 "{}  |  {} {}  |  {}  |  {}",
                 tiles.paper.id().to_ascii_uppercase(),
-                self.language.choose("Grezzo", "Stock"),
+                self.language.choose("Grezzo", "Stock", "Rohling"),
                 stock,
                 section,
                 if self.cone_diameters.is_some() {
                     format!(
-                        "{} {:.3} mm",
-                        self.language
-                            .choose("Settore conico - Ingombro", "Conical sector - Extent"),
-                        self.width
+                        "{} {} mm",
+                        self.language.choose(
+                            "Settore conico - Ingombro",
+                            "Conical sector - Extent",
+                            "Konusabwicklung - Breite"
+                        ),
+                        self.language.number(self.width, 3)
                     )
                 } else {
                     format!(
-                        "{} {:.3} mm",
-                        self.language.choose("Sviluppo", "Development"),
-                        self.width
+                        "{} {} mm",
+                        self.language
+                            .choose("Sviluppo", "Development", "Abwicklung"),
+                        self.language.number(self.width, 3)
                     )
                 },
             ),
         );
-        pdf_text(
+        self.pdf_text(
             &mut content,
             MARGIN,
             height - 30.,
@@ -483,10 +579,11 @@ impl<'a> Template<'a> {
             self.language.choose(
                 "Esterno continuo / interno tratteggiato. Stampa al 100%.",
                 "Solid outer / dashed inner. Print at 100%.",
+                "Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.",
             ),
         );
         if self.touches_edge {
-            pdf_text(
+            self.pdf_text(
                 &mut content,
                 MARGIN,
                 height - 36.,
@@ -494,25 +591,26 @@ impl<'a> Template<'a> {
                 self.language.choose(
                     "Il profilo raggiunge un bordo del tubo bersaglio.",
                     "The profile reaches an edge of the target tube.",
+                    "Das Profil erreicht eine Kante des Anschlussrohrs.",
                 ),
             );
         }
         if tiles.count() > 1 {
-            pdf_text(
+            self.pdf_text(
                 &mut content,
                 MARGIN,
                 height - 42.,
                 9.,
                 &format!(
-                    "{} {}/{}   R{} C{}   {} X {:.2} / Z {:.2} mm",
-                    self.language.choose("Foglio", "Sheet"),
+                    "{} {}/{}   R{} C{}   {} X {} / Z {} mm",
+                    self.language.choose("Foglio", "Sheet", "Blatt"),
                     index + 1,
                     tiles.count(),
                     row + 1,
                     col + 1,
-                    self.language.choose("Origine", "Origin"),
-                    x0,
-                    y0,
+                    self.language.choose("Origine", "Origin", "Ursprung"),
+                    self.language.number(x0, 2),
+                    self.language.number(y0, 2),
                 ),
             );
         }
@@ -539,14 +637,14 @@ impl<'a> Template<'a> {
         pdf_path(&mut content, self.inner.iter().copied().map(project));
         content.restore_state();
         for (index, label) in [
-            (0, self.language.choose("ALTO", "TOP")),
-            (2, self.language.choose("BASSO", "BOTTOM")),
-            (4, self.language.choose("ALTO", "TOP")),
+            (0, self.language.choose("ALTO", "TOP", "OBEN")),
+            (2, self.language.choose("BASSO", "BOTTOM", "UNTEN")),
+            (4, self.language.choose("ALTO", "TOP", "OBEN")),
         ] {
             let x = self.clock[index][0][0];
             if row == 0 && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
-                pdf_text(&mut content, place, top + 2., 7., label);
+                self.pdf_text(&mut content, place, top + 2., 7., label);
             }
         }
         if tiles.count() > 1 {
@@ -558,7 +656,7 @@ impl<'a> Template<'a> {
                 pdf_path(&mut content, [[x - 2., y], [x + 2., y]]);
                 pdf_path(&mut content, [[x, y - 2.], [x, y + 2.]]);
             }
-            pdf_text(
+            self.pdf_text(
                 &mut content,
                 MARGIN,
                 26.,
@@ -566,6 +664,7 @@ impl<'a> Template<'a> {
                 self.language.choose(
                     "Allinea le croci dei fogli adiacenti. Sovrapposizione 15 mm.",
                     "Align crosses on adjacent sheets. Overlap 15 mm.",
+                    "Passkreuze benachbarter Blätter ausrichten. Überlappung 15 mm.",
                 ),
             );
         }
@@ -574,15 +673,42 @@ impl<'a> Template<'a> {
         for x in [MARGIN, MARGIN + 100.] {
             pdf_path(&mut content, [[x, 17.], [x, 21.]]);
         }
-        pdf_text(
+        self.pdf_text(
             &mut content,
             MARGIN,
             12.,
             9.,
-            self.language
-                .choose("Controllo stampa: 100 mm", "Print check: 100 mm"),
+            self.language.choose(
+                "Controllo stampa: 100 mm",
+                "Print check: 100 mm",
+                "Druckkontrolle: 100 mm",
+            ),
         );
         content.finish()
+    }
+
+    fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
+        let win_ansi;
+        let bytes = if matches!(self.language, Language::De) {
+            win_ansi = text
+                .chars()
+                .map(|character| match character {
+                    '€' => 0x80,
+                    '–' => 0x96,
+                    '—' => 0x97,
+                    value => u8::try_from(u32::from(value)).unwrap_or(b'?'),
+                })
+                .collect::<Vec<_>>();
+            win_ansi.as_slice()
+        } else {
+            text.as_bytes()
+        };
+        content
+            .begin_text()
+            .set_font(Name(b"F1"), size)
+            .next_line(pt(x), pt(y))
+            .show(Str(bytes))
+            .end_text();
     }
 }
 
@@ -610,15 +736,6 @@ fn pdf_path(content: &mut Content, points: impl IntoIterator<Item = Point>) {
         }
         content.stroke();
     }
-}
-
-fn pdf_text(content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
-    content
-        .begin_text()
-        .set_font(Name(b"F1"), size)
-        .next_line(pt(x), pt(y))
-        .show(Str(text.as_bytes()))
-        .end_text();
 }
 
 struct Tiles {

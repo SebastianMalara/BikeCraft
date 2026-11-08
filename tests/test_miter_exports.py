@@ -247,6 +247,29 @@ def test_english_tiled_registration_and_instructions():
     assert en['template_export']['overlap_mm'] == it['template_export']['overlap_mm'] == 15
 
 
+
+def test_german_miter_templates_keep_print_scale_and_machine_data(tmp_path):
+    document = json.loads(ROAD.read_text())
+    default = study(document, 'pdf')
+    german = study(document, 'pdf', template_language='de')
+    assert 'Oberrohr → Steuerrohr' in german['template_svg']
+    assert re.search(r'Außenabwicklung · \d+,\d{3} mm', german['template_svg'])
+    assert 'Druckkontrolle · 100 mm' in german['template_svg']
+    assert german['samples'] == default['samples']
+    assert pdf_sizes(decode(default)) == pdf_sizes(decode(german))
+    commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
+    assert re.findall(commands, decode(default)) == re.findall(commands, decode(german))
+    assert german['template_export']['filename'] == default['template_export']['filename']
+    assert decode(study(document, 'dxf')) == decode(study(document, 'dxf', template_language='de'))
+    import shutil
+    if shutil.which('pdftotext'):
+        output = tmp_path/'german.pdf'
+        output.write_bytes(decode(german))
+        extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
+        assert 'Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.' in extracted
+        assert 'Druckkontrolle: 100 mm' in extracted
+
+
 def test_unknown_template_language_is_rejected():
-    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it or en'):
+    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it, en or de'):
         study(json.loads(ROAD.read_text()), 'pdf', template_language='fr')
