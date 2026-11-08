@@ -141,15 +141,48 @@ def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
     assert jobs.status(update['job_id'])['error']['code'] == 'artifact_corrupt'
 
 
+def oval_stock_case(case):
+    document = fixture('oval_miter')
+    stock = document['geometry']['tube_overrides']['top_tube']
+    if case == 'constant':
+        for station in stock['stations']:
+            station['wall_mm'] = .9
+    if case == 'down':
+        for station in stock['stations']:
+            station.update(width_mm=34, height_mm=40)
+        stock['roll_deg'] = -20
+        document['geometry']['tube_overrides'] = {'down_tube': stock}
+        return load_document(document), 'down_tube', ['down_head', 'down_bb']
+    return load_document(document), 'top_tube', ['top_head', 'top_seat']
+
+
+def test_oval_head_cutter_seam_points_away_from_the_tube():
+    from bikecraft.geometry import sub
+    from bikecraft.steering import dot
+
+    document, role, joints = oval_stock_case('variable')
+    plan = compile_frame(document.geometry, document=document, miter_joints=joints)
+    tube = plan['geometry']['tubes'][role]
+    cutter = next(cmd['params']['plane'] for cmd in plan['commands']
+                  if cmd['params'].get('name') == 'miter_top_head_profile')
+    x_axis = cutter['x_dir']
+    assert dot(x_axis, sub(tube['start'], tube['end'])) < 0
+    assert dot(x_axis, x_axis) == pytest.approx(1)
+    assert dot(x_axis, cutter['y_dir']) == pytest.approx(0, abs=1e-12)
+
+
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
-async def test_oval_seat_cut_survives_native_and_step_reopen(tmp_path):
-    document = load_document(fixture('oval_miter'))
+@pytest.mark.parametrize('case', ['variable', 'constant', 'down'])
+async def test_oval_cuts_survive_native_and_step_reopen(tmp_path, case):
+    document, role, joints = oval_stock_case(case)
     result = await build_frame(document.geometry, root=tmp_path, document=document,
-                               miter_joints=['top_seat'])
+                               miter_joints=joints)
     proof = json.loads((Path(result['directory'])/'validation.json').read_text())
-    top = next(row for row in proof['tube_checks'] if row['body']=='top_tube')
-    assert top['relative_error'] <= .001
+    cut = next(row for row in proof['tube_checks'] if row['body']==role)
+    assert {item['joint'] for item in cut['miter_cuts']} == set(joints)
+    assert cut['relative_error'] <= .001
     for stage in ('native_roundtrip','step_roundtrip'):
-        reopened = next(row for row in proof[stage]['body_checks'] if row['body']=='top_tube')
+        reopened = next(row for row in proof[stage]['body_checks'] if row['body']==role)
         assert reopened['shells'] == 1 and reopened['miter_topology_passed']
+        assert reopened['relative_volume_error'] <= .001

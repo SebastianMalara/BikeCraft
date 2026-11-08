@@ -32,7 +32,8 @@ def apply_to_plan(plan, document, joints, command):
         })
         if report['status'] == 'incomplete':
             raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')
-        role = report['source']['role']
+        source = report['source']
+        role = source['role']
         overlap = report['solid_overlap']
         removed = overlap['volume_mm3']
         delta = overlap['refinement_delta_mm3']
@@ -53,7 +54,7 @@ def apply_to_plan(plan, document, joints, command):
             name = 'miter_' + joint
             if key == 'additional_target':
                 name += '_seat'
-            cutters.append(append_cutter(plan, command, name, role, report[key]))
+            cutters.append(append_cutter(plan, command, name, source, report[key]))
         cut = {
             'joint':joint, 'status':report['status'],
             'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
@@ -74,13 +75,20 @@ def apply_to_plan(plan, document, joints, command):
         plan['limitations'].append('The mass inventory follows the saved design and does not subtract optional CAD miter cuts.')
 
 
-def append_cutter(plan, command, name, role, target):
+def append_cutter(plan, command, name, source, target):
     start, end = target['start_mm'], target['end_mm']
     axis = unit(sub(end, start))
     length = norm(sub(end, start))
     radius = target['outside_diameters_mm'][0] / 2
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
+    if source.get('outside_section', {}).get('kind') == 'oval':
+        # Put the cylinder seam away from the near-side contact. A seam
+        # through that contact can degrade the boolean and STEP round-trip.
+        inward = source['inward_axis']
+        away = sub(scale(axis, dot(axis, inward)), inward)
+        if norm(away) > 1e-8:
+            x_axis = unit(away)
     plan['commands'].extend([
         command('sketch.create', name=sketch, plane={
             'origin':start, 'x_dir':x_axis, 'y_dir':cross(axis, x_axis),
@@ -89,7 +97,7 @@ def append_cutter(plan, command, name, role, target):
         command('sketch.constraint.fix', entities=['c1'], fixed=True),
         command('sketch.finish'),
         command('solid.extrude', sketch=sketch, profiles=[0], distance=length,
-                direction='positive', operation='cut', targets=[role], name=name),
+                direction='positive', operation='cut', targets=[source['role']], name=name),
     ])
     return {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
             'cutter_length_mm':length, 'cutter_radius_mm':radius}
