@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 11
+    assert len(families) == 12
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset

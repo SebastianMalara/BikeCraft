@@ -9,6 +9,7 @@ from .frontend import FrontEndSpec
 from .seating import SeatingSpec
 from .drivetrain import DrivetrainSpec
 from .brakes import DiscBrake, RimBrake
+from .pump import FramePump
 from .project_edits import apply_project_changes
 
 REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').read_text())
@@ -85,6 +86,8 @@ def validate_preset(value, *, allow_unsupported=False):
         FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
     elif family=='disc_brake':
         DiscBrake.model_validate(params)
+    elif family=='frame_pump':
+        FramePump.model_validate({**params, 'compression_mm':0})
     elif family in ('seatpost','saddle'):
         seat=SeatingSpec().model_dump(mode='json');seat.update(params)
         if family=='seatpost': seat['insertion_mm']=max(120,seat['minimum_insertion_mm']);seat['exposed_length_mm']=max(220,seat['dropper_travel_mm']+10)
@@ -111,6 +114,9 @@ def parameters(document,slot):
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=SLOTS[slot]
     if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    elif family=='frame_pump':
+        if document.pump is None: raise ValueError('Component slot is not present')
+        data=document.pump.model_dump(mode='json')
     elif family=='disc_brake':
         brake=getattr(document.brakes,slot.removeprefix('brake_')) if document.brakes else None
         if brake is None or isinstance(brake,RimBrake): raise ValueError('Component slot is not a disc brake')
@@ -188,6 +194,8 @@ def apply(document,slot,preset):
                 if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
     if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
     family=preset['family'];group=GROUPS.get(family)
+    if family=='frame_pump' and doc.pump is None:
+        warnings.append('Added generic pump installation assumptions; mounting dimensions require review.')
     if family=='disc_brake' and doc.brakes and isinstance(getattr(doc.brakes,slot.removeprefix('brake_')), RimBrake):
         raise ValueError('Remove the existing rim brake before applying a disc brake preset.')
     if family=='disc_brake' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('brake_')) is None):
@@ -202,8 +210,15 @@ def apply(document,slot,preset):
     kwargs={}
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
+    elif family=='frame_pump': kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
+    if family=='frame_pump':
+        from .assembly import resolve_assembly
+        previous=doc.pump.model_dump(mode='json') if doc.pump else {}
+        pump=FramePump.model_validate({**previous, **group_changes})
+        doc=doc.model_copy(update={'pump':pump})
+        resolve_assembly(doc)
     data=doc.model_dump(mode='json')
     if family=='wheel': data['wheels'][slot.removeprefix('wheel_')]=group_changes
     data.setdefault('component_presets',{})[slot]=preset
@@ -216,6 +231,7 @@ def apply(document,slot,preset):
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
+    if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')
     def diff(a,b,path=''):

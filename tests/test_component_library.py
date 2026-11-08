@@ -255,3 +255,47 @@ def test_disc_brake_preset_creation_invalid_inputs_and_rim_rejection(engine):
     errors=call(engine,'component.apply',{'document':rim,'slot':'brake_rear','preset':item},ok=False)
     assert 'Remove the existing rim brake' in errors[0]['message'] and rim==before
     call(engine,'component.extract',{'document':rim,'slot':'brake_rear','id':'rim','name':'Rim'},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_frame_pump_preset_preserves_installation_and_evidence(engine):
+    installed={'tube':'down_tube','reference':'end','distance_mm':35,'clock_deg':20,
+               'offset_mm':8,'tilt_deg':3,'head_at_anchor':False,'head_roll_deg':10,'compression_mm':12}
+    target=call(engine,'assembly.pump',{'document':frame(),'changes':installed})['document']
+    before=copy.deepcopy(target)
+    item=preset('frame_pump')
+    item['parameters'].update(extended_length_mm=410,travel_mm=40,barrel_diameter_mm=28)
+    item['evidence']['/parameters/extended_length_mm']={'basis':'measured','reference':'caliper','note':'extended'}
+    result=call(engine,'component.apply',{'document':target,'slot':'frame_pump','preset':item})
+    assert target==before
+    doc=result['document']
+    assert all(doc['pump'][key]==value for key,value in installed.items())
+    assert all(doc['pump'][key]==value for key,value in item['parameters'].items())
+    assert doc['frame']==target['frame']
+    assert 'Generic pump envelope only; mounting and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'frame_pump','id':'copy','name':'Copy'})['preset']
+    assert extracted['evidence']['/parameters/extended_length_mm']['reference']=='caliper'
+    changed=call(engine,'assembly.pump',{'document':doc,'changes':{'barrel_diameter_mm':29}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':changed,'slot':'frame_pump','id':'changed','name':'Changed'})['preset']
+    assert extracted['evidence']['/parameters/barrel_diameter_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':changed})['document']['component_presets']==changed['component_presets']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_frame_pump_preset_validation_and_atomic_rejection(engine):
+    item=preset('frame_pump');doc=frame()
+    result=call(engine,'component.apply',{'document':doc,'slot':'frame_pump','preset':item})
+    assert result['document']['pump']['extended_length_mm']==390
+    assert 'Added generic pump installation assumptions; mounting dimensions require review.' in result['warnings']
+    installed=call(engine,'assembly.pump',{'document':doc,'changes':{'compression_mm':25}})['document']
+    before=copy.deepcopy(installed);short=copy.deepcopy(item);short['parameters']['travel_mm']=10
+    call(engine,'component.validate',{'preset':short})
+    call(engine,'component.apply',{'document':installed,'slot':'frame_pump','preset':short},ok=False)
+    assert installed==before
+    for changes in ({'extended_length_mm':100,'travel_mm':30},{'barrel_diameter_mm':True}, {'travel_mm':81}):
+        bad=copy.deepcopy(item);bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+    missing=copy.deepcopy(item);missing['evidence'].pop('/parameters/travel_mm')
+    call(engine,'component.validate',{'preset':missing},ok=False)

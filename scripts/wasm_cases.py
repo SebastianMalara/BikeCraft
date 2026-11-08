@@ -240,6 +240,19 @@ def main():
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
         add('library-apply-' + preset['id'], 'component.apply', {'document':road, 'slot':slot, 'preset':preset})
+    pump_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-frame-pump')
+    pump_installed = execute({'contract_version':1, 'operation':'assembly.pump', 'payload':{
+        'document':road, 'changes':{'tube':'down_tube','reference':'end','distance_mm':35,
+                                   'clock_deg':20,'compression_mm':25}}})
+    if not pump_installed['ok']:
+        raise RuntimeError('Pump installation witness could not be created')
+    pump_document = pump_installed['result']['document']
+    add('library-pump-preserve-installation', 'component.apply',
+        {'document':pump_document, 'slot':'frame_pump', 'preset':pump_preset})
+    short_pump = copy.deepcopy(pump_preset)
+    short_pump['parameters']['travel_mm'] = 10
+    add('library-pump-incompatible-compression', 'component.apply',
+        {'document':pump_document, 'slot':'frame_pump', 'preset':short_pump})
     disc_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-disc-brake-160')
     brake_result = execute({'contract_version':1, 'operation':'assembly.brakes',
                             'payload':{'document':road, 'changes':{'rear':{
