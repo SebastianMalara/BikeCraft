@@ -4992,6 +4992,56 @@ async function exerciseAnnotations(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseAnnotationsEnglish(page) {
+  const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  async function language(value) {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  }
+  await language('en');
+  const entry = page.getByRole('button', {name:'Dimensions and notes'});
+  await entry.press('Enter');
+  await page.getByRole('dialog', {name:'Dimensions and notes'}).waitFor();
+  const dialog = page.locator('#annotation-dialog');
+  const list = dialog.getByLabel('Annotation', {exact:true});
+  assert.equal(await list.evaluate(el => el === document.activeElement), true);
+  assert.equal(await list.locator('option').first().textContent(), 'New annotation');
+  await dialog.getByLabel('Type', {exact:true}).selectOption('horizontal');
+  await dialog.getByLabel('Label or text').fill('User note unchanged');
+  await dialog.locator('#annotation-anchor-2').selectOption('bb');
+  await dialog.getByRole('button', {name:'Apply to view'}).press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Choose distinct annotation points.'}).waitFor();
+  assert.equal(await dialog.getByLabel('Label or text').inputValue(), 'User note unchanged');
+  assert.equal(await dialog.getByRole('alert').evaluate(el => el === document.activeElement), true);
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  await dialog.getByRole('alert').filter({hasText:'Scegli riferimenti distinti.'}).waitFor();
+  assert.equal(await dialog.locator('#annotation-label').inputValue(), 'User note unchanged');
+  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  await dialog.getByRole('alert').filter({hasText:'Choose distinct annotation points.'}).waitFor();
+  await dialog.locator('#annotation-anchor-2').selectOption('head_top');
+  const applied = await editAndReadPreview(page, () => dialog.getByRole('button', {name:'Apply to view'}).press('Enter'));
+  const annotation = applied.document.drawing_annotations[0];
+  assert.equal(annotation.label, 'User note unchanged');
+  assert.equal(annotation.anchors[1].datum, 'head_top');
+  await dialog.locator('#annotation-value').filter({hasText:'385 mm'}).waitFor();
+  await dialog.locator('#annotation-picker summary').press('Enter');
+  assert.equal(await dialog.getByLabel('Point to set').isVisible(), true);
+  assert.equal(await dialog.locator('#annotation-anchor-2 option:checked').textContent(), 'Head tube top');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await language('it');
+  await page.getByRole('button', {name:'Quote e note'}).press('Enter');
+  assert.equal(await dialog.getByLabel('Annotazione', {exact:true}).locator('option').last().textContent(), 'User note unchanged');
+  await dialog.locator('#annotation-list').selectOption(annotation.id);
+  assert.equal(await dialog.getByLabel('Etichetta o testo').inputValue(), 'User note unchanged');
+  assert.equal(await dialog.locator('#annotation-anchor-2').inputValue(), 'head_top');
+  await page.keyboard.press('Escape');
+  assert.deepEqual((await page.evaluate(() => window.__lastPreview.document)).drawing_annotations, applied.document.drawing_annotations);
+}
+
 async function exerciseSavedHeadTaper(page) {
   const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
@@ -7378,6 +7428,13 @@ async function run() {
     await waitUntilReady(annotationsPage);
     await exerciseAnnotations(annotationsPage);
     await annotationsPage.close();
+    const annotationsEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    annotationsEnglishPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(annotationsEnglishPage);
+    await annotationsEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(annotationsEnglishPage);
+    await exerciseAnnotationsEnglish(annotationsEnglishPage);
+    await annotationsEnglishPage.close();
     const ovalMiterPage = await browser.newPage({viewport:{width:390,height:844}});
     ovalMiterPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(ovalMiterPage);

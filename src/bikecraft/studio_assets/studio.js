@@ -30,7 +30,7 @@ import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
-import {bindAnnotations} from "./annotations.js";
+import {annotationErrorId, bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 import {bindSeatSleeve} from "./seat-sleeve.js";
 import {bindProjectArchive} from "./project-archive.js";
@@ -95,7 +95,7 @@ const drawingAnnotations = bindAnnotations({
   entry: $("#open-annotations"), dialog: $("#annotation-dialog"), board: drawing,
   getResult: () => lastResult,
   commit: (annotations, success, failure) => commitProjectEdit(
-    "project.annotations", {annotations}, "Quote e note aggiornate.", success, failure),
+    "project.annotations", {annotations}, {id:"annotation.updated"}, success, failure),
 });
 const nameInput = $("#field-name");
 const newDialog = $("#new-project");
@@ -3527,6 +3527,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     } else {
       const seatingEdit = operation === "assembly.seating" || changes.seating_changes;
       const message = seatingEdit ? seatingErrorMessage(error)
+        : operation === "project.annotations" ? {id:annotationErrorId(error)}
         : operation === "project.geometry" ? geometryErrorMessage(error) : error.message;
       status(message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);

@@ -1,17 +1,18 @@
-const datumLabels = {
-  bb: "Centro movimento", head_top: "Sommità sterzo", head_bottom: "Base sterzo",
-  seat_top: "Sommità piantone", seat_bend: "Piega piantone", rear_axle: "Asse posteriore",
-  front_axle: "Asse anteriore", fork_crown: "Testa forcella", top_head_joint: "Giunto alto sullo sterzo",
-  down_head_joint: "Giunto basso sullo sterzo", top_seat_joint: "Giunto sul piantone",
-  handlebar_center: "Centro manubrio", saddle_reference: "Riferimento sella",
-};
+import {bindMessage, localizedOption, number, text} from "./i18n.js";
 
-const kindLabels = {
-  aligned: "Distanza diretta", horizontal: "Distanza orizzontale", vertical: "Distanza verticale",
-  angle: "Angolo fra due raggi", inclination: "Inclinazione dall’orizzontale", note: "Nota",
-};
+const datumIds = ["bb", "head_top", "head_bottom", "seat_top", "seat_bend", "rear_axle",
+  "front_axle", "fork_crown", "top_head_joint", "down_head_joint", "top_seat_joint",
+  "handlebar_center", "saddle_reference"];
 
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
+export function annotationErrorId(error) {
+  const message = error?.message ?? "";
+  if (message.includes("Choose distinct annotation anchors")) return "annotation.errorDistinct";
+  if (message.includes("Invalid anchor count or annotation offset")) return "annotation.errorCount";
+  if (message.includes("Annotation labels must")) return "annotation.errorText";
+  if (message.includes("Drawing coordinates must")) return "annotation.errorCoordinates";
+  if (message.includes("at most 40 annotations")) return "annotation.errorLimit";
+  return "annotation.errorGeneric";
+}
 
 export function bindAnnotations({entry, dialog, board, getResult, commit}) {
   const $ = (selector) => dialog.querySelector(selector);
@@ -42,9 +43,9 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
   };
   const datums = () => getResult()?.drawing?.datums ?? {};
 
-  function message(text = "") {
-    error.textContent = text;
-    error.hidden = !text;
+  function message(id = "") {
+    bindMessage(error, id);
+    error.hidden = !id;
   }
 
   function syncButtons() {
@@ -62,21 +63,22 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
 
   function syncKind() {
     const count = kind.value === "note" ? 1 : kind.value === "angle" ? 3 : 2;
-    const labels = kind.value === "angle" ? ["Primo raggio", "Vertice", "Secondo raggio"] : ["Punto iniziale", "Punto finale"];
+    const labels = kind.value === "angle" ? ["annotation.ray1", "annotation.vertex", "annotation.ray2"] : ["annotation.start", "annotation.end"];
     const previous = pickIndex.value;
     pickIndex.replaceChildren();
     rows.forEach((row, i) => {
       row.node.hidden = i >= count;
       row.source.disabled = row.node.hidden;
-      row.legend.textContent = labels[i] ?? "Secondo raggio";
+      const label = labels[i] ?? "annotation.ray2";
+      bindMessage(row.legend, label);
       syncRow(row);
-      if (i < count) pickIndex.add(new Option(row.legend.textContent, String(i)));
+      if (i < count) pickIndex.add(localizedOption(label, String(i)));
     });
     if (Number(previous) < count) pickIndex.value = previous || "0";
     const angle = ["angle", "inclination"].includes(kind.value);
     offset.min = angle ? "15" : "-2000";
     offset.max = angle ? "500" : "2000";
-    offsetLabel.textContent = angle ? "Raggio arco (mm)" : "Scostamento (mm)";
+    bindMessage(offsetLabel, angle ? "annotation.arcRadius" : "annotation.offset");
     title.required = kind.value === "note";
   }
 
@@ -91,17 +93,18 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
 
   function draft(id = "") {
     const item = items().find(row => row.id === id);
-    list.replaceChildren(new Option("Nuova annotazione", ""));
-    for (const row of items()) list.add(new Option(row.label.trim() || kindLabels[row.kind], row.id));
+    list.replaceChildren(localizedOption("annotation.new", ""));
+    for (const row of items()) list.add(row.label.trim() ? new Option(row.label, row.id) : localizedOption("annotation.kind." + row.kind, row.id));
     list.value = item?.id ?? "";
     for (const row of rows) {
       row.source.replaceChildren();
-      for (const [key, label] of Object.entries(datumLabels)) {
+      for (const key of datumIds) {
         if (datums()[key] || item?.anchors.some(a => a.kind === "datum" && a.datum === key)) {
-          row.source.add(new Option(label + (datums()[key] ? "" : " (non disponibile)"), key));
+          row.source.add(datums()[key] ? localizedOption("annotation.datum." + key, key)
+            : localizedOption("annotation.unavailable", key, () => ({datum:text("annotation.datum." + key)})));
         }
       }
-      row.source.add(new Option("Punto fisso X/Z", "point"));
+      row.source.add(localizedOption("annotation.fixed", "point"));
       row.x.value = row.z.value = "0";
     }
     const defaults = ["bb", "head_top", "seat_top"];
@@ -113,9 +116,10 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
     syncButtons();
     message();
     const measurement = getResult()?.drawing?.annotations.find(row => row.id === item?.id);
-    result.textContent = measurement?.status === "missing_datum" ? "Riferimento non disponibile. Scegli un altro punto."
-      : measurement?.status === "degenerate" ? "I punti coincidono nella misura scelta."
-      : measurement?.value != null ? `${number.format(measurement.value)} ${measurement.unit}` : "";
+    const messageId = measurement?.status === "missing_datum" ? "annotation.missing"
+      : measurement?.status === "degenerate" ? "annotation.degenerate"
+      : measurement?.value != null ? "annotation.measurement" : "";
+    bindMessage(result, messageId, () => ({value:number(measurement.value, 2), unit:measurement.unit}));
   }
 
   function refreshPicker() {
@@ -142,13 +146,13 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
     }, failure => {
       busy = false;
       syncButtons();
-      message(failure.message);
+      message(annotationErrorId(failure));
       error.focus();
     }).then(() => {
       if (!busy) return;
       busy = false;
       syncButtons();
-      message("Calcolo interrotto. Chiudi la finestra per riprovare.");
+      message("annotation.interrupted");
     });
   }
 
@@ -156,7 +160,7 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
     if (!ready || dialog.open) return;
     draft(id);
     picker.open = false;
-    pickHint.textContent = "";
+    bindMessage(pickHint, "");
     dialog.showModal();
   }
   entry.addEventListener("click", () => open());
@@ -183,7 +187,7 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
     if (row.source.value === "point") {
       const local = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       setAnchor(row, {kind:"point", x_mm:+local.x.toFixed(2), z_mm:+(-local.y).toFixed(2)});
-      pickHint.textContent = "Coordinate del punto fisso aggiornate.";
+      bindMessage(pickHint, "annotation.fixedUpdated");
       return;
     }
     let closest;
@@ -197,7 +201,8 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
       }
     }
     if (closest) setAnchor(row, {kind:"datum", datum:closest});
-    pickHint.textContent = closest ? "Riferimento scelto: " + datumLabels[closest] : "Avvicinati a un punto noto o scegli dall’elenco.";
+    bindMessage(pickHint, closest ? "annotation.chosen" : "annotation.nearPoint",
+      () => ({datum:closest ? text("annotation.datum." + closest) : ""}));
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
