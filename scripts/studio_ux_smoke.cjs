@@ -1355,6 +1355,74 @@ async function exerciseRider(page) {
   await close.press('Enter');
 }
 
+async function exerciseFitEnglish(page) {
+  const original = await editAndReadPreview(page,() => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../examples/gravel-seating.json')));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page,'panel-seating','Enter');
+  const entry = page.getByRole('button',{name:'Fit assistant'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Fit assistant'});
+  const compare = dialog.getByRole('button',{name:'Compare dimension'});
+  await dialog.getByText('Reference bike measurements',{exact:true}).waitFor();
+  await compare.press('Enter');
+  await dialog.getByText(/Missing measurements: Direct BB–saddle height/).waitFor();
+  await dialog.getByLabel('Direct BB–saddle height (mm)',{exact:true}).fill('750.25');
+  await compare.press('Enter');
+  await dialog.getByText(/Target 750\.25 mm/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+
+  await dialog.getByText('Custom scheme and formulas',{exact:true}).press('Enter');
+  await dialog.getByRole('button',{name:'Use rider measurements'}).press('Enter');
+  await dialog.getByText('Direct rider measurements',{exact:true}).waitFor();
+  await dialog.getByLabel('Hip–knee (mm)',{exact:true}).waitFor();
+  const scheme = {version:1,name:'Misure officina',inputs:[{id:'inseam',label:'Cavallo'}],
+    targets:{rider_anatomy:{thigh_mm:{offset_mm:35.5,terms:{inseam:0.5}}}}};
+  await dialog.getByLabel('Open JSON scheme').setInputFiles({
+    name:'fit.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scheme)),
+  });
+  await dialog.getByText('Misure officina',{exact:true}).waitFor();
+  await dialog.getByLabel('Cavallo (mm)',{exact:true}).fill('840');
+  await compare.press('Enter');
+  await dialog.getByText(/Target 455\.5 mm/).waitFor();
+  await dialog.getByText('Sources of mannequin dimensions',{exact:true}).press('Enter');
+  await dialog.getByText(/Hip–knee = 35\.5 mm \+ 0\.5 × Cavallo \(840 mm, entered\)/).waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Download scheme'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),scheme);
+  await assertNoHorizontalOverflow(page);
+  const updated = await editAndReadPreview(page,() => dialog.getByRole('button',{name:'Save mannequin dimensions'}).press('Enter'));
+  assert.equal(updated.document.rider.thigh_mm,455.5);
+  await dialog.getByRole('status').filter({hasText:'Measurements saved to the mannequin'}).waitFor();
+  await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.equal(await entry.evaluate(button => document.activeElement === button),true);
+
+  await openPanel(page,'panel-drivetrain','Enter');
+  const mounted = await editAndReadPreview(page,() => page.locator('#attach-drivetrain').press('Enter'));
+  await openPanel(page,'panel-seating','Enter');
+  const posture = page.getByRole('button',{name:'Study rider posture'});
+  await posture.press('Enter');
+  const rider = page.getByRole('dialog',{name:'Rider posture and pedal stroke'});
+  await rider.getByRole('img',{name:'Side view of the mannequin on the bike'}).waitFor();
+  await rider.getByText('Rider measurements and reference points',{exact:true}).press('Enter');
+  assert.equal(await rider.getByLabel('Hip–knee (mm)',{exact:true}).inputValue(),'455.5');
+  await rider.getByRole('button',{name:'Play one revolution'}).press('Enter');
+  await rider.getByRole('button',{name:'Pause',exact:true}).press('Enter');
+  await rider.getByText('Pedal stroke GIF',{exact:true}).press('Enter');
+  await rider.getByLabel('Frames',{exact:true}).fill('2');
+  await rider.getByLabel('Width (px)',{exact:true}).fill('160');
+  const [gif] = await Promise.all([page.waitForEvent('download'),
+    rider.getByRole('button',{name:'Download GIF',exact:true}).press('Enter')]);
+  assert.equal((await fs.readFile(await gif.path())).toString('ascii',0,6),'GIF89a');
+  await rider.getByText('Pedal stroke GIF ready.',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await rider.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
+}
+
 async function exerciseFitAnatomy(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
@@ -1807,8 +1875,11 @@ async function exerciseStudioEnglish(page) {
   const missing = await page.evaluate(async () => {
     const {messages} = await import('/messages.js');
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
-    const errors = Object.entries(messages).filter(([, {it, en}]) =>
-      !it?.trim() || !en?.trim() || placeholders(it) !== placeholders(en)).map(([id]) => id);
+    const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
+    const errors = Object.entries(messages).flatMap(([id, translations]) =>
+      languages.filter(language => !translations[language]?.trim() ||
+        !translations.it?.trim() || placeholders(translations.it) !== placeholders(translations[language]))
+        .map(language => id + '/' + language));
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
       for (const node of document.querySelectorAll('['+attribute+']')) {
         const id = node.getAttribute(attribute);
@@ -6923,6 +6994,13 @@ async function run() {
     await waitUntilReady(riderPage);
     await exerciseRider(riderPage);
     await riderPage.close();
+    const fitEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    fitEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(fitEnglishPage);
+    await fitEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(fitEnglishPage);
+    await exerciseFitEnglish(fitEnglishPage);
+    await fitEnglishPage.close();
     const fitAnatomyPage = await browser.newPage({viewport:{width:390,height:844}});
     fitAnatomyPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(fitAnatomyPage);

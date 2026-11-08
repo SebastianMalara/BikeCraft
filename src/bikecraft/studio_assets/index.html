@@ -1926,55 +1926,55 @@
   </dialog>
 
   <dialog id="rider-dialog" aria-labelledby="rider-heading">
-    <h2 id="rider-heading">Postura e pedalata</h2>
-    <p>Studio in vista laterale con la sella, la presa e i pedali del progetto. Sostituisci le misure di esempio con quelle del ciclista.</p>
+    <h2 id="rider-heading" data-l10n="rider.title">Postura e pedalata</h2>
+    <p data-l10n="rider.help">Studio in vista laterale con la sella, la presa e i pedali del progetto. Sostituisci le misure di esempio con quelle del ciclista.</p>
     <p id="rider-status" role="status"></p>
     <p id="rider-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
     <div id="rider-study" hidden>
       <fieldset id="rider-controls">
         <div class="input-grid">
           <div>
-            <label for="rider-phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase" aria-live="off"></output>
+            <label for="rider-phase" data-l10n="rider.phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase" aria-live="off"></output>
             <input id="rider-phase" type="range" min="0" max="360" step="any" value="0">
           </div>
           <div>
-            <label for="rider-torso">Inclinazione busto</label> <output id="rider-torso-value" for="rider-torso"></output>
+            <label for="rider-torso" data-l10n="rider.torso">Inclinazione busto</label> <output id="rider-torso-value" for="rider-torso"></output>
             <input id="rider-torso" type="range" min="0" max="100" step="any" value="40">
           </div>
         </div>
         <details class="advanced-controls">
-          <summary>Misure e riferimenti del ciclista</summary>
+          <summary data-l10n="rider.body">Misure e riferimenti del ciclista</summary>
           <div id="rider-body-fields" class="input-grid"></div>
         </details>
         <details class="advanced-controls">
-          <summary>Piedi e variazione durante il giro</summary>
+          <summary data-l10n="rider.foot">Piedi e variazione durante il giro</summary>
           <div id="rider-foot-fields" class="input-grid"></div>
-          <label class="choice"><input id="rider-variable-pitch" type="checkbox"> Varia l’inclinazione del piede</label>
-          <p>Due angoli del piede riferiti alla fase della pedivella di quel lato. Punta alta con angolo positivo.</p>
+          <label data-l10n="rider.pitch" class="choice"><input id="rider-variable-pitch" type="checkbox"> Varia l’inclinazione del piede</label>
+          <p data-l10n="rider.pitchHelp">Due angoli del piede riferiti alla fase della pedivella di quel lato. Punta alta con angolo positivo.</p>
           <div id="rider-pitch-fields" class="input-grid" hidden></div>
         </details>
       </fieldset>
-      <section id="rider-result" aria-label="Risultato della posa" hidden>
+      <section id="rider-result" aria-label="Risultato della posa" data-l10n-aria-label="rider.result" hidden>
         <div class="rider-playback">
-          <button id="rider-play" type="button">Riproduci un giro</button>
-          <button id="rider-cycle-export" type="button">Scarica giro JSON</button>
+          <button id="rider-play" type="button" data-l10n="rider.play">Riproduci un giro</button>
+          <button id="rider-cycle-export" type="button" data-l10n="rider.cycleExport">Scarica giro JSON</button>
         </div>
-        <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale"></svg>
-        <p class="rider-legend"><span>Destra · linea continua</span><span>Sinistra · tratteggio</span></p>
+        <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
+        <p class="rider-legend"><span data-l10n="rider.legendRight">Destra · linea continua</span><span data-l10n="rider.legendLeft">Sinistra · tratteggio</span></p>
         <dl id="rider-metrics"></dl>
         <p id="rider-cycle"></p>
         <details class="advanced-controls">
-          <summary>GIF della pedalata</summary>
-          <p>Un giro dalla fase corrente, con inquadratura laterale fissa.</p>
+          <summary data-l10n="rider.gif">GIF della pedalata</summary>
+          <p data-l10n="rider.gifHelp">Un giro dalla fase corrente, con inquadratura laterale fissa.</p>
           <form id="rider-gif-form">
             <fieldset id="rider-gif-controls">
               <div class="input-grid">
-                <label>Fotogrammi<input id="rider-gif-frames" type="number" min="2" max="48" step="1" value="36" required></label>
-                <label>Larghezza (px)<input id="rider-gif-width" type="number" min="160" max="1200" step="1" value="640" required></label>
-                <label>Intervallo (ms)<input id="rider-gif-delay" type="number" min="20" max="5000" step="10" value="140" required></label>
+                <label data-l10n="steering.frames">Fotogrammi<input id="rider-gif-frames" type="number" min="2" max="48" step="1" value="36" required></label>
+                <label data-l10n="steering.width">Larghezza (px)<input id="rider-gif-width" type="number" min="160" max="1200" step="1" value="640" required></label>
+                <label data-l10n="steering.delay">Intervallo (ms)<input id="rider-gif-delay" type="number" min="20" max="5000" step="10" value="140" required></label>
               </div>
-              <label class="choice"><input id="rider-gif-repeat" type="checkbox" checked> Ripeti il giro</label>
-              <button id="rider-gif-download" type="submit">Scarica GIF</button>
+              <label data-l10n="rider.repeat" class="choice"><input id="rider-gif-repeat" type="checkbox" checked> Ripeti il giro</label>
+              <button id="rider-gif-download" type="submit" data-l10n="rider.gifDownload">Scarica GIF</button>
             </fieldset>
           </form>
           <p id="rider-gif-status" role="status"></p>
@@ -1982,30 +1982,30 @@
       </section>
     </div>
     <div class="actions">
-      <button id="rider-close" type="button">Chiudi</button>
-      <button id="rider-remove" type="button" hidden>Rimuovi impostazioni</button>
-      <button id="rider-download" type="button" disabled>Scarica studio</button>
-      <button id="rider-save" class="primary" type="button" disabled>Salva nel progetto</button>
+      <button id="rider-close" type="button" data-l10n="common.close">Chiudi</button>
+      <button id="rider-remove" type="button" hidden data-l10n="rider.remove">Rimuovi impostazioni</button>
+      <button id="rider-download" type="button" disabled data-l10n="rider.download">Scarica studio</button>
+      <button id="rider-save" class="primary" type="button" disabled data-l10n="rider.save">Salva nel progetto</button>
     </div>
   </dialog>
 
   <dialog id="fit-dialog" aria-labelledby="fit-heading">
-    <h2 id="fit-heading">Fit assistito</h2>
-    <p>Confronta una quota misurata con il progetto e scegli se applicarla. Le posizioni partono dal movimento centrale (BB), con X verso l’anteriore e Z verso l’alto.</p>
+    <h2 id="fit-heading" data-l10n="equipment.fit">Fit assistito</h2>
+    <p data-l10n="fit.help">Confronta una quota misurata con il progetto e scegli se applicarla. Le posizioni partono dal movimento centrale (BB), con X verso l’anteriore e Z verso l’alto.</p>
     <form>
       <fieldset id="fit-controls" disabled>
         <p id="fit-scheme-name"></p>
-        <label>Quota da confrontare<select id="fit-target"></select></label>
+        <label data-l10n="fit.target">Quota da confrontare<select id="fit-target"></select></label>
         <div id="fit-measurements" class="input-grid"></div>
-        <button id="fit-calculate" class="primary" type="submit">Confronta quota</button>
+        <button id="fit-calculate" class="primary" type="submit" data-l10n="fit.calculate">Confronta quota</button>
         <details id="fit-scheme-details" class="advanced-controls">
-          <summary>Schema e formule personalizzate</summary>
-          <p>Misure in millimetri. Scegli uno schema di rilievo per la bici o il ciclista, oppure apri le tue formule.</p>
-          <label>Apri schema JSON<input id="fit-file" type="file" accept=".json,application/json"></label>
+          <summary data-l10n="fit.custom">Schema e formule personalizzate</summary>
+          <p data-l10n="fit.customHelp">Misure in millimetri. Scegli uno schema di rilievo per la bici o il ciclista, oppure apri le tue formule.</p>
+          <label data-l10n="fit.open">Apri schema JSON<input id="fit-file" type="file" accept=".json,application/json"></label>
           <div class="actions">
-            <button id="fit-export" type="button">Scarica schema</button>
-            <button id="fit-rider-direct" type="button">Usa rilievo del ciclista</button>
-            <button id="fit-reset" type="button">Usa schema iniziale</button>
+            <button id="fit-export" type="button" data-l10n="fit.export">Scarica schema</button>
+            <button id="fit-rider-direct" type="button" data-l10n="fit.rider">Usa rilievo del ciclista</button>
+            <button id="fit-reset" type="button" data-l10n="fit.reset">Usa schema iniziale</button>
           </div>
         </details>
       </fieldset>
@@ -2017,13 +2017,13 @@
       <dl id="fit-comparison"></dl>
       <p id="fit-result-note"></p>
       <details id="fit-origins" class="advanced-controls" hidden>
-        <summary>Origine delle quote del manichino</summary>
+        <summary data-l10n="fit.origins">Origine delle quote del manichino</summary>
         <ul id="fit-origin-list"></ul>
       </details>
     </section>
     <div class="actions">
-      <button id="fit-close" type="button">Chiudi</button>
-      <button id="fit-apply" type="button" disabled>Applica quota</button>
+      <button id="fit-close" type="button" data-l10n="common.close">Chiudi</button>
+      <button id="fit-apply" type="button" disabled data-l10n="fit.apply">Applica quota</button>
     </div>
   </dialog>
 

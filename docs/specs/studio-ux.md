@@ -711,6 +711,13 @@ La baseline è il commit `8933bbb`. Le schermate usano `tests/fixtures/core_cont
 
 Alternando l’altezza della gomma fra 42 e 43 mm, su dodici modifiche dopo il riscaldamento la mediana tra immissione e anteprima è rimasta 125 ms su desktop. A 390 px è passata da 125 a 124 ms. La misura locale include il ritardo di aggiornamento già presente e riguarda questo solo flusso. Restano le prove con lettori di schermo e con progetti più estesi. L’aggiornamento è di presentazione e mantiene i contratti di progetto e di esportazione.
 
+## Aggiungere una lingua di Studio
+
+1. Aggiungi il codice lingua e il nome nel selettore `#preferences-ui-language`. Aggiungi lo stesso codice alle scelte di `ui_language` in `preferences.js` e alla selezione in `i18n.js`. Il valore iniziale resta italiano per i file precedenti.
+2. Aggiungi una traduzione con gli stessi segnaposto a ogni voce in `messages.js`. Verifica regole del plurale, decimali, date e nomi accessibili. Mantieni nomi di progetto, dati di catalogo e valori numerici nei formati originali.
+3. Aggiorna i generatori di presentazione per le etichette delle viste e degli export che seguono la lingua dell’interfaccia. La lingua del cartiglio è una preferenza separata. Conserva i valori già accettati dai file e dai comandi.
+4. Esegui `exerciseStudioEnglish` con il runner di Studio. Il controllo del catalogo legge tutte le lingue del selettore e segnala chiave e lingua se una stringa manca o cambia segnaposto. Aggiungi una prova del nuovo flusso, compresi persistenza, recupero dagli errori e lavoro offline dopo l’avvio.
+
 ## Lingua degli studi di ingombro
 
 Sterzata, corsa della forcella e inclinazione seguono la lingua di Studio per comandi, legenda, risultati e nomi accessibili. Le quote visualizzate seguono la convenzione decimale della lingua. Il GIF dello sterzo usa la stessa lingua per le scritte dei fotogrammi. L’operazione `studio.steering_animation` accetta `language: "it"` o `"en"`; senza il campo restituisce le scritte storiche. Pose, camera, ingombri e documento sono identici tra le lingue. I messaggi generici del motore possono ancora usare la propria lingua.
@@ -722,3 +729,11 @@ Le prove includono ripresa da un angolo non valido, scansione e posa critica, GI
 **Profili e curve**, **Sezione del tubo**, **Manicotti del piantone** e **Topologia del telaio** usano la lingua di Studio per controlli, riepiloghi, messaggi di convalida dell’editor e nomi accessibili. Il cambio lingua aggiorna il rapporto della sezione corrente, compresi decimali e posizione sul grezzo. Il tubo selezionato e la stazione rimangono aperti. Fonti inserite dall’utente, codici di catalogo, identificativi dei tubi aggiuntivi e valori salvati sono dati del progetto.
 
 La prova inglese aggiunge un profilo ovale con una piega, verifica la parete nominale nelle due lingue sulla stessa stazione, recupera da una sezione aero non valida, applica un manicotto e corregge gli attacchi di un tubo aggiuntivo. Verificati tastiera, assenza di scorrimento orizzontale e zoom reale al 200%. Carro, accessori e lavorazioni hanno dialoghi separati. Alcuni messaggi generici del motore possono ancora apparire nella propria lingua.
+
+## Lingua del fit e della postura
+
+**Fit assistito** traduce i due rilievi integrati, le quote, le ragioni di indisponibilità note e il rapporto delle formule. Gli schemi personalizzati mantengono il nome, le etichette e il contenuto JSON. I valori mostrati usano la convenzione decimale di Studio. L’applicazione scrive gli stessi dati del progetto nelle due lingue.
+
+**Postura e pedalata** localizza controlli, misure, ciclo, legenda e stati del GIF. L’operazione `studio.rider_animation` accetta una lingua facoltativa `it` o `en` per le scritte dei fotogrammi. Senza il campo conserva il testo storico. Pose, camera e dati del progetto restano identici. I messaggi generici del motore possono ancora usare la propria lingua.
+
+Le prove coprono misure mancanti, decimali nelle formule, riapertura ed export di uno schema personalizzato, applicazione al manichino, riproduzione e GIF. Verificati tastiera, 390 px, reflow e zoom reale al 200%. La prova nativa controlla anche le scritte dei fotogrammi, la geometria e l’equivalenza CLI/MCP del flusso già disponibile.

@@ -1,21 +1,19 @@
-const axisNames = {x:"X", z:"Z", distance:"Distanza", length:"Lunghezza"};
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2});
-const formulaNumber = value => String(value).replace(".", ",");
-const signed = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2, signDisplay:"exceptZero"});
-const adjustments = {
-  saddle_height:"L’altezza pilota l’estensione del reggisella.",
-  saddle_xy:"La posizione può modificare l’angolo del piantone e l’estensione del reggisella.",
-  handlebar_xy:"Il centro manubrio diventa una quota pilotante della geometria anteriore.",
-  hands_xy:"La posizione delle mani diventa una quota pilotante della geometria anteriore.",
-  crank_length:"La lunghezza aggiorna la trasmissione e le quote che dipendono dall’asse del pedale.",
-  rider_anatomy:"Salva queste misure nel manichino. Le altre impostazioni del ciclista restano disponibili in Studia la postura.",
-};
+import {bindMessage, decimal, localizedOption, number, signedDecimal, text} from "./i18n.js";
+
+const formulaNumber = value => String(value).replace(".", decimal(1.1).slice(1, 2));
+const reasonKeys = new Map([
+  ["Mancano le misure richieste.", "fit.required"],
+  ["La formula produce una quota fuori intervallo.", "fit.outOfRange"],
+  ["Aggiungi Sella e reggisella al progetto.", "fit.needsSeat"],
+  ["Aggiungi Forcella e cockpit al progetto.", "fit.needsCockpit"],
+  ["Aggiungi Trasmissione al progetto.", "fit.needsDrive"],
+  ["Il progetto non raggiunge la quota indicata.", "fit.unreached"],
+]);
 
 function explain(message) {
-  if (message?.startsWith("Locked geometry fields cannot change:")) {
-    return "La modifica richiede quote bloccate. Cambia obiettivo o rivedi i blocchi nella Geometria telaio.";
-  }
-  return message;
+  if (message?.startsWith("Locked geometry fields cannot change:")) return text("fit.locked");
+  const id = reasonKeys.get(message);
+  return id ? text(id) : message;
 }
 
 export function bindFit({entry, dialog, current, request, apply, download}) {
@@ -24,6 +22,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   let ready = false;
   let pending = false;
   let scheme;
+  let preset;
   let measurements = new Map();
   let result;
 
@@ -32,7 +31,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     get("controls").disabled = pending || !scheme;
     get("close").disabled = pending;
     get("apply").disabled = pending || !ready || !result?.can_apply;
-    get("apply").textContent = select.value === "rider_anatomy" ? "Salva misure del manichino" : "Applica quota";
+    bindMessage(get("apply"), select.value === "rider_anatomy" ? "fit.saveRider" : "fit.apply");
   }
 
   function showError(message = "") {
@@ -50,6 +49,12 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     sync();
   }
 
+  function inputLabel(id) {
+    if (preset === "rider") return text("fit.axis." + id + "_mm");
+    if (preset === "reference") return text("fit.input." + id);
+    return scheme.inputs.find(input => input.id === id).label;
+  }
+
   function showFields() {
     const used = new Set(Object.values(scheme.targets[select.value])
       .flatMap(formula => Object.keys(formula.terms)));
@@ -58,7 +63,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     for (const id of sources) used.add(id);
     const fields = scheme.inputs.filter(input => used.has(input.id)).map(input => {
       const field = document.createElement("label");
-      field.textContent = input.label + " (mm)";
+      field.textContent = text("fit.inputLabel", {label:inputLabel(input.id)});
       const value = document.createElement("input");
       value.type = "number";
       value.step = "any";
@@ -72,8 +77,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       field.append(value);
       if (input.estimate) {
         const detail = document.createElement("small");
-        const source = scheme.inputs.find(other => other.id === input.estimate.from);
-        detail.textContent = "Se vuota, stima da «" + source.label + "».";
+        detail.textContent = text("fit.estimateHelp", {label:inputLabel(input.estimate.from)});
         field.append(detail);
       }
       return field;
@@ -84,13 +88,14 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   async function loadScheme(replacement) {
     pending = true;
     sync();
-    get("status").textContent = "Verifica dello schema…";
+    get("status").textContent = text("fit.checking");
     try {
       const response = await request({document:current(), ...(replacement !== undefined && {scheme:replacement})});
       scheme = response.scheme;
+      preset = replacement === undefined ? "reference" : replacement === "rider-direct" ? "rider" : undefined;
       measurements.clear();
-      select.replaceChildren(...response.targets.map(row => new Option(row.label, row.id)));
-      get("scheme-name").textContent = scheme.name;
+      select.replaceChildren(...response.targets.map(row => localizedOption("fit.target." + row.id, row.id)));
+      get("scheme-name").textContent = preset ? text("fit." + preset + "Name") : scheme.name;
       showFields();
       invalidate();
     } catch (failure) {
@@ -111,25 +116,25 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     const entries = [];
     for (const [index, axis] of row.axes.entries()) {
       const name = document.createElement("dt");
-      name.textContent = row.axis_labels?.[axis] ?? axisNames[axis];
+      name.textContent = text("fit.axis." + axis);
       const value = document.createElement("dd");
-      const mm = (numbers, formatter = format) =>
-        numbers?.[index] != null ? formatter.format(numbers[index]) + " mm" : "—";
-      value.textContent = "Attuale " + mm(row.current_mm) + " · Obiettivo " + mm(row.target_mm)
-        + " · Scarto " + mm(row.delta_mm, signed);
+      const mm = (numbers, formatter = number) =>
+        numbers?.[index] != null ? formatter(numbers[index]) + " mm" : "—";
+      const signed = value => value === 0 ? "0" : signedDecimal(value, 2);
+      value.textContent = text("fit.comparison", {current:mm(row.current_mm), target:mm(row.target_mm), delta:mm(row.delta_mm, signed)});
       entries.push(name, value);
     }
     get("comparison").replaceChildren(...entries);
-    const inputLabel = id => scheme.inputs.find(input => input.id === id).label;
     const notes = [
-      row.current_basis === "example_rider" ? "I valori attuali sono misure di esempio." : "",
+      row.current_basis === "example_rider" ? text("fit.example") : "",
       row.id === "rider_anatomy" && row.can_apply && !current().assembly_version
-        ? "Il salvataggio crea un assieme con le ruote generiche del progetto." : "",
+        ? text("fit.createsAssembly") : "",
       explain(row.reason),
-      row.missing.length ? "Misure mancanti: " + row.missing.map(inputLabel).join(", ") + "." : "",
-      ...row.estimated.map(id => "Stima: " + inputLabel(id) + " · " + format.format(readings[id].value_mm)
-        + " mm da «" + inputLabel(readings[id].from) + "»."),
-      row.can_apply ? adjustments[row.id] : "",
+      row.missing.length ? text("fit.missing", {labels:row.missing.map(inputLabel).join(", ")}) : "",
+      ...row.estimated.map(id => text("fit.estimate", {
+        label:inputLabel(id), value:number(readings[id].value_mm), source:inputLabel(readings[id].from),
+      })),
+      row.can_apply ? text("fit.adjust." + row.id) : "",
     ];
     get("result-note").textContent = notes.filter(Boolean).join(" ");
     get("origins").hidden = row.id !== "rider_anatomy";
@@ -138,18 +143,18 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
         const formula = scheme.targets[row.id][axis];
         const terms = Object.entries(formula.terms).map(([id, coefficient]) => {
           const reading = readings[id];
-          const origin = !reading ? "mancante" : formulaNumber(reading.value_mm) + " mm, "
-            + (reading.basis === "estimated" ? "stimata" : "inserita");
+          const origin = !reading ? text("fit.readingMissing") : formulaNumber(reading.value_mm) + " mm, "
+            + text(reading.basis === "estimated" ? "fit.readingEstimated" : "fit.readingEntered");
           return formulaNumber(coefficient) + " × " + inputLabel(id) + " (" + origin + ")";
         });
         if (formula.offset_mm || !terms.length) terms.unshift(formulaNumber(formula.offset_mm) + " mm");
         const item = document.createElement("li");
-        item.textContent = row.axis_labels[axis] + " = " + terms.join(" + ");
+        item.textContent = text("fit.axis." + axis) + " = " + terms.join(" + ");
         return item;
       });
       get("origin-list").replaceChildren(...items);
     }
-    get("result-title").textContent = row.label;
+    get("result-title").textContent = text("fit.target." + row.id);
     get("result").hidden = false;
   }
 
@@ -161,7 +166,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       const response = await request({document:current(), ...payload()});
       result = response.targets.find(row => row.id === select.value);
       render(result, response.readings);
-      get("status").textContent = message ?? "Confronto pronto.";
+      get("status").textContent = message ?? text("fit.ready");
       if (message) result = undefined;
       if (dialog.open) get("result-title").focus();
     } catch (failure) {
@@ -196,11 +201,11 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       pending = true;
       sync();
       showError();
-      if (file.size > 64_000) throw new Error("Lo schema supera 64 kB.");
+      if (file.size > 64_000) throw new Error(text("fit.size"));
       await loadScheme(JSON.parse(await file.text()));
       if (scheme && get("error").hidden && dialog.open) select.focus();
     } catch (failure) {
-      showError(failure instanceof SyntaxError ? "Lo schema non è un JSON valido." : failure.message);
+      showError(failure instanceof SyntaxError ? text("fit.badJson") : failure.message);
     } finally {
       pending = false;
       event.target.value = "";
@@ -222,9 +227,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     try {
       const applied = await apply({...payload(), target:result.id}, failure => showError(failure.message));
       if (applied && dialog.open) {
-        await compare(select.value === "rider_anatomy"
-          ? "Misure salvate nel manichino. Puoi annullare dalla cronologia del progetto."
-          : "Quota applicata. Puoi annullarla dalla cronologia del progetto.");
+        await compare(text(select.value === "rider_anatomy" ? "fit.riderSaved" : "fit.applied"));
       }
     } finally {
       pending = false;

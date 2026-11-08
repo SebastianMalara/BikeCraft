@@ -1,5 +1,5 @@
 //! Render a full pedal revolution from the rider solver with a single side camera.
-use super::{comparison::union, sheet::document_revision};
+use super::{comparison::union, drawing_language, sheet::document_revision, Language};
 use bikecraft_core::{assembly, documents, rider_study, CoreError, CoreResult, Resources};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -15,6 +15,7 @@ struct Request {
     phase_deg: Option<f64>,
     #[serde(default = "default_frames")]
     frame_count: u16,
+    language: Option<Value>,
 }
 
 fn default_frames() -> u16 {
@@ -116,11 +117,16 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let request: Request = serde_json::from_value(payload.clone()).map_err(|_| {
         CoreError::validation("Indica progetto, fase e impostazioni della pedalata.")
     })?;
+    let english = matches!(drawing_language(request.language.as_ref())?, Language::En);
     if !(2..=48).contains(&request.frame_count) {
         return Err(CoreError::new(
             "validation_error",
             "/payload/frame_count",
-            "Scegli da 2 a 48 fotogrammi.",
+            if english {
+                "Choose 2 to 48 frames."
+            } else {
+                "Scegli da 2 a 48 fotogrammi."
+            },
         ));
     }
     let document = if request.document.get("assembly_version").is_some() {
@@ -137,9 +143,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         resources,
     )?;
     if report["status"] != "ready" {
-        return Err(CoreError::geometry(
-            "Monta sella, cockpit e trasmissione per esportare la pedalata.",
-        ));
+        return Err(CoreError::geometry(if english {
+            "Add seating, cockpit and drivetrain to export the pedal stroke."
+        } else {
+            "Monta sella, cockpit e trasmissione per esportare la pedalata."
+        }));
     }
     let fixed = fixed(&report);
     let hip = point(&report["pose"]["hip_xz_mm"]);
@@ -155,10 +163,21 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .collect();
     let [x, y, width, height] = bounds;
     let camera @ [x, y, width, height] = [x - 35., y - 68., width + 70., height + 103.];
+    let (title, crank) = if english {
+        ("Rider posture and pedal stroke", "Right crank")
+    } else {
+        ("Postura e pedalata", "Pedivella destra")
+    };
     let frames: Vec<_> = poses.iter().zip(stations).map(|(pose, moving)| {
         let phase = pose["phase_deg"].as_f64().unwrap();
         let phase = (phase * 10.).round().rem_euclid(3600.) / 10.;
-        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.3} {y:.3} {width:.3} {height:.3}"><title>Postura e pedalata</title>{STYLE}<rect x="{x:.3}" y="{y:.3}" width="{width:.3}" height="{height:.3}" fill="#eef3ed"/><text x="{:.3}" y="{:.3}" font-family="system-ui" font-size="25" fill="#244c38">Pedivella destra · {phase:.1}°</text>{}{moving}</svg>"##, x + 24., y + 37., fixed.svg)
+        let phase = format!("{phase:.1}");
+        let phase = if !english && request.language.is_some() {
+            phase.replace('.', ",")
+        } else {
+            phase
+        };
+        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.3} {y:.3} {width:.3} {height:.3}"><title>{title}</title>{STYLE}<rect x="{x:.3}" y="{y:.3}" width="{width:.3}" height="{height:.3}" fill="#eef3ed"/><text x="{:.3}" y="{:.3}" font-family="system-ui" font-size="25" fill="#244c38">{crank} · {phase}°</text>{}{moving}</svg>"##, x + 24., y + 37., fixed.svg)
     }).collect();
     let samples: Vec<_> = poses
         .iter()

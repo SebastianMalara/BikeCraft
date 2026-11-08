@@ -290,6 +290,7 @@ const powerUnit = bindPowerUnit({
 });
 const rider = bindRider({
   entry: $("#open-rider"), dialog: $("#rider-dialog"), current: () => documentState, download,
+  language: () => preferences.current().ui_language,
   request: async payload => {
     try {
       return await core.request(++revision, {operation:"project.rider", payload, resultOnly:true});
@@ -307,7 +308,7 @@ const rider = bindRider({
     }
   },
   save: (configuration, onError) => commitProjectEdit(
-    "assembly.rider", {configuration}, "Impostazioni del manichino aggiornate.", undefined, onError),
+    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
 });
 const fit = bindFit({
   entry: $("#open-fit"), dialog: $("#fit-dialog"), current: () => documentState, download,
@@ -320,7 +321,7 @@ const fit = bindFit({
     }
   },
   apply: (payload, onError) => commitProjectEdit(
-    "project.fit.apply", payload, "Quota fit applicata al progetto.", undefined, onError),
+    "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
 });
 const uci = bindUci({
   entry: $("#open-uci"), dialog: $("#uci-dialog"), current: () => documentState, download,

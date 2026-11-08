@@ -1,31 +1,30 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
 const revolutionMs = 5000;
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits:1});
-const degrees = value => number.format(value) + "°";
+const degrees = value => number(value, 1) + "°";
 const bodyFields = [
-  ["thigh_mm", "Anca–ginocchio (mm)", 100, 800],
-  ["shank_mm", "Ginocchio–caviglia (mm)", 100, 800],
-  ["torso_mm", "Anca–spalla (mm)", 120, 950],
-  ["upper_arm_mm", "Spalla–gomito (mm)", 80, 650],
-  ["forearm_mm", "Gomito–presa (mm)", 80, 650],
-  ["hip_x_mm", "Anca X dalla sella (mm)", -150, 150],
-  ["hip_z_mm", "Anca Z dalla sella (mm)", 0, 250],
+  ["thigh_mm", "fit.axis.thigh_mm", 100, 800],
+  ["shank_mm", "fit.axis.shank_mm", 100, 800],
+  ["torso_mm", "fit.axis.torso_mm", 120, 950],
+  ["upper_arm_mm", "fit.axis.upper_arm_mm", 80, 650],
+  ["forearm_mm", "fit.axis.forearm_mm", 80, 650],
+  ["hip_x_mm", "fit.axis.hip_x_mm", -150, 150],
+  ["hip_z_mm", "fit.axis.hip_z_mm", 0, 250],
 ];
 const footFields = [
-  ["ankle_from_heel_mm", "Caviglia dal tallone (mm)", 0, 400],
-  ["ankle_above_sole_mm", "Caviglia dalla suola (mm)", 0, 150],
-  ["nominal_foot_mm", "Lunghezza senza scarpa montata (mm)", 120, 400],
-  ["nominal_heel_to_pedal_mm", "Tallone–pedale senza scarpa (mm)", 1, 399],
+  ["ankle_from_heel_mm", "fit.axis.ankle_from_heel_mm", 0, 400],
+  ["ankle_above_sole_mm", "fit.axis.ankle_above_sole_mm", 0, 150],
+  ["nominal_foot_mm", "rider.nominal_foot_mm", 120, 400],
+  ["nominal_heel_to_pedal_mm", "rider.nominal_heel_to_pedal_mm", 1, 399],
 ];
 const pitchFields = [
-  ["phase_a_deg", "Fase A (°)", 0, 359.999999],
-  ["pitch_a_deg", "Inclinazione A (°)", -45, 45],
-  ["phase_b_deg", "Fase B (°)", 0, 359.999999],
-  ["pitch_b_deg", "Inclinazione B (°)", -45, 45],
+  ["phase_a_deg", "rider.phase_a_deg", 0, 359.999999],
+  ["pitch_a_deg", "rider.pitch_a_deg", -45, 45],
+  ["phase_b_deg", "rider.phase_b_deg", 0, 359.999999],
+  ["pitch_b_deg", "rider.pitch_b_deg", -45, 45],
 ];
 const initialPitch = {phase_a_deg:90, pitch_a_deg:10, phase_b_deg:270, pitch_b_deg:-10};
-const componentNames = {seating:"sella e reggisella", front_end:"forcella e cockpit", drivetrain:"trasmissione"};
-const diagnoses = {too_far:"Appoggio troppo lontano", too_close:"Appoggio troppo vicino", coincident:"Appoggio coincidente"};
 
 function element(tag, attributes) {
   const node = document.createElementNS(ns, tag);
@@ -86,7 +85,7 @@ function draw(svg, data, fixedViewBox) {
 function fieldGroup(container, definitions) {
   return Object.fromEntries(definitions.map(([id, title, min, max]) => {
     const label = document.createElement("label");
-    label.textContent = title;
+    bindMessage(label, "rider.input", () => ({label:text(title), unit:id.endsWith("_mm") ? "mm" : "°"}));
     const input = document.createElement("input");
     input.type = "number";
     input.min = min;
@@ -99,7 +98,7 @@ function fieldGroup(container, definitions) {
   }));
 }
 
-export function bindRider({entry, dialog, current, request, requestAnimation, save, download}) {
+export function bindRider({entry, dialog, current, language, request, requestAnimation, save, download}) {
   const get = id => dialog.querySelector("#rider-" + id);
   const phase = get("phase");
   const torso = get("torso");
@@ -129,7 +128,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     get("remove").disabled = saving || exporting || !ready || playing || cycleLoading;
     get("download").disabled = !usable || playing;
     get("play").disabled = !usable || cycleLoading;
-    get("play").textContent = playing ? "Pausa" : "Riproduci un giro";
+    bindMessage(get("play"), playing ? "rider.pause" : "rider.play");
     get("cycle-export").disabled = !usable || cycleLoading;
     get("gif-controls").disabled = !usable || cycleLoading;
   }
@@ -159,9 +158,9 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
   function measure(label, joint) {
     const term = document.createElement("dt");
     const value = document.createElement("dd");
-    term.textContent = label;
+    term.textContent = text(label);
     value.textContent = joint.angle_deg === null
-      ? diagnoses[joint.status] + (joint.reach_gap_mm > 0 ? " · " + number.format(joint.reach_gap_mm) + " mm" : "")
+      ? text("rider.diagnosis." + joint.status) + (joint.reach_gap_mm > 0 ? " · " + number(joint.reach_gap_mm, 1) + " mm" : "")
       : degrees(joint.angle_deg);
     return [term, value];
   }
@@ -170,32 +169,33 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     draw(get("plot"), data, fixedViewBox);
     const {arm, left, right} = data.pose;
     get("metrics").replaceChildren(...[
-      measure("Ginocchio destro", right.knee),
-      measure("Ginocchio sinistro", left.knee),
-      measure("Gomito", arm),
+      measure("rider.kneeRight", right.knee),
+      measure("rider.kneeLeft", left.knee),
+      measure("rider.elbow", arm),
     ].flat());
   }
 
   function showPhaseStatus(data) {
-    get("status").textContent = (saved ? "Impostazioni presenti nel progetto. " : "Posa di studio. ")
-      + "Destra a " + degrees(data.phase_deg) + ".";
+    get("status").textContent = text("rider.phaseStatus", {
+      basis:text(saved ? "rider.savedBasis" : "rider.studyBasis"), phase:degrees(data.phase_deg),
+    });
   }
 
   function show(data) {
     get("study").hidden = data.status !== "ready";
     if (data.status !== "ready") {
-      get("status").textContent = "Aggiungi nel progetto: " + data.missing.map(id => componentNames[id]).join(", ") + ".";
+      get("status").textContent = text("rider.missing", {parts:data.missing.map(id => text("rider.part." + id)).join(", ")});
       return;
     }
     showPose(data);
     const summarize = side => {
       const {knee_range_deg:range, unreachable_samples:missed} = data.cycle[side];
-      return (range ? range.map(degrees).join("–") : "nessuna posa raggiungibile")
-        + (missed ? " · " + missed + "/" + data.cycle.samples_per_leg + " campioni fuori portata" : "");
+      return (range ? range.map(degrees).join("–") : text("rider.unreachable"))
+        + (missed ? " · " + text("rider.samples", {missed, total:data.cycle.samples_per_leg}) : "");
     };
-    get("cycle").textContent = "Giro campionato ogni " + degrees(data.cycle.step_deg) + ". Destra "
-      + summarize("right") + ". Sinistra " + summarize("left") + "."
-      + ([data.pose.left,data.pose.right].some(leg => leg.foot_basis === "nominal_foot") ? " Piede nominale dove manca la scarpa." : "");
+    get("cycle").textContent = text("rider.cycle", {
+      step:degrees(data.cycle.step_deg), right:summarize("right"), left:summarize("left"),
+    }) + ([data.pose.left,data.pose.right].some(leg => leg.foot_basis === "nominal_foot") ? " " + text("rider.nominal") : "");
     get("result").hidden = false;
     showPhaseStatus(data);
   }
@@ -220,7 +220,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     const revision = ++ticket;
     cycleLoading = true;
     message();
-    get("status").textContent = "Preparazione del giro…";
+    get("status").textContent = text("rider.preparing");
     sync();
     try {
       const data = await request({document:current(), configuration:report.configuration,
@@ -260,7 +260,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     showFrame(active, active.index);
     const delay = revolutionMs / active.frames.length;
     const start = performance.now() - active.index * delay;
-    get("status").textContent = "Riproduzione della pedalata. Un giro in cinque secondi.";
+    get("status").textContent = text("rider.playing");
     function tick(now) {
       if (playback !== active || !active.running || !dialog.open) return;
       const index = Math.max(0, Math.floor((now - start) / delay));
@@ -317,7 +317,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     if (invalid) {
       loading = false;
       get("result").hidden = true;
-      message("Controlla il valore di «" + invalid.parentElement.firstChild.textContent + "».");
+      message(text("rider.invalid", {label:invalid.parentElement.firstChild.textContent}));
       get("status").textContent = "";
       sync();
       return;
@@ -326,7 +326,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     const configuration = {...values(fields), torso_deg:torso.valueAsNumber,
       foot_motion:variable.checked ? values(pitch) : null};
     loading = true;
-    get("status").textContent = "Calcolo della posa…";
+    get("status").textContent = text("analysis.calculatingPose");
     sync();
     timer = setTimeout(() => calculate({configuration,phase_deg:phase.valueAsNumber}, revision), 100);
   }
@@ -340,7 +340,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     get("result").hidden = true;
     for (const details of dialog.querySelectorAll("details")) details.open = false;
     message();
-    get("status").textContent = "Lettura degli appoggi…";
+    get("status").textContent = text("rider.reading");
     get("gif-status").textContent = "";
     dialog.showModal();
     sync();
@@ -373,21 +373,21 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     pausePlayback();
     const revision = ++ticket;
     const active = () => revision === ticket && dialog.open;
-    const payload = {document:current(), configuration:report.configuration,
+    const payload = {document:current(), configuration:report.configuration, language:language(),
       phase_deg:report.phase_deg, frame_count:get("gif-frames").valueAsNumber};
     const settings = {width_px:get("gif-width").valueAsNumber, delay_ms:get("gif-delay").valueAsNumber,
       repeat:get("gif-repeat").checked};
     exporting = true;
-    get("gif-status").textContent = "Calcolo dei fotogrammi…";
+    get("gif-status").textContent = text("rider.gifFrames");
     sync();
     try {
       const scene = await requestAnimation("studio.rider_animation",payload);
       if (!active()) return;
-      get("gif-status").textContent = "Codifica del GIF…";
+      get("gif-status").textContent = text("steering.gifEncoding");
       const gif = await requestAnimation("studio.gif",{frames:scene.frames, settings});
       if (!active()) return;
       download(gif,"image/gif","pedalata-bikecraft.gif");
-      get("gif-status").textContent = "GIF della pedalata pronto.";
+      get("gif-status").textContent = text("rider.gifReady");
     } catch (error) {
       if (active()) get("gif-status").textContent = error.message;
     } finally {
@@ -412,7 +412,7 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
       if (applied && dialog.open) {
         saved = configuration !== null;
         if (report) report = {...report,saved};
-        get("status").textContent = saved ? "Impostazioni salvate nel progetto." : "Impostazioni rimosse dal progetto.";
+        get("status").textContent = text(saved ? "rider.saved" : "rider.removed");
       }
     } finally {
       saving = false;

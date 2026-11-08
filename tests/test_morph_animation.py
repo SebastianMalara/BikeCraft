@@ -166,6 +166,11 @@ def test_rider_gif_uses_fixed_camera_and_actual_ordered_poses():
     sequence = native_runtime.run('studio.rider_animation', payload)
     assert sequence['camera'] == 'side_xz'
     assert sequence['direction'] == 'decreasing_phase'
+    assert 'Pedivella destra · 17.3°' in sequence['frames'][0]
+    for language, label in [('en','Right crank · 17.3°'),('it','Pedivella destra · 17,3°')]:
+        translated = native_runtime.run('studio.rider_animation', {**payload, 'language':language})
+        assert label in translated.pop('frames')[0]
+        assert translated == {key:value for key,value in sequence.items() if key != 'frames'}
     assert sequence['revision'] == native_runtime.drawing_sheet(document)['sheet']['revision']
     assert sequence['configuration']['torso_deg'] == 50
     assert len({frame.split('>',1)[0] for frame in sequence['frames']}) == 1
