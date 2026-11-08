@@ -173,7 +173,7 @@ class FrameMiter(DocumentPayload):
     joint: MiterStudyJoint
     head_diameters_mm: tuple[float, float] | None = None
     measure_volume: StrictBool = False
-    template_language: Literal["it", "en", "de", "es"] = "it"
+    template_language: Literal["it", "en", "de", "es", "fr"] = "it"
     template_format: Literal["pdf", "dxf"] | None = None
     paper: Literal["a4", "a3", "letter"] | None = None
 

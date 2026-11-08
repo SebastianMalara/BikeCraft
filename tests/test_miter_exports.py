@@ -292,6 +292,28 @@ def test_spanish_miter_print_copy_preserves_machine_geometry(tmp_path):
         assert 'Imprima al 100 %' in extracted
 
 
+
+def test_french_miter_print_copy_preserves_scale_and_accents(tmp_path):
+    document = json.loads(ROAD.read_text())
+    italian = study(document, 'pdf')
+    french = study(document, 'pdf', template_language='fr')
+    assert 'Tube supérieur → douille de direction' in french['template_svg']
+    assert 'Contrôle d’impression · 100 mm' in french['template_svg']
+    assert re.search(r'Développé extérieur · [0-9]+,[0-9]{3} mm', french['template_svg'])
+    assert french['samples'] == italian['samples']
+    assert pdf_sizes(decode(italian)) == pdf_sizes(decode(french))
+    commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
+    assert re.findall(commands, decode(italian)) == re.findall(commands, decode(french))
+    assert decode(study(document, 'dxf')) == decode(study(document, 'dxf', template_language='fr'))
+    import shutil
+    if shutil.which('pdftotext'):
+        output = tmp_path/'french.pdf'
+        output.write_bytes(decode(french))
+        extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
+        assert 'Contrôle d’impression : 100 mm' in extracted
+        assert 'Imprimez à 100 %' in extracted
+
+
 def test_unknown_template_language_is_rejected():
-    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it, en, de or es'):
-        study(json.loads(ROAD.read_text()), 'pdf', template_language='fr')
+    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it, en, de, es or fr'):
+        study(json.loads(ROAD.read_text()), 'pdf', template_language='pt')
