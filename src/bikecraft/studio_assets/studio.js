@@ -720,7 +720,9 @@ miterEntry.addEventListener("click", () => {
 $("#close-miter").addEventListener("click", () => miterDialog.close());
 miterDialog.addEventListener("close", () => {
   clearMiter();
-  if (!miterEntry.disabled) miterEntry.focus();
+  if (!miterEntry.disabled && (document.activeElement === document.body || miterDialog.contains(document.activeElement))) {
+    miterEntry.focus();
+  }
 });
 for (const control of [miterJoint, miterHeadOverride]) {
   control.addEventListener("change", () => {

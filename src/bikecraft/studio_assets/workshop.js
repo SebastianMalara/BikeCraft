@@ -213,7 +213,9 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     snapshot = undefined;
     loadStatus.textContent = "";
     apply.disabled = false;
-    if (!entry.disabled) entry.focus();
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      entry.focus();
+    }
   });
   for (const name of ["fixture", "cutlist"]) {
     find("show-" + name).addEventListener("click", () => show(name));
