@@ -1,6 +1,6 @@
 import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
 
-export function bindProjectArchive({entry, dialog, current, request, openRevision, saved, download}) {
+export function bindProjectArchive({entry, dialog, current, request, openRevision, compareRevision, saved, download}) {
   const get = id => dialog.querySelector("#archive-" + id);
   const list = get("list");
   let ready = false;
@@ -56,6 +56,14 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
     actions.className = "actions";
     for (const [label, action] of [
       ["archive.open", () => openRevision(entry.revision, error)],
+      ["archive.compare", async button => {
+        const {document} = await request("get", {revision:entry.revision});
+        dialog.close();
+        compareRevision(document, entry.revision, () => {
+          dialog.showModal();
+          button.focus();
+        });
+      }],
       ["archive.download", async () => {
         const {document} = await request("get", {revision:entry.revision});
         download(JSON.stringify(document) + "\n", "application/json", "bikecraft-" + entry.revision.slice(0,12) + ".json");
@@ -67,7 +75,7 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
       bindMessage(button, label);
       bindAriaLabel(button, "archive.action", () => ({action:text(label), name:entry.name, revision:entry.revision.slice(0,12)}));
       button.addEventListener("click", async () => {
-        await perform(action);
+        await perform(() => action(button));
         if (dialog.open && get("error").hidden) button.focus();
       });
       actions.append(button);

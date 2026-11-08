@@ -389,6 +389,7 @@ const projectArchive = bindProjectArchive({
     syncControls();
     status({id:"archive.saved"});
   },
+  compareRevision: (document, revision, restore) => drawingComparison.openArchive(document, revision, restore),
   openRevision: async (revision, reportError) => {
     if (dirty && !window.confirm(text("archive.discard"))) return;
     await replaceProject(async (view, ticket) => {

@@ -2,7 +2,7 @@
 
 In Studio apri **Progetto → Archivio progetti** e scegli **Archivia revisione corrente**. L’archivio conserva una copia del documento risolto. Ripetere il salvataggio della stessa revisione restituisce la voce esistente. Dopo una modifica puoi archiviare un’altra revisione mantenendo la precedente.
 
-**Cerca per nome** filtra le revisioni. Le più recenti appaiono per prime. Ogni voce mostra nome, tipo, data e le prime dodici cifre dell’identificatore. **Apri** carica la revisione come progetto salvato. **Scarica JSON** scarica il documento di quella revisione senza cambiare il progetto aperto. Chi riceve il JSON lo apre dal normale comando **Apri JSON**. Il file contiene il progetto completo.
+**Cerca per nome** filtra le revisioni. Le più recenti appaiono per prime. Ogni voce mostra nome, tipo, data e le prime dodici cifre dell’identificatore. **Apri** carica la revisione come progetto salvato. **Confronta** usa la revisione selezionata come riferimento rispetto al progetto corrente, senza aprirla né modificare la cronologia di annullamento. L’identificatore di archivio compare nel confronto; alla chiusura si torna alla riga. **Scarica JSON** scarica il documento di quella revisione senza cambiare il progetto aperto. Chi riceve il JSON lo apre dal normale comando **Apri JSON**. Il file contiene il progetto completo.
 
 ## CLI e MCP
 

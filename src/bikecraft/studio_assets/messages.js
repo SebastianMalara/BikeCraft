@@ -2260,6 +2260,8 @@ export const messages = {
   "appearance.apply": {"it": "Applica livrea", "en": "Apply finish"},
   "archive.frame": {"it": "Telaio", "en": "Frame"},
   "archive.assembly": {"it": "Assieme", "en": "Assembly"},
+  "archive.compare": {"it": "Confronta", "en": "Compare"},
+  "comparison.archiveReference": {"it": "Revisione archiviata · {revision}", "en": "Archived revision · {revision}"},
   "archive.open": {"it": "Apri", "en": "Open"},
   "archive.download": {"it": "Scarica JSON", "en": "Download JSON"},
   "archive.action": {"it": "{action} · {name} · {revision}", "en": "{action} · {name} · {revision}"},

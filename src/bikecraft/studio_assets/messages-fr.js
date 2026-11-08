@@ -2260,6 +2260,8 @@ export const french = {
   "appearance.apply": "Appliquer la finition",
   "archive.frame": "Cadre",
   "archive.assembly": "Assemblage",
+  "archive.compare": "Comparer",
+  "comparison.archiveReference": "Révision archivée · {revision}",
   "archive.open": "Ouvrir",
   "archive.download": "Télécharger le JSON",
   "archive.action": "{action} · {name} · {revision}",

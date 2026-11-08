@@ -2178,6 +2178,25 @@ async function exerciseProjectArchive(page) {
   await save.press('Enter');
   await status.filter({hasText:'Revisione archiviata.'}).waitFor();
   assert.equal(await rows.count(),2);
+  const compare = rows.getByRole('button',{name:new RegExp('^Confronta.*' + reference)});
+  await page.route('**/api/archive/get', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
+  await compare.press('Enter');
+  await archive.getByRole('alert').filter({hasText:'Archivio non disponibile'}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),updated.document);
+  await compare.press('Enter');
+  const comparison = page.getByRole('dialog',{name:'Confronta'});
+  await comparison.getByRole('status').filter({hasText:'Revisione archiviata · ' + reference}).waitFor();
+  await comparison.locator('#comparison-legend').filter({hasText:'Revisione archiviata · ' + reference}).waitFor();
+  assert.equal(await comparison.evaluate(el => el.scrollWidth <= el.clientWidth),true);
+  await comparison.locator('#comparison-revision-options > summary').press('Enter');
+  await comparison.locator('#comparison-anchor').selectOption('rear_axle');
+  await comparison.locator('#comparison-legend').filter({hasText:'Revisione archiviata · ' + reference}).waitFor();
+  assert.equal(await archive.isVisible(),false);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),updated.document);
+  await comparison.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await archive.waitFor({state:'visible'});
+  assert.equal(await archive.evaluate(el => el.scrollWidth <= el.clientWidth),true);
+  assert.equal(await compare.evaluate(el => el === document.activeElement),true);
   const close = archive.getByRole('button',{name:'Chiudi'});
   await close.evaluate(button => {
     const dialog = button.closest('dialog');
@@ -2191,6 +2210,10 @@ async function exerciseProjectArchive(page) {
   await close.press('Enter');
   await page.waitForFunction(() => document.querySelector('#project-archive-dialog')?.dataset.focusPreserved);
   assert.equal(await page.locator('#project-archive-dialog').getAttribute('data-focus-preserved'),'true');
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(undone.effective_geometry.reach,original.effective_geometry.reach);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.equal(redone.effective_geometry.reach,updated.effective_geometry.reach);
   await page.reload();
   await waitUntilReady(page);
   const unsaved = await editAndReadPreview(page, () => page.locator('#field-reach').fill('407'));

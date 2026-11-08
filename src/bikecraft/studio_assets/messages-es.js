@@ -2260,6 +2260,8 @@ export const spanish = {
   "appearance.apply": "Aplicar acabado",
   "archive.frame": "Cuadro",
   "archive.assembly": "Conjunto",
+  "archive.compare": "Comparar",
+  "comparison.archiveReference": "Revisión archivada · {revision}",
   "archive.open": "Abrir",
   "archive.download": "Descargar JSON",
   "archive.action": "{action} · {name} · {revision}",

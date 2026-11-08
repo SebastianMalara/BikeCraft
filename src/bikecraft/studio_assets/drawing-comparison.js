@@ -137,10 +137,12 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   const points = [pointFields("A", "rear_axle"), pointFields("B", "front_axle")];
   $("#comparison-point-fields").append(...points.map(point => point.field));
   let reference;
+  let referenceArchiveRevision;
   let photo;
   let result;
   let pending = false;
   let opening = 0;
+  let returnToArchive;
 
   const isPhoto = () => mode.value === "photo";
   const controls = [mode, anchor, jsonFile, imageFile, capture, pickPoint,
@@ -185,7 +187,10 @@ export function bindDrawingComparison({entry, dialog, current, language, request
       project:layer.project, revision:layer.revision.slice(0, 12),
     });
     const labels = rendered ? [layerLabel("legendCurrent", rendered)] : [];
-    if (other) labels.push(layerLabel("legendReference", other));
+    if (other) {
+      labels.push(layerLabel("legendReference", other));
+      if (referenceArchiveRevision) labels.push(text("comparison.archiveReference", {revision:referenceArchiveRevision.slice(0, 12)}));
+    }
     if (alignedPhoto) labels.push(text("comparison.legendPhoto", {
       file:photo.name, scale:number(alignedPhoto.scale_mm_per_px, 3),
     }));
@@ -242,7 +247,7 @@ export function bindDrawingComparison({entry, dialog, current, language, request
     }
   }
 
-  function refresh(candidate = reference, success = "", trigger, replace = false) {
+  function refresh(candidate = reference, success = "", trigger, replace = false, archivedRevision = null) {
     perform(async active => {
       const payload = {current:current(), anchor:anchor.value, language:language()};
       if (!isPhoto() && candidate) payload.reference = candidate;
@@ -251,6 +256,7 @@ export function bindDrawingComparison({entry, dialog, current, language, request
       result = response;
       if (replace) {
         reference = candidate;
+        referenceArchiveRevision = archivedRevision;
         morphStatus.textContent = "";
       }
       paint();
@@ -258,8 +264,10 @@ export function bindDrawingComparison({entry, dialog, current, language, request
     }, trigger);
   }
 
-  entry.addEventListener("click", () => {
+  function open(candidate = reference, archivedRevision = null, returnFocus = null) {
     result = undefined;
+    returnToArchive = returnFocus;
+    if (archivedRevision) mode.value = "revision";
     $("#comparison-revision-options").open = false;
     templatePanel.open = false;
     differences.open = false;
@@ -267,10 +275,17 @@ export function bindDrawingComparison({entry, dialog, current, language, request
     morphStatus.textContent = "";
     paint();
     dialog.showModal();
-    refresh(reference, "", mode);
-  });
+    refresh(candidate, archivedRevision ? text("comparison.archiveReference", {revision:archivedRevision.slice(0, 12)}) : "", mode, Boolean(archivedRevision), archivedRevision);
+  }
+  entry.addEventListener("click", () => open());
   $("#comparison-close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => { opening++; entry.focus(); });
+  dialog.addEventListener("close", () => {
+    opening++;
+    const restore = returnToArchive;
+    returnToArchive = null;
+    if (restore) restore();
+    else entry.focus();
+  });
   mode.addEventListener("change", () => {
     morphStatus.textContent = "";
     result = undefined;
@@ -297,6 +312,7 @@ export function bindDrawingComparison({entry, dialog, current, language, request
       const response = await request("studio.compare", {current:current(), reference:candidate, anchor:anchor.value, language:language()});
       if (!active()) return;
       reference = candidate;
+      referenceArchiveRevision = null;
       morphStatus.textContent = "";
       result = response;
       paint();
@@ -475,5 +491,6 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   saveDeltas.addEventListener("click", () => {
     if (!saveDeltas.disabled) download(result.csv, "text/csv;charset=utf-8", "differenze-revisioni.csv");
   });
-  return {setReady(ready) { entry.disabled = !ready; }};
+  return {openArchive: (document, revision, restore) => open(document, revision, restore),
+    setReady(ready) { entry.disabled = !ready; }};
 }

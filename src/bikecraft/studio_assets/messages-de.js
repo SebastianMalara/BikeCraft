@@ -2260,6 +2260,8 @@ export const german = {
   "appearance.apply": "Gestaltung anwenden",
   "archive.frame": "Rahmen",
   "archive.assembly": "Baugruppe",
+  "archive.compare": "Vergleichen",
+  "comparison.archiveReference": "Archivierte Revision · {revision}",
   "archive.open": "Öffnen",
   "archive.download": "JSON herunterladen",
   "archive.action": "{action} · {name} · {revision}",
