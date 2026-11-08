@@ -264,8 +264,8 @@
               <button id="open-workshop" type="button" data-l10n="shop.open" disabled>Quote e distinta</button>
             </section>
             <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
-              <h3 id="miter-entry-title">Sgolature</h3>
-              <button id="open-miter" type="button" disabled>Studia una giunzione</button>
+              <h3 id="miter-entry-title" data-l10n="miter.entry.heading">Sgolature</h3>
+              <button id="open-miter" type="button" disabled data-l10n="miter.entry.open">Studia una giunzione</button>
               <button id="open-miter-cnc" type="button" disabled>Simula percorso CNC</button>
             </section>
             <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
@@ -1863,66 +1863,66 @@
     </div>
   </dialog>
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
-    <h2 id="miter-title">Studio di sgolatura</h2>
-    <p id="miter-help">Scegli una giunzione per studiare i contorni di taglio. Per i ponticelli curvi puoi applicare la sgolatura al modello 3D.</p>
+    <h2 id="miter-title" data-l10n="miter.title">Studio di sgolatura</h2>
+    <p id="miter-help" data-l10n="miter.help">Scegli una giunzione per studiare i contorni di taglio. Per i ponticelli curvi puoi applicare la sgolatura al modello 3D.</p>
     <form id="miter-form">
-      <label class="editor-label" for="miter-joint">Giunzione</label>
+      <label class="editor-label" for="miter-joint" data-l10n="miter.joint">Giunzione</label>
       <select id="miter-joint" autofocus>
-        <option value="top_head">Orizzontale → sterzo</option>
-        <option value="top_seat">Orizzontale → piantone</option>
-        <option value="down_head">Obliquo → sterzo</option>
-        <option value="down_bb">Obliquo → solo movimento centrale</option>
-        <option value="down_bb_seat">Obliquo → movimento e piantone</option>
+        <option value="top_head" data-l10n="miter.joint.top_head">Orizzontale → sterzo</option>
+        <option value="top_seat" data-l10n="miter.joint.top_seat">Orizzontale → piantone</option>
+        <option value="down_head" data-l10n="miter.joint.down_head">Obliquo → sterzo</option>
+        <option value="down_bb" data-l10n="miter.joint.down_bb">Obliquo → solo movimento centrale</option>
+        <option value="down_bb_seat" data-l10n="miter.joint.down_bb_seat">Obliquo → movimento e piantone</option>
         <optgroup id="miter-rear-joints" label="Carro dichiarato" hidden disabled>
-          <option value="seat_left_seat">Fodero alto sinistro → piantone</option>
-          <option value="seat_drive_seat">Fodero alto destro → piantone</option>
-          <option value="chain_left_bb">Fodero basso sinistro → movimento</option>
-          <option value="chain_drive_bb">Fodero basso destro → movimento</option>
-          <option value="seat_left_dropout" data-hood-side="left" hidden disabled>Fodero alto sinistro → forcellino</option>
-          <option value="seat_drive_dropout" data-hood-side="drive" hidden disabled>Fodero alto destro → forcellino</option>
-          <option value="chain_left_dropout" data-hood-side="left" hidden disabled>Fodero basso sinistro → forcellino</option>
-          <option value="chain_drive_dropout" data-hood-side="drive" hidden disabled>Fodero basso destro → forcellino</option>
+          <option value="seat_left_seat" data-l10n="miter.joint.seat_left_seat">Fodero alto sinistro → piantone</option>
+          <option value="seat_drive_seat" data-l10n="miter.joint.seat_drive_seat">Fodero alto destro → piantone</option>
+          <option value="chain_left_bb" data-l10n="miter.joint.chain_left_bb">Fodero basso sinistro → movimento</option>
+          <option value="chain_drive_bb" data-l10n="miter.joint.chain_drive_bb">Fodero basso destro → movimento</option>
+          <option value="seat_left_dropout" data-hood-side="left" hidden disabled data-l10n="miter.joint.seat_left_dropout">Fodero alto sinistro → forcellino</option>
+          <option value="seat_drive_dropout" data-hood-side="drive" hidden disabled data-l10n="miter.joint.seat_drive_dropout">Fodero alto destro → forcellino</option>
+          <option value="chain_left_dropout" data-hood-side="left" hidden disabled data-l10n="miter.joint.chain_left_dropout">Fodero basso sinistro → forcellino</option>
+          <option value="chain_drive_dropout" data-hood-side="drive" hidden disabled data-l10n="miter.joint.chain_drive_dropout">Fodero basso destro → forcellino</option>
         </optgroup>
         <optgroup id="miter-bridge-joints" label="Ponticelli" hidden disabled>
-          <option value="chain_bridge_drive" data-bridge="chain_bridge">Ponticello basso → fodero lato trasmissione</option>
-          <option value="chain_bridge_left" data-bridge="chain_bridge">Ponticello basso → fodero sinistro</option>
-          <option value="seat_bridge_drive" data-bridge="seat_bridge">Ponticello alto → fodero lato trasmissione</option>
-          <option value="seat_bridge_left" data-bridge="seat_bridge">Ponticello alto → fodero sinistro</option>
+          <option value="chain_bridge_drive" data-bridge="chain_bridge" data-l10n="miter.joint.chain_bridge_drive">Ponticello basso → fodero lato trasmissione</option>
+          <option value="chain_bridge_left" data-bridge="chain_bridge" data-l10n="miter.joint.chain_bridge_left">Ponticello basso → fodero sinistro</option>
+          <option value="seat_bridge_drive" data-bridge="seat_bridge" data-l10n="miter.joint.seat_bridge_drive">Ponticello alto → fodero lato trasmissione</option>
+          <option value="seat_bridge_left" data-bridge="seat_bridge" data-l10n="miter.joint.seat_bridge_left">Ponticello alto → fodero sinistro</option>
         </optgroup>
       </select>
-      <p id="miter-rear-hint">Dichiara il carro per calcolare le dime dei foderi.</p>
-      <p id="miter-hood-hint" hidden>Per le giunzioni lato forcellino mancanti, indica la superficie d’innesto in Modifica carro.</p>
-      <p id="miter-hood-note" hidden>La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.</p>
-      <button type="submit" id="compute-miter">Calcola dima</button>
+      <p id="miter-rear-hint" data-l10n="miter.rearHint">Dichiara il carro per calcolare le dime dei foderi.</p>
+      <p id="miter-hood-hint" hidden data-l10n="miter.hoodHint">Per le giunzioni lato forcellino mancanti, indica la superficie d’innesto in Modifica carro.</p>
+      <p id="miter-hood-note" hidden data-l10n="miter.hood.cylinder">La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.</p>
+      <button type="submit" id="compute-miter" data-l10n="miter.compute.template">Calcola dima</button>
       <details id="miter-head-options" class="advanced-controls">
-        <summary>Diametri dello sterzo per la dima</summary>
-        <label class="choice"><input id="miter-head-override" type="checkbox"> Usa diametri di studio</label>
+        <summary data-l10n="miter.head.options">Diametri dello sterzo per la dima</summary>
+        <label class="choice" data-l10n="miter.head.override"><input id="miter-head-override" type="checkbox"> Usa diametri di studio</label>
         <fieldset id="miter-head-diameters" class="input-grid" disabled>
-          <label>Diametro inferiore (mm)<input id="miter-head-lower" type="number" min="30" max="90" step="any" required></label>
-          <label>Diametro superiore (mm)<input id="miter-head-upper" type="number" min="30" max="90" step="any" required></label>
+          <label data-l10n="miter.head.lower">Diametro inferiore (mm)<input id="miter-head-lower" type="number" min="30" max="90" step="any" required></label>
+          <label data-l10n="miter.head.upper">Diametro superiore (mm)<input id="miter-head-upper" type="number" min="30" max="90" step="any" required></label>
         </fieldset>
-        <p>I due valori definiscono il profilo conico usato per anteprima e file della dima.</p>
+        <p data-l10n="miter.head.optionsHelp">I due valori definiscono il profilo conico usato per anteprima e file della dima.</p>
       </details>
     </form>
     <p id="miter-status" role="status"></p>
     <section id="miter-result" aria-labelledby="miter-result-title" hidden>
-      <h3 id="miter-result-title" tabindex="-1">Anteprima dima</h3>
+      <h3 id="miter-result-title" tabindex="-1" data-l10n="miter.preview.title">Anteprima dima</h3>
       <p id="miter-measurements"></p>
       <div id="miter-preview"></div>
       <details id="miter-head-setup" class="advanced-controls" hidden>
-        <summary>Quote per il pretaglio allo sterzo</summary>
+        <summary data-l10n="miter.head.precut">Quote per il pretaglio allo sterzo</summary>
         <p id="miter-head-edges"></p>
         <p id="miter-precut-reference"></p>
       </details>
       <div id="miter-export-options" class="input-grid">
-        <label for="miter-format">Formato dima
+        <label for="miter-format" data-l10n="miter.export.format">Formato dima
           <select id="miter-format" aria-describedby="miter-scale">
-            <option value="svg">SVG vettoriale</option>
-            <option value="pdf">PDF per la stampa</option>
-            <option value="dxf">DXF per CAD</option>
+            <option value="svg" data-l10n="miter.export.svg">SVG vettoriale</option>
+            <option value="pdf" data-l10n="miter.export.pdf">PDF per la stampa</option>
+            <option value="dxf" data-l10n="miter.export.dxf">DXF per CAD</option>
           </select>
         </label>
-        <label id="miter-paper-field" for="miter-paper" hidden>Formato carta
+        <label id="miter-paper-field" for="miter-paper" hidden data-l10n="miter.export.paper">Formato carta
           <select id="miter-paper">
             <option value="a4">A4</option>
             <option value="a3">A3</option>
@@ -1934,35 +1934,35 @@
       <p id="miter-export-status" role="status"></p>
     </section>
     <details id="miter-build-options" class="advanced-controls">
-      <summary>Applica sgolature al modello 3D</summary>
-      <p>Genera una nuova revisione con le giunzioni selezionate. Calcola prima il taglio o la dima. I tagli usano i diametri del progetto e il disegno resta modificabile.</p>
+      <summary data-l10n="miter.build.options">Applica sgolature al modello 3D</summary>
+      <p data-l10n="miter.build.help">Genera una nuova revisione con le giunzioni selezionate. Calcola prima il taglio o la dima. I tagli usano i diametri del progetto e il disegno resta modificabile.</p>
       <fieldset id="miter-build-selection">
-        <legend>Giunzioni da tagliare</legend>
-        <label><input type="checkbox" value="top_head"> Orizzontale → sterzo</label>
-        <label><input type="checkbox" value="top_seat"> Orizzontale → piantone</label>
-        <label><input type="checkbox" value="down_head"> Obliquo → sterzo</label>
-        <label><input type="checkbox" value="down_bb"> Obliquo → solo movimento centrale</label>
-        <label><input type="checkbox" value="down_bb_seat"> Obliquo → movimento e piantone</label>
-        <small>Per l’estremità inferiore dell’obliquo puoi scegliere un solo profilo.</small>
+        <legend data-l10n="miter.build.selection">Giunzioni da tagliare</legend>
+        <label data-l10n="miter.joint.top_head"><input type="checkbox" value="top_head"> Orizzontale → sterzo</label>
+        <label data-l10n="miter.joint.top_seat"><input type="checkbox" value="top_seat"> Orizzontale → piantone</label>
+        <label data-l10n="miter.joint.down_head"><input type="checkbox" value="down_head"> Obliquo → sterzo</label>
+        <label data-l10n="miter.joint.down_bb"><input type="checkbox" value="down_bb"> Obliquo → solo movimento centrale</label>
+        <label data-l10n="miter.joint.down_bb_seat"><input type="checkbox" value="down_bb_seat"> Obliquo → movimento e piantone</label>
+        <small data-l10n="miter.build.lowerHint">Per l’estremità inferiore dell’obliquo puoi scegliere un solo profilo.</small>
         <div id="miter-rear-build-choices" hidden>
-          <label><input type="checkbox" value="seat_left_seat" disabled> Fodero alto sinistro → piantone</label>
-          <label><input type="checkbox" value="seat_drive_seat" disabled> Fodero alto destro → piantone</label>
-          <label><input type="checkbox" value="chain_left_bb" disabled> Fodero basso sinistro → movimento</label>
-          <label><input type="checkbox" value="chain_drive_bb" disabled> Fodero basso destro → movimento</label>
-          <label hidden><input type="checkbox" value="seat_left_dropout" disabled> Fodero alto sinistro → forcellino</label>
-          <label hidden><input type="checkbox" value="seat_drive_dropout" disabled> Fodero alto destro → forcellino</label>
-          <label hidden><input type="checkbox" value="chain_left_dropout" disabled> Fodero basso sinistro → forcellino</label>
-          <label hidden><input type="checkbox" value="chain_drive_dropout" disabled> Fodero basso destro → forcellino</label>
-          <label hidden><input type="checkbox" value="chain_bridge_drive" data-bridge="chain_bridge" disabled> Ponticello basso → fodero lato trasmissione</label>
-          <label hidden><input type="checkbox" value="chain_bridge_left" data-bridge="chain_bridge" disabled> Ponticello basso → fodero sinistro</label>
-          <label hidden><input type="checkbox" value="seat_bridge_drive" data-bridge="seat_bridge" disabled> Ponticello alto → fodero lato trasmissione</label>
-          <label hidden><input type="checkbox" value="seat_bridge_left" data-bridge="seat_bridge" disabled> Ponticello alto → fodero sinistro</label>
+          <label data-l10n="miter.joint.seat_left_seat"><input type="checkbox" value="seat_left_seat" disabled> Fodero alto sinistro → piantone</label>
+          <label data-l10n="miter.joint.seat_drive_seat"><input type="checkbox" value="seat_drive_seat" disabled> Fodero alto destro → piantone</label>
+          <label data-l10n="miter.joint.chain_left_bb"><input type="checkbox" value="chain_left_bb" disabled> Fodero basso sinistro → movimento</label>
+          <label data-l10n="miter.joint.chain_drive_bb"><input type="checkbox" value="chain_drive_bb" disabled> Fodero basso destro → movimento</label>
+          <label hidden data-l10n="miter.joint.seat_left_dropout"><input type="checkbox" value="seat_left_dropout" disabled> Fodero alto sinistro → forcellino</label>
+          <label hidden data-l10n="miter.joint.seat_drive_dropout"><input type="checkbox" value="seat_drive_dropout" disabled> Fodero alto destro → forcellino</label>
+          <label hidden data-l10n="miter.joint.chain_left_dropout"><input type="checkbox" value="chain_left_dropout" disabled> Fodero basso sinistro → forcellino</label>
+          <label hidden data-l10n="miter.joint.chain_drive_dropout"><input type="checkbox" value="chain_drive_dropout" disabled> Fodero basso destro → forcellino</label>
+          <label hidden data-l10n="miter.joint.chain_bridge_drive"><input type="checkbox" value="chain_bridge_drive" data-bridge="chain_bridge" disabled> Ponticello basso → fodero lato trasmissione</label>
+          <label hidden data-l10n="miter.joint.chain_bridge_left"><input type="checkbox" value="chain_bridge_left" data-bridge="chain_bridge" disabled> Ponticello basso → fodero sinistro</label>
+          <label hidden data-l10n="miter.joint.seat_bridge_drive"><input type="checkbox" value="seat_bridge_drive" data-bridge="seat_bridge" disabled> Ponticello alto → fodero lato trasmissione</label>
+          <label hidden data-l10n="miter.joint.seat_bridge_left"><input type="checkbox" value="seat_bridge_left" data-bridge="seat_bridge" disabled> Ponticello alto → fodero sinistro</label>
         </div>
       </fieldset>
-      <button id="start-miter-build" type="button" disabled>Genera 3D con sgolature</button>
+      <button id="start-miter-build" type="button" disabled data-l10n="miter.build.start">Genera 3D con sgolature</button>
     </details>
     <div class="actions">
-      <button id="close-miter" type="button">Chiudi</button>
+      <button id="close-miter" type="button" data-l10n="common.close">Chiudi</button>
       <button id="download-miter" class="primary" type="button" disabled>Scarica SVG 1:1</button>
     </div>
   </dialog>

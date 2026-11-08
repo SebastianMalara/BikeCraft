@@ -698,21 +698,18 @@ const miterHeadOverride = $("#miter-head-override");
 const miterHeadDiameters = [$("#miter-head-lower"), $("#miter-head-upper")];
 function syncMiterHeadOptions() {
   miterHeadOptions.hidden = !miterJoint.value.endsWith("_head");
-  $("#miter-head-diameters").disabled = miterHeadOptions.hidden || !miterHeadOverride.checked;
+  const disabled = miterHeadOptions.hidden || !miterHeadOverride.checked;
+  $("#miter-head-diameters").disabled = disabled;
+  if (disabled) for (const field of miterHeadDiameters) field.removeAttribute("aria-invalid");
 }
 const miterDownload = $("#download-miter");
 const miterFormat = $("#miter-format");
 const miterPaper = $("#miter-paper");
 const miterExportStatus = $("#miter-export-status");
-const miterExportHelp = {
-  svg: "L’SVG è in millimetri. Stampa al 100% e misura il riferimento da 100 mm sul foglio.",
-  pdf: "Stampa a dimensioni effettive. Se la dima occupa più fogli, allinea le croci. Controlla il riferimento da 100 mm.",
-  dxf: "Unità in millimetri. Contorni, riferimenti di orientamento e controllo scala sono su layer separati.",
-};
 function syncMiterExport() {
   $("#miter-paper-field").hidden = miterFormat.value !== "pdf";
-  $("#miter-scale").textContent = miterExportHelp[miterFormat.value];
-  miterDownload.textContent = `Scarica ${miterFormat.value.toUpperCase()} 1:1`;
+  bindMessage($("#miter-scale"), "miter.export." + miterFormat.value + "Help");
+  bindMessage(miterDownload, "miter.export.download", {format:miterFormat.value.toUpperCase()});
   miterDownload.hidden = isCurvedBridgeMiter();
   miterDownload.disabled = !currentMiter?.template_svg || miterExportPending;
 }
@@ -720,7 +717,7 @@ for (const control of [miterFormat, miterPaper]) {
   control.addEventListener("change", () => {
     miterExportRevision++;
     miterExportPending = false;
-    miterExportStatus.textContent = "";
+    bindMessage(miterExportStatus);
     syncMiterExport();
   });
 }
@@ -738,10 +735,9 @@ function syncMiterBuild() {
   hoodNote.hidden = !isDropoutMiter();
   const choice = miterChoices.find(item => item.value === miterJoint.value);
   const dropoutStudyOnly = isDropoutMiter() && choice?.disabled !== false;
-  hoodNote.textContent = miterJoint.selectedOptions[0]?.hasAttribute("data-flange")
-    ? (dropoutStudyOnly ? "Per applicare la sgolatura al 3D, indica lo spessore radiale della flangia in Modifica carro."
-      : "Il calcolo usa il settore impostato per questo fodero in Modifica carro.")
-    : "La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.";
+  bindMessage(hoodNote, miterJoint.selectedOptions[0]?.hasAttribute("data-flange")
+    ? (dropoutStudyOnly ? "miter.hood.thickness" : "miter.hood.sector")
+    : "miter.hood.cylinder");
   miterBuildOptions.hidden = dropoutStudyOnly || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
@@ -776,19 +772,21 @@ function clearMiter() {
   currentMiterPayload = undefined;
   miterExportRevision++;
   miterExportPending = false;
-  miterExportStatus.textContent = "";
-  miterStatus.textContent = "";
+  bindMessage(miterExportStatus);
+  bindMessage(miterStatus);
   miterResult.hidden = true;
   miterPreview.replaceChildren();
   miterHeadSetup.hidden = true;
   miterButton.disabled = false;
-  miterButton.textContent = isCurvedBridgeMiter() ? "Calcola taglio 3D" : "Calcola dima";
+  bindMessage(miterButton, isCurvedBridgeMiter() ? "miter.compute.cut" : "miter.compute.template");
   $("#miter-hood-hint").hidden = isBridgeMiter() || miterRearJoints.disabled
     || !miterRearJoints.querySelector("[data-hood-side][disabled]");
   syncMiterExport();
   syncMiterBuild();
 }
 miterEntry.addEventListener("click", () => {
+  miterRearJoints.label = text("miter.group.rear");
+  miterBridgeJoints.label = text("miter.group.bridge");
   miterBuildOptions.open = false;
   miterHeadOptions.open = false;
   miterHeadSetup.open = false;
@@ -843,15 +841,47 @@ for (const control of [miterJoint, miterHeadOverride]) {
     clearMiter();
   });
 }
-for (const field of miterHeadDiameters) field.addEventListener("input", clearMiter);
+for (const field of miterHeadDiameters) {
+  field.addEventListener("input", () => {
+    if (field.validity.valid) field.removeAttribute("aria-invalid");
+    clearMiter();
+  });
+}
+$("#miter-form").addEventListener("invalid", ({target}) => {
+  miterHeadOptions.open = true;
+  target.setAttribute("aria-invalid", "true");
+  bindMessage(miterStatus, "miter.error.headRange");
+}, true);
 const miterErrors = [
-  ["Miter development requires", "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."],
-  ["round seat target", "Per questa dima serve un piantone circolare a diametro esterno costante."],
-  ["straight mating stay segment", "Il tratto del fodero non è risolto. Controlla la posizione dell’attacco."],
-  ["curved mating stay segment end", "Il taglio può raggiungere il bordo della curva. Sposta il ponticello su un tratto con più spazio per l’innesto."],
-  ["may reach a mating stay segment end", "Il taglio può raggiungere il bordo del tratto diritto. Sposta il ponticello più lontano dalla curva o dal capo del fodero."],
-  ["cannot prove one continuous cut", "Il taglio continuo non è verificabile. Controlla la sezione, il raggio e la posizione del ponticello."],
+  ["Miter development requires", "miter.error.development"],
+  ["round seat target", "miter.error.seat"],
+  ["straight mating stay segment", "miter.error.stay"],
+  ["curved mating stay segment end", "miter.error.curvedEdge"],
+  ["may reach a mating stay segment end", "miter.error.straightEdge"],
+  ["cannot prove one continuous cut", "miter.error.continuity"],
 ];
+// Translate the in-app copy. Downloads still use the original template bytes.
+function localizeMiterPreview(joint) {
+  if (preferences.current().ui_language !== "en") return;
+  const svg = miterPreview.querySelector("svg");
+  const jointLabel = text("miter.joint." + joint);
+  svg.setAttribute("aria-label", jointLabel);
+  const captions = {
+    "Esterno continuo · interno tratteggiato · stampa al 100%": "miter.preview.legend",
+    "Il profilo raggiunge un bordo del tubo bersaglio.": "miter.preview.edge",
+    Alto:"miter.preview.top", Basso:"miter.preview.bottom",
+    "Controllo stampa · 100 mm":"miter.preview.ruler",
+  };
+  for (const node of svg.querySelectorAll("text")) {
+    const caption = node.textContent;
+    const extent = /^(Settore conico · Ingombro|Sviluppo esterno ·) ([0-9.]+) mm$/.exec(caption);
+    if (caption.endsWith(" · Studio di sgolatura")) node.textContent = text("miter.preview.joint", {joint:jointLabel});
+    else if (extent) node.textContent = text(extent[1].startsWith("Settore") ? "miter.preview.sector" : "miter.preview.wrap",
+      {size:decimal(Number(extent[2]), 3)});
+    else if (captions[caption]) node.textContent = text(captions[caption]);
+  }
+}
+
 $("#miter-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   clearMiter();
@@ -861,26 +891,26 @@ $("#miter-form").addEventListener("submit", async (event) => {
     payload.head_diameters_mm = miterHeadDiameters.map(field => field.valueAsNumber);
   }
   miterButton.disabled = true;
-  miterStatus.textContent = "Calcolo del profilo…";
+  bindMessage(miterStatus, "miter.status.calculating");
   try {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
     const sector = result.target.flange_sector;
     const curvedBridge = result.source.path_kind === "arc" && result.status === "lateral_contact";
     if (!result.template_svg && !curvedBridge) {
-      miterStatus.textContent = sector?.status === "outside_sector"
-        ? "Il profilo supera il settore dichiarato. Controlla l’angolo centrale, l’ampiezza e l’attacco del fodero."
+      bindMessage(miterStatus, sector?.status === "outside_sector"
+        ? "miter.status.outsideSector"
         : sector?.status === "axial_edge"
-        ? "L’impronta tocca o supera un limite laterale della flangia. Controlla i limiti Y e l’attacco del fodero."
+        ? "miter.status.axialEdge"
         : sector?.status === "unresolved_footprint"
-        ? "Il calcolo non riesce a delimitare l’impronta. Controlla il diametro della flangia e l’attacco del fodero."
+        ? "miter.status.unresolvedFootprint"
         : isDropoutMiter()
-        ? "La sgolatura è incompleta. Controlla il cilindro d’innesto e che il taglio rientri nel tratto rettilineo finale."
+        ? "miter.status.incompleteDropout"
         : isBridgeMiter()
-        ? "Il contorno non si chiude sul fodero. Controlla diametri e posizione del ponticello sul tratto diritto."
+        ? "miter.status.incompleteBridge"
         : isRearMiter()
-        ? "La sgolatura è incompleta. Controlla l’attacco del fodero e che il taglio rientri nel tratto rettilineo iniziale."
-        : "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
+        ? "miter.status.incompleteRear"
+        : "miter.status.incomplete");
       return;
     }
     currentMiter = result;
@@ -891,26 +921,25 @@ $("#miter-form").addEventListener("submit", async (event) => {
       enforceLowerMiterChoice(choice);
     }
     syncMiterBuild();
-    miterStatus.textContent = curvedBridge
-      ? "Contorni calcolati per il modello 3D. Un ponticello curvo non ha una dima piana 1:1."
+    bindMessage(miterStatus, curvedBridge
+      ? "miter.status.curved"
       : result.status === "target_end_contact"
-      ? "La sgolatura raggiunge il bordo del tubo bersaglio. Verifica la giunzione sul pezzo reale."
+      ? "miter.status.targetEdge"
       : sector?.status === "within_sector"
-      ? "I profili rientrano nel settore dichiarato. Verifica la giunzione sul pezzo reale."
-      : "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.";
-    const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-    const [low, high] = result.outer_depth_range_mm.map(mm.format);
+      ? "miter.status.withinSector"
+      : "miter.status.calculated");
+    const [low, high] = result.outer_depth_range_mm.map(value => number(value));
     const resultTitle = $("#miter-result-title");
-    resultTitle.textContent = curvedBridge ? "Taglio del ponticello curvo" : "Anteprima dima";
+    bindMessage(resultTitle, curvedBridge ? "miter.preview.curvedTitle" : "miter.preview.title");
     $("#miter-export-options").hidden = curvedBridge;
     $("#miter-scale").hidden = curvedBridge;
     miterPreview.hidden = curvedBridge;
-    const host = result.target.path_kind === "blend" ? "Raccordo rettilineo–curva del fodero"
-      : result.target.path_kind === "arc" ? `Fodero curvo R ${mm.format(result.target.radius_mm)} mm` : "";
+    const host = result.target.path_kind === "blend" ? text("miter.measure.blend")
+      : result.target.path_kind === "arc" ? text("miter.measure.curvedStay", {radius:number(result.target.radius_mm)}) : "";
     if (curvedBridge) {
-      const radius = mm.format(result.source.bend_radius_mm);
-      const hostDetail = host ? ` · ${host}` : "";
-      $("#miter-measurements").textContent = `Raggio ${radius} mm${hostDetail} · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
+      const source = text("miter.measure.curvedSource", {radius:number(result.source.bend_radius_mm)});
+      $("#miter-measurements").textContent = [source, host, text("miter.measure.curvedDepth", {low, high})]
+        .filter(Boolean).join(" · ");
       miterResult.hidden = false;
       syncMiterExport();
       resultTitle.focus();
@@ -918,38 +947,44 @@ $("#miter-form").addEventListener("submit", async (event) => {
     }
     const section = result.source.outside_section;
     const conicalSource = section?.kind === "round_taper";
+    const dimensions = section ? {width:number(section.width_mm), height:number(section.height_mm)} : {};
     const source = isBridgeMiter() && section?.kind === "oval"
-      ? `Ponticello ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · `
-      : isRearMiter() ? `Tratto rettilineo dal giunto ${mm.format(result.source.straight_span_mm)} mm · ` : conicalSource
-      ? `Tondo rastremato ${mm.format(section.joint_diameter_mm)} → ${mm.format(section.far_diameter_mm)} mm · `
-      : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
+      ? text("miter.measure.ovalBridge", dimensions)
+      : isRearMiter() ? text("miter.measure.straightSpan", {span:number(result.source.straight_span_mm)}) : conicalSource
+      ? text("miter.measure.taper", {from:number(section.joint_diameter_mm), to:number(section.far_diameter_mm)})
+      : section ? text("miter.measure.oval", dimensions) : "";
     const diameters = result.target.outside_diameters_mm;
-    const taperLabel = payload.head_diameters_mm ? "Sterzo di studio" : "Sterzo del progetto";
-    const target = host ? `${host} · `
-      : payload.head_diameters_mm || diameters[0] !== diameters[1]
-        ? `${taperLabel} ${diameters.map(mm.format).join(" / ")} mm · ` : "";
-    const development = conicalSource ? `Settore conico ${mm.format(section.sector_angle_deg)}°`
-      : `Sviluppo ${mm.format(result.wrap_mm)} mm`;
-    $("#miter-measurements").textContent = `${source}${target}${development} · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
+    const taperLabel = payload.head_diameters_mm ? "miter.measure.studyHead" : "miter.measure.projectHead";
+    const target = host || ((payload.head_diameters_mm || diameters[0] !== diameters[1])
+      ? text(taperLabel, {diameters:diameters.map(value => number(value)).join(" / ")}) : "");
+    const development = conicalSource ? text("miter.measure.sector", {angle:number(section.sector_angle_deg)})
+      : text("miter.measure.wrap", {wrap:number(result.wrap_mm)});
+    $("#miter-measurements").textContent = [source, target, development, text("miter.measure.depth", {low, high})]
+      .filter(Boolean).join(" · ");
     const setup = result.head_setup;
     miterHeadSetup.hidden = !setup;
     if (setup) {
-      const edgeLabel = edge => mm.format(edge.target_diameter_mm) + " mm" + (edge.on_target_end ? " (faccia terminale)" : "");
-      $("#miter-head-edges").textContent = `Ø sterzo al bordo esterno alto ${edgeLabel(setup.outer_top)}, basso ${edgeLabel(setup.outer_bottom)}.`;
+      const edgeLabel = edge => {
+        const size = number(edge.target_diameter_mm);
+        return edge.on_target_end ? text("miter.head.endFace", {size}) : size + " mm";
+      };
+      bindMessage($("#miter-head-edges"), "miter.head.edges", {top:edgeLabel(setup.outer_top), bottom:edgeLabel(setup.outer_bottom)});
       const precut = setup.precut_reference;
-      $("#miter-precut-reference").textContent = precut
-        ? `Angolo geometrico di ${mm.format(precut.angle_to_source_axis_deg)}° fra asse del tubo e generatrice dello sterzo. Ø minimo campionato ${mm.format(precut.sampled_target_diameter_range_mm[0])} mm. La dima guida la finitura.`
-        : "Riferimento di pretaglio non disponibile per questo contatto. Usa i contorni della dima per lo studio.";
+      bindMessage($("#miter-precut-reference"), precut ? "miter.head.precutReference" : "miter.head.precutUnavailable",
+        precut ? {angle:number(precut.angle_to_source_axis_deg), diameter:number(precut.sampled_target_diameter_range_mm[0])} : {});
     }
     // This SVG is generated by the core from fixed labels and finite dimensions.
     miterPreview.innerHTML = result.template_svg;
+    localizeMiterPreview(result.joint);
     miterResult.hidden = false;
     syncMiterExport();
     resultTitle.focus();
   } catch (error) {
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
-    miterStatus.textContent = miterErrors.find(([match]) => error.message.includes(match))?.[1] ?? error.message;
+    const key = miterErrors.find(([match]) => error.message.includes(match))?.[1];
+    bindMessage(miterStatus, key);
+    if (!key) miterStatus.textContent = error.message;
   } finally {
     if (requestId === miterRevision) {
       miterButton.disabled = false;
@@ -972,20 +1007,20 @@ miterDownload.addEventListener("click", async () => {
   };
   miterExportPending = true;
   syncMiterExport();
-  miterExportStatus.textContent = "Preparazione del file…";
+  bindMessage(miterExportStatus, "miter.export.preparing");
   try {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterExportRevision) return;
     const file = result.template_export;
-    if (!file) throw new Error("Il profilo non può essere esportato.");
+    if (!file) throw new Error(text("miter.export.unavailable"));
     const bytes = Uint8Array.from(atob(file.content_base64), char => char.charCodeAt(0));
     download(bytes, file.media_type, file.filename);
-    miterExportStatus.textContent = file.pages > 1
-      ? `PDF su ${file.pages} fogli. Sovrapposizione ${file.overlap_mm} mm.`
-      : `Dima ${format.toUpperCase()} pronta per il download.`;
+    if (file.pages > 1) bindMessage(miterExportStatus, "miter.export.tiled", {pages:number(file.pages), overlap:number(file.overlap_mm)});
+    else bindMessage(miterExportStatus, "miter.export.ready", {format:format.toUpperCase()});
   } catch (error) {
     if (!miterDialog.open || requestId !== miterExportRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
+    bindMessage(miterExportStatus);
     miterExportStatus.textContent = error.message;
   } finally {
     if (requestId === miterExportRevision) {

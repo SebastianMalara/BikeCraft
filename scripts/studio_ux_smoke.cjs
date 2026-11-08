@@ -6046,6 +6046,91 @@ async function exerciseDropoutFlange(page) {
   assert.deepEqual(request.miter_joints,['chain_left_bb','chain_left_dropout']);
 }
 
+async function exerciseMiterEnglish(page, capture = "") {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json');
+  const setup = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  if (!await page.locator('#panel-tubes[open]').count()) await openPanel(page, 'panel-tubes', 'Enter');
+  const entry = page.locator('#open-miter');
+  const dialog = page.locator('#miter-dialog');
+  const compute = dialog.locator('#compute-miter');
+  const format = dialog.locator('#miter-format');
+  const download = dialog.locator('#download-miter');
+  const downloadFormat = async type => {
+    await format.selectOption(type);
+    if (type === 'pdf') await dialog.locator('#miter-paper').selectOption('a3');
+    const [file] = await Promise.all([page.waitForEvent('download'), download.press('Enter')]);
+    return [file.suggestedFilename(), await fs.readFile(await file.path())];
+  };
+
+  await entry.press('Enter');
+  await compute.press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  const canonical = new Map();
+  for (const type of ['svg','pdf','dxf']) canonical.set(type, await downloadFormat(type));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await page.getByRole('button', {name:'Study a joint', exact:true}).press('Enter');
+  await page.getByRole('dialog', {name:'Miter study'}).waitFor();
+  const joint = dialog.getByLabel('Joint', {exact:true});
+  assert.equal(await joint.evaluate(el => el === document.activeElement), true);
+  assert.equal(await joint.locator('option:checked').textContent(), 'Top tube → head tube');
+  await joint.press('Tab');
+  assert.equal(await compute.evaluate(el => el === document.activeElement), true);
+  assert.equal(await compute.textContent(), 'Calculate template');
+  await compute.press('Enter');
+  const title = dialog.getByRole('heading', {name:'Template preview'});
+  await title.waitFor();
+  assert.equal(await title.evaluate(el => el === document.activeElement), true);
+  await dialog.getByText(/Oval 26 × 34 mm · Developed length 94.67 mm/).waitFor();
+  const svg = dialog.getByRole('img', {name:'Top tube → head tube'});
+  await svg.getByText('Solid outer · dashed inner · print at 100%', {exact:true}).waitFor();
+  await svg.getByText('Print check · 100 mm', {exact:true}).waitFor();
+  assert.equal(await svg.locator('polyline').count(), 2);
+  await dialog.getByText('Head tube pre-cut dimensions', {exact:true}).press('Enter');
+  await dialog.getByText(/Head tube Ø at outer edge, top .* bottom/).waitFor();
+  for (const type of ['svg','pdf','dxf']) {
+    const [filename, bytes] = await downloadFormat(type);
+    assert.equal(filename, canonical.get(type)[0]);
+    assert.ok(bytes.equals(canonical.get(type)[1]), `${type} export changed with the UI language`);
+  }
+  await dialog.getByText('Units are millimetres. Contours, orientation guides and the scale check are on separate layers.', {exact:true}).waitFor();
+
+  const options = dialog.getByText('Head tube diameters for the template', {exact:true});
+  await options.press('Enter');
+  await dialog.getByRole('checkbox', {name:'Use study diameters'}).press('Space');
+  const lower = dialog.getByLabel('Lower diameter (mm)');
+  await lower.fill('91');
+  await options.press('Enter');
+  await compute.press('Enter');
+  await dialog.getByText('Enter head tube diameters between 30 and 90 mm.', {exact:true}).waitFor();
+  assert.equal(await lower.isVisible(), true);
+  assert.equal(await lower.getAttribute('aria-invalid'), 'true');
+  assert.equal(await lower.evaluate(el => el === document.activeElement), true);
+  assert.equal(await download.isDisabled(), true);
+  await lower.fill('55');
+  await dialog.getByLabel('Upper diameter (mm)').fill('48');
+  await compute.press('Enter');
+  await dialog.getByText(/Oval 26 × 34 mm · Study head tube 55 \/ 48 mm/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__miterPayload.head_diameters_mm), [55,48]);
+  assert.equal(await dialog.locator('#miter-build-options').isVisible(), false);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  if (capture) await dialog.screenshot({path:path.join(artifacts, `bikecraft-ux-miter-english-${capture}.png`)});
+  await joint.selectOption('top_seat');
+  assert.equal(await options.isVisible(), false);
+  await compute.press('Enter');
+  await dialog.getByText(/Oval 26 × 34 mm · Developed length/).waitFor();
+  assert.equal((await page.evaluate(() => window.__miterPayload)).head_diameters_mm, undefined);
+  await dialog.getByRole('button', {name:'Close', exact:true}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), setup.document);
+}
+
 async function exerciseConicalMiter(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/round_taper_miter.json')));
@@ -8243,6 +8328,13 @@ async function run() {
     await miterPage.goto(studioUrl.href);
     await waitUntilReady(miterPage);
     await exerciseMiters(miterPage);
+    const miterEnglish = await browser.newPage({viewport:{width:720,height:500}});
+    miterEnglish.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(miterEnglish);
+    await miterEnglish.goto(studioUrl.href);
+    await waitUntilReady(miterEnglish);
+    await exerciseMiterEnglish(miterEnglish, 'reflow');
+    await miterEnglish.close();
     await miterPage.close();
     const workshopPage = await browser.newPage({viewport:{width:390,height:844}});
     workshopPage.on('pageerror', (error) => pageErrors.push(error.message));
