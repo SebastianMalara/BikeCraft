@@ -1,6 +1,16 @@
-# Specifiche versionate — schema 1
+# Compatibilità dei file di progetto
 
-Un progetto ora può essere salvato come documento contenente `schema_version`, `units`, `conventions`, `geometry`, `evidence` e `origin_format`. I vecchi JSON piatti restano accettati da CLI e strumenti esistenti.
+Studio apre i tre formati JSON BikeCraft elencati di seguito. I numeri di versione del telaio e dell’assieme sono indipendenti dalla versione dell’app e da quella del contratto CLI/MCP.
+
+| File | Come riconoscerlo | Cosa accade all’apertura |
+| --- | --- | --- |
+| Telaio legacy | Quote nel livello principale, per esempio `reach` e `seat_angle`. | Il risolutore produce un telaio con `schema_version: 1` e registra l’origine legacy. |
+| Telaio v1 | `schema_version: 1` nel livello principale. | Il risolutore valida unità, convenzioni, geometria, vincoli ed evidenze. |
+| Assieme v1 | `assembly_version: 1` con il telaio v1 in `frame`. | Il risolutore valida l’assieme e conserva le sezioni supportate, come ruote, componenti e configurazioni salvate. |
+
+In Studio scegli **Apri JSON**, controlla il disegno e usa **Salva JSON** per scaricare una copia nel formato corrente. Il file sorgente resta disponibile per confronti o recupero. Il limite di apertura in Studio è 512.000 byte. Per una versione rifiutata usa una versione di BikeCraft che supporta quel file e conserva la copia originale.
+
+Per migrare un telaio e confrontare il risultato dalla CLI:
 
 ```sh
 .venv/bin/bikecraft normalize examples/albarda-m.json > build/albarda-v1.json
@@ -9,7 +19,7 @@ Un progetto ora può essere salvato come documento contenente `schema_version`, 
 .venv/bin/bikecraft schema > build/spec-schema.json
 ```
 
-`normalize` stampa un documento direttamente riutilizzabile, non modifica il file originale. `compare` distingue cambiamenti della geometria da quelli dell’evidenza. `schema` emette JSON Schema per validatori e client.
+`normalize` stampa un telaio o un assieme riutilizzabile e lascia intatto il file originale. `compare` confronta telai e separa cambiamenti geometrici, evidenze e vincoli. Per confrontare due assiemi in Studio usa **Confronta** nella vista laterale. `schema` emette il JSON Schema del telaio v1.
 
 ## Migrazione esplicita
 
@@ -31,12 +41,14 @@ L’importatore CSV conserva il suo vecchio risultato `spec` e aggiunge `documen
 
 ## MCP e build
 
-- `spec_normalize(payload)`: valida o migra; restituisce documento, campi assunti e avvertenze.
+- `spec_normalize(payload)` valida telai e assiemi. Restituisce il documento normalizzato, i campi assunti e le avvertenze, e indica se ha migrato un telaio legacy.
 - `spec_compare(before, after)`: confronta file legacy o v1.
 - `document_build(document)`: genera il CAD conservando l’intero documento.
 
 `frame_build(spec)` resta compatibile e registra un documento derivato dalla richiesta. Ogni build salva sia `document.json` sia il vecchio `spec.json`, oltre a `interfaces.json` e ai rapporti CAD. Per conservare evidenze già curate usare `document_build` o la CLI con il documento v1.
 
-## Ambito di BC-004
+## Formati di scambio e archivio
 
-Questo incremento completa schema, migrazione, confronto e conservazione della provenienza. I [preset salvabili](IMPORT_PRESETS.md) aggiungono unità convertibili e import multi-riga. L’issue BC-004 resta aperta per una prova con un **CSV realmente esportato da BikeCAD**. La fixture presente nel repository è ancora sintetica. Non viene letto il formato proprietario BCAD e non vengono eseguiti script FreeCAD.
+Per il CSV usa i [preset di importazione](IMPORT_PRESETS.md). Per il BCAD usa l’[importazione offline delle quote supportate](specs/bcad-import.md). Dopo la revisione, salva il risultato come progetto JSON BikeCraft. I riferimenti alla fonte rimangono nelle evidenze del progetto.
+
+L’[archivio locale](specs/project-archive.md) conserva revisioni del JSON risolto. Per trasferire una revisione fra installazioni, scarica il suo JSON e riaprilo con **Apri JSON**. Template, preferenze e tavole hanno formati e comandi separati.
