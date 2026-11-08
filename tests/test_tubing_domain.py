@@ -31,10 +31,34 @@ def test_native_reference_two_bend_tube_and_seat_axis(kind):
     assert b['volume_mm3']==pytest.approx(a['volume_mm3'],rel=1e-9)
     assert [s['stock_s_mm'] for s in b['stations']]==pytest.approx([s['stock_s_mm'] for s in a['stations']])
     assert b['self_intersection_status']=='not_certified'
+    assert b['continuous_envelope'] == a['continuous_envelope'] == {
+        'status':'separated','method':'monotone_planar_sweep','reason':None,
+    }
+    assert b['minimum_section_wall_bound_mm'] == pytest.approx(a['minimum_section_wall_bound_mm'])
+    assert 0 < b['minimum_section_wall_bound_mm'] <= min(s['section']['wall_mm'] for s in b['stations'])
     ref_axis=frame_interfaces(spec)['datums']['seatpost_axis']['z_axis']
     native_axis=run('frame.interfaces',{'document':document})['datums']['seatpost_axis']['z_axis']
     assert native_axis==pytest.approx(ref_axis)
     assert math.isclose(sum(x*x for x in native_axis),1,abs_tol=1e-9)
+
+
+def test_section_wall_lower_bound_on_trimmed_taper():
+    from bikecraft.tubing import TubeOverride, resolve_tube
+    raw = {'stock_length_mm':160,'trim_start_mm':30,'reverse':True,'source':'analytic witness',
+           'stations':[
+               {'s_mm':0,'kind':'oval','width_mm':60,'height_mm':10,'wall_mm':0.4},
+               {'s_mm':60,'kind':'oval','width_mm':50,'height_mm':20,'wall_mm':1},
+               {'s_mm':160,'kind':'oval','width_mm':30,'height_mm':30,'wall_mm':2},
+           ]}
+    model = TubeOverride.model_validate(raw)
+    tube = resolve_tube(model,[0,0,0],[70,0,0])
+    assert [station['stock_s_mm'] for station in tube['stations']] == [130,60]
+    assert tube['minimum_section_wall_bound_mm'] == pytest.approx(1 * 20 / 50)
+    assert tube['continuous_envelope']['status'] == 'separated'
+    spatial = resolve_tube(model,[0,0,0],[70,2,0])
+    assert spatial['continuous_envelope']['status'] == 'inconclusive'
+    assert spatial['continuous_envelope']['reason'] == 'non_planar_path'
+    assert spatial['minimum_section_wall_bound_mm'] is None
 
 
 def test_tube_override_edit_lock_and_legacy_normalization():

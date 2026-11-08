@@ -2386,6 +2386,16 @@ function syncTubeInspector(reset = false) {
     ? [tubeKinds[override.stations[0].kind], "Profilo personalizzato",
       resolved && "Lunghezza sviluppata " + formatTubeLength(resolved.path.length_mm)].filter(Boolean).join(" · ")
     : role === "seat_tube" ? "Profilo standard del piantone" : ["Profilo di catalogo", lastResult?.effective_geometry[role].code].filter(Boolean).join(" · ");
+  const envelope = $("#tube-envelope-status");
+  envelope.hidden = !resolved?.continuous_envelope;
+  envelope.textContent = resolved?.continuous_envelope?.status === "separated"
+    ? "Modello analitico senza auto-intersezioni."
+    : "Controllo delle auto-intersezioni inconcludente.";
+  const wall = $("#tube-wall-bound");
+  const bound = resolved?.minimum_section_wall_bound_mm;
+  wall.hidden = !Number.isFinite(bound);
+  wall.textContent = wall.hidden ? "" : "Limite inferiore della parete in sezione · " +
+    (bound < 0.001 ? "< 0,001 mm" : (Math.floor(bound * 1000) / 1000).toLocaleString("it-IT", {maximumFractionDigits:3}) + " mm");
   tubeSection.hidden = !samples.length;
   tubeSectionStation.replaceChildren(...samples.map((sample, index) => {
     const label = index === 0 ? "Inizio" : index === samples.length - 1 ? "Fine" : "Stazione " + (index + 1);

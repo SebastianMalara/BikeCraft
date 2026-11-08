@@ -630,3 +630,10 @@ Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, fot
 **Scarica differenze CSV** è in **Confronta → Quote a confronto**, inizialmente chiuso. Il comando è disponibile quando ci sono due revisioni valide e il confronto è pronto. Il CSV contiene le righe della vista e identifica entrambe le revisioni con l’impronta completa. Se il file di riferimento è invalido, Studio conserva il confronto precedente. [Contratto](drawing-comparison.md#esportare-le-differenze)
 
 Verificati recupero da riferimento invalido e download da tastiera su desktop, 390 px, reflow e zoom reale al 200%. Il CSV è stato letto con un parser indipendente e confrontato con CLI e MCP. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+
+### Controlli continui dei tubi
+
+In **Profili e curve**, l’ispettore distingue un inviluppo analitico verificato da un esito inconcludente. Il limite inferiore della parete compare nel dettaglio **Sezione del tubo** e si riferisce all’intero taglio. Il messaggio non modifica il progetto. [Contratto](advanced-tubing.md#controlli-continui-sul-profilo)
+
+Verificati profilo rastremato, sezione e messaggio nel pannello, mantenimento del disegno dopo input invalido e riapertura. Il percorso browser copre tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

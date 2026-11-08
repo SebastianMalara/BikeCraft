@@ -4976,6 +4976,10 @@ async function exerciseTubeProfiles(page) {
   await page.locator('#tube-section-station').selectOption('2');
   assert.equal(await page.locator('#tube-section-diagram path').getAttribute('fill-rule'), 'evenodd');
   assert.match(await page.locator('#tube-section-stock').textContent(), /Scarto iniziale 20 mm/);
+  assert.equal(top.continuous_envelope.status,'separated');
+  assert.match(await page.locator('#tube-envelope-status').textContent(), /Modello analitico senza auto-intersezioni/);
+  assert.ok(top.minimum_section_wall_bound_mm > 0);
+  assert.match(await page.locator('#tube-wall-bound').textContent(), /Limite inferiore della parete in sezione/);
   await assertNoHorizontalOverflow(page);
   await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-section-mobile.png') });
 

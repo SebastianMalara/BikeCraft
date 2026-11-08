@@ -444,6 +444,52 @@ pub(crate) fn terminal_start(stock: &TubeOverride, start: P, end: P) -> CoreResu
     Ok(segments.last().expect("path always ends in a line").start)
 }
 
+// The minor tangent fillet stays in the forward tangent half-plane
+// whenever both adjacent guide legs do. The caller has already proved
+// that 1 - curvature * offset is positive throughout the outer envelope.
+fn continuous_envelope(points: &[P], within_stock: bool) -> Value {
+    let start = points[0];
+    let chord = sub(points[points.len() - 1], start);
+    let reason = if !within_stock {
+        Some("cut_extends_past_stock")
+    } else if points.iter().any(|point| point[1] != start[1]) {
+        Some("non_planar_path")
+    } else if points.windows(2).any(|pair| {
+        let leg = sub(pair[1], pair[0]);
+        dot(leg, chord) <= 1e-10 * norm(leg) * norm(chord)
+    }) {
+        Some("longitudinal_progress_unproven")
+    } else {
+        // At fixed normal offset, projected X is strictly increasing in s.
+        // At fixed X, the admissible offsets form an interval (end X values
+        // are affine in offset). The normal coordinate increases along this
+        // interval with derivative 1/(tangent dot chord_direction).
+        None
+    };
+    json!({"status":if reason.is_none() {"separated"} else {"inconclusive"},
+        "method":"monotone_planar_sweep","reason":reason})
+}
+
+fn minimum_section_wall(stations: &[Value]) -> f64 {
+    stations
+        .windows(2)
+        .map(|pair| {
+            let [a, b] = [&pair[0]["section"], &pair[1]["section"]];
+            let values = |key: &str| [a[key].as_f64().unwrap(), b[key].as_f64().unwrap()];
+            let [w0, w1] = values("wall_mm");
+            let wall = w0.min(w1);
+            if a["kind"] != "oval" && a["kind"] != "round" {
+                return wall;
+            }
+            // The inner ellipse lies in the concentric outer ellipse scaled by
+            // 1 - wall/max_axis. Its support-plane clearance is >= wall*min_axis/max_axis.
+            let [x0, x1] = values("width_mm");
+            let [y0, y1] = values("height_mm");
+            wall * x0.min(x1).min(y0).min(y1) / x0.max(x1).max(y0).max(y1)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
 pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     stock.validate()?;
     let (points, segments, length) = path(start, end, &stock.bends)?;
@@ -458,17 +504,8 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
             (s.width_mm / 2. - s.corner_radius_mm).hypot(s.height_mm / 2. - s.corner_radius_mm)
                 + s.corner_radius_mm
         } else {
-            contour(
-                &s.kind,
-                s.width_mm,
-                s.height_mm,
-                s.wall_mm,
-                s.corner_radius_mm,
-            )?
-            .0
-            .iter()
-            .map(|p| p[0].hypot(p[1]))
-            .fold(0., f64::max)
+            // The teardrop's rear circle and tip lie inside the disk of radius h/2.
+            s.height_mm / 2.
         };
         max_extent = max_extent.max(extent);
     }
@@ -513,6 +550,8 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
             }
         }
     }
+    let within_stock = stock.trim_start_mm + length <= stock.stock_length_mm;
+    let envelope = continuous_envelope(&points, within_stock);
     let section_values = samples
         .iter()
         .map(|s| Ok(evaluate(stock, &segments, *s)?.value))
@@ -521,6 +560,8 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .iter()
         .map(|s| Ok(evaluate(stock, &segments, *s)?.value))
         .collect::<CoreResult<Vec<_>>>()?;
+    let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
+        .then(|| minimum_section_wall(&station_values));
     let integrand = |s: f64| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
         let x = segments
@@ -551,6 +592,6 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     }
     let path_values:Vec<Value>=segments.iter().map(|x|{if let Some(c)=x.center{json!({"kind":"arc","start_mm":x.start,"end_mm":x.end,"center_mm":c,"normal":x.axis,"radius_mm":x.radius,"angle_rad":x.angle,"s0_mm":x.s0,"s1_mm":x.s1})}else{json!({"kind":"line","start_mm":x.start,"end_mm":x.end,"s0_mm":x.s0,"s1_mm":x.s1})}}).collect();
     Ok(
-        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","warnings":["Generic study section; no vendor or manufacturing qualification.","Sampled envelope checks can miss self-intersections; no continuous certification is provided.","Rendered contours and curved loft planes are sampled approximations."]}),
+        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
     )
 }

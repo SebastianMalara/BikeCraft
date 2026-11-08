@@ -190,12 +190,40 @@ def sample_section(stock, start, end, s):
     return _evaluate_section(stock, segments, s)
 
 
+def _continuous_envelope(points, within_stock):
+    # Each minor tangent fillet stays in the forward tangent half-plane.
+    # The radius check makes every normal offset advance along the chord.
+    start = points[0]
+    chord = _sub(points[-1], start)
+    legs = [_sub(b, a) for a, b in zip(points, points[1:])]
+    if not within_stock:
+        reason = 'cut_extends_past_stock'
+    elif any(point[1] != start[1] for point in points):
+        reason = 'non_planar_path'
+    elif any(_dot(leg, chord) <= 1e-10 * _norm(leg) * _norm(chord) for leg in legs):
+        reason = 'longitudinal_progress_unproven'
+    else:
+        reason = None
+    return {'status':'separated' if reason is None else 'inconclusive',
+            'method':'monotone_planar_sweep', 'reason':reason}
+
+
+def _minimum_section_wall(stations):
+    def bound(a, b):
+        wall = min(a['wall_mm'], b['wall_mm'])
+        if a['kind'] not in ('round', 'oval'):
+            return wall
+        axes = (a['width_mm'], b['width_mm'], a['height_mm'], b['height_mm'])
+        return wall * min(axes) / max(axes)
+    return min(bound(a['section'], b['section']) for a, b in zip(stations, stations[1:]))
+
+
 def resolve_tube(stock: TubeOverride,start,end):
     points,segments,length=_path(start,end,stock.bends)
     if stock.trim_start_mm+length > stock.stock_length_mm+1e-8: raise ValueError('Tube stock is too short for the curved cut')
     max_extent=max(max(s.width_mm,s.height_mm)/2 if s.kind in ('round','oval') else
                    math.hypot(s.width_mm/2-s.corner_radius_mm,s.height_mm/2-s.corner_radius_mm)+s.corner_radius_mm if s.kind=='rectangular' else
-                   max(math.hypot(*p) for p in _contour(s.kind,s.width_mm,s.height_mm,s.wall_mm,s.corner_radius_mm)[0])
+                   s.height_mm/2
                    for s in stock.stations)
     if any(b.radius_mm<=max_extent+1e-8 for b in stock.bends): raise ValueError('Bend radius is too small for section envelope')
     material=[stock.stock_length_mm-s.s_mm if stock.reverse else s.s_mm for s in stock.stations]
@@ -216,6 +244,8 @@ def resolve_tube(stock: TubeOverride,start,end):
         for t in samples[i+1:]:
             if t-s>4*max_extent and _norm(_sub(p,_at(segments,t)[0])) < 2*max_extent:
                 raise ValueError('Tubing centerline envelopes may self-intersect')
+    within_stock = stock.trim_start_mm + length <= stock.stock_length_mm
+    envelope = _continuous_envelope(points, within_stock)
     def evaluate(s):
         return _evaluate_section(stock, segments, s)
     sections=[evaluate(s) for s in samples]; material_sections=[evaluate(s) for s in knots]
@@ -234,6 +264,7 @@ def resolve_tube(stock: TubeOverride,start,end):
     return {'path':{'points':points,'segments':segments,'length_mm':length},'stations':material_sections,'sections':sections,
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
-            'source':stock.source,'self_intersection_status':'not_certified','warnings':['Generic study section; no vendor or manufacturing qualification.',
-              'Sampled envelope checks can miss self-intersections; no continuous certification is provided.',
+            'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
+            'minimum_section_wall_bound_mm':_minimum_section_wall(material_sections) if within_stock and envelope['reason'] != 'non_planar_path' else None,'warnings':['Generic study section; no vendor or manufacturing qualification.',
+              'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',
               'Rendered contours and curved loft planes are sampled approximations.']}
