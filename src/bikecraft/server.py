@@ -9,7 +9,7 @@ from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
-from .core_contract import MiterCadJoint, MiterCncJoint
+from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
@@ -629,7 +629,7 @@ def frame_miter_cnc(document: dict, joint: MiterCncJoint,
 
 
 @mcp.tool()
-def frame_miter(document: dict, joint: MiterCadJoint,
+def frame_miter(document: dict, joint: MiterStudyJoint,
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
                 paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:
@@ -638,7 +638,8 @@ def frame_miter(document: dict, joint: MiterCadJoint,
     Request a template or sampled profile. PDF defaults to A4. Head diameters
     are lower then upper. Complete head joints include local edge diameters
     and a geometric precut reference when all contact is lateral. For a
-    declared rear triangle, choose the left or drive stay and front joint.
+    declared rear triangle, choose the front joint or a dropout joint with a
+    measured hood cylinder on that side.
     """
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:

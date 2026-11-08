@@ -16,6 +16,13 @@ const dropoutFields = [
 ];
 const limitFields = [["slider_min_mm", "Limite anteriore (mm)", -100, 100],
   ["slider_max_mm", "Limite posteriore (mm)", -100, 100]];
+const hoodFields = [
+  ["diameter_mm", "Diametro d’innesto (mm)", 2, 160, false],
+  ["center_x_mm", "Centro X (mm)", -100, 100],
+  ["center_z_mm", "Centro Z (mm)", -100, 100],
+  ["inward_limit_mm", "Limite verso l’interno (mm)", -100, 100],
+  ["outward_limit_mm", "Limite verso l’esterno (mm)", -100, 100],
+];
 const clearanceStates = {
   clear: "Separati nel modello", overlap: "Sovrapposizione dell’inviluppo",
   inconclusive: "Intervallo non conclusivo", unknown: "Non valutabile",
@@ -23,6 +30,8 @@ const clearanceStates = {
 const errors = new Map([
   ["Slider position must lie within its travel", "La posizione dello slider deve rientrare nella corsa impostata."],
   ["Axle slot must remain inside the plate", "Il foro o l’asola deve rimanere all’interno della piastra."],
+  ["Invalid dropout hood cylinder", "Controlla il diametro d’innesto e l’ordine dei limiti. Il limite esterno deve superare quello interno di oltre 0,1 mm."],
+  ["Stay endpoint must lie within the dropout plate or declared hood", "Sposta l’attacco del fodero dentro la piastra o la superficie d’innesto dichiarata."],
   ["Hub seat recess exceeds dropout thickness", "La profondità della sede supera lo spessore del forcellino."],
   ["Hub seat diameter must exceed axle diameter", "Il diametro della sede mozzo deve superare quello del foro asse."],
   ["Stay endpoint falls within the declared hub seat recess", "Sposta l’attacco del fodero fuori dall’incavo della sede mozzo."],
@@ -87,6 +96,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const cancelButton = byId("rear-cancel");
   const dropouts = fieldsFor(byId("rear-dropout-dimensions"), dropoutFields);
   const limits = fieldsFor(byId("rear-slider-limits"), limitFields);
+  const hoods = ["left", "drive"].map(side => [side, fieldsFor(byId("rear-hood-" + side), hoodFields)]);
   const size = fieldsFor(byId("rear-stay-dimensions"), [
     ["diameter_mm", "Diametro (mm)", 2, 80], ["wall_mm", "Parete (mm)", 0, 20],
   ]);
@@ -115,6 +125,12 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   let existing = false;
   let draftStay;
   let positionOnly = false;
+
+  function syncHoodInputs(fields) {
+    const enabled = fields.get("diameter_mm").value !== "" && !positionOnly;
+    for (const [key, input] of fields) input.disabled = key === "diameter_mm" ? positionOnly : !enabled;
+  }
+  for (const [, fields] of hoods) fields.get("diameter_mm").addEventListener("input", () => syncHoodInputs(fields));
 
   function currentResolved() {
     return result?.rear_triangle;
@@ -315,6 +331,11 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     if (positionOnly) return;
     for (const [key, input] of dropouts) draft.dropouts[key] = input.value === "" ? null : input.valueAsNumber;
     for (const [key, input] of limits) draft.dropouts[key] = slider ? input.valueAsNumber : 0;
+    const enabledHoods = hoods.filter(([, fields]) => fields.get("diameter_mm").value !== "");
+    if (enabledHoods.length) {
+      draft.dropouts.hoods = Object.fromEntries(enabledHoods.map(([side, fields]) =>
+        [side, Object.fromEntries([...fields].map(([key, input]) => [key, input.valueAsNumber]))]));
+    } else delete draft.dropouts.hoods;
     stashStay();
   }
 
@@ -345,6 +366,10 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       mode.value = draft.dropouts.mode;
       position.value = draft.dropouts.slider_position_mm;
       for (const [key, input] of [...dropouts, ...limits]) input.value = draft.dropouts[key] ?? "";
+      for (const [side, fields] of hoods) {
+        for (const [key, input] of fields) input.value = draft.dropouts.hoods?.[side]?.[key] ?? "";
+        syncHoodInputs(fields);
+      }
       byId("rear-mode-row").hidden = positionOnly;
       byId("rear-construction-fields").hidden = positionOnly;
       updateMode();
@@ -442,8 +467,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
           byId("rear-stay-bends").open = true;
-        } else if (/recess|seat.*contain|plate|slot/i.test(failure.message)) {
+        } else if (/recess|seat.*contain|plate|slot|hood/i.test(failure.message)) {
           byId("rear-dropout-details").open = true;
+          if (/hood/i.test(failure.message)) byId("rear-hood-details").open = true;
         }
         message();
         showError(failure.message);

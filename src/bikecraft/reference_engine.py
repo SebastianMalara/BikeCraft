@@ -11,7 +11,7 @@ from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationIn
 
 from . import __version__
 from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
-from .core_contract import ContractModel, CoreRequest, CoreResponse, MiterCadJoint, MiterCncJoint
+from .core_contract import ContractModel, CoreRequest, CoreResponse, MiterStudyJoint, MiterCncJoint
 from .catalog import get_tube, trimmed_profile, tube_volume
 from .geometry import solve
 from .interfaces import PlacementRequest, frame_interfaces, place_component
@@ -151,7 +151,7 @@ class FrameWorkshop(DocumentPayload):
 
 
 class FrameMiter(DocumentPayload):
-    joint: MiterCadJoint
+    joint: MiterStudyJoint
     head_diameters_mm: tuple[float, float] | None = None
     measure_volume: StrictBool = False
     template_format: Literal["pdf", "dxf"] | None = None

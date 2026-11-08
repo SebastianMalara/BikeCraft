@@ -1236,6 +1236,13 @@
             <p>I valori Y sono riferiti al centro del telaio, positivi a sinistra.</p>
             <div id="rear-dropout-dimensions" class="input-grid rear-grid"></div>
             <div id="rear-slider-limits" class="input-grid rear-grid" hidden></div>
+            <details id="rear-hood-details" class="advanced-controls">
+              <summary>Superfici d’innesto per le dime</summary>
+              <p>Indica il cilindro misurato sul forcellino. Gli scostamenti X e Z partono dal centro del portaforcellino. I limiti partono dal piano Y del lato scelto, positivi verso l’esterno. Lascia vuoto il diametro per escludere quel lato.</p>
+              <p>La superficie serve a calcolare le dime. Controlla sul pezzo quale porzione di cilindro è realmente presente.</p>
+              <fieldset class="tube-row"><legend>Sinistro</legend><div id="rear-hood-left" class="input-grid rear-grid"></div></fieldset>
+              <fieldset class="tube-row"><legend>Lato trasmissione</legend><div id="rear-hood-drive" class="input-grid rear-grid"></div></fieldset>
+            </details>
           </details>
           <details id="rear-stay-details" class="advanced-controls">
             <summary>Foderi e percorso</summary>
@@ -1669,9 +1676,15 @@
           <option value="seat_drive_seat">Fodero alto destro → piantone</option>
           <option value="chain_left_bb">Fodero basso sinistro → movimento</option>
           <option value="chain_drive_bb">Fodero basso destro → movimento</option>
+          <option value="seat_left_dropout" data-hood-side="left" hidden disabled>Fodero alto sinistro → forcellino</option>
+          <option value="seat_drive_dropout" data-hood-side="drive" hidden disabled>Fodero alto destro → forcellino</option>
+          <option value="chain_left_dropout" data-hood-side="left" hidden disabled>Fodero basso sinistro → forcellino</option>
+          <option value="chain_drive_dropout" data-hood-side="drive" hidden disabled>Fodero basso destro → forcellino</option>
         </optgroup>
       </select>
       <p id="miter-rear-hint">Dichiara il carro per calcolare le dime dei foderi.</p>
+      <p id="miter-hood-hint" hidden>Per le dime lato forcellino, indica le superfici d’innesto in Modifica carro.</p>
+      <p id="miter-hood-note" hidden>La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.</p>
       <button type="submit" id="compute-miter">Calcola dima</button>
       <details id="miter-head-options" class="advanced-controls">
         <summary>Diametri dello sterzo per la dima</summary>

@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator, m
 
 MiterCncJoint = Literal['top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb_seat']
 MiterCadJoint = Literal[MiterCncJoint, 'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb']
+MiterStudyJoint = Literal[MiterCadJoint, 'seat_left_dropout', 'seat_drive_dropout',
+                          'chain_left_dropout', 'chain_drive_dropout']
 
 
 class ContractModel(BaseModel):

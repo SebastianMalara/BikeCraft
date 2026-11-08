@@ -122,6 +122,12 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':created['document'],'output':'fixture_csv'}))
             assert fixture['filename']=='fixture.csv' and 'head_lower_support' in fixture['csv']
 
+            dropout_document = json.loads(Path('tests/fixtures/core_contract/v1/dropout_miters.json').read_text())
+            dropout = decode_result(await s.call_tool('frame_miter',{
+                'document':dropout_document,'joint':'chain_left_dropout','output':'pdf'}))
+            assert dropout['target']['diameter_basis'] == 'declared_dropout_hood'
+            assert dropout['template_available']
+            assert dropout['template_export']['format'] == 'pdf'
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

@@ -100,7 +100,7 @@ struct Point {
 }
 
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
-    if study["source"]["study_scope"] == "start_segment" {
+    if study["source"]["study_scope"].is_string() {
         return Err(CoreError::geometry(
             "Il postprocessore X/A non gestisce i foderi del carro.",
         ));

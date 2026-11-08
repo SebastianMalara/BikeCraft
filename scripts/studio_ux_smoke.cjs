@@ -3538,6 +3538,74 @@ async function exerciseRearMiters(page) {
   await details.getByText('Due profili utilizzabili non disponibili').waitFor();
 }
 
+async function exerciseDropoutMiter(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  await openPanel(page,'panel-tubes','Enter');
+  const edit = page.locator('#configure-rear-triangle');
+  const editor = page.getByRole('dialog',{name:'Configurazione del carro'});
+  const apply = editor.locator('#rear-apply:enabled');
+  await edit.press('Enter');
+  await apply.waitFor();
+  const dropout = editor.locator('#rear-dropout-details');
+  if (!await dropout.evaluate(node => node.open)) await dropout.locator(':scope > summary').press('Enter');
+  const hood = editor.locator('#rear-hood-details');
+  assert.equal(await hood.evaluate(node => node.open),false);
+  await hood.locator('summary').press('Enter');
+  const left = hood.getByRole('group',{name:'Sinistro',exact:true});
+  const drive = hood.getByRole('group',{name:'Lato trasmissione',exact:true});
+  assert.equal(await left.getByLabel('Diametro d’innesto (mm)').inputValue(),'30');
+  const limit = left.getByLabel('Limite verso l’esterno (mm)');
+  await limit.fill('-25');
+  await hood.locator('summary').press('Enter');
+  await apply.press('Enter');
+  await editor.getByText(/limite esterno deve superare/).waitFor();
+  assert.equal(await hood.evaluate(node => node.open),true);
+  assert.equal(await limit.inputValue(),'-25');
+  await limit.fill('25');
+  await drive.getByLabel('Diametro d’innesto (mm)').fill('');
+  await assertNoHorizontalOverflow(page);
+  await editor.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-editor-mobile.png')});
+  const changed = await editAndReadPreview(page, () => apply.press('Enter'));
+  await editor.waitFor({state:'hidden'});
+  assert.deepEqual(Object.keys(changed.document.geometry.rear_triangle.dropouts.hoods),['left']);
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document.geometry.rear_triangle.dropouts.hoods,changed.document.geometry.rear_triangle.dropouts.hoods);
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#open-miter').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  const joint = dialog.getByLabel('Giunzione');
+  assert.equal(await joint.locator('option[value=seat_drive_dropout]').evaluate(node => node.disabled),true);
+  await joint.selectOption('chain_left_dropout');
+  await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
+  await dialog.getByText(/Tratto rettilineo dal giunto/).waitFor();
+  assert.equal(await dialog.locator('#miter-build-options').isVisible(),false);
+  await dialog.getByText(/estensione reale della flangia/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-miter-mobile.png')});
+  const [svg] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
+  assert.equal(svg.suggestedFilename(),'sgolatura-chain_left_dropout.svg');
+  await joint.selectOption('chain_left_bb');
+  await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
+  await dialog.locator('#miter-build-options').waitFor();
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
+  await page.locator('#open-workshop').press('Enter');
+  const workshop = page.getByRole('dialog',{name:'Quote d’officina'});
+  await workshop.getByRole('table',{name:'Coordinate di attrezzaggio'}).waitFor();
+  await workshop.getByRole('button',{name:'Distinta di taglio'}).press('Enter');
+  const details = workshop.locator('#workshop-member-details');
+  await details.locator('summary').press('Enter');
+  await details.locator('#workshop-member').selectOption('chainstay_left');
+  await details.getByText('Fodero basso sinistro → forcellino',{exact:true}).waitFor();
+  await details.getByText('Distanza sul bordo esterno alto',{exact:true}).waitFor();
+  await details.locator('#workshop-member').selectOption('seatstay_left');
+  await details.getByText('Sui foderi curvi le due dime restano separate').waitFor();
+}
+
 async function exerciseConicalMiter(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/round_taper_miter.json')));
@@ -4929,6 +4997,14 @@ async function run() {
     await rearMiterPage.goto(studioUrl.href);
     await waitUntilReady(rearMiterPage);
     await exerciseRearMiters(rearMiterPage);
+    await rearMiterPage.close();
+    const dropoutPage = await browser.newPage({viewport:{width:390,height:844}});
+    dropoutPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(dropoutPage);
+    await dropoutPage.goto(studioUrl.href);
+    await waitUntilReady(dropoutPage);
+    await exerciseDropoutMiter(dropoutPage);
+    await dropoutPage.close();
     await ovalMiterPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));

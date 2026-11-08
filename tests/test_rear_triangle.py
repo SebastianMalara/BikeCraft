@@ -17,6 +17,29 @@ def frame(): return from_geometry(FrameSpec()).model_dump(mode='json')
 
 
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_dropout_hood_offsets_use_local_outward_coordinates_on_each_side(engine):
+    doc = call(engine,'project.rear_triangle',{'document':frame()})['document']
+    config = copy.deepcopy(doc['geometry']['rear_triangle'])
+    dropouts = config['dropouts']
+    assert 'hoods' not in dropouts
+    dropouts['hoods'] = {
+        'left':dict(diameter_mm=30,center_x_mm=18,center_z_mm=3,inward_limit_mm=-12,outward_limit_mm=20),
+        'drive':dict(diameter_mm=32,center_x_mm=20,center_z_mm=-2,inward_limit_mm=-17,outward_limit_mm=14),
+    }
+    doc = call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}})['document']
+    assert doc['geometry']['rear_triangle']['dropouts']['hoods'] == dropouts['hoods']
+    solved = call(engine,'frame.solve',{'document':doc})['rear_triangle']['dropouts']
+    x, _, z = solved['carrier_origin_mm']
+    left, drive = solved['left_reference_y_mm'], solved['drive_reference_y_mm']
+    for side, a, b in [('left',[x+18,left-12,z+3],[x+18,left+20,z+3]),
+                       ('drive',[x+20,drive+17,z-2],[x+20,drive-14,z-2])]:
+        assert solved['hood_envelopes'][side]['start_mm'] == pytest.approx(a)
+        assert solved['hood_envelopes'][side]['end_mm'] == pytest.approx(b)
+    dropouts['hoods']['left']['outward_limit_mm'] = -12
+    call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
 def test_reference_planes_are_independent_of_old(engine):
     doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
     config=copy.deepcopy(doc['geometry']['rear_triangle'])

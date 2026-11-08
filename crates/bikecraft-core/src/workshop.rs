@@ -471,13 +471,14 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         spec.bb_width,
     ));
     let explicit = frame["rear_triangle"]["stays"].as_object();
-    for (id, key, side, chain, joint) in [
+    for (id, key, side, chain, joint, rear_joint) in [
         (
             "chainstay_left",
             "chain_left",
             "Left",
             true,
             "chain_left_bb",
+            "chain_left_dropout",
         ),
         (
             "chainstay_drive",
@@ -485,6 +486,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
             "Drive",
             true,
             "chain_drive_bb",
+            "chain_drive_dropout",
         ),
         (
             "seatstay_left",
@@ -492,6 +494,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
             "Left",
             false,
             "seat_left_seat",
+            "seat_left_dropout",
         ),
         (
             "seatstay_drive",
@@ -499,6 +502,7 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
             "Drive",
             false,
             "seat_drive_seat",
+            "seat_drive_dropout",
         ),
     ] {
         let row = if let Some(stays) = explicit {
@@ -508,12 +512,27 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                 .as_f64()
                 .ok_or_else(|| CoreError::geometry("Missing resolved stay length"))?;
             let mut row = Member::new(id, "declared_path", chord, length);
-            let cut = match miters::study_resolved(spec, frame, joint, None, false, None, false) {
-                Ok(report) => Cut::modeled(joint, &report)?,
-                Err(e) if e.code == "geometry_error" => Cut::unsupported(joint),
-                Err(e) => return Err(e),
-            };
-            row.cuts.push(cut);
+            let hoods = &frame["rear_triangle"]["dropouts"]["hood_envelopes"];
+            let has_hood = !hoods[if side == "Left" { "left" } else { "drive" }].is_null();
+            let mut reports = Vec::new();
+            for joint in [Some(joint), has_hood.then_some(rear_joint)]
+                .into_iter()
+                .flatten()
+            {
+                match miters::study_resolved(spec, frame, joint, None, false, None, false) {
+                    Ok(report) => {
+                        row.cuts.push(Cut::modeled(joint, &report)?);
+                        reports.push(report);
+                    }
+                    Err(e) if e.code == "geometry_error" => row.cuts.push(Cut::unsupported(joint)),
+                    Err(e) => return Err(e),
+                }
+            }
+            if let [start, end] = reports.as_slice() {
+                if stay["segments"].as_array().unwrap().len() == 1 {
+                    row.finished = finished(length, &row.cuts, start, end);
+                }
+            }
             row
         } else if chain {
             let skip = usize::from(side == "Drive" && spec.chainstay_layout == "legacy_yoke");
@@ -641,6 +660,10 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         let end = match m.id.as_str() {
             "top_tube" => "top_head",
             "down_tube" => "down_head",
+            "chainstay_left" => "chain_left_dropout",
+            "chainstay_drive" => "chain_drive_dropout",
+            "seatstay_left" => "seat_left_dropout",
+            "seatstay_drive" => "seat_drive_dropout",
             _ => "",
         };
         let start = match m.id.as_str() {

@@ -354,14 +354,27 @@ def test_head_setup_omits_precut_when_the_trace_reaches_a_terminal_face():
     ('seat_left_seat','seat_left'), ('seat_drive_seat','seat_drive'),
     ('chain_left_bb','chain_left'), ('chain_drive_bb','chain_drive'),
 ])
-def test_declared_rear_joint_points_match_the_3d_tube_and_finite_target(joint, role):
-    document = fixture('rear_miters')
+@pytest.mark.parametrize('dropout', [False, True], ids=['front', 'dropout'])
+def test_declared_rear_joint_points_match_the_3d_tube_and_finite_target(joint, role, dropout):
+    document = fixture('dropout_miters' if dropout else 'rear_miters')
+    if dropout:
+        joint = role + '_dropout'
     report = solve(document,joint)
     assert report['status']=='lateral_contact' and report['template_svg']
     source, target = report['source'],report['target']
-    stay = native_runtime.run('frame.solve',{'document':document})['rear_triangle']['stays'][role]
-    assert source['origin_mm'] == pytest.approx(stay['segments'][0]['start_mm'])
-    assert source['straight_span_mm'] == pytest.approx(stay['segments'][0]['s1_mm'])
+    rear = native_runtime.run('frame.solve',{'document':document})['rear_triangle']
+    stay = rear['stays'][role]
+    segment = stay['segments'][-1 if dropout else 0]
+    assert source['origin_mm'] == pytest.approx(segment['end_mm' if dropout else 'start_mm'])
+    assert source['straight_span_mm'] == pytest.approx(segment['s1_mm'] - segment['s0_mm'])
+    assert source['study_scope'] == ('end_segment' if dropout else 'start_segment')
+    if dropout:
+        side = role.split('_')[1]
+        hood = rear['dropouts']['hood_envelopes'][side]
+        assert target['diameter_basis'] == 'declared_dropout_hood'
+        assert target['outside_diameters_mm'] == [30 if side == 'left' else 32] * 2
+        assert target['start_mm'] == hood['start_mm']
+        assert target['end_mm'] == hood['end_mm']
     assert source['declared_stay_length_mm'] == pytest.approx(stay['length_mm'])
     assert source['stock_length_mm'] is None
     if role.startswith('seat'):
@@ -386,6 +399,20 @@ def test_declared_rear_joint_points_match_the_3d_tube_and_finite_target(joint, r
             assert 0 < along < target_length
             assert hypot(*add(relative,scale(axis,-along))) == pytest.approx(
                 target['outside_diameters_mm'][0]/2,abs=1e-8)
+
+
+def test_dropout_miter_requires_its_own_envelope_and_checks_the_finite_span():
+    document = fixture('dropout_miters')
+    hoods = document['geometry']['rear_triangle']['dropouts']['hoods']
+    del hoods['drive']
+    with pytest.raises(native_runtime.NativeCoreError,match='declared hood cylinder'):
+        solve(document,'seat_drive_dropout')
+    assert solve(document,'seat_left_dropout')['status'] == 'lateral_contact'
+    hoods['left'].update(inward_limit_mm=-.2,outward_limit_mm=.2)
+    partial = solve(document,'seat_left_dropout',template_format='dxf')
+    assert partial['status'] == 'incomplete'
+    assert partial['missing_generators'] > 0
+    assert partial['template_export'] is None
 
 
 def test_rear_miters_mirror_as_separate_joints_and_withhold_a_cut_reaching_the_bend():

@@ -32,7 +32,9 @@ const basisLabels = {
 
 const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale → piantone", down_head:"Obliquo → sterzo", down_bb:"Obliquo → movimento", down_bb_seat:"Obliquo → movimento e piantone",
   seat_left_seat:"Fodero alto sinistro → piantone", seat_drive_seat:"Fodero alto destro → piantone",
-  chain_left_bb:"Fodero basso sinistro → movimento", chain_drive_bb:"Fodero basso destro → movimento"};
+  chain_left_bb:"Fodero basso sinistro → movimento", chain_drive_bb:"Fodero basso destro → movimento",
+  seat_left_dropout:"Fodero alto sinistro → forcellino", seat_drive_dropout:"Fodero alto destro → forcellino",
+  chain_left_dropout:"Fodero basso sinistro → forcellino", chain_drive_dropout:"Fodero basso destro → forcellino"};
 const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",
@@ -123,7 +125,9 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
       entries.push(["Distanza sul bordo esterno alto", length(row.finished.outer_top_span_mm)]);
       entries.push(["Distanza sul bordo esterno basso", length(row.finished.outer_bottom_span_mm)]);
     } else {
-      entries.push(["Lunghezza fra i tagli", "Due profili utilizzabili non disponibili"]);
+      const curvedStay = row.basis === "declared_path" && row.developed_length_mm - row.center_to_center_mm > 1e-6;
+      entries.push(["Lunghezza fra i tagli", curvedStay && row.cuts.length === 2
+        ? "Sui foderi curvi le due dime restano separate" : "Due profili utilizzabili non disponibili"]);
     }
     pairs(find("member-summary"), entries);
   }

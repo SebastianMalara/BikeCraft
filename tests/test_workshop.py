@@ -175,3 +175,23 @@ def test_declared_rear_cutlist_keeps_the_front_cuts_separate_from_the_dropouts()
         assert members[role]['finished'] is None
         assert by_id[role]['cut_start_status']=='lateral_contact'
         assert by_id[role]['cut_end_status']=='not_modeled'
+
+
+@pytest.mark.parametrize('side', ['left', 'drive'])
+def test_workshop_pairs_the_cuts_on_straight_stays_with_a_declared_hood(side):
+    doc = fixture('dropout_miters')
+    result = report(doc)
+    members = parts(result)
+    chain = members['chainstay_' + side]
+    seat = members['seatstay_' + side]
+    joints = [f'chain_{side}_bb', f'chain_{side}_dropout']
+    assert [cut['joint'] for cut in chain['cuts']] == joints
+    start, end = [native_runtime.run('frame.miter', {'document':doc,'joint':joint}) for joint in joints]
+    for index, key in ((0,'outer_top_span_mm'), (360,'outer_bottom_span_mm')):
+        a, b = [cut['samples'][index]['outer']['point_mm'] for cut in (start,end)]
+        assert chain['finished'][key] == pytest.approx(math.dist(a,b),abs=1e-8)
+    assert [cut['status'] for cut in seat['cuts']] == ['lateral_contact'] * 2
+    assert seat['finished'] is None
+    by_id = {row['member']:row for row in csv.DictReader(io.StringIO(result['cutlist_csv']))}
+    for member in (chain,seat):
+        assert by_id[member['id']]['cut_end_status'] == 'lateral_contact'

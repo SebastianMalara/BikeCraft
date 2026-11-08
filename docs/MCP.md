@@ -119,6 +119,8 @@ I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e 
 
 `project_rear_triangle` riceve `document` e, facoltativamente, una `configuration` **completa**. Senza configurazione crea una proposta generica modificabile a partire dal progetto; restituisce `{"document": ...}` e non salva file. Un assieme risolto con `assembly_solve` espone carro, piani dei forcellini e report in `geometry.rear_triangle`; le righe di distanza sono in `geometry.rear_triangle.clearance.rows`. Le piastre e i foderi sono geometrie di studio, non pezzi OEM o verifiche di conformità UDH/T-Type.
 
+Per una dima lato forcellino, dichiarare il cilindro misurato in `configuration.dropouts.hoods.left` o `drive`. Poi chiamare, ad esempio, `frame_miter(document, joint="chain_left_dropout", output="pdf")`. `frame_workshop` riporta anche il taglio posteriore e, su un fodero diritto con due profili utilizzabili, le distanze fra i tagli. [Campi e limiti](specs/miter-templates.md#dime-lato-forcellino)
+
 Esempio Python con un client MCP reale: legge l'assieme fornito nel repository, attiva il carro generico, imposta uno slider e legge il rapporto. Eseguire dalla radice del repository nell’ambiente Python del progetto: il server parte dalla sorgente di questo checkout.
 
 ```python

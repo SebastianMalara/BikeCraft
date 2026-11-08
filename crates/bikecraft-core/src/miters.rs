@@ -518,9 +518,15 @@ pub(crate) fn study_resolved(
         "seat_drive_seat" => ("seat_drive", "Fodero alto destro → piantone", true),
         "chain_left_bb" => ("chain_left", "Fodero basso sinistro → movimento", true),
         "chain_drive_bb" => ("chain_drive", "Fodero basso destro → movimento", true),
+        "seat_left_dropout" => ("seat_left", "Fodero alto sinistro → forcellino", true),
+        "seat_drive_dropout" => ("seat_drive", "Fodero alto destro → forcellino", true),
+        "chain_left_dropout" => ("chain_left", "Fodero basso sinistro → forcellino", true),
+        "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
     let is_head = matches!(joint, "top_head" | "down_head");
+    let dropout = joint.ends_with("_dropout");
+    let reverse = is_head || dropout;
     if role == "top_tube" && !spec.has_top_tube() {
         return Err(CoreError::geometry(
             "The standard top tube is absent from this topology",
@@ -541,15 +547,21 @@ pub(crate) fn study_resolved(
                 "Stay miters require a declared rear triangle",
             ));
         }
-        let segment = &stay["segments"][0];
+        let segments = stay["segments"].as_array().expect("resolved stay segments");
+        let segment = if dropout {
+            segments.last().unwrap()
+        } else {
+            &segments[0]
+        };
         if segment["kind"] != "line" {
             return Err(CoreError::geometry(
                 "Stay miters require a straight terminal segment",
             ));
         }
-        let length = segment["s1_mm"]
-            .as_f64()
-            .expect("resolved straight segment length");
+        let length = norm(sub(
+            decode_point(&segment["end_mm"]),
+            decode_point(&segment["start_mm"]),
+        ));
         let wall = stay["wall_mm"].as_f64().expect("resolved stay wall");
         rear_tube = json!({"start":segment["start_mm"],"end":segment["end_mm"],
             "profile":[[0.,wall],[length,wall]],
@@ -560,7 +572,7 @@ pub(crate) fn study_resolved(
     };
     let a = decode_point(&tube["start"]);
     let b = decode_point(&tube["end"]);
-    let (origin, far) = if is_head { (b, a) } else { (a, b) };
+    let (origin, far) = if reverse { (b, a) } else { (a, b) };
     let axis = unit(sub(far, origin))?;
     let length = norm(sub(far, origin));
     let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
@@ -625,7 +637,7 @@ pub(crate) fn study_resolved(
     }
     let mut profile: Vec<[f64; 2]> =
         serde_json::from_value(tube["profile"].clone()).expect("resolved wall profile");
-    if is_head {
+    if reverse {
         profile.reverse();
         for station in &mut profile {
             station[0] = length - station[0];
@@ -643,6 +655,21 @@ pub(crate) fn study_resolved(
             decode_point(&frame["points"]["head_bottom"]),
             decode_point(&frame["points"]["head_top"]),
             head_diameters.unwrap_or_else(|| spec.head_diameters()),
+        )
+    } else if dropout {
+        let side = if role.ends_with("_left") {
+            "left"
+        } else {
+            "drive"
+        };
+        let hood = &frame["rear_triangle"]["dropouts"]["hood_envelopes"][side];
+        let diameter = hood["diameter_mm"].as_f64().ok_or_else(|| {
+            CoreError::geometry("Dropout miters require a declared hood cylinder on this side")
+        })?;
+        (
+            decode_point(&hood["start_mm"]),
+            decode_point(&hood["end_mm"]),
+            [diameter; 2],
         )
     } else if matches!(joint, "top_seat" | "seat_left_seat" | "seat_drive_seat") {
         seat_envelope(spec, frame, true)?
@@ -751,7 +778,8 @@ pub(crate) fn study_resolved(
             "origin_mm":origin, "inward_axis":axis, "seam_direction":up, "quarter_turn_direction":side,
             "wall_stations_from_joint_mm":source.profile},
         "target":{"start_mm":start,"end_mm":end,"outside_diameters_mm":diameters,
-            "diameter_basis":if head_diameters.is_some() {"explicit_analysis_input"} else {"project"}},
+            "diameter_basis":if head_diameters.is_some() {"explicit_analysis_input"}
+                else if dropout {"declared_dropout_hood"} else {"project"}},
         "wrap_mm":circumference, "outer_depth_range_mm":range(false), "inner_depth_range_mm":range(true),
         "missing_generators":missing, "end_contact_generators":edge,
         "samples":samples, "template_svg":svg,
@@ -760,12 +788,22 @@ pub(crate) fn study_resolved(
             "No weld allowance, structural assessment or change to the STEP model."]
     });
     if rear {
+        let full_start = decode_point(&stay["start_mm"]);
         let full_end = decode_point(&stay["end_mm"]);
-        result["source"]["center_to_center_mm"] = json!(norm(sub(full_end, a)));
+        result["source"]["center_to_center_mm"] = json!(norm(sub(full_end, full_start)));
         result["source"]["straight_span_mm"] = json!(length);
         result["source"]["declared_stay_length_mm"] = stay["length_mm"].clone();
-        result["source"]["study_scope"] = json!("start_segment");
+        result["source"]["study_scope"] = json!(if dropout {
+            "end_segment"
+        } else {
+            "start_segment"
+        });
         result["detached_generators"] = json!(detached);
+    }
+    if dropout {
+        result["limitations"].as_array_mut().unwrap().push(json!(
+            "The cylinder spans a full circle. Verify the real flange sector before cutting."
+        ));
     }
     if is_head && missing == 0 {
         result["head_setup"] = head_setup(&source, &targets[0], &samples, edge > 0);

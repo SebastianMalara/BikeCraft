@@ -586,6 +586,7 @@ const miterButton = $("#compute-miter");
 const miterHeadOptions = $("#miter-head-options");
 const miterRearJoints = $("#miter-rear-joints");
 const isRearMiter = () => miterRearJoints.contains(miterJoint.selectedOptions[0]);
+const isDropoutMiter = () => miterJoint.value.endsWith("_dropout");
 const miterHeadOverride = $("#miter-head-override");
 const miterHeadDiameters = [$("#miter-head-lower"), $("#miter-head-upper")];
 function syncMiterHeadOptions() {
@@ -625,7 +626,8 @@ const miterRearBuildChoices = $("#miter-rear-build-choices");
 const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
 const selectedMiters = () => miterChoices.filter(choice => !choice.disabled && choice.checked).map(choice => choice.value);
 function syncMiterBuild() {
-  miterBuildOptions.hidden = currentMiter?.target.diameter_basis === "explicit_analysis_input";
+  $("#miter-hood-note").hidden = !isDropoutMiter();
+  miterBuildOptions.hidden = isDropoutMiter() || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
 }
@@ -674,11 +676,20 @@ miterEntry.addEventListener("click", () => {
   miterHeadSetup.open = false;
   miterHeadOverride.checked = false;
   const hasRear = Boolean(lastResult.rear_triangle);
-  if (!hasRear && isRearMiter()) miterJoint.value = "top_head";
+  const hoods = lastResult.rear_triangle?.dropouts.hood_envelopes;
+  for (const option of miterRearJoints.querySelectorAll("[data-hood-side]")) {
+    option.hidden = option.disabled = !hoods?.[option.dataset.hoodSide];
+  }
+  if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
   miterRearBuildChoices.hidden = !hasRear;
   for (const choice of miterRearBuildChoices.querySelectorAll("input")) choice.disabled = !hasRear;
   $("#miter-rear-hint").hidden = hasRear;
+  const hoodHint = $("#miter-hood-hint");
+  hoodHint.hidden = !hasRear || Boolean(hoods?.left && hoods?.drive);
+  hoodHint.textContent = hoods?.left || hoods?.drive
+    ? "Per le dime dell’altro lato, dichiara la sua superficie d’innesto in Modifica carro."
+    : "Per le dime lato forcellino, indica le superfici d’innesto in Modifica carro.";
   const {head_od, head_upper_od} = lastResult.effective_geometry;
   miterHeadDiameters[0].value = head_od;
   miterHeadDiameters[1].value = head_upper_od ?? head_od;
@@ -713,7 +724,9 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (!result.template_svg) {
-      miterStatus.textContent = isRearMiter()
+      miterStatus.textContent = isDropoutMiter()
+        ? "La sgolatura è incompleta. Controlla il cilindro d’innesto e che il taglio rientri nel tratto rettilineo finale."
+        : isRearMiter()
         ? "La sgolatura è incompleta. Controlla l’attacco del fodero e che il taglio rientri nel tratto rettilineo iniziale."
         : "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
       return;
