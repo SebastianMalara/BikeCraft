@@ -194,6 +194,9 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
   }
 
   entry.addEventListener("click", () => {
+    // A previous close event may still be queued when this dialog reopens.
+    // Invalidate its pending calculation before creating the new snapshot.
+    serial++;
     report = undefined;
     snapshot = activeDocument();
     find("fixture-results").hidden = true;
@@ -212,6 +215,8 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
   });
   find("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    // close events are queued; an older event must not clear a reopened dialog.
+    if (dialog.open) return;
     serial++;
     report = undefined;
     snapshot = undefined;

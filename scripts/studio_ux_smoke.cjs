@@ -4685,6 +4685,26 @@ async function exerciseWorkshop(page) {
   await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(() => document.activeElement?.id === 'open-workshop');
   assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
+
+  // A close event is queued by the browser. A quick reopen must not let that
+  // old event discard the new report or leave the panel waiting forever.
+  await entry.press('Enter');
+  await coords.waitFor();
+  await page.evaluate(() => {
+    document.querySelector('#workshop-dialog').close();
+    document.querySelector('#open-workshop').click();
+  });
+  await coords.waitFor();
+  assert.equal(await fixture.getAttribute('aria-pressed'), 'true');
+  await cutlist.press('Enter');
+  assert.equal(await details.evaluate(node => node.open), false);
+  await details.locator('summary').press('Enter');
+  await details.locator('#workshop-member').selectOption('seatstay_left');
+  assert.equal(await details.locator('#workshop-member').inputValue(), 'seatstay_left');
+  assert.ok(await details.locator('#workshop-member-summary dt').count() > 0);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'open-workshop');
 }
 
 async function exerciseWorkshopCncEnglish(page) {
@@ -6190,6 +6210,7 @@ async function exerciseRearMiters(page) {
   await dialog.waitFor({state:'hidden'});
 
   await page.locator('#open-workshop').press('Enter');
+  await workshop.getByRole('table',{name:'Coordinate di attrezzaggio'}).waitFor();
   await workshop.getByRole('button',{name:'Distinta di taglio'}).press('Enter');
   if (!await details.evaluate(node => node.open)) await details.locator('summary').press('Enter');
   await details.locator('#workshop-member').selectOption('seat_bridge');
