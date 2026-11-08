@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
@@ -3988,6 +3989,100 @@ async function exerciseDrawingComparison(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exercisePhotoCalibrationTemplate(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const road = path.join(root,'road.json');
+  const load = file => editAndReadPreview(page, () => page.locator('#file').setInputFiles(file));
+  const entry = page.getByRole('button',{name:'Confronta',exact:true});
+  const dialog = page.getByRole('dialog',{name:'Confronta la vista laterale'});
+  const mode = dialog.locator('#comparison-mode');
+  const status = dialog.locator('#comparison-status');
+  const image = dialog.getByLabel('Foto locale (JPG, PNG o WebP)');
+  const templatePanel = dialog.locator('#comparison-photo-templates');
+  const upload = dialog.getByLabel('Apri template di calibrazione');
+  const save = dialog.getByRole('button',{name:'Scarica template di calibrazione'});
+  const underlay = dialog.locator('#comparison-preview image[data-comparison-layer="reference"]');
+  const ax = dialog.getByLabel('A · X (px)',{exact:true});
+  const putTemplate = template => upload.setInputFiles({
+    name:'foto.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(template)),
+  });
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const original = execFileSync(python,['-m','bikecraft.cli','draw',road,'--format','png','--width-px','400']);
+  const loadPhoto = async (buffer,name='riferimento.png') => {
+    await image.setInputFiles({name,mimeType:'image/png',buffer});
+    await status.filter({hasText:'Foto aperta'}).waitFor();
+  };
+  const open = async () => {
+    await entry.press('Enter');
+    await dialog.locator('#comparison-preview svg').waitFor();
+  };
+  await load(road);
+  await open();
+  await mode.selectOption('photo');
+  await loadPhoto(original);
+  assert.equal(await templatePanel.evaluate(node=>node.open),false);
+  await ax.fill('80');
+  await dialog.getByLabel('A · Y (px)',{exact:true}).fill('90');
+  await dialog.getByLabel('B · X (px)',{exact:true}).fill('320');
+  await dialog.getByLabel('B · Y (px)',{exact:true}).fill('90');
+  await dialog.getByLabel('Corrispondenza di A').selectOption('manual');
+  await dialog.getByLabel('A · X (mm)',{exact:true}).fill('-400');
+  await dialog.getByLabel('A · Z (mm)',{exact:true}).fill('75');
+  await dialog.getByRole('button',{name:'Applica calibrazione'}).press('Enter');
+  await status.filter({hasText:'Foto allineata'}).waitFor();
+  const before = await underlay.getAttribute('transform');
+  await dialog.getByLabel('Opacità riferimento').fill('42');
+  await dialog.locator('#comparison-points > summary').press('Enter');
+  await ax.fill('81');
+  await templatePanel.locator('summary').press('Enter');
+  const [file] = await Promise.all([page.waitForEvent('download'),save.press('Enter')]);
+  const template = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.equal(template.kind,'photo_calibration');
+  assert.equal(template.template_version,1);
+  assert.equal(template.data.sha256,createHash('sha256').update(original).digest('hex'));
+  assert.equal(template.data.opacity,42);
+  assert.deepEqual(template.data.points,[{pixel:[80,90],xz_mm:[-400,75]},{pixel:[320,90],datum:'front_axle'}]);
+  assert.doesNotMatch(JSON.stringify(template),/blob:|riferimento.png/);
+  await page.keyboard.press('Escape');
+
+  const target = await load(path.join(root,'assembly_flat.json'));
+  await open();
+  const different = await page.evaluate(([width,height]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').fillRect(0,0,width,height);
+    return canvas.toDataURL('image/png').split(',')[1];
+  },template.data.image_size_px);
+  await loadPhoto(Buffer.from(different,'base64'),'riferimento.png');
+  await templatePanel.locator('summary').press('Enter');
+  await putTemplate(template);
+  await status.filter({hasText:'Il template appartiene a un’altra foto'}).waitFor();
+  assert.equal(await underlay.count(),0);
+  await loadPhoto(original,'foto-rinominata.png');
+  await putTemplate(template);
+  await status.filter({hasText:'Template applicato'}).waitFor();
+  const after = await underlay.getAttribute('transform');
+  assert.notEqual(after,before);
+  assert.equal(await underlay.getAttribute('opacity'),'0.42');
+  const point = await underlay.evaluate(el => {
+    const p = new DOMPoint(80,90).matrixTransform(el.transform.baseVal.getItem(0).matrix);
+    return [p.x,p.y];
+  });
+  assert.ok(Math.abs(point[0]+400)<0.001 && Math.abs(point[1]+75)<0.001);
+  assert.equal(await ax.inputValue(),'80');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
+  const invalid = structuredClone(template);
+  invalid.data.points[1].pixel = [80,90];
+  await putTemplate(invalid);
+  await status.filter({hasText:'Scegli due punti distanti almeno un pixel'}).waitFor();
+  assert.equal(await underlay.getAttribute('transform'),after);
+  assert.equal(await ax.inputValue(),'80');
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-photo-template.png')});
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseAnnotations(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -6192,6 +6287,13 @@ async function run() {
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
     await comparisonPage.close();
+    const photoTemplatePage = await browser.newPage({viewport:{width:390,height:844}});
+    photoTemplatePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(photoTemplatePage);
+    await photoTemplatePage.goto(studioUrl.href);
+    await waitUntilReady(photoTemplatePage);
+    await exercisePhotoCalibrationTemplate(photoTemplatePage);
+    await photoTemplatePage.close();
     const annotationsPage = await browser.newPage({viewport:{width:390,height:844}});
     annotationsPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(annotationsPage);

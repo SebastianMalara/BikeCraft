@@ -12,6 +12,7 @@ In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica i
 | Colori e decal | Livrea, eccezioni per parte, scritte e loghi. |
 | Misure e posa del ciclista | Configurazione salvata del manichino sagittale, compresi riferimenti del piede e variazione durante il giro. La posa viene calcolata sugli appoggi della bici di destinazione. |
 | Tavola e cartiglio | Formato, orientamento, scala, unità, griglia, lingua, carattere, titolo e sottotitolo. |
+| Foto calibrata | Punti, riferimenti e opacità della calibrazione, con un’impronta che identifica la foto locale. Disponibile dal [confronto laterale](drawing-comparison.md#template-della-foto-calibrata). |
 | Visibilità del disegno | Filtri di **Parti visibili**, dettagli delle ruote e profili separati di pianta carro e cockpit. Il documento della bici resta intatto. |
 
 L’applicazione sostituisce tutto il gruppo selezionato, anche se è vuoto. Due annotazioni con lo stesso ID nella combinazione finale causano un errore. Le annotazioni trasferite conservano i propri riferimenti. Se un riferimento manca, il disegno lo segnala come per una quota creata nel progetto.
@@ -49,4 +50,4 @@ Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e
 
 ## Copertura
 
-P86 è parziale. Resta il template separato per la fotografia calibrata. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
+P86 comprende ora anche il template della foto calibrata in Studio. Restano il confronto operativo con BikeCAD Pro e le prove fotografiche su una bici misurata. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)

@@ -188,7 +188,7 @@ P85 passa a parziale. Studio, CLI e MCP salvano il colore del telaio, le eccezio
 
 ## Incremento BC-021 · Template riutilizzabili
 
-P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Studio aggiunge i template JSON per i filtri di visibilità, inclusi i dettagli delle ruote e i profili per proiezione. Studio, CLI e MCP trasferiscono anche le impostazioni salvate del manichino tra assiemi. Studio salva anche i template di tavola e cartiglio, riusabili da Studio, CLI e MCP. Resta il template della fotografia calibrata. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
+P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Studio aggiunge i template JSON per i filtri di visibilità, inclusi i dettagli delle ruote e i profili per proiezione. Studio, CLI e MCP trasferiscono anche le impostazioni salvate del manichino tra assiemi. Studio salva anche i template di tavola e cartiglio, riusabili da Studio, CLI e MCP. Il confronto laterale salva e riapplica il template fotografico con impronta del file, punti, riferimenti e opacità. Restano le prove su fotografia misurata e il confronto operativo diretto. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
 
 ## Incremento BC-021 · Preferenze e tipografia
 

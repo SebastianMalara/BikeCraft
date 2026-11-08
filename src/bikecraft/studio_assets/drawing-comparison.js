@@ -76,11 +76,38 @@ async function openPhoto(file) {
     if (!width || !height || width > 16000 || height > 16000 || width * height > 40_000_000) {
       throw new Error("La foto supera 16.000 pixel per lato o 40 megapixel.");
     }
-    return {url, width, height, name:file.name};
+    return {url, width, height, name:file.name, file};
   } catch (error) {
     URL.revokeObjectURL(url);
     throw error;
   }
+}
+
+function pointPair(value) {
+  return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
+}
+
+function readPhotoTemplate(value) {
+  const data = value?.data;
+  if (value?.template_version !== 1 || value?.kind !== "photo_calibration" ||
+      typeof data?.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(data.sha256) ||
+      !pointPair(data.image_size_px) || !data.image_size_px.every(size => Number.isInteger(size) && size > 0) ||
+      !Number.isInteger(data.opacity) || data.opacity < 0 || data.opacity > 100 ||
+      !Array.isArray(data.points) || data.points.length !== 2 ||
+      !data.points.every(point => pointPair(point?.pixel) &&
+        (point.datum === undefined ? pointPair(point.xz_mm)
+          : typeof point.datum === "string" && Object.hasOwn(anchorNames, point.datum) && point.xz_mm === undefined))) {
+    throw new Error("Template di calibrazione non valido.");
+  }
+  return data;
+}
+
+function photoDigest(photo) {
+  if (!globalThis.crypto?.subtle) throw new Error("Apri Studio in locale per usare i template di calibrazione.");
+  photo.sha256 ??= photo.file.arrayBuffer()
+    .then(buffer => crypto.subtle.digest("SHA-256", buffer))
+    .then(hash => Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join(""));
+  return photo.sha256;
 }
 
 export function bindDrawingComparison({entry, dialog, current, request, download, onCoreError}) {
@@ -96,6 +123,9 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   const clearPhoto = $("#comparison-clear-photo");
   const calibrate = $("#comparison-calibrate");
   const pointPanel = $("#comparison-points");
+  const templatePanel = $("#comparison-photo-templates");
+  const templateFile = $("#comparison-photo-template-file");
+  const saveTemplate = $("#comparison-photo-template-save");
   const picker = $("#comparison-photo-picker");
   const pickPoint = $("#comparison-pick-point");
   const preview = $("#comparison-preview");
@@ -127,6 +157,8 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     clearReference.hidden = !reference;
     clearPhoto.disabled = pending || !photo;
     calibrate.disabled = pending || !photo || !result;
+    templateFile.disabled = calibrate.disabled;
+    saveTemplate.disabled = pending || !photo?.recipe;
     save.disabled = pending || isPhoto() || !result?.reference;
     save.hidden = isPhoto();
     morph.hidden = isPhoto() || !result?.reference;
@@ -227,6 +259,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   entry.addEventListener("click", () => {
     result = undefined;
     $("#comparison-revision-options").open = false;
+    templatePanel.open = false;
     differences.open = false;
     morph.open = false;
     morphStatus.textContent = "";
@@ -319,26 +352,88 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     pickPoint.value = String(1-index);
     pointsChanged();
   });
+  async function fitPhoto(recipe) {
+    const source = recipe.map(point => point.pixel);
+    const target = recipe.map(point => point.xz_mm ?? result.current.datums_mm[point.datum]);
+    if (![...source, ...target].every(pointPair)) {
+      throw new Error("Compila le coordinate di entrambi i punti.");
+    }
+    return request("studio.calibrate_photo", {
+      image_size_px:[photo.width,photo.height], source_points_px:source, target_points_mm:target,
+    });
+  }
+
+  function showCalibration(calibration, recipe) {
+    photo.calibration = calibration;
+    photo.recipe = recipe;
+    paint();
+    status.textContent = "Foto allineata · " + number.format(calibration.rotation_svg_deg) + "° nella vista.";
+  }
+
   calibrate.addEventListener("click", () => {
     if (calibrate.disabled) return;
     perform(async active => {
-      const source = points.map(({x,y}) => [x.valueAsNumber,y.valueAsNumber]);
-      const target = points.map(({target,mx,mz}) => target.value === "manual"
-        ? [mx.valueAsNumber,mz.valueAsNumber] : result.current.datums_mm[target.value]);
-      if (![...source, ...target].every(point => point?.every(Number.isFinite))) {
-        throw new Error("Compila le coordinate di entrambi i punti.");
-      }
-      const calibration = await request("studio.calibrate_photo", {
-        image_size_px:[photo.width,photo.height], source_points_px:source, target_points_mm:target,
+      const recipe = points.map(({x,y,target,mx,mz}) => {
+        const pixel = [x.valueAsNumber,y.valueAsNumber];
+        return target.value === "manual" ? {pixel, xz_mm:[mx.valueAsNumber,mz.valueAsNumber]}
+          : {pixel, datum:target.value};
       });
+      const calibration = await fitPhoto(recipe);
       if (!active()) return;
-      photo.calibration = calibration;
-      paint();
+      showCalibration(calibration, recipe);
       pointPanel.open = false;
       pointPanel.querySelector("summary").focus();
-      status.textContent = "Foto allineata · " + number.format(calibration.rotation_svg_deg) + "° nella vista.";
     }, calibrate);
   });
+
+  saveTemplate.addEventListener("click", () => {
+    if (saveTemplate.disabled) return;
+    perform(async active => {
+      const sha256 = await photoDigest(photo);
+      if (!active()) return;
+      const data = {sha256, image_size_px:[photo.width,photo.height],
+        points:photo.recipe, opacity:opacity.valueAsNumber};
+      const template = {template_version:1, kind:"photo_calibration", data};
+      download(JSON.stringify(template, null, 2) + "\n", "application/json", "bikecraft-foto.template.json");
+      status.textContent = "Template di calibrazione pronto. Conserva anche il file della foto.";
+    }, saveTemplate);
+  });
+
+  templateFile.addEventListener("change", () => {
+    const [file] = templateFile.files;
+    templateFile.value = "";
+    if (!file || templateFile.disabled) return;
+    perform(async active => {
+      if (file.size > 16_384) throw new Error("Il template di calibrazione supera 16 kB.");
+      let value;
+      try {
+        value = JSON.parse(await file.text());
+      } catch {
+        throw new Error("Il template di calibrazione non è un JSON leggibile.");
+      }
+      if (!active()) return;
+      const data = readPhotoTemplate(value);
+      if (data.image_size_px[0] !== photo.width || data.image_size_px[1] !== photo.height ||
+          data.sha256 !== await photoDigest(photo)) {
+        throw new Error("Il template appartiene a un’altra foto. Apri il file originale.");
+      }
+      if (!active()) return;
+      const calibration = await fitPhoto(data.points);
+      if (!active()) return;
+      for (const [index, point] of data.points.entries()) {
+        const {x,y,target,mx,mz} = points[index];
+        [x.value,y.value] = point.pixel;
+        target.value = point.datum ?? "manual";
+        [mx.value,mz.value] = point.xz_mm ?? ["",""];
+        target.dispatchEvent(new Event("change"));
+      }
+      opacity.value = data.opacity;
+      paintPicker();
+      showCalibration(calibration, data.points);
+      status.textContent = "Template applicato. " + status.textContent;
+    }, templateFile);
+  });
+
   morphForm.addEventListener("input", () => { morphStatus.textContent = ""; });
   morphForm.addEventListener("submit", event => {
     event.preventDefault();

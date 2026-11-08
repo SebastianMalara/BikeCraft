@@ -17,6 +17,12 @@ Scegli **Foto calibrata** e apri un JPG, PNG o WebP locale. Nel dettaglio **Alli
 
 Riferimento, foto, opacità e calibrazione restano nella scheda di Studio. Il file JSON del progetto conserva la propria geometria. Lo SVG del confronto è disponibile per due revisioni. La foto viene letta e mostrata localmente in Studio.
 
+## Template della foto calibrata
+
+In **Confronta → Foto calibrata → Template di calibrazione**, scarica la configurazione dopo aver applicato la calibrazione. Il JSON contiene i due punti applicati, i riferimenti X/Z o i datum della bici, l’opacità, la risoluzione e l’impronta SHA-256 del file. Conserva anche la foto. Una copia rinominata funziona se ha gli stessi byte.
+
+Per riusare il template, apri la foto originale nel progetto di destinazione e poi il JSON. Studio ricalcola le coordinate dei datum sulla bici aperta. Le coordinate X/Z esplicite mantengono il loro valore. Una foto diversa, un riferimento non valido o punti coincidenti lasciano intatto l’ultimo allineamento valido. Il template applicato resta nella sessione di Studio e il documento della bici conserva la propria revisione.
+
 ## Calibrazione
 
 `photo_calibration` accetta `image_size_px`, `source_points_px` e `target_points_mm`. I primi punti sono misurati in pixel dall’angolo superiore sinistro della foto. I punti di destinazione sono X/Z nel sistema del telaio. La matrice SVG restituita converte i pixel nella vista laterale, il cui asse verticale punta verso il basso. Si ottengono una scala uniforme, una rotazione e una traslazione. I punti devono essere distinti e dentro l’immagine. Prospettiva, distorsione ottica e disallineamento del piano restano fonti di errore.

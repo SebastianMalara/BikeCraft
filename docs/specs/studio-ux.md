@@ -616,3 +616,10 @@ Verificati trasferimento tra due assiemi, recupero da misure fuori intervallo, a
 ### Template di tavola e cartiglio
 
 Il dettaglio **Crea un template dal progetto** include **Tavola e cartiglio**. Il riepilogo d’importazione indica dove trovare i campi aggiornati. Un template invalido restituisce il focus all’errore e conserva la configurazione precedente. Un titolo vuoto mantiene il nome del progetto aperto. Verificati trasferimento tra due progetti, scala invalida, anteprima, tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Contratto](project-templates.md#tavola-e-cartiglio)
+
+
+### Template della foto calibrata
+
+In **Confronta → Foto calibrata**, **Template di calibrazione** parte chiuso e compare dopo l’apertura della foto. Il download si attiva dopo una calibrazione applicata. Il recupero indica se riaprire la foto originale o correggere il file. Un errore conserva l’allineamento precedente e permette di riprovare. [Contratto](drawing-comparison.md#template-della-foto-calibrata)
+
+Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, foto originale rinominata, rifiuto di punti coincidenti e conservazione dell’ultima calibrazione. Le prove Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

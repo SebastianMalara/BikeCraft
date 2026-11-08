@@ -1473,6 +1473,13 @@
           <p>Usa una foto laterale. Prospettiva e distorsione possono alterare le misure.</p>
           <button id="comparison-calibrate" type="button">Applica calibrazione</button>
         </details>
+        <details class="advanced-controls" id="comparison-photo-templates">
+          <summary>Template di calibrazione</summary>
+          <p>Il template salva i punti applicati. Per riusarlo, apri la stessa foto e poi il template.</p>
+          <label for="comparison-photo-template-file">Apri template di calibrazione</label>
+          <input id="comparison-photo-template-file" type="file" accept=".json,application/json" disabled>
+          <div class="actions"><button id="comparison-photo-template-save" type="button" disabled>Scarica template di calibrazione</button></div>
+        </details>
         <button id="comparison-clear-photo" type="button">Rimuovi foto</button>
       </div>
     </section>
