@@ -142,6 +142,7 @@ impl Piece {
 
 pub(crate) enum Host<'a> {
     Standard(Vec<Piece>, f64),
+    TaperedHead(Piece, [f64; 2]),
     Custom(&'a TubeOverride, Vector, Vector, f64),
 }
 
@@ -218,8 +219,16 @@ impl<'a> Host<'a> {
             };
             return Ok(Self::Standard(pieces, spec.seat_od / 2.));
         }
+        if tube == "head_tube" {
+            return Ok(Self::TaperedHead(
+                Piece::Line(
+                    vector(&points["head_bottom"])?,
+                    vector(&points["head_top"])?,
+                ),
+                spec.head_diameters().map(|d| d / 2.),
+            ));
+        }
         let (a, b, diameter) = match tube {
-            "head_tube" => (&points["head_bottom"], &points["head_top"], spec.head_od),
             "fork_left" | "fork_right" => {
                 let id = format!("fork_blade_{}", &tube[5..]);
                 let blade = frontend["primitives"]
@@ -244,6 +253,7 @@ impl<'a> Host<'a> {
         match self {
             Self::Standard(pieces, _) => pieces.iter().map(Piece::length).sum(),
             Self::Custom(_, _, _, length) => *length,
+            Self::TaperedHead(piece, _) => piece.length(),
         }
     }
 
@@ -256,6 +266,20 @@ impl<'a> Host<'a> {
                     vector(&section["tangent"])?,
                     Some(section),
                     0.,
+                )
+            }
+            Self::TaperedHead(piece, [lower, upper]) => {
+                let length = piece.length();
+                if s > length + 1e-9 {
+                    return Err(CoreError::geometry("Accessory station exceeds tube"));
+                }
+                let station = s.clamp(0., length);
+                let (origin, tangent) = piece.at(station)?;
+                (
+                    origin,
+                    tangent,
+                    None,
+                    lower + (upper - lower) * station / length,
                 )
             }
             Self::Standard(pieces, radius) => {

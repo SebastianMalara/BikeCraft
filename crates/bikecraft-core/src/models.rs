@@ -70,6 +70,8 @@ pub struct FrameSpec {
     pub bb_bore: Option<f64>,
     pub chainstay_layout: String,
     pub head_od: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub head_upper_od: Option<f64>,
     pub head_id: f64,
     pub seat_od: f64,
     pub seat_wall: f64,
@@ -115,6 +117,7 @@ impl Default for FrameSpec {
             bb_bore: None,
             chainstay_layout: "legacy_yoke".into(),
             head_od: 52.,
+            head_upper_od: None,
             head_id: 44.,
             seat_od: 28.6,
             seat_wall: 0.8,
@@ -149,6 +152,10 @@ impl Default for FrameSpec {
     }
 }
 impl FrameSpec {
+    pub fn head_diameters(&self) -> [f64; 2] {
+        [self.head_od, self.head_upper_od.unwrap_or(self.head_od)]
+    }
+
     pub fn has_top_tube(&self) -> bool {
         !self
             .topology
@@ -216,6 +223,9 @@ impl FrameSpec {
                 .is_some_and(|v| !v.is_finite() || v <= 10. || v >= 150.)
             || !["legacy_yoke", "tubular"].contains(&self.chainstay_layout.as_str())
             || self.head_id >= self.head_od
+            || self
+                .head_upper_od
+                .is_some_and(|v| !v.is_finite() || v <= 30. || v >= 90. || v <= self.head_id)
             || self.seat_wall * 2. >= self.seat_od
             || self.chainstay <= self.bb_drop.abs()
             || self.seat_bend_height >= self.seat_length * 0.7
@@ -248,6 +258,7 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
             "bb_od",
             "bb_bore",
             "head_od",
+            "head_upper_od",
             "head_id",
             "seat_od",
             "seat_wall",

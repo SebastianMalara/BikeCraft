@@ -541,7 +541,7 @@ pub(crate) fn study_resolved(
         (
             decode_point(&frame["points"]["head_bottom"]),
             decode_point(&frame["points"]["head_top"]),
-            head_diameters.unwrap_or([spec.head_od; 2]),
+            head_diameters.unwrap_or_else(|| spec.head_diameters()),
         )
     } else if joint == "top_seat" {
         seat_envelope(spec, frame, true)?

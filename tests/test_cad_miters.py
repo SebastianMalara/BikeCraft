@@ -1,6 +1,7 @@
 """Scope, identity and native/STEP integrity for optional CAD miters."""
 from copy import deepcopy
 import json
+from math import pi
 import os
 from pathlib import Path
 import time
@@ -186,3 +187,44 @@ async def test_oval_cuts_survive_native_and_step_reopen(tmp_path, case):
         reopened = next(row for row in proof[stage]['body_checks'] if row['body']==role)
         assert reopened['shells'] == 1 and reopened['miter_topology_passed']
         assert reopened['relative_volume_error'] <= .001
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+@pytest.mark.parametrize('case', ['road', 'oval_miter'])
+async def test_saved_conical_head_and_cuts_survive_roundtrip(tmp_path, case):
+    raw = fixture(case)
+    raw['geometry']['head_upper_od'] = 48
+    document = load_document(raw)
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=['top_head', 'down_head'])
+    folder = Path(result['directory'])
+    plan = json.loads((folder/'plan.json').read_text())
+    proof = json.loads((folder/'validation.json').read_text())
+    checks = {check['body']:check for check in proof['tube_checks']}
+    lower, upper = document.geometry.head_diameters
+    for role in ('top_tube', 'down_tube'):
+        cutter = plan['miter_cuts'][role][0]
+        assert cutter['cutter_radius_mm'] == lower / 2
+        assert cutter['cutter_end_radius_mm'] == upper / 2
+        assert checks[role]['relative_error'] <= .001
+    # Integrate the squared linear outer diameter and subtract the bore.
+    head = checks['Head_tube_PROXY']
+    middle = (lower+upper)/2
+    area = (lower**2 + 4*middle**2 + upper**2)/6 - document.geometry.head_id**2
+    assert head['cad_volume_mm3'] == pytest.approx(pi/4*document.geometry.head_length*area, rel=.001)
+    for stage in ('native_roundtrip', 'step_roundtrip'):
+        reopened = {row['body']:row for row in proof[stage]['body_checks']}
+        assert reopened['Head_tube_PROXY']['shells'] == 1
+        for role in ('top_tube', 'down_tube'):
+            assert reopened[role]['shells'] == 1
+            assert reopened[role]['miter_topology_passed']
+    if case == 'road':
+        del raw['geometry']['head_upper_od']
+        cylinder = load_document(raw)
+        revised = await build_frame(cylinder.geometry, root=tmp_path, document=cylinder,
+                                    source_bundle=folder, miter_joints=['top_head', 'down_head'])
+        assert {'top_tube', 'down_tube', 'Head_tube_PROXY'} <= set(revised['update_summary']['preserved'])
+        revised_plan = json.loads((Path(revised['directory'])/'plan.json').read_text())
+        assert all('cutter_end_radius_mm' not in cuts[0]
+                   for cuts in revised_plan['miter_cuts'].values())

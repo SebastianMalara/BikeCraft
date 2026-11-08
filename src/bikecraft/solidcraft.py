@@ -193,7 +193,13 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
         wall = tube['wall_mm']
         cmds += round_tube(extra_tube_name(tube), tube['start'], tube['end'], tube['diameter_mm'],
                            [(0, wall), (tube['length_mm'], wall)])
-    cmds += round_tube('Head_tube_PROXY',p['head_bottom'],p['head_top'],spec.head_od,[(0,(spec.head_od-spec.head_id)/2),(spec.head_length,(spec.head_od-spec.head_id)/2)])
+    head_start, head_end = p['head_bottom'], p['head_top']
+    head_axis = unit(sub(head_end, head_start))
+    lower, upper = spec.head_diameters
+    cmds += revolve_profile('Head_tube_PROXY', head_start, head_axis, radial_axis(head_axis), [
+        [0, lower/2], [spec.head_length, upper/2],
+        [spec.head_length, spec.head_id/2], [0, spec.head_id/2],
+    ])
     # The shell bore represents an envelope. Threading is a separate operation.
     bb_wall = (spec.bb_od - spec.bb_bore)/2 if spec.bb_bore is not None else proxies['bb_default_wall']
     if include_bb:
@@ -544,17 +550,17 @@ def validate_frame_bounds(spec, geometry, measurements, *, miter_bounds=None, in
     points = geometry['points']
     bodies = {body['name']:body for body in measurements['bodies']}
     miter_bounds = miter_bounds or {}
-    cylinders = [(name, tube['start'], tube['end'], tube['stock']['od'])
+    envelopes = [(name, tube['start'], tube['end'], (tube['stock']['od'],)*2)
                  for name, tube in geometry['tubes'].items() if name not in (geometry.get('tubing') or {}) or name in miter_bounds]
-    cylinders.append(('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_od))
+    envelopes.append(('Head_tube_PROXY', points['head_bottom'], points['head_top'], spec.head_diameters))
     if include_bb:
-        cylinders.append(('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], spec.bb_od))
+        envelopes.append(('BB_shell_PROXY', [0,-spec.bb_width/2,0], [0,spec.bb_width/2,0], (spec.bb_od,)*2))
     checks=[]
-    for name,start,end,diameter in cylinders:
+    for name,start,end,(lower,upper) in envelopes:
         axis=unit(sub(end,start))
-        extents=[diameter/2 * math.sqrt(max(0,1-component**2)) for component in axis]
-        expected={'min':[min(a,b)-r for a,b,r in zip(start,end,extents)],
-                  'max':[max(a,b)+r for a,b,r in zip(start,end,extents)]}
+        factors=[.5 * math.sqrt(max(0,1-component**2)) for component in axis]
+        expected={'min':[min(a - lower*r, b - upper*r) for a,b,r in zip(start,end,factors)],
+                  'max':[max(a + lower*r, b + upper*r) for a,b,r in zip(start,end,factors)]}
         actual=bodies[name]['bbox']
         if name in miter_bounds:
             bound = miter_bounds[name]
@@ -828,10 +834,10 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         relative_error = abs(actual - expected) / expected
                         closed = all(b.get('closed') is True for b in measured['bodies'])
                         if cuts or miters:
-                            topology = await call('body_topology', {'body': name, 'faces': 'cylinders'})
+                            topology = await miters_cad.topology_for_cuts(call, name, miters, include_cylinders=bool(cuts))
                         if miters and (not miters_cad.has_cut_faces(miters, topology) or
                                        len(measured['bodies']) != 1 or measured['bodies'][0].get('kernel', {}).get('shells') != 1):
-                            raise BuildValidationError(f'{name}: miter cylinder topology or shell count failed')
+                            raise BuildValidationError(f'{name}: miter surface topology or shell count failed')
                         if cuts:
                             failed_port = cables_cad.validate_topology(tube, cuts, topology)
                             if failed_port or len(measured['bodies']) != 1 or measured['bodies'][0].get('kernel', {}).get('shells') != 1:
@@ -847,9 +853,12 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         if miters:
                             checks[-1]['miter_cuts'] = miters
                             checks[-1]['miter_topology_passed'] = True
-                    if miter_cuts:
+                    tapered_head = spec.head_diameters[0] != spec.head_diameters[1]
+                    if miter_cuts or tapered_head:
                         volumes = {body['name']:body['volume_mm3'] for body in measurements['bodies']}
-                        for name, expected in miters_cad.mating_shells(spec, plan['geometry'], plan['miter_joints']).items():
+                        expected_shells = (miters_cad.mating_shells(spec, plan['geometry'], plan['miter_joints'])
+                                           if miter_cuts else {'Head_tube_PROXY':miters_cad.head_volume(spec, plan['geometry'])})
+                        for name, expected in expected_shells.items():
                             actual = volumes[name]
                             relative_error = abs(actual - expected) / expected
                             if not math.isfinite(relative_error) or relative_error > .001:
@@ -885,6 +894,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     write('native-measurements.json', native_reopened)
                     single_shell_bodies = {tubing_cad.body_name(role) for role in plan['geometry'].get('tubing', {})}
                     single_shell_bodies.update(miter_cuts)
+                    if tapered_head:
+                        single_shell_bodies.add('Head_tube_PROXY')
                     if miter_cuts:
                         single_shell_bodies.update(('Head_tube_PROXY','BB_shell_PROXY'))
                     if plan['geometry'].get('rear_triangle'):
@@ -895,7 +906,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         for check in roundtrip['body_checks']:
                             miters = miter_cuts.get(check['body'])
                             if not miters: continue
-                            topology = await call('body_topology', {'body':check['step_body'], 'faces':'cylinders'})
+                            topology = await miters_cad.topology_for_cuts(call, check['step_body'], miters)
                             if not miters_cad.has_cut_faces(miters, topology):
                                 raise BuildValidationError(f"{check['body']}: reopened miter topology does not match")
                             check['miter_topology_passed'] = True

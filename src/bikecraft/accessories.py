@@ -106,6 +106,9 @@ def resolve_mount(mount, geometry, spec, frontend):
     for i, station in enumerate(stations):
         origin, tangent = _at(path, station)
         outward = add(scale([0, 1, 0], math.cos(angle)), scale(cross(tangent, [0, 1, 0]), math.sin(angle)))
+        if mount.tube == "head_tube":
+            lower, upper = spec.head_diameters
+            radius = (lower + (upper - lower) * station / length) / 2
         radial = radius if stock is None else section_radius(
             sample_section(stock, path[0]['start_mm'], geometry['points']['seat_top']
                            if mount.tube == 'seat_tube' else geometry['tubes'][mount.tube]['end'], station), outward)

@@ -1040,13 +1040,31 @@ fn render(
             m.push_str("</g>");
         }
         m.push_str(r#"<g data-view-part="head_tube">"#);
-        poly(
-            &mut m,
-            &[p(&pts["head_bottom"]), p(&pts["head_top"])],
-            true,
-            look.color("head_tube", "#24392d"),
-            spec.head_od,
-        );
+        let [lower, upper] = spec.head_diameters();
+        let start = p(&pts["head_bottom"]);
+        let end = p(&pts["head_top"]);
+        let color = look.color("head_tube", "#24392d");
+        if lower == upper {
+            poly(&mut m, &[start, end], true, color, lower);
+        } else {
+            let normal = normalized([start[2] - end[2], 0., end[0] - start[0]]);
+            let corners = [
+                sum(start, scaled(normal, lower / 2.)),
+                sum(end, scaled(normal, upper / 2.)),
+                sum(end, scaled(normal, -upper / 2.)),
+                sum(start, scaled(normal, -lower / 2.)),
+            ];
+            let points = corners.map(|point| {
+                let (x, y) = project(point, true);
+                format!("{x:.3},{y:.3}")
+            });
+            write!(
+                m,
+                r#"<polygon points="{}" fill="{color}"/>"#,
+                points.join(" ")
+            )
+            .unwrap();
+        }
         m.push_str("</g>");
         let mut tube_extents = Vec::new();
         for (role, t) in g["tubes"].as_object().unwrap() {

@@ -168,7 +168,7 @@ def resolve_bag(bag, geometry, spec, accessories):
     if auto and not spec.has_top_tube:
         raise ValueError('An open frame requires a custom frame bag outline.')
     hosts = {'down_tube': geometry['tubes']['down_tube']['stock']['od'] / 2,
-             'head_tube': spec.head_od / 2}
+             'head_tube': max(spec.head_diameters) / 2}
     if spec.has_top_tube:
         hosts['top_tube'] = geometry['tubes']['top_tube']['stock']['od'] / 2
     hosts['seat_tube'] = spec.seat_od / 2

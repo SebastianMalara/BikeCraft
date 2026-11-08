@@ -3421,6 +3421,49 @@ async function exerciseAnnotations(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseSavedHeadTaper(page) {
+  const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const summary = page.getByText('Conicità dello sterzo',{exact:true});
+  const upper = page.getByRole('spinbutton',{name:'Ø esterno in sommità (mm)'});
+  assert.equal(await upper.isVisible(),false);
+  await summary.press('Space');
+  await upper.waitFor({state:'visible'});
+  await upper.fill('40');
+  await page.locator('#field-head_upper_od[aria-invalid="true"]').waitFor();
+  assert.equal(await page.locator('#save').isDisabled(),true);
+  await page.getByText(/Il diametro in sommità deve essere maggiore/).waitFor();
+  const updated = await editAndReadPreview(page, () => upper.fill('48'));
+  assert.equal(updated.document.geometry.head_upper_od,48);
+  assert.equal(before.document.geometry.head_od,updated.document.geometry.head_od);
+  assert.equal(await page.locator('#drawing [data-view-part="head_tube"] polygon').count(),1);
+  await summary.press('Enter');
+  await upper.waitFor({state:'hidden'});
+  await summary.press('Enter');
+  await upper.waitFor({state:'visible'});
+  assert.equal(await upper.inputValue(),'48');
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,'bikecraft-ux-tapered-head-mobile.png')});
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const savedPath = await saved.path();
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(savedPath));
+  assert.equal(reopened.document.geometry.head_upper_od,48);
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#open-miter').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  await dialog.getByLabel('Giunzione').selectOption('top_head');
+  await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
+  await dialog.getByText(/Sterzo del progetto 52 \/ 48 mm/).waitFor();
+  assert.equal(await dialog.locator('#miter-build-options').isVisible(),true);
+  assert.equal((await page.evaluate(() => window.__miterPayload)).head_diameters_mm,undefined);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  if (!await upper.isVisible()) await summary.press('Enter');
+  const cleared = await editAndReadPreview(page, () => upper.fill(''));
+  assert.equal(cleared.document.geometry.head_upper_od,undefined);
+  assert.equal(await page.locator('#drawing [data-view-part="head_tube"] polyline').count(),1);
+}
+
 async function exerciseOvalMiters(page) {
   const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
@@ -4774,6 +4817,7 @@ async function run() {
     await ovalMiterPage.goto(studioUrl.href);
     await waitUntilReady(ovalMiterPage);
     await exerciseOvalMiters(ovalMiterPage);
+    await exerciseSavedHeadTaper(ovalMiterPage);
     await ovalMiterPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));

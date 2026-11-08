@@ -385,7 +385,7 @@ fn resolve_bag(
             "down_tube",
             n(&geometry["tubes"]["down_tube"]["stock"]["od"])? / 2.,
         ),
-        ("head_tube", spec.head_od / 2.),
+        ("head_tube", spec.head_od.max(spec.head_diameters()[1]) / 2.),
         (
             "top_tube",
             geometry["tubes"]["top_tube"]["stock"]["od"]

@@ -279,3 +279,28 @@ def test_rolled_elliptical_source_develops_and_intersects_a_tapered_head():
             assert scale(offset,1/hypot(*offset)) == pytest.approx(directions[i//180%4],abs=1e-8)
     opposite = solve(fixture('oval_miter'),'top_seat')
     assert opposite['clock_wrap_mm'] == pytest.approx(report['clock_wrap_mm'],abs=1e-8)
+
+
+def test_saved_taper_drives_miters_and_can_be_cleared():
+    raw = fixture('oval_miter')
+    updated = native_runtime.run('project.geometry', {
+        'document':raw, 'changes':{'head_upper_od':48},
+    })['document']
+    assert updated['geometry']['head_upper_od'] == 48
+    assert updated['evidence']['head_upper_od']['basis'] == 'declared'
+    lower = updated['geometry']['head_od']
+    saved = solve(updated, 'top_head', measure_volume=True)
+    trial = solve(raw, 'top_head', head_diameters_mm=[lower, 48], measure_volume=True)
+    assert saved['target']['diameter_basis'] == 'project'
+    assert saved['samples'] == trial['samples']
+    assert saved['solid_overlap'] == trial['solid_overlap']
+    assert solve(updated, 'down_head')['target']['outside_diameters_mm'] == [lower, 48]
+    with pytest.raises(native_runtime.NativeCoreError):
+        native_runtime.run('project.geometry', {
+            'document':updated, 'changes':{'head_upper_od':updated['geometry']['head_id']},
+        })
+    cleared = native_runtime.run('project.geometry', {
+        'document':updated, 'changes':{'head_upper_od':None},
+    })['document']
+    assert 'head_upper_od' not in cleared['geometry']
+    assert solve(cleared, 'top_head')['target']['outside_diameters_mm'] == [lower, lower]

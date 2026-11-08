@@ -54,6 +54,8 @@ class FrameSpec(StrictModel):
     bb_bore: float | None = Field(default=None, gt=0, description="Unthreaded CAD bore in mm; default is OD minus 4 mm")
     chainstay_layout: Literal["legacy_yoke", "tubular"] = "legacy_yoke"
     head_od: float = Field(default=52, gt=30, lt=90)
+    head_upper_od: float | None = Field(default=None, gt=30, lt=90, exclude_if=lambda value: value is None,
+                                        description="Upper outside diameter in mm; omitted for a cylindrical head tube")
     head_id: float = Field(default=44, gt=20, lt=80)
     seat_od: float = Field(default=28.6, gt=20, lt=50)
     seat_wall: float = Field(default=0.8, gt=0, lt=5)
@@ -78,6 +80,10 @@ class FrameSpec(StrictModel):
     source_id: str = "nordest-albarda3"
 
     @property
+    def head_diameters(self):
+        return self.head_od, self.head_upper_od if self.head_upper_od is not None else self.head_od
+
+    @property
     def has_top_tube(self):
         return self.topology is None or not self.topology.omit_top_tube
 
@@ -85,7 +91,8 @@ class FrameSpec(StrictModel):
     def physical(self):
         if self.bb_bore is not None and self.bb_bore >= self.bb_od:
             raise ValueError("BB bore must be below shell OD")
-        if self.head_id >= self.head_od: raise ValueError("Head tube ID must be below OD")
+        if self.head_id >= min(self.head_diameters):
+            raise ValueError("Head tube ID must be below both outside diameters")
         if self.seat_wall*2 >= self.seat_od: raise ValueError("Invalid seat wall")
         if self.chainstay <= abs(self.bb_drop): raise ValueError("Chainstay cannot reach axle height")
         if self.seat_bend_height >= self.seat_length*.7: raise ValueError("Seat bend too high")

@@ -433,7 +433,16 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             polyline([points["fork_crown"], front], "#8b9f92", 12)
             markup.append("</g>")
         markup.append('<g data-view-part="head_tube">')
-        polyline([points["head_bottom"], points["head_top"]], "#24392d", spec.head_od)
+        start, end = points["head_bottom"], points["head_top"]
+        lower, upper = spec.head_diameters
+        if lower == upper:
+            polyline([start, end], "#24392d", lower)
+        else:
+            normal = radial_axis(unit(sub(end, start)))
+            corners = [add(origin, scale(normal, radius)) for origin, radius in
+                       ((start, lower/2), (end, upper/2), (end, -upper/2), (start, -lower/2))]
+            coords = " ".join(f"{x:.3f},{y:.3f}" for x, y in map(project, corners))
+            markup.append(f'<polygon points="{coords}" fill="#24392d"/>')
         markup.append("</g>")
         tube_extents = []
         for role, tube in geometry["tubes"].items():

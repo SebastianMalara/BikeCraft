@@ -106,6 +106,10 @@ def main():
         'head_diameters_mm':[55,48],'template_format':'pdf','measure_volume':True})
     add('miter-oval-seat', 'frame.miter', {'document':oval_miter,'joint':'top_seat','template_format':'dxf'})
     add('workshop-oval-tube', 'frame.workshop', {'document':oval_miter})
+    tapered_head = {**oval_miter, 'geometry':{**oval_miter['geometry'], 'head_upper_od':48}}
+    add('edit-tapered-head', 'project.geometry', {'document':oval_miter,'changes':{'head_upper_od':48}})
+    add('miter-saved-taper', 'frame.miter', {'document':tapered_head,'joint':'top_head',
+        'template_format':'pdf','measure_volume':True})
     add('cnc-oval-unsupported', 'frame.miter_cnc', {'document':oval_miter,'joint':'top_head','machine':machine})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})

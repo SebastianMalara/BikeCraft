@@ -521,6 +521,9 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
 
     Pass the complete latest document returned by a project/assembly tool.
     Returns a proposed document and controls without modifying files or CAD.
+    For a tapered head tube, changes.head_od is the lower outside diameter
+    and changes.head_upper_od is the upper outside diameter in mm. Set the
+    latter to null to use the lower diameter throughout. The bore is constant.
     For rear tire clearance, use mode="reach_stack" and values containing reach,
     stack and rear_wheel_gap (mm). This solves chainstay from the side-view gap
     to a supported round seat tube and BB shell. Supply the target again when

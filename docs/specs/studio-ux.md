@@ -39,6 +39,10 @@ La CI esegue `scripts/studio_ux_smoke.cjs` con Playwright 1.62.1 e Chromium e co
 
 Il runner verifica disclosure da tastiera, selezione contestuale, quote alternative, errori tra sezioni, recupero e JSON. Il viewport da 720 × 500 CSS px è una prova di reflow equivalente allo spazio disponibile a zoom 200% su una finestra 1440 × 1000; non sostituisce una verifica manuale dello zoom browser o con screen reader.
 
+### Sterzo conico
+
+Nel gruppo **Tubi e costruzione**, le quote base e foro restano in **Sterzo e giunzioni**. Il diametro esterno in sommità è in **Conicità dello sterzo**, inizialmente chiuso. Il campo vuoto ripristina il cilindro e il testo del controllo esplicita il foro costante. La modifica aggiorna il contorno laterale. Un valore incompatibile riapre il dettaglio, evidenzia il campo e conserva il progetto precedente fino alla correzione. La dima distingue i diametri del progetto da quelli di prova. Il percorso di verifica copre tastiera, reflow, errore, recupero, salvataggio e riapertura.
+
 ### Icone di orientamento
 
 Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.

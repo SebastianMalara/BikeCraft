@@ -17,6 +17,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "bb_bore",
     "chainstay_layout",
     "head_od",
+    "head_upper_od",
     "head_id",
     "seat_od",
     "seat_wall",
@@ -54,6 +55,7 @@ pub(crate) const NUMERIC: &[&str] = &[
     "bb_od",
     "bb_bore",
     "head_od",
+    "head_upper_od",
     "head_id",
     "seat_od",
     "seat_wall",
@@ -246,6 +248,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "tube_overrides",
             "rear_triangle",
             "seat_joint_inset",
+            "head_upper_od",
             "topology",
         ]
         .contains(field)

@@ -23,6 +23,7 @@ const CONTINUOUS: &[&str] = &[
     "bb_od",
     "bb_bore",
     "head_od",
+    "head_upper_od",
     "head_id",
     "seat_od",
     "seat_wall",
@@ -113,7 +114,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool) -> CoreResult<()> {
             continue;
         }
         if CONTINUOUS.contains(&key.as_str()) {
-            let defaultable = key == "seat_joint_inset";
+            let defaultable = ["seat_joint_inset", "head_upper_od"].contains(&key.as_str());
             if (x.is_some_and(Value::is_number) || (defaultable && x.is_none()))
                 && (y.is_some_and(Value::is_number) || (defaultable && y.is_none()))
             {
@@ -137,6 +138,12 @@ fn interpolate(from: &Value, to: &Value, assembly: bool, progress: f64) -> Value
     for key in CONTINUOUS {
         match (a[*key].as_f64(), b[*key].as_f64()) {
             (Some(x), Some(y)) if x != y => geometry[*key] = json!(x + (y - x) * progress),
+            (x, y) if *key == "head_upper_od" && (x.is_some() || y.is_some()) => {
+                let lower_a = a["head_od"].as_f64().unwrap();
+                let lower_b = b["head_od"].as_f64().unwrap();
+                let x = x.unwrap_or(lower_a);
+                geometry[*key] = json!(x + (y.unwrap_or(lower_b) - x) * progress);
+            }
             (x, y) if *key == "seat_joint_inset" && x != y => {
                 let x = x.unwrap_or(0.);
                 geometry[*key] = json!(x + (y.unwrap_or(0.) - x) * progress);

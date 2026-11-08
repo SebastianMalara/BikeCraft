@@ -79,16 +79,19 @@ def append_cutter(plan, command, name, source, target):
     start, end = target['start_mm'], target['end_mm']
     axis = unit(sub(end, start))
     length = norm(sub(end, start))
-    radius = target['outside_diameters_mm'][0] / 2
+    radius, upper_radius = (d / 2 for d in target['outside_diameters_mm'])
+    tapered = radius != upper_radius
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
-    if source.get('outside_section', {}).get('kind') == 'oval':
+    if tapered or source.get('outside_section', {}).get('kind') == 'oval':
         # Put the cylinder seam away from the near-side contact. A seam
         # through that contact can degrade the boolean and STEP round-trip.
         inward = source['inward_axis']
         away = sub(scale(axis, dot(axis, inward)), inward)
         if norm(away) > 1e-8:
             x_axis = unit(away)
+    taper = math.degrees(math.atan2(upper_radius - radius, length))
+    taper_option = {'taper':f'{taper} deg'} if tapered else {}
     plan['commands'].extend([
         command('sketch.create', name=sketch, plane={
             'origin':start, 'x_dir':x_axis, 'y_dir':cross(axis, x_axis),
@@ -97,17 +100,36 @@ def append_cutter(plan, command, name, source, target):
         command('sketch.constraint.fix', entities=['c1'], fixed=True),
         command('sketch.finish'),
         command('solid.extrude', sketch=sketch, profiles=[0], distance=length,
-                direction='positive', operation='cut', targets=[source['role']], name=name),
+                direction='positive', operation='cut', targets=[source['role']], name=name, **taper_option),
     ])
     return {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
-            'cutter_length_mm':length, 'cutter_radius_mm':radius}
+            'cutter_length_mm':length, 'cutter_radius_mm':radius,
+            **({'cutter_end_radius_mm':upper_radius} if tapered else {})}
+
+
+def cutter_faces(cuts):
+    return [item for group in cuts for item in group.get('cutters', [group])]
+
+
+async def topology_for_cuts(call, body, cuts, *, include_cylinders=False):
+    cutters = cutter_faces(cuts)
+    topology = {}
+    if include_cylinders or any('cutter_end_radius_mm' not in cut for cut in cutters):
+        topology.update(await call('body_topology', {'body':body, 'faces':'cylinders'}))
+    if any('cutter_end_radius_mm' in cut for cut in cutters):
+        topology.update(await call('body_topology', {'body':body, 'faces':'all'}))
+    return topology
 
 
 def has_cut_faces(cuts, topology):
-    for cut in (item for group in cuts for item in group.get('cutters', [group])):
+    for cut in cutter_faces(cuts):
         axis = cut['cutter_axis']
         length = cut['cutter_length_mm']
         origin = cut['cutter_origin_mm']
+        if 'cutter_end_radius_mm' in cut:
+            if not has_cone_face(topology, origin, axis, length, cut['cutter_radius_mm'], cut['cutter_end_radius_mm']):
+                return False
+            continue
         for face in topology.get('cylinders', []):
             relative = sub(face['origin'], origin)
             along = dot(relative, axis)
@@ -124,12 +146,31 @@ def has_cut_faces(cuts, topology):
     return True
 
 
+def has_cone_face(topology, origin, axis, length, start_radius, end_radius):
+    # SolidCraft exposes a surface point even when it imports the cone as a spline.
+    for face in topology.get('faces', []):
+        if face.get('plane_normal') or face.get('cylinder') or not face.get('point'):
+            continue
+        relative = sub(face['point'], origin)
+        along = dot(relative, axis)
+        radius = start_radius + (end_radius - start_radius) * along / length
+        if -.02 <= along <= length + .02 and abs(norm(sub(relative, scale(axis, along))) - radius) <= .01:
+            return True
+    return False
+
+
+def head_volume(spec, geometry):
+    points = geometry['points']
+    length = norm(sub(points['head_top'], points['head_bottom']))
+    lower, upper = spec.head_diameters
+    return math.pi / 4 * length * ((lower**2 + lower*upper + upper**2)/3 - spec.head_id**2)
+
+
 def mating_shells(spec, geometry, joints):
     points = geometry['points']
-    head_length = norm(sub(points['head_top'], points['head_bottom']))
     bore = spec.bb_bore if spec.bb_bore is not None else spec.bb_od - 2 * geometry['study_proxies']['bb_default_wall']
     volumes = {
-        'Head_tube_PROXY':math.pi / 4 * (spec.head_od**2 - spec.head_id**2) * head_length,
+        'Head_tube_PROXY':head_volume(spec, geometry),
         'BB_shell_PROXY':math.pi / 4 * (spec.bb_od**2 - bore**2) * spec.bb_width,
     }
     if {'top_seat', 'down_bb_seat'}.intersection(joints) and 'seat_tube' not in geometry.get('tubing', {}):

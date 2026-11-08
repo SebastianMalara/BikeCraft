@@ -200,6 +200,10 @@ P64 passa a parziale. Studio, CLI e MCP risolvono il manichino sagittale sugli a
 
 P50 e P51 avanzano con sorgenti diritte a sezione ellittica costante e parete variabile. Studio, CLI e MCP usano la rotazione del tubo, il perimetro dell’ellisse e le posizioni reali dei riferimenti nei file SVG, PDF e DXF. In Studio è possibile combinare la sorgente ovale con uno sterzo conico di prova. Lo sviluppo e il contatto sono verificati con un calcolo indipendente. La distinta accoppia le generatrici dei due tagli per calcolare l’intervallo locale e l’ingombro assiale. Le sgolature CAD a entrambe le estremità dell’orizzontale ovale e dell’obliquo ovale superano i controlli di volume, topologia e riapertura nativa e STEP sui casi verificati. La correzione orienta la cucitura del cilindro sottratto lontano dalla zona di contatto. Restano sorgenti rastremate o curve, altri bersagli e prova fisica. Il registro diretto resta **1/90**. [Contratto](miter-templates.md) · [Dime per tubi ovalizzati e sterzi conici](https://bikecad.ca/mitering_to_tapered_ht)
 
+## Incremento BC-003/013 · Sterzo conico salvato
+
+Studio, JSON e MCP conservano il diametro esterno in sommità. Vista laterale, dime, distinta e modello SolidCraft seguono il profilo salvato. Le prove verificano compatibilità con i progetti cilindrici precedenti, modifica e cancellazione della quota, corrispondenza fra dima di prova e dima da progetto e riapertura dei tagli conici su tubo tondo e ovale. Il foro è cilindrico, le sedi della serie sterzo restano fuori dal modello di studio. P50–P52 restano parziali e il registro diretto resta **1/90**. [Contratto](miter-templates.md#sterzo-conico-nel-progetto) · [Dime per sterzi conici in BikeCAD](https://bikecad.ca/mitering_to_tapered_ht)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)
