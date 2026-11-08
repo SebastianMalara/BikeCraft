@@ -48,7 +48,7 @@ class RimBrake(StrictModel):
 def resolve_rim_brake(brake, side, axle, wheel, geometry, primitives):
     a = math.radians(brake.angle_deg)
     radial, lateral = [math.cos(a), 0, math.sin(a)], [0, 1, 0]
-    attachment, bridge_report = brake.bridge_mount.resolve(geometry, axle) if brake.bridge_mount else (None, None)
+    attachment, bridge_report = brake.bridge_mount.resolve(geometry, axle, primitives) if brake.bridge_mount else (None, None)
     if attachment:
         x, _, z = attachment[2]
         length = math.hypot(x, z)

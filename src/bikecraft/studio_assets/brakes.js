@@ -57,6 +57,7 @@ const fitLabels = {
   hardware_unknown: "Inserisci le quote misurate del perno e del dado per verificare i giochi.",
   interference: "Le quote dichiarate indicano un’interferenza o una battuta.",
   no_bearing_overlap: "La testa del dado non appoggia oltre il bordo del foro.",
+  no_radial_thread_overlap: "Il diametro interno dichiarato del dado è pari o superiore al diametro del perno.",
   insufficient_engagement: "La presa calcolata è inferiore al minimo dichiarato.",
   within_declared_dimensions: "Giochi e presa rientrano nelle quote dichiarate.",
 };
@@ -103,7 +104,28 @@ function bridgeEditor(parent, edit) {
   boreDepth.step = "any";
   boreDepth.min = .01;
   boreDepth.max = 100;
-  label(hardwareGrid, "Profondità fino al fondo cieco (mm, se noto)", boreDepth);
+  const boreDepthField = label(hardwareGrid, "Profondità fino al fondo cieco (mm, se noto)", boreDepth);
+  const shape = disclosure("Forma 3D del dado");
+  const shapeGrid = document.createElement("div");
+  shapeGrid.className = "input-grid";
+  const shapeKind = document.createElement("select");
+  for (const [value,text] of [["","Senza forma 3D"],["through","Passante"],["blind","Cieco"]]) {
+    shapeKind.add(new Option(text,value));
+  }
+  label(shapeGrid, "Tipo di foro nel dado", shapeKind);
+  const shapeFields = new Map();
+  for (const [key,title] of [["head_height_mm","Altezza testa (mm)"],["bore_diameter_mm","Diametro interno del dado (mm)"]]) {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "any";
+    input.min = .01;
+    input.max = 60;
+    label(shapeGrid,title,input);
+    shapeFields.set(key,input);
+  }
+  const shapeHelp = document.createElement("p");
+  shapeHelp.textContent = "La forma 3D usa cilindri lisci per perno e dado. Nella zona filettata i due solidi possono sovrapporsi.";
+  shape.append(shapeGrid,shapeHelp);
   const help = document.createElement("p");
   help.textContent = "Misura perno e dado reali. La presa minima va dichiarata per il componente scelto. Lo studio confronta gli ingombri e le lunghezze del filetto.";
   const values = document.createElement("p");
@@ -120,7 +142,7 @@ function bridgeEditor(parent, edit) {
   clear.type = "button";
   clear.textContent = "Rimuovi quote";
   actions.append(apply, clear);
-  hardware.append(help, hardwareGrid, values, error, actions);
+  hardware.append(help, hardwareGrid, shape, values, error, actions);
   details.append(grid, faceHelp, metric, hardware);
   parent.append(details);
 
@@ -131,7 +153,13 @@ function bridgeEditor(parent, edit) {
   function syncControls() {
     bridge.disabled = !available || !ready;
     side.disabled = bridge.disabled || !saved;
-    for (const input of [...inputs.values(), boreDepth, apply]) input.disabled = side.disabled;
+    for (const input of [...inputs.values(), shapeKind, apply]) input.disabled = side.disabled;
+    boreDepthField.hidden = shapeKind.value === "through";
+    boreDepth.disabled = side.disabled || boreDepthField.hidden;
+    for (const input of shapeFields.values()) {
+      input.parentElement.hidden = !shapeKind.value;
+      input.disabled = side.disabled || !shapeKind.value;
+    }
     clear.disabled = side.disabled || !saved?.hardware;
   }
   const config = () => ({bridge:bridge.value, body_side:side.value});
@@ -141,11 +169,19 @@ function bridgeEditor(parent, edit) {
       edit({bridge_mount:bridge.value ? {...config(), ...(saved?.hardware && {hardware:saved.hardware})} : null});
     });
   }
-  for (const input of [...inputs.values(), boreDepth]) {
+  for (const input of [...inputs.values(), boreDepth, ...shapeFields.values()]) {
     input.addEventListener("input", (event) => event.stopPropagation());
   }
+  shapeKind.addEventListener("input", (event) => {
+    event.stopPropagation();
+    syncControls();
+  });
   apply.addEventListener("click", () => {
-    const checked = boreDepth.value || boreDepth.validity.badInput ? [...inputs.values(), boreDepth] : [...inputs.values()];
+    const checked = [...inputs.values()];
+    if (!boreDepth.disabled && (boreDepth.value || boreDepth.validity.badInput || shapeKind.value === "blind")) {
+      checked.push(boreDepth);
+    }
+    if (shapeKind.value) checked.push(...shapeFields.values());
     const invalid = checked.find(input => !Number.isFinite(input.valueAsNumber) || !input.validity.valid);
     if (invalid) {
       error.textContent = "Completa tutte le quote con valori positivi.";
@@ -156,13 +192,26 @@ function bridgeEditor(parent, edit) {
     const measured = Object.fromEntries([...inputs].map(([key,input]) => [key,input.valueAsNumber]));
     if (measured.stud_threaded_length_mm > measured.stud_length_mm
         || measured.nut_barrel_diameter_mm > measured.nut_head_diameter_mm
-        || boreDepth.valueAsNumber < measured.nut_thread_depth_mm) {
+        || !boreDepth.disabled && boreDepth.valueAsNumber < measured.nut_thread_depth_mm) {
       error.textContent = "Controlla che i filetti rientrino nelle lunghezze dichiarate e il corpo del dado nel diametro della testa.";
       error.hidden = false;
       return;
     }
     error.hidden = true;
-    if (boreDepth.value) measured.nut_bore_depth_mm = boreDepth.valueAsNumber;
+    if (!boreDepth.disabled && boreDepth.value) measured.nut_bore_depth_mm = boreDepth.valueAsNumber;
+    if (shapeKind.value) {
+      const dimensions = Object.fromEntries([...shapeFields].map(([key,input]) => [key,input.valueAsNumber]));
+      const length = dimensions.head_height_mm + measured.nut_barrel_length_mm;
+      if (dimensions.bore_diameter_mm >= measured.nut_barrel_diameter_mm - .02
+          || measured.nut_head_diameter_mm <= measured.nut_barrel_diameter_mm + .02
+          || (shapeKind.value === "blind" ? measured.nut_bore_depth_mm >= length - .01
+            : measured.nut_thread_depth_mm > length)) {
+        error.textContent = "Controlla che il foro stia nel corpo del dado e che la sua profondità rientri nella lunghezza totale.";
+        error.hidden = false;
+        return;
+      }
+      measured.nut_shape = {...dimensions, bore_kind:shapeKind.value};
+    }
     edit({bridge_mount:{...config(), hardware:measured}});
   });
   clear.addEventListener("click", () => {
@@ -175,7 +224,7 @@ function bridgeEditor(parent, edit) {
       saved = current;
       available = visible;
       details.hidden = !available;
-      if (!available || reset) details.open = hardware.open = false;
+      if (!available || reset) details.open = hardware.open = shape.open = false;
       bridge.value = current?.bridge ?? "";
       side.value = current?.body_side ?? "positive";
       sideField.hidden = faceHelp.hidden = hardware.hidden = !current;
@@ -185,6 +234,9 @@ function bridgeEditor(parent, edit) {
         hardwareKey = key;
         for (const [name,input] of inputs) input.value = current?.hardware?.[name] ?? "";
         boreDepth.value = current?.hardware?.nut_bore_depth_mm ?? "";
+        shapeKind.value = current?.hardware?.nut_shape?.bore_kind ?? "";
+        for (const [name,input] of shapeFields) input.value = current?.hardware?.nut_shape?.[name] ?? "";
+        syncControls();
         error.hidden = true;
       }
       const fit = report?.hardware_fit;

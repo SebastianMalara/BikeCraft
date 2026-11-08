@@ -15,7 +15,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
-from .geometry import sub, unit, cross, norm, radial_axis
+from .geometry import add, scale, sub, unit, cross, norm, radial_axis
 from . import native_runtime
 from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad, miters_cad
 
@@ -81,6 +81,19 @@ def revolve_profile(name, origin, axis, radial, poly, *, angle="360 deg"):
             command('sketch.constraint.fix', entities=['l'+str(i+1) for i in range(len(poly))], fixed=True),
             command('sketch.finish'),
             command('solid.revolve', sketch=name+'_wall_profile', axis='x', angle=angle, operation='new', body_name=name, name=name+'_revolve')]
+
+
+def stepped_bore_profile(primitive):
+    axial = 0.
+    poly = []
+    for length, radius in primitive['steps_mm']:
+        poly.extend([[axial,radius],[axial+length,radius]])
+        axial += length
+    depth = primitive['bore_length_mm']
+    if depth < axial:
+        poly.extend([[axial,0.],[depth,0.]])
+    radius = primitive['bore_radius_mm']
+    return poly + [[depth,radius],[0.,radius]]
 
 
 def bent_tube(name, curve, od, wall):
@@ -452,6 +465,10 @@ def compile_assembly(document, *, miter_joints=None):
                 inner,outer=primitive['inner_radius_mm'],primitive['outer_radius_mm']
                 plan['commands'] += revolve_profile(name,center,axis,radial,
                     [[-half,inner],[-half,outer],[half,outer],[half,inner]])
+            elif primitive['kind'] == 'stepped_bore':
+                axis = primitive['axis']
+                plan['commands'] += revolve_profile(name, primitive['origin_mm'], axis, radial_axis(axis),
+                                                    stepped_bore_profile(primitive))
             elif primitive['kind'] == 'cylinder':
                 start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start)
                 plan['commands'].append(command('solid.cylinder',diameter=primitive['diameter_mm'],
@@ -473,6 +490,8 @@ def compile_assembly(document, *, miter_joints=None):
             else: raise ValueError('Unsupported mechanical primitive')
             color = {'brakes': '#805d46', 'accessories': '#ac8657', 'fenders': '#916b4d', 'pump': '#a88961', 'rack': '#8e7350', 'cables': '#79517b', 'cargo': '#b28055'}.get(family, '#63766a')
             plan['commands'].append(command('appearance.assign',bodies=[name],color=color))
+    if any(part['id'] == 'rear_rim_stud' for part in (assembly.get('brakes') or {}).get('primitives', [])):
+        plan['limitations'].append('Rear brake hardware uses nominal smooth solids. Stud and nut can overlap where the real threads interleave.')
     miters_cad.apply_to_plan(plan, raw, miters_cad.selection(miter_joints), command)
     plan['commands'].append(command('browser.visibility', folder='sketches', visible=False))
     return plan
@@ -745,6 +764,14 @@ def _validate_mechanical_bounds(assembly, measurements, family):
             ext=[r*math.sqrt(max(0,1-a*a)) + t/2*abs(a) for a in primitive['axis']]
             lower=[v-e for v,e in zip(center,ext)]; upper=[v+e for v,e in zip(center,ext)]
             expected_volume=math.pi*(r*r-inner*inner)*t
+        elif kind == 'stepped_bore':
+            origin, axis = primitive['origin_mm'], primitive['axis']
+            radial = [math.sqrt(max(0,1-a*a)) for a in axis]
+            rings = [(add(origin,scale(axis,s)),scale(radial,r)) for s,r in stepped_bore_profile(primitive)]
+            lower = [min(c[i]-r[i] for c,r in rings) for i in range(3)]
+            upper = [max(c[i]+r[i] for c,r in rings) for i in range(3)]
+            solid = sum(length*radius**2 for length,radius in primitive['steps_mm'])
+            expected_volume = math.pi * (solid-primitive['bore_length_mm']*primitive['bore_radius_mm']**2)
         elif kind == 'cylinder':
             start,end=primitive['start_mm'],primitive['end_mm']; delta=sub(end,start); axis=unit(delta); radius=primitive['diameter_mm']/2
             ext=[radius*math.sqrt(max(0,1-a*a)) for a in axis]

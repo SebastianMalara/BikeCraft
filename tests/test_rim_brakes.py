@@ -193,14 +193,59 @@ def test_mount_reports_missing_references_and_recovers(core):
     assert 'bridge_mount' not in switched['brakes']['rear']
 
 
+def nut_hardware(kind):
+    hardware = {**MEASURED,'nut_shape':{'head_height_mm':6.5,'bore_diameter_mm':4.6,'bore_kind':kind}}
+    if kind == 'through':
+        del hardware['nut_bore_depth_mm']
+    return hardware
+
+
+@pytest.mark.parametrize('kind', ['blind','through'])
+def test_caliper_fasteners_use_the_opposed_bridge_face_and_floor(core, kind):
+    document = brake_on_rear_bridge(core, hardware=nut_hardware(kind))
+    result = core('assembly.solve', {'document':document})
+    brake = result['brakes']['sides']['rear']
+    hardware = brake['bridge_mount']['hardware_geometry']
+    assert hardware == {'stud':True,'nut':True}
+    primitives = {row['id']:row for row in result['brakes']['primitives']}
+    stud = primitives['rear_rim_stud']
+    nut = primitives['rear_rim_recessed_nut']
+    assert stud['start_mm'] == brake['mount_center_mm']
+    assert math.dist(stud['start_mm'],stud['end_mm']) == pytest.approx(12)
+    hole = result['geometry']['rear_triangle']['bridges']['seat_bridge']['brake_hole']
+    floor = hole['nut_recess']['floor_center_mm']
+    assert [a + u*4 for a,u in zip(nut['origin_mm'],nut['axis'])] == pytest.approx(floor)
+    assert nut['bore_length_mm'] == (10 if kind == 'blind' else 10.5)
+    assert brake['bridge_mount']['hardware_fit']['nominal_thread_radial_overlap_mm'] == pytest.approx(.45)
+
+    mount = document['brakes']['rear']['bridge_mount']
+    too_large = {**mount['hardware'], 'nut_shape':{**mount['hardware']['nut_shape'],'bore_diameter_mm':5.55}}
+    edited = core('assembly.brakes', {'document':document,'changes':{'rear':{'bridge_mount':{**mount,'hardware':too_large}}}})['document']
+    fit = core('assembly.solve',{'document':edited})['brakes']['sides']['rear']['bridge_mount']['hardware_fit']
+    assert fit['status'] == 'no_radial_thread_overlap'
+    invalid = {**too_large,'nut_shape':{**too_large['nut_shape'],'bore_diameter_mm':5.7}}
+    with pytest.raises(ValueError):
+        core('assembly.brakes', {'document':document,'changes':{'rear':{'bridge_mount':{**mount,'hardware':invalid}}}})
+
+
+def test_caliper_hardware_svg_shows_both_components():
+    document = brake_on_rear_bridge(native_runtime.run,hardware=nut_hardware('blind'))
+    for view in ('side','top'):
+        svg = native_runtime.preview(document,view)['svg']
+        assert 'data-brake-part="rear_rim_stud"' in svg
+        assert 'data-brake-part="rear_rim_recessed_nut"' in svg
+
+
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
-async def test_bridge_mounted_brake_envelopes_survive_native_and_step(tmp_path):
-    document = AssemblyDocument.model_validate(brake_on_rear_bridge(native_runtime.run))
+@pytest.mark.parametrize('kind', ['blind','through'])
+async def test_bridge_mounted_brake_envelopes_survive_native_and_step(tmp_path, kind):
+    document = AssemblyDocument.model_validate(brake_on_rear_bridge(native_runtime.run,hardware=nut_hardware(kind)))
     build = await build_assembly(document, root=tmp_path)
     report = json.loads((Path(build['directory']) / 'validation.json').read_text())
     names = {check['body'] for check in report['brake_checks'] if check['passed']}
-    assert len(names) == 5
+    assert len(names) == 7
+    assert {'brakes_rear_rim_stud','brakes_rear_rim_recessed_nut'} <= names
     for phase in ('native_roundtrip','step_roundtrip'):
         checks = {row['body']:row for row in report[phase]['body_checks']}
         assert names <= checks.keys()

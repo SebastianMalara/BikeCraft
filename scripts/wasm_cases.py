@@ -692,6 +692,13 @@ def main():
     attached_caliper = rear_document('assembly.brakes',mount_payload)
     add('rear-caliper-bridge-solve','assembly.solve',{'document':attached_caliper})
     documents['assembly_rear_caliper_bridge'] = attached_caliper
+    nut_mount = copy.deepcopy(mount_payload)
+    measured = nut_mount['changes']['rear']['bridge_mount']['hardware']
+    measured['nut_shape'] = {'head_height_mm':6.5,'bore_diameter_mm':4.6,'bore_kind':'blind'}
+    add('rear-caliper-fasteners-edit','assembly.brakes',nut_mount)
+    mounted_fasteners = rear_document('assembly.brakes',nut_mount)
+    add('rear-caliper-fasteners-solve','assembly.solve',{'document':mounted_fasteners})
+    documents['assembly_rear_caliper_fasteners'] = mounted_fasteners
     rejected_nut = copy.deepcopy(nut_payload)
     rejected_nut['configuration']['bridges']['seat_bridge']['brake_nut_recess']['depth_mm'] = 2
     add('rear-bridge-nut-seat-too-deep', 'project.rear_triangle', rejected_nut)

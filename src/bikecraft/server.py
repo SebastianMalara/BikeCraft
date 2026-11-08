@@ -526,8 +526,10 @@ def assembly_brakes(document: dict, changes: dict | None = None) -> dict:
     signed radial reach and alignment to the geometric rim band.
     For a rear central rim brake, bridge_mount accepts bridge (seat_bridge or
     chain_bridge), body_side (positive or negative) and optional hardware
-    measurements for the stud and recessed nut. Pass bridge_mount=null to
-    restore wheel-relative placement. Hardware checks are geometric only.
+    measurements for the stud and recessed nut. An optional hardware.nut_shape
+    with head_height_mm, bore_diameter_mm and bore_kind (through or blind)
+    creates a nominal nut solid. A blind bore also needs nut_bore_depth_mm.
+    Pass bridge_mount=null to restore wheel-relative placement.
     Rotor inset is inboard from the left hub face. The caliper angle is measured
     from forward (+X) towards up (+Z). Bolt pitch is nominal; fit is not evaluated.
     """

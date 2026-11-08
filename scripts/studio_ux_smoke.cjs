@@ -2358,11 +2358,30 @@ async function exerciseRimBrakes(page) {
   ]) {
     await bridgePanel.getByLabel(label,{exact:true}).fill(value);
   }
+  const nutShape = bridgePanel.getByText('Forma 3D del dado',{exact:true});
+  assert.equal(await nutShape.locator('xpath=..').evaluate(node => node.open),false);
+  await nutShape.press('Enter');
+  const boreKind = bridgePanel.getByLabel('Tipo di foro nel dado',{exact:true});
+  await boreKind.selectOption('blind');
+  await bridgePanel.getByLabel('Altezza testa (mm)').fill('6.5');
+  const boreDiameter = bridgePanel.getByLabel('Diametro interno del dado (mm)');
+  await boreDiameter.fill('5.8');
+  await apply.press('Enter');
+  await bridgePanel.getByRole('alert').filter({hasText:'Controlla che il foro stia nel corpo del dado'}).waitFor();
+  await boreDiameter.fill('4.6');
   const measured = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(measured.brakes.sides.rear.bridge_mount.hardware_fit.status,'within_declared_dimensions');
+  assert.deepEqual(measured.brakes.sides.rear.bridge_mount.hardware_geometry,{stud:true,nut:true});
+  assert.equal(await page.locator('#drawing [data-brake-part="rear_rim_recessed_nut"]').count(),1);
   await bridgePanel.getByText(/Presa 7,15 mm su 6 mm/).waitFor();
   await assertNoHorizontalOverflow(page);
   await bridgePanel.screenshot({path:path.join(artifacts,'bikecraft-ux-caliper-bridge.png')});
+  await boreKind.selectOption('through');
+  assert.equal(await bridgePanel.getByLabel('Profondità fino al fondo cieco (mm, se noto)').isVisible(),false);
+  const openNut = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(openNut.document.brakes.rear.bridge_mount.hardware.nut_bore_depth_mm,undefined);
+  const nut = openNut.brakes.primitives.find(part => part.id === 'rear_rim_recessed_nut');
+  assert.equal(nut.bore_length_mm,10.5);
   const free = await editAndReadPreview(page, () => reference.selectOption(''));
   assert.equal(free.brakes.sides.rear.bridge_mount,undefined);
   assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)').isVisible(),true);

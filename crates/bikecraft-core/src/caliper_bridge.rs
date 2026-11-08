@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{
-    geometry::{dot, sub},
+    geometry::{add, dot, sub},
     interfaces::{distance, scale, vector, Vector},
     CoreError, CoreResult,
 };
@@ -31,6 +31,21 @@ pub(super) struct BridgeMount {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Bore {
+    Through,
+    Blind,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NutShape {
+    head_height_mm: f64,
+    bore_diameter_mm: f64,
+    bore_kind: Bore,
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Hardware {
     stud_diameter_mm: f64,
@@ -43,6 +58,8 @@ struct Hardware {
     min_engagement_mm: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     nut_bore_depth_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    nut_shape: Option<NutShape>,
 }
 
 impl Hardware {
@@ -66,6 +83,28 @@ impl Hardware {
                 "Invalid rear caliper hardware dimensions",
             ));
         }
+        if let Some(shape) = &self.nut_shape {
+            let length = self.nut_barrel_length_mm + shape.head_height_mm;
+            let bore_ok = match shape.bore_kind {
+                Bore::Through => {
+                    self.nut_bore_depth_mm.is_none() && self.nut_thread_depth_mm <= length
+                }
+                Bore::Blind => self
+                    .nut_bore_depth_mm
+                    .is_some_and(|depth| depth < length - 0.01),
+            };
+            if self.nut_barrel_length_mm < 0.01
+                || !(0.01..=60.).contains(&shape.head_height_mm)
+                || shape.bore_diameter_mm < 0.01
+                || shape.bore_diameter_mm >= self.nut_barrel_diameter_mm - 0.02
+                || self.nut_head_diameter_mm <= self.nut_barrel_diameter_mm + 0.02
+                || !bore_ok
+            {
+                return Err(CoreError::validation(
+                    "Invalid recessed nut shape dimensions",
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -83,6 +122,10 @@ impl Hardware {
         let bottom = self
             .nut_bore_depth_mm
             .map(|depth| nut_tip + depth - self.stud_length_mm);
+        let radial_overlap = self
+            .nut_shape
+            .as_ref()
+            .map(|shape| (self.stud_diameter_mm - shape.bore_diameter_mm) / 2.);
         let status = if [stud_clearance, barrel_clearance, head_clearance, nut_tip]
             .iter()
             .any(|&x| x < -1e-8)
@@ -91,12 +134,14 @@ impl Hardware {
             "interference"
         } else if bearing_overlap <= 1e-8 {
             "no_bearing_overlap"
+        } else if radial_overlap.is_some_and(|overlap| overlap <= 1e-8) {
+            "no_radial_thread_overlap"
         } else if engagement + 1e-8 < self.min_engagement_mm {
             "insufficient_engagement"
         } else {
             "within_declared_dimensions"
         };
-        json!({
+        let mut result = json!({
             "status":status, "stud_radial_clearance_mm":stud_clearance,
             "nut_barrel_radial_clearance_mm":barrel_clearance,
             "nut_head_radial_clearance_mm":head_clearance,
@@ -105,7 +150,41 @@ impl Hardware {
             "nut_thread_interval_mm":[nut_tip,nut_end],
             "engagement_mm":engagement, "min_engagement_mm":self.min_engagement_mm,
             "blind_bottom_clearance_mm":bottom
-        })
+        });
+        if let Some(overlap) = radial_overlap {
+            result["nominal_thread_radial_overlap_mm"] = json!(overlap);
+        }
+        result
+    }
+
+    fn add_stud(&self, face: Vector, outward: Vector, primitives: &mut Vec<Value>) -> bool {
+        if self.stud_length_mm < 0.01 || self.stud_diameter_mm < 0.01 {
+            return false;
+        }
+        primitives.push(json!({
+            "id":"rear_rim_stud", "kind":"cylinder", "start_mm":face,
+            "end_mm":add(face,scale(outward,-self.stud_length_mm)), "diameter_mm":self.stud_diameter_mm
+        }));
+        true
+    }
+
+    fn add_nut(&self, floor: Vector, axis: Vector, primitives: &mut Vec<Value>) -> bool {
+        let Some(shape) = &self.nut_shape else {
+            return false;
+        };
+        let length = self.nut_barrel_length_mm + shape.head_height_mm;
+        let bore_length = match shape.bore_kind {
+            Bore::Through => length,
+            Bore::Blind => self.nut_bore_depth_mm.expect("validated blind bore"),
+        };
+        primitives.push(json!({
+            "id":"rear_rim_recessed_nut", "kind":"stepped_bore",
+            "origin_mm":add(floor,scale(axis,-self.nut_barrel_length_mm)), "axis":axis,
+            "steps_mm":[[self.nut_barrel_length_mm,self.nut_barrel_diameter_mm/2.],
+                        [shape.head_height_mm,self.nut_head_diameter_mm/2.]],
+            "bore_length_mm":bore_length, "bore_radius_mm":shape.bore_diameter_mm/2.
+        }));
+        true
     }
 }
 
@@ -123,7 +202,12 @@ impl BridgeMount {
         Ok(())
     }
 
-    pub(super) fn resolve(&self, geometry: &Value, axle: Vector) -> (Option<Attachment>, Value) {
+    pub(super) fn resolve(
+        &self,
+        geometry: &Value,
+        axle: Vector,
+        primitives: &mut Vec<Value>,
+    ) -> (Option<Attachment>, Value) {
         let role = match self.bridge {
             Bridge::SeatBridge => "seat_bridge",
             Bridge::ChainBridge => "chain_bridge",
@@ -164,6 +248,11 @@ impl BridgeMount {
         report["lateral_offset_mm"] = json!(delta[1]);
         report["axis_out_of_wheel_plane_deg"] =
             json!(outward[1].clamp(-1., 1.).asin().abs().to_degrees());
+        if let Some(hardware) = &self.hardware {
+            report["hardware_geometry"] = json!({
+                "stud":hardware.add_stud(face, outward, primitives), "nut":false
+            });
+        }
         let recess = &hole["nut_recess"];
         let recess_side = if positive { "positive" } else { "negative" };
         let fit = if recess.is_null() {
@@ -176,7 +265,12 @@ impl BridgeMount {
             report["body_face_to_nut_floor_mm"] = json!(span);
             self.hardware.as_ref().map_or_else(
                 || json!({"status":"hardware_unknown"}),
-                |hardware| hardware.study(hole, recess, span),
+                |hardware| {
+                    if hardware.add_nut(floor, scale(outward, -1.), primitives) {
+                        report["hardware_geometry"]["nut"] = json!(true);
+                    }
+                    hardware.study(hole, recess, span)
+                },
             )
         };
         report["hardware_fit"] = fit;

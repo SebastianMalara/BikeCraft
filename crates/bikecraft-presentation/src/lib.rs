@@ -907,6 +907,45 @@ fn mechanical_projection(
                 };
                 write!(m, r#"<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1.6"/>"#).unwrap();
             }
+            Some("stepped_bore") => {
+                let origin = p(&c["origin_mm"]);
+                let axis = p(&c["axis"]);
+                let u = if axis[1].abs() > 0.9 {
+                    normalized(sum([1., 0., 0.], scaled(axis, -axis[0])))
+                } else {
+                    normalized(cross_product(axis, [0., 1., 0.]))
+                };
+                let v = cross_product(axis, u);
+                let mut station = 0.;
+                for step in c["steps_mm"].as_array().unwrap() {
+                    let (length, radius) = (n(&step[0]), n(&step[1]));
+                    let points: Vec<_> = [station, station + length]
+                        .into_iter()
+                        .flat_map(|s| {
+                            let end = sum(origin, scaled(axis, s));
+                            (0..32).map(move |i| {
+                                let (sn, cs) =
+                                    (std::f64::consts::TAU * f64::from(i) / 32.).sin_cos();
+                                project(
+                                    sum(end, sum(scaled(u, radius * cs), scaled(v, radius * sn))),
+                                    side,
+                                )
+                            })
+                        })
+                        .collect();
+                    extent.extend(points.iter().copied());
+                    let coords = convex_hull(points)
+                        .iter()
+                        .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    write!(m,r##"<polygon points="{coords}" fill="#b99a69" fill-opacity=".86" stroke="#77592f" stroke-width=".7"/>"##).unwrap();
+                    station += length;
+                }
+                let (x1, y1) = project(origin, side);
+                let (x2, y2) = project(sum(origin, scaled(axis, n(&c["bore_length_mm"]))), side);
+                write!(m,r##"<path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" fill="none" stroke="#fff0cf" stroke-width=".8" stroke-dasharray="1.5 1"/>"##).unwrap();
+            }
             Some("oriented_box") => {
                 let center = p(&c["center_mm"]);
                 let axes = [p(&c["x_axis"]), p(&c["y_axis"]), p(&c["z_axis"])];

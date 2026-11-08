@@ -392,6 +392,23 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 fill, opacity, stroke = ('#b28055', '.44', '#865938') if family == 'cargo' else ('#657e71', '.72', '#304e40')
                 markup.append(f'<polygon points="{coords}" fill="{fill}" fill-opacity="{opacity}" stroke="{stroke}" stroke-width="1.6"/>')
                 extents.extend(points)
+            elif component['kind'] == 'stepped_bore':
+                origin, axis = component['origin_mm'], component['axis']
+                u = radial_axis(axis)
+                v = cross(axis, u)
+                station = 0.
+                for length, radius in component['steps_mm']:
+                    ends = [add(origin,scale(axis,s)) for s in (station,station+length)]
+                    points = [project(add(end,add(scale(u,radius*math.cos(i*math.tau/32)),
+                                                   scale(v,radius*math.sin(i*math.tau/32)))))
+                              for end in ends for i in range(32)]
+                    extents.extend(points)
+                    coords = ' '.join(f'{x:.3f},{y:.3f}' for x,y in _convex_hull(points))
+                    markup.append(f'<polygon points="{coords}" fill="#b99a69" fill-opacity=".86" stroke="#77592f" stroke-width=".7"/>')
+                    station += length
+                x1,y1 = project(origin)
+                x2,y2 = project(add(origin,scale(axis,component['bore_length_mm'])))
+                markup.append(f'<path d="M {x1:.3f} {y1:.3f} L {x2:.3f} {y2:.3f}" fill="none" stroke="#fff0cf" stroke-width=".8" stroke-dasharray="1.5 1"/>')
             elif component['kind'] == 'oriented_box':
                 center=component['center_mm']; axes=[component[k] for k in ('x_axis','y_axis','z_axis')]
                 half=[v/2 for v in component['dimensions_mm']]

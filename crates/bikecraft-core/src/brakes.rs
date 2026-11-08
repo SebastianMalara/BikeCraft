@@ -88,8 +88,17 @@ fn coerce_side(value: &mut Value) {
             .and_then(|mount| mount.get_mut("hardware"))
             .and_then(Value::as_object_mut)
         {
-            for value in hardware.values_mut() {
-                coerce_number(value);
+            if let Some(shape) = hardware.get_mut("nut_shape").and_then(Value::as_object_mut) {
+                for key in ["head_height_mm", "bore_diameter_mm"] {
+                    if let Some(value) = shape.get_mut(key) {
+                        coerce_number(value);
+                    }
+                }
+            }
+            for (key, value) in hardware {
+                if key != "nut_shape" {
+                    coerce_number(value);
+                }
             }
         }
         for (name, value) in fields {

@@ -101,7 +101,7 @@ impl RimSpec {
         let lateral = [0., 1., 0.];
         let (attachment, bridge_report) =
             self.bridge_mount.as_ref().map_or((None, None), |config| {
-                let (attachment, report) = config.resolve(geometry, axle);
+                let (attachment, report) = config.resolve(geometry, axle, primitives);
                 (attachment, Some(report))
             });
         if let Some(mount) = &attachment {
