@@ -82,3 +82,9 @@ Le misure indicano il costo del solve con le strategie di catalogo descritte sop
 ## UX-SOP
 
 Compito: preservare il comportamento geometrico prima di cambiare il motore dell'editor. Ingresso: API e host di verifica. Completamento: risposta valida o errore strutturato con input invariato. Non vengono aggiunti controlli o passaggi allo Studio. Disclosure, focus, selezione, salvataggio e viewport mantengono il flusso esistente; la regressione browser resta in CI. CORE-03 verifica nuovamente questi comportamenti insieme a caricamento, errori, recupero e risposte obsolete del Worker.
+
+### Avvio e memoria dei processi
+
+Dopo una build release, `PYTHONPATH=src python scripts/benchmark_cold.py --runs 5 --output build/cold-baseline.json` avvia un nuovo processo per ogni solve della fixture `road`, alternando l'ordine Python/Rust. `--binary` permette di indicare il binario release da misurare; l'operatore deve accertarne la provenienza. Il rapporto registra impronte di binario, sorgenti, catalogo, fixture, richiesta e runner, revisione e macchina. Ogni risposta deve rispettare l'envelope, l'hash del catalogo e le tolleranze del modello risolto prima di accettare il campione.
+
+La durata comprende avvio, import Python, lettura catalogo, parsing, calcolo e serializzazione dell'envelope fino all'uscita del processo. Il picco RSS è quello del singolo processo figlio tramite `wait4` (macOS/Linux). Sono esclusi la preparazione della richiesta e il controllo della risposta nel processo padre, browser, disegno e CAD. Il sistema operativo può mantenere cache tra le esecuzioni; altri carichi possono influenzare la misura. Non è un confronto dell'interfaccia né una soglia di prestazione.
