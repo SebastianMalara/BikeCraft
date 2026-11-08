@@ -17,6 +17,10 @@ Scegli **Foto calibrata** e apri un JPG, PNG o WebP locale. Nel dettaglio **Alli
 
 Riferimento, foto, opacità e calibrazione restano nella scheda di Studio. Il file JSON del progetto conserva la propria geometria. Lo SVG del confronto è disponibile per due revisioni. La foto viene letta e mostrata localmente in Studio.
 
+## Fonti a confronto
+
+Quando entrambe le revisioni sono presenti e differiscono per provenienza di almeno una quota del telaio, **Fonti a confronto** compare chiuso. Per ogni quota mostra l’evidenza del riferimento e quella corrente, con tipo, riferimento e nota se presenti; l’assenza di evidenza è esplicita. Il confronto riguarda l’evidenza registrata nel telaio, anche nei progetti assemblati. Fonti e note rimangono testo dell’autore. Questa vista non modifica le assunzioni o i progetti.
+
 ## Esportare le differenze
 
 In **Quote a confronto**, **Scarica differenze CSV** esporta le stesse righe del riepilogo quando sono presenti entrambe le revisioni. Ogni riga include i nomi e le impronte complete delle revisioni, il datum di allineamento, la quota, l’unità, i due valori e lo scarto corrente meno riferimento. Il datum indica come sono sovrapposti i disegni. I valori vengono misurati sui due progetti nei riferimenti indicati dalle rispettive quote.

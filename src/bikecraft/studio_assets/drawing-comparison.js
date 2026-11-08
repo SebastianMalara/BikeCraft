@@ -104,7 +104,7 @@ function photoDigest(photo) {
   return photo.sha256;
 }
 
-export function bindDrawingComparison({entry, dialog, current, language, request, download, onCoreError}) {
+export function bindDrawingComparison({entry, dialog, current, language, fieldLabel, request, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const mode = $("#comparison-mode");
   const revisionPanel = $("#comparison-revision");
@@ -127,6 +127,8 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   const opacity = $("#comparison-opacity");
   const status = $("#comparison-status");
   const differences = $("#comparison-differences");
+  const evidence = $("#comparison-evidence");
+  const evidenceList = $("#comparison-evidence-list");
   const deltas = $("#comparison-delta-list");
   const saveDeltas = $("#comparison-delta-download");
   const save = $("#comparison-download");
@@ -207,6 +209,30 @@ export function bindDrawingComparison({entry, dialog, current, language, request
         + " " + row.unit + " (" + signedDecimal(row.delta) + ")";
       deltas.append(label, value);
     }
+    const changes = other && Array.isArray(result.evidence_changes) ? result.evidence_changes : [];
+    evidence.hidden = changes.length === 0;
+    evidenceList.replaceChildren();
+    const basisNames = new Set(["assumed", "declared", "imported", "measured", "catalog"]);
+    const evidenceText = value => {
+      if (!value) return text("comparison.evidenceNone");
+      const basis = basisNames.has(value.basis) ? text("comparison.evidenceBasis." + value.basis) : String(value.basis ?? "");
+      return [basis, value.reference, value.note].filter(Boolean).join(" · ");
+    };
+    for (const row of changes) {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = fieldLabel(row.field) ?? row.field;
+      const values = document.createElement("dl");
+      for (const [key, value] of [["reference", row.before], ["current", row.after]]) {
+        const label = document.createElement("dt");
+        label.textContent = text("comparison.evidence." + key);
+        const content = document.createElement("dd");
+        content.textContent = evidenceText(value);
+        values.append(label, content);
+      }
+      item.append(title, values);
+      evidenceList.append(item);
+    }
     updateOpacity();
     sync();
   }
@@ -284,6 +310,7 @@ export function bindDrawingComparison({entry, dialog, current, language, request
     $("#comparison-revision-options").open = false;
     templatePanel.open = false;
     differences.open = false;
+    evidence.open = false;
     morph.open = false;
     morphStatus.textContent = "";
     paint();

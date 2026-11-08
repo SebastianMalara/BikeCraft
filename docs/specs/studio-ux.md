@@ -647,6 +647,8 @@ Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, fot
 
 ### CSV delle differenze tra revisioni
 
+**Fonti a confronto** compare come dettaglio chiuso quando le evidenze del telaio differiscono. Ogni riga distingue riferimento e corrente, compresa l’assenza di evidenza; fonti e note restano testo. Non è un editor delle assunzioni. [Contratto](drawing-comparison.md#fonti-a-confronto)
+
 **Scarica differenze CSV** è in **Confronta → Quote a confronto**, inizialmente chiuso. Il comando è disponibile quando ci sono due revisioni valide e il confronto è pronto. Il CSV contiene le righe della vista e identifica entrambe le revisioni con l’impronta completa. Se il file di riferimento è invalido, Studio conserva il confronto precedente. [Contratto](drawing-comparison.md#esportare-le-differenze)
 
 Verificati recupero da riferimento invalido e download da tastiera su desktop, 390 px, reflow e zoom reale al 200%. Il CSV è stato letto con un parser indipendente e confrontato con CLI e MCP. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
