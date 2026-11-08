@@ -1,5 +1,5 @@
 //! Cope between a rear bridge and a curved stay, or between a curved bridge and a cylinder.
-use super::{bridge_target, decode_point, Export, Point, Section, Target, Template, EPS, STEPS};
+use super::{bridge_target, decode_point, Options, Point, Section, Target, Template, EPS, STEPS};
 
 mod arc_target;
 mod blend_target;
@@ -211,10 +211,13 @@ pub(super) fn study(
     joint: Joint<'_>,
     special_target: Option<BridgeTarget>,
     measure_volume: bool,
-    export: Option<Export>,
-    language: super::Language,
+    output: Options,
     render_svg: bool,
 ) -> CoreResult<Value> {
+    let Options {
+        format: export,
+        language,
+    } = output;
     let Joint {
         name,
         label,

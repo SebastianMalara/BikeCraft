@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::{
     geometry::{self, add, cross, dot, norm, scale, sub, unit},
-    miter_exports::{Export, Language, Template},
+    miter_exports::{Options, Template},
     models::FrameSpec,
     CoreError, CoreResult, Resources,
 };
@@ -589,8 +589,7 @@ pub(crate) fn study(
     joint: &str,
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
-    export: Option<Export>,
-    language: Language,
+    output: Options,
 ) -> CoreResult<Value> {
     let frame = geometry::solve(spec, resources)?;
     study_resolved(
@@ -599,8 +598,7 @@ pub(crate) fn study(
         joint,
         head_diameters,
         measure_volume,
-        export,
-        language,
+        output,
         true,
     )
 }
@@ -696,10 +694,13 @@ pub(crate) fn study_resolved(
     joint: &str,
     head_diameters: Option<[f64; 2]>,
     measure_volume: bool,
-    export: Option<Export>,
-    language: Language,
+    output: Options,
     render_svg: bool,
 ) -> CoreResult<Value> {
+    let Options {
+        format: export,
+        language,
+    } = output;
     let (role, label, rear) = match joint {
         "top_head" => ("top_tube", "Orizzontale → sterzo", false),
         "top_seat" => ("top_tube", "Orizzontale → piantone", false),
@@ -769,8 +770,7 @@ pub(crate) fn study_resolved(
                 joint(),
                 Some(target),
                 measure_volume,
-                export,
-                language,
+                output,
                 render_svg,
             ) {
                 return Ok(result);
@@ -784,8 +784,7 @@ pub(crate) fn study_resolved(
                 joint(),
                 arc.map(curved_bridge::BridgeTarget::Arc),
                 measure_volume,
-                export,
-                language,
+                output,
                 render_svg,
             );
         }

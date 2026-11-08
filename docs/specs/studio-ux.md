@@ -799,4 +799,11 @@ l'indisponibilità del modulo di esportazione ha un messaggio bilingue.
 Il runner di recupero verifica italiano e inglese, risorsa WASM assente,
 versione e catalogo non coerenti, servizio locale non raggiungibile, interruzione,
 ripresa da tastiera e lavoro offline dopo l'avvio. Sono stati verificati 390 px,
-desktop e reflow a 720 px; zoom reale al 200% e screen reader restano da verificare.
+desktop e reflow a 720 px. La prova inglese è passata anche in Chrome a
+zoom reale del 200%. La verifica con screen reader resta da fare.
+
+### Lingua di importazione, generazione 3D e dime
+
+La revisione CSV e BCAD localizza le quote associate, gli avvisi riconosciuti e le indicazioni di recupero. I titoli della revisione preservano i nomi del file e del progetto. La generazione 3D localizza avanzamento, ripresa e risultati precedenti. La prova dei job simula le risposte del server e controlla identificativi, contenuto inviato e download.
+
+Studio genera l’anteprima e le istruzioni di stampa delle dime SVG e PDF nella lingua dell’interfaccia. Il core accetta il campo facoltativo `template_language` in `frame.miter` e usa l’italiano quando il campo manca. Le prove verificano tracciati, riferimento da 100 mm, allineamento delle pagine e DXF identico. Resta da misurare una stampa fisica.

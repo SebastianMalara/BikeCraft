@@ -421,16 +421,8 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         };
         let mut reports = Vec::new();
         for &joint in joints {
-            match miters::study_resolved(
-                spec,
-                frame,
-                joint,
-                None,
-                false,
-                None,
-                Default::default(),
-                false,
-            ) {
+            match miters::study_resolved(spec, frame, joint, None, false, Default::default(), false)
+            {
                 Ok(report) => {
                     row.cuts.push(Cut::modeled(joint, &report)?);
                     reports.push(report);
@@ -541,7 +533,6 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                     joint,
                     None,
                     false,
-                    None,
                     Default::default(),
                     false,
                 ) {
@@ -595,16 +586,8 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         let mut row = Member::new(role, "declared_path", chord, length);
         let mut reports = Vec::new();
         for joint in [start_joint, end_joint] {
-            match miters::study_resolved(
-                spec,
-                frame,
-                joint,
-                None,
-                false,
-                None,
-                Default::default(),
-                false,
-            ) {
+            match miters::study_resolved(spec, frame, joint, None, false, Default::default(), false)
+            {
                 Ok(report) => {
                     row.cuts.push(Cut::modeled(joint, &report)?);
                     reports.push(report);

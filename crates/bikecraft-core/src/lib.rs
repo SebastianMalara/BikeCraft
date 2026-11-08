@@ -432,7 +432,6 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                                 None
                             },
                             false,
-                            None,
                             Default::default(),
                             false,
                         )
@@ -452,7 +451,6 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     joint,
                     diameters,
                     false,
-                    None,
                     Default::default(),
                 )?;
                 return miter_cnc::postprocess(&study, machine);
@@ -463,17 +461,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     .as_bool()
                     .ok_or_else(|| CoreError::validation("Expected a boolean volume flag"))?,
             };
-            let export = miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?;
-            let language = miter_exports::Language::parse(p.get("template_language"))?;
-            miters::study(
-                &spec,
-                resources,
-                joint,
-                diameters,
-                measure_volume,
-                export,
-                language,
-            )
+            let output = miter_exports::Options {
+                format: miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?,
+                language: miter_exports::Language::parse(p.get("template_language"))?,
+            };
+            miters::study(&spec, resources, joint, diameters, measure_volume, output)
         }
         "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
         "project.fit" | "project.fit.apply" => fit::study(

@@ -67,6 +67,12 @@ pub(crate) enum Export {
     Dxf,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Options {
+    pub(crate) format: Option<Export>,
+    pub(crate) language: Language,
+}
+
 impl Export {
     pub(crate) fn parse(format: Option<&Value>, paper: Option<&Value>) -> CoreResult<Option<Self>> {
         match (
