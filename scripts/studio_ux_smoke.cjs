@@ -4804,7 +4804,7 @@ async function exerciseDrawingToolsEnglish(page) {
   await parts.getByRole('button',{name:'Frame and fork',exact:true}).press('Enter');
   await parts.getByRole('status').filter({hasText:'Frame and fork preset applied.'}).waitFor();
   await parts.getByRole('button',{name:'Reset visibility',exact:true}).press('Enter');
-  await parts.getByRole('status').filter({hasText:'Default visibility restored in all views.'}).waitFor();
+  await parts.getByRole('status').filter({hasText:'Standard Studio visibility restored in all views.'}).waitFor();
   assert.equal(await detail.inputValue(),'complete');
   assert.equal(await parts.getByRole('checkbox',{name:'Head tube',exact:true}).isChecked(),true);
   await assertNoHorizontalOverflow(page);
@@ -4881,6 +4881,84 @@ async function exerciseGeometryReviewEnglish(page) {
   await page.locator('#restore-geometry').press('Enter');
   await waitUntilReady(page);
   assert.ok(Math.abs(Number(await height.inputValue())-valid.controls.bb_height)<0.01);
+  await assertNoHorizontalOverflow(page);
+}
+
+async function exerciseVisibilityDefaults(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const open = () => editAndReadPreview(page,()=>page.locator('#file').setInputFiles(fixture));
+  const view = name => editAndReadPreview(page,()=>page.locator(`[data-view=${name}]`).press('Enter'));
+  const parts = page.locator('#drawing-parts');
+  const status = parts.getByRole('status');
+  const save = parts.getByRole('button',{name:'Save as default',exact:true});
+  const remove = parts.getByRole('button',{name:'Remove saved default',exact:true});
+  const head = parts.getByRole('checkbox',{name:'Head tube',exact:true});
+  const rear = parts.getByRole('checkbox',{name:'Rear wheel',exact:true});
+  const cockpit = parts.getByRole('checkbox',{name:'Separate filters for the cockpit',exact:true});
+  const dimensions = parts.getByRole('checkbox',{name:'Geometry dimensions',exact:true});
+  const wheel = parts.getByLabel('Front wheel detail',{exact:true});
+  const defaults = parts.getByText('Default visibility',{exact:true});
+  const opening = await open();
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await parts.locator(':scope > summary').press('Enter');
+  assert.equal(await save.isVisible(),false);
+  await head.press('Space');
+  await wheel.selectOption('tire');
+  await view('top');
+  const separate = parts.getByRole('checkbox',{name:/Separate.*plan view/i});
+  await separate.press('Space');
+  await rear.press('Space');
+  await view('cockpit');
+  await cockpit.press('Space');
+  await dimensions.press('Space');
+  await view('top');
+  await defaults.press('Enter');
+  assert.equal(await remove.isDisabled(),true);
+  await save.press('Enter');
+  await status.filter({hasText:'Default visibility saved in this browser.'}).waitFor();
+  assert.equal(await remove.isEnabled(),true);
+
+  await page.reload();
+  await waitUntilReady(page);
+  const reopened = await open();
+  assert.deepEqual(reopened.document,opening.document);
+  await parts.locator(':scope > summary').press('Enter');
+  assert.equal(await head.isChecked(),false);
+  assert.equal(await wheel.inputValue(),'tire');
+  await view('cockpit');
+  assert.equal(await cockpit.isChecked(),true);
+  assert.equal(await dimensions.isChecked(),false);
+  await view('top');
+  assert.equal(await separate.isChecked(),true);
+  assert.equal(await rear.isChecked(),false);
+  await parts.getByRole('button',{name:'Reset visibility',exact:true}).press('Enter');
+  assert.equal(await rear.isChecked(),true);
+  await open();
+  assert.equal(await rear.isChecked(),false);
+
+  await defaults.press('Enter');
+  await remove.press('Enter');
+  assert.equal(await save.evaluate(node=>node===document.activeElement),true);
+  assert.equal(await rear.isChecked(),false);
+  await open();
+  assert.equal(await rear.isChecked(),true);
+  assert.equal(await separate.isChecked(),false);
+  await view('side');
+  assert.equal(await head.isChecked(),true);
+  assert.equal(await wheel.inputValue(),'complete');
+
+  await page.evaluate(()=>localStorage.setItem('bikecraft:visibility-defaults:v1','{"template_version":1,"kind":"visibility","data":{"shared":{"hidden":["head-tube"],"wheels":{}},"top":{"enabled":true,"hidden":["unknown"],"wheels":{}}}}'));
+  await open();
+  await status.filter({hasText:'The saved default could not be loaded.'}).waitFor();
+  assert.equal(await head.isChecked(),true);
+  await save.press('Enter');
+  await status.filter({hasText:'Default visibility saved in this browser.'}).waitFor();
+  await open();
+  assert.equal(await head.isChecked(),true);
+  assert.equal(await status.innerText(),'');
   await assertNoHorizontalOverflow(page);
 }
 
@@ -8431,6 +8509,13 @@ async function run() {
     await waitUntilReady(geometryReviewEnglish);
     await exerciseGeometryReviewEnglish(geometryReviewEnglish);
     await geometryReviewEnglish.close();
+    const visibilityDefaults = await browser.newPage({viewport:{width:390,height:844}});
+    visibilityDefaults.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(visibilityDefaults);
+    await visibilityDefaults.goto(studioUrl.href);
+    await waitUntilReady(visibilityDefaults);
+    await exerciseVisibilityDefaults(visibilityDefaults);
+    await visibilityDefaults.close();
     await exerciseRearAuxiliary(cameraPage);
     await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});

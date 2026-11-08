@@ -61,6 +61,7 @@ const partGroups = [
 const wheelModes = ["complete", "rim", "tire"];
 const partIds = new Set(partGroups.flatMap(([, entries]) => entries.map(([id]) => id)));
 const planViews = ["top", "cockpit"];
+const defaultsKey = "bikecraft:visibility-defaults:v1";
 
 function snapshotProfile(profile) {
   return {hidden: [...profile.hidden].sort(), wheels: Object.fromEntries(profile.wheelDetails)};
@@ -96,11 +97,14 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   const separateName = panel.querySelector("#drawing-parts-separate-name");
   const bareFrame = panel.querySelector("#drawing-parts-frame");
   const reset = panel.querySelector("#drawing-parts-reset");
+  const saveDefaults = panel.querySelector("#drawing-parts-save-defaults");
+  const removeDefaults = panel.querySelector("#drawing-parts-remove-defaults");
   const status = panel.querySelector("#drawing-parts-status");
   const groups = panel.querySelector(".drawing-part-groups");
   const overlayHint = panel.querySelector("#drawing-parts-overlay-hint");
   const fieldsets = [];
   let ready = false;
+  let hasDefaults = false;
   let defaultGrid = drawing.dataset.grid !== "hide";
   for (const [group, entries] of partGroups) {
     const fieldset = document.createElement("fieldset");
@@ -219,6 +223,8 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     separate.disabled = !ready;
     reset.disabled = !ready;
     bareFrame.disabled = !ready;
+    saveDefaults.disabled = !ready;
+    removeDefaults.disabled = !ready || !hasDefaults;
   }
 
   function applyDefaultGrid(filters) {
@@ -228,12 +234,13 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
 
   function render(nextView, resetInputs) {
     view = nextView;
+    bindMessage(status, null);
     if (resetInputs) {
       resetProfile(shared);
       separateProfiles.clear();
       separatedViews.clear();
+      loadDefaults();
     }
-    bindMessage(status, null);
     separateRow.hidden = view === "side";
     bindMessage(separateName, view === "cockpit" ? "drawingLayers.separateCockpit" : "drawing.partsSeparate");
     separate.checked = separatedViews.has(view);
@@ -284,7 +291,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     return data;
   }
 
-  function restore(data) {
+  function restoreProfiles(data) {
     if (!hasOnlyKeys(data, ["shared", ...planViews])) {
       throw new Error(text("drawingLayers.invalidView"));
     }
@@ -298,9 +305,52 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
       separateProfiles.set(name, profile);
       if (data[name].enabled) separatedViews.add(name);
     }
+  }
+
+  function restore(data) {
+    restoreProfiles(data);
     separate.checked = separatedViews.has(view);
     applyAll();
   }
+
+  function loadDefaults() {
+    hasDefaults = false;
+    try {
+      const saved = localStorage.getItem(defaultsKey);
+      if (saved === null) return;
+      hasDefaults = true;
+      const template = JSON.parse(saved);
+      if (template?.template_version !== 1 || template.kind !== "visibility") {
+        throw new Error(text("drawingLayers.invalidView"));
+      }
+      restoreProfiles(template.data);
+    } catch {
+      bindMessage(status, "drawingLayers.defaults.unreadable");
+    }
+  }
+
+  saveDefaults.addEventListener("click", () => {
+    try {
+      localStorage.setItem(defaultsKey, JSON.stringify({template_version:1, kind:"visibility", data:snapshot()}));
+      hasDefaults = true;
+      removeDefaults.disabled = false;
+      bindMessage(status, "drawingLayers.defaults.saved");
+    } catch {
+      bindMessage(status, "drawingLayers.defaults.saveError");
+    }
+  });
+
+  removeDefaults.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(defaultsKey);
+      hasDefaults = false;
+      saveDefaults.focus();
+      removeDefaults.disabled = true;
+      bindMessage(status, "drawingLayers.defaults.removed");
+    } catch {
+      bindMessage(status, "drawingLayers.defaults.removeError");
+    }
+  });
 
   return {
     render,
