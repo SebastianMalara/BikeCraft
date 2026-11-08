@@ -63,6 +63,8 @@ Il dialogo distingue il superamento dell’angolo dal contatto con un limite lat
 
 Nello stesso dettaglio, **Spessore radiale 3D (mm)** è facoltativo. Se compilato aggiunge il solido di quel settore a **Genera 3D**. Un valore uguale o superiore al raggio riapre il gruppo sul fodero interessato. Lo spessore salvato resta associato a quel fodero. [Contratto](miter-templates.md#dime-lato-forcellino)
 
+Dopo un calcolo valido, **Applica sgolature al modello 3D** propone il taglio lato forcellino se il fodero ha una flangia 3D. Il gruppo parte chiuso. Si possono selezionare entrambi i tagli dello stesso fodero. Per una flangia senza spessore, il dialogo indica dove aggiungere la quota e lascia disponibile l’export della dima. [Contratto](miter-templates.md#dime-lato-forcellino)
+
 ### Icone di orientamento
 
 Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.

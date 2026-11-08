@@ -224,6 +224,8 @@ Anche la larghezza della flangia è controllata sull’impronta continua. Il tes
 
 La generazione 3D produce flange a settore e anelli quando lo spessore radiale è dichiarato per il fodero. I solidi restano separati dalle piastre e dai foderi. La verifica controlla volume, ingombro, chiusura e riapertura nativa e STEP. Raccordi, unione, taglio al forcellino, CNC e prova fisica restano aperti. P50–P52 rimangono parziali e il confronto diretto resta **1/90**. [Modello e limiti](miter-templates.md#dime-lato-forcellino)
 
+Le quattro sgolature al forcellino si possono applicare nel modello CAD, anche insieme al taglio anteriore sullo stesso fodero. Il compilatore confronta gli intervalli di taglio e controlla il tratto curvo oltre la zona interessata. La verifica riapre nativo e STEP e confronta volume, superfici e identità dei componenti. Restano unione alla piastra, raccordi, CNC e prova fisica. P50–P52 restano parziali e la parità diretta resta **1/90**. [Contratto e limiti](miter-templates.md#dime-lato-forcellino)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)

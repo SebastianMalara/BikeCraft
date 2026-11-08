@@ -127,6 +127,8 @@ Se la flangia occupa un settore, impostare `configuration.stays.<fodero>.dropout
 
 Per includere il solido della flangia nei file CAD, dichiarare `configuration.stays.<fodero>.dropout_flange.wall_mm`. Il piano `frame_plan` genera il corpo `rear_flange_<fodero>`. Il solido resta separato dalla piastra e dal tubo. [Generazione delle flange](specs/miter-templates.md#dime-lato-forcellino)
 
+Con lo spessore presente, `frame_plan` e `frame_build` accettano ad esempio `miter_joints=["chain_left_bb","chain_left_dropout"]`. Il piano rifiuta un profilo incompleto o un utensile che può raggiungere il percorso oltre il tratto terminale. [Taglio CAD](specs/miter-templates.md#dime-lato-forcellino)
+
 Esempio Python con un client MCP reale: legge l'assieme fornito nel repository, attiva il carro generico, imposta uno slider e legge il rapporto. Eseguire dalla radice del repository nell’ambiente Python del progetto: il server parte dalla sorgente di questo checkout.
 
 ```python

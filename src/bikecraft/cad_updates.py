@@ -46,7 +46,7 @@ def plan_index(plan):
             elif kind=='solid.cylinder': refs=[]
             else: raise CadUpdateError(f'Unsupported body producer {kind}')
             bodies[body]={'producer_name':name,'command':copy.deepcopy(command),'sketches':refs,'joins':[]}
-        elif kind in ('solid.loft','solid.pipe','solid.extrude') and params.get('operation') in ('join','cut'):
+        elif kind in ('solid.loft','solid.pipe','solid.extrude','solid.cylinder') and params.get('operation') in ('join','cut'):
             targets=params.get('targets',[])
             if len(targets)!=1 or targets[0] not in bodies or not params.get('name'):
                 raise CadUpdateError('Composite feature requires one previously declared body target and a name')
@@ -71,7 +71,7 @@ def _feature_sketches(command):
     if command['command']=='solid.loft': return [s['sketch'] for s in params['sections']]
     if command['command']=='solid.pipe': return [params['path_sketch']]
     if command['command']=='solid.extrude': return [params['sketch']]
-    if command['command']=='solid.move': return []
+    if command['command'] in ('solid.move','solid.cylinder'): return []
     raise CadUpdateError('Unsupported composite feature')
 
 
@@ -88,7 +88,7 @@ def _body_topology(body,sketches):
     p=body['command']['params']
     return {'producer':body['command']['command'],'sketches':[[name,structure(sketches[name])] for name in body['sketches']],
             'path_count':len(p.get('path',[])),'section_count':len(p.get('sections',[])),
-            **({'joins':[[j['params']['name'], _feature_sketches(j), *([j['command'],j['params'].get('operation')] if j['command'] in ('solid.pipe','solid.extrude') else ['solid.move'] if j['command']=='solid.move' else [])] for j in body['joins']]} if body['joins'] else {})}
+            **({'joins':[[j['params']['name'], _feature_sketches(j), *([j['command'],j['params'].get('operation')] if j['command'] in ('solid.pipe','solid.extrude','solid.cylinder') else ['solid.move'] if j['command']=='solid.move' else [])] for j in body['joins']]} if body['joins'] else {})}
 
 
 def classify(old,new,old_plan,new_plan):
@@ -266,11 +266,11 @@ async def apply_revision(call,source,new_plan,new_plan_path):
             if old['parameters'][key]!=expression:
                 await _execute(call,'parameters.change',{'name':key,'expression':expression})
         remove=set(changes['removed'])|set(changes['replaced'])
-        # SolidCraft retains move features when their source sketches are
-        # deleted; remove them explicitly before replacing their body.
+        # Features without sketches survive deletion of the producer's
+        # sketches. Remove them explicitly before replacing their body.
         for body in sorted(remove):
             for feature in reversed(old['bodies'][body]['joins']):
-                if feature['command']=='solid.move':
+                if not _feature_sketches(feature):
                     await _execute(call,'timeline.delete',{'feature':feature['params']['name']})
         sketches_to_remove=set()
         for body in remove: sketches_to_remove.update(old['bodies'][body]['sketches'])

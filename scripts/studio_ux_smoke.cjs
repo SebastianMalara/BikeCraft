@@ -3710,6 +3710,23 @@ async function exerciseDropoutFlange(page) {
   const [svg] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
   assert.equal(svg.suggestedFilename(),'sgolatura-chain_left_dropout.svg');
+  const buildOptions = dialog.locator('#miter-build-options');
+  await buildOptions.locator('summary').press('Enter');
+  assert.equal(await buildOptions.locator('input[value=chain_left_dropout]').isChecked(),true);
+  assert.equal(await buildOptions.locator('input[value=chain_drive_dropout]').isVisible(),false);
+  await buildOptions.locator('input[value=chain_left_bb]').press('Space');
+  await assertNoHorizontalOverflow(page);
+  await buildOptions.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-cad-miter-mobile.png')});
+  let request;
+  await page.route('**/api/build/start', async route => {
+    request = route.request().postDataJSON();
+    await route.fulfill({json:{job_id:'a'.repeat(32),status:'complete',input_sha256:'hash',
+      attempt:1,error:null,miter_joints:request.miter_joints,body_count:12,download:{}}});
+  });
+  await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#build-status').filter({hasText:'Sgolature selezionate: 2'}).waitFor();
+  assert.deepEqual(request.miter_joints,['chain_left_bb','chain_left_dropout']);
 }
 
 async function exerciseConicalMiter(page) {

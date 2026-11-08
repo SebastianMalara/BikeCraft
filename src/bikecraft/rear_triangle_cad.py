@@ -161,14 +161,14 @@ def stay_bounds(stay):
     return {'min': lower, 'max': upper}
 
 
-def clear_after_first_segment(stay, target):
-    """Prove the entire tail stays clear of the finite cylindrical cutter."""
+def clear_beyond_terminal_segment(stay, target, *, at_end=False):
+    """Prove all remaining segments stay clear of the finite cylindrical cutter."""
     start, end = target['start_mm'], target['end_mm']
     length = norm(sub(end, start))
     axis = unit(sub(end, start))
     cutter_radius = target['outside_diameters_mm'][0] / 2
     radius = stay['diameter_mm'] / 2
-    first_end = stay['segments'][0]['s1_mm']
+    boundary = stay['segments'][-1]['s0_mm'] if at_end else stay['segments'][0]['s1_mm']
 
     def distance(section):
         relative = sub(section['origin_mm'], start)
@@ -177,21 +177,33 @@ def clear_after_first_segment(stay, target):
         return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
 
     tail = [(section['s_mm'], distance(section)) for section in stay['sections']
-            if section['s_mm'] >= first_end - 1e-8]
+            if (section['s_mm'] <= boundary + 1e-8 if at_end else section['s_mm'] >= boundary - 1e-8)]
     # Distance to a solid is 1-Lipschitz. Every point of the path is within
     # half a station interval of one of its two end samples.
     return all(min(d0, d1) > radius + (s1-s0)/2 + 1e-6
                for (s0,d0),(s1,d1) in zip(tail, tail[1:]))
 
 
-def miter_bounds(stay, cut):
+def miter_bounds(stay, cuts):
     bounds = stay_bounds(stay)
-    _, cut_end = cut['source_axis_interval_mm']
-    first, *tail = stay['segments']
-    if cut_end < first['s1_mm'] - 1e-8:
-        axis = unit(sub(first['end_mm'], first['start_mm']))
-        tail.insert(0, {**first, 'start_mm':add(first['start_mm'], scale(axis, cut_end))})
-    intact = stay_bounds({**stay, 'segments':tail}) if tail else None
+    lo, hi = 0., stay['length_mm']
+    for cut in cuts:
+        start, end = cut['source_axis_interval_mm']
+        if cut['joint'].endswith('_dropout'):
+            hi = min(hi, start)
+        else:
+            lo = max(lo, end)
+    remaining = []
+    for segment in stay['segments']:
+        start, end = max(lo, segment['s0_mm']), min(hi, segment['s1_mm'])
+        if end - start <= 1e-8:
+            continue
+        if start > segment['s0_mm'] + 1e-8 or end < segment['s1_mm'] - 1e-8:
+            axis = unit(sub(segment['end_mm'], segment['start_mm']))
+            point = lambda s: add(segment['start_mm'], scale(axis, s-segment['s0_mm']))
+            segment = {**segment, 'start_mm':point(start), 'end_mm':point(end)}
+        remaining.append(segment)
+    intact = stay_bounds({**stay, 'segments':remaining}) if remaining else None
     for side in ('min','max'):
         bounds[side+'_anchored'] = ([abs(a-b) <= 1e-6 for a,b in zip(bounds[side], intact[side])]
                                     if intact else [False]*3)

@@ -1003,7 +1003,9 @@ pub(crate) fn study_resolved(
             .map(|template| template.export(export, joint, stock_code, [width, height]))
             .unwrap_or(Value::Null);
     }
-    if measure_volume && !declared_flange {
+    let flange_tool =
+        declared_flange && flange["wall_mm"].is_number() && status == "lateral_contact";
+    if measure_volume && (!declared_flange || flange_tool) {
         let coarse = source.overlap_volume(&targets, 360, 4);
         let volume = source.overlap_volume(&targets, 1440, 8);
         // Project the entire finite envelope on the original tube direction.
@@ -1033,7 +1035,12 @@ pub(crate) fn study_resolved(
                 interval[1] = interval[1].max(hi.clamp(0., length));
             }
         }
-        result["solid_overlap"] = json!({
+        let overlap_key = if flange_tool {
+            "cutter_overlap"
+        } else {
+            "solid_overlap"
+        };
+        result[overlap_key] = json!({
             "volume_mm3":volume,
             "refinement_delta_mm3":(volume - coarse).abs(),
             "source_axis_interval_mm":interval,

@@ -29,24 +29,33 @@ def apply_to_plan(plan, document, joints, command):
         return
     cuts = {}
     for joint in joints:
+        at_dropout = joint.endswith('_dropout')
+        if at_dropout:
+            rear = plan['geometry'].get('rear_triangle') or {}
+            flange = rear.get('stays', {}).get(joint.removesuffix('_dropout'), {}).get('dropout_flange', {})
+            if 'wall_mm' not in flange:
+                raise ValueError(f'{joint}: dichiara lo spessore radiale 3D della flangia.')
         report = native_runtime.run('frame.miter', {
             'document': document, 'joint': joint, 'measure_volume': True,
         })
         if report['status'] == 'incomplete':
             raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')
         source = report['source']
-        rear = source.get('study_scope') == 'start_segment'
+        rear = source.get('study_scope') in ('start_segment','end_segment')
         role = 'rear_' + source['role'] if rear else source['role']
+        station = 0.
         if rear:
             stay = plan['geometry']['rear_triangle']['stays'][source['role']]
-            if not rear_triangle_cad.clear_after_first_segment(stay, report['target']):
-                raise ValueError(f'{joint}: il bersaglio può raggiungere il fodero oltre il tratto rettilineo iniziale.')
-        overlap = report['solid_overlap']
+            if not rear_triangle_cad.clear_beyond_terminal_segment(stay, report['target'], at_end=at_dropout):
+                terminal = 'finale' if at_dropout else 'iniziale'
+                raise ValueError(f'{joint}: il bersaglio può raggiungere il fodero oltre il tratto rettilineo {terminal}.')
+            station = stay['segments'][-1]['s0_mm'] if at_dropout else 0.
+        overlap = report['cutter_overlap' if at_dropout else 'solid_overlap']
         removed = overlap['volume_mm3']
         delta = overlap['refinement_delta_mm3']
         if removed <= 0 or delta > max(.2, removed * .001):
             raise ValueError(f'{joint}: volume della sgolatura non risolto.')
-        lo, hi = overlap['source_axis_interval_mm']
+        lo, hi = (station + offset for offset in overlap['source_axis_interval_mm'])
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
         for port in plan.get('cable_port_cuts', {}).get(role, ()):
             tube_start = plan['geometry']['tubes'][role]['start']
@@ -88,6 +97,13 @@ def append_cutter(plan, command, name, source, target):
     length = norm(sub(end, start))
     radius, upper_radius = (d / 2 for d in target['outside_diameters_mm'])
     tapered = radius != upper_radius
+    cutter = {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
+              'cutter_length_mm':length, 'cutter_radius_mm':radius,
+              **({'cutter_end_radius_mm':upper_radius} if tapered else {})}
+    if source.get('study_scope') == 'end_segment':
+        plan['commands'].append(command('solid.cylinder', base=start, axis=axis,
+            radius=radius, height=length, operation='cut', targets=[source['role']], name=name))
+        return cutter
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
     source_kind = source.get('outside_section', {}).get('kind')
@@ -115,9 +131,7 @@ def append_cutter(plan, command, name, source, target):
         command('solid.extrude', sketch=sketch, profiles=[0], distance=length,
                 direction='positive', operation='cut', targets=[source['role']], name=name, **taper_option),
     ])
-    return {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
-            'cutter_length_mm':length, 'cutter_radius_mm':radius,
-            **({'cutter_end_radius_mm':upper_radius} if tapered else {})}
+    return cutter
 
 
 def cutter_faces(cuts):

@@ -148,6 +148,11 @@ async def test_real_stdio_domain_tools(tmp_path):
             plan = decode_result(await s.call_tool('frame_plan',{'spec':dropout_document['geometry']}))
             assert plan['geometry']['rear_triangle']['stays']['chain_left']['dropout_flange']['wall_mm'] == 2
             assert any(command['params'].get('body_name')=='rear_flange_chain_left' for command in plan['commands'])
+            flange['cylinder']['inward_limit_mm'] = -25
+            plan = decode_result(await s.call_tool('frame_plan',{
+                'spec':dropout_document['geometry'],'miter_joints':['chain_left_dropout']}))
+            cut, = plan['miter_cuts']['rear_chain_left']
+            assert cut['joint'] == 'chain_left_dropout' and cut['removed_volume_mm3'] > 0
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

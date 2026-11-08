@@ -249,6 +249,69 @@ async def test_tapered_round_stock_with_two_miters_reopens_as_one_shell(tmp_path
 
 
 REAR_JOINTS = ['seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb']
+FLANGE_JOINTS = ['seat_left_dropout','seat_drive_dropout','chain_left_dropout','chain_drive_dropout']
+
+
+def flange_miter_fixture():
+    raw = fixture('dropout_miters')
+    rear = raw['geometry']['rear_triangle']
+    for role, angle in [('seat_left',72),('seat_drive',61),('chain_left',-26),('chain_drive',-27)]:
+        side = role.split('_')[1]
+        rear['stays'][role]['dropout_flange'] = dict(
+            cylinder=deepcopy(rear['dropouts']['hoods'][side]),center_angle_deg=angle,sweep_deg=100,wall_mm=2)
+    return raw
+
+
+def test_dropout_cad_miter_requires_a_valid_flange_and_uses_whole_stay_stations():
+    raw = flange_miter_fixture()
+    document = load_document(raw)
+    plan = compile_frame(document.geometry,document=document,miter_joints=REAR_JOINTS+FLANGE_JOINTS)
+    assert plan['miter_joints'] == REAR_JOINTS + FLANGE_JOINTS
+    index = cad_updates.plan_index(plan)['bodies']
+    for role, stay in plan['geometry']['rear_triangle']['stays'].items():
+        body = 'rear_' + role
+        front, rear = plan['miter_cuts'][body]
+        lo, hi = rear['source_axis_interval_mm']
+        assert stay['segments'][-1]['s0_mm'] <= lo < hi
+        assert hi == pytest.approx(stay['length_mm'])
+        assert front['source_axis_interval_mm'][1] < lo
+        tool = index[body]['joins'][-1]
+        assert tool['command'] == 'solid.cylinder' and tool['params']['targets'] == [body]
+        assert index['rear_flange_'+role]['joins'] == []
+    flange = raw['geometry']['rear_triangle']['stays']['chain_left']['dropout_flange']
+    del flange['wall_mm']
+    document = load_document(raw)
+    with pytest.raises(ValueError,match='spessore radiale'):
+        compile_frame(document.geometry,document=document,miter_joints=['chain_left_dropout'])
+    flange.update(wall_mm=2,sweep_deg=45)
+    document = load_document(raw)
+    with pytest.raises(ValueError,match='sgolatura incompleta'):
+        compile_frame(document.geometry,document=document,miter_joints=['chain_left_dropout'])
+    raw = flange_miter_fixture()
+    raw['geometry']['rear_triangle']['stays']['seat_left']['bends'] = [
+        dict(fraction=.96,offset_y_mm=2,radius_mm=18)]
+    assert native_runtime.run('frame.miter',{'document':raw,'joint':'seat_left_dropout'})['status']=='lateral_contact'
+    document = load_document(raw)
+    with pytest.raises(ValueError,match='oltre il tratto rettilineo finale'):
+        compile_frame(document.geometry,document=document,miter_joints=['seat_left_dropout'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_dropouts_apply_cad_miters_to_both_ends_and_preserve_the_flanges(tmp_path):
+    doc = load_document(flange_miter_fixture())
+    result = await build_frame(doc.geometry,root=tmp_path,document=doc,miter_joints=REAR_JOINTS+FLANGE_JOINTS)
+    folder = Path(result['directory'])
+    proof = json.loads((folder/'validation.json').read_text())
+    for key in ('native_roundtrip','step_roundtrip'):
+        cuts = [row for row in proof[key]['body_checks'] if row.get('miter_topology_passed')]
+        assert len(cuts)==4 and all(row['shells']==1 for row in cuts)
+    assert sum(len(row.get('miter_cuts',[])) for row in proof['rear_triangle_checks'])==8
+    revision = await build_frame(doc.geometry,root=tmp_path,document=doc,
+                                 source_bundle=folder,miter_joints=REAR_JOINTS+FLANGE_JOINTS[:3])
+    assert revision['update_summary']['replaced'] == ['rear_chain_drive']
+    assert {f'rear_flange_{joint.removesuffix("_dropout")}' for joint in FLANGE_JOINTS} <= set(
+        revision['update_summary']['preserved'])
 
 
 def test_rear_miter_plan_targets_independent_stays_and_rejects_unproven_tail_clearance():

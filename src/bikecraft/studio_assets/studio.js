@@ -628,10 +628,13 @@ const selectedMiters = () => miterChoices.filter(choice => !choice.disabled && c
 function syncMiterBuild() {
   const hoodNote = $("#miter-hood-note");
   hoodNote.hidden = !isDropoutMiter();
+  const choice = miterChoices.find(item => item.value === miterJoint.value);
+  const dropoutStudyOnly = isDropoutMiter() && choice?.disabled !== false;
   hoodNote.textContent = miterJoint.selectedOptions[0]?.hasAttribute("data-flange")
-    ? "Il calcolo usa il settore impostato per questo fodero in Modifica carro."
+    ? (dropoutStudyOnly ? "Per applicare la sgolatura al 3D, indica lo spessore radiale della flangia in Modifica carro."
+      : "Il calcolo usa il settore impostato per questo fodero in Modifica carro.")
     : "La dima usa il cilindro dichiarato. Verifica l’estensione reale della flangia prima di tagliare.";
-  miterBuildOptions.hidden = isDropoutMiter() || currentMiter?.target.diameter_basis === "explicit_analysis_input";
+  miterBuildOptions.hidden = dropoutStudyOnly || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
 }
@@ -692,7 +695,12 @@ miterEntry.addEventListener("click", () => {
   if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
   miterRearBuildChoices.hidden = !hasRear;
-  for (const choice of miterRearBuildChoices.querySelectorAll("input")) choice.disabled = !hasRear;
+  for (const choice of miterRearBuildChoices.querySelectorAll("input")) {
+    const atDropout = choice.value.endsWith("_dropout");
+    const role = choice.value.slice(0, -"_dropout".length);
+    choice.disabled = !hasRear || (atDropout && rear.stays[role]?.dropout_flange?.wall_mm == null);
+    if (atDropout) choice.closest("label").hidden = choice.disabled;
+  }
   $("#miter-rear-hint").hidden = hasRear;
   const hoodHint = $("#miter-hood-hint");
   hoodHint.hidden = !hasRear || dropoutOptions.every(option => !option.disabled);
