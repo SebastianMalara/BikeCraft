@@ -27,7 +27,7 @@ def test_interval_classification(spacing, uncertainty, evidence, status):
     assert brake_boss_spacing_check(spacing, uncertainty, evidence) == result
 
 
-@pytest.mark.parametrize('args', [(-1,0,'x'), (float('nan'),0,'x'), (True,0,'x'),
+@pytest.mark.parametrize('args', [(-1,0,'x'), (float('nan'),0,'x'), (10**400,0,'x'), (True,0,'x'),
                                   (80,float('inf'),'x'), (None,1,'x'), (80,80,'x'),
                                   (80,0,''), (80,0,'x'*501)])
 def test_rejects_invalid_measurements(args):

@@ -241,7 +241,8 @@ pub(crate) fn steering_sweep(
     solved: &Value,
     configuration: &Value,
 ) -> CoreResult<Value> {
-    let invalid = |message: String| CoreError::new("validation_error", "/payload/configuration", message);
+    let invalid =
+        |message: String| CoreError::new("validation_error", "/payload/configuration", message);
     let layout: CableLayout = serde_json::from_value(document["cables"].clone())
         .map_err(|_| CoreError::geometry("Cable steering requires a declared cable layout."))?;
     let study: Sweep = serde_json::from_value(configuration.clone())

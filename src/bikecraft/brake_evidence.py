@@ -1,5 +1,4 @@
 """Narrow, user-evidenced checks against a published brake application."""
-import math
 from decimal import Decimal
 
 SOURCE = {
@@ -22,7 +21,7 @@ def shorty_boss_spacing(spacing_mm=None, uncertainty_mm=None, evidence=None):
     """
     for name, value in (('spacing_mm', spacing_mm), ('uncertainty_mm', uncertainty_mm)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
-                                  or not math.isfinite(value) or value < 0 or value > 1000):
+                                  or not 0 <= value <= 1000):
             raise ValueError(f'{name} must be a finite number between 0 and 1000 mm')
     if spacing_mm == 0:
         raise ValueError('spacing_mm must be positive')
