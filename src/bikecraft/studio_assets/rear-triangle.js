@@ -6,7 +6,7 @@ const stayNames = {
 };
 const bridgeNames = {chain_bridge: "Ponticello foderi bassi", seat_bridge: "Ponticello foderi alti"};
 const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione", ...bridgeNames};
-const bridgeDefaults = {from_dropout_mm: 340, diameter_mm: 14, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
+const bridgeDefaults = {from_dropout_mm: 340, axle_to_center_xz_mm: 340, diameter_mm: 14, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
 const dropoutFields = [
   ["left_reference_y_mm", "Riferimento sinistro Y (mm)", 0, 200],
   ["drive_reference_y_mm", "Riferimento trasmissione Y (mm)", -200, 0],
@@ -48,6 +48,7 @@ const errors = new Map([
   ["Bridge attachment lies outside the stay", "La distanza dall’attacco al forcellino deve collocare entrambe le estremità all’interno dei foderi."],
   ["Bridge needs separated left and drive attachment points", "Scegli due posizioni con spazio sufficiente tra i foderi."],
   ["Bridge rise must be less than half its span", "Riduci la freccia a meno di metà della distanza tra gli attacchi."],
+  ["Bridge axle distance is unreachable on these stays", "La distanza dall’asse non è raggiungibile con questi foderi. Modifica la distanza, la freccia o l’asimmetria."],
 ]);
 
 const mm = (value) => value.toLocaleString("it-IT", {maximumFractionDigits: 2}) + " mm";
@@ -88,8 +89,16 @@ function bridgeEditor(container, role, title) {
   label.append(enabled, title);
   const grid = document.createElement("div");
   grid.className = "input-grid rear-grid";
+  const referenceLabel = document.createElement("label");
+  referenceLabel.textContent = "Riferimento della distanza";
+  const reference = document.createElement("select");
+  reference.add(new Option("Lungo il fodero sinistro", "from_dropout_mm"));
+  reference.add(new Option("Dall’asse posteriore", "axle_to_center_xz_mm"));
+  referenceLabel.append(reference);
+  grid.append(referenceLabel);
   const fields = fieldsFor(grid, [
     ["from_dropout_mm", "Distanza lungo il fodero sinistro (mm)", .01, 1000],
+    ["axle_to_center_xz_mm", "Asse–centro in laterale (mm)", .01, 1000],
     ["diameter_mm", "Diametro del ponticello (mm)", 4, 60],
     ["wall_mm", "Parete del ponticello (mm)", .01, 30],
   ]);
@@ -109,12 +118,19 @@ function bridgeEditor(container, role, title) {
   const inputs = new Map([...fields, ...other]);
   const sync = () => {
     grid.hidden = options.hidden = !enabled.checked;
+    reference.disabled = !enabled.checked;
     for (const input of inputs.values()) input.disabled = !enabled.checked;
+    for (const key of ["from_dropout_mm", "axle_to_center_xz_mm"]) {
+      const input = inputs.get(key);
+      input.parentElement.hidden = key !== reference.value;
+      input.disabled ||= input.parentElement.hidden;
+    }
   };
   enabled.addEventListener("change", sync);
+  reference.addEventListener("change", sync);
   fieldset.append(label, grid, options);
   container.append(fieldset);
-  return {enabled, inputs, sync};
+  return {enabled, inputs, reference, sync};
 }
 
 function targetName(row) {
@@ -405,6 +421,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     } else delete draft.dropouts.hoods;
     const configuredBridges = Object.fromEntries(bridges.filter(([, editor]) => editor.enabled.checked)
       .map(([role, editor]) => [role, Object.fromEntries([...editor.inputs]
+        .filter(([, input]) => !input.disabled)
         .map(([key, input]) => [key, input.valueAsNumber]))]));
     if (Object.keys(configuredBridges).length) draft.bridges = configuredBridges;
     else delete draft.bridges;
@@ -450,8 +467,10 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       }
       for (const [role, editor] of bridges) {
         const prior = draft.bridges?.[role];
+        const resolved = currentResolved()?.bridges?.[role];
         editor.enabled.checked = Boolean(prior);
-        for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? bridgeDefaults[key];
+        editor.reference.value = prior?.axle_to_center_xz_mm == null ? "from_dropout_mm" : "axle_to_center_xz_mm";
+        for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? resolved?.[key] ?? bridgeDefaults[key];
         editor.sync();
       }
       byId("rear-mode-row").hidden = positionOnly;
@@ -549,8 +568,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       }, (failure) => {
         if (!dialog.open) dialog.showModal();
         const affectedStay = Object.keys(stayNames).find((role) => failure.message.includes(role));
+        const bridgeError = /bridge/i.test(failure.message);
         if (affectedStay) setStay(affectedStay);
-        if (/bridge/i.test(failure.message)) {
+        if (bridgeError) {
           byId("rear-bridge-details").open = true;
         } else if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
@@ -563,7 +583,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
           if (/hood/i.test(failure.message)) byId("rear-hood-details").open = true;
         }
         message();
-        showError(formatError(failure));
+        showError(bridgeError ? failure.message : formatError(failure));
         byId("rear-editor-error").focus();
       });
     } finally {

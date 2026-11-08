@@ -261,7 +261,12 @@ impl Stay {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bridge {
-    from_dropout_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    from_dropout_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    axle_to_center_xz_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    locked_slider_reference_mm: Option<f64>,
     #[serde(default)]
     drive_offset_mm: f64,
     diameter_mm: f64,
@@ -272,8 +277,11 @@ pub struct Bridge {
 
 impl Bridge {
     fn validate(&self) -> CoreResult<()> {
-        let valid = 0. < self.from_dropout_mm
-            && self.from_dropout_mm <= 1000.
+        let valid = matches!((self.from_dropout_mm, self.axle_to_center_xz_mm),
+            (Some(x), None) | (None, Some(x)) if x > 0. && x <= 1000.)
+            && self.locked_slider_reference_mm.is_none_or(|x| {
+                self.axle_to_center_xz_mm.is_some() && (-100. ..=100.).contains(&x)
+            })
             && (-500. ..=500.).contains(&self.drive_offset_mm)
             && (4. ..=60.).contains(&self.diameter_mm)
             && 0. < self.wall_mm
@@ -594,15 +602,15 @@ fn point_from_dropout(segments: &[Segment], distance: f64) -> CoreResult<P> {
     Ok(segment.point((station - segment.s0) / (segment.s1 - segment.s0)))
 }
 
-fn resolve_bridge(
+fn bridge_segment(
     spec: &Bridge,
     left: &[Segment],
     drive: &[Segment],
     carrier: P,
-    rear: P,
-) -> CoreResult<Value> {
-    let start = point_from_dropout(drive, spec.from_dropout_mm + spec.drive_offset_mm)?;
-    let end = point_from_dropout(left, spec.from_dropout_mm)?;
+    distance: f64,
+) -> CoreResult<Segment> {
+    let start = point_from_dropout(drive, distance + spec.drive_offset_mm)?;
+    let end = point_from_dropout(left, distance)?;
     let chord = sub(end, start);
     let length = norm(chord);
     if chord[1] <= 0. || length <= spec.diameter_mm {
@@ -635,9 +643,95 @@ fn resolve_bridge(
         segment.angle = 4. * (2. * rise / length).atan();
         segment.s1 = radius * segment.angle;
     }
+    Ok(segment)
+}
+
+fn axle_bridge_station(
+    spec: &Bridge,
+    left: &[Segment],
+    drive: &[Segment],
+    carrier: P,
+    reference: P,
+    target: f64,
+) -> CoreResult<f64> {
+    let low = 0_f64.max(-spec.drive_offset_mm) + 1e-7;
+    let high = left
+        .last()
+        .unwrap()
+        .s1
+        .min(drive.last().unwrap().s1 - spec.drive_offset_mm)
+        - 1e-7;
+    if high <= low {
+        return geometry("Bridge axle distance is unreachable on these stays");
+    }
+    let residual = |station| {
+        bridge_segment(spec, left, drive, carrier, station)
+            .ok()
+            .map(|s| {
+                let [x, _, z] = sub(s.point(0.5), reference);
+                x.hypot(z) - target
+            })
+    };
+    let count = ((high - low).ceil() as usize).max(1);
+    let mut previous = None;
+    for i in 0..=count {
+        let station = low + (high - low) * i as f64 / count as f64;
+        let value = residual(station);
+        if let Some(error) = value {
+            if error.abs() <= 1e-8 {
+                return Ok(station);
+            }
+            if let Some((mut a, first)) = previous {
+                if (first < 0.) != (error < 0.) {
+                    let mut b = station;
+                    for _ in 0..48 {
+                        let mid = (a + b) / 2.;
+                        let Some(v) = residual(mid) else { break };
+                        if v.abs() <= 1e-8 {
+                            return Ok(mid);
+                        }
+                        if (v < 0.) == (first < 0.) {
+                            a = mid;
+                        } else {
+                            b = mid;
+                        }
+                    }
+                }
+            }
+        }
+        previous = value.map(|error| (station, error));
+    }
+    geometry("Bridge axle distance is unreachable on these stays")
+}
+
+fn resolve_bridge(
+    spec: &Bridge,
+    left: &[Segment],
+    drive: &[Segment],
+    carrier: P,
+    rear: P,
+) -> CoreResult<Value> {
+    let station = if let Some(distance) = spec.from_dropout_mm {
+        distance
+    } else {
+        let mut reference = rear;
+        if let Some(slider) = spec.locked_slider_reference_mm {
+            reference[0] = carrier[0] - slider;
+        }
+        axle_bridge_station(
+            spec,
+            left,
+            drive,
+            carrier,
+            reference,
+            spec.axle_to_center_xz_mm.unwrap(),
+        )?
+    };
+    let segment = bridge_segment(spec, left, drive, carrier, station)?;
     let middle = segment.point(0.5);
     let mut bridge = circular_path(&[segment], spec.diameter_mm, spec.wall_mm)?;
     bridge["center_mm"] = json!(middle);
+    bridge["from_dropout_mm"] = json!(station);
     bridge["axle_to_center_xz_mm"] = json!((middle[0] - rear[0]).hypot(middle[2] - rear[2]));
     Ok(bridge)
 }

@@ -421,6 +421,19 @@ pub(crate) fn apply_geometry_with_components(
                 return Err(err("Slider would move the axle past the bottom bracket"));
             }
             d["geometry"]["chainstay"] = json!(horizontal.hypot(drop));
+            // Hold the axle reference relative to the carrier at the first locked move.
+            if let Some(bridges) = d["geometry"]["rear_triangle"]
+                .get_mut("bridges")
+                .and_then(Value::as_object_mut)
+            {
+                for bridge in bridges.values_mut() {
+                    if !bridge["axle_to_center_xz_mm"].is_null()
+                        && bridge["locked_slider_reference_mm"].is_null()
+                    {
+                        bridge["locked_slider_reference_mm"] = json!(old);
+                    }
+                }
+            }
             slider_only_locked = true;
         }
     }
@@ -909,7 +922,18 @@ pub(crate) fn apply_geometry_with_components(
         d["evidence"][field] =
             json!({"basis":"declared","reference":null,"note":"Updated by geometry transaction."});
     }
-    let result = documents::load_document(&d)?;
+    let mut result = documents::load_document(&d)?;
+    if result["constraints"]["frame_locked"] == false {
+        if let Some(bridges) = result["geometry"]
+            .get_mut("rear_triangle")
+            .and_then(|rear| rear.get_mut("bridges"))
+            .and_then(Value::as_object_mut)
+        {
+            for bridge in bridges.values_mut().filter_map(Value::as_object_mut) {
+                bridge.remove("locked_slider_reference_mm");
+            }
+        }
+    }
     let spec = models::frame_spec(&result["geometry"])?;
     geometry::solve(&spec, resources)?;
     Ok(result)

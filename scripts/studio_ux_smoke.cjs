@@ -4719,9 +4719,26 @@ async function exerciseRearTriangle(page) {
   await error.filter({hasText: /ponticello foderi alti.*metà della distanza/i}).waitFor();
   assert.equal(await rise.inputValue(), '100');
   await rise.fill('8');
+  const reference = upper.getByLabel('Riferimento della distanza');
+  const axleDistance = upper.getByLabel('Asse–centro in laterale (mm)');
+  await reference.press('Tab');
+  assert.equal(await upper.getByLabel('Distanza lungo il fodero sinistro (mm)').evaluate(input => input === document.activeElement), true);
+  await reference.selectOption('axle_to_center_xz_mm');
+  await axleDistance.fill('1000');
+  await apply.press('Enter');
+  await error.filter({hasText: /distanza dall’asse non è raggiungibile/i}).waitFor();
+  assert.equal(await axleDistance.inputValue(), '1000');
+  await axleDistance.fill('330');
+  await reference.selectOption('from_dropout_mm');
+  assert.equal(await axleDistance.isHidden(), true);
+  await reference.selectOption('axle_to_center_xz_mm');
+  assert.equal(await axleDistance.inputValue(), '330');
+  await assertNoHorizontalOverflow(page);
   const bridged = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(bridged.rear_triangle.bridges.chain_bridge.segments[0].kind, 'line');
   assert.equal(bridged.rear_triangle.bridges.seat_bridge.segments[0].kind, 'arc');
+  assert.ok(Math.abs(bridged.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
+  assert.equal(bridged.document.geometry.rear_triangle.bridges.seat_bridge.from_dropout_mm, undefined);
   assert.equal(await page.locator('#drawing [data-rear-part$="_bridge"]').count(), 2);
   await member.selectOption('seat_bridge');
   assert.match(await page.locator('#rear-member-summary').textContent(), /Asse–centro in laterale/);
@@ -4731,6 +4748,7 @@ async function exerciseRearTriangle(page) {
   const unlocked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(unlocked.rear_triangle.dropouts.rear_axle_mm, base.rear_axle_mm);
   assert.equal(unlocked.rear_triangle.dropouts.carrier_origin_mm[0], base.carrier_origin_mm[0] + 5);
+  assert.ok(Math.abs(unlocked.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
   const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
   assert.equal(undone.rear_triangle.dropouts.slider_position_mm, 0);
   const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
@@ -4744,7 +4762,9 @@ async function exerciseRearTriangle(page) {
   await position.fill('9');
   const locked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(locked.rear_triangle.dropouts.carrier_origin_mm, unlocked.rear_triangle.dropouts.carrier_origin_mm);
-  assert.deepEqual(locked.rear_triangle.bridges.seat_bridge.center_mm, unlocked.rear_triangle.bridges.seat_bridge.center_mm);
+  assert.ok(locked.rear_triangle.bridges.seat_bridge.center_mm.every((value, index) =>
+    Math.abs(value - unlocked.rear_triangle.bridges.seat_bridge.center_mm[index]) < 1e-6));
+  assert.ok(Math.abs(locked.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) > 1);
   assert.ok(Math.abs(locked.rear_triangle.dropouts.rear_axle_mm[0] - (base.rear_axle_mm[0] - 4)) < 1e-7);
   assert.ok(Math.abs(locked.metrics.wheelbase - (unlocked.metrics.wheelbase + 4)) < 1e-7);
   await assertNoHorizontalOverflow(page);
@@ -4772,6 +4792,8 @@ async function exerciseRearTriangle(page) {
   assert.deepEqual((await preview()).document,gapLocked.document);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
+  const released = await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
+  assert.ok(Math.abs(released.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
 }
 
 async function exerciseSeatingPosition(page) {

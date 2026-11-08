@@ -108,7 +108,9 @@ class Stay(StrictModel):
         return self
 
 class Bridge(StrictModel):
-    from_dropout_mm: float = Field(gt=0, le=1000)
+    from_dropout_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
+    axle_to_center_xz_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
+    locked_slider_reference_mm: float | None = Field(default=None, ge=-100, le=100, exclude_if=lambda v: v is None)
     drive_offset_mm: float = Field(default=0, ge=-500, le=500)
     diameter_mm: float = Field(ge=4, le=60)
     wall_mm: float = Field(gt=0)
@@ -116,7 +118,9 @@ class Bridge(StrictModel):
 
     @model_validator(mode='after')
     def dimensions(self):
-        if self.wall_mm >= self.diameter_mm / 2 or 0 < abs(self.rise_mm) < .01:
+        if ((self.from_dropout_mm is None) == (self.axle_to_center_xz_mm is None)
+                or self.locked_slider_reference_mm is not None and self.axle_to_center_xz_mm is None
+                or self.wall_mm >= self.diameter_mm / 2 or 0 < abs(self.rise_mm) < .01):
             raise ValueError('Invalid bridge dimensions')
         return self
 
@@ -237,9 +241,9 @@ def _from_dropout(stay, distance):
     return _path_point(segment, (station - segment['s0_mm']) / (segment['s1_mm'] - segment['s0_mm']))
 
 
-def _resolve_bridge(spec, left, drive, carrier, axle):
-    start = _from_dropout(drive, spec.from_dropout_mm + spec.drive_offset_mm)
-    end = _from_dropout(left, spec.from_dropout_mm)
+def _bridge_segment(spec, left, drive, carrier, station):
+    start = _from_dropout(drive, station + spec.drive_offset_mm)
+    end = _from_dropout(left, station)
     chord = _sub(end, start)
     length = _norm(chord)
     if chord[1] <= 0 or length <= spec.diameter_mm:
@@ -258,8 +262,58 @@ def _resolve_bridge(spec, left, drive, carrier, axle):
         segment.update(kind='arc', center_mm=_add(midpoint, _mul(direction, rise - radius)),
                        normal=_unit(_cross(direction, axis)), radius_mm=radius, angle_rad=angle,
                        s1_mm=radius * angle)
+    return segment
+
+
+def _axle_bridge_station(spec, left, drive, carrier, reference):
+    low = max(0, -spec.drive_offset_mm) + 1e-7
+    high = min(left['length_mm'], drive['length_mm'] - spec.drive_offset_mm) - 1e-7
+    if high <= low:
+        raise ValueError('Bridge axle distance is unreachable on these stays')
+
+    def residual(station):
+        try:
+            center = _path_point(_bridge_segment(spec, left, drive, carrier, station), .5)
+        except ValueError:
+            return None
+        return math.hypot(center[0] - reference[0], center[2] - reference[2]) - spec.axle_to_center_xz_mm
+
+    count = max(1, math.ceil(high - low))
+    previous = None
+    for i in range(count + 1):
+        station = low + (high - low) * i / count
+        error = residual(station)
+        if error is not None:
+            if abs(error) <= 1e-8:
+                return station
+            if previous and (previous[1] < 0) != (error < 0):
+                a, first = previous
+                b = station
+                for _ in range(48):
+                    mid = (a + b) / 2
+                    value = residual(mid)
+                    if value is None:
+                        break
+                    if abs(value) <= 1e-8:
+                        return mid
+                    if (value < 0) == (first < 0):
+                        a = mid
+                    else:
+                        b = mid
+        previous = (station, error) if error is not None else None
+    raise ValueError('Bridge axle distance is unreachable on these stays')
+
+
+def _resolve_bridge(spec, left, drive, carrier, axle):
+    station = spec.from_dropout_mm
+    if station is None:
+        reference = axle if spec.locked_slider_reference_mm is None else [
+            carrier[0] - spec.locked_slider_reference_mm, 0, axle[2]]
+        station = _axle_bridge_station(spec, left, drive, carrier, reference)
+    segment = _bridge_segment(spec, left, drive, carrier, station)
     center = _path_point(segment, .5)
     return {**_circular_path([segment], spec.diameter_mm, spec.wall_mm), 'center_mm': center,
+            'from_dropout_mm': station,
             'axle_to_center_xz_mm': math.hypot(center[0] - axle[0], center[2] - axle[2])}
 
 

@@ -149,9 +149,56 @@ def test_bridge_uses_developed_arc_station_and_physical_sagitta(engine):
     expected = [c + v * arc['radius_mm'] / math.hypot(*mid_vector) for c, v in zip(arc['center_mm'], mid_vector)]
     assert curved['end_mm'] == pytest.approx(expected)
     assert [row['target_id'] for row in rear['clearance']['rows'] if row['stay_id'] == 'seat_bridge'] == ['rear_tire']
+    axle = rear['dropouts']['rear_axle_mm']
+    target = math.hypot(curved['center_mm'][0] - axle[0], curved['center_mm'][2] - axle[2])
+    axle_config = copy.deepcopy(configuration)
+    del axle_config['bridges']['chain_bridge']['from_dropout_mm']
+    axle_config['bridges']['chain_bridge']['axle_to_center_xz_mm'] = target
+    axle_doc = call(engine, 'project.rear_triangle', {'document': mounted, 'configuration': axle_config})['document']
+    solved = call(engine, 'assembly.solve', {'document': axle_doc})['geometry']['rear_triangle']['bridges']['chain_bridge']
+    assert solved['from_dropout_mm'] == pytest.approx(station, abs=1e-6)
+    assert solved['center_mm'] == pytest.approx(curved['center_mm'], abs=1e-6)
+    axle_config['bridges']['chain_bridge']['from_dropout_mm'] = station
+    call(engine, 'project.rear_triangle', {'document': axle_doc, 'configuration': axle_config}, ok=False)
+    del axle_config['bridges']['chain_bridge']['from_dropout_mm']
+    axle_config['bridges']['chain_bridge']['axle_to_center_xz_mm'] = 1000
+    errors = call(engine, 'project.rear_triangle', {'document': axle_doc, 'configuration': axle_config}, ok=False)
+    assert 'Bridge axle distance is unreachable' in errors[0]['message']
     configuration['bridges']['chain_bridge']['from_dropout_mm'] = 1000
     errors = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': configuration}, ok=False)
     assert 'Bridge attachment lies outside the stay' in errors[0]['message']
+
+
+@pytest.mark.parametrize('engine', [reference, native], ids=['reference', 'native'])
+def test_axle_bridge_tracks_free_slider_freezes_and_resumes(engine):
+    doc = call(engine, 'project.rear_triangle', {'document': frame()})['document']
+    config = copy.deepcopy(doc['geometry']['rear_triangle'])
+    config['dropouts'].update(mode='slider', slider_min_mm=-5, slider_max_mm=5)
+    config['bridges'] = {'seat_bridge': {'axle_to_center_xz_mm': 290, 'diameter_mm': 14, 'wall_mm': 1}}
+    doc = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
+
+    def bridge(current):
+        return call(engine, 'frame.solve', {'document': current})['rear_triangle']['bridges']['seat_bridge']
+
+    initial = bridge(doc)
+    config['dropouts']['slider_position_mm'] = 3
+    free = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
+    free_bridge = bridge(free)
+    assert free_bridge['axle_to_center_xz_mm'] == pytest.approx(290)
+    assert free_bridge['from_dropout_mm'] != pytest.approx(initial['from_dropout_mm'])
+    locked = call(engine, 'project.geometry', {'document': free, 'constraints': {'frame_locked': True}})['document']
+    config['dropouts']['slider_position_mm'] = -4
+    shifted = call(engine, 'project.rear_triangle', {'document': locked, 'configuration': config})['document']
+    assert 'locked_slider_reference_mm' not in config['bridges']['seat_bridge']
+    assert bridge(shifted)['center_mm'] == pytest.approx(free_bridge['center_mm'])
+    assert bridge(shifted)['axle_to_center_xz_mm'] != pytest.approx(290)
+    frozen_config = copy.deepcopy(shifted['geometry']['rear_triangle'])
+    frozen_config['dropouts']['slider_position_mm'] = 4
+    shifted_again = call(engine, 'project.rear_triangle', {'document': shifted, 'configuration': frozen_config})['document']
+    assert bridge(shifted_again)['center_mm'] == pytest.approx(free_bridge['center_mm'])
+    unlocked = call(engine, 'project.geometry', {'document': shifted_again, 'constraints': {'frame_locked': False}})['document']
+    assert 'locked_slider_reference_mm' not in unlocked['geometry']['rear_triangle']['bridges']['seat_bridge']
+    assert bridge(unlocked)['axle_to_center_xz_mm'] == pytest.approx(290)
 
 
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])

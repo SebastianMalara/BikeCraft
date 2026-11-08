@@ -4,6 +4,7 @@ The effective top tube is measured horizontally at head-top height to the
 extension of the BB-to-seat-top chord, consistent with the document convention.
 """
 import math
+from copy import deepcopy
 
 from .geometry import solve, top_seat_joint
 from .models import FrameSpec
@@ -190,6 +191,8 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     original = document.geometry.model_dump()
     geometry = data['geometry']
     geometry.update(changes)
+    if 'rear_triangle' in changes:
+        geometry['rear_triangle'] = deepcopy(changes['rear_triangle'])
     slider_only_locked=False
     if document.constraints.frame_locked and original.get('rear_triangle') is not None and changes.get('rear_triangle') is not None:
         from .rear_triangle import RearTriangle
@@ -205,6 +208,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             horizontal=math.sqrt(original['chainstay']**2-original['bb_drop']**2)+new_position-old_position
             if horizontal<=0: raise ValueError('Slider would move the axle past the bottom bracket')
             geometry['chainstay']=math.hypot(horizontal,original['bb_drop'])
+            for bridge in geometry['rear_triangle'].get('bridges', {}).values():
+                if bridge.get('axle_to_center_xz_mm') is not None and bridge.get('locked_slider_reference_mm') is None:
+                    bridge['locked_slider_reference_mm'] = old_position
             slider_only_locked=True
     if constraints is not None:
         if not isinstance(constraints, dict): raise ValueError('Constraints must be an object')
@@ -341,6 +347,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     for field in changed:
         data['evidence'][field] = FieldEvidence(basis='declared', note='Updated by geometry transaction.').model_dump()
     result = SpecDocument.model_validate(data)
+    if not result.constraints.frame_locked and result.geometry.rear_triangle is not None:
+        for bridge in result.geometry.rear_triangle.bridges.values():
+            bridge.locked_slider_reference_mm = None
     solve(result.geometry)
     return result
 

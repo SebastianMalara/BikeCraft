@@ -626,6 +626,20 @@ def main():
     with_bad_bridge['bridges']['chain_bridge']['rise_mm'] = 100
     add('rear-bridge-invalid-rise', 'project.rear_triangle',
         {'document': bridged, 'configuration': with_bad_bridge})
+    axle_bridges = copy.deepcopy(with_bridges)
+    axle_bridges['bridges']['seat_bridge'].pop('from_dropout_mm')
+    axle_bridges['bridges']['seat_bridge']['axle_to_center_xz_mm'] = 330
+    axle_bridged = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': axle_bridges})
+    documents['assembly_rear_axle_bridge'] = axle_bridged
+    add('rear-axle-bridge', 'assembly.solve', {'document': axle_bridged})
+    locked_axle_bridge = rear_document('project.geometry', {'document': axle_bridged, 'constraints': {'frame_locked': True}})
+    axle_bridges['dropouts']['slider_position_mm'] = 7
+    slide_bridge = {'document': locked_axle_bridge, 'changes': {'rear_triangle': axle_bridges}}
+    add('rear-axle-bridge-slide-locked', 'project.geometry', slide_bridge)
+    shifted_bridge = rear_document('project.geometry', slide_bridge)
+    add('rear-axle-bridge-slide-solved', 'assembly.solve', {'document': shifted_bridge})
+    add('rear-axle-bridge-unlock', 'project.geometry',
+        {'document': shifted_bridge, 'constraints': {'frame_locked': False}})
     moved_rear = copy.deepcopy(rear_config)
     moved_rear['dropouts']['slider_position_mm'] = 4
     unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}

@@ -365,9 +365,12 @@ def project_rear_triangle(document: dict, configuration: dict | None = None) -> 
     Omitted configuration creates editable assumptions from the current frame.
     OLD and frame reference planes remain separate; no UDH or other standard
     compatibility is implied. To add bridges, include configuration.bridges
-    with keys chain_bridge or seat_bridge. Each takes from_dropout_mm,
-    diameter_mm, wall_mm, and optional drive_offset_mm and rise_mm.
-    Distances are developed from the stay ends at the dropouts. Positive rise
+    with keys chain_bridge or seat_bridge. Each takes diameter_mm, wall_mm,
+    optional drive_offset_mm and rise_mm, and exactly one position input:
+    from_dropout_mm (developed along the left stay from the dropout) or
+    axle_to_center_xz_mm (rear axle to bridge center in side view). Locked
+    slider edits hold the bridge on the stays until the frame is unlocked.
+    Positive rise
     arches away from the carrier; zero is straight. Ends need coping.
     The operation preserves locks and writes no file.
     """

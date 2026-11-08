@@ -2033,6 +2033,11 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message.includes("Bridge axle distance is unreachable on these stays")) {
+    return constraints.frame_locked
+      ? "Il ponticello non può riprendere la quota dall’asse in questa posizione. Riporta lo slider verso la posizione precedente e riprova."
+      : "La distanza dall’asse al centro del ponticello non è raggiungibile. Controlla la quota in Tubi e costruzione.";
+  }
   if (message.startsWith("Fork travel must be positive")) {
     return "Inserisci una corsa positiva e una compressione compresa tra zero e la corsa.";
   }
