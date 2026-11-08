@@ -6,7 +6,7 @@ from .models import FrameSpec
 from .specifications import FieldEvidence, from_geometry
 
 REQUIRED_GEOMETRY={'reach','stack','head_angle','head_length','seat_angle','seat_length','chainstay','bb_drop'}
-NUMERIC_FIELDS=set(FrameSpec.model_fields)-{'name','top_tube','down_tube','source_id'}
+NUMERIC_FIELDS=set(FrameSpec.model_fields)-{'name','top_tube','down_tube','source_id','seat_sleeve'}
 
 
 def import_geometry_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ',') -> dict:

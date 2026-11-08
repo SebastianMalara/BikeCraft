@@ -125,7 +125,7 @@ Orizzontale, obliquo e piantone accettano profili tondi, ovali, rettangolari anc
 
 Il CAD seleziona la regione cava, conserva le transizioni materiali, colloca il tubo con un movimento rigido e verifica volume, ingombro e una sola shell anche nelle riaperture. Le revisioni distinguono modifiche compatibili da sostituzioni della catena di feature. Le prove includono un piantone con due pieghe e profili arrotondati/aero ruotati e piegati. [Contratto e limiti](advanced-tubing.md) · [Regressioni CAD](../../tests/test_tubing_cad.py).
 
-Il carro parametrico include [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). L’issue #3 resta aperta per sleeve, offset dedicati, estensione dei profili agli altri membri, sgolature dei ponticelli e verifica continua delle auto-intersezioni. Il confronto diretto con BikeCAD resta aperto.
+Il carro parametrico include [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). Il piantone tondo può avere un [manicotto superiore cavo](advanced-tubing.md#manicotto-del-piantone). L’issue #3 resta aperta per altre forme di manicotto, offset dedicati, estensione dei profili agli altri membri, lavorazioni e verifica continua delle auto-intersezioni. Il confronto diretto con BikeCAD resta aperto.
 
 ### BC-006 · Libreria riutilizzabile e provenienza
 

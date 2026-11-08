@@ -38,6 +38,13 @@ from .rear_triangle import RearTriangle
 from .frame_topology import FrameTopology
 
 
+class SeatSleeve(StrictModel):
+    length_mm: float = Field(ge=5, le=300)
+    wall_mm: float = Field(ge=.2, le=10)
+    setback_mm: float = Field(default=0, ge=0, le=300)
+    radial_gap_mm: float = Field(default=0, ge=0, le=5)
+
+
 class FrameSpec(StrictModel):
     name: str = "Albarda 3 M - reference"
     reach: float = Field(default=382, gt=100, lt=700)
@@ -75,6 +82,7 @@ class FrameSpec(StrictModel):
     top_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONL12670", trim_start=15))
     down_tube: TubeAssignment = Field(default_factory=lambda: TubeAssignment(code="ZONA12750", trim_start=10))
     tube_overrides: dict[Literal['top_tube', 'down_tube', 'seat_tube'], TubeOverride] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    seat_sleeve: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     topology: FrameTopology | None = Field(default=None, exclude_if=lambda v: v is None)
     source_id: str = "nordest-albarda3"

@@ -33,6 +33,7 @@ pub mod rear_clearance;
 pub mod rear_gap;
 pub mod rear_triangle;
 mod rider;
+pub mod seat_sleeve;
 mod seating;
 mod steering;
 mod tandem;

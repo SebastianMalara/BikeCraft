@@ -53,7 +53,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
     d["origin_format"] = json!("native_v1");
     for f in documents::FIELDS
         .iter()
-        .filter(|&&f| !["seat_joint_inset", "topology"].contains(&f))
+        .filter(|&&f| !["seat_joint_inset", "seat_sleeve", "topology"].contains(&f))
     {
         d["evidence"][*f] = json!({"basis":"assumed","reference":null,"note":"Illustrative starting value; not a measured dimension."});
     }
@@ -846,6 +846,9 @@ pub(crate) fn apply_geometry_with_components(
     }
     if d["geometry"]["topology"].is_null() {
         d["geometry"].as_object_mut().unwrap().remove("topology");
+    }
+    if d["geometry"]["seat_sleeve"].is_null() {
+        d["geometry"].as_object_mut().unwrap().remove("seat_sleeve");
     }
     let mut changed = Vec::new();
     for field in documents::FIELDS {

@@ -29,7 +29,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 | --- | --- | --- | --- |
 | BC-001, 012 | Geometria, quote e modalità | **Parziale**: solver, modalità anteriori/posteriori, gap al piantone curvo circolare e blocchi; contatti rider, combinazioni complete e confronto Pro per ciascuna modalità restano aperti. | [Contratto e prove](../../tests/test_core_contract.py) · [Gap ruota–piantone](rear-wheel-gap.md) |
 | BC-002 | Interfacce e posizionamento | **Parziale**: trasformazioni e riferimenti; montaggio completo e compatibilità degli standard restano aperti. | [Test posizionamento](../../tests/test_core_contract.py) |
-| BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**. Tubi principali, carro generico opzionale e ponticelli circolari. Restano yoke, sleeve, lavorazioni dei ponticelli e verifiche globali. | [Tubazioni](advanced-tubing.md) · [Ponticelli](rear-triangle.md#ponticelli-dei-foderi) · [Matrice](bikecad-coverage.md#matrice-di-copertura) |
+| BC-003, 008 | Tubi, carro, yoke e forcellini | **Parziale**. Tubi principali, manicotto superiore, carro generico e ponticelli circolari. Restano yoke, lavorazioni dei ponticelli, altre forme di manicotto e verifiche globali. | [Tubazioni](advanced-tubing.md) · [Ponticelli](rear-triangle.md#ponticelli-dei-foderi) · [Matrice](bikecad-coverage.md#matrice-di-copertura) |
 | BC-004 | Import e scambio | **Parziale** con caso CSV 20.1 verificato e [import BCAD offline](bcad-import.md) per quote selezionate. Restano varianti e confronto diretto per il BCAD. | [Test CSV](../../tests/test_bikecad_export.py) |
 | BC-005 | Build CAD ed export 3D | **Parziale rispetto a Pro**: job persistenti, revisioni native con identità verificate, cancellazione/retry, manifest e riapertura nativa/STEP. BC-005 copre il backend BikeCraft previsto; equivalenza geometrica e di storia con l’export Pro non verificata. | [Integrazione SolidCraft](../../tests/test_solidcraft_integration.py) · [Percorso editor–STEP](../../tests/test_native_studio_build.py) |
 | BC-006, 007 | Librerie, forcella e cockpit | **Parziale**. Preset generici riutilizzabili, varianti manubrio e studio statico della forcella sospesa. Restano asset vendor, standard completi, interferenze durante l’intera corsa e confronto Pro. | [Roadmap, seconda tappa](bikecad-pro-roadmap.md#avanzamento-della-seconda-tappa) · [Forcella sospesa](parametric-components.md#forcella-sospesa) |
@@ -50,7 +50,11 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 
 ### P04 · Ponticelli del carro
 
-P04 è parziale. Studio, CLI e MCP configurano ponticelli cavi circolari, diritti o curvi, tra i foderi alti o bassi. Gli attacchi seguono lo sviluppo dei foderi, anche sulle pieghe. Lo slider a telaio bloccato cambia la distanza dall’asse senza spostare il ponticello. Le viste e il piano CAD condividono il percorso. Restano sleeve, profili ovali, riferimenti pilotanti all’asse, lavorazioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#ponticelli-dei-foderi) · [Flusso BikeCAD](https://www.bikecad.ca/curved_bridge)
+P04 è parziale. Studio, CLI e MCP configurano ponticelli cavi circolari, diritti o curvi, tra i foderi alti o bassi. Gli attacchi seguono lo sviluppo dei foderi, anche sulle pieghe. Lo slider a telaio bloccato cambia la distanza dall’asse senza spostare il ponticello. Le viste e il piano CAD condividono il percorso. Restano profili ovali, riferimenti pilotanti all’asse, lavorazioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#ponticelli-dei-foderi) · [Flusso BikeCAD](https://www.bikecad.ca/curved_bridge)
+
+### P04 · Manicotto del piantone
+
+Il manicotto superiore è disponibile in Studio, CLI e MCP. Il foro segue il diametro del tratto diritto di un piantone tondo, anche rastremato. L’export CAD genera un corpo cavo separato. Restano il manicotto inferiore, le sagomature delle estremità, la verifica di montaggio e il confronto diretto. La guida pubblica descrive questa capacità in BikeCAD 20.7. Il registro resta **1/90**. [Contratto e prove](advanced-tubing.md#manicotto-del-piantone) · [Guida BikeCAD](https://bikecad.ca/st_sleeve)
 
 ### P15 · Corsa e sag
 
@@ -142,7 +146,7 @@ La suite completa passa **464 test Python**, con integrazioni native/CAD/HTTP/MC
 
 Il percorso reale browser–HTTP–CAD, sul binario finale, ha generato e revisionato i nove corpi dell’[esempio riapribile](../../examples/advanced-tubing.json), preservando le nove feature produttrici e i file sorgente byte per byte. Lo scarto massimo di volume dei tre tubi è stato circa 0,0173%. Il confronto interno finale passa **60 casi WASM e 51 anteprime**, inclusi rimozione dell’ultimo override e rifiuto di un raggio sotto l’ingombro analitico; smoke desktop/390 px/reflow e quattro scenari Worker, compreso offline, passati. Lo zoom browser reale al 200% è stato provato per l’editor dei profili (Chrome for Testing 149.0.7827.55, viewport 1440×913 → 720×456, DPR 1 → 2, tastiera e chiusura Escape); screen reader non verificato.
 
-L’issue #3 resta **aperta e parziale**. Restano sleeve, offset dedicati, lavorazioni dei ponticelli e generalizzazione dei profili agli altri tubi. Il controllo delle auto-intersezioni è campionato. L’ovale definisce una riduzione dei semiassi. Il volume integrato resta una stima numerica. Il CSV 20.1 rimane l’unico confronto numerico diretto BikeCAD conservato.
+L’issue #3 resta **aperta e parziale**. Restano offset dedicati, lavorazioni dei ponticelli, altre forme di manicotto e generalizzazione dei profili agli altri tubi. Il controllo delle auto-intersezioni è campionato. L’ovale definisce una riduzione dei semiassi. Il volume integrato resta una stima numerica. Il CSV 20.1 rimane l’unico confronto numerico diretto BikeCAD conservato.
 
 ## Incremento BC-020 · Topologia del telaio
 

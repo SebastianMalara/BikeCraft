@@ -25,6 +25,7 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
+    "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
     "/miter-cnc.js": ("miter-cnc.js", "text/javascript; charset=utf-8"),
@@ -117,6 +118,7 @@ def reference_preview(document, view="side"):
         "cargo": resolved.get("cargo") if resolved else None,
         "tubing": geometry.get("tubing"),
         "rear_triangle": geometry.get("rear_triangle"),
+        **({"seat_sleeve": geometry["seat_sleeve"]} if "seat_sleeve" in geometry else {}),
         "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],

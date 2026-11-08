@@ -4197,6 +4197,51 @@ async function exerciseFrameTopology(page) {
   assert.equal(await extra.count(),0);
 }
 
+async function exerciseSeatSleeve(page, capture = false) {
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const role = page.locator('#tube-member');
+  const entry = page.locator('#seat-sleeve-entry');
+  assert.equal(await entry.isHidden(), true);
+  await role.selectOption('seat_tube');
+  await entry.locator('summary').press('Enter');
+  const edit = page.locator('#seat-sleeve-edit');
+  await edit.press('Enter');
+  const dialog = page.getByRole('dialog', {name: 'Manicotto del piantone'});
+  const length = dialog.getByLabel('Lunghezza del manicotto (mm)');
+  const apply = dialog.getByRole('button', {name: 'Applica manicotto'});
+  await dialog.getByText('Posizione e gioco', {exact: true}).press('Enter');
+  const setback = dialog.getByLabel('Distanza dalla sommità (mm)');
+  await length.fill('300');
+  await setback.fill('300');
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText: /restare sopra la piega/}).waitFor();
+  assert.equal(await length.inputValue(), '300');
+  await length.fill('65');
+  await setback.fill('8');
+  const saved = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(saved.seat_sleeve.length_mm, 65);
+  assert.equal(saved.document.geometry.seat_sleeve.setback_mm, 8);
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await edit.evaluate(node => document.activeElement === node), true);
+  assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 1);
+  assert.match(await entry.innerText(), /Margine gomma in laterale/);
+  await assertNoHorizontalOverflow(page);
+  if (capture) await page.screenshot({path: path.join(artifacts, 'bikecraft-ux-seat-sleeve.png')});
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name: download.suggestedFilename(), mimeType: 'application/json', buffer: await fs.readFile(await download.path()),
+  }));
+  assert.deepEqual(reopened.seat_sleeve, saved.seat_sleeve);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await role.selectOption('seat_tube');
+  await entry.locator('summary').press('Enter');
+  await edit.press('Enter');
+  const cleared = await editAndReadPreview(page, () => dialog.getByRole('button', {name: 'Rimuovi manicotto'}).press('Enter'));
+  assert.equal(cleared.document.geometry.seat_sleeve, undefined);
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 0);
+}
+
 async function exerciseTubeProfiles(page) {
   await editAndReadPreview(page, async () => {
     await page.locator('#new').press('Enter');
@@ -5323,6 +5368,7 @@ async function run() {
     await observePreview(tubesPage);
     await tubesPage.goto(studioUrl.href);
     await waitUntilReady(tubesPage);
+    await exerciseSeatSleeve(tubesPage);
     await exerciseTubeProfiles(tubesPage);
     await tubesPage.close();
     const topologyPage = await browser.newPage({viewport:{width:390,height:844}});

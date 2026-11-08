@@ -207,6 +207,11 @@
               </select>
               <p id="tube-profile-state"></p>
               <button id="edit-tube" type="button" disabled>Modifica profilo</button>
+              <details id="seat-sleeve-entry" class="advanced-controls" hidden>
+                <summary>Manicotto del piantone</summary>
+                <p id="seat-sleeve-summary"></p>
+                <button id="seat-sleeve-edit" type="button" disabled>Aggiungi manicotto</button>
+              </details>
               <details id="tube-section-inspector" class="advanced-controls" hidden>
                 <summary>Sezione del tubo</summary>
                 <label class="editor-label" for="tube-section-station">Posizione lungo il tubo</label>
@@ -1243,6 +1248,31 @@
       </details>
     </fieldset>
     <div class="actions"><button id="close-component-library" type="button">Chiudi</button></div>
+  </dialog>
+  <dialog id="seat-sleeve-dialog" aria-labelledby="seat-sleeve-title" aria-describedby="seat-sleeve-help">
+    <form id="seat-sleeve-form">
+      <h2 id="seat-sleeve-title">Manicotto del piantone</h2>
+      <p id="seat-sleeve-help">Rinforzo esterno sul tratto diritto superiore. Il foro segue il diametro del piantone tondo.</p>
+      <p id="seat-sleeve-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <fieldset id="seat-sleeve-fields">
+        <div class="input-grid">
+          <label>Lunghezza del manicotto (mm)<input name="length_mm" type="number" min="5" max="300" step="any" required autofocus></label>
+          <label>Parete radiale (mm)<input name="wall_mm" type="number" min="0.2" max="10" step="any" required></label>
+        </div>
+        <details class="advanced-controls">
+          <summary>Posizione e gioco</summary>
+          <div class="input-grid">
+            <label>Distanza dalla sommità (mm)<input name="setback_mm" type="number" min="0" max="300" step="any" required></label>
+            <label>Gioco radiale (mm)<input name="radial_gap_mm" type="number" min="0" max="5" step="any" required></label>
+          </div>
+        </details>
+      </fieldset>
+      <div class="actions">
+        <button id="seat-sleeve-remove" type="button" hidden>Rimuovi manicotto</button>
+        <button id="seat-sleeve-cancel" type="button">Annulla</button>
+        <button id="seat-sleeve-apply" class="primary" type="submit">Applica manicotto</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="rear-triangle-editor" aria-labelledby="rear-triangle-editor-title">
     <form id="rear-triangle-form" novalidate>

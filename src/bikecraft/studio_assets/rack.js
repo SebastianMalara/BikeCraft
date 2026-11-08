@@ -77,8 +77,8 @@ export function bindRack({panel, dialog, apply}) {
   get("remove").addEventListener("click", () => update(null));
   get("close").addEventListener("click", () => { if (!busy) close(); });
   dialog.addEventListener("cancel", (event) => {
-    if (busy) event.preventDefault();
-    else requestAnimationFrame(() => entry.focus());
+    event.preventDefault();
+    if (!busy) close();
   });
 
   return {

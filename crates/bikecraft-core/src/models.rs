@@ -94,6 +94,8 @@ pub struct FrameSpec {
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub tube_overrides: std::collections::BTreeMap<String, crate::tubing::TubeOverride>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub seat_sleeve: Option<crate::seat_sleeve::SeatSleeve>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rear_triangle: Option<crate::rear_triangle::RearTriangle>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub topology: Option<crate::topology::FrameTopology>,
@@ -145,6 +147,7 @@ impl Default for FrameSpec {
                 reverse: false,
             },
             tube_overrides: Default::default(),
+            seat_sleeve: None,
             rear_triangle: None,
             topology: None,
             source_id: "nordest-albarda3".into(),
@@ -164,6 +167,9 @@ impl FrameSpec {
     }
 
     pub fn validate(&self) -> CoreResult<()> {
+        if let Some(sleeve) = &self.seat_sleeve {
+            sleeve.validate()?;
+        }
         if let Some(topology) = &self.topology {
             topology.validate()?;
         }

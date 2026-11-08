@@ -263,6 +263,11 @@ async def test_real_stdio_domain_tools(tmp_path):
 
 
             controls=created['controls']
+            sleeved = decode_result(await s.call_tool('project_geometry', {
+                'document': created['document'], 'changes': {'seat_sleeve': {'length_mm': 60, 'wall_mm': 1.5}}}))
+            sleeve_plan = decode_result(await s.call_tool('frame_plan', {'spec': sleeved['document']['geometry']}))
+            assert sleeve_plan['geometry']['seat_sleeve']['length_mm'] == 60
+            assert any(command['params'].get('body_name') == 'seat_sleeve' for command in sleeve_plan['commands'])
             moved=decode_result(await s.call_tool('project_geometry',{
                 'document':created['document'],'mode':'effective_top_tube_stack',
                 'values':{'effective_top_tube':controls['effective_top_tube'],'stack':controls['stack']+10}}))

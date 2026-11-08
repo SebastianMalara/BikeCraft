@@ -51,7 +51,7 @@ def create_project(preset='blank', name=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'topology'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'topology'}}
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)
@@ -325,6 +325,8 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
         geometry.pop('seat_joint_inset')
     if geometry.get('topology') is None:
         geometry.pop('topology', None)
+    if geometry.get('seat_sleeve') is None:
+        geometry.pop('seat_sleeve', None)
     for key, old in original.items():
         new = geometry.get(key)
         if isinstance(old, (int,float)) and not isinstance(old,bool) and isinstance(new,(int,float)) and not isinstance(new,bool) and math.isclose(old,new,rel_tol=0,abs_tol=1e-9):

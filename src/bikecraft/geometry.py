@@ -166,6 +166,9 @@ def solve(spec: FrameSpec):
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
+    if spec.seat_sleeve:
+        from .seat_sleeve import resolve
+        result['seat_sleeve'] = resolve(spec.seat_sleeve, st, seat, tubing.get('seat_tube'), spec.seat_od, rear, rr)
     if tubing: result['tubing']=tubing
     if not spec.has_top_tube:
         points['top_seat_joint'] = top_seat

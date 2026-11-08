@@ -454,6 +454,11 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         for role, tube in geometry["tubes"].items():
             tube_extents.extend(tube_projection(role, [tube["start"], tube["end"]], tube["stock"].get("od")))
         tube_extents.extend(tube_projection("seat_tube", geometry["seat_curve"]["samples"], spec.seat_od))
+        if sleeve := geometry.get("seat_sleeve"):
+            outline = [(x, -z) for x, z in sleeve["outline_xz_mm"]]
+            coords = " ".join(f"{x:.3f},{y:.3f}" for x, y in outline)
+            markup.append(f'<g data-tube="seat_tube" data-seat-sleeve="true"><polygon points="{coords}" fill="#6d8c76"><title>Manicotto del piantone</title></polygon></g>')
+            tube_extents.extend(outline)
         tube_extents.extend(extra_tube_projection())
         if rear_triangle:
             tube_extents.extend(rear_projection())

@@ -553,6 +553,9 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     For a tapered head tube, changes.head_od is the lower outside diameter
     and changes.head_upper_od is the upper outside diameter in mm. Set the
     latter to null to use the lower diameter throughout. The bore is constant.
+    To add an external seat-tube sleeve, set changes.seat_sleeve to
+    {"length_mm": 60, "wall_mm": 1.5, "setback_mm": 8, "radial_gap_mm": 0.2}.
+    The last two fields default to zero. Set the sleeve to null to remove it.
     For rear tire clearance, use mode="reach_stack" and values containing reach,
     stack and rear_wheel_gap (mm). This solves chainstay from the side-view gap
     to the BB shell and a round, oval, rectangular or aero seat tube,

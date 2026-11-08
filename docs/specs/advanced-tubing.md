@@ -20,7 +20,15 @@ Gli override dei tubi superiore, obliquo e piantone dichiarano sezione, dimensio
 
 Le curve del modello sono raccordi circolari tra segmenti: le stazioni materiali seguono la lunghezza dei tratti rettilinei e degli archi, e le sezioni mantengono un orientamento coerente lungo il percorso. Il controllo del solo raggio locale non dimostra l'assenza di auto-intersezioni fra tratti distanti: validare separatamente tale caso oppure riportarlo come non verificato. Rifiutare profili interni non validi, pareti nulle o negative e raccordi che non entrano nei tratti disponibili senza pubblicare una revisione non valida. Le sezioni e la traiettoria usate per disegni, CAD e STEP devono riferirsi agli stessi dati del documento.
 
-I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Il carro parametrico include [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). Restano da realizzare sleeve, offset dedicati, la generalizzazione dei profili agli altri tubi e verifiche continue delle auto-intersezioni. Sgolature e dime rimangono prove di officina distinte.
+I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Sono disponibili il manicotto superiore del piantone e i [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). Restano offset dedicati, la generalizzazione dei profili agli altri tubi e verifiche continue delle auto-intersezioni. Sgolature e dime rimangono prove di officina distinte.
+
+## Manicotto del piantone
+
+In Studio apri **Tubi e costruzione → Piantone → Manicotto del piantone**. Imposta lunghezza e parete. In **Posizione e gioco** puoi arretrare l’estremità superiore lungo l’asse del piantone e lasciare un gioco radiale. Il disegno laterale mostra l’ingombro esterno. Il riepilogo riporta la gamma dei diametri esterni e il margine rispetto al disco esterno della gomma nella proiezione laterale. Il valore usa la ruota montata quando presente e resta distinto dalla quota pilotante ruota–piantone.
+
+Il manicotto deve rientrare nel tratto diritto superiore di un piantone tondo. Nel caso rastremato, il foro segue i diametri risolti del piantone, inclusi il verso e il taglio del grezzo. La parete è radiale. I limiti sono 5–300 mm di lunghezza, 0,2–10 mm di parete, 0–300 mm dalla sommità e 0–5 mm di gioco. Il CAD esporta un corpo cavo separato con estremità piane e verifica volume e ingombro. Restano profili sagomati alle estremità, manicotto inferiore, asole, saldature e verifica del montaggio e della resistenza. [Manicotto in BikeCAD 20.7](https://bikecad.ca/st_sleeve)
+
+In MCP passa a `project_geometry` il progetto e `changes.seat_sleeve`. In CLI usa `bikecraft geometry progetto.json --changes '{"seat_sleeve":{"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2}}'`. Distanza dalla sommità e gioco radiale hanno valore iniziale zero. Imposta il manicotto a `null` per rimuoverlo. Le proprietà risolte sono disponibili in `frame.solve` e `assembly.solve`. [Test dei riferimenti e del foro rastremato](../../tests/test_seat_sleeve.py)
 
 ## Testimoni indipendenti e prove ancora aperte
 

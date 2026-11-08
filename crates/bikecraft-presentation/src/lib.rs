@@ -1102,6 +1102,19 @@ fn render(
             spec.seat_od,
             look.color("seat_tube", "#24392d"),
         ));
+        if let Some(outline) = g["seat_sleeve"]["outline_xz_mm"].as_array() {
+            let points: Vec<_> = outline
+                .iter()
+                .map(|point| (n(&point[0]), -n(&point[1])))
+                .collect();
+            let coords = points
+                .iter()
+                .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="true"><polygon points="{coords}" fill="#6d8c76"><title>Manicotto del piantone</title></polygon></g>"##).unwrap();
+            tube_extents.extend(points);
+        }
         tube_extents.extend(extra_tube_projection(&mut m, g, true, look));
         if rear_triangle.is_null() {
             m.push_str(r#"<g data-view-part="seat_stays">"#);
@@ -1663,9 +1676,11 @@ fn preview_inner(
             Value::Null
         },
     );
-    Ok(
-        json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics}),
-    )
+    let mut result = json!({"drawing":drawing,"document":doc,"controls":controls,"constraints":frame["constraints"],"effective_geometry":effective,"svg":svg,"ground":resolved.as_ref().map(|r|&r["ground"]),"front_end":front_end,"front_hub_fit":resolved.as_ref().map(|r|&r["front_hub_fit"]).unwrap_or(&json!("not_evaluated")),"seating":seating,"drivetrain":drivetrain,"brakes":brakes,"accessories":accessories,"fenders":fenders,"pump":pump,"rack":rack,"cables":cables,"cargo":cargo,"tubing":geometry.get("tubing"),"rear_triangle":geometry.get("rear_triangle"),"mass_properties":resolved.as_ref().map(|r|&r["mass_properties"]).filter(|v|!v.is_null()),"metrics":metrics});
+    if let Some(sleeve) = geometry.get("seat_sleeve") {
+        result["seat_sleeve"] = sleeve.clone();
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
