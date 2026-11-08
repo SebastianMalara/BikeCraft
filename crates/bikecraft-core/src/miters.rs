@@ -747,20 +747,38 @@ pub(crate) fn study_resolved(
         let side = if reverse { "left" } else { "drive" };
         let host = format!("{family}_{side}");
         let origin = decode_point(&stay[if reverse { "end_mm" } else { "start_mm" }]);
+        let joint = || curved_bridge::Joint {
+            name: joint,
+            label,
+            role,
+            host: &host,
+            at_end: reverse,
+        };
+        let diameter = stay["diameter_mm"].as_f64().unwrap();
+        let normal = stay["normal_diameter_mm"].as_f64().unwrap_or(diameter);
+        if let Some(blend) =
+            curved_bridge::BlendTarget::near(frame, &host, origin, diameter.max(normal) / 2.)
+        {
+            let target = curved_bridge::BridgeTarget::Blend(Box::new(blend));
+            if let Ok(result) = curved_bridge::study(
+                frame,
+                stay,
+                joint(),
+                Some(target),
+                measure_volume,
+                export,
+                render_svg,
+            ) {
+                return Ok(result);
+            }
+        }
         let arc = curved_bridge::arc_at(frame, &host, origin);
         if arc.is_some() || stay["segments"][0]["kind"] == "arc" {
-            let joint = curved_bridge::Joint {
-                name: joint,
-                label,
-                role,
-                host: &host,
-                at_end: reverse,
-            };
             return curved_bridge::study(
                 frame,
                 stay,
-                joint,
-                arc,
+                joint(),
+                arc.map(curved_bridge::BridgeTarget::Arc),
                 measure_volume,
                 export,
                 render_svg,

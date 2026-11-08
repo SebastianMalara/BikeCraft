@@ -72,18 +72,24 @@ def straight_seatstay_volume(stay, topology):
             'geometry_tolerance_mm': tolerance}
 
 
-def arc_path_commands(name, segment):
+def arc_path_commands(name, segment, line=None):
     origin = segment['center_mm']
     x = unit(sub(segment['start_mm'], origin))
     y = cross(segment['normal'], x)
+    path = [_command('sketch.arc.center_point', center=[0, 0], start=[segment['radius_mm'], 0],
+                     sweep=math.degrees(segment['angle_rad']), connect=False)]
+    entities = ['a1']
+    if line is not None:
+        points = [[dot(sub(line[key], origin), axis) for axis in (x, y)]
+                  for key in ('start_mm', 'end_mm')]
+        path.append(_command('sketch.line', points=points, ids=['line'], infer=False, connect=False))
+        entities.append('line')
     return [
         _command('sketch.create', name=name, plane={'origin':origin, 'x_dir':x, 'y_dir':y}),
-        _command('sketch.arc.center_point', center=[0, 0], start=[segment['radius_mm'], 0],
-                 sweep=math.degrees(segment['angle_rad']), connect=False),
-        _command('sketch.constraint.fix', entities=['a1'], fixed=True),
+        *path,
+        _command('sketch.constraint.fix', entities=entities, fixed=True),
         _command('sketch.finish'),
     ]
-
 
 def stay_commands(role, stay):
     name = 'rear_' + role

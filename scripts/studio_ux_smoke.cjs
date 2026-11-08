@@ -3799,7 +3799,7 @@ async function exerciseRearMiters(page) {
   const rear = JSON.parse(await fs.readFile(rearPath,'utf8'));
   const station = rear.bridges.seat_bridge.from_dropout_mm;
   curved.geometry.rear_triangle = rear;
-  rear.bridges.seat_bridge.from_dropout_mm = station + 18;
+  for (const side of ['seat_left','seat_drive']) rear.stays[side].bends[0].radius_mm = 35;
   await editAndReadPreview(page, loadCurved);
   await openPanel(page,'panel-tubes','Enter');
   await entry.press('Enter');
@@ -3807,6 +3807,20 @@ async function exerciseRearMiters(page) {
   await compute.press('Enter');
   await dialog.getByRole('status').filter({hasText:'Il taglio può raggiungere il bordo della curva'}).waitFor();
   assert.equal(await dialog.getByRole('button',{name:'Scarica SVG 1:1'}).isEnabled(),false);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+
+  for (const side of ['seat_left','seat_drive']) rear.stays[side].bends[0].radius_mm = 190;
+  rear.bridges.seat_bridge.from_dropout_mm = station + 18;
+  await editAndReadPreview(page, loadCurved);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await joint.selectOption('seat_bridge_left');
+  await compute.press('Enter');
+  await dialog.getByText(/Raccordo rettilineo–curva del fodero/).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Scarica SVG 1:1'}).isEnabled(),true);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-stay-blend-miter.png')});
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
 

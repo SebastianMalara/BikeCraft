@@ -502,8 +502,8 @@ def test_bridge_miters_on_a_finite_stay_arc(rise):
         assert command['params']['targets'] == ['rear_seat_bridge']
         assert cut['cutter_arc']['radius_mm'] == 190
 
-    bridge = raw['geometry']['rear_triangle']['bridges']['seat_bridge']
-    bridge['from_dropout_mm'] += 18
+    for side in ('drive', 'left'):
+        raw['geometry']['rear_triangle']['stays']['seat_' + side]['bends'][0]['radius_mm'] = 35
     with pytest.raises(native_runtime.NativeCoreError, match='curved mating stay segment end'):
         native_runtime.run('frame.miter', {'document': raw, 'joint': 'seat_bridge_left'})
 
@@ -513,6 +513,70 @@ def test_bridge_miters_on_a_finite_stay_arc(rise):
 @pytest.mark.parametrize('rise', [0, 6], ids=['straight', 'curved'])
 async def test_arc_cuts_preserve_bridge_and_drill_after_step_reopen(tmp_path, rise):
     document = load_document(bridge_on_stay_arc(rise))
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=['seat_bridge_drive', 'seat_bridge_left'])
+    proof = json.loads((Path(result['directory']) / 'validation.json').read_text())
+    for phase in ('native_roundtrip', 'step_roundtrip'):
+        bridge = next(row for row in proof[phase]['body_checks'] if row['body'] == 'rear_seat_bridge')
+        assert bridge['miter_topology_passed']
+        assert bridge['brake_hole_topology_passed']
+        assert bridge['shells'] == 1
+
+
+def bridge_on_stay_blend(rise, offset):
+    raw = bridge_on_stay_arc(rise)
+    raw['geometry']['rear_triangle']['bridges']['seat_bridge']['from_dropout_mm'] += offset
+    return raw
+
+
+@pytest.mark.parametrize(('rise', 'offset'), [(0, 18), (6, -22)], ids=['straight', 'curved'])
+def test_bridge_miter_crosses_the_tangent_stay_join(rise, offset):
+    raw = bridge_on_stay_blend(rise, offset)
+    report = native_runtime.run('frame.miter', {'document':raw, 'joint':'seat_bridge_left',
+                                               'template_format':'dxf', 'measure_volume':True})
+    assert report['status'] == 'lateral_contact'
+    assert bool(report['template_export']) == (rise == 0)
+    target = report['target']
+    assert target['path_kind'] == 'blend'
+    first, second = target['segments']
+    assert first['end_mm'] == second['start_mm']
+    arc, = [part for part in (first, second) if part.get('path_kind') == 'arc']
+    line = second if arc is first else first
+    axis = unit(sub(line['end_mm'], line['start_mm']))
+    radius = line['outside_diameters_mm'][0] / 2
+    seam = first['end_mm']
+    seen = set()
+    for sample in report['samples'][::30]:
+        for skin in ('outer', 'inner'):
+            point = sample[skin]['point_mm']
+            on_line = (dot(sub(point, seam), axis) > 0) == (line is second)
+            if on_line:
+                radial = norm(cross(sub(point, line['start_mm']), axis))
+                seen.add('line')
+            else:
+                q = sub(point, arc['center_mm'])
+                normal = arc['normal']
+                radial = hypot(norm(cross(q, normal)) - arc['radius_mm'], dot(q, normal))
+                seen.add('arc')
+            assert radial == pytest.approx(radius, abs=1e-7)
+    assert seen == {'arc','line'}
+    assert report['solid_overlap']['refinement_delta_mm3'] < .01
+
+    document = load_document(raw)
+    plan = compile_frame(document.geometry, document=document, miter_joints=['seat_bridge_left'])
+    cut, = plan['miter_cuts']['rear_seat_bridge']
+    assert len(cut['cutters']) == 2
+    command = next(step for step in plan['commands'] if step['params'].get('name') == cut['feature'])
+    assert command['command'] == 'solid.pipe'
+    assert set(command['params']['path']) == {'line','a1'}
+    assert command['params']['targets'] == ['rear_seat_bridge']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+@pytest.mark.parametrize(('rise', 'offset'), [(0, 18), (6, -22)], ids=['straight', 'curved'])
+async def test_blend_cuts_preserve_bridge_and_drill_after_step_reopen(tmp_path, rise, offset):
+    document = load_document(bridge_on_stay_blend(rise, offset))
     result = await build_frame(document.geometry, root=tmp_path, document=document,
                                miter_joints=['seat_bridge_drive', 'seat_bridge_left'])
     proof = json.loads((Path(result['directory']) / 'validation.json').read_text())

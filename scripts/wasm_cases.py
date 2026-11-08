@@ -129,6 +129,10 @@ def main():
         rear['bridges']['seat_bridge']['rise_mm'] = rise
         add(f'miter-bridge-on-stay-arc-{rise}', 'frame.miter', {'document':on_arc,
             'joint':'seat_bridge_left','template_format':'dxf','measure_volume':True})
+        on_blend = json.loads(json.dumps(on_arc))
+        on_blend['geometry']['rear_triangle']['bridges']['seat_bridge']['from_dropout_mm'] += 18 if rise == 0 else -22
+        add(f'miter-bridge-on-stay-blend-{rise}', 'frame.miter', {'document':on_blend,
+            'joint':'seat_bridge_left','template_format':'dxf','measure_volume':True})
     dropout_miters = json.loads((FIXTURES/'dropout_miters.json').read_text())
     add('miter-left-dropout', 'frame.miter', {'document':dropout_miters,'joint':'seat_left_dropout','template_format':'pdf'})
     add('miter-drive-dropout', 'frame.miter', {'document':dropout_miters,'joint':'chain_drive_dropout','template_format':'dxf'})

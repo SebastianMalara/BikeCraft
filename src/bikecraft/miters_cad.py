@@ -51,10 +51,13 @@ def apply_to_plan(plan, document, joints, command):
             stay = rear_geometry['bridges'][source['role']]
             target = report['target']
             host = rear_geometry['stays'][target['mating_stay_role']]
-            span = host['segments'][target['mating_segment_index']]
+            indices = target.get('mating_segment_indices')
+            if indices is None:
+                indices = [target['mating_segment_index']]
+            spans = host['segments']
             diameter = max(stay['diameter_mm'], stay.get('normal_diameter_mm', stay['diameter_mm']))
             envelope = {**stay['segments'][0], 'outside_diameters_mm': [diameter]*2}
-            if not rear_triangle_cad.clear_outside_span(host, envelope, span['s0_mm'], span['s1_mm']):
+            if not rear_triangle_cad.clear_outside_span(host, envelope, spans[indices[0]]['s0_mm'], spans[indices[-1]]['s1_mm']):
                 raise ValueError(f'{joint}: il ponticello può toccare il fodero anche fuori dal tratto d’innesto.')
         elif rear:
             stay = plan['geometry']['rear_triangle']['stays'][source['role']]
@@ -112,23 +115,42 @@ def apply_to_plan(plan, document, joints, command):
         plan['limitations'].append('The mass inventory follows the saved design and does not subtract optional CAD miter cuts.')
 
 
-def append_cutter(plan, command, name, source, target):
+def cutter_envelope(name, target):
+    radius, end_radius = (d / 2 for d in target['outside_diameters_mm'])
     if target.get('path_kind') == 'arc':
-        sketch = name + '_path'
-        plan['commands'].extend(rear_triangle_cad.arc_path_commands(sketch, target))
-        diameter = target['outside_diameters_mm'][0]
-        plan['commands'].append(command('solid.pipe', name=name, path_sketch=sketch,
-            path=['a1'], diameter=diameter, operation='cut', targets=[source['role']]))
         arc = {key:target[key] for key in ('center_mm','start_mm','end_mm','normal','radius_mm')}
-        return {'feature':name, 'cutter_arc':arc, 'cutter_radius_mm':diameter/2}
+        return {'feature':name, 'cutter_arc':arc, 'cutter_radius_mm':radius}
     start, end = target['start_mm'], target['end_mm']
-    axis = unit(sub(end, start))
-    length = norm(sub(end, start))
-    radius, upper_radius = (d / 2 for d in target['outside_diameters_mm'])
+    direction = sub(end, start)
+    return {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':unit(direction),
+            'cutter_length_mm':norm(direction), 'cutter_radius_mm':radius,
+            **({'cutter_end_radius_mm':end_radius} if radius != end_radius else {})}
+
+
+def append_cutter(plan, command, name, source, target):
+    kind = target.get('path_kind')
+    if kind in ('arc', 'blend'):
+        sketch = name + '_path'
+        if kind == 'blend':
+            parts = target['segments']
+            arc = next(part for part in parts if part.get('path_kind') == 'arc')
+            line = next(part for part in parts if part is not arc)
+            path = ['a1' if part is arc else 'line' for part in parts]
+            witnesses = [cutter_envelope(name, part) for part in parts]
+            witnesses[parts.index(line)]['cutter_seam'] = 'end' if line is parts[0] else 'start'
+            envelope = {'feature':name, 'cutters':witnesses}
+        else:
+            arc, line, path = target, None, ['a1']
+            envelope = cutter_envelope(name, target)
+        plan['commands'].extend(rear_triangle_cad.arc_path_commands(sketch, arc, line))
+        plan['commands'].append(command('solid.pipe', name=name, path_sketch=sketch,
+            path=path, diameter=target['outside_diameters_mm'][0], operation='cut', targets=[source['role']]))
+        return envelope
+    cutter = cutter_envelope(name, target)
+    start, axis, length = (cutter[key] for key in ('cutter_origin_mm','cutter_axis','cutter_length_mm'))
+    radius = cutter['cutter_radius_mm']
+    upper_radius = cutter.get('cutter_end_radius_mm', radius)
     tapered = radius != upper_radius
-    cutter = {'feature':name, 'cutter_origin_mm':start, 'cutter_axis':axis,
-              'cutter_length_mm':length, 'cutter_radius_mm':radius,
-              **({'cutter_end_radius_mm':upper_radius} if tapered else {})}
     if source.get('study_scope') == 'end_segment':
         plan['commands'].append(command('solid.cylinder', base=start, axis=axis,
             radius=radius, height=length, operation='cut', targets=[source['role']], name=name))
@@ -201,9 +223,33 @@ def has_cut_faces(cuts, topology):
             lo, hi = sorted(along + t * alignment for t in face['extent'])
             if -.02 <= lo < hi <= length + .02:
                 break
+            if cut.get('cutter_seam') and has_blend_cylinder_witness(cut, topology, face, lo, hi):
+                break
         else:
             return False
     return True
+
+
+def has_blend_cylinder_witness(cut, topology, cylinder, lo, hi):
+    # A tangent continuation can extend the merged kernel extent past the
+    # internal seam. Keep the outer limit and verify an interior face point
+    # and edge on the finite cylindrical side.
+    start_seam = cut['cutter_seam'] == 'start'
+    length = cut['cutter_length_mm']
+    if lo >= hi or (hi > length + .02 if start_seam else lo < -.02):
+        return False
+    origin, axis, radius = (cut[key] for key in ('cutter_origin_mm','cutter_axis','cutter_radius_mm'))
+
+    def on_cylinder(point, inset):
+        q = sub(point, origin)
+        s = dot(q, axis)
+        return inset <= s <= length - inset and abs(norm(sub(q, scale(axis, s))) - radius) <= .015
+
+    return (any(face.get('point') and face.get('name') in cylinder['names'] and on_cylinder(face['point'], .02)
+                for face in topology.get('faces', ()))
+            and any(edge['length'] > .05 and on_cylinder(edge['mid'], .02)
+                    and all(on_cylinder(edge[key], -.02) for key in ('start','end'))
+                    for edge in topology.get('edges', ())))
 
 
 def has_arc_face(topology, arc, radius):

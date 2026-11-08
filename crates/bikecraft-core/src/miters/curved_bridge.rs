@@ -2,11 +2,13 @@
 use super::{bridge_target, decode_point, Export, Point, Section, Target, Template, EPS, STEPS};
 
 mod arc_target;
+mod blend_target;
 use crate::{
     geometry::{add, cross, dot, norm, scale, sub, unit},
     CoreError, CoreResult,
 };
 use arc_target::ArcTarget;
+pub(super) use blend_target::BlendTarget;
 use serde_json::{json, Value};
 use std::f64::consts::TAU;
 
@@ -195,13 +197,19 @@ pub(super) struct Joint<'a> {
 enum Mating {
     Line(Target),
     Arc(ArcTarget),
+    Blend(Box<BlendTarget>),
+}
+
+pub(super) enum BridgeTarget {
+    Arc(ArcTarget),
+    Blend(Box<BlendTarget>),
 }
 
 pub(super) fn study(
     frame: &Value,
     bridge: &Value,
     joint: Joint<'_>,
-    arc_target: Option<ArcTarget>,
+    special_target: Option<BridgeTarget>,
     measure_volume: bool,
     export: Option<Export>,
     render_svg: bool,
@@ -252,7 +260,11 @@ pub(super) fn study(
         semiaxes: [diameter / 2., normal_diameter / 2.],
         wall: bridge["wall_mm"].as_f64().unwrap(),
     };
-    let (target, target_report, limit) = if let Some(arc) = arc_target {
+    let (target, target_report, limit) = if let Some(BridgeTarget::Blend(blend)) = special_target {
+        let limit = blend.contact_limit(&stock)?;
+        let report = blend.report(host);
+        (Mating::Blend(blend), report, limit)
+    } else if let Some(BridgeTarget::Arc(arc)) = special_target {
         let limit = arc.contact_limit(&stock)?;
         let report = json!({
             "start_mm":arc.start, "end_mm":arc.end, "outside_diameters_mm":[2.*arc.tube_radius, 2.*arc.tube_radius],
@@ -274,6 +286,7 @@ pub(super) fn study(
     let cut = |u, v| match &target {
         Mating::Line(target) => stock.cut_station(target, limit, u, v),
         Mating::Arc(target) => target.cut_station(&stock, limit, u, v),
+        Mating::Blend(target) => target.cut_station(&stock, limit, u, v),
     };
     let section = Section {
         axes: [radial, normal],

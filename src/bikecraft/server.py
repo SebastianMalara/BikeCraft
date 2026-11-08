@@ -699,7 +699,7 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
     and a geometric precut reference when all contact is lateral. For a
     declared rear triangle, choose the front joint or a dropout joint with a
     measured hood cylinder on that side or a flange sector on the stay.
-    Rear bridges support a straight or circular-arc mating stay segment.
+    Rear bridges support straight stays, circular arcs and tangent line-arc joins.
     Curved bridge stock has a sampled 3D profile without a flat template.
     """
     payload = {'document': document, 'joint': joint}

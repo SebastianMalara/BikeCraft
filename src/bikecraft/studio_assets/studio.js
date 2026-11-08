@@ -754,7 +754,7 @@ const miterErrors = [
   ["Miter development requires", "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."],
   ["round seat target", "Per questa dima serve un piantone circolare a diametro esterno costante."],
   ["straight mating stay segment", "Il tratto del fodero non è risolto. Controlla la posizione dell’attacco."],
-  ["curved mating stay segment end", "Il taglio può raggiungere il bordo della curva. Sposta il ponticello verso il centro della curva del fodero."],
+  ["curved mating stay segment end", "Il taglio può raggiungere il bordo della curva. Sposta il ponticello su un tratto con più spazio per l’innesto."],
   ["may reach a mating stay segment end", "Il taglio può raggiungere il bordo del tratto diritto. Sposta il ponticello più lontano dalla curva o dal capo del fodero."],
   ["cannot prove one continuous cut", "Il taglio continuo non è verificabile. Controlla la sezione, il raggio e la posizione del ponticello."],
 ];
@@ -811,10 +811,12 @@ $("#miter-form").addEventListener("submit", async (event) => {
     $("#miter-export-options").hidden = curvedBridge;
     $("#miter-scale").hidden = curvedBridge;
     miterPreview.hidden = curvedBridge;
+    const host = result.target.path_kind === "blend" ? "Raccordo rettilineo–curva del fodero"
+      : result.target.path_kind === "arc" ? `Fodero curvo R ${mm.format(result.target.radius_mm)} mm` : "";
     if (curvedBridge) {
       const radius = mm.format(result.source.bend_radius_mm);
-      const host = result.target.path_kind === "arc" ? ` · fodero curvo R ${mm.format(result.target.radius_mm)} mm` : "";
-      $("#miter-measurements").textContent = `Raggio ${radius} mm${host} · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
+      const hostDetail = host ? ` · ${host}` : "";
+      $("#miter-measurements").textContent = `Raggio ${radius} mm${hostDetail} · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
       miterResult.hidden = false;
       syncMiterExport();
       resultTitle.focus();
@@ -829,7 +831,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
       : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
     const diameters = result.target.outside_diameters_mm;
     const taperLabel = payload.head_diameters_mm ? "Sterzo di studio" : "Sterzo del progetto";
-    const target = result.target.path_kind === "arc" ? `Fodero curvo R ${mm.format(result.target.radius_mm)} mm · `
+    const target = host ? `${host} · `
       : payload.head_diameters_mm || diameters[0] !== diameters[1]
         ? `${taperLabel} ${diameters.map(mm.format).join(" / ")} mm · ` : "";
     const development = conicalSource ? `Settore conico ${mm.format(section.sector_angle_deg)}°`

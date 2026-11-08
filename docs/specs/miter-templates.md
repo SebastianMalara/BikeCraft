@@ -75,7 +75,9 @@ Se il ponticello è curvo, scegli un capo e premi **Calcola taglio 3D**. Studio 
 
 Lo **Studio di sgolatura** identifica la curva d’innesto e ne mostra il raggio. Il ponticello diritto mantiene le dime SVG, PDF e DXF in scala 1:1. Per il ponticello curvo il calcolo restituisce il contorno 3D. Il rapporto CLI e MCP indica `target.path_kind = "arc"` e conserva centro, normale, raggio e angolo del segmento. Nel modello CAD la superficie di taglio segue lo stesso arco.
 
-Il calcolo controlla che il contatto attraversi la parete una sola volta e resti fra le due facce terminali del segmento. Se il taglio può raggiungere il bordo della curva, sposta il ponticello verso il centro del tratto. Le giunzioni che attraversano più segmenti richiedono un calcolo con più superfici. I controlli in SolidCraft confrontano volume, superficie del taglio e un bordo della sgolatura dopo riapertura del nativo e dello STEP.
+Il calcolo controlla che il contatto attraversi la parete una sola volta. Quando l’innesto attraversa un raccordo tangente tra arco e rettilineo, Studio mostra **Raccordo rettilineo–curva del fodero**. Il rapporto CLI e MCP identifica entrambi i segmenti in `target.segments`. I contorni seguono le due superfici e il CAD sottrae un solo utensile che le comprende entrambe. Le dime restano in scala 1:1 per il ponticello diritto.
+
+Il taglio deve restare entro i capi esterni dei tratti selezionati. Se raggiunge un secondo raccordo o una faccia terminale del fodero, sposta l’attacco su un tratto con più spazio. I controlli in SolidCraft confrontano volume e superfici del taglio dopo riapertura del nativo e dello STEP.
 
 ### Dime lato forcellino
 

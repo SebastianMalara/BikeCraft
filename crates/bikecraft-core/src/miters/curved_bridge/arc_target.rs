@@ -18,13 +18,13 @@ pub(in crate::miters) struct ArcTarget {
     pub segment_index: usize,
 }
 
-struct Distance {
-    offset: Point,
-    radial: f64,
+pub(super) struct Distance {
+    pub(super) offset: Point,
+    pub(super) radial: f64,
 }
 
 impl ArcTarget {
-    fn distance(&self, point: Point) -> Distance {
+    pub(super) fn distance(&self, point: Point) -> Distance {
         let relative = sub(point, self.center);
         let normal = scale(self.normal, dot(relative, self.normal));
         let in_plane = sub(relative, normal);
