@@ -512,6 +512,17 @@ def main():
     add('steering-mounted-wrong-mode', 'project.steering', {
         'document': cockpit_with_bottle, 'mounted_clearance': {'left': {'hand_radius_mm': 40}},
     })
+    add('steering-mounted-frame-tubes', 'project.steering', {
+        'document': cockpit_with_bottle, 'analysis': 'mounted', 'step_deg': 35,
+        'mounted_clearance': {'include_frame_tubes': True, 'left': {'hand_radius_mm': 70, 'lever': {
+            'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8}}},
+    })
+    step_cockpit = seat_control_step('steering-step-through-cockpit', 'assembly.front_end', {
+        'document': documents['step_through']})
+    add('steering-mounted-step-through', 'project.steering', {
+        'document': step_cockpit, 'analysis': 'mounted', 'step_deg': 35,
+        'mounted_clearance': {'include_frame_tubes': True, 'left': {'hand_radius_mm': 40}},
+    })
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

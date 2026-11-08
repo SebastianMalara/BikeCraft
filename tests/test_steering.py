@@ -1,4 +1,6 @@
+import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -295,3 +297,12 @@ def test_mounted_frame_tubes_report_real_witness_and_conservative_profile(core):
     assert shaped['sweep']['mounted_clearances']['lever_left:top_tube']['status'] == 'indeterminate'
     with pytest.raises(ValueError):
         request(doc, 30, include_frame_tubes='true')
+
+
+def test_mounted_steering_ignores_absent_top_tube(core):
+    step_through = json.loads(Path('examples/step-through-study.json').read_text())
+    doc = core('assembly.front_end', {'document':step_through})['document']
+    report = core('project.steering', {'document':doc, 'analysis':'mounted', 'step_deg':35,
+        'mounted_clearance':{'include_frame_tubes':True, 'left':{'hand_radius_mm':40}}})
+    assert set(report['mounted_clearances']) == {'hand_left:down_tube'}
+    assert set(report['sweep']['mounted_clearances']) == {'hand_left:down_tube'}

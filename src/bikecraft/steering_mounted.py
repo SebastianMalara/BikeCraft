@@ -71,8 +71,9 @@ def analyze(solved, document, angle, step, tolerance, config):
             bottles.append((part['id'], start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
 
     tube_ids = ('top_tube', 'down_tube') if config.include_frame_tubes else ()
-    tubes = {tube: FixedTube(solved['geometry'], tube) for tube in tube_ids}
-    fixed_ids = (*tube_ids, *(bottle[0] for bottle in bottles))
+    tubes = {tube: FixedTube(solved['geometry'], tube) for tube in tube_ids
+             if solved['geometry']['tubes'].get(tube) is not None}
+    fixed_ids = (*tubes, *(bottle[0] for bottle in bottles))
 
     def at(deg):
         rotate = rotation(origin, axis, deg)

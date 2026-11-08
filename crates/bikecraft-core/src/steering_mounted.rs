@@ -154,6 +154,7 @@ pub(crate) fn analyze(
     let tubes = if config.include_frame_tubes {
         ["top_tube", "down_tube"]
             .into_iter()
+            .filter(|id| solved["geometry"]["tubes"][id].is_object())
             .map(|id| Ok((id, FixedTube::parse(&solved["geometry"], id)?)))
             .collect::<CoreResult<Vec<_>>>()?
     } else {

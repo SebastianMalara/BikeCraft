@@ -4895,6 +4895,8 @@ async function exerciseComparisonEnglish(page) {
   await page.getByRole('button',{name:'Confronta',exact:true}).press('Enter');
   const originalDialog = page.getByRole('dialog',{name:'Confronta la vista laterale'});
   const capture = originalDialog.getByRole('button',{name:'Fissa revisione corrente'});
+  await originalDialog.locator('#comparison-preview svg').first().waitFor();
+  await page.waitForFunction(() => !document.querySelector('#comparison-capture').disabled);
   await capture.press('Enter');
   await originalDialog.locator('#comparison-status').filter({hasText:'Revisione fissata'}).waitFor();
   await page.keyboard.press('Escape');
