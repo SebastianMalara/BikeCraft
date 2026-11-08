@@ -2963,4 +2963,13 @@ export const spanish = {
   "cadPreview.loading": "Cargando el modelo verificado…",
   "cadPreview.ready": "Vista previa de la revisión generada.",
   "cadPreview.failed": "Vista previa no disponible. Vuelva a intentarlo o descargue el archivo CAD.",
+  "cadPreview.section.title": "Plano de corte",
+  "cadPreview.section.enable": "Mostrar corte",
+  "cadPreview.section.axis": "Eje normal",
+  "cadPreview.section.x": "X · longitud",
+  "cadPreview.section.y": "Y · anchura",
+  "cadPreview.section.z": "Z · altura",
+  "cadPreview.section.position": "Posición del plano",
+  "cadPreview.section.reverse": "Invertir el lado visible",
+  "cadPreview.section.value": "{position} mm",
 };

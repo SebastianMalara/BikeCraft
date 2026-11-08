@@ -816,9 +816,11 @@ La prova tedesca cambia lingua offline, controlla il focus, il formato di quote,
 
 Apri **Esplora il modello 3D** nei risultati di una generazione. Studio chiede a SolidCraft la mesh del file nativo verificato per quella revisione. Il dialogo indica revisione e stato, conserva il progetto e mostra il modello con colori assegnati alla categoria dei corpi. La vista usa proiezione ortografica. Trascina o usa le frecce per ruotare, usa i pulsanti o + e − per lo zoom e premi 0 per ripristinare la vista.
 
-Il caricamento parte all’apertura del pannello. Se fallisce, **Riprova** riavvia la richiesta e i file CAD restano scaricabili. La chiusura torna al controllo di partenza. La mesh è una rappresentazione per l’ispezione. Misure e sezioni libere restano da implementare.
+Il caricamento parte all’apertura del pannello. Se fallisce, **Riprova** riavvia la richiesta e i file CAD restano scaricabili. La chiusura torna al controllo di partenza. La mesh è una rappresentazione per l’ispezione.
 
-La prova browser verifica rendering, rotazione, zoom, ripristino, ripresa dopo risposta 503 e indicazione della revisione precedente. Una prova separata apre la mesh di una generazione SolidCraft già verificata.
+**Piano di sezione** parte chiuso. Attiva **Mostra sezione**, scegli l’asse normale X, Y o Z e sposta il piano fra gli estremi del modello. Puoi invertire il lato visibile. Il valore indica la posizione nel sistema CAD in millimetri. La vista mostra la superficie trattenuta e i segmenti d’intersezione fra piano e triangoli. Le sezioni inclinate, il riempimento dei contorni e le misure 3D restano da implementare.
+
+La prova browser verifica rendering, rotazione, zoom, ripristino, ripresa dopo risposta 503, indicazione della revisione precedente e attivazione, spostamento e inversione del piano. Una prova separata apre e seziona la mesh di una generazione SolidCraft già verificata.
 
 ## Verifica dello spagnolo
 

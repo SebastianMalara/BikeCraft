@@ -189,6 +189,11 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #cad-preview-canvas:active { cursor: grabbing; }
 #cad-preview-stale:empty { display: none; }
 #cad-preview-controls:not([hidden]) { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
+#cad-preview-dialog:has(#cad-preview-section[open]) #cad-preview-canvas:not([hidden]) { height: clamp(170px, 42vh, 470px); }
+#cad-preview-section { margin-top: 10px; accent-color: var(--accent); }
+#cad-preview-section .choice { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+#cad-preview-section .choice input { width: auto; }
+#cad-preview-section input[type="range"] { min-width: 0; }
 #cad-preview-controls button { min-width: 40px; }
 #appearance-dialog { width: min(610px, calc(100% - 24px)); }
 #appearance-controls, .template-controls { border: 0; margin: 0; padding: 0; min-width: 0; }

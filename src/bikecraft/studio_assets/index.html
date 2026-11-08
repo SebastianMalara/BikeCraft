@@ -1235,6 +1235,24 @@
     <p id="cad-preview-help" data-l10n="cadPreview.help">Trascina il modello o usa le frecce. Premi + e − per lo zoom e 0 per ripristinare la vista.</p>
     <canvas id="cad-preview-canvas" role="img" tabindex="0" aria-label="Modello CAD navigabile" aria-describedby="cad-preview-help" data-l10n-aria-label="cadPreview.canvas" hidden></canvas>
     <p id="cad-preview-status" role="status" tabindex="-1"></p>
+    <details id="cad-preview-section" class="advanced-controls" hidden>
+      <summary data-l10n="cadPreview.section.title">Piano di sezione</summary>
+      <label class="choice"><input id="cad-preview-section-enabled" type="checkbox" aria-controls="cad-preview-section-fields"><span data-l10n="cadPreview.section.enable">Mostra sezione</span></label>
+      <div id="cad-preview-section-fields" class="input-grid" hidden>
+        <label data-l10n="cadPreview.section.axis">Asse normale
+          <select id="cad-preview-section-axis">
+            <option value="0" data-l10n="cadPreview.section.x">X · lunghezza</option>
+            <option value="1" data-l10n="cadPreview.section.y">Y · larghezza</option>
+            <option value="2" data-l10n="cadPreview.section.z">Z · altezza</option>
+          </select>
+        </label>
+        <label><span data-l10n="cadPreview.section.position">Posizione del piano</span>
+          <input id="cad-preview-section-position" type="range" step="any">
+          <output id="cad-preview-section-value" for="cad-preview-section-position"></output>
+        </label>
+        <label class="choice"><input id="cad-preview-section-reverse" type="checkbox"><span data-l10n="cadPreview.section.reverse">Inverti lato visibile</span></label>
+      </div>
+    </details>
     <div class="actions cad-preview-actions">
       <div id="cad-preview-controls" role="group" aria-label="Controlli anteprima CAD" data-l10n-aria-label="cadPreview.controls" hidden>
         <button id="cad-preview-out" type="button" aria-label="Riduci zoom" data-l10n-aria-label="drawing.zoomOut">−</button>

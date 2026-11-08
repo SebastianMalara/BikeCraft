@@ -2963,4 +2963,13 @@ export const messages = {
   "cadPreview.loading": {"it": "Caricamento del modello verificato…", "en": "Loading the verified model…"},
   "cadPreview.ready": {"it": "Anteprima della revisione generata.", "en": "Preview of the generated revision."},
   "cadPreview.failed": {"it": "Anteprima non disponibile. Riprova o scarica il file CAD.", "en": "Preview unavailable. Try again or download the CAD file."},
+  "cadPreview.section.title": {"it": "Piano di sezione", "en": "Section plane"},
+  "cadPreview.section.enable": {"it": "Mostra sezione", "en": "Show section"},
+  "cadPreview.section.axis": {"it": "Asse normale", "en": "Normal axis"},
+  "cadPreview.section.x": {"it": "X · lunghezza", "en": "X · length"},
+  "cadPreview.section.y": {"it": "Y · larghezza", "en": "Y · width"},
+  "cadPreview.section.z": {"it": "Z · altezza", "en": "Z · height"},
+  "cadPreview.section.position": {"it": "Posizione del piano", "en": "Plane position"},
+  "cadPreview.section.reverse": {"it": "Inverti lato visibile", "en": "Reverse visible side"},
+  "cadPreview.section.value": {"it": "{position} mm", "en": "{position} mm"},
 };

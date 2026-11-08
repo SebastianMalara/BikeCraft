@@ -1,4 +1,5 @@
-import {bindMessage} from "./i18n.js";
+import {bindMessage, number} from "./i18n.js";
+import {sectionSegments} from "./cad-section.js";
 
 const maxFaces = 450_000;
 const material = {
@@ -55,7 +56,7 @@ export function parseCadMesh(source) {
   const center = first.map((value, axis) => (value + last[axis]) / 2);
   const radius = Math.hypot(...last.map((value, axis) => value - center[axis]));
   if (!(radius > 0 && Number.isFinite(radius))) throw new Error("Invalid CAD mesh bounds");
-  return {buffer, center, radius};
+  return {buffer, center, radius, first, last};
 }
 
 const vertexSource = `
@@ -65,7 +66,10 @@ attribute vec3 color;
 uniform vec3 center;
 uniform vec2 orbit;
 uniform vec3 fit;
+uniform float radius;
+uniform float depthOffset;
 varying vec3 shaded;
+varying vec3 localPosition;
 
 vec3 camera(vec3 point) {
   float yaw = orbit.x, pitch = orbit.y;
@@ -76,12 +80,17 @@ void main() {
   vec3 direction = normalize(camera(normal));
   float light = max(0.0, dot(direction, normalize(vec3(-0.45, 0.7, -1.0))));
   shaded = color * (0.52 + 0.55 * light);
-  gl_Position = vec4(camera(position - center) * fit, 1.0);
+  localPosition = (position - center) / radius;
+  vec3 projected = camera(position - center) * fit;
+  gl_Position = vec4(projected.xy, projected.z - depthOffset, 1.0);
 }`;
 const fragmentSource = `
 precision mediump float;
 varying vec3 shaded;
+varying vec3 localPosition;
+uniform vec4 sectionPlane;
 void main() {
+  if (dot(localPosition, sectionPlane.xyz) > sectionPlane.w) discard;
   gl_FragColor = vec4(shaded, 1.0);
 }`;
 
@@ -106,31 +115,54 @@ function createRenderer(canvas) {
   const center = gl.getUniformLocation(program, "center");
   const orbit = gl.getUniformLocation(program, "orbit");
   const fit = gl.getUniformLocation(program, "fit");
-  let buffer, count = 0, radius = 1;
+  const modelRadius = gl.getUniformLocation(program, "radius");
+  const sectionPlane = gl.getUniformLocation(program, "sectionPlane");
+  const depthOffset = gl.getUniformLocation(program, "depthOffset");
+  const openPlane = [0, 0, 0, 1];
+  let buffer, mesh, lineBuffer, lineCount = 0, plane = openPlane;
+
+  function clearLines() {
+    if (lineBuffer) gl.deleteBuffer(lineBuffer);
+    lineBuffer = undefined;
+    lineCount = 0;
+  }
 
   function clear() {
     if (buffer) gl.deleteBuffer(buffer);
-    buffer = undefined;
-    count = 0;
+    buffer = mesh = undefined;
+    plane = openPlane;
+    clearLines();
   }
 
   return {
     clear,
-    load(mesh) {
+    load(model) {
       clear();
+      mesh = model;
       buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.buffer, gl.STATIC_DRAW);
-      for (const [index, location] of attributes.entries()) {
-        gl.enableVertexAttribArray(location);
-        gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 36, index * 12);
-      }
-      gl.uniform3fv(center, mesh.center);
-      count = mesh.buffer.length / 9;
-      radius = mesh.radius;
+      gl.bufferData(gl.ARRAY_BUFFER, model.buffer, gl.STATIC_DRAW);
+      gl.uniform3fv(center, model.center);
+      gl.uniform1f(modelRadius, model.radius);
+    },
+    section(axis, position, reversed, outline) {
+      const direction = reversed ? -1 : 1;
+      plane = [0, 0, 0, direction * (position - mesh.center[axis]) / mesh.radius];
+      plane[axis] = direction;
+      if (outline === undefined) return;
+      clearLines();
+      if (!outline.length) return;
+      lineBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, outline, gl.STATIC_DRAW);
+      lineCount = outline.length / 3;
+    },
+    resetSection() {
+      clearLines();
+      plane = openPlane;
     },
     draw(yaw, pitch, zoom) {
-      if (!count) return;
+      if (!mesh) return;
       const ratio = Math.min(window.devicePixelRatio, 2);
       const width = Math.round(canvas.clientWidth * ratio);
       const height = Math.round(canvas.clientHeight * ratio);
@@ -139,10 +171,29 @@ function createRenderer(canvas) {
       if (canvas.height !== height) canvas.height = height;
       gl.viewport(0, 0, width, height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const scale = 0.94 * zoom / radius;
+      const scale = 0.94 * zoom / mesh.radius;
       gl.uniform2f(orbit, yaw, pitch);
-      gl.uniform3f(fit, scale * Math.min(1, height / width), scale * Math.min(1, width / height), 0.94 / radius);
-      gl.drawArrays(gl.TRIANGLES, 0, count);
+      gl.uniform3f(fit, scale * Math.min(1, height / width), scale * Math.min(1, width / height), 0.94 / mesh.radius);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      for (const [index, location] of attributes.entries()) {
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 36, index * 12);
+      }
+      gl.uniform4fv(sectionPlane, plane);
+      gl.uniform1f(depthOffset, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.buffer.length / 9);
+      if (lineCount) {
+        const [position, normal, color] = attributes;
+        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+        gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 12, 0);
+        gl.disableVertexAttribArray(normal);
+        gl.disableVertexAttribArray(color);
+        gl.vertexAttrib3f(normal, 0, -1, 0);
+        gl.vertexAttrib3f(color, 0.08, 0.21, 0.16);
+        gl.uniform4fv(sectionPlane, openPlane);
+        gl.uniform1f(depthOffset, 0.0005);
+        gl.drawArrays(gl.LINES, 0, lineCount);
+      }
     },
   };
 }
@@ -153,7 +204,14 @@ export function bindCadPreview({entry, dialog, current}) {
   const controls = byId("controls");
   const status = byId("status");
   const retry = byId("retry");
-  let renderer, controller, source, drag;
+  const sectionPanel = byId("section");
+  const sectionEnabled = byId("section-enabled");
+  const sectionFields = byId("section-fields");
+  const axisInput = byId("section-axis");
+  const positionInput = byId("section-position");
+  const positionLabel = byId("section-value");
+  const reversedInput = byId("section-reverse");
+  let renderer, controller, source, drag, mesh;
   let yaw, pitch, zoom;
   const draw = () => renderer?.draw(yaw, pitch, zoom);
 
@@ -175,22 +233,49 @@ export function bindCadPreview({entry, dialog, current}) {
     draw();
   }
 
+  function updateSection({outline = true, keep = false} = {}) {
+    if (!mesh) return;
+    sectionFields.hidden = !sectionEnabled.checked;
+    if (!sectionEnabled.checked) renderer.resetSection();
+    else {
+      const axis = Number(axisInput.value), position = positionInput.valueAsNumber;
+      const segments = keep ? undefined : outline ? sectionSegments(mesh.buffer, axis, position) : [];
+      renderer.section(axis, position, reversedInput.checked, segments);
+      bindMessage(positionLabel, "cadPreview.section.value", {position: number(position, 2)});
+    }
+    draw();
+  }
+
+  function setSectionAxis() {
+    const axis = Number(axisInput.value);
+    const min = mesh.first[axis], max = mesh.last[axis];
+    positionInput.min = min;
+    positionInput.max = max;
+    positionInput.disabled = min === max;
+    positionInput.value = (min + max) / 2;
+    updateSection();
+  }
+
   async function load() {
     const request = new AbortController();
     controller = request;
-    canvas.hidden = controls.hidden = retry.hidden = true;
+    canvas.hidden = controls.hidden = retry.hidden = sectionPanel.hidden = true;
     bindMessage(status, "cadPreview.loading");
     try {
       const url = new URL(source.mesh, location.href);
       if (url.origin !== location.origin) throw new Error("Invalid CAD mesh origin");
       const response = await fetch(url, {signal: request.signal});
       if (!response.ok) throw new Error("CAD mesh unavailable");
-      const mesh = parseCadMesh(await response.text());
+      const data = await response.text();
       if (controller !== request) return;
+      mesh = parseCadMesh(data);
       renderer ??= createRenderer(canvas);
       renderer.load(mesh);
-      canvas.hidden = controls.hidden = false;
+      canvas.hidden = controls.hidden = sectionPanel.hidden = false;
+      sectionPanel.open = sectionEnabled.checked = reversedInput.checked = false;
+      axisInput.value = "2";
       reset();
+      setSectionAxis();
       bindMessage(status, "cadPreview.ready");
     } catch {
       if (controller !== request) return;
@@ -214,12 +299,17 @@ export function bindCadPreview({entry, dialog, current}) {
   byId("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
     controller?.abort();
-    controller = drag = undefined;
+    controller = drag = mesh = undefined;
     renderer?.clear();
   });
   byId("reset").addEventListener("click", reset);
   byId("in").addEventListener("click", () => scaleBy(1.2));
   byId("out").addEventListener("click", () => scaleBy(1 / 1.2));
+  sectionEnabled.addEventListener("change", () => updateSection());
+  axisInput.addEventListener("change", setSectionAxis);
+  positionInput.addEventListener("input", () => updateSection({outline: false}));
+  positionInput.addEventListener("change", () => updateSection());
+  reversedInput.addEventListener("change", () => updateSection({keep: true}));
 
   new ResizeObserver(draw).observe(canvas);
   canvas.addEventListener("keydown", event => {

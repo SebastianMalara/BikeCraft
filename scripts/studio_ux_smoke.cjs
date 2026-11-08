@@ -4406,7 +4406,8 @@ async function exerciseCadPreview(page) {
       if (this.canvas.id !== 'cad-preview-canvas') return;
       const program = this.getParameter(this.CURRENT_PROGRAM);
       window.__cadFrames.push({
-        count,
+        count, mode,
+        plane: Array.from(this.getUniform(program,this.getUniformLocation(program,'sectionPlane'))),
         orbit: Array.from(this.getUniform(program,this.getUniformLocation(program,'orbit'))),
         fit: Array.from(this.getUniform(program,this.getUniformLocation(program,'fit'))),
       });
@@ -4435,6 +4436,29 @@ async function exerciseCadPreview(page) {
   assert.ok((await lastFrame()).fit[0] > first.fit[0]);
   await canvas.press('0');
   assert.deepEqual(await lastFrame(),first);
+
+  const section = dialog.locator('#cad-preview-section');
+  const enabled = section.getByRole('checkbox',{name:'Show section'});
+  assert.equal(await enabled.isVisible(),false);
+  await section.locator('summary').press('Enter');
+  await enabled.press('Space');
+  const meshFrame = () => page.evaluate(()=>window.__cadFrames.findLast(frame=>frame.mode===4));
+  const sectionFrame = await meshFrame();
+  assert.equal(sectionFrame.plane[2],1);
+  assert.equal((await lastFrame()).mode,1);
+  assert.equal((await lastFrame()).count,2);
+  const axis = section.getByLabel('Normal axis');
+  await axis.selectOption('0');
+  assert.equal((await meshFrame()).plane[0],1);
+  const position = section.getByLabel('Plane position');
+  const previous = await position.inputValue();
+  await position.press('ArrowRight');
+  assert.notEqual(await position.inputValue(),previous);
+  await section.getByRole('checkbox',{name:'Reverse visible side'}).press('Space');
+  assert.equal((await meshFrame()).plane[0],-1);
+  await enabled.press('Space');
+  assert.deepEqual((await meshFrame()).plane,[0,0,0,1]);
+  assert.equal(await position.isVisible(),false);
   await assertNoHorizontalOverflow(page);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});

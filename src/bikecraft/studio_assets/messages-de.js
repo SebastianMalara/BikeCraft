@@ -2963,4 +2963,13 @@ export const german = {
   "cadPreview.loading": "Geprüftes Modell wird geladen…",
   "cadPreview.ready": "Vorschau der erzeugten Revision.",
   "cadPreview.failed": "Vorschau nicht verfügbar. Versuchen Sie es erneut oder laden Sie die CAD-Datei herunter.",
+  "cadPreview.section.title": "Schnittebene",
+  "cadPreview.section.enable": "Schnitt anzeigen",
+  "cadPreview.section.axis": "Normalenachse",
+  "cadPreview.section.x": "X · Länge",
+  "cadPreview.section.y": "Y · Breite",
+  "cadPreview.section.z": "Z · Höhe",
+  "cadPreview.section.position": "Ebenenposition",
+  "cadPreview.section.reverse": "Sichtbare Seite umkehren",
+  "cadPreview.section.value": "{position} mm",
 };
