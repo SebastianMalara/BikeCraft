@@ -926,42 +926,42 @@
     </details>
   </details>
   <dialog id="lean-dialog" aria-labelledby="lean-title" aria-describedby="lean-help">
-    <h2 id="lean-title">Inclinazione e luce a terra</h2>
-    <p id="lean-help">Inclina la bici su un piano con entrambe le gomme a contatto. Lo studio usa sterzo dritto e ingombri rigidi di pedivelle e pedali.</p>
+    <h2 id="lean-title" data-l10n="lean.title">Inclinazione e luce a terra</h2>
+    <p id="lean-help" data-l10n="lean.help">Inclina la bici su un piano con entrambe le gomme a contatto. Lo studio usa sterzo dritto e ingombri rigidi di pedivelle e pedali.</p>
     <div class="input-grid">
       <div>
-        <label for="lean-side">Lato interno</label>
-        <select id="lean-side"><option value="right">Destro</option><option value="left">Sinistro</option></select>
+        <label for="lean-side" data-l10n="lean.side">Lato interno</label>
+        <select id="lean-side"><option value="right" data-l10n="lean.right">Destro</option><option value="left" data-l10n="lean.left">Sinistro</option></select>
       </div>
       <div>
-        <label for="lean-phase">Posa delle pedivelle</label>
-        <select id="lean-phase"><option value="lowest">Interna in basso</option><option value="current">Fase del progetto</option></select>
+        <label for="lean-phase" data-l10n="lean.phase">Posa delle pedivelle</label>
+        <select id="lean-phase"><option value="lowest" data-l10n="lean.lowest">Interna in basso</option><option value="current" data-l10n="lean.current">Fase del progetto</option></select>
       </div>
     </div>
-    <label>Angolo di inclinazione (°)
+    <label data-l10n="lean.angle">Angolo di inclinazione (°)
       <input id="lean-angle" type="number" min="0" max="80" step="any" value="0" required autofocus>
     </label>
-    <label>Inclina la bici
+    <label data-l10n="lean.slider">Inclina la bici
       <input id="lean-slider" type="range" min="0" max="80" step="any" value="0">
     </label>
     <p id="lean-status" role="status"></p>
     <div id="lean-result" hidden>
-      <svg id="lean-plot" role="img" aria-label="Vista frontale di pneumatici, pedali e piano del suolo"></svg>
-      <p>La linea indica il suolo e il punto il movimento centrale. I contorni sovrapposti a terra sono le due gomme.</p>
+      <svg id="lean-plot" role="img" aria-label="Vista frontale di pneumatici, pedali e piano del suolo" data-l10n-aria-label="lean.plot"></svg>
+      <p data-l10n="lean.legend">La linea indica il suolo e il punto il movimento centrale. I contorni sovrapposti a terra sono le due gomme.</p>
       <p id="lean-contact"></p>
-      <button id="lean-jump" type="button" hidden>Vai al primo contatto</button>
+      <button id="lean-jump" type="button" hidden data-l10n="lean.jump">Vai al primo contatto</button>
       <div id="lean-missing" hidden>
-        <p>Aggiungi la trasmissione per controllare pedivelle e pedali.</p>
-        <button id="lean-drivetrain" type="button">Configura trasmissione</button>
+        <p data-l10n="lean.missing">Aggiungi la trasmissione per controllare pedivelle e pedali.</p>
+        <button id="lean-drivetrain" type="button" data-l10n="lean.drivetrain">Configura trasmissione</button>
       </div>
       <details>
-        <summary>Distanze dal suolo</summary>
+        <summary data-l10n="lean.clearances">Distanze dal suolo</summary>
         <dl id="lean-clearances"></dl>
       </details>
     </div>
     <div class="actions">
-      <button id="lean-retry" type="button" hidden>Riprova il calcolo</button>
-      <button id="lean-close" type="button">Chiudi</button>
+      <button id="lean-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>
+      <button id="lean-close" type="button" data-l10n="common.close">Chiudi</button>
     </div>
   </dialog>
   <dialog id="power-unit-dialog" aria-labelledby="power-unit-title">
@@ -1080,36 +1080,36 @@
     </form>
   </dialog>
   <dialog id="fork-travel-dialog" aria-labelledby="fork-travel-title" aria-describedby="fork-travel-help">
-    <h2 id="fork-travel-title" tabindex="-1">Corsa della forcella</h2>
-    <p id="fork-travel-help">Controlla gomma, obliquo e corona dall’estensione al fine corsa, con la ruota dritta.</p>
+    <h2 id="fork-travel-title" tabindex="-1" data-l10n="fork-travel.title">Corsa della forcella</h2>
+    <p id="fork-travel-help" data-l10n="fork-travel.help">Controlla gomma, obliquo e corona dall’estensione al fine corsa, con la ruota dritta.</p>
     <p id="fork-travel-status" role="status"></p>
     <section id="fork-travel-result" hidden>
-      <h3>Esito su tutta la corsa</h3>
+      <h3 data-l10n="fork-travel.summary">Esito su tutta la corsa</h3>
       <ul id="fork-travel-summary"></ul>
-      <svg id="fork-travel-plot" role="img" aria-label="Vista laterale di pneumatico, obliquo e forcella"></svg>
-      <p id="fork-travel-profile" hidden>L’obliquo usa un inviluppo esterno conservativo.</p>
-      <label>Posizione lungo la corsa
+      <svg id="fork-travel-plot" role="img" aria-label="Vista laterale di pneumatico, obliquo e forcella" data-l10n-aria-label="fork-travel.plot"></svg>
+      <p id="fork-travel-profile" hidden data-l10n="fork-travel.profile">L’obliquo usa un inviluppo esterno conservativo.</p>
+      <label data-l10n="fork-travel.slider">Posizione lungo la corsa
         <input id="fork-travel-slider" type="range" min="0" max="1" step="1" value="0">
       </label>
       <span id="fork-travel-position" aria-hidden="true"></span>
-      <button id="fork-travel-play" type="button">Riproduci la corsa</button>
-      <h3>Posa selezionata</h3>
+      <button id="fork-travel-play" type="button" data-l10n="fork-travel.play">Riproduci la corsa</button>
+      <h3 data-l10n="fork-travel.pose">Posa selezionata</h3>
       <dl id="fork-travel-pose"></dl>
     </section>
     <details class="advanced-controls" id="fork-travel-settings">
-      <summary>Precisione del calcolo</summary>
+      <summary data-l10n="fork-travel.precision">Precisione del calcolo</summary>
       <form id="fork-travel-form">
         <div class="input-grid">
-          <label>Passo massimo (mm)<input id="fork-travel-step" type="number" min="2.5" max="25" step="any" value="5" required></label>
-          <label>Tolleranza richiesta (mm)<input id="fork-travel-tolerance" type="number" min="0.2" max="5" step="any" value="1" required></label>
+          <label data-l10n="fork-travel.step">Passo massimo (mm)<input id="fork-travel-step" type="number" min="2.5" max="25" step="any" value="5" required></label>
+          <label data-l10n="fork-travel.tolerance">Tolleranza richiesta (mm)<input id="fork-travel-tolerance" type="number" min="0.2" max="5" step="any" value="1" required></label>
         </div>
-        <button id="fork-travel-run" type="submit">Ricalcola</button>
+        <button id="fork-travel-run" type="submit" data-l10n="fork-travel.run">Ricalcola</button>
       </form>
     </details>
-    <p>Gli ingombri sono quelli del progetto. La prova riguarda queste due coppie alla ruota dritta.</p>
+    <p data-l10n="fork-travel.scope">Gli ingombri sono quelli del progetto. La prova riguarda queste due coppie alla ruota dritta.</p>
     <div class="actions">
-      <button id="fork-travel-retry" type="button" hidden>Riprova il calcolo</button>
-      <button id="fork-travel-close" type="button">Chiudi</button>
+      <button id="fork-travel-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>
+      <button id="fork-travel-close" type="button" data-l10n="common.close">Chiudi</button>
     </div>
   </dialog>
   <dialog id="studio-tasks-dialog" aria-labelledby="studio-tasks-title" aria-describedby="studio-tasks-help">
@@ -1124,22 +1124,22 @@
     <div class="actions"><button id="close-studio-tasks" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
-    <h2 id="steering-title">Studio della sterzata</h2>
+    <h2 id="steering-title" data-l10n="steering.title">Studio della sterzata</h2>
     <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
-    <label for="steering-analysis">Ingombri da controllare</label>
+    <label for="steering-analysis" data-l10n="steering.analysis">Ingombri da controllare</label>
     <select id="steering-analysis">
-      <option value="toe">Scarpa e pneumatico</option>
-      <option value="front">Forcella, pneumatico e tubo obliquo</option>
+      <option value="toe" data-l10n="steering.toe">Scarpa e pneumatico</option>
+      <option value="front" data-l10n="steering.front">Forcella, pneumatico e tubo obliquo</option>
     </select>
     <div class="input-grid">
-      <label>Angolo di sterzo (°)
+      <label data-l10n="steering.angle">Angolo di sterzo (°)
         <input id="steering-angle" type="number" min="-70" max="70" step="any" value="0" required autofocus>
       </label>
-      <label>Passo massimo della scansione (°)
+      <label data-l10n="steering.step">Passo massimo della scansione (°)
         <input id="steering-step" type="number" min="1" max="35" step="any" value="5" required>
       </label>
     </div>
-    <label>Ruota l’avantreno
+    <label data-l10n="steering.slider">Ruota l’avantreno
       <input id="steering-slider" type="range" min="-70" max="70" step="any" value="0">
     </label>
     <p id="steering-status" role="status"></p>
@@ -1147,34 +1147,34 @@
     <p id="steering-legend"></p>
     <ul id="steering-pose"></ul>
     <div id="steering-no-shoes" hidden>
-      <p>Il progetto non ha scarpe configurate. Puoi comunque ruotare l’avantreno.</p>
-      <button id="steering-shoes" type="button">Configura scarpe</button>
+      <p data-l10n="steering.noShoes">Il progetto non ha scarpe configurate. Puoi comunque ruotare l’avantreno.</p>
+      <button id="steering-shoes" type="button" data-l10n="steering.configureShoes">Configura scarpe</button>
     </div>
-    <p id="steering-no-crown" hidden>Per controllare la corona, aggiungi l’avantreno dal pannello Forcella e cockpit.</p>
-    <p id="steering-profile-note" hidden>Il profilo dell’obliquo richiede un inviluppo esterno conservativo. Se l’intervallo include lo zero, l’esito è indeterminato.</p>
+    <p id="steering-no-crown" hidden data-l10n="steering.noCrown">Per controllare la corona, aggiungi l’avantreno dal pannello Forcella e cockpit.</p>
+    <p id="steering-profile-note" hidden data-l10n="steering.profile">Il profilo dell’obliquo richiede un inviluppo esterno conservativo. Se l’intervallo include lo zero, l’esito è indeterminato.</p>
     <div id="steering-summary"></div>
     <p id="steering-scope"></p>
     <details id="steering-animation" class="advanced-controls">
-      <summary>GIF dello sterzo</summary>
-      <p>Campiona le pose in una pianta a inquadratura fissa.</p>
+      <summary data-l10n="steering.gif">GIF dello sterzo</summary>
+      <p data-l10n="steering.gifHelp">Campiona le pose in una pianta a inquadratura fissa.</p>
       <form id="steering-animation-form">
         <div class="input-grid">
-          <label>Da (°)<input id="steering-gif-from" type="number" min="-70" max="70" step="any" value="-30" required></label>
-          <label>A (°)<input id="steering-gif-to" type="number" min="-70" max="70" step="any" value="30" required></label>
-          <label>Fotogrammi<input id="steering-gif-frames" type="number" min="2" max="48" value="12" required></label>
-          <label>Larghezza (px)<input id="steering-gif-width" type="number" min="160" max="1200" value="800" required></label>
-          <label>Intervallo (ms)<input id="steering-gif-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
+          <label data-l10n="steering.gifFrom">Da (°)<input id="steering-gif-from" type="number" min="-70" max="70" step="any" value="-30" required></label>
+          <label data-l10n="steering.gifTo">A (°)<input id="steering-gif-to" type="number" min="-70" max="70" step="any" value="30" required></label>
+          <label data-l10n="steering.frames">Fotogrammi<input id="steering-gif-frames" type="number" min="2" max="48" value="12" required></label>
+          <label data-l10n="steering.width">Larghezza (px)<input id="steering-gif-width" type="number" min="160" max="1200" value="800" required></label>
+          <label data-l10n="steering.delay">Intervallo (ms)<input id="steering-gif-delay" type="number" min="20" max="5000" step="10" value="120" required></label>
         </div>
-        <label class="choice"><input id="steering-gif-repeat" type="checkbox" checked> Ripeti in ciclo</label>
-        <label class="choice"><input id="steering-gif-boomerang" type="checkbox" checked> Torna all’angolo iniziale</label>
-        <button id="steering-gif-download" class="primary" type="submit">Scarica GIF dello sterzo</button>
+        <label class="choice" data-l10n="steering.repeat"><input id="steering-gif-repeat" type="checkbox" checked> Ripeti in ciclo</label>
+        <label class="choice" data-l10n="steering.boomerang"><input id="steering-gif-boomerang" type="checkbox" checked> Torna all’angolo iniziale</label>
+        <button id="steering-gif-download" class="primary" type="submit" data-l10n="steering.download">Scarica GIF dello sterzo</button>
       </form>
     </details>
     <p id="steering-gif-status" role="status"></p>
     <div class="actions">
-      <button id="steering-retry" type="button" hidden>Riprova il calcolo</button>
-      <button id="steering-close" type="button">Chiudi</button>
-      <button id="steering-sweep" type="button" class="primary">Analizza intervallo</button>
+      <button id="steering-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>
+      <button id="steering-close" type="button" data-l10n="common.close">Chiudi</button>
+      <button id="steering-sweep" type="button" class="primary" data-l10n="steering.sweep">Analizza intervallo</button>
     </div>
   </dialog>
   <dialog id="build-options" aria-labelledby="build-options-title" aria-describedby="build-source-description build-options-help">

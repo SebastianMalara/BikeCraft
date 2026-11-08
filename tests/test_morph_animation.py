@@ -123,6 +123,14 @@ def test_steering_gif_reuses_pose_solver_and_fixed_camera():
     assert sequence['analysis'] == 'front'
     assert sequence['revision'] == native_runtime.drawing_sheet(document)['sheet']['revision']
     assert [sample['angle_deg'] for sample in sequence['samples']] == [-30,0,30]
+    assert 'Sterzo -30.0°' in sequence['frames'][0]
+    for language, label in [('en','Steering -30.0°'),('it','Sterzo -30,0°')]:
+        translated = native_runtime.run('studio.steering_animation', {
+            'document':document, 'from_deg':-30, 'to_deg':30, 'frame_count':3,
+            'analysis':'front', 'language':language,
+        })
+        assert label in translated.pop('frames')[0]
+        assert translated == {key:value for key,value in sequence.items() if key != 'frames'}
     assert len({frame.split('>',1)[0] for frame in sequence['frames']}) == 1
     for sample in sequence['samples']:
         pose = native_runtime.run('project.steering', {

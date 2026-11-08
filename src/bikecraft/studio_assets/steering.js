@@ -1,11 +1,5 @@
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const labels = {
-  left: "Piede sinistro", right: "Piede destro",
-  crown_to_down_tube: "Corona–obliquo",
-  tire_to_down_tube: "Pneumatico–obliquo",
-  crown_to_tire: "Corona–pneumatico",
-};
-const states = {separated: "Separati", overlap: "Sovrapposizione", indeterminate: "Indeterminato"};
+import {number, text} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
 
 export function hull(vertices) {
@@ -28,8 +22,8 @@ export function hull(vertices) {
 function draw(svg, result) {
   const title = document.createElementNS(ns, "title");
   title.textContent = result.front_vertices_mm
-    ? "Pianta della forcella, dello pneumatico e del tubo obliquo"
-    : "Pianta dello pneumatico sterzato e delle scarpe";
+    ? text("steering.frontPlan")
+    : text("steering.toePlan");
   svg.setAttribute("aria-label", title.textContent);
   svg.replaceChildren(title);
   const shapes = [["tire", result.tire_vertices_mm], ...Object.entries(result.front_vertices_mm ?? result.shoe_vertices_mm)];
@@ -62,11 +56,11 @@ function draw(svg, result) {
   svg.setAttribute("viewBox", [left, top, Math.max(...xs) - left + 24, Math.max(...ys) - top + 24].join(" "));
 }
 
-function metric(row) {
-  return `${states[row.status]} · da ${mm.format(row.lower_mm)} a ${mm.format(row.upper_mm)} mm`;
+export function formatClearanceRange(row) {
+  return text("steering.range", {state:text("steering.state." + row.status), lower:number(row.lower_mm), upper:number(row.upper_mm)});
 }
 
-export function bindSteering({entry, dialog, currentDocument, request, requestAnimation, download, onCoreError, openShoes}) {
+export function bindSteering({entry, dialog, currentDocument, language, request, requestAnimation, download, onCoreError, openShoes}) {
   const get = (name) => dialog.querySelector("#steering-" + name);
   const analysis = get("analysis");
   const angle = get("angle");
@@ -104,14 +98,14 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
     slider.value = angle.value;
     angle.removeAttribute("aria-invalid");
     get("help").textContent = front
-      ? "Scegli una posa o analizza l’intervallo da −110° a +110°. La scansione copre le pose di studio, anche oltre un eventuale fine corsa."
-      : "Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.";
+      ? text("steering.frontHelp")
+      : text("steering.toeHelp");
     get("legend").textContent = front
-      ? "Contorno continuo per il pneumatico, tratteggiato per il tubo obliquo e puntinato per la corona. I punti indicano i campioni più vicini."
-      : "Contorno continuo per il pneumatico e tratteggiato per le scarpe. I punti indicano il campione più vicino in ciascuna scarpa.";
+      ? text("steering.frontLegend")
+      : text("steering.toeLegend");
     get("scope").textContent = front
-      ? "La compressione resta fissa durante la sterzata. Parafango e sporgenze della forcella richiedono verifiche dedicate."
-      : "I limiti valgono per la geometria di studio. Parafango, manovelle in movimento e interferenze con altri componenti richiedono un’analisi separata.";
+      ? text("steering.frontScope")
+      : text("steering.toeScope");
     summary.replaceChildren();
     pose.replaceChildren();
     plot.setAttribute("hidden", "");
@@ -129,7 +123,7 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
     get("profile-note").hidden = result.down_tube_basis !== "bounded_profile_envelope";
     pose.replaceChildren(...items.map(([side, row]) => {
       const item = document.createElement("li");
-      item.textContent = `${labels[side]} · ${metric(row)}`;
+      item.textContent = text("steering.poseRow", {part:text("steering.part." + side), range:formatClearanceRange(row)});
       return item;
     }));
   }
@@ -144,22 +138,23 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
   function showSweep(result) {
     const {samples, front_clearances: front, feet, step_deg: actual} = result.sweep;
     if (!samples.length) {
-      summary.textContent = "Aggiungi almeno una scarpa per calcolare la scansione.";
+      summary.textContent = text("steering.needShoes");
       return;
     }
     const caption = document.createElement("p");
-    caption.textContent = `${samples.length} pose da −${angle.max}° a +${angle.max}° · passo effettivo ${mm.format(actual)}°.`;
+    caption.textContent = text("steering.samples", {count:number(samples.length, 0), limit:angle.max, step:number(actual)});
     const list = document.createElement("ul");
     for (const [side, row] of Object.entries(front ?? feet)) {
       const item = document.createElement("li");
-      const text = document.createElement("span");
-      text.textContent = `${labels[side]} · ${metric(row)} sull’intervallo. `;
+      const description = document.createElement("span");
+      const part = text("steering.part." + side);
+      description.textContent = text("steering.sweepRow", {part, range:formatClearanceRange(row)}) + " ";
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = `Vai alla posa peggiore di studio (${mm.format(row.worst_sample_deg)}°)`;
-      button.setAttribute("aria-label", button.textContent + " · " + labels[side]);
+      button.textContent = text("steering.worst", {angle:number(row.worst_sample_deg)});
+      button.setAttribute("aria-label", text("steering.worstLabel", {action:button.textContent, part}));
       button.addEventListener("click", () => selectAngle(row.worst_sample_deg));
-      item.append(text, button);
+      item.append(description, button);
       list.append(item);
     }
     summary.replaceChildren(caption, list);
@@ -172,11 +167,11 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
     if (invalid) {
       invalid.setAttribute("aria-invalid", "true");
       if (withSweep) invalid.focus();
-      status.textContent = invalid === angle ? `Scegli un angolo da −${angle.max}° a +${angle.max}°.` : "Scegli un passo da 1° a 35°.";
+      status.textContent = invalid === angle ? text("steering.angleError", {limit:angle.max}) : text("steering.stepError");
       return;
     }
     sweep.disabled = withSweep;
-    status.textContent = withSweep ? "Scansione in corso…" : "Calcolo della posa…";
+    status.textContent = withSweep ? text("steering.sweeping") : text("analysis.calculatingPose");
     const payload = {document: snapshot, angle_deg: angle.valueAsNumber, analysis: analysis.value};
     if (withSweep) payload.step_deg = step.valueAsNumber;
     try {
@@ -184,7 +179,7 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
       if (ticket !== sequence || !dialog.open) return;
       showPose(result);
       if (withSweep && step.valueAsNumber === payload.step_deg) showSweep(result);
-      status.textContent = `Posa a ${mm.format(result.angle_deg)}°.`;
+      status.textContent = text("analysis.pose", {angle:number(result.angle_deg)});
     } catch (error) {
       if (ticket !== sequence || !dialog.open) return;
       status.textContent = error.message;
@@ -247,7 +242,7 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
     const ticket = ++sequence;
     const active = () => ticket === sequence && dialog.open;
     const payload = {
-      document:snapshot, analysis:analysis.value, from_deg:gifFrom.valueAsNumber,
+      document:snapshot, language:language(), analysis:analysis.value, from_deg:gifFrom.valueAsNumber,
       to_deg:gifTo.valueAsNumber, frame_count:get("gif-frames").valueAsNumber,
     };
     const settings = {
@@ -256,15 +251,15 @@ export function bindSteering({entry, dialog, currentDocument, request, requestAn
     };
     exporting = true;
     for (const control of animationControls) control.disabled = true;
-    animationStatus.textContent = "Calcolo delle pose…";
+    animationStatus.textContent = text("steering.gifPoses");
     try {
       const scene = await requestAnimation("studio.steering_animation",payload);
       if (!active()) return;
-      animationStatus.textContent = "Codifica del GIF…";
+      animationStatus.textContent = text("steering.gifEncoding");
       const gif = await requestAnimation("studio.gif",{frames:scene.frames, settings});
       if (!active()) return;
       download(gif,"image/gif","sterzo-bikecraft.gif");
-      animationStatus.textContent = "GIF dello sterzo pronto.";
+      animationStatus.textContent = text("steering.gifReady");
     } catch (error) {
       if (active()) animationStatus.textContent = error.message;
       onCoreError(error);

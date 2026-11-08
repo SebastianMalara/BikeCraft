@@ -1,10 +1,7 @@
 import {hull} from "./steering.js";
 
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const labels = {
-  crank_left: "Pedivella sinistra", crank_right: "Pedivella destra",
-  pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
-};
+import {number, text} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
 const nearGroundMm = 0.001;
 
@@ -63,22 +60,22 @@ export function bindLean({entry, dialog, currentDocument, request, openDrivetrai
     jump.disabled = false;
     get("missing").hidden = result.has_drivetrain;
     get("contact").textContent = contact
-      ? `Primo contatto · ${labels[contact.part]} a ${format.format(contact.angle_deg)}°.`
-      : result.has_drivetrain ? `Nessun contatto fino a ${result.limit_deg}° per pedivelle e pedali.` : "";
-    const rows = [["Movimento centrale", result.bb_height_mm],
-      ...Object.entries(result.part_clearances_mm).map(([id, distance]) => [labels[id], distance])];
+      ? text("lean.first", {part:text("lean." + contact.part), angle:number(contact.angle_deg)})
+      : result.has_drivetrain ? text("lean.noContact", {limit:number(result.limit_deg)}) : "";
+    const rows = [[text("lean.bb"), result.bb_height_mm],
+      ...Object.entries(result.part_clearances_mm).map(([id, distance]) => [text("lean." + id), distance])];
     get("clearances").replaceChildren(...rows.flatMap(([label, distance]) => {
       const term = document.createElement("dt");
       term.textContent = label;
       const value = document.createElement("dd");
-      value.textContent = `${format.format(Math.abs(distance) < nearGroundMm ? 0 : distance)} mm`;
-      if (distance < -nearGroundMm) value.textContent += " · sotto il piano";
+      value.textContent = `${number(Math.abs(distance) < nearGroundMm ? 0 : distance)} mm`;
+      if (distance < -nearGroundMm) value.textContent += text("lean.below");
       return [term, value];
     }));
     const below = Object.values(result.part_clearances_mm).some((d) => d < -nearGroundMm);
     const touching = Object.values(result.part_clearances_mm).some((d) => Math.abs(d) <= nearGroundMm);
-    status.textContent = `Posa a ${format.format(result.angle_deg)}°.`
-      + (below ? " Un componente supera il piano del suolo." : touching ? " Contatto con il suolo." : "");
+    status.textContent = text("analysis.pose", {angle:number(result.angle_deg)})
+      + (below ? " " + text("lean.belowStatus") : touching ? " " + text("lean.touching") : "");
     resultPanel.hidden = false;
   }
 
@@ -89,12 +86,12 @@ export function bindLean({entry, dialog, currentDocument, request, openDrivetrai
     jump.disabled = true;
     if (!angle.checkValidity()) {
       angle.setAttribute("aria-invalid", "true");
-      status.textContent = "Scegli un angolo da 0° a 80°.";
+      status.textContent = text("lean.angleError");
       resultPanel.hidden = true;
       return;
     }
     angle.removeAttribute("aria-invalid");
-    status.textContent = "Calcolo della posa…";
+    status.textContent = text("analysis.calculatingPose");
     timer = setTimeout(async () => {
       try {
         const result = await request({

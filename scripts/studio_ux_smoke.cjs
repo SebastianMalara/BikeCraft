@@ -619,6 +619,68 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseAnalysisEnglish(page) {
+  const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const original = await editAndReadPreview(page,() => page.locator('#file').setInputFiles(file));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page,'panel-cockpit','Enter');
+  const entry = page.getByRole('button',{name:'Study steering',exact:true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Steering study'});
+  await dialog.getByRole('combobox',{name:'Clearances to check'}).selectOption('front');
+  const angle = dialog.getByRole('spinbutton',{name:'Steering angle (°)'});
+  await angle.fill('120');
+  await dialog.getByText('Choose an angle from −110° to +110°.',{exact:true}).waitFor();
+  await angle.fill('22.5');
+  await dialog.getByText('Pose at 22.5°.',{exact:true}).waitFor();
+  await dialog.getByRole('img',{name:'Plan view of fork, tyre and down tube'}).waitFor();
+  await dialog.getByRole('spinbutton',{name:'Maximum sweep step (°)'}).fill('22');
+  await dialog.getByRole('button',{name:'Analyse sweep'}).press('Enter');
+  await dialog.getByText(/11 poses from −110° to \+110°/).waitFor();
+  await dialog.getByRole('button',{name:/Go to worst sampled pose.*Crown–down tube/}).waitFor();
+  await dialog.getByText('Steering GIF',{exact:true}).press('Enter');
+  await dialog.getByRole('spinbutton',{name:'From (°)',exact:true}).fill('30');
+  const download = dialog.getByRole('button',{name:'Download steering GIF'});
+  await download.press('Enter');
+  await dialog.getByText('Choose two distinct angles.',{exact:true}).waitFor();
+  await dialog.getByRole('spinbutton',{name:'From (°)',exact:true}).fill('-30');
+  await dialog.getByRole('spinbutton',{name:'Frames',exact:true}).fill('2');
+  await dialog.getByRole('spinbutton',{name:'Width (px)',exact:true}).fill('160');
+  const [gif] = await Promise.all([page.waitForEvent('download'),download.press('Enter')]);
+  assert.equal((await fs.readFile(await gif.path())).toString('ascii',0,6),'GIF89a');
+  await dialog.getByText('Steering GIF ready.',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.equal(await entry.evaluate(button => document.activeElement === button),true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+
+  await page.locator('#ground-metrics summary').press('Enter');
+  await page.getByRole('button',{name:'Study lean clearance'}).press('Enter');
+  const lean = page.getByRole('dialog',{name:'Lean angle and ground clearance'});
+  await lean.getByRole('spinbutton',{name:'Lean angle (°)'}).fill('20.5');
+  await lean.getByText('Pose at 20.5°.',{exact:true}).waitFor();
+  await lean.getByRole('img',{name:'Front view of tyres, pedals and ground plane'}).waitFor();
+  await lean.getByRole('button',{name:'Close',exact:true}).press('Enter');
+
+  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  const forkType = page.getByLabel('Fork type');
+  if (!(await forkType.isVisible())) await page.getByText('Type and suspension',{exact:true}).press('Space');
+  const fork = await editAndReadPreview(page,() => forkType.selectOption('suspension'));
+  await page.getByRole('button',{name:'Analyse full travel'}).press('Enter');
+  const travel = page.getByRole('dialog',{name:'Fork travel'});
+  const slider = travel.getByRole('slider',{name:'Position through travel'});
+  await slider.waitFor();
+  await slider.press('End');
+  await travel.getByRole('button',{name:/Show sample at .*Tyre–down tube/}).waitFor();
+  await travel.getByRole('img',{name:'Side view of tyre, down tube and fork'}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await travel.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),fork.document);
+}
+
 async function exerciseBcadImport(page) {
   if (await page.locator('#panel-geometry').getAttribute('open') === null) {
     await openPanel(page, 'panel-geometry', 'Enter');
@@ -6859,6 +6921,13 @@ async function run() {
     await waitUntilReady(driveEnglishPage);
     await exerciseDriveEnglish(driveEnglishPage);
     await driveEnglishPage.close();
+    const analysisEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    analysisEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(analysisEnglishPage);
+    await analysisEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(analysisEnglishPage);
+    await exerciseAnalysisEnglish(analysisEnglishPage);
+    await analysisEnglishPage.close();
     const visualPage = await browser.newPage({viewport:{width:390,height:844}});
     visualPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(visualPage);

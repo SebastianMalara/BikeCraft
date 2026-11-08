@@ -1,18 +1,12 @@
-import {hull} from "./steering.js";
+import {formatClearanceRange, hull} from "./steering.js";
+import {number, text} from "./i18n.js";
 
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const names = {"tire_to_down_tube": "Pneumatico–obliquo", "crown_to_tire": "Corona–pneumatico"};
-const states = {separated: "Separati", overlap: "Sovrapposizione", indeterminate: "Indeterminato"};
 const ns = "http://www.w3.org/2000/svg";
 
 function shape(tag, attributes) {
   const element = document.createElementNS(ns, tag);
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   return element;
-}
-
-function metrics(row) {
-  return `${states[row.status]} · da ${mm.format(row.lower_mm)} a ${mm.format(row.upper_mm)} mm`;
 }
 
 function scene(svg, report) {
@@ -59,14 +53,14 @@ export function bindForkTravel({entry, dialog, current, request}) {
   function select(index) {
     slider.value = index;
     const sample = report.samples[index];
-    const position = `${mm.format(sample.compression_mm)} / ${mm.format(report.travel_mm)} mm`;
+    const position = text("fork-travel.position", {compression:number(sample.compression_mm), travel:number(report.travel_mm)});
     get("position").textContent = position;
     slider.setAttribute("aria-valuetext", position);
     get("pose").replaceChildren(...Object.entries(sample.clearances).flatMap(([pair, row]) => {
       const label = document.createElement("dt");
-      label.textContent = names[pair];
+      label.textContent = text("steering.part." + pair);
       const value = document.createElement("dd");
-      value.textContent = metrics(row);
+      value.textContent = formatClearanceRange(row);
       return [label, value];
     }));
     drawPose(sample);
@@ -76,7 +70,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
     clearInterval(playback);
     playback = undefined;
     paused = keepPosition;
-    play.textContent = paused ? "Riprendi la corsa" : "Riproduci la corsa";
+    play.textContent = text(paused ? "fork-travel.resume" : "fork-travel.play");
   }
 
   async function run() {
@@ -86,7 +80,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
     get("run").disabled = true;
     retry.hidden = true;
     get("result").hidden = true;
-    status.textContent = "Calcolo degli ingombri lungo la corsa…";
+    status.textContent = text("fork-travel.calculating");
     try {
       const next = await request({document: current(), max_step_mm: get("step").valueAsNumber,
         tolerance_mm: get("tolerance").valueAsNumber});
@@ -97,18 +91,19 @@ export function bindForkTravel({entry, dialog, current, request}) {
       slider.max = report.samples.length - 1;
       const summary = Object.entries(report.clearances).map(([pair, row]) => {
         const item = document.createElement("li");
-        const text = document.createElement("div");
-        text.textContent = `${names[pair]} · ${metrics(row)}`;
+        const description = document.createElement("div");
+        const part = text("steering.part." + pair);
+        description.textContent = text("steering.poseRow", {part, range:formatClearanceRange(row)});
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = `Mostra il campione a ${mm.format(row.worst_sample_mm)} mm`;
-        button.setAttribute("aria-label", button.textContent + " · " + names[pair]);
+        button.textContent = text("fork-travel.sample", {compression:number(row.worst_sample_mm)});
+        button.setAttribute("aria-label", text("fork-travel.sampleLabel", {action:button.textContent, part}));
         button.addEventListener("click", () => {
           stop();
           select(row.worst_sample_index);
           slider.focus();
         });
-        item.append(text, button);
+        item.append(description, button);
         return item;
       });
       get("summary").replaceChildren(...summary);
@@ -121,7 +116,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
       }
       select(selected);
       get("result").hidden = false;
-      status.textContent = `${report.samples.length} pose calcolate. Le quote salvate restano invariate.`;
+      status.textContent = text("fork-travel.complete", {count:number(report.samples.length, 0)});
     } catch (error) {
       if (ticket !== sequence || !dialog.open) return;
       status.textContent = error.message;
@@ -141,7 +136,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
       return;
     }
     if (!paused) select(0);
-    play.textContent = "Metti in pausa";
+    play.textContent = text("fork-travel.pause");
     playback = setInterval(() => {
       const next = slider.valueAsNumber + 1;
       select(next);

@@ -710,3 +710,9 @@ I token all’inizio di `studio.css` governano superfici, testo, focus, selezion
 La baseline è il commit `8933bbb`. Le schermate usano `tests/fixtures/core_contract/v1/assembly_flat.json`. La prova `exerciseStudioVisualIdentity` verifica la dimensione resa della quota BB, il focus e gli stati con colori forzati, le tre trame dello sterzo, la modifica della ruota e l’assenza di scorrimento orizzontale. Passata a 1366, 390 e 720 px e con Chrome a zoom reale 200%. La preferenza per movimento ridotto annulla le transizioni dei comandi. Le riproduzioni di studio partono su richiesta.
 
 Alternando l’altezza della gomma fra 42 e 43 mm, su dodici modifiche dopo il riscaldamento la mediana tra immissione e anteprima è rimasta 125 ms su desktop. A 390 px è passata da 125 a 124 ms. La misura locale include il ritardo di aggiornamento già presente e riguarda questo solo flusso. Restano le prove con lettori di schermo e con progetti più estesi. L’aggiornamento è di presentazione e mantiene i contratti di progetto e di esportazione.
+
+## Lingua degli studi di ingombro
+
+Sterzata, corsa della forcella e inclinazione seguono la lingua di Studio per comandi, legenda, risultati e nomi accessibili. Le quote visualizzate seguono la convenzione decimale della lingua. Il GIF dello sterzo usa la stessa lingua per le scritte dei fotogrammi. L’operazione `studio.steering_animation` accetta `language: "it"` o `"en"`; senza il campo restituisce le scritte storiche. Pose, camera, ingombri e documento sono identici tra le lingue. I messaggi generici del motore possono ancora usare la propria lingua.
+
+Le prove includono ripresa da un angolo non valido, scansione e posa critica, GIF con due angoli distinti, inclinazione e fine corsa. Verificati tastiera, assenza di scorrimento orizzontale e ritorno al controllo a 1366, 390 e 720 px e con zoom reale al 200%. La prova nativa confronta pose e camera nelle due lingue.

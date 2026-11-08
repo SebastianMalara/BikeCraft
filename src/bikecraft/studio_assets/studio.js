@@ -219,12 +219,13 @@ const cockpitPanel = disclosure("panel-cockpit", "panel.cockpit", "cockpit");
 const steeringEntry = document.createElement("button");
 steeringEntry.id = "open-steering";
 steeringEntry.type = "button";
-steeringEntry.textContent = "Studia la sterzata";
+bindMessage(steeringEntry, "steering.entry");
 steeringEntry.disabled = true;
 cockpitPanel.append(steeringEntry);
 const steering = bindSteering({
   entry: steeringEntry,
   dialog: $("#steering-dialog"),
+  language: () => preferences.current().ui_language,
   currentDocument: () => documentState,
   requestAnimation: drawingRequest,
   download, onCoreError: onExportCoreError,

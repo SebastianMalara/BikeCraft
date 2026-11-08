@@ -1,5 +1,7 @@
 //! Render sampled steering poses with one orthographic plan camera.
-use super::{comparison::union, convex_hull, p, sheet::document_revision};
+use super::{
+    comparison::union, convex_hull, drawing_language, p, sheet::document_revision, Language,
+};
 use bikecraft_core::{
     assembly, documents, solve_steering_document, steering_pose, CoreError, CoreResult, Resources,
 };
@@ -25,6 +27,7 @@ struct Request {
     frame_count: usize,
     #[serde(default)]
     analysis: Analysis,
+    language: Option<Value>,
 }
 
 fn default_frames() -> usize {
@@ -124,16 +127,22 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         to_deg,
         frame_count,
         analysis,
+        language,
     } = serde_json::from_value(payload.clone()).map_err(|_| {
         invalid(
             "/payload",
             "Indica il progetto, gli angoli dello sterzo e le impostazioni della sequenza.",
         )
     })?;
+    let english = matches!(drawing_language(language.as_ref())?, Language::En);
     if !(2..=48).contains(&frame_count) {
         return Err(invalid(
             "/payload/frame_count",
-            "Scegli da 2 a 48 fotogrammi.",
+            if english {
+                "Choose 2 to 48 frames."
+            } else {
+                "Scegli da 2 a 48 fotogrammi."
+            },
         ));
     }
     let front = matches!(analysis, Analysis::Front);
@@ -142,12 +151,23 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         if !(-limit..=limit).contains(&value) {
             return Err(invalid(
                 path,
-                format!("Scegli un angolo da −{limit}° a +{limit}°."),
+                if english {
+                    format!("Choose an angle from −{limit}° to +{limit}°.")
+                } else {
+                    format!("Scegli un angolo da −{limit}° a +{limit}°.")
+                },
             ));
         }
     }
     if from_deg == to_deg {
-        return Err(invalid("/payload/to_deg", "Scegli due angoli distinti."));
+        return Err(invalid(
+            "/payload/to_deg",
+            if english {
+                "Choose two distinct angles."
+            } else {
+                "Scegli due angoli distinti."
+            },
+        ));
     }
     let normalized = if document.get("assembly_version").is_some() {
         assembly::normalize(&document)?
@@ -178,8 +198,19 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let camera @ [x, y, w, h] = bounds.expect("at least two frames");
     let title_x = x + 15.;
     let title_y = y + 27.;
+    let (title, label) = if english {
+        ("Steering plan view", "Steering")
+    } else {
+        ("Pianta dello sterzo", "Sterzo")
+    };
     let frames: Vec<_> = stations.into_iter().map(|(angle,body)| {
-        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.3} {y:.3} {w:.3} {h:.3}"><title>Pianta dello sterzo</title><text x="{title_x:.3}" y="{title_y:.3}" font-family="system-ui" font-size="20" fill="#254938">Sterzo {angle:.1}°</text>{body}</svg>"##)
+        let angle_text = format!("{angle:.1}");
+        let angle_text = if !english && language.is_some() {
+            angle_text.replace('.', ",")
+        } else {
+            angle_text
+        };
+        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.3} {y:.3} {w:.3} {h:.3}"><title>{title}</title><text x="{title_x:.3}" y="{title_y:.3}" font-family="system-ui" font-size="20" fill="#254938">{label} {angle_text}°</text>{body}</svg>"##)
     }).collect();
     Ok(
         json!({"revision":document_revision(&normalized),"camera":"plan_xy","view_box":camera,
