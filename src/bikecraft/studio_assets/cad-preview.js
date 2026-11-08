@@ -207,7 +207,10 @@ export function bindCadPreview({entry, dialog, current}) {
     dialog.showModal();
     load();
   });
-  retry.addEventListener("click", load);
+  retry.addEventListener("click", () => {
+    status.focus();
+    load();
+  });
   byId("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
     controller?.abort();
@@ -221,7 +224,7 @@ export function bindCadPreview({entry, dialog, current}) {
   new ResizeObserver(draw).observe(canvas);
   canvas.addEventListener("keydown", event => {
     const moves = {ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14]};
-    if (event.key in moves) rotate(...moves[event.key]);
+    if (Object.hasOwn(moves, event.key)) rotate(...moves[event.key]);
     else if (event.key === "+" || event.key === "=") scaleBy(1.2);
     else if (event.key === "-") scaleBy(1 / 1.2);
     else if (event.key === "0") reset();

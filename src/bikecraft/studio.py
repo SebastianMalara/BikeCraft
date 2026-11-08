@@ -68,6 +68,7 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
+    "/cad-preview.js": ("cad-preview.js", "text/javascript; charset=utf-8"),
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
     "/construction-export.js": ("construction-export.js", "text/javascript; charset=utf-8"),
     "/drawing-comparison.js": ("drawing-comparison.js", "text/javascript; charset=utf-8"),
@@ -294,7 +295,10 @@ def make_server(document, port):
                                 jobs.artifact(*native_target)
                             finally:
                                 mesh_lock.release()
-                            self.send_data(200, data, "text/plain; charset=utf-8")
+                            try:
+                                self.send_data(200, data, "text/plain; charset=utf-8")
+                            except (BrokenPipeError, ConnectionResetError):
+                                pass  # The viewport can cancel a fetch when its dialog closes.
                             return
                         path = jobs.artifact(*target)
                         data = path.read_bytes()

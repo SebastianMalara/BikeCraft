@@ -4370,6 +4370,76 @@ async function exerciseBuildJobs(page, english = false) {
   assert.equal(missingToken, false);
 }
 
+async function exerciseCadPreview(page) {
+  await setBuildTestEnglish(page);
+  const baseline = await page.evaluate(() => window.__lastPreview.document);
+  const mesh = 'o top_tube\nv -40 -10 -10\nv 40 -10 -10\nv 0 10 40\nvn 0 -1 0\nf 1//1 2//1 3//1\n';
+  const inputs = [];
+  await page.route('**/api/build/start', route => {
+    inputs.push(route.request().postDataJSON());
+    return route.fulfill({json:{job_id:'mesh-test', status:'complete', input_sha256:'b'.repeat(64),
+      attempt:1, body_count:1, download:{native:'/download/mesh-test/native', step:'/download/mesh-test/step',
+        mesh:'/download/mesh-test/mesh'}}});
+  });
+  let meshRequests = 0;
+  await page.route('**/download/mesh-test/mesh', route => {
+    meshRequests++;
+    if (meshRequests === 1) return route.fulfill({status:503,json:{code:'mesh_unavailable'}});
+    return route.fulfill({contentType:'text/plain; charset=utf-8',body:mesh});
+  });
+  await page.evaluate(() => {
+    window.__cadFrames = [];
+    const original = WebGLRenderingContext.prototype.drawArrays;
+    WebGLRenderingContext.prototype.drawArrays = function(mode, first, count) {
+      original.call(this, mode, first, count);
+      if (this.canvas.id !== 'cad-preview-canvas') return;
+      const program = this.getParameter(this.CURRENT_PROGRAM);
+      window.__cadFrames.push({
+        count,
+        orbit: Array.from(this.getUniform(program,this.getUniformLocation(program,'orbit'))),
+        fit: Array.from(this.getUniform(program,this.getUniformLocation(program,'fit'))),
+      });
+    };
+  });
+
+  const entry = page.getByRole('button',{name:'Explore 3D model'});
+  assert.equal(await entry.count(),0);
+  await page.locator('#build').press('Enter');
+  await entry.waitFor();
+  assert.equal(meshRequests,0);
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'CAD preview'});
+  await dialog.getByRole('status').filter({hasText:'Preview unavailable.'}).waitFor();
+  assert.equal(await dialog.locator('canvas').isVisible(),false);
+  await dialog.getByRole('button',{name:'Retry',exact:true}).press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'}).waitFor();
+  const canvas = dialog.getByRole('img',{name:'Interactive CAD model'});
+  assert.equal(await canvas.isVisible(),true);
+  const lastFrame = () => page.evaluate(()=>window.__cadFrames.at(-1));
+  const first = await lastFrame();
+  assert.equal(first.count,3);
+  await canvas.press('ArrowRight');
+  assert.notDeepEqual((await lastFrame()).orbit,first.orbit);
+  await canvas.press('+');
+  assert.ok((await lastFrame()).fit[0] > first.fit[0]);
+  await canvas.press('0');
+  assert.deepEqual(await lastFrame(),first);
+  await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),baseline);
+  assert.equal(meshRequests,2);
+  assert.equal(inputs.length,1);
+
+  const reach = page.locator('#field-reach');
+  const modifiedReach = Number(await reach.inputValue()) + 2;
+  await editAndReadPreview(page,()=>reach.fill(String(modifiedReach)));
+  await entry.press('Enter');
+  assert.match(await dialog.locator('#cad-preview-stale').innerText(),/earlier revision/i);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseBuildUpdates(page, english = false) {
   const label = (it, en) => english ? en : it;
   const starts = [];
@@ -8335,6 +8405,13 @@ async function run() {
     updatePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(updatePage);
     await exerciseBuildUpdates(updatePage);
+    const cadPreviewPage = await browser.newPage({viewport:{width:390,height:844}});
+    cadPreviewPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(cadPreviewPage);
+    await cadPreviewPage.goto(studioUrl.href);
+    await waitUntilReady(cadPreviewPage);
+    await exerciseCadPreview(cadPreviewPage);
+    await cadPreviewPage.close();
     for (const exercise of [exerciseBuildJobs, exerciseBuildUpdates]) {
       const buildContext = await browser.newContext({viewport:{width:390,height:844}});
       const buildEnglish = await buildContext.newPage();
