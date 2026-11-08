@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -21,6 +22,10 @@ from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad, miters_cad
 
 class BuildValidationError(RuntimeError):
     """CAD output failed an independent geometric or artifact check."""
+
+
+class StepBodyMismatch(BuildValidationError):
+    """A well-formed reopened body did not match its native geometry."""
 
 
 MASS_CSV_COLUMNS = ('row_type','id','label','category','variant','quantity','status',
@@ -749,7 +754,40 @@ def _validate_mechanical_bounds(assembly, measurements, family):
     return checks
 
 
-def validate_step_roundtrip(original, reopened, *, single_shell_bodies=(), miter_bounds=None):
+def _bbox_error(a, b):
+    return max(abs(x - y) for edge in ('min', 'max') for x, y in zip(a[edge], b[edge]))
+
+
+async def _certify_step_seatstays(call, geometry, original, reopened):
+    """Check the exact annulus only when the STEP kernel's volume disagrees."""
+    if geometry.get('rear_triangle'):
+        return {}
+    proofs = {}
+    native = {body['name']: body for body in original['bodies']}
+    step_names = Counter(body['name'] for body in reopened['bodies'])
+    for side, stay in geometry.get('study_proxies', {}).get('seatstays', {}).items():
+        name = side + '_seatstay_PROXY'
+        source = native.get(name)
+        if not source or source.get('kernel', {}).get('shells') != 1:
+            continue
+        native_volume = source['volume_mm3']
+        radius, wall = stay['od'] / 2, stay['wall']
+        expected = math.pi * wall * (2 * radius - wall) * math.dist(stay['start'], stay['end'])
+        if abs(native_volume - expected) > .001 * expected:
+            continue
+        for candidate in reopened['bodies']:
+            if (step_names[candidate['name']] != 1 or candidate.get('kernel', {}).get('shells') != 1
+                    or _bbox_error(source['bbox'], candidate['bbox']) > .1
+                    or abs(candidate['volume_mm3'] - native_volume) <= .001 * native_volume):
+                continue
+            topology = await call('body_topology', {'body': candidate['name'], 'faces': 'all'})
+            proof = rear_triangle_cad.straight_seatstay_volume(stay, topology)
+            if proof and abs(proof['volume_mm3'] - expected) <= .001 * expected:
+                proofs[name, candidate['name']] = proof
+    return proofs
+
+
+def validate_step_roundtrip(original, reopened, *, single_shell_bodies=(), miter_bounds=None, volume_proofs=None):
     """Match reopened bodies geometrically; STEP import may rename bodies."""
     def valid_body(body):
         if (not isinstance(body, dict) or body.get('closed') is not True or
@@ -776,14 +814,16 @@ def validate_step_roundtrip(original, reopened, *, single_shell_bodies=(), miter
     remaining = list(imported)
     checks = []
     miter_bounds = miter_bounds or {}
+    volume_proofs = volume_proofs or {}
     for body in source:
         bounds = miter_bounds.get(body['name'])
         if bounds and miters_cad.stock_bound_error(body['bbox'], bounds) > .1:
             raise BuildValidationError(f"{body['name']}: native bounds violate the uncut stock envelope")
         def errors(candidate):
-            bbox_error = max(abs(a-b) for edge in ('min', 'max')
-                             for a, b in zip(body['bbox'][edge], candidate['bbox'][edge]))
-            volume_error = abs(candidate['volume_mm3'] - body['volume_mm3']) / body['volume_mm3']
+            bbox_error = _bbox_error(body['bbox'], candidate['bbox'])
+            proof = volume_proofs.get((body['name'], candidate['name']))
+            volume = proof['volume_mm3'] if proof else candidate['volume_mm3']
+            volume_error = abs(volume - body['volume_mm3']) / body['volume_mm3']
             return bbox_error, volume_error
         candidates = [(errors(candidate), index, candidate) for index, candidate in enumerate(remaining)
                       if candidate.get('closed') is True]
@@ -792,15 +832,20 @@ def validate_step_roundtrip(original, reopened, *, single_shell_bodies=(), miter
                    and (miters_cad.stock_bound_error(candidate['bbox'], bounds) <= .1 if bounds else err[0] <= .1)
                    and (body['name'] not in single_shell_bodies or candidate.get('kernel', {}).get('shells') == 1)]
         if not matches:
-            raise BuildValidationError(f"{body['name']}: no closed STEP body matches its bounds, volume and required shell count")
+            raise StepBodyMismatch(f"{body['name']}: no closed STEP body matches its bounds, volume and required shell count")
         err, index, candidate = min(matches, key=lambda match: (match[0][0], match[0][1]))
         remaining.pop(index)
         checks.append({'body':body['name'], 'step_body':candidate['name'], 'max_bbox_error_mm':err[0],
                        'relative_volume_error':err[1], 'closed':True, 'passed':True})
+        if proof := volume_proofs.get((body['name'], candidate['name'])):
+            checks[-1]['volume_basis'] = 'exact_cylinders_caps_and_rims'
+            checks[-1]['volume_proof'] = proof
+            checks[-1]['step_measured_volume_mm3'] = candidate['volume_mm3']
+            checks[-1]['native_measured_volume_mm3'] = body['volume_mm3']
         if bounds:
             checks[-1]['bounds_method'] = 'uncut_envelope_and_anchored_extrema'
             checks[-1]['max_stock_bound_error_mm'] = miters_cad.stock_bound_error(candidate['bbox'], bounds)
-        if body['name'] in single_shell_bodies:
+        if proof or body['name'] in single_shell_bodies:
             checks[-1]['shells'] = candidate['kernel']['shells']
     return {'units':'mm', 'body_checks':checks, 'bbox_tolerance_mm':.1,
             'relative_volume_tolerance':.001, 'datum_validation':
@@ -970,9 +1015,10 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         single_shell_bodies.update(('Head_tube_PROXY','BB_shell_PROXY'))
                     if plan['geometry'].get('rear_triangle'):
                         single_shell_bodies.update(rear_triangle_cad.expected_bodies(plan['geometry']['rear_triangle']))
-                    async def verify_roundtrip(reopened):
+                    async def verify_roundtrip(reopened, *, volume_proofs=None):
                         roundtrip = validate_step_roundtrip(measurements, reopened,
-                            single_shell_bodies=single_shell_bodies, miter_bounds=miter_bounds)
+                            single_shell_bodies=single_shell_bodies, miter_bounds=miter_bounds,
+                            volume_proofs=volume_proofs)
                         for check in roundtrip['body_checks']:
                             miters = miter_cuts.get(check['body'])
                             if not miters: continue
@@ -992,7 +1038,13 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     await call('open', {'path':str(step_path)})
                     reopened = await call('measure', {})
                     write('step-measurements.json', reopened)
-                    step_check = await verify_roundtrip(reopened)
+                    try:
+                        step_check = await verify_roundtrip(reopened)
+                    except StepBodyMismatch:
+                        proofs = await _certify_step_seatstays(call, plan['geometry'], measurements, reopened)
+                        if not proofs:
+                            raise
+                        step_check = await verify_roundtrip(reopened, volume_proofs=proofs)
                     validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
                     if miter_cuts:
                         validation['miter_joints'] = plan['miter_joints']

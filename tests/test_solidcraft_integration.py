@@ -15,6 +15,7 @@ pytestmark=pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reaso
 @pytest.mark.parametrize('spec',[
     FrameSpec(),
     FrameSpec(reach=402,seat_bend_offset=0,top_tube={'code':'ZONL12670','trim_start':15,'reverse':True}),
+    FrameSpec(seat_length=450, seat_bend_offset=0),  # tilted seatstays that expose STEP volume integration drift
     FrameSpec(chainstay_layout='tubular',chainstay=426,bb_drop=88,bb_od=52,bb_bore=47,
               rear_tire_width=55.88,top_tube={'code':'SLFG11600','trim_start':20},
               down_tube={'code':'SLFG12670','trim_start':10}),

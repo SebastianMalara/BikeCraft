@@ -28,6 +28,8 @@ Le prove richieste coprono tutte le famiglie già modellate: telaio con profili 
 
 La pubblicazione richiede feature sane, sketch vincolati, corpi chiusi e le verifiche analitiche già usate nelle build nuove. Si salvano e riaprono nativo e STEP; il rapporto delle identità viene verificato sulla riapertura nativa. Sorgente e risultato sono legati ai rispettivi documenti e manifest. Un fallimento, un annullamento o un timeout non pubblicano un risultato valido e non alterano gli artefatti sorgente.
 
+Per i foderi alti dritti di sezione circolare costante, uno scarto di volume alla riapertura STEP può attivare una verifica geometrica. BikeCraft confronta assi, raggi, estremità piane e bordi circolari completi del singolo solido chiuso. Calcola il volume da quelle misure e registra in `validation.json` sia la verifica analitica sia i volumi riportati dal kernel. Il limite di scarto relativo resta 0,1%. I foderi personalizzati e lavorati seguono i propri controlli di riapertura.
+
 ## UX
 
 Il primo percorso resta «Genera 3D». Con una generazione verificata associata al progetto, «Aggiorna 3D» mostra la revisione sorgente e permette di scegliere l'aggiornamento oppure una generazione da zero. Si applica la [UX-SOP](studio-ux.md): dettagli su richiesta, focus e tastiera, errori recuperabili, annulla/ripeti del job e separazione tra documento in modifica e revisione esportata. Il rapporto presenta la continuità effettiva; le copie precedenti restano raggiungibili. Aprire un progetto diverso non gli attribuisce automaticamente la sorgente del progetto precedente.

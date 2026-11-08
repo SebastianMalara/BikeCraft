@@ -9,6 +9,69 @@ def _command(command_id, **params):
     return {'command': command_id, 'params': params}
 
 
+def straight_seatstay_volume(stay, topology):
+    """Certify the volume of a reopened, uncut annulus from exact STEP faces and rims."""
+    tolerance = .001  # mm, for analytic surface and edge witnesses
+    start, end = stay['start'], stay['end']
+    length = math.dist(start, end)
+    axis = unit(sub(end, start))
+    outer = stay['od'] / 2
+    inner = outer - stay['wall']
+
+    def near(a, b):
+        return math.isclose(a, b, rel_tol=0, abs_tol=tolerance)
+
+    def local(point):
+        relative = sub(point, start)
+        along = dot(relative, axis)
+        return along, sub(relative, scale(axis, along))
+
+    faces = topology.get('faces', [])
+    if len(faces) != 4 or not all(face.get('exact') is True for face in faces):
+        return None
+    cylinders = sorted((face['cylinder'] for face in faces if face.get('cylinder')),
+                       key=lambda cylinder: cylinder['radius'])
+    caps = sorted((local(face['point'])[0], dot(face['plane_normal'], axis))
+                  for face in faces if face.get('plane_normal'))
+    if len(cylinders) != 2 or len(caps) != 2:
+        return None
+    radii = [cylinder['radius'] for cylinder in cylinders]
+    for cylinder, expected_radius in zip(cylinders, (inner, outer)):
+        if (not near(cylinder['radius'], expected_radius)
+                or not math.isclose(abs(dot(cylinder['axis'], axis)), 1, rel_tol=0, abs_tol=1e-6)
+                or not near(norm(local(cylinder['origin'])[1]), 0)):
+            return None
+    (lo, lower_normal), (hi, upper_normal) = caps
+    if (not near(lo, 0) or not near(hi, length)
+            or not math.isclose(lower_normal, -1, rel_tol=0, abs_tol=1e-6)
+            or not math.isclose(upper_normal, 1, rel_tol=0, abs_tol=1e-6)):
+        return None
+
+    rims = {(cap, radius): 0. for cap in (lo, hi) for radius in radii}
+    for edge in topology.get('edges', []):
+        points = [local(edge[key]) for key in ('start', 'mid', 'end')]
+        rim = next((key for key in rims
+                    if all(near(along, key[0]) and near(norm(radial), key[1]) for along, radial in points)), None)
+        if rim is not None:
+            # Edge length is sampled by the kernel too. The three points on
+            # each analytic circle give its angular span without that estimate.
+            u, v, w = (point[1] for point in points)
+            rims[rim] += math.atan2(norm(cross(u, v)), dot(u, v)) + math.atan2(norm(cross(v, w)), dot(v, w))
+            continue
+        # A periodic cylindrical face can expose a straight seam from cap to cap.
+        (a, u), (middle, v), (b, w) = points
+        if (not near(min(a, b), lo) or not near(max(a, b), hi)
+                or not near(middle, (lo + hi) / 2) or not near(edge['length'], hi - lo)
+                or not near(norm(sub(u, v)), 0) or not near(norm(sub(u, w)), 0)
+                or not any(near(norm(u), radius) for radius in radii)):
+            return None
+    if not all(near(sweep * radius, math.tau * radius) for (_, radius), sweep in rims.items()):
+        return None
+    return {'volume_mm3': math.pi * (radii[1]**2 - radii[0]**2) * (hi - lo),
+            'inner_radius_mm': radii[0], 'outer_radius_mm': radii[1], 'length_mm': hi - lo,
+            'geometry_tolerance_mm': tolerance}
+
+
 def stay_commands(role, stay):
     name = 'rear_' + role
     commands = []
