@@ -49,8 +49,6 @@ def test_pedal_height_rejects_competing_inputs_and_respects_locks(core):
     selection = {'bb_mode':'pedal_axle_height'}
     core('project.geometry', {'document':frame,'constraints':selection}, 'requires a mounted drivetrain')
     doc = core('assembly.drivetrain', {'document':frame})['document']
-    core('project.geometry', {'document':doc,'constraints':{**selection, 'rear_mode':'rear_wheel_gap'}},
-         'Rear wheel gap and pedal axle height')
     active = core('project.geometry', {'document':doc,'constraints':{**selection,'locked_fields':['bb_drop']}})['document']
     core('assembly.drivetrain', {'document':active,'changes':{'crank_length_mm':178}}, 'Locked geometry')
     core('project.geometry', {'document':active,'changes':{'bb_drop':72}}, 'BB drop is derived')

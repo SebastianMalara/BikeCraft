@@ -1925,8 +1925,8 @@ const rearGapReasons = new Map([
   ["Seat tube bend radius must exceed its radius", "Il raggio di piega del piantone deve superare il raggio della sua sezione."],
   ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
   ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
-  ["Rear wheel gap and BB height cannot be controlled together", "Per impostare la distanza ruota–piantone, scegli BB drop come riferimento del movimento centrale."],
-  ["Rear wheel gap and pedal axle height cannot be controlled together", "Per impostare la distanza ruota–piantone, scegli BB drop come riferimento del movimento centrale."],
+  ["Rear wheel gap and ground height have no unique valid solution", "Nessuna posizione univoca per questa distanza e altezza. Prova quote più vicine a quelle precedenti."],
+  ["Chainstay and BB drop are derived from rear gap and ground height", "Carro diretto e BB drop sono calcolati dalla distanza ruota–piantone e dall’altezza."],
   ["Pedal axle height requires a mounted drivetrain", "Aggiungi la trasmissione per impostare l’altezza minima dell’asse pedale."],
   ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
   ["Rear wheel gap is outside the supported branch", "Distanza fuori dal campo calcolabile. Inserisci un valore più vicino alla quota precedente."],
@@ -1937,6 +1937,9 @@ function geometryErrorMessage(error) {
   const message = error.message;
   if (message.startsWith("Seat joint inset must keep")) {
     return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
+  }
+  if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*bb_drop/.test(message)) {
+    return "Il BB drop è bloccato. Sbloccalo nelle quote calcolate per modificare la distanza o l’altezza.";
   }
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
     return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
@@ -1990,7 +1993,6 @@ for (const [title, entries] of groups) {
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
       [["bb_drop", "BB drop"], ["bb_height", "Altezza da terra"], [pedalHeightKey, "Pedale al punto più basso"]],
       (value) => {
-        if (constraints.rear_mode === rearGapKey) return "Con la distanza ruota–piantone il riferimento del BB è il drop rispetto all’asse posteriore.";
         if (value === pedalHeightKey) return "Altezza da terra dell’asse pedale nel punto più basso della rotazione. Rimane fissa cambiando ruote o lunghezza pedivella.";
         return "Il drop è riferito all’asse posteriore. L’altezza da terra considera ruote e assetto."
           + (documentState?.drivetrain ? "" : " Aggiungi una trasmissione per usare l’altezza dell’asse pedale.");
@@ -2651,10 +2653,9 @@ function syncGeometry(spec, wheels) {
   frontSelector.querySelector(`option[value="${handMode}"]`).disabled = !handsAvailable;
   handContactLink.hidden = !handsAvailable || constraints.mode !== handMode;
   modeSelectors.get("rear_mode").select.querySelector('option[value="rear_wheel_gap"]').disabled =
-    !gapDrives && (!gapAvailable || constraints.bb_mode !== "bb_drop");
-  modeSelectors.get("bb_mode").select.querySelector('option[value="bb_height"]').disabled = gapDrives;
+    !gapDrives && !gapAvailable;
   const pedalAvailable = Number.isFinite(geometryControls[pedalHeightKey]);
-  modeSelectors.get("bb_mode").select.querySelector(`option[value="${pedalHeightKey}"]`).disabled = gapDrives || !pedalAvailable;
+  modeSelectors.get("bb_mode").select.querySelector(`option[value="${pedalHeightKey}"]`).disabled = !pedalAvailable;
   const gapDetail = geometryControls.rear_wheel_gap_detail;
   const gapBody = rearGapBodies.get(gapDetail?.limiting_body);
   const gapReason = rearGapReasons.get(gapDetail?.reason) ?? "Misura non disponibile per questa geometria.";
@@ -2663,7 +2664,7 @@ function syncGeometry(spec, wheels) {
     gapAvailable && gapBody ? "Profilo più vicino: " + gapBody + "." : null,
     gapAvailable && geometryControls[rearGapKey] < 0 ? "Il valore negativo indica sovrapposizione nel modello." : null,
     !gapAvailable ? gapReason : null,
-    !gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? "Per impostare la distanza, scegli BB drop." : null,
+    gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? "Distanza e altezza pilotano insieme carro e BB drop." : null,
     gapDrives && gapAvailable ? "Per trascinare l’asse posteriore, scegli Carro diretto." : null,
     gapDrives && !gapAvailable ? "Per modificare il carro, scegli Carro diretto o Carro orizzontale." : null,
   ].filter(Boolean).join(" ");

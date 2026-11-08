@@ -104,6 +104,62 @@ impl Edge {
         x
     }
 }
+// The rear axle is constrained to one line at the chosen height above ground.
+struct AxleLine {
+    normal: P,
+    tangent: P,
+    level: f64,
+    parameters: Vec<f64>,
+    coincident_offset: bool,
+}
+
+impl AxleLine {
+    fn point(&self, along: f64) -> P {
+        add(mul(self.normal, self.level), mul(self.tangent, along))
+    }
+
+    fn intersect_circle(&mut self, center: P, radius: f64) {
+        let offset = (dot(center, self.normal) - self.level).abs();
+        if offset <= radius + 1e-10 {
+            let span = ((radius - offset).max(0.) * (radius + offset)).sqrt();
+            let along = dot(center, self.tangent);
+            self.parameters.extend([along - span, along + span]);
+        }
+    }
+
+    fn intersect_line(&mut self, normal: P, level: f64) {
+        let denominator = dot(normal, self.tangent);
+        let difference = level - self.level * dot(normal, self.normal);
+        if denominator.abs() > 1e-12 {
+            self.parameters.push(difference / denominator);
+        } else if difference.abs() <= 1e-9 {
+            self.coincident_offset = true;
+        }
+    }
+
+    fn intersect_edge_offset(&mut self, edge: &Edge, distance: f64) {
+        let (a, b) = edge.endpoints();
+        // Endpoints are candidates where the orthogonal projection leaves a finite edge.
+        for point in [a, b] {
+            self.intersect_circle(point, distance);
+        }
+        match *edge {
+            Edge::Line(_, _) => {
+                let [x, z] = sub(b, a);
+                let normal = mul([-z, x], 1. / x.hypot(z));
+                let level = dot(a, normal);
+                self.intersect_line(normal, level - distance);
+                self.intersect_line(normal, level + distance);
+            }
+            Edge::Arc { center, r, .. } => {
+                self.intersect_circle(center, r + distance);
+                if r >= distance {
+                    self.intersect_circle(center, r - distance);
+                }
+            }
+        }
+    }
+}
 struct Outline {
     edges: Vec<Edge>,
     left: f64,
@@ -304,6 +360,73 @@ pub fn inverse(spec: &FrameSpec, target: f64) -> Result<f64, &'static str> {
         }
     }
     Ok(((lo + hi) / 2.).hypot(drop))
+}
+
+pub(crate) fn inverse_on_axle_line(
+    spec: &FrameSpec,
+    target: f64,
+    normal: P,
+    level: f64,
+    front: P,
+) -> Result<Vec<P>, &'static str> {
+    let outline = build(spec)?;
+    let distance = outline.tire + target;
+    if !(0. < distance && distance < 700. - outline.bb) {
+        return Err("Rear wheel gap is outside the supported branch");
+    }
+    let tangent = [normal[1], -normal[0]];
+    let ahead = dot(front, tangent);
+    let mut line = AxleLine {
+        normal,
+        tangent,
+        level,
+        parameters: Vec::new(),
+        coincident_offset: false,
+    };
+    line.intersect_circle([0., 0.], outline.bb + distance);
+    for edge in &outline.edges {
+        line.intersect_edge_offset(edge, distance);
+    }
+    if line.coincident_offset {
+        // An offset segment can lie on the axle line. Partition at the feature
+        // intersections and model limits to detect an interval of solutions.
+        line.parameters.push(ahead);
+        line.intersect_line([1., 0.], outline.left);
+        for drop in [-100., 150.] {
+            line.intersect_line([0., 1.], drop);
+        }
+        for chain in [200., 700.] {
+            line.intersect_circle([0., 0.], chain);
+        }
+        line.parameters.sort_by(f64::total_cmp);
+        let interiors: Vec<_> = line
+            .parameters
+            .windows(2)
+            .flat_map(|p| {
+                let span = p[1] - p[0];
+                [p[0] + span / 3., p[1] - span / 3.]
+            })
+            .collect();
+        line.parameters.extend(interiors);
+    }
+    // Infinite offsets generate extra roots. Keep only solutions of the
+    // original finite-outline distance in the same supported rear branch.
+    Ok(line
+        .parameters
+        .iter()
+        .filter(|&&t| t.is_finite() && t < ahead)
+        .map(|&t| line.point(t))
+        .filter(|&p| {
+            // Reject extraneous roots outside the chainstay range before measuring.
+            norm(p) > 200.
+                && norm(p) < 700.
+                && outline.measure(p).is_ok_and(|value| {
+                    value["rear_wheel_gap_mm"]
+                        .as_f64()
+                        .is_some_and(|gap| (gap - target).abs() <= 1e-7)
+                })
+        })
+        .collect())
 }
 
 #[cfg(test)]

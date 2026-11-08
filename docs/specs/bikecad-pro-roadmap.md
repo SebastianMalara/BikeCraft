@@ -59,7 +59,7 @@ Il flusso telaio della prima tappa include ora le prove seguenti. Le issue #12 e
 | --- | --- |
 | Creare e riaprire | Preset personalizzato, strada, gravel e MTB rigida, nome e provenienza delle quote. JSON riapribile con modalità e blocchi persistenti. |
 | Geometria anteriore | Reach/stack, orizzontale equivalente/stack, orizzontale equivalente/angolo e front center/lunghezza sterzo. Conversioni verificate sui riferimenti geometrici del modello. |
-| Carro e BB | Lunghezza carro diretta/orizzontale o [gap laterale ruota–piantone](rear-wheel-gap.md), BB drop o altezza da terra. Gap e altezza BB non sono ancora combinabili. Il calcolo delle quote a terra include assetto e raggi differenti; profili e rami non supportati sono espliciti. |
+| Carro e BB | Lunghezza carro diretta/orizzontale o [gap laterale ruota–piantone](rear-wheel-gap.md), BB drop o altezza da terra. Il gap si combina con altezza BB o altezza minima asse pedale, con trasmissione montata per quest’ultima. Il calcolo delle quote a terra include assetto e raggi differenti; profili e rami non supportati sono espliciti. |
 | Bloccare quote | Blocchi per quote numeriche e blocco telaio. Gli edit diretti e indiretti passano dalla stessa transazione, usata da Studio, CLI e MCP. Un edit fallito conserva il documento precedente. |
 | Analizzare il modello | Viste laterale e in pianta, quote derivate nell’ispettore, trascinamento compatibile con modalità e blocchi. |
 | Importare quote | Anteprima CSV con preset esplicito, campi importati, valori assunti e avvisi prima dell’accettazione. Supporto delle tabelle e dell’export verticale del singolo modello. |

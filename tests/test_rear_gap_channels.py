@@ -84,3 +84,35 @@ async def test_mcp_gap_discovery_locked_failure_recovery_and_assembly(tmp_path):
             assert assembled['frame']['geometry']['rear_tire_height'] == geometry['rear_tire_height']
             reopened = await call('core_execute', {'request':{'contract_version':1, 'operation':'document.normalize', 'payload':{'document':assembled}}})
             assert reopened['ok'] and reopened['result']['document'] == assembled
+
+
+@pytest.mark.asyncio
+async def test_coupled_gap_and_pedal_height_via_cli_and_mcp(tmp_path):
+    from bikecraft.native_runtime import run, preview
+    frame = run('project.new', {'preset':'gravel'})['document']
+    document = run('assembly.drivetrain', {'document':frame})['document']
+    source = tmp_path/'assembly.json'
+    source.write_text(json.dumps(document))
+    original = source.read_bytes()
+    geometry = frame['geometry']
+    values = {'reach':geometry['reach'],'stack':geometry['stack'],'rear_wheel_gap':12,'pedal_axle_height':110}
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    result = subprocess.check_output([sys.executable,'-m','bikecraft.cli','geometry',str(source),
+        '--mode','reach_stack','--values',json.dumps(values)],env=env,text=True,timeout=30)
+    edited = json.loads(result)
+    assert source.read_bytes() == original
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('project_geometry',{'document':document,'mode':'reach_stack','values':values})
+        assert not response.isError
+        assert decode_result(response)['document'] == edited
+        response = await session.call_tool('project_geometry',{'document':edited,'drivetrain_changes':{'crank_length_mm':180}})
+        assert not response.isError
+        revised = decode_result(response)['document']
+    revised = run('project.geometry',{'document':revised,'wheel_changes':{'rear':{'tire_height_mm':60}}})['document']
+    controls = preview(revised)['controls']
+    assert controls['rear_wheel_gap'] == pytest.approx(12,abs=1e-7)
+    assert controls['pedal_axle_height'] == pytest.approx(110,abs=1e-7)
+    assert controls['bb_height'] == pytest.approx(290,abs=1e-7)
+    assert revised['frame']['geometry']['rear_tire_height'] == geometry['rear_tire_height']

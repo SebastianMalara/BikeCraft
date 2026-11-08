@@ -707,7 +707,7 @@ def main():
     documents['rear_gap_unsupported'] = oval_gap
     add('rear-gap-nonround', 'project.geometry', {'document':oval_gap, 'mode':'reach_stack', 'values':gap_values})
     add('rear-gap-overlap', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, 'rear_wheel_gap':-1}})
-    for label, extra in [('coupled-height', {'bb_height':300}), ('unreachable', {'rear_wheel_gap':-10000}),
+    for label, extra in [('unreachable', {'rear_wheel_gap':-10000}),
                          ('boolean', {'rear_wheel_gap':True}), ('overconstrained', {'chainstay':430})]:
         add('rear-gap-' + label, 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, **extra}})
     gap_locked = copy.deepcopy(straight_gap)
@@ -715,13 +715,24 @@ def main():
     add('rear-gap-locked', 'project.geometry', {'document':gap_locked, 'mode':'reach_stack', 'values':gap_values})
     add('rear-gap-mounted', 'project.geometry', {'document':assembly, 'mode':'reach_stack', 'values':gap_values,
         'wheel_changes':{'rear':{'tire_height_mm':60}}})
+    coupled_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
+                     'rear-gap-coupled-unreachable': False}
+    add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
+        'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
+    add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
+        'values':{**gap_values, 'pedal_axle_height':110}, 'wheel_changes':{'rear':{'tire_height_mm':60}}})
+    add('rear-gap-coupled-unreachable', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
+        'values':{**gap_values, 'bb_height':900}})
     binary = ROOT / 'target/release/bikecraft-core-cli'
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
+        if case['label'] in coupled_cases:
+            if response['ok'] != coupled_cases[case['label']]:
+                raise RuntimeError('Unexpected native coupled rear gap result: ' + case['label'])
+        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
             case['python'] = execute(case['request'])
         case['native'] = response
     rider_results = {case['label']:case['native'] for case in requests
@@ -744,7 +755,7 @@ def main():
     for label in ('straight', 'legacy', 'curved', 'overlap', 'mounted'):
         if not by_label['rear-gap-' + label]['ok']:
             raise RuntimeError('A supported rear gap fixture failed: ' + label)
-    for label in ('nonround', 'coupled-height', 'unreachable', 'boolean', 'overconstrained', 'locked'):
+    for label in ('nonround', 'unreachable', 'boolean', 'overconstrained', 'locked'):
         if by_label['rear-gap-' + label]['ok']:
             raise RuntimeError('An unsupported rear gap request was accepted: ' + label)
     for label, status in [('library-inspect','matching'), ('library-inspect-modified','modified'),

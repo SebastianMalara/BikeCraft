@@ -100,20 +100,25 @@ fn bb_height(g: &Value) -> CoreResult<f64> {
     let theta = ((rf - rr) / dx.hypot(dz)).asin() - dz.atan2(dx);
     Ok(rr - (rx * theta.sin() + drop * theta.cos()))
 }
-fn inverse_bb(g: &Value, target: f64, rear: Option<f64>) -> CoreResult<f64> {
-    let fail = || err("BB height has no unique valid solution");
-    let (x, z) = axle(g)?;
-    let fr = number(g, "front_bsd")? / 2. + number(g, "front_tire_height")?;
-    let rr = number(g, "rear_bsd")? / 2. + number(g, "rear_tire_height")?;
-    let ratio = (fr - target) / x.hypot(z);
+fn ground_angles(front: (f64, f64), radius: f64, height: f64) -> Option<[f64; 2]> {
+    let (x, z) = front;
+    let ratio = (radius - height) / x.hypot(z);
     if !ratio.is_finite() || ratio.abs() > 1. + 1e-12 {
-        return Err(fail());
+        return None;
     }
     let alpha = ratio.clamp(-1., 1.).asin();
     let base = z.atan2(x);
+    Some([alpha - base, std::f64::consts::PI - alpha - base])
+}
+
+fn inverse_bb(g: &Value, target: f64, rear: Option<f64>) -> CoreResult<f64> {
+    let fail = || err("BB height has no unique valid solution");
+    let fr = number(g, "front_bsd")? / 2. + number(g, "front_tire_height")?;
+    let rr = number(g, "rear_bsd")? / 2. + number(g, "rear_tire_height")?;
+    let angles = ground_angles(axle(g)?, fr, target).ok_or_else(fail)?;
     let rv = rr - target;
     let mut candidates: Vec<f64> = Vec::new();
-    for angle in [alpha - base, std::f64::consts::PI - alpha - base] {
+    for angle in angles {
         let (sn, cs) = angle.sin_cos();
         let drops = if let Some(r) = rear {
             if cs.abs() < 1e-12 {
@@ -164,6 +169,57 @@ fn inverse_bb(g: &Value, target: f64, rear: Option<f64>) -> CoreResult<f64> {
     }
     Ok(candidates[0])
 }
+fn inverse_gap_and_height(g: &mut Value, gap: f64, height: f64) -> CoreResult<()> {
+    let fail = || err("Rear wheel gap and ground height have no unique valid solution");
+    let spec = models::frame_spec(g)?;
+    let front = axle(g)?;
+    let front_radius = spec.front_bsd / 2. + spec.front_tire_height;
+    let rear_radius = spec.rear_bsd / 2. + spec.rear_tire_height;
+    let angles = ground_angles(front, front_radius, height).ok_or_else(fail)?;
+    let mut solution: Option<(f64, f64)> = None;
+    for angle in angles {
+        let (sin, cos) = angle.sin_cos();
+        let points = crate::rear_gap::inverse_on_axle_line(
+            &spec,
+            gap,
+            [sin, cos],
+            rear_radius - height,
+            [front.0, front.1],
+        )
+        .map_err(err)?;
+        for [x, z] in points {
+            if !(-100. - 1e-10..=150. + 1e-10).contains(&z) {
+                continue;
+            }
+            let drop = z.clamp(-100., 150.);
+            let length = x.hypot(drop);
+            let mut candidate = g.clone();
+            set(&mut candidate, "bb_drop", drop)?;
+            set(&mut candidate, "chainstay", length)?;
+            if models::frame_spec(&candidate).is_err()
+                || !bb_height(&candidate).is_ok_and(|value| (value - height).abs() <= 1e-7)
+            {
+                continue;
+            }
+            if let Some((other_length, other_drop)) = solution {
+                if (other_length - length).abs().max((other_drop - drop).abs()) > 1e-7 {
+                    return Err(fail());
+                }
+            } else {
+                solution = Some((length, drop));
+            }
+        }
+    }
+    let (length, drop) = solution.ok_or_else(fail)?;
+    set(g, "bb_drop", drop)?;
+    set(g, "chainstay", length)
+}
+
+fn coupled_rear_gap(constraints: &Value) -> bool {
+    constraints["rear_mode"] == "rear_wheel_gap"
+        && (constraints["bb_mode"] == "bb_height" || constraints["bb_mode"] == "pedal_axle_height")
+}
+
 pub fn apply_geometry(
     document: &Value,
     payload: &Value,
@@ -389,11 +445,6 @@ pub(crate) fn apply_geometry_with_components(
         {
             return Err(err("Choose one control per rear/BB dimension"));
         }
-        if v.contains_key("rear_wheel_gap") && v.contains_key("bb_height") {
-            return Err(err(
-                "Rear wheel gap and BB height cannot be controlled together",
-            ));
-        }
         for k in v.keys() {
             number(values, k)?;
         }
@@ -471,6 +522,7 @@ pub(crate) fn apply_geometry_with_components(
         } else {
             None
         };
+        let coupled = coupled_rear_gap(&d["constraints"]);
         let g = &mut d["geometry"];
         if v.contains_key("chainstay") {
             set(g, "chainstay", number(values, "chainstay")?)?;
@@ -478,11 +530,11 @@ pub(crate) fn apply_geometry_with_components(
         if v.contains_key("bb_drop") {
             set(g, "bb_drop", number(values, "bb_drop")?)?;
         }
-        if v.contains_key("bb_height") {
+        if !coupled && v.contains_key("bb_height") {
             let drop = inverse_bb(g, number(values, "bb_height")?, rear)?;
             set(g, "bb_drop", drop)?;
         }
-        if v.contains_key("rear_wheel_gap") {
+        if !coupled && v.contains_key("rear_wheel_gap") {
             let spec = models::frame_spec(g)?;
             let length =
                 crate::rear_gap::inverse(&spec, number(values, "rear_wheel_gap")?).map_err(err)?;
@@ -493,21 +545,49 @@ pub(crate) fn apply_geometry_with_components(
             set(g, "chainstay", r.hypot(drop))?;
         }
     }
-    if d["constraints"]["rear_mode"] == "rear_wheel_gap"
-        && d["constraints"]["bb_mode"] == "bb_height"
-    {
-        return Err(err(
-            "Rear wheel gap and BB height cannot be controlled together",
-        ));
-    }
-    if d["constraints"]["bb_mode"] == "pedal_axle_height" {
-        let (old_crank, crank) =
-            crank_lengths.ok_or_else(|| err("Pedal axle height requires a mounted drivetrain"))?;
-        if d["constraints"]["rear_mode"] == "rear_wheel_gap" {
+    let pedal_mode = d["constraints"]["bb_mode"] == "pedal_axle_height";
+    if coupled_rear_gap(&d["constraints"]) {
+        if changes.is_some_and(|c| c.get("chainstay").is_some() || c.get("bb_drop").is_some())
+            || slider_only_locked
+        {
             return Err(err(
-                "Rear wheel gap and pedal axle height cannot be controlled together",
+                "Chainstay and BB drop are derived from rear gap and ground height",
             ));
         }
+        let gap = match values.and_then(|v| v.get("rear_wheel_gap")) {
+            Some(value) => value.as_f64().unwrap(),
+            None => {
+                let detail = crate::rear_gap::measure(&models::frame_spec(&original)?);
+                detail["rear_wheel_gap_mm"].as_f64().ok_or_else(|| {
+                    err(detail["reason"]
+                        .as_str()
+                        .unwrap_or("Rear wheel gap is outside the supported branch"))
+                })?
+            }
+        };
+        let height = if pedal_mode {
+            let (old, new) = crank_lengths
+                .ok_or_else(|| err("Pedal axle height requires a mounted drivetrain"))?;
+            let target = values
+                .and_then(|v| v.get("pedal_axle_height"))
+                .and_then(Value::as_f64);
+            match target {
+                Some(target) => target + new,
+                None => bb_height(&original)? - old + new,
+            }
+        } else {
+            match values
+                .and_then(|v| v.get("bb_height"))
+                .and_then(Value::as_f64)
+            {
+                Some(height) => height,
+                None => bb_height(&original)?,
+            }
+        };
+        inverse_gap_and_height(&mut d["geometry"], gap, height)?;
+    } else if pedal_mode {
+        let (old_crank, crank) =
+            crank_lengths.ok_or_else(|| err("Pedal axle height requires a mounted drivetrain"))?;
         if changes.is_some_and(|change| change.get("bb_drop").is_some()) {
             return Err(err(
                 "BB drop is derived when pedal axle height drives the geometry",

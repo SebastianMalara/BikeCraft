@@ -357,6 +357,9 @@ async function exerciseDrivetrain(page) {
   const pedalHeight = page.locator('#field-pedal_axle_height');
   const driven = await editAndReadPreview(page, () => bbMode.selectOption('pedal_axle_height'));
   assert.deepEqual(driven.effective_geometry, selected.effective_geometry);
+  const rearMode = page.getByLabel('Quota di riferimento del carro');
+  const coupled = await editAndReadPreview(page, () => rearMode.selectOption('rear_wheel_gap'));
+  assert.deepEqual(coupled.effective_geometry,driven.effective_geometry);
   await bbDetails.locator('summary').press('Enter');
   assert.equal(await pedalHeight.isEditable(), true);
   const target = Math.round(driven.controls.pedal_axle_height + 5);
@@ -371,6 +374,8 @@ async function exerciseDrivetrain(page) {
   const lengthened = await editAndReadPreview(page, () => page.getByLabel('Lunghezza pedivella (mm)').fill('177.5'));
   assert.ok(Math.abs(lengthened.controls.pedal_axle_height - target) < 1e-6);
   assert.ok(Math.abs(lengthened.controls.bb_height - adjusted.controls.bb_height - 5) < 1e-6);
+  await editAndReadPreview(page, () => undo.press('Enter'));
+  assert.ok(Math.abs(lengthened.controls.rear_wheel_gap - coupled.controls.rear_wheel_gap) < 1e-6);
   await editAndReadPreview(page, () => undo.press('Enter'));
   await editAndReadPreview(page, () => undo.press('Enter'));
   const restored = await editAndReadPreview(page, () => undo.press('Enter'));
@@ -4708,24 +4713,39 @@ async function exerciseRearWheelGap(page) {
   assert.ok(Math.abs(Number(await input.inputValue()) - initialGap) < .001);
 
   const grounded = await edit(() => bbMode.selectOption('bb_height'));
-  assert.equal(await mode.locator('option[value="rear_wheel_gap"]').isDisabled(), true);
-  assert.match(await hint.textContent(), /scegli BB drop/);
-  // Bypass the disabled option to verify that the core still rejects the incompatible request.
-  await mode.evaluate((select, key) => {
-    select.value = key;
-    select.dispatchEvent(new Event('change', {bubbles: true}));
-  }, gapKey);
-  await page.locator('#status.error').filter({hasText: 'scegli BB drop'}).waitFor();
-  assert.equal(await mode.inputValue(), 'chainstay');
-  assert.equal(await bbMode.inputValue(), 'bb_height');
-  assert.deepEqual((await preview()).document, grounded.document);
-  await edit(() => bbMode.selectOption('bb_drop'));
+  const coupled = await edit(() => mode.selectOption(gapKey));
+  assert.deepEqual(coupled.document.geometry, grounded.document.geometry);
+  assert.equal(coupled.constraints.bb_mode, 'bb_height');
+  const height = page.locator('#field-bb_height');
+  const newHeight = Math.round(grounded.controls.bb_height + 5);
+  assert.equal(await height.isEditable(), true);
+  assert.equal(await input.isEditable(), true);
+  assert.match(await hint.textContent(), /Distanza e altezza pilotano insieme/);
+  const raised = await edit(() => height.fill(String(newHeight)));
+  assert.ok(Math.abs(raised.controls.bb_height - newHeight) < 1e-6);
+  assert.ok(Math.abs(raised.controls[gapKey] - initialGap) < 1e-6);
+  const newGap = Math.round(initialGap + 6);
+  const widened = await edit(() => input.fill(String(newGap)));
+  assert.ok(Math.abs(widened.controls[gapKey] - newGap) < 1e-6);
+  assert.ok(Math.abs(widened.controls.bb_height - newHeight) < 1e-6);
+  await assertNoHorizontalOverflow(page);
+  await input.locator('xpath=ancestor::section[1]').screenshot({
+    path:path.join(artifacts,'bikecraft-ux-coupled-gap-mobile.png'),
+  });
+  await height.fill('900');
+  await page.locator('#field-bb_height[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').textContent(),/Nessuna posizione univoca/);
+  assert.deepEqual((await preview()).document,widened.document);
+  await restore.press('Enter');
+  await waitUntilReady(page);
+  assert.equal(Number(await height.inputValue()),newHeight);
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  await edit(() => page.locator('#undo-edit').press('Enter'));
 
-  const selected = await edit(() => mode.selectOption(gapKey));
+  const selected = await edit(() => bbMode.selectOption('bb_drop'));
   assert.equal(selected.constraints.rear_mode, gapKey);
   assert.deepEqual(selected.document.geometry, baseline.document.geometry);
   assert.equal(await input.isEditable(), true);
-  assert.equal(await bbMode.locator('option[value="bb_height"]').isDisabled(), true);
   assert.equal(await axle.getAttribute('aria-disabled'), 'true');
   assert.match(await hint.textContent(), /trascinare l’asse posteriore, scegli Carro diretto/);
   await details.locator('summary').press('Enter');
@@ -4780,6 +4800,16 @@ async function exerciseRearWheelGap(page) {
   assert.equal(await axle.getAttribute('aria-disabled'), 'false');
   await edit(() => page.locator('#undo-edit').press('Enter'));
   assert.equal(await page.locator('#project-state').isVisible(), false);
+
+  const beforeSave = await edit(() => bbMode.selectOption('bb_height'));
+  const [coupledFile] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const coupledBytes = await fs.readFile(await coupledFile.path());
+  const coupledReopened = await edit(() => page.locator('#file').setInputFiles({
+    name:coupledFile.suggestedFilename(),mimeType:'application/json',buffer:coupledBytes,
+  }));
+  assert.deepEqual(coupledReopened.document,beforeSave.document);
+  assert.equal(coupledReopened.constraints.rear_mode,gapKey);
+  assert.equal(coupledReopened.constraints.bb_mode,'bb_height');
 
   const tapered = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/advanced-tubing.json'), 'utf8'));
   const end = tapered.geometry.tube_overrides.seat_tube.stations.at(-1);

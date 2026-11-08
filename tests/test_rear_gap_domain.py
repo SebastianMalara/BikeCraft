@@ -47,7 +47,7 @@ def test_bent_custom_and_unsupported_profiles():
         assert result['reason']=='Seat tube profile must be circular and constant diameter'
 
 
-def test_transaction_lock_and_coupled_bb_height_are_atomic():
+def test_legacy_reference_lock_and_unsupported_pair_are_atomic():
     doc=create_project('gravel'); s=doc.geometry
     locked=doc.model_copy(update={'constraints':doc.constraints.model_copy(update={'locked_fields':['chainstay']})})
     values={'reach':s.reach,'stack':s.stack,'rear_wheel_gap':12}
@@ -72,7 +72,7 @@ def test_cut_portion_only_and_reversed_stock():
             assert measure(FrameSpec(tube_overrides={'seat_tube':part}))['status']=='available'
 
 
-def test_incompatible_mode_selection_does_not_change_document():
+def test_legacy_reference_unsupported_mode_selection_does_not_change_document():
     doc=create_project('gravel')
     height_mode=apply_geometry_transaction(doc,constraints={'bb_mode':'bb_height'})
     with pytest.raises(ValueError,match='BB height cannot be controlled together'):
@@ -172,3 +172,97 @@ def test_whole_geometry_top_cap_endpoint_is_flat():
     assert result['limiting_body']=='seat_tube'
     assert result['witness']['body_mm']==pytest.approx(edge,abs=1e-8)
     assert result['rear_wheel_gap_mm']==pytest.approx(math.dist(axle,edge)-(s.rear_bsd/2+s.rear_tire_height),abs=1e-8)
+
+
+@pytest.mark.parametrize('case', ['straight', 'arc', 'shell'])
+def test_native_coupled_height_and_gap_recover_a_known_axle(case):
+    from bikecraft.native_runtime import run, preview
+    spec = create_project('gravel').geometry.model_dump()
+    spec.update(chainstay=428, bb_drop=79, front_tire_height=36, rear_tire_height=50)
+    if case == 'arc':
+        bend = {'fraction':.27748613540120515,'offset_mm':-130.04547129612303,'radius_mm':98.27047246246272}
+        spec.update(seat_angle=66.60934651264816, bb_drop=-74.20849144232105, chainstay=402.3838794703792,
+                    tube_overrides={'seat_tube':stock(bends=[bend])})
+    if case == 'shell':
+        spec.update(bb_drop=-100, seat_angle=70)
+    observed = measure(FrameSpec.model_validate(spec))
+    assert observed['limiting_body'] == ('bb_shell' if case == 'shell' else 'seat_tube')
+    gap = observed['rear_wheel_gap_mm']
+
+    # Derive the desired height from the independently placed front and rear
+    # axles and the common tangent to the unequal wheels.
+    head = math.radians(spec['head_angle'])
+    axial = spec['head_length'] + spec['lower_headset_stack'] + math.sqrt(spec['fork_length']**2-spec['fork_offset']**2)
+    front_x = spec['reach'] + axial*math.cos(head) + spec['fork_offset']*math.sin(head)
+    front_z = spec['stack'] - axial*math.sin(head) + spec['fork_offset']*math.cos(head)
+    rear_x = -math.sqrt(spec['chainstay']**2-spec['bb_drop']**2)
+    delta_z = front_z - spec['bb_drop']
+    delta_x = front_x - rear_x
+    front_r = spec['front_bsd']/2 + spec['front_tire_height']
+    rear_r = spec['rear_bsd']/2 + spec['rear_tire_height']
+    pitch = math.asin((front_r-rear_r)/math.hypot(delta_x,delta_z)) - math.atan2(delta_z,delta_x)
+    height = rear_r - (rear_x*math.sin(pitch) + spec['bb_drop']*math.cos(pitch))
+
+    document = create_project('gravel').model_dump(mode='json')
+    document['geometry'].update({**spec, 'chainstay':455, 'bb_drop':65})
+    values = {'reach':spec['reach'], 'stack':spec['stack'], 'rear_wheel_gap':gap, 'bb_height':height}
+    solved = run('project.geometry', {'document':document,'mode':'reach_stack','values':values})['document']
+    assert solved['geometry']['chainstay'] == pytest.approx(spec['chainstay'], abs=1e-7)
+    assert solved['geometry']['bb_drop'] == pytest.approx(spec['bb_drop'], abs=1e-7)
+    assert preview(solved)['controls']['bb_height'] == pytest.approx(height, abs=1e-7)
+    assert preview(solved)['controls']['rear_wheel_gap'] == pytest.approx(gap, abs=1e-7)
+
+
+def test_native_coupled_ground_targets_follow_edits_and_respect_locks():
+    from bikecraft.native_runtime import NativeCoreError, run, preview
+    document = run('project.new', {'preset':'gravel'})['document']
+    selection = {'rear_mode':'rear_wheel_gap','bb_mode':'bb_height'}
+    selected = run('project.geometry', {'document':document,'constraints':selection})['document']
+    assert selected['geometry'] == document['geometry']
+    original = preview(selected)['controls']
+    revised = run('project.geometry', {'document':selected,
+        'changes':{'rear_tire_height':55,'seat_angle':74}})['document']
+    controls = preview(revised)['controls']
+    for key in ('rear_wheel_gap','bb_height'):
+        assert controls[key] == pytest.approx(original[key],abs=1e-7)
+    for key in ('chainstay','bb_drop'):
+        assert revised['geometry'][key] != selected['geometry'][key]
+    assert run('document.normalize', {'document':revised})['document'] == revised
+
+    values = {key:controls[key] for key in ('reach','stack','rear_wheel_gap','bb_height')}
+    for field in ('chainstay','bb_drop'):
+        locked = run('project.geometry', {'document':revised,'constraints':{'locked_fields':[field]}})['document']
+        with pytest.raises(NativeCoreError, match=f'Locked geometry fields cannot change: .*{field}'):
+            run('project.geometry', {'document':locked,'mode':'reach_stack',
+                'values':{**values,'bb_height':values['bb_height']+15}})
+    with pytest.raises(NativeCoreError, match='no unique valid solution'):
+        run('project.geometry', {'document':revised,'mode':'reach_stack',
+            'values':{**values,'bb_height':900}})
+
+    with pytest.raises(NativeCoreError, match='outside the supported branch'):
+        run('project.geometry', {'document':revised,'mode':'reach_stack',
+            'values':{**values,'rear_wheel_gap':1e300}})
+
+
+def test_native_coupled_targets_reject_two_distinct_rear_axles():
+    from bikecraft.native_runtime import NativeCoreError, run, preview
+    document = run('project.new', {'preset':'gravel'})['document']
+    geometry = document['geometry']
+    geometry.update(head_angle=82, head_length=300, stack=240, fork_length=450, fork_offset=10,
+        seat_angle=89, bb_od=72, chainstay=245, bb_drop=0,
+        front_bsd=800, front_tire_height=135, rear_bsd=114, rear_tire_height=13)
+    head = math.radians(82)
+    axial = 300 + geometry['lower_headset_stack'] + math.sqrt(450**2-10**2)
+    geometry['reach'] = 225 - axial*math.cos(head) - 10*math.sin(head)
+    # The ground normal is horizontal for this deliberately extreme fixture.
+    # Both points have X = -240 and the same distance to the limiting BB shell.
+    chainstay = math.hypot(240,20)
+    gap = chainstay - 36 - 70
+    for drop in (-20,20):
+        witness = {**document,'geometry':{**geometry,'chainstay':chainstay,'bb_drop':drop}}
+        controls = preview(witness)['controls']
+        assert controls['bb_height'] == pytest.approx(310,abs=1e-7)
+        assert controls['rear_wheel_gap'] == pytest.approx(gap,abs=1e-7)
+    with pytest.raises(NativeCoreError, match='no unique valid solution'):
+        run('project.geometry', {'document':document,'mode':'reach_stack','values':{
+            'reach':geometry['reach'],'stack':geometry['stack'],'bb_height':310,'rear_wheel_gap':gap}})
