@@ -655,3 +655,11 @@ Verificati profilo rastremato, sezione e messaggio nel pannello, mantenimento de
 ## Tolleranze degli appoggi
 
 In **Distinta e masse → Baricentro e reazioni a terra**, le tolleranze si aprono in un dialogo. Le quote nominali restano visibili nel rapporto. Il dialogo distingue asse e raggio anteriore e posteriore, richiede la fonte e consente di rimuovere le tolleranze in un’unica azione. Se la geometria è indeterminata, il rapporto spiega quale condizione impedisce di calcolare i limiti. [Contratto](mass-bom.md)
+
+## Lingua dell’interfaccia
+
+In **Preferenze**, **Lingua dell’interfaccia** si applica quando si salvano le preferenze. Il focus torna al pulsante di ingresso. Il cambio conserva progetto, sezione aperta, quote inserite e cronologia. La preferenza è locale al browser e viaggia nel JSON delle preferenze come `ui_language`. I file di preferenze precedenti partono in italiano. La lingua del cartiglio si controlla separatamente.
+
+La prima tranche della #106 traduce la testata, il disegno come area di lavoro, i titoli dell’ispettore, le quote principali e le modalità geometriche, le preferenze e i comandi principali per creare, aprire, salvare, importare ed esportare. I valori delle quote di riepilogo usano la virgola in italiano e il punto in inglese. Il documento e i nomi scelti dall’utente restano identici. Il controllo offline riguarda la sessione già avviata. L’avviso nelle preferenze indica che alcuni strumenti e disegni usano ancora l’italiano.
+
+Per estendere la copertura, aggiungi una chiave che descriva il significato del messaggio in `studio_assets/messages.js`. Conserva gli stessi segnaposto in ogni lingua. Nel markup associa il nodo con `data-l10n`, oppure usa `data-l10n-aria-label` o `data-l10n-title` per gli attributi. Per messaggi dinamici usa `bindMessage` quando il testo deve aggiornarsi anche al cambio di lingua. Mantieni fuori dal catalogo nomi di progetti, parti, note e dati importati. Il runner Studio verifica le chiavi usate nel documento, i segnaposto e il flusso inglese.

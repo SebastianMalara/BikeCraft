@@ -1696,7 +1696,7 @@ async function exercisePreferences(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-preferences-mobile.png')});
   const [file] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica preferenze'}).press('Enter')]);
-  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),preferred);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),{...preferred,ui_language:'it'});
   await dialog.getByRole('button',{name:'Salva preferenze'}).press('Enter');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await button.evaluate(el=>el===document.activeElement),true);
@@ -1739,6 +1739,99 @@ async function exercisePreferences(page) {
   await dialog.getByRole('button',{name:'Ripristina valori iniziali'}).press('Enter');
   await dialog.getByRole('button',{name:'Annulla'}).press('Enter');
   assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+}
+
+async function exerciseStudioEnglish(page) {
+  const missing = await page.evaluate(async () => {
+    const {messages} = await import('/messages.js');
+    const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
+    const errors = Object.entries(messages).filter(([, {it, en}]) =>
+      !it?.trim() || !en?.trim() || placeholders(it) !== placeholders(en)).map(([id]) => id);
+    for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title']) {
+      for (const node of document.querySelectorAll('['+attribute+']')) {
+        const id = node.getAttribute(attribute);
+        if (!Object.hasOwn(messages,id)) errors.push(id);
+      }
+    }
+    return errors;
+  });
+  assert.deepEqual(missing,[]);
+  const baseline = await page.evaluate(() => window.__lastPreview.document);
+  const reach = page.locator('#field-reach');
+  const edited = await editAndReadPreview(page, () => reach.fill('404.25'));
+  const language = page.locator('#preferences-ui-language');
+  const preferences = page.locator('#preferences-dialog');
+  const savePreferences = page.locator('#preferences-save');
+  const switchLanguage = async (value) => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-start-view').press('Tab');
+    assert.equal(await language.evaluate(el=>el===document.activeElement),true);
+    await language.selectOption(value);
+    assert.equal(await language.inputValue(),value);
+    await savePreferences.press('Enter');
+    await preferences.waitFor({state:'hidden'});
+  };
+
+  assert.match(await page.locator('#wheelbase').textContent(),/\d,\d mm/);
+  await switchLanguage('en');
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#open-preferences'));
+  assert.equal(await page.locator('#panel-geometry').getAttribute('open'),'');
+  assert.equal(await reach.inputValue(),'404.25');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
+  assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
+  await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
+  await page.getByRole('spinbutton',{name:'Reach (mm)',exact:true}).waitFor();
+  const modes = page.locator('#panel-geometry').getByText('Modes and calculated dimensions',{exact:true}).first();
+  await modes.press('Enter');
+  const driving = page.getByRole('combobox',{name:'Front driving dimensions',exact:true});
+  await driving.waitFor();
+  await driving.locator('option[value=effective_top_tube_stack]').filter({hasText:'Effective top tube + stack'}).count()
+    .then(count => assert.equal(count,1));
+  await modes.press('Enter');
+
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,'bikecraft-ux-english.png')});
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Undo',exact:true}).press('Enter'));
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),baseline);
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Redo',exact:true}).press('Enter'));
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
+
+  // Preferences and export work after the existing Studio has bootstrapped.
+  await page.context().setOffline(true);
+  try {
+    const [downloaded] = await Promise.all([page.waitForEvent('download'),
+      page.getByRole('button',{name:'Save JSON',exact:true}).press('Enter')]);
+    assert.deepEqual(JSON.parse(await fs.readFile(await downloaded.path(),'utf8')),edited.document);
+    await page.getByRole('button',{name:'Export drawing',exact:true}).press('Enter');
+    const dialog = page.getByRole('dialog',{name:'Export drawing'});
+    const [svg] = await Promise.all([page.waitForEvent('download'),
+      dialog.getByRole('button',{name:'Download SVG',exact:true}).press('Enter')]);
+    assert.match(await fs.readFile(await svg.path(),'utf8'),/<svg/);
+    await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await page.reload();
+  await waitUntilReady(page);
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await page.locator('#file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await page.getByRole('status').filter({hasText:'The file is not valid JSON.'}).waitFor();
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'project.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(edited.document)),
+  }));
+  assert.deepEqual(reopened.document,edited.document);
+  await page.getByRole('status').filter({hasText:'Project opened.'}).waitFor();
+  await page.getByRole('button',{name:'New',exact:true}).press('Enter');
+  const dialog = page.getByRole('dialog',{name:'New project'});
+  assert.equal(await dialog.getByRole('textbox',{name:'Project name'}).inputValue(),'New frame');
+  await dialog.getByRole('combobox',{name:'Starting geometry'}).selectOption('road');
+  await dialog.getByText('Starting geometry for a road frame with a rigid fork.',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).press('Enter');
+  await switchLanguage('it');
+  await page.getByRole('button',{name:'Apri JSON',exact:true}).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'),'it');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
 }
 
 async function exerciseProjectTemplates(page) {
@@ -2957,7 +3050,7 @@ async function exerciseHistoryAndGround(page) {
     ['head-angle', 'effective_head_angle_deg', '°'], ['front-center', 'front_center_ground_mm', ' mm'],
     ['rear-center', 'rear_center_ground_mm', ' mm'],
   ]) {
-    assert.equal(await page.locator('#ground-' + id).innerText(), initial.metrics[key].toFixed(1) + unit);
+    assert.equal(await page.locator('#ground-' + id).innerText(), initial.metrics[key].toFixed(1).replace('.', ',') + unit);
   }
   assert.ok(initial.metrics.trail_mm > 0);
   assert.ok(initial.metrics.standover_mm > initial.metrics.bb_height_mm);
@@ -6388,6 +6481,13 @@ async function run() {
     await waitUntilReady(preferencesPage);
     await exercisePreferences(preferencesPage);
     await preferencesPage.close();
+    const englishPage = await browser.newPage({viewport:{width:390,height:844}, acceptDownloads:true});
+    englishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(englishPage);
+    await englishPage.goto(studioUrl.href);
+    await waitUntilReady(englishPage);
+    await exerciseStudioEnglish(englishPage);
+    await englishPage.close();
     const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
     templatesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(templatesPage);

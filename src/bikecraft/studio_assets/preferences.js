@@ -1,7 +1,10 @@
+import {setLanguage, text} from "./i18n.js";
+
 const storageKey = "bikecraft:preferences:v1";
 const defaults = Object.freeze({
   preferences_version: 1,
   start_view: "side",
+  ui_language: "it",
   canvas_grid: true,
   large_text: false,
   paper: "a4",
@@ -14,6 +17,7 @@ const defaults = Object.freeze({
 });
 const choices = {
   start_view: ["side", "top"],
+  ui_language: ["it", "en"],
   paper: ["a4", "a3", "letter"],
   orientation: ["landscape", "portrait"],
   units: ["mm", "in"],
@@ -25,13 +29,13 @@ const fields = Object.keys(defaults).filter(key => key !== "preferences_version"
 function validate(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
       raw.preferences_version !== 1 || Object.keys(raw).some(key => !Object.hasOwn(defaults, key))) {
-    throw new Error("File preferenze BikeCraft non valido o di versione non supportata.");
+    throw new Error(text("preferences.invalidFile"));
   }
   const value = {...defaults, ...raw};
   if (Object.entries(choices).some(([key, options]) => !options.includes(value[key])) ||
       ["canvas_grid", "sheet_grid", "large_text"].some(key => typeof value[key] !== "boolean") ||
       !Number.isInteger(value.dpi) || value.dpi < 72 || value.dpi > 300) {
-    throw new Error("Una o più preferenze sono fuori dai valori supportati.");
+    throw new Error(text("preferences.invalidValue"));
   }
   return Object.freeze(value);
 }
@@ -41,13 +45,13 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
   const form = dialog.querySelector("form");
   const controls = Object.fromEntries(fields.map(key => [key, get(key.replace("_", "-"))]));
   let current = defaults;
-  let storageWarning = "";
+  let storageWarning = false;
   let importTicket = 0;
   try {
     const saved = localStorage.getItem(storageKey);
     if (saved !== null) current = validate(JSON.parse(saved));
   } catch {
-    storageWarning = "Non è stato possibile leggere le preferenze salvate. Sono attivi i valori iniziali.";
+    storageWarning = true;
   }
 
   function message(text = "", problem = false) {
@@ -58,6 +62,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
   }
 
   function refresh() {
+    setLanguage(current.ui_language);
     drawing.dataset.grid = current.canvas_grid ? "show" : "hide";
     document.documentElement.dataset.largeText = String(current.large_text);
   }
@@ -82,7 +87,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
     get("file").value = "";
     dialog.showModal();
     controls.start_view.focus();
-    message(storageWarning);
+    message(storageWarning ? text("preferences.readFailed") : "");
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -91,10 +96,10 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(values));
       } catch {
-        throw new Error("Il browser non ha salvato le preferenze. Puoi scaricarle come file.");
+        throw new Error(text("preferences.saveFailed"));
       }
       current = values;
-      storageWarning = "";
+      storageWarning = false;
       refresh();
       onChange(current);
       dialog.close();
@@ -115,7 +120,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
   get("reset").addEventListener("click", () => {
     importTicket++;
     fill(defaults);
-    message("Valori iniziali ripristinati nella bozza. Salva per applicarli.");
+    message(text("preferences.resetDraft"));
   });
   get("export").addEventListener("click", () => {
     if (!form.reportValidity()) return;
@@ -132,14 +137,14 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
     event.target.value = "";
     if (!file) return;
     try {
-      if (file.size > 32_000) throw new Error("Il file preferenze supera 32 kB.");
+      if (file.size > 32_000) throw new Error(text("preferences.tooLarge"));
       const imported = validate(JSON.parse(await file.text()));
       if (!dialog.open || ticket !== importTicket) return;
       fill(imported);
-      message("Preferenze caricate nella bozza. Salva per applicarle.");
+      message(text("preferences.imported"));
     } catch (failure) {
       if (!dialog.open || ticket !== importTicket) return;
-      message(failure instanceof SyntaxError ? "Il file non è un JSON valido." : failure.message, true);
+      message(failure instanceof SyntaxError ? text("project.badJson") : failure.message, true);
     }
   });
   get("close").addEventListener("click", () => dialog.close());

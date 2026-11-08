@@ -72,91 +72,91 @@
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
     <div class="topbar-tools">
-      <span class="local"><span aria-hidden="true">●</span> Progetto locale</span>
-      <button id="open-preferences" type="button">Preferenze</button>
+      <span class="local" data-l10n="shell.local"><span aria-hidden="true">●</span> Progetto locale</span>
+      <button id="open-preferences" type="button" data-l10n="shell.preferences">Preferenze</button>
     </div>
   </header>
   <main>
     <div class="project">
       <div>
-        <div class="eyebrow">PROGETTAZIONE TELAIO</div>
+        <div class="eyebrow" data-l10n="shell.design">PROGETTAZIONE TELAIO</div>
         <h1 id="project-name">BikeCraft</h1>
-        <div id="project-state" hidden>Modifiche da salvare</div>
+        <div id="project-state" hidden data-l10n="shell.unsaved">Modifiche da salvare</div>
       </div>
       <div class="actions">
-        <button id="new" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
-        <button id="open" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
+        <button id="new" class="with-icon" type="button" disabled data-l10n="project.new"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
+        <button id="open" class="with-icon" type="button" disabled data-l10n="project.open"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <button id="open-csv" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
-        <button id="save" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
-        <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label">Genera 3D</span></button>
+        <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
+        <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
+        <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
       </div>
     </div>
     <div class="project-feedback">
-      <p id="status" role="status" aria-live="polite" tabindex="-1">Caricamento del motore di calcolo…</p>
-      <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
+      <p id="status" role="status" aria-live="polite" tabindex="-1" data-l10n="core.loading">Caricamento del motore di calcolo…</p>
+      <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
     </div>
-    <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden>
+    <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden data-l10n-aria-label="build.feedback">
       <p id="build-status" class="build-status" role="status" aria-live="polite" tabindex="-1"></p>
       <div class="actions">
-        <button id="cancel-build" type="button" aria-describedby="build-status" hidden>Annulla 3D</button>
-        <button id="retry-build" type="button" aria-describedby="build-status" hidden>Riprova 3D</button>
-        <button id="fresh-build-recovery" type="button" aria-describedby="build-status" hidden>Genera da zero</button>
-        <a id="review-build" class="button-link" href="#downloads" hidden>Rivedi risultati</a>
+        <button id="cancel-build" type="button" aria-describedby="build-status" hidden data-l10n="build.cancel">Annulla 3D</button>
+        <button id="retry-build" type="button" aria-describedby="build-status" hidden data-l10n="build.retry">Riprova 3D</button>
+        <button id="fresh-build-recovery" type="button" aria-describedby="build-status" hidden data-l10n="build.fresh">Genera da zero</button>
+        <a id="review-build" class="button-link" href="#downloads" hidden data-l10n="build.review">Rivedi risultati</a>
       </div>
     </section>
     <div class="workspace">
-      <section class="board" aria-label="Disegno">
+      <section class="board" aria-label="Disegno" data-l10n-aria-label="drawing.label">
         <div class="board-header">
-          <div class="tabs" aria-label="Viste del progetto">
-            <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
-            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
-            <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
+          <div class="tabs" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
+            <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
+            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
+            <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
           </div>
           <div class="actions board-actions">
-            <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled>Quote e note</button>
-            <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled>Confronta</button>
-            <button id="open-sheet" type="button" disabled>Tavola in scala</button>
-            <button id="open-drawing-export" class="with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
+            <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
+            <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
+            <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
+            <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
         </div>
         <details id="drawing-view-tools" class="drawing-view-tools">
-          <summary>Inquadratura <span id="drawing-lock-indicator" hidden>· Scala bloccata</span><span id="drawing-pan-indicator" hidden> · Spostamento</span></summary>
-          <div class="actions" role="group" aria-label="Controlli della vista">
-            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled>−</button>
-            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled>+</button>
-            <button id="drawing-fit" type="button" disabled>Adatta</button>
-            <button id="drawing-pan" type="button" aria-pressed="false" disabled>Sposta vista</button>
-            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled>Blocca scala vista</button>
+          <summary data-l10n="drawing.viewTools">Inquadratura <span id="drawing-lock-indicator" hidden data-l10n="drawing.scaleLocked">· Scala bloccata</span><span id="drawing-pan-indicator" hidden data-l10n="drawing.panning"> · Spostamento</span></summary>
+          <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">
+            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled data-l10n-aria-label="drawing.zoomOut">−</button>
+            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled data-l10n-aria-label="drawing.zoomIn">+</button>
+            <button id="drawing-fit" type="button" disabled data-l10n="drawing.fit">Adatta</button>
+            <button id="drawing-pan" type="button" aria-pressed="false" disabled data-l10n="drawing.pan">Sposta vista</button>
+            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
           </div>
-          <output id="drawing-view-scale" aria-label="Scala della vista"></output>
-          <p id="drawing-view-help">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+          <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
+          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
         </details>
         <details id="drawing-parts" class="drawing-view-tools" hidden>
-          <summary>Parti visibili</summary>
-          <p>Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
-          <p id="drawing-parts-overlay-hint" hidden>Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
+          <summary data-l10n="drawing.parts">Parti visibili</summary>
+          <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
+          <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
           <label id="drawing-parts-separate-row" hidden>
             <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
-            <span id="drawing-parts-separate-name">Filtri separati per la pianta</span>
-            <small id="drawing-parts-separate-help">Questa proiezione può conservare filtri e dettagli propri.</small>
+            <span id="drawing-parts-separate-name" data-l10n="drawing.partsSeparate">Filtri separati per la pianta</span>
+            <small id="drawing-parts-separate-help" data-l10n="drawing.partsSeparateHelp">Questa proiezione può conservare filtri e dettagli propri.</small>
           </label>
-          <div class="actions" role="group" aria-label="Preset di visibilità">
-            <button id="drawing-parts-frame" type="button" disabled>Telaio e forcella</button>
-            <button id="drawing-parts-reset" type="button" disabled>Ripristina visibilità</button>
+          <div class="actions" role="group" aria-label="Preset di visibilità" data-l10n-aria-label="drawing.partsPresets">
+            <button id="drawing-parts-frame" type="button" disabled data-l10n="drawing.partsFrame">Telaio e forcella</button>
+            <button id="drawing-parts-reset" type="button" disabled data-l10n="drawing.partsReset">Ripristina visibilità</button>
           </div>
           <p id="drawing-parts-status" role="status"></p>
           <div class="drawing-part-groups"></div>
         </details>
-        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0"></div>
-        <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
+        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <div class="board-caption" id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
         <dl class="metrics">
-          <div><dt>Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
-          <div><dt>BB drop</dt><dd id="drop">—</dd></div>
-          <div><dt>Carro diretto</dt><dd id="stay">—</dd></div>
-          <div><dt>Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
-          <div><dt>Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
-          <div><dt>Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
+          <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
+          <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
+          <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
+          <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
+          <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
+          <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
         </dl>
         <details id="plan-chainline" class="board-metrics-detail" hidden>
           <summary>Linea catena in pianta</summary>
@@ -179,37 +179,37 @@
           <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
         </details>
         <details id="ground-metrics" class="board-metrics-detail">
-          <summary>Quote a terra</summary>
+          <summary data-l10n="metrics.ground">Quote a terra</summary>
           <dl class="metrics">
-            <div><dt>Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
-            <div><dt>Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
-            <div><dt>Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
-            <div><dt>Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
-            <div><dt>Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
+            <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
+            <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
+            <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
+            <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
+            <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
           </dl>
-          <p>Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
-          <p>L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
-          <button id="open-uci" type="button" disabled>Controlli UCI</button>
-          <button id="open-lean" type="button" disabled>Studia l’inclinazione</button>
+          <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
+          <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+          <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
+          <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
         </details>
       </section>
       <aside class="inspector" aria-labelledby="geometry-title">
-        <h2 id="geometry-title">Progetta la bici</h2>
-        <p>Apri una sezione o seleziona una parte nel disegno.</p>
+        <h2 id="geometry-title" data-l10n="inspector.title">Progetta la bici</h2>
+        <p data-l10n="inspector.help">Apri una sezione o seleziona una parte nel disegno.</p>
         <div class="actions">
-          <div class="actions" role="group" aria-label="Cronologia modifiche">
-            <button id="undo-edit" type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled>Annulla</button>
-            <button id="redo-edit" type="button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled>Ripeti</button>
+          <div class="actions" role="group" aria-label="Cronologia modifiche" data-l10n-aria-label="inspector.history">
+            <button id="undo-edit" type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled data-l10n="common.undo">Annulla</button>
+            <button id="redo-edit" type="button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled data-l10n="common.redo">Ripeti</button>
           </div>
-          <button id="lock-frame" type="button" aria-pressed="false" disabled><span class="lock-icon" aria-hidden="true"></span> <span id="frame-lock-label">Blocca telaio</span></button>
+          <button id="lock-frame" type="button" aria-pressed="false" disabled><span class="lock-icon" aria-hidden="true"></span> <span id="frame-lock-label" data-l10n="inspector.lock">Blocca telaio</span></button>
         </div>
-        <button id="restore-geometry" class="with-icon" type="button" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Ripristina quote valide</button>
+        <button id="restore-geometry" class="with-icon" type="button" hidden data-l10n="inspector.restore"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Ripristina quote valide</button>
         <form id="geometry">
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name">Nome del progetto</label>
             <input id="field-name" type="text">
             <div id="component-library-entry" class="library-entry">
-              <button id="open-component-library" type="button" disabled>Libreria parti</button>
+              <button id="open-component-library" type="button" disabled data-l10n="inspector.library">Libreria parti</button>
               <p>Riusa parti incluse o salvate in questo browser.</p>
             </div>
             <section class="group" id="tube-profiles" aria-labelledby="tube-profiles-title">
@@ -1164,57 +1164,57 @@
   </dialog>
   <dialog id="new-project" aria-labelledby="new-project-title">
     <form id="new-project-form">
-      <h2 id="new-project-title">Nuovo progetto</h2>
-      <label class="editor-label" for="new-name">Nome del progetto</label>
+      <h2 id="new-project-title" data-l10n="project.newTitle">Nuovo progetto</h2>
+      <label class="editor-label" for="new-name" data-l10n="project.name">Nome del progetto</label>
       <input id="new-name" name="name" type="text" value="Nuovo telaio" required autofocus>
-      <label class="editor-label" for="new-preset">Geometria iniziale</label>
+      <label class="editor-label" for="new-preset" data-l10n="project.initialGeometry">Geometria iniziale</label>
       <select id="new-preset" name="preset" aria-describedby="preset-description"></select>
       <p id="preset-description"></p>
-      <p id="discard-notice" hidden>Le modifiche al progetto attuale verranno scartate.</p>
+      <p id="discard-notice" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
       <p id="new-project-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="cancel-new" type="button">Annulla</button>
-        <button id="create-project" class="primary" type="submit">Crea progetto</button>
+        <button id="cancel-new" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="create-project" class="primary" type="submit" data-l10n="project.create">Crea progetto</button>
       </div>
     </form>
   </dialog>
   <dialog id="csv-dialog" aria-labelledby="csv-title">
     <form id="csv-form">
-      <h2 id="csv-title">Importa quote</h2>
-      <label class="editor-label" for="import-format">Formato</label>
+      <h2 id="csv-title" data-l10n="import.title">Importa quote</h2>
+      <label class="editor-label" for="import-format" data-l10n="common.format">Formato</label>
       <select id="import-format"><option value="csv">CSV</option><option value="bcad">BikeCAD (.bcad)</option></select>
-      <label class="editor-label" for="csv-file" id="import-file-label">Tabella CSV</label>
+      <label class="editor-label" for="csv-file" id="import-file-label" data-l10n="import.csv">Tabella CSV</label>
       <input id="csv-file" type="file" accept=".csv,text/csv" required>
       <div id="csv-options">
-        <p>Il preset JSON indica le colonne, le unità e il riferimento dell’angolo sella.</p>
-        <label class="editor-label" for="csv-preset">Preset di mappatura JSON</label>
+        <p data-l10n="import.mappingHelp">Il preset JSON indica le colonne, le unità e il riferimento dell’angolo sella.</p>
+        <label class="editor-label" for="csv-preset" data-l10n="import.mapping">Preset di mappatura JSON</label>
         <input id="csv-preset" type="file" accept=".json,application/json" required>
-        <label class="editor-label" for="csv-row">Riga dati o modello</label>
+        <label class="editor-label" for="csv-row" data-l10n="import.row">Riga dati o modello</label>
         <input id="csv-row" type="number" value="1" min="1" step="1" aria-describedby="csv-row-help" required>
-        <p id="csv-row-help">Per una tabella, conta le righe dopo l’intestazione. Per un export verticale, usa 1.</p>
+        <p id="csv-row-help" data-l10n="import.rowHelp">Per una tabella, conta le righe dopo l’intestazione. Per un export verticale, usa 1.</p>
       </div>
       <div id="bcad-options" hidden>
-        <label class="editor-label" for="bcad-preset">Preset per le quote mancanti</label>
+        <label class="editor-label" for="bcad-preset" data-l10n="import.bcadPreset">Preset per le quote mancanti</label>
         <select id="bcad-preset" aria-describedby="bcad-preset-help" disabled></select>
-        <p id="bcad-preset-help">Le quote supportate vengono lette dal BCAD. Le altre partono dal preset selezionato.</p>
+        <p id="bcad-preset-help" data-l10n="import.bcadHelp">Le quote supportate vengono lette dal BCAD. Le altre partono dal preset selezionato.</p>
       </div>
       <p id="csv-error" class="dialog-error" role="alert" hidden></p>
       <section id="csv-review" aria-labelledby="csv-review-title" hidden>
-        <h3 id="csv-review-title" tabindex="-1">Anteprima importazione</h3>
+        <h3 id="csv-review-title" tabindex="-1" data-l10n="import.preview">Anteprima importazione</h3>
         <p id="csv-project-name"></p>
-        <div id="bcad-preview" role="img" aria-label="Anteprima laterale del telaio importato" hidden></div>
+        <div id="bcad-preview" role="img" aria-label="Anteprima laterale del telaio importato" hidden data-l10n-aria-label="import.framePreview"></div>
         <dl id="csv-mapped-fields"></dl>
         <ul id="csv-notes"></ul>
         <details id="bcad-assumptions" hidden>
           <summary></summary>
           <ul></ul>
         </details>
-        <p class="discard-notice" id="csv-discard-notice" hidden>Le modifiche al progetto attuale verranno scartate.</p>
+        <p class="discard-notice" id="csv-discard-notice" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
       </section>
       <div class="actions">
-        <button id="cancel-csv" type="button">Annulla</button>
-        <button id="preview-csv" type="submit">Verifica importazione</button>
-        <button id="accept-csv" class="primary" type="button" hidden>Usa progetto importato</button>
+        <button id="cancel-csv" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="preview-csv" type="submit" data-l10n="import.check">Verifica importazione</button>
+        <button id="accept-csv" class="primary" type="button" hidden data-l10n="import.apply">Usa progetto importato</button>
       </div>
     </form>
   </dialog>
@@ -1529,61 +1529,61 @@
   </dialog>
 
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
-    <h2 id="drawing-export-title">Esporta disegno</h2>
-    <p id="drawing-export-help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
-    <button id="export-svg" type="button" autofocus>Scarica SVG</button>
+    <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
+    <p id="drawing-export-help" data-l10n="export.help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
+    <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
     <details id="drawing-export-dxf" class="advanced-controls">
-      <summary>DXF per CAD</summary>
-      <p>Vista completa a scala 1:1 in millimetri. Contorni, tratti e testi sono su livelli separati.</p>
-      <button id="export-dxf" type="button">Scarica DXF</button>
+      <summary data-l10n="export.dxfSection">DXF per CAD</summary>
+      <p data-l10n="export.dxfHelp">Vista completa a scala 1:1 in millimetri. Contorni, tratti e testi sono su livelli separati.</p>
+      <button id="export-dxf" type="button" data-l10n="export.dxf">Scarica DXF</button>
       <p id="drawing-export-dxf-status" role="status"></p>
     </details>
     <details id="drawing-export-raster" class="advanced-controls">
-      <summary>Immagine PNG, JPG o BMP</summary>
+      <summary data-l10n="export.raster">Immagine PNG, JPG o BMP</summary>
       <form id="drawing-export-form">
         <div>
-          <label for="drawing-export-scope">Inquadratura</label>
+          <label for="drawing-export-scope" data-l10n="export.scope">Inquadratura</label>
           <select id="drawing-export-scope">
-            <option value="whole">Disegno intero</option><option value="viewport">Come in Studio</option>
+            <option value="whole" data-l10n="export.whole">Disegno intero</option><option value="viewport" data-l10n="export.asShown">Come in Studio</option>
           </select>
         </div>
         <div class="input-grid">
           <div>
-            <label for="drawing-export-format">Formato</label>
+            <label for="drawing-export-format" data-l10n="common.format">Formato</label>
             <select id="drawing-export-format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="bmp">BMP</option></select>
           </div>
-          <label>Larghezza (px)
+          <label data-l10n="export.width">Larghezza (px)
             <input id="drawing-export-width" type="number" min="1" max="6000" step="1" value="1600" required>
           </label>
         </div>
         <p id="drawing-export-size"></p>
-        <button id="drawing-export-save" type="submit" class="primary">Scarica immagine</button>
+        <button id="drawing-export-save" type="submit" class="primary" data-l10n="export.downloadImage">Scarica immagine</button>
         <p id="drawing-export-status" role="status"></p>
       </form>
     </details>
     <details id="construction-export" class="advanced-controls">
-      <summary>Tabella di costruzione CSV</summary>
-      <p>Esporta una riga per progetto, con le quote selezionate e la revisione.</p>
+      <summary data-l10n="export.construction">Tabella di costruzione CSV</summary>
+      <p data-l10n="export.constructionHelp">Esporta una riga per progetto, con le quote selezionate e la revisione.</p>
       <details id="construction-fields" class="advanced-controls">
-        <summary id="construction-fields-title">Scegli colonne</summary>
+        <summary id="construction-fields-title" data-l10n="export.columns">Scegli colonne</summary>
         <div id="construction-field-groups"></div>
-        <button id="construction-reset" type="button" disabled>Ripristina colonne predefinite</button>
+        <button id="construction-reset" type="button" disabled data-l10n="export.resetColumns">Ripristina colonne predefinite</button>
       </details>
       <details id="construction-projects" class="advanced-controls">
-        <summary>Altri progetti</summary>
-        <label class="choice"><input id="construction-current" type="checkbox" checked> Includi il progetto aperto</label>
-        <label for="construction-files">Seleziona progetti JSON</label>
+        <summary data-l10n="export.otherProjects">Altri progetti</summary>
+        <label class="choice" data-l10n="export.includeCurrent"><input id="construction-current" type="checkbox" checked> Includi il progetto aperto</label>
+        <label for="construction-files" data-l10n="export.selectProjects">Seleziona progetti JSON</label>
         <input id="construction-files" type="file" accept=".json,application/json" multiple>
-        <label for="construction-folder">Seleziona una cartella di progetti</label>
+        <label for="construction-folder" data-l10n="export.selectFolder">Seleziona una cartella di progetti</label>
         <input id="construction-folder" type="file" webkitdirectory multiple>
-        <p id="construction-selection">Nessun altro progetto selezionato.</p>
-        <button id="construction-clear" type="button" disabled>Svuota selezione</button>
+        <p id="construction-selection" data-l10n="export.noOtherProjects">Nessun altro progetto selezionato.</p>
+        <button id="construction-clear" type="button" disabled data-l10n="export.clearSelection">Svuota selezione</button>
       </details>
       <p id="construction-plan"></p>
-      <button aria-describedby="construction-plan" id="construction-download" class="primary" type="button" disabled>Scarica CSV di costruzione</button>
+      <button aria-describedby="construction-plan" id="construction-download" class="primary" type="button" disabled data-l10n="export.downloadConstruction">Scarica CSV di costruzione</button>
       <p id="construction-status" role="status"></p>
     </details>
-    <div class="actions"><button id="drawing-export-close" type="button">Chiudi</button></div>
+    <div class="actions"><button id="drawing-export-close" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
 
   <dialog id="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help">
@@ -2028,40 +2028,42 @@
   </dialog>
   <dialog id="preferences-dialog" aria-labelledby="preferences-heading">
     <form>
-      <h2 id="preferences-heading">Preferenze di Studio</h2>
-      <p>Si applicano a questo browser. Il file della bici rimane uguale.</p>
-      <label>Vista all’avvio<select id="preferences-start-view"><option value="side">Laterale</option><option value="top">Pianta carro</option></select></label>
-      <label class="choice"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>
-      <label class="choice"><input id="preferences-large-text" type="checkbox"> Testo dell’editor più grande</label>
+      <h2 id="preferences-heading" data-l10n="preferences.title">Preferenze di Studio</h2>
+      <p data-l10n="preferences.scope">Si applicano a questo browser. Il file della bici rimane uguale.</p>
+      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Pianta carro</option></select></label>
+      <label data-l10n="preferences.uiLanguage">Lingua dell’interfaccia<select id="preferences-ui-language"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option></select></label>
+      <p data-l10n="preferences.languageHelp">La traduzione inglese è in corso. Alcuni strumenti e disegni sono ancora in italiano.</p>
+      <label class="choice" data-l10n="preferences.canvasGrid"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>
+      <label class="choice" data-l10n="preferences.largeText"><input id="preferences-large-text" type="checkbox"> Testo dell’editor più grande</label>
       <details id="preferences-sheet" class="advanced-controls">
-        <summary>Impostazioni iniziali delle tavole</summary>
+        <summary data-l10n="preferences.sheets">Impostazioni iniziali delle tavole</summary>
         <div class="input-grid">
-          <label>Formato<select id="preferences-paper"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select></label>
-          <label>Orientamento<select id="preferences-orientation"><option value="landscape">Orizzontale</option><option value="portrait">Verticale</option></select></label>
-          <label>Unità quote<select id="preferences-units"><option value="mm">Millimetri</option><option value="in">Pollici</option></select></label>
-          <label>Lingua del cartiglio<select id="preferences-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
-          <label>Carattere della tavola<select id="preferences-font"><option value="sans">Sans serif</option><option value="mono">Monospaziato</option></select></label>
-          <label>Risoluzione raster (dpi)<input id="preferences-dpi" type="number" min="72" max="300" step="1" required></label>
+          <label data-l10n="common.format">Formato<select id="preferences-paper"><option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option></select></label>
+          <label data-l10n="preferences.orientation">Orientamento<select id="preferences-orientation"><option value="landscape" data-l10n="preferences.landscape">Orizzontale</option><option value="portrait" data-l10n="preferences.portrait">Verticale</option></select></label>
+          <label data-l10n="preferences.units">Unità quote<select id="preferences-units"><option value="mm" data-l10n="preferences.millimetres">Millimetri</option><option value="in" data-l10n="preferences.inches">Pollici</option></select></label>
+          <label data-l10n="preferences.sheetLanguage">Lingua del cartiglio<select id="preferences-language"><option value="it">Italiano</option><option value="en">English</option></select></label>
+          <label data-l10n="preferences.font">Carattere della tavola<select id="preferences-font"><option value="sans">Sans serif</option><option value="mono" data-l10n="preferences.mono">Monospaziato</option></select></label>
+          <label data-l10n="preferences.resolution">Risoluzione raster (dpi)<input id="preferences-dpi" type="number" min="72" max="300" step="1" required></label>
         </div>
-        <label class="choice"><input id="preferences-sheet-grid" type="checkbox"> Griglia sulla tavola</label>
+        <label class="choice" data-l10n="preferences.sheetGrid"><input id="preferences-sheet-grid" type="checkbox"> Griglia sulla tavola</label>
       </details>
       <details id="preferences-transfer" class="advanced-controls">
-        <summary>Importa, esporta o ripristina</summary>
-        <label>Apri preferenze JSON<input id="preferences-file" type="file" accept=".json,application/json"></label>
+        <summary data-l10n="preferences.transfer">Importa, esporta o ripristina</summary>
+        <label data-l10n="preferences.openJson">Apri preferenze JSON<input id="preferences-file" type="file" accept=".json,application/json"></label>
         <div class="actions">
-          <button id="preferences-export" type="button">Scarica preferenze</button>
-          <button id="preferences-reset" type="button">Ripristina valori iniziali</button>
+          <button id="preferences-export" type="button" data-l10n="preferences.download">Scarica preferenze</button>
+          <button id="preferences-reset" type="button" data-l10n="preferences.reset">Ripristina valori iniziali</button>
         </div>
       </details>
       <p id="preferences-status" role="status"></p>
       <p id="preferences-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
-        <button id="preferences-close" type="button">Annulla</button>
-        <button id="preferences-save" class="primary" type="submit">Salva preferenze</button>
+        <button id="preferences-close" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="preferences-save" class="primary" type="submit" data-l10n="preferences.save">Salva preferenze</button>
       </div>
     </form>
   </dialog>
-  <button id="open-project-archive" type="button" disabled>Archivio progetti</button>
+  <button id="open-project-archive" type="button" disabled data-l10n="inspector.archive">Archivio progetti</button>
   <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
     <h2 id="archive-heading">Archivio progetti</h2>
     <p>Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
