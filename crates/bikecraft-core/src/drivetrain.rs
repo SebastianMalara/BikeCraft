@@ -21,6 +21,8 @@ struct Sprocket {
     teeth: u32,
     chainline_mm: f64,
     thickness_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outer_diameter_mm: Option<f64>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -68,11 +70,13 @@ impl Default for Drivetrain {
                     teeth: 40,
                     chainline_mm: 47.5,
                     thickness_mm: 3.,
+                    outer_diameter_mm: None,
                 },
                 Sprocket {
                     teeth: 24,
                     chainline_mm: 42.5,
                     thickness_mm: 3.,
+                    outer_diameter_mm: None,
                 },
             ],
             cassette: [11, 13, 15, 17, 19, 21, 24, 28, 32, 36]
@@ -82,6 +86,7 @@ impl Default for Drivetrain {
                     teeth,
                     chainline_mm,
                     thickness_mm: 2.,
+                    outer_diameter_mm: None,
                 })
                 .collect(),
             selected_chainring: 0,
@@ -222,6 +227,18 @@ impl Drivetrain {
                         "Sprocket dimensions are out of bounds",
                     ));
                 }
+                if let Some(diameter) = a.outer_diameter_mm {
+                    if !(0. < diameter && diameter <= 1200.) {
+                        return Err(CoreError::validation(
+                            "Sprocket dimensions are out of bounds",
+                        ));
+                    }
+                    if diameter + 1e-9 < 2. * pitch_radius(self.chain_pitch_mm, a.teeth) {
+                        return Err(CoreError::validation(
+                            "Sprocket outer diameter must cover its pitch circle",
+                        ));
+                    }
+                }
                 if list.iter().skip(i + 1).any(|b| {
                     (a.chainline_mm - b.chainline_mm).abs() < (a.thickness_mm + b.thickness_mm) / 2.
                 }) {
@@ -261,6 +278,7 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
     let mut primitives = vec![
         json!({"id":"spindle","kind":"cylinder","start_mm":[0.,-(s.q_factor_mm-s.crank_arm_thickness_mm)/2.,0.],"end_mm":[0.,(s.q_factor_mm-s.crank_arm_thickness_mm)/2.,0.],"diameter_mm":s.spindle_diameter_mm}),
     ];
+    let mut outer_envelopes = Vec::new();
     for (prefix, list, centers) in [
         ("chainring", &s.chainrings, &rings),
         ("cog", &s.cassette, &cogs),
@@ -268,6 +286,12 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
         for (i, (part, center)) in list.iter().zip(centers).enumerate() {
             let outer = pitch_radius(part.teeth);
             primitives.push(json!({"id":format!("{prefix}_{i}"),"kind":"annulus","center_mm":center,"axis":[0,1,0],"outer_radius_mm":outer,"inner_radius_mm":0.55*outer,"thickness_mm":part.thickness_mm}));
+            if let Some(diameter) = part.outer_diameter_mm {
+                outer_envelopes.push(
+                    json!({"id":format!("{prefix}_{i}_outer"),"kind":"axial_cylinder",
+                    "center_mm":center,"radius_mm":diameter/2.,"thickness_mm":part.thickness_mm}),
+                );
+            }
         }
     }
     let (sn, cs) = s.crank_phase_deg.to_radians().sin_cos();
@@ -341,6 +365,9 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
         "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
+    if !outer_envelopes.is_empty() {
+        result["sprocket_outer_envelopes"] = json!(outer_envelopes);
+    }
     if let Some(pose) = pose {
         result["rear_derailleur"] = pose;
     }

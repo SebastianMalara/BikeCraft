@@ -122,6 +122,8 @@ I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e 
 
 Per il giro completo delle pedivelle, filtrare le righe con `target_kind: "crank_sweep"`. Le righe `"crank_proxy"` mantengono la posizione attuale. Il report riguarda gli ingombri parametrici e restituisce intervalli per ciascun fodero basso. [Contratto](specs/rear-triangle.md#distanze-di-studio)
 
+Una voce di `changes.chainrings` o `changes.cassette` in `assembly_drivetrain` può dichiarare `outer_diameter_mm`. `assembly_solve` restituisce le verifiche del cilindro esterno con `target_kind: "sprocket_outer_envelope"`. Lo spessore della voce è centrato sulla linea catena. [Contratto](specs/drivetrain-assembly.md#diametro-esterno-per-la-luce-dal-carro)
+
 Per una dima lato forcellino, dichiarare il cilindro misurato in `configuration.dropouts.hoods.left` o `drive`. Poi chiamare, ad esempio, `frame_miter(document, joint="chain_left_dropout", output="pdf")`. `frame_workshop` riporta anche il taglio posteriore e, su un fodero diritto con due profili utilizzabili, le distanze fra i tagli. [Campi e limiti](specs/miter-templates.md#dime-lato-forcellino)
 
 Se la flangia occupa un settore, impostare `configuration.stays.<fodero>.dropout_flange` con `cylinder`, `center_angle_deg` e `sweep_deg`. Il settore prevale sul cilindro comune. `frame_miter` restituisce `target.flange_sector` e rende disponibile la dima solo con un profilo compatibile. `frame_workshop` restituisce l’esito in `flange_status` e sospende le quote fra i tagli se il profilo supera il settore. [Contratto del settore](specs/miter-templates.md#dime-lato-forcellino)

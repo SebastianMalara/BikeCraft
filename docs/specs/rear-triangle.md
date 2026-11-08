@@ -64,7 +64,7 @@ Il report confronta ciascun fodero con il profilo di studio della gomma e i due 
 
 In Studio, **Carro e forcellini → Parte del carro → Ingombri di studio** mostra separatamente **Posizione attuale** e **Giro completo** per ciascuna pedivella quando selezioni un fodero basso. Il giro completo è esatto per il box parametrico: ruotando attorno al movimento centrale, il box riempie un cilindro il cui raggio è la distanza dallo spigolo esterno e la cui larghezza è lo spessore della pedivella. Il calcolo della distanza lungo il fodero conserva i limiti campionati descritti sopra. Le righe aggiuntive hanno `target_kind: "crank_sweep"` e sono esposte in `geometry.rear_triangle.clearance.rows` dal comando CLI `assembly-solve` e da MCP `assembly_solve`.
 
-Una sovrapposizione riguarda gli inviluppi di studio. Pedivelle misurate, denti, bulloni, pedali e deformazioni sotto carico richiedono modelli e verifiche distinti. [Calcolo](../../src/bikecraft/rear_clearance.py) · [Test indipendenti](../../tests/test_rear_clearance.py).
+Le corone e i pignoni con diametro esterno dichiarato aggiungono una verifica cilindrica separata. L’inviluppo comprende i denti secondo le quote inserite. Restano i profili dettagliati delle ruote dentate, i bulloni, le pedivelle misurate, i pedali e le deformazioni sotto carico. [Misure della trasmissione](drivetrain-assembly.md#diametro-esterno-per-la-luce-dal-carro) [Calcolo](../../src/bikecraft/rear_clearance.py) · [Test indipendenti](../../tests/test_rear_clearance.py).
 
 ## Testimoni di accettazione
 

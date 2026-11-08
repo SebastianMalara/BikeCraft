@@ -1601,20 +1601,34 @@ function syncDrivetrainRows(key, items) {
         }
         controls[field] = input;
       }
+      const envelope = document.createElement("details");
+      envelope.className = "advanced-controls";
+      const summary = document.createElement("summary");
+      summary.textContent = "Ingombro esterno";
+      const help = document.createElement("p");
+      help.textContent = "Per verificare la luce dal carro, inserisci il diametro massimo sui denti. Usa lo spessore massimo simmetrico rispetto alla linea catena.";
+      const diameter = document.createElement("input");
+      diameter.type = "number";
+      const field = drivetrainField(key + "-" + index + "-outer_diameter_mm", "Diametro esterno (mm, se noto)", diameter);
+      diameter.required = false;
+      diameter.max = "1200";
+      controls.outer_diameter_mm = diameter;
+      envelope.append(summary, help, field);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "Rimuovi";
       remove.dataset.removeDrivetrain = key;
       remove.setAttribute("aria-label", "Rimuovi " + legend.textContent.toLowerCase());
       remove.addEventListener("click", () => adjustDrivetrainRows(key, index));
-      group.append(legend, grid, remove);
+      group.append(legend, grid, envelope, remove);
       container.append(group);
       return controls;
     });
   }
   for (const [index, item] of items.entries()) {
     for (const [key, input] of Object.entries(part.rows[index])) {
-      if (input.valueAsNumber !== item[key] || input.validity.badInput) input.value = item[key];
+      const value = input.value === "" ? undefined : input.valueAsNumber;
+      if (value !== item[key] || input.validity.badInput) input.value = item[key] ?? "";
     }
   }
 }
@@ -1706,8 +1720,10 @@ function drivetrainChanges() {
     .filter(([key, value]) => value !== current[key]));
   for (const [key, part] of Object.entries(drivetrainParts)) {
     const rows = part.rows.map((controls) => Object.fromEntries(
-      Object.entries(controls).map(([name, input]) => [name, input.valueAsNumber])));
-    if (rows.some((row, index) => Object.keys(row).some((name) => row[name] !== current[key][index][name]))) {
+      Object.entries(controls)
+        .filter(([name, input]) => name !== "outer_diameter_mm" || input.value !== "" || input.validity.badInput)
+        .map(([name, input]) => [name, input.valueAsNumber])));
+    if (rows.some((row, index) => Object.keys(part.rows[index]).some((name) => row[name] !== current[key][index][name]))) {
       changes[key] = rows;
     }
   }
@@ -2117,6 +2133,9 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Sprocket outer diameter must cover its pitch circle") {
+    return "Il diametro esterno deve coprire la circonferenza primitiva. Controlla diametro, denti e passo della catena.";
+  }
   if (message.includes("Bridge axle distance is unreachable on these stays")) {
     return constraints.frame_locked
       ? "Il ponticello non può riprendere la quota dall’asse in questa posizione. Riporta lo slider verso la posizione precedente e riprova."

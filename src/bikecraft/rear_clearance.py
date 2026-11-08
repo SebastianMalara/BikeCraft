@@ -32,7 +32,7 @@ def _distance(point, target):
         inner, outer = target['inner_radius_mm'], target['outer_radius_mm']
         return _polygon_distance((delta[1], math.hypot(delta[0], delta[2])),
                                  [(-h,inner),(-h,outer),(h,outer),(h,inner)])
-    if target['kind'] == 'crank_cylinder':
+    if target['kind'] == 'axial_cylinder':
         radial = math.hypot(delta[0], delta[2])-target['radius_mm']
         lateral = abs(delta[1])-target['thickness_mm']/2
         return math.hypot(max(radial, 0), max(lateral, 0)) + min(max(radial, lateral), 0)
@@ -46,7 +46,7 @@ def _crank_sweep(box):
     # The generic crank starts at the BB axis and extends one arm length.
     # The farthest corner is half an arm width beyond the centerline.
     length, thickness, width = box['dimensions_mm']
-    return {'kind':'crank_cylinder', 'center_mm':[0,box['center_mm'][1],0],
+    return {'kind':'axial_cylinder', 'center_mm':[0,box['center_mm'][1],0],
             'thickness_mm':thickness, 'radius_mm':math.hypot(length, width/2)}
 
 
@@ -99,6 +99,13 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
             row(name,'cranks_sweep','crank_sweep',None,sweep_basis,'full crank revolution')
         for target_id, target in sweeps:
             row(name,target_id,'crank_sweep',target,sweep_basis,'full crank revolution')
+    for target in (drive or {}).get('sprocket_outer_envelopes', []):
+        names = ('chain_left','chain_drive') if target['id'].startswith('chainring_') else (
+            'chain_left','chain_drive','seat_left','seat_drive')
+        for name in names:
+            row(name,target['id'],'sprocket_outer_envelope',target,
+                'Declared outside diameter and axial thickness; full rotational envelope.',
+                'current sprocket axis and chainline')
     return {'metric':'stay_centerline_to_modeled_solid_minus_stay_radius',
             'method':'Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.',
             'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.',

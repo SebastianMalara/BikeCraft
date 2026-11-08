@@ -489,6 +489,8 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
 
     Positive chainline is towards the drive side (-Y); Q-factor measures
     pedal mounting faces. Parts are study proxies, not compatibility data.
+    A chainrings or cassette entry may declare outer_diameter_mm for rear stay
+    clearance. Use its thickness_mm to cover both faces about the chainline.
     Set changes.sizing to {mode: derailleur|single_speed|belt, extra_pairs,
     belt_pitch_mm, belt_teeth}. The sizing metric estimates discrete links or
     evaluates supplied belt tooth counts and the modeled axle travel.
@@ -853,6 +855,7 @@ def assembly_solve(document: AssemblyDocument) -> dict:
 
     With a declared rear triangle, see geometry.rear_triangle.clearance.rows.
     crank_sweep rows check the full rotation of each generic crank arm.
+    sprocket_outer_envelope rows use the declared sprocket diameter and thickness.
     """
     return native_runtime.run("assembly.solve", {"document": document.model_dump(mode="json")})
 

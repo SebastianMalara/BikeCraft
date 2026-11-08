@@ -644,6 +644,14 @@ def main():
     documents['assembly_rear_custom'] = rear_assembly
     add('rear-frame', 'frame.solve', {'document':rear_frame})
     add('rear-assembly', 'assembly.solve', {'document':rear_assembly})
+    sprocket_rear = copy.deepcopy(rear_assembly)
+    sprocket_rear['drivetrain']['chainrings'][0]['outer_diameter_mm'] = 180
+    sprocket_rear['drivetrain']['cassette'][0]['outer_diameter_mm'] = 48
+    add('rear-assembly-sprocket-envelope','assembly.solve',{'document':sprocket_rear})
+    sprocket_rejected = copy.deepcopy(sprocket_rear['drivetrain']['chainrings'])
+    sprocket_rejected[0]['outer_diameter_mm'] = 100
+    add('rear-assembly-sprocket-diameter-too-small','assembly.drivetrain',
+        {'document':sprocket_rear,'changes':{'chainrings':sprocket_rejected}})
     phase_rear = copy.deepcopy(rear_assembly)
     phase_rear['drivetrain']['crank_phase_deg'] = 137
     add('rear-assembly-crank-revolution','assembly.solve',{'document':phase_rear})

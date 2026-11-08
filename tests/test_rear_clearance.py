@@ -128,7 +128,23 @@ def test_real_assembly_report_matches_reference_and_tracks_phase():
     document = json.loads(Path('examples/albarda-custom-assembly.json').read_text())
     document = run('project.rear_triangle', {'document': document})['document']
     document = run('assembly.drivetrain', {'document': document})['document']
-    report = run('assembly.solve', {'document': document})['geometry']['rear_triangle']['clearance']
+    legacy = run('assembly.solve', {'document': document})
+    assert 'sprocket_outer_envelopes' not in legacy['drivetrain']
+    document['drivetrain']['chainrings'][0]['outer_diameter_mm'] = 180
+    document['drivetrain']['cassette'][0]['outer_diameter_mm'] = 48
+    solved = run('assembly.solve', {'document': document})
+    assert solved['drivetrain']['metrics'] == legacy['drivetrain']['metrics']
+    assert solved['drivetrain']['primitives'] == legacy['drivetrain']['primitives']
+    ring_envelope, cog_envelope = solved['drivetrain']['sprocket_outer_envelopes']
+    assert ring_envelope['radius_mm'] == 90
+    assert ring_envelope['center_mm'] == [0,-47.5,0]
+    assert cog_envelope['radius_mm'] == 24
+    rear_axle = solved['geometry']['points']['rear_axle']
+    assert cog_envelope['center_mm'] == [rear_axle[0],-58,rear_axle[2]]
+    report = solved['geometry']['rear_triangle']['clearance']
+    targets = [r for r in report['rows'] if r['target_kind']=='sprocket_outer_envelope']
+    assert {r['stay_id'] for r in targets if r['target_id']=='chainring_0_outer'} == {'chain_left','chain_drive'}
+    assert {r['stay_id'] for r in targets if r['target_id']=='cog_0_outer'} == set(solved['geometry']['rear_triangle']['stays'])
     response = execute({'contract_version': 1, 'operation': 'assembly.solve', 'payload': {'document': document}})
     assert response['ok']
     reference = response['result']['geometry']['rear_triangle']['clearance']
@@ -168,6 +184,20 @@ def test_full_crank_revolution_finds_overlap_behind_a_forward_crank():
     opposite = rows['chain_drive','crank_left_sweep']
     assert opposite['status'] == 'clear'
     assert opposite['upper_mm'] == pytest.approx(5 - 2 - 1)
+
+
+def test_declared_tooth_envelope_can_overlap_when_pitch_annulus_is_clear():
+    r = rear([(0,[15,0,0]),(2,[15,0,2])])
+    pitch = ring()
+    outer = {'id':'chainring_0_outer','kind':'axial_cylinder','center_mm':[0,0,0],
+             'radius_mm':16,'thickness_mm':2}
+    drive = {'primitives':[pitch], 'sprocket_outer_envelopes':[outer]}
+    rows = {row['target_id']: row for row in analyze(r,None,drive)['rows']
+            if row['stay_id']=='chain_drive'}
+    assert rows['chainring_0']['status'] == 'clear'
+    assert rows['chainring_0_outer']['status'] == 'overlap'
+    assert rows['chainring_0_outer']['upper_mm'] == pytest.approx(-2)
+    assert rows['chainring_0_outer']['lower_mm'] == pytest.approx(-3)
 
 
 def test_rear_wheel_center_changes_tire_clearance_not_chainring_pose():

@@ -55,7 +55,7 @@ fn distance(point: [f64; 3], target: &Value) -> f64 {
                 &[(-h, inner), (-h, outer), (h, outer), (h, inner)],
             )
         }
-        "crank_cylinder" => {
+        "axial_cylinder" => {
             let radial = d[0].hypot(d[2]) - target["radius_mm"].as_f64().unwrap();
             let lateral = d[1].abs() - target["thickness_mm"].as_f64().unwrap() / 2.;
             radial.max(0.).hypot(lateral.max(0.)) + radial.max(lateral).min(0.)
@@ -124,7 +124,7 @@ fn crank_sweep(target: &Value) -> Value {
     let [length, thickness, width] = vec3(&target["dimensions_mm"]);
     // The generic arm starts at the BB axis and extends one arm length.
     // Its farthest corner is half an arm width beyond the centerline.
-    json!({"kind":"crank_cylinder","center_mm":[0.,center[1],0.],
+    json!({"kind":"axial_cylinder","center_mm":[0.,center[1],0.],
         "thickness_mm":thickness,"radius_mm":length.hypot(width/2.)})
 }
 pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
@@ -251,6 +251,27 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
                 sweep_basis,
                 "full crank revolution",
             ));
+        }
+    }
+    if let Some(envelopes) = drive.and_then(|d| d["sprocket_outer_envelopes"].as_array()) {
+        for target in envelopes {
+            let id = target["id"].as_str().unwrap();
+            let names: &[&str] = if id.starts_with("chainring_") {
+                &["chain_left", "chain_drive"]
+            } else {
+                &["chain_left", "chain_drive", "seat_left", "seat_drive"]
+            };
+            for &name in names {
+                rows.push(row(
+                    &stays[name],
+                    name,
+                    id,
+                    "sprocket_outer_envelope",
+                    Some(target),
+                    "Declared outside diameter and axial thickness; full rotational envelope.",
+                    "current sprocket axis and chainline",
+                ));
+            }
         }
     }
     json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.","rows":rows})

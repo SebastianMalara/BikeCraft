@@ -218,6 +218,12 @@ function targetName(row) {
     const index = /_(\d+)$/.exec(row.target_id)?.[1];
     return index === undefined ? "Corone · circonferenza primitiva" : "Corona " + (Number(index) + 1) + " · circonferenza primitiva";
   }
+  if (row.target_kind === "sprocket_outer_envelope") {
+    const match = /^(chainring|cog)_(\d+)_outer$/.exec(row.target_id);
+    if (!match) return "Diametro esterno";
+    const [, type, index] = match;
+    return (type === "chainring" ? "Corona " : "Pignone ") + (Number(index) + 1) + " · diametro esterno";
+  }
   if (row.target_kind === "crank_proxy" || row.target_kind === "crank_sweep") {
     const scope = row.target_kind === "crank_sweep" ? "giro completo" : "posizione attuale";
     const name = row.target_id.startsWith("cranks") ? "Pedivelle"

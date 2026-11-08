@@ -30,6 +30,14 @@ I risultati sono disponibili per la marcia scelta e per tutte le combinazioni. I
 
 La linea catena selezionata usa i due elementi effettivamente scelti; quella media è la media aritmetica dei piani dichiarati di ciascun gruppo. L’offset firmato è `linea anteriore − linea posteriore`, in mm. Le definizioni sono dichiarate per evitare di confondere la linea media di una doppia con il piano della singola corona. [BikeCAD: chainline](https://www.bikecad.ca/chainline) · [BikeCAD: rapporti](https://www.bikecad.ca/gearing_data), consultati il 6 novembre 2026.
 
+## Diametro esterno per la luce dal carro
+
+In **Trasmissione → Corone della guarnitura** o **Pignoni della cassetta**, apri **Ingombro esterno** sull’elemento interessato. Inserisci il diametro massimo attorno al suo asse, includendo i denti. Per l’ingombro assiale, lo spessore della stessa voce deve coprire entrambe le facce rispetto al piano di linea catena. Il risolutore controlla che il diametro copra la circonferenza primitiva. Lascia il campo vuoto per usare la sola rappresentazione primitiva.
+
+Il diametro facoltativo `outer_diameter_mm` vive nella voce di `chainrings` o `cassette`. L’analisi crea un cilindro pieno separato attorno al relativo asse. Per una corona verifica i foderi bassi. Per un pignone verifica anche i foderi alti. I risultati compaiono in **Carro e forcellini → Ingombri di studio**, accanto alla verifica primitiva dove disponibile. Una sovrapposizione può comprendere zone vuote della ruota dentata. Per una stima di separazione contano la qualità delle quote inserite e il profilo del fodero. Catena, spider, bulloni e deformazioni richiedono verifiche dedicate. Rapporti e disegni mantengono la geometria primitiva.
+
+La CLI accetta il campo in `drivetrain --changes` e restituisce il report con `assembly-solve`. Via MCP si usa lo stesso campo in `assembly_drivetrain`, seguito da `assembly_solve`. Le righe `sprocket_outer_envelope` riportano gli intervalli e il punto campionato. [Prove](../../tests/test_rear_clearance.py) · [Contratto carro](rear-triangle.md#distanze-di-studio)
+
 ## Lunghezza ideale e limiti
 
 Solo per piani selezionati coincidenti e tangenti geometricamente definite, il modello può fornire la lunghezza continua di un anello ideale attorno a due circonferenze primitive. Con distanza fra centri `C` e raggi `r₁`, `r₂`:

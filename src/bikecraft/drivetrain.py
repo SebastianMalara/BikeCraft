@@ -13,7 +13,9 @@ class SprocketSpec(StrictModel):
     chainline_mm: float = Field(ge=0, lt=150)
     thickness_mm: float = Field(gt=0, lt=20)
 
-    @field_validator('chainline_mm', 'thickness_mm', mode='before')
+    outer_diameter_mm: float | None = Field(default=None, gt=0, le=1200, exclude_if=lambda value: value is None)
+
+    @field_validator('chainline_mm', 'thickness_mm', 'outer_diameter_mm', mode='before')
     @classmethod
     def no_bool(cls, value):
         if isinstance(value, bool): raise ValueError('Dimensions must not be boolean')
@@ -62,6 +64,9 @@ class DrivetrainSpec(StrictModel):
             raise ValueError('Selected chainring or cog index is out of range')
         for sprockets in (self.chainrings, self.cassette):
             for i, a in enumerate(sprockets):
+                if (a.outer_diameter_mm is not None
+                    and a.outer_diameter_mm + 1e-9 < self.chain_pitch_mm/math.sin(math.pi/a.teeth)):
+                    raise ValueError('Sprocket outer diameter must cover its pitch circle')
                 if any(abs(a.chainline_mm-b.chainline_mm) < (a.thickness_mm+b.thickness_mm)/2
                        for b in sprockets[i+1:]):
                     raise ValueError('Sprocket envelopes overlap axially')
@@ -77,11 +82,15 @@ def resolve_drivetrain(spec, geometry, frame):
     cog_centers=[[rear[0],-part.chainline_mm,rear[2]] for part in spec.cassette]
     primitives=[{'id':'spindle','kind':'cylinder','start_mm':[0,-(spec.q_factor_mm-spec.crank_arm_thickness_mm)/2,0],
                  'end_mm':[0,(spec.q_factor_mm-spec.crank_arm_thickness_mm)/2,0],'diameter_mm':spec.spindle_diameter_mm}]
+    outer_envelopes = []
     for prefix,parts,centers in [('chainring',spec.chainrings,ring_centers),('cog',spec.cassette,cog_centers)]:
         for index,(part,center) in enumerate(zip(parts,centers)):
             outer=pitch_radius(part.teeth)
             primitives.append({'id':f'{prefix}_{index}','kind':'annulus','center_mm':center,'axis':[0,1,0],
                                'outer_radius_mm':outer,'inner_radius_mm':.55*outer,'thickness_mm':part.thickness_mm})
+            if part.outer_diameter_mm is not None:
+                outer_envelopes.append({'id':f'{prefix}_{index}_outer','kind':'axial_cylinder',
+                    'center_mm':center,'radius_mm':part.outer_diameter_mm/2,'thickness_mm':part.thickness_mm})
     phase=math.radians(spec.crank_phase_deg); base=[math.cos(phase),0,math.sin(phase)]; mounts={}
     for side,sign in [('left',1),('right',-1)]:
         direction=[-v for v in base] if side=='left' else base
@@ -125,7 +134,8 @@ def resolve_drivetrain(spec, geometry, frame):
         fit, solids = resolve_pedal_fit(spec.pedal_fit, mounts, spec.pedal_width_mm, spec.pedal_thickness_mm)
         derailleur['pedal_fit'] = fit
         primitives.extend(solids)
-    return {**derailleur, 'parameters':spec.model_dump(mode='json'),
+    return {**derailleur, **({'sprocket_outer_envelopes':outer_envelopes} if outer_envelopes else {}),
+            'parameters':spec.model_dump(mode='json'),
             'datums':{'bb_origin':[0,0,0],'spindle_axis':[0,1,0],'rear_axle':rear,
                       'chainring_centers':ring_centers,'cog_centers':cog_centers,
                       'pedal_mount_left':mounts['left'],'pedal_mount_right':mounts['right']},

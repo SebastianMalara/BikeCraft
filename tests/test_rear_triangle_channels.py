@@ -56,6 +56,9 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             created=await call('project_new',{'preset':'gravel','name':'MCP rear workflow'})
             frame=(await call('project_rear_triangle',{'document':created['document']}))['document']
             mounted=(await call('assembly_drivetrain',{'document':frame}))['document']
+            rings = copy.deepcopy(mounted['drivetrain']['chainrings'])
+            rings[0]['outer_diameter_mm'] = 180
+            mounted=(await call('assembly_drivetrain',{'document':mounted,'changes':{'chainrings':rings}}))['document']
             config=copy.deepcopy(mounted['frame']['geometry']['rear_triangle'])
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
                                      left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=20)
@@ -79,6 +82,10 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert rear['dropouts']['interface_check']['hub_seat_fit']=='unknown'
             revolutions = [row for row in rear['clearance']['rows'] if row['target_kind']=='crank_sweep']
             assert len(revolutions) == 4
+            outer = [row for row in rear['clearance']['rows'] if row['target_kind']=='sprocket_outer_envelope']
+            assert {(row['stay_id'],row['target_id']) for row in outer} == {
+                ('chain_left','chainring_0_outer'),('chain_drive','chainring_0_outer'),
+            }
             assert all(row['pose']=='full crank revolution' and row['lower_mm'] is not None
                        for row in revolutions)
             drawing=await call('assembly_draw',{'document':moved,'view':'top'})

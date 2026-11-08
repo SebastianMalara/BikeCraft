@@ -434,7 +434,7 @@ async function exerciseDrivetrain(page) {
   await editAndReadPreview(page, () => page.locator('#drivetrain-cassette-10-teeth').fill('42'));
   const selected = await editAndReadPreview(page, () => cog.selectOption('10'));
   assert.equal(selected.drivetrain.metrics.selected.ratio, 24 / 42);
-  await page.locator('#drivetrain-cassette summary').press('Space');
+  await page.locator('#drivetrain-cassette > summary').press('Space');
   await page.locator('#drivetrain-primary').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-desktop.png') });
 
@@ -2306,7 +2306,7 @@ async function exerciseDriveSizing(page) {
   await waitUntilReady(page);
   assert.equal(await counts.inputValue(), '');
 
-  await page.locator('#drivetrain-chainrings summary').press('Enter');
+  await page.locator('#drivetrain-chainrings > summary').press('Enter');
   await editAndReadPreview(page, () => page.locator('#drivetrain-chainrings-0-chainline_mm').fill('54'));
   const aligned = await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('1'));
   assert.equal(aligned.drivetrain.metrics.sizing.status, 'estimate');
@@ -5300,6 +5300,29 @@ async function exerciseRearEnvelope(page) {
   assert.equal(await rows.filter({hasText:/giro completo/}).count(), 2);
   await assertNoHorizontalOverflow(page);
   await clearance.screenshot({path:path.join(artifacts,'bikecraft-ux-crank-revolution.png')});
+
+  await openPanel(page,'panel-drivetrain','Enter');
+  const rings = page.locator('#drivetrain-chainrings');
+  if (await rings.getAttribute('open') === null) await rings.locator(':scope > summary').press('Enter');
+  const ringEnvelope = rings.getByRole('group',{name:'Corona 1',exact:true}).locator('details');
+  assert.equal(await ringEnvelope.getAttribute('open'),null);
+  await ringEnvelope.locator('summary').press('Enter');
+  const diameter = ringEnvelope.getByLabel('Diametro esterno (mm, se noto)');
+  await diameter.fill('100');
+  await page.locator('#drivetrain-error').filter({hasText:/deve coprire la circonferenza primitiva/}).waitFor();
+  assert.equal(await diameter.inputValue(),'100');
+  const withEnvelope = await editAndReadPreview(page, () => diameter.fill('180'));
+  assert.equal(withEnvelope.document.drivetrain.chainrings[0].outer_diameter_mm,180);
+  assert.deepEqual(withEnvelope.drivetrain.metrics,assembly.drivetrain.metrics);
+  await assertNoHorizontalOverflow(page);
+  await openPanel(page,'panel-tubes','Enter');
+  if (await clearance.getAttribute('open') === null) await clearance.locator('summary').press('Enter');
+  assert.equal(await rows.filter({hasText:'Corona 1 · diametro esterno'}).count(),1);
+  await clearance.screenshot({path:path.join(artifacts,'bikecraft-ux-sprocket-clearance.png')});
+  await openPanel(page,'panel-drivetrain','Enter');
+  const cleared = await editAndReadPreview(page, () => diameter.fill(''));
+  assert.equal(cleared.document.drivetrain.chainrings[0].outer_diameter_mm,undefined);
+  assert.equal(cleared.rear_triangle.clearance.rows.some(row => row.target_kind === 'sprocket_outer_envelope'),false);
 }
 
 async function exerciseRearTriangle(page) {
