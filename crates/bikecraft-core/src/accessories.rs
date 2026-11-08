@@ -440,3 +440,16 @@ pub(crate) fn resolve(
         .collect();
     Ok(json!({"mounts":resolved,"primitives":primitives}))
 }
+
+pub(crate) fn cnc_mounts(
+    mounts: &[Mount],
+    geometry: &Value,
+    spec: &FrameSpec,
+    tube: &str,
+) -> CoreResult<Vec<Value>> {
+    mounts
+        .iter()
+        .filter(|mount| mount.tube == tube)
+        .map(|mount| resolve_mount(mount, geometry, spec, &Value::Null))
+        .collect()
+}

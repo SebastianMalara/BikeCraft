@@ -236,6 +236,8 @@ P90 passa a parziale. Studio, CLI e MCP generano il tracciato compensato e il pr
 
 Il backplot include ora le otto estremità dei foderi dichiarati e può generare due programmi separati sullo stesso riferimento X/A per un tubo diritto. Le prove verificano origini opposte, cucitura, corse, rifiuto dei foderi curvi in coppia ed export dei due file. Configurazione reale, forature, Z e controller restano aperti. P90 resta parziale e il registro diretto è **1/90**. [Contratto](miter-cnc.md#entrambe-le-estremità)
 
+Il backplot P90 include la foratura nominale degli attacchi di un orizzontale o obliquo tondo e diritto. Studio, CLI e MCP esportano X/A nello stesso riferimento delle sgolature e un file separato con Z dichiarata. I controlli coprono sovrapposizione dei fori, distanza dai contorni campionati e profondità per una sola parete. Restano l’attrezzaggio reale, i cicli macchina, il controller e il confronto diretto con BikeCAD Pro. P90 resta parziale e il registro diretto resta **1/90**. [Contratto](miter-cnc.md#foratura-degli-attacchi)
+
 ## Incremento BC-012 · Distanza ruota–piantone
 
 **Operazione prima assente, ora implementata nel perimetro descritto; nessuna nuova equivalenza numerica BikeCAD dichiarata.** Il carro può essere pilotato dalla distanza minima laterale fra gomma circolare e piantone/BB, inclusi i raccordi del piantone. Il contorno usa rette, archi concentrici e tappi piani, con testimoni della distanza; il solver conserva un ramo posteriore monotono. La quota è disponibile in Studio, CLI e MCP. [Contratto, fonti e limiti](rear-wheel-gap.md).

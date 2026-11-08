@@ -9,6 +9,7 @@ mod brakes;
 mod cables;
 mod cargo;
 pub mod catalog;
+mod cnc_drill;
 mod component_library;
 pub mod documents;
 mod drivetrain;
@@ -397,6 +398,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 .transpose()?;
             if operation == "frame.miter_cnc" {
                 let machine = object_member(p, "machine")?;
+                let mut profile = machine.clone();
+                let drill = profile.as_object_mut().unwrap().remove("drill");
+                if drill.is_some() && p.get("end_joint").is_none() {
+                    return Err(CoreError::validation(
+                        "Per la foratura scegli entrambe le estremità del tubo.",
+                    ));
+                }
                 if let Some(value) = p.get("end_joint") {
                     let end = value.as_str().ok_or_else(|| {
                         CoreError::validation("Expected a second joint identifier")
@@ -422,7 +430,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                             false,
                         )
                     };
-                    return miter_cnc::postprocess_pair(&study(joint)?, &study(end)?, machine);
+                    let mut pair =
+                        miter_cnc::postprocess_pair(&study(joint)?, &study(end)?, &profile)?;
+                    if let Some(settings) = drill {
+                        let tube = pair["programs"][0]["source"]["role"].as_str().unwrap();
+                        let mounts = assembly::cnc_mounts(document, &frame, &spec, tube)?;
+                        pair["drill"] = cnc_drill::postprocess(&pair, &mounts, &settings)?;
+                    }
+                    return Ok(pair);
                 }
                 let study = miters::study(&spec, resources, joint, diameters, false, None)?;
                 return miter_cnc::postprocess(&study, machine);

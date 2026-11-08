@@ -117,6 +117,10 @@ def main():
     add('cnc-bent-stay-terminal', 'frame.miter_cnc', {'document':dropout_miters,'joint':'seat_left_dropout','machine':machine})
     add('cnc-paired-chainstay', 'frame.miter_cnc', {'document':dropout_miters,'joint':'chain_left_bb',
         'end_joint':'chain_left_dropout','machine':{**machine,'x_range_mm':[-30,500]}})
+    drill_document = json.loads((FIXTURES/'cnc_boss_drill.json').read_text())
+    drill_machine = json.loads((ROOT/'src/bikecraft/studio_assets/miter-cnc-drill-example.json').read_text())
+    add('cnc-boss-drill', 'frame.miter_cnc', {'document':drill_document,'joint':'top_seat',
+        'end_joint':'top_head','machine':drill_machine})
     flange_miters = copy.deepcopy(dropout_miters)
     rear = flange_miters['geometry']['rear_triangle']
     cylinder = rear['dropouts']['hoods'].pop('left')

@@ -182,3 +182,82 @@ async def test_paired_cli_and_mcp_export_each_program_independently(tmp_path):
             'document':load(document),'joint':'chain_left_bb','end_joint':'chain_left_dropout','machine':machine}))
         for mode, program in zip(('gcode','end-gcode'),response['programs'],strict=True):
             assert subprocess.check_output([*cli,'--format',mode],env=env,text=True)==program['gcode']
+
+
+DRILL_DOCUMENT = ROAD.with_name('cnc_boss_drill.json')
+DRILL_PROFILE = PROFILE.with_name('miter-cnc-drill-example.json')
+
+
+def drill_request():
+    return {'document':load(DRILL_DOCUMENT),'joint':'top_seat','end_joint':'top_head',
+            'machine':load(DRILL_PROFILE)}
+
+
+def test_boss_drill_maps_to_pair_and_retracts_before_indexing():
+    request = drill_request()
+    pair = native_runtime.run('frame.miter_cnc',request)
+    drill = pair['drill']
+    assert drill['datum_joint'] == 'top_seat'
+    assert [hole['mount_id'] for hole in drill['holes']] == ['top-drink'] * 2
+    assert [(hole['x_mm'],hole['a_deg']) for hole in drill['holes']] == [(180,90),(244,90)]
+    for hole in drill['holes']:
+        assert hole['minimum_depth_mm'] == pytest.approx(14 - math.sqrt(13.2**2 - 2.5**2))
+        assert hole['opposite_wall_depth_mm'] > 26
+        assert hole['miter_clearance_mm'] > 0
+    moves = [line for line in drill['gcode'].splitlines() if not line.startswith('(')]
+    assert moves == [
+        'G21 G90 G54 G40 G49 G80 G61 G94', 'M0', 'G0 Z5.000000',
+        'G0 X180.000000 A90.000000', 'G1 Z-2.000000 F60.000000', 'G0 Z5.000000',
+        'G0 X244.000000 A90.000000', 'G1 Z-2.000000 F60.000000', 'G0 Z5.000000', 'M2',
+    ]
+    machine = {**request['machine'],'x_origin_mm':600,'x_direction':-1,'a_seam_deg':5,'a_direction':-1}
+    reverse = native_runtime.run('frame.miter_cnc',{
+        **request, 'joint':'top_head','end_joint':'top_seat','machine':machine,
+    })
+    for position, hole in zip((180,244),reverse['drill']['holes'],strict=True):
+        assert hole['x_mm'] == pytest.approx(600 - (pair['datum_span_mm'] - position), abs=1e-6)
+        assert hole['a_deg'] == -85
+
+
+def test_boss_drill_rejects_out_of_scope_setup_and_holes():
+    request = drill_request()
+    machine = request['machine']
+    for override,message in [
+        ({'depth_mm':.5},'prima parete'),
+        ({'depth_mm':28,'z_range_mm':[-30,20]},'prima parete'),
+        ({'z_range_mm':[-10,4]},'corsa Z'),
+    ]:
+        with pytest.raises(native_runtime.NativeCoreError,match=message):
+            native_runtime.run('frame.miter_cnc',{
+                **request,'machine':{**machine,'drill':{**machine['drill'],**override}},
+            })
+    with pytest.raises(native_runtime.NativeCoreError,match='entrambe le estremità'):
+        native_runtime.run('frame.miter_cnc',{
+            'document':request['document'],'joint':request['joint'],'machine':machine,
+        })
+    with pytest.raises(native_runtime.NativeCoreError,match='attacco filettato'):
+        native_runtime.run('frame.miter_cnc',{
+            **request,'document':{**request['document'],'accessories':[]},
+        })
+    top = request['document']['accessories'][0]
+    for mounts,message in [
+        ([top,{**top,'id':'duplicato'}],'sovrappone'),
+        ([{**top,'distance_mm':6}], 'raggiunge una sgolatura'),
+    ]:
+        with pytest.raises(native_runtime.NativeCoreError,match=message):
+            native_runtime.run('frame.miter_cnc',{
+                **request,'document':{**request['document'],'accessories':mounts},
+            })
+
+
+@pytest.mark.asyncio
+async def test_boss_drill_cli_and_mcp_export_the_same_program():
+    request = drill_request()
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli = [sys.executable,'-m','bikecraft.cli','miter-cnc',str(DRILL_DOCUMENT),'top_seat',
+           '--end-joint','top_head','--machine',str(DRILL_PROFILE),'--format','drill-gcode']
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = decode_result(await session.call_tool('frame_miter_cnc',request))
+        assert subprocess.check_output(cli,env=env,text=True) == response['drill']['gcode']

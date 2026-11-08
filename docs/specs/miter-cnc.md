@@ -10,7 +10,7 @@ Il comando senza `--format gcode` restituisce il rapporto JSON. Il tool MCP `fra
 
 ## Profilo macchina
 
-Usare il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-example.json) come punto di partenza per il backplot. Tutti i campi sono obbligatori.
+Usare il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-example.json) come punto di partenza per il backplot. I campi della tabella sono obbligatori. La sezione aggiuntiva `drill` è facoltativa.
 
 | Campo | Convenzione |
 | --- | --- |
@@ -40,4 +40,21 @@ bikecraft miter-cnc progetto.json chain_left_bb --end-joint chain_left_dropout -
 
 Il rapporto contiene due elementi in `programs` e la distanza tra le origini in `datum_span_mm`. Selezionare **Estremità visualizzata** per scaricare il programma corrispondente. In CLI usare `--format gcode` per il primo capo e `--format end-gcode` per il secondo. Ogni file termina con M2 e ha una pausa iniziale. Per un fodero curvo calcolare separatamente i due capi, con riferimenti locali.
 
-La simulazione lascia all’attrezzaggio reale offset, quota Z, mandrino, cambio utensile e riposizionamento. Restano i cicli di ingresso e uscita, le forature, gli altri dialetti macchina e le prove sul controller. Il confronto con BikeCAD Pro si basa sulla guida pubblica. [Guida CNC di BikeCAD](https://www.bikecad.ca/cnc)
+La simulazione delle sgolature lascia all’attrezzaggio reale offset, quota Z, mandrino, cambio utensile e riposizionamento. Restano i cicli di ingresso e uscita, gli altri dialetti macchina e le prove sul controller. Il confronto con BikeCAD Pro si basa sulla guida pubblica. [Guida CNC di BikeCAD](https://www.bikecad.ca/cnc)
+
+### Foratura degli attacchi
+
+Per gli attacchi salvati su un orizzontale o obliquo tondo e diritto, scegliere entrambe le estremità e caricare un profilo con `machine.drill`. In Studio il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-drill-example.json) è in **Entrambe le estremità**. **Coordinate di foratura** mostra X/A per foro e le quote Z comuni. **Scarica G-code di foratura** esporta il terzo file. In CLI usare il formato dedicato. Via MCP il programma e le coordinate sono in `drill`.
+
+```sh
+bikecraft miter-cnc progetto.json top_seat --end-joint top_head --machine macchina.json --format drill-gcode
+```
+
+| Campo in `drill` | Convenzione |
+| --- | --- |
+| `surface_z_mm` | Quota Z esterna del tubo indicizzato, in G54. |
+| `retract_z_mm`, `z_range_mm` | Quota di rientro positiva rispetto alla superficie e coppia ordinata dei limiti Z in G54. |
+| `depth_mm`, `feed_mm_min` | Profondità positiva dalla superficie e avanzamento lineare della discesa. |
+| `tool_diameter_mm` | Diametro del cilindro usato per simulare la punta. Il valore è indipendente da quello dell’utensile delle sgolature e dalla filettatura riportata nel documento. |
+
+Il centro e la direzione di ogni attacco sono proiettati nel riferimento del primo giunto. Il programma retrae Z prima di ogni posizionamento X/A. Il calcolo rifiuta i fori sovrapposti, quelli che intercettano un contorno campionato e le profondità fuori dai limiti geometrici di una singola parete. La punta reale, il serraggio, gli offset, il mandrino, la filettatura, i cicli macchina e il controller richiedono una verifica separata. [Movimenti G0/G1 di LinuxCNC](https://linuxcnc.org/docs/stable/html/gcode/g-code.html)

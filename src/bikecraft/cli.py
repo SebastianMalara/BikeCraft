@@ -124,7 +124,7 @@ def _main():
     p.add_argument('--end-joint', choices=get_args(MiterCncJoint))
     p.add_argument('--machine', required=True, type=Path)
     p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
-    p.add_argument('--format', choices=['json', 'gcode', 'end-gcode'], default='json')
+    p.add_argument('--format', choices=['json', 'gcode', 'end-gcode', 'drill-gcode'], default='json')
     p=sub.add_parser('workshop',help='Report fixture setup and tube cut-list measurements')
     p.add_argument('spec',type=Path)
     p.add_argument('--origin',choices=['bb','rear_axle'],default='bb')
@@ -507,8 +507,8 @@ def _main():
             sys.stdout.buffer.write(result[args.format.replace('-','_')].encode('utf-8'))
             return
     elif args.command=='miter-cnc':
-        if args.format == 'end-gcode' and args.end_joint is None:
-            parser.error('--format end-gcode requires --end-joint')
+        if args.format in ('end-gcode', 'drill-gcode') and args.end_joint is None:
+            parser.error(f'--format {args.format} requires --end-joint')
         payload = {'document':json.loads(args.spec.read_text()), 'joint':args.joint,
                    'machine':json.loads(args.machine.read_text())}
         if args.end_joint is not None:
@@ -516,6 +516,11 @@ def _main():
         if args.head_diameters is not None:
             payload['head_diameters_mm'] = args.head_diameters
         result = native_runtime.run('frame.miter_cnc', payload)
+        if args.format == 'drill-gcode':
+            if 'drill' not in result:
+                parser.error('--format drill-gcode requires a drill section in --machine')
+            print(result['drill']['gcode'], end='')
+            return
         if args.format != 'json':
             program = result if args.end_joint is None else result['programs'][int(args.format == 'end-gcode')]
             print(program['gcode'], end='')

@@ -1416,6 +1416,49 @@ async function exercisePairedCnc(page) {
   assert.equal(await view.isVisible(),false);
 }
 
+async function exerciseCncDrill(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/cnc_boss_drill.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#open-miter-cnc').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Simulazione CNC della sgolatura'});
+  const joint = dialog.getByLabel('Giunzione');
+  await joint.selectOption('top_seat');
+  await dialog.getByText('Entrambe le estremità',{exact:true}).press('Enter');
+  await dialog.getByLabel('Seconda estremità').selectOption('top_head');
+  const example = dialog.getByRole('link',{name:'Scarica un profilo con foratura per il backplot'});
+  const [exampleFile] = await Promise.all([page.waitForEvent('download'),example.press('Enter')]);
+  const profile = JSON.parse(await fs.readFile(await exampleFile.path(),'utf8'));
+  const upload = data => dialog.locator('#cnc-profile').setInputFiles({
+    name:'macchina.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  const calculate = dialog.getByRole('button',{name:'Calcola percorso'});
+  const output = dialog.locator('#cnc-drill-gcode');
+  await upload({...profile,drill:{...profile.drill,depth_mm:0.5}});
+  await calculate.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'prima parete'}).waitFor();
+  assert.equal(await output.isVisible(),false);
+  await upload(profile);
+  await calculate.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'pronto per il backplot'}).waitFor();
+  const info = dialog.locator('#cnc-drill-info');
+  assert.equal(await info.evaluate(node => node.open),false);
+  await info.locator('summary').press('Enter');
+  assert.deepEqual(await info.getByRole('listitem').allTextContents(),[
+    'top-drink · foro 1 · X 180 mm · A 90°',
+    'top-drink · foro 2 · X 244 mm · A 90°',
+  ]);
+  const [file] = await Promise.all([page.waitForEvent('download'),output.press('Enter')]);
+  assert.equal(file.suggestedFilename(),'bikecraft-top_tube-boss-drill-sim.ngc');
+  const gcode = await fs.readFile(await file.path(),'utf8');
+  assert.ok(gcode.includes('G0 Z5.000000\nG0 X180.000000 A90.000000\nG1 Z-2.000000 F60.000000'));
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-cnc-drill-mobile.png')});
+  await joint.selectOption('down_bb');
+  assert.equal(await output.isVisible(),false);
+  assert.equal(await info.isVisible(),false);
+}
+
 async function exerciseUci(page) {
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
@@ -5074,6 +5117,13 @@ async function run() {
     await waitUntilReady(pairCncPage);
     await exercisePairedCnc(pairCncPage);
     await pairCncPage.close();
+    const drillCncPage = await browser.newPage({viewport:{width:390,height:844}});
+    drillCncPage.on('pageerror',error => pageErrors.push(error.message));
+    await observePreview(drillCncPage);
+    await drillCncPage.goto(studioUrl.href);
+    await waitUntilReady(drillCncPage);
+    await exerciseCncDrill(drillCncPage);
+    await drillCncPage.close();
     const uciPage = await browser.newPage({viewport:{width:390,height:844}});
     uciPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(uciPage);

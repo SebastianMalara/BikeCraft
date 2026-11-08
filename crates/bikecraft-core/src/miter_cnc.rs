@@ -85,7 +85,7 @@ fn cutter_limit(contour: &[[f64; 2]], at: f64, wrap: f64, radius: f64) -> f64 {
     limit
 }
 
-fn round_axis(value: f64) -> f64 {
+pub(crate) fn round_axis(value: f64) -> f64 {
     let rounded = (value * 1_000_000.).round() / 1_000_000.;
     if rounded == 0. {
         0.

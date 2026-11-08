@@ -58,6 +58,7 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     get("calculate").disabled = pending || !ready || !machine;
     get("close").disabled = pending;
     for (const id of ["gcode", "report"]) get(id).disabled = !report || pending;
+    get("drill-gcode").disabled = get("drill-gcode").hidden = !report?.drill || pending;
   }
 
   function error(message = "") {
@@ -100,6 +101,20 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
     get("result").hidden = false;
   }
 
+  function showDrill(drill) {
+    const details = get("drill-info");
+    details.open = false;
+    details.hidden = !drill;
+    if (!drill) return;
+    const {surface_z_mm,depth_mm,retract_z_mm} = drill.settings;
+    get("drill-depth").textContent = `Z superficie ${number.format(surface_z_mm)} mm · fondo ${number.format(surface_z_mm-depth_mm)} mm · rientro ${number.format(retract_z_mm)} mm`;
+    get("drill-points").replaceChildren(...drill.holes.map(hole => {
+      const row = document.createElement("li");
+      row.textContent = `${hole.mount_id} · foro ${hole.boss} · X ${number.format(hole.x_mm)} mm · A ${number.format(hole.a_deg)}°`;
+      return row;
+    }));
+  }
+
   get("profile").addEventListener("change", async event => {
     const file = event.target.files[0];
     const ticket = ++generation;
@@ -138,6 +153,7 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
       get("program").replaceChildren(...(report.programs ?? []).map((program,index) =>
         new Option(jointLabel(program.joint), index)));
       show(selectedProgram());
+      showDrill(report.drill);
       get("status").textContent = "Percorso pronto per il backplot.";
       get("result-title").focus();
     } catch (failure) {
@@ -151,6 +167,9 @@ export function bindMiterCnc({entry, dialog, current, rearTriangle, request, dow
   get("gcode").addEventListener("click", () => {
     const program = selectedProgram();
     if (program) download(program.gcode, "text/plain", program.filename);
+  });
+  get("drill-gcode").addEventListener("click", () => {
+    if (report?.drill) download(report.drill.gcode,"text/plain",report.drill.filename);
   });
   get("report").addEventListener("click", () => {
     if (report) download(JSON.stringify(report,null,2) + "\n", "application/json", "bikecraft-cnc-simulation.json");

@@ -455,6 +455,23 @@ pub fn effective_geometry(document: &Value) -> CoreResult<Value> {
         .mounted_spec(&assembly.frame["geometry"])?))
 }
 
+pub(crate) fn cnc_mounts(
+    document: &Value,
+    geometry: &Value,
+    spec: &FrameSpec,
+    tube: &str,
+) -> CoreResult<Vec<Value>> {
+    if document.get("assembly_version").is_none() {
+        return Ok(Vec::new());
+    }
+    crate::accessories::cnc_mounts(
+        &Assembly::parse(document)?.accessories,
+        geometry,
+        spec,
+        tube,
+    )
+}
+
 pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let assembly = Assembly::parse(document)?;
     let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;

@@ -544,6 +544,8 @@ Verificati tastiera, errore e recupero, limite della larghezza manubrio, downloa
 
 **Entrambe le estremità** parte chiuso e propone solo il capo opposto compatibile con un tubo diritto. Per i foderi curvi resta la simulazione locale del capo selezionato. Dopo un calcolo in coppia, **Estremità visualizzata** cambia grafico e programma da scaricare. Il rapporto JSON conserva entrambi. Il percorso è verificato da tastiera, con corsa insufficiente e recupero, su desktop, a 390 px e al 200% di zoom reale. [Contratto](miter-cnc.md)
 
+Il profilo di esempio per la foratura è dentro **Entrambe le estremità**. **Coordinate di foratura** parte chiuso e mostra X/A per attacco e le tre quote Z dopo un calcolo valido. Il pulsante per il terzo programma compare solo quando disponibile. Cambiare giunzione o profilo invalida il risultato e nasconde il download. [Contratto](miter-cnc.md#foratura-degli-attacchi)
+
 Verificati tastiera, errore e recupero, download, invalidazione dell’anteprima, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-cnc.md) · [Dialogo a 390 px](../images/miter-cnc-mobile.png)
 
 ### Fit assistito

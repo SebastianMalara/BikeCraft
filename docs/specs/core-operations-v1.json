@@ -78,11 +78,11 @@
       "boundary": "core-target",
       "required_payload_fields": ["document", "joint", "machine"],
       "optional_payload_fields": ["head_diameters_mm", "end_joint"],
-      "result": "sampled developed contour and LinuxCNC X/A backplot program, or two separate programs in a common datum",
-      "fixtures": ["road.json", "dropout_miters.json"],
-      "independent_proof": "Periodic disc offset, signed X and A mapping, finite travel limits, decoded G93 feed per move, and opposite-end coordinates checked from three-dimensional origins.",
+      "result": "sampled developed contour and LinuxCNC X/A backplot program, or two separate programs in a common datum and optional indexed boss drilling",
+      "fixtures": ["road.json", "dropout_miters.json", "cnc_boss_drill.json"],
+      "independent_proof": "Periodic disc offset, signed X and A mapping, finite travel limits, decoded G93 feed per move, and opposite-end coordinates checked from three-dimensional origins. Boss drill positions, one-wall depth and retract-before-indexing checked from the declared radial pattern.",
       "proof_suite": "tests/test_miter_cnc.py",
-      "tests": ["test_developed_profile_and_machine_mapping", "test_gcode_postprocessor_and_compensation", "test_refuses_unusable_contours_and_machine_envelopes", "test_paired_cnc_maps_opposite_ends_into_one_x_and_a_datum"],
+      "tests": ["test_developed_profile_and_machine_mapping", "test_gcode_postprocessor_and_compensation", "test_refuses_unusable_contours_and_machine_envelopes", "test_paired_cnc_maps_opposite_ends_into_one_x_and_a_datum", "test_boss_drill_maps_to_pair_and_retracts_before_indexing", "test_boss_drill_rejects_out_of_scope_setup_and_holes"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {

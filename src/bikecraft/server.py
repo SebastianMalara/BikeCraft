@@ -622,7 +622,7 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
 def frame_miter_cnc(document: dict, joint: MiterCncJoint,
                     machine: dict, head_diameters_mm: tuple[StrictFloat, StrictFloat] | None = None,
                     end_joint: MiterCncJoint | None = None) -> dict:
-    """Simulate one round tube end or two opposite ends of one straight tube in a shared X/A datum."""
+    """Simulate round tube miters in a shared X/A datum. For paired ends, machine.drill optionally adds a separate boss drilling backplot."""
     payload = {'document':document, 'joint':joint, 'machine':machine}
     if head_diameters_mm is not None:
         payload['head_diameters_mm'] = list(head_diameters_mm)

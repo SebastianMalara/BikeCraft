@@ -1662,6 +1662,7 @@
           <summary>Entrambe le estremità</summary>
           <label>Seconda estremità<select id="cnc-end-joint"></select></label>
           <p>Usa lo stesso zero X/A. Il profilo macchina deve coprire entrambe le posizioni sul tubo diritto.</p>
+          <p><a href="/miter-cnc-drill-example.json" download>Scarica un profilo con foratura per il backplot</a></p>
         </details>
         <label>Profilo macchina JSON<input id="cnc-profile" type="file" accept=".json,application/json"></label>
         <p><a href="/miter-cnc-example.json" download>Scarica un profilo di esempio</a></p>
@@ -1677,10 +1678,16 @@
       <p><span class="cnc-key-cut">Contorno</span> · <span class="cnc-key-center">Centro utensile</span></p>
       <p id="cnc-summary"></p>
       <p id="cnc-setup" hidden></p>
+      <details id="cnc-drill-info" class="advanced-controls" hidden>
+        <summary>Coordinate di foratura</summary>
+        <p id="cnc-drill-depth"></p>
+        <ul id="cnc-drill-points"></ul>
+      </details>
     </section>
     <div class="actions">
       <button id="cnc-close" type="button">Chiudi</button>
       <button id="cnc-gcode" type="button" disabled>Scarica G-code di simulazione</button>
+      <button id="cnc-drill-gcode" type="button" hidden disabled>Scarica G-code di foratura</button>
       <button id="cnc-report" type="button" disabled>Scarica rapporto JSON</button>
     </div>
   </dialog>
