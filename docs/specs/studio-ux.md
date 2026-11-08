@@ -833,3 +833,7 @@ La prova seleziona **Français** nelle preferenze e controlla il cambio di lingu
 ## Verifica del portoghese europeo
 
 Studio mostra **Português (Portugal)** nelle preferenze. I formati del browser usano `pt-PT`, mentre i comandi e il contratto degli export accettano `pt`. La prova copre cambio lingua offline dopo il bootstrap, focus da tastiera, persistenza, ricarica, riapertura dopo un JSON invalido, virgola decimale, date e plurali. Controlla anche le etichette SVG, il cartiglio scelto separatamente e le istruzioni di stampa delle dime. I testi inseriti dall’utente e le quote restano invariati.
+
+## Borsa nello studio della sterzata
+
+In **Forcella e cockpit → Studia la sterzata**, scegli **Mani e leve rispetto al telaio e agli accessori**. Una borsa già configurata nel triangolo compare tra le coppie controllate nella posa corrente e nell’analisi dell’intervallo. Lo studio usa l’inviluppo della borsa risolto nel progetto. Le quote delle mani e delle leve restano nel dialogo, anche se cambi modalità, e il progetto resta invariato. Le cinghie, le dita e la deformazione della borsa richiedono verifiche separate.

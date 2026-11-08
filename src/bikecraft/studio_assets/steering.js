@@ -107,7 +107,7 @@ function clearancePart(id, mounted) {
   const [moving, fixed] = id.split(":");
   const part = text("steering.part." + moving);
   if (fixed.endsWith("_bottle")) return text("steering.mountedPair", {part, id:fixed.replace(/_bottle$/, "")});
-  return part + " · " + text("steering.fixed." + fixed);
+  return part + " · " + text(fixed === "frame_bag" ? "cargo.bag.title" : "steering.fixed." + fixed);
 }
 
 export function bindSteering({entry, dialog, currentDocument, language, request, requestAnimation, download, onCoreError, openShoes}) {
@@ -237,7 +237,7 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
         }
         return;
       }
-      payload.mounted_clearance = {...prepared.payload, include_frame_tubes:true};
+      payload.mounted_clearance = {...prepared.payload, include_frame_tubes:true, include_frame_bag:true};
     }
     if (withSweep) payload.step_deg = step.valueAsNumber;
     sweep.disabled = withSweep;

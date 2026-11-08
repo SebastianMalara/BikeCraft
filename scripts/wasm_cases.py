@@ -557,6 +557,13 @@ def main():
         'mounted_clearance': {'include_frame_tubes': True, 'left': {'hand_radius_mm': 70, 'lever': {
             'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8}}},
     })
+    cockpit_with_bag = seat_control_step('steering-fixed-frame-bag', 'assembly.cargo', {
+        'document': cockpit_with_bottle, 'changes': {'frame_bag': {'width_mm': 120}}})
+    add('steering-mounted-frame-bag', 'project.steering', {
+        'document': cockpit_with_bag, 'analysis': 'mounted', 'step_deg': 35,
+        'mounted_clearance': {'include_frame_bag': True, 'left': {'hand_radius_mm': 70, 'lever': {
+            'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8}}},
+    })
     step_cockpit = seat_control_step('steering-step-through-cockpit', 'assembly.front_end', {
         'document': documents['step_through']})
     add('steering-mounted-step-through', 'project.steering', {

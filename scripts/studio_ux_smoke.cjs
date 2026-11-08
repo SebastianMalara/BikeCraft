@@ -626,7 +626,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   const setup = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'mounted-steering.json', mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({assembly_version:1, frame, wheels,
-      front_end:{handlebar_width_mm:220},
+      front_end:{handlebar_width_mm:220}, cargo:{frame_bag:{}},
       accessories:[
         {id:'water', tube:'head_tube', distance_mm:10, clock_deg:0, bottle_diameter_mm:140, bottle_offset_mm:-80},
         {id:'fork', tube:'fork_left'},
@@ -674,6 +674,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   await pose.getByText(english ? /Left hand · Top tube/ : /Mano sinistra · Tubo orizzontale/).waitFor();
   await pose.getByText(english ? /Left hand · Down tube/ : /Mano sinistra · Tubo obliquo/).waitFor();
   await pose.getByText(english ? /Left hand · Head tube/ : /Mano sinistra · Tubo sterzo/).waitFor();
+  await pose.getByText(english ? /Left hand · Frame bag/ : /Mano sinistra · Borsa nel triangolo/).waitFor();
   assert.equal(await pose.getByText(/fork/).count(), 0);
 
   await left.locator('[data-lever]').press('Space');
@@ -694,6 +695,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   await results.getByText(english ? /Left lever · Bottle water · Overlap/ : /Leva sinistra · Borraccia water · Sovrapposizione/).waitFor();
   await results.getByText(english ? /Left lever · Top tube.*over the sweep/ : /Leva sinistra · Tubo orizzontale.*sull’intervallo/).waitFor();
   await results.getByText(english ? /Left lever · Head tube.*over the sweep/ : /Leva sinistra · Tubo sterzo.*sull’intervallo/).waitFor();
+  await results.getByText(english ? /Left lever · Frame bag.*over the sweep/ : /Leva sinistra · Borsa nel triangolo.*sull’intervallo/).waitFor();
   await results.getByRole('button', {name:english ? /Go to worst sampled pose.*Left lever.*Bottle water/ : /Vai alla posa peggiore.*Leva sinistra.*Borraccia water/}).press('Enter');
   await dialog.getByText(english ? 'Pose at 0°.' : 'Posa a 0°.', {exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);
