@@ -213,8 +213,12 @@ def _minimum_section_wall(stations):
         wall = min(a['wall_mm'], b['wall_mm'])
         if a['kind'] not in ('round', 'oval'):
             return wall
-        axes = (a['width_mm'], b['width_mm'], a['height_mm'], b['height_mm'])
-        return wall * min(axes) / max(axes)
+        # Width and height are positive linear functions over this interval.
+        # Their ratio is monotone; min(width/height, height/width) can
+        # attain its minimum only at an endpoint (a crossing has value 1).
+        ratios = [min(s['width_mm'], s['height_mm']) / max(s['width_mm'], s['height_mm'])
+                  for s in (a, b)]
+        return wall * min(ratios)
     return min(bound(a['section'], b['section']) for a, b in zip(stations, stations[1:]))
 
 

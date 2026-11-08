@@ -131,3 +131,59 @@ def test_reference_clears_last_override_in_atomic_edit():
     updated=apply_project_changes(document,{'tube_overrides':{}},{})
     assert updated.geometry.tube_overrides == {}
     assert 'tube_overrides' not in updated.model_dump(mode='json')['geometry']
+
+
+@pytest.mark.parametrize('kind,ends,expected', [
+    ('round', [(20,20,1), (80,80,1)], 1),
+    ('oval', [(30,50,.8), (60,90,1.2)], .48),
+    # Width and height exchange order; the interior crossing has ratio 1.
+    ('oval', [(20,60,.8), (60,20,1.5)], .8/3),
+])
+def test_continuous_wall_bound_taper_is_conservative(kind, ends, expected):
+    from bikecraft.tubing import TubeOverride, resolve_tube
+    definition = TubeOverride.model_validate({
+        'stock_length_mm':100, 'source':'analytical study fixture',
+        'stations':[{'s_mm':s, 'kind':kind, 'width_mm':w, 'height_mm':h, 'wall_mm':wall}
+                    for s,(w,h,wall) in zip((0,100),ends)],
+    })
+    result = resolve_tube(definition,[0,0,0],[100,0,0])
+    bound = result['minimum_section_wall_bound_mm']
+    assert bound == pytest.approx(expected)
+    assert result['continuous_envelope']['status'] == 'separated'
+    # Independent ellipse support-plane witness, including intermediate stock
+    # stations and changing principal-axis order. It is not a CAD loft test.
+    for i in range(101):
+        t = i/100
+        width, height, wall = [a+(b-a)*t for a,b in zip(*ends)]
+        a,b = width/2,height/2
+        for j in range(180):
+            angle = math.pi*j/180
+            cs,sn = math.cos(angle),math.sin(angle)
+            support_outer = math.hypot(a*cs,b*sn)
+            support_inner = math.hypot((a-wall)*cs,(b-wall)*sn)
+            assert bound <= support_outer-support_inner+1e-12
+
+
+@pytest.mark.parametrize('kind, dimensions', [
+    ('round', [(20,20,1), (80,80,1)]),
+    ('oval', [(30,50,.8), (60,90,1.2)]),
+])
+def test_tapered_wall_bound_matches_native_for_trimmed_reversed_frame(kind, dimensions):
+    definition = {'stock_length_mm':1200, 'trim_start_mm':50, 'reverse':True,
+                  'source':'analytical study fixture', 'stations':[
+                      {'s_mm':s,'kind':kind,'width_mm':width,'height_mm':height,'wall_mm':wall}
+                      for s,(width,height,wall) in zip((0,1200),dimensions)
+                  ]}
+    spec = FrameSpec(tube_overrides={'top_tube':definition})
+    reference = solve(spec)['tubing']['top_tube']
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})['tubing']['top_tube']
+    bound = reference['minimum_section_wall_bound_mm']
+    assert native['minimum_section_wall_bound_mm'] == pytest.approx(bound)
+    assert native['continuous_envelope'] == reference['continuous_envelope']
+    assert native['stations'][0]['stock_s_mm'] > native['stations'][-1]['stock_s_mm']
+    sections = [s['section'] for s in reference['stations']]
+    axes = [section[key] for section in sections for key in ('width_mm','height_mm')]
+    previous_bound = min(section['wall_mm'] for section in sections) * min(axes) / max(axes)
+    assert bound > previous_bound
+    if kind == 'round':
+        assert bound == pytest.approx(1)

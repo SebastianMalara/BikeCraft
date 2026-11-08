@@ -481,11 +481,15 @@ fn minimum_section_wall(stations: &[Value]) -> f64 {
             if a["kind"] != "oval" && a["kind"] != "round" {
                 return wall;
             }
-            // The inner ellipse lies in the concentric outer ellipse scaled by
-            // 1 - wall/max_axis. Its support-plane clearance is >= wall*min_axis/max_axis.
+            // The inner ellipse lies inside the outer ellipse contracted by
+            // wall/max_axis, so clearance is at least wall*min_axis/max_axis.
+            // Positive width/height are linear here: their ratio is monotone,
+            // and the reciprocal branches can only meet at their maximum 1.
             let [x0, x1] = values("width_mm");
             let [y0, y1] = values("height_mm");
-            wall * x0.min(x1).min(y0).min(y1) / x0.max(x1).max(y0).max(y1)
+            let ratio0 = x0.min(y0) / x0.max(y0);
+            let ratio1 = x1.min(y1) / x1.max(y1);
+            wall * ratio0.min(ratio1)
         })
         .fold(f64::INFINITY, f64::min)
 }
