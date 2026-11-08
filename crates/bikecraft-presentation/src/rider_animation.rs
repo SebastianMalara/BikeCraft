@@ -127,6 +127,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Scegli da 2 a 48 fotogrammi.",
                 "Choose 2 to 48 frames.",
                 "Wähle 2 bis 48 Einzelbilder.",
+                "Elegir entre 2 y 48 fotogramas.",
             ),
         ));
     }
@@ -148,6 +149,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "Monta sella, cockpit e trasmissione per esportare la pedalata.",
             "Add seating, cockpit and drivetrain to export the pedal stroke.",
             "Füge Sattel, Cockpit und Antrieb hinzu, um die Tretbewegung zu exportieren.",
+            "Añadir sillín, cockpit y transmisión para exportar el pedaleo.",
         )));
     }
     let fixed = fixed(&report);
@@ -168,6 +170,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         Language::It => ("Postura e pedalata", "Pedivella destra"),
         Language::En => ("Rider posture and pedal stroke", "Right crank"),
         Language::De => ("Fahrerhaltung und Tretbewegung", "Rechte Kurbel"),
+        Language::Es => ("Postura del ciclista y pedaleo", "Biela derecha"),
     };
     let frames: Vec<_> = poses.iter().zip(stations).map(|(pose, moving)| {
         let phase = pose["phase_deg"].as_f64().unwrap();

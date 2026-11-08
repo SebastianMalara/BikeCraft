@@ -81,7 +81,8 @@ fn incompatible(field: &str, language: Language) -> CoreError {
             language.choose(
                 "I progetti devono condividere la configurazione di",
                 "Both projects must use the same configuration for",
-                "Beide Projekte müssen dieselbe Konfiguration verwenden für"
+                "Beide Projekte müssen dieselbe Konfiguration verwenden für",
+                "Ambos proyectos deben usar la misma configuración para"
             )
         ),
     )
@@ -102,6 +103,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> C
                 "telaio o assieme",
                 "frame or assembly",
                 "Rahmen oder Baugruppe",
+                "cuadro o conjunto",
             ),
             language,
         ));
@@ -119,6 +121,7 @@ fn compatible(from: &Value, to: &Value, assembly: bool, language: Language) -> C
                     "componenti montati",
                     "fitted components",
                     "montierte Bauteile",
+                    "componentes montados",
                 ),
                 language,
             ));
@@ -192,6 +195,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Indica i due progetti e le impostazioni del morph.",
                 "Choose the two projects and morph settings.",
                 "Wähle die beiden Projekte und die Morph-Einstellungen.",
+                "Elegir los dos proyectos y los ajustes de transición.",
             ),
         )
     })?;
@@ -202,6 +206,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Scegli da 2 a 48 fotogrammi.",
                 "Choose between 2 and 48 frames.",
                 "Wähle 2 bis 48 Einzelbilder.",
+                "Elegir entre 2 y 48 fotogramas.",
             ),
         ));
     }
@@ -236,7 +241,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "/payload",
                 format!(
                     "{} {}. {}",
-                    language.choose("Fotogramma", "Frame", "Einzelbild"),
+                    language.choose("Fotogramma", "Frame", "Einzelbild", "Fotograma"),
                     i + 1,
                     error.message
                 ),

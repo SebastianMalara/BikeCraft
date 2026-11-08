@@ -208,7 +208,10 @@ fn render_row(layer: &mut Layer, row: &Annotation, datums: &Map<String, Value>) 
             layer.style.length(n, 2)
         } else {
             let value = format!("{n:.2} {units}");
-            if matches!(layer.style.language, super::Language::De) {
+            if matches!(
+                layer.style.language,
+                super::Language::De | super::Language::Es
+            ) {
                 value.replace('.', ",")
             } else {
                 value
@@ -239,7 +242,12 @@ pub fn build(
     if !rows.is_empty() {
         let (label, attrs) = super::drawing_copy(
             style,
-            ["Quote e note", "Dimensions and notes", "Maße und Notizen"],
+            [
+                "Quote e note",
+                "Dimensions and notes",
+                "Maße und Notizen",
+                "Cotas y notas",
+            ],
             "aria",
         );
         write!(layer.svg, r##"<g data-drawing-annotations="true" fill="none" stroke="#24665f" stroke-width="2" aria-label="{label}"{attrs}>"##).unwrap();

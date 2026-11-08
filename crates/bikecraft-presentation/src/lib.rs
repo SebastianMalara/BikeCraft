@@ -230,7 +230,7 @@ fn extra_tube_projection(
 fn draw_length(style: Style, mm: f64) -> String {
     if style.scale.is_none() {
         let value = num(mm);
-        let value = if matches!(style.language, Language::De) {
+        let value = if matches!(style.language, Language::De | Language::Es) {
             value.replace('.', ",")
         } else {
             value
@@ -268,16 +268,17 @@ pub enum PlanChainline {
 // Studio keeps both variants on the affected SVG nodes for in-place language changes.
 fn drawing_copy(
     style: Style,
-    [italian, english, german]: [&str; 3],
+    [italian, english, german, spanish]: [&str; 4],
     attribute: &str,
 ) -> (String, String) {
-    let label = esc(style.language.choose(italian, english, german));
+    let label = esc(style.language.choose(italian, english, german, spanish));
     let switch = if style.switchable_labels {
         format!(
-            r#" data-drawing-{attribute}-it="{}" data-drawing-{attribute}-en="{}" data-drawing-{attribute}-de="{}""#,
+            r#" data-drawing-{attribute}-it="{}" data-drawing-{attribute}-en="{}" data-drawing-{attribute}-de="{}" data-drawing-{attribute}-es="{}""#,
             esc(italian),
             esc(english),
-            esc(german)
+            esc(german),
+            esc(spanish)
         )
     } else {
         String::new()
@@ -285,12 +286,13 @@ fn drawing_copy(
     (label, switch)
 }
 
-fn drawing_title(style: Style, labels: [&str; 3], name: &str) -> (String, String, String) {
+fn drawing_title(style: Style, labels: [&str; 4], name: &str) -> (String, String, String) {
     let (aria, attributes) = drawing_copy(style, labels, "aria");
     let italian = format!("{} · {name}", labels[0]);
     let english = format!("{} · {name}", labels[1]);
     let german = format!("{} · {name}", labels[2]);
-    let (title, copy) = drawing_copy(style, [&italian, &english, &german], "text");
+    let spanish = format!("{} · {name}", labels[3]);
+    let (title, copy) = drawing_copy(style, [&italian, &english, &german, &spanish], "text");
     (aria, attributes, format!("<title{copy}>{title}</title>"))
 }
 
@@ -312,10 +314,11 @@ fn plan_chainline(
                 "Linea catena della marcia attiva",
                 "Selected gear chainline",
                 "Kettenlinie des gewählten Gangs",
+                "Línea de cadena de la marcha seleccionada",
             ],
             [
-                ["Pignone", "Sprocket", "Ritzel"],
-                ["Corona", "Chainring", "Kettenblatt"],
+                ["Pignone", "Sprocket", "Ritzel", "Piñón"],
+                ["Corona", "Chainring", "Kettenblatt", "Plato"],
             ],
         ),
         (
@@ -326,10 +329,21 @@ fn plan_chainline(
                 "Linea catena media",
                 "Mean chainline",
                 "Mittlere Kettenlinie",
+                "Línea de cadena media",
             ],
             [
-                ["Media pignoni", "Mean sprockets", "Mittlere Ritzel"],
-                ["Media corone", "Mean chainrings", "Mittlere Kettenblätter"],
+                [
+                    "Media pignoni",
+                    "Mean sprockets",
+                    "Mittlere Ritzel",
+                    "Media de piñones",
+                ],
+                [
+                    "Media corone",
+                    "Mean chainrings",
+                    "Mittlere Kettenblätter",
+                    "Media de platos",
+                ],
             ],
         ),
     ] {
@@ -365,7 +379,13 @@ fn plan_chainline(
                 label[2],
                 format!("{distance:.1}").replace('.', ",")
             );
-            let (label, copy) = drawing_copy(style, [&italian, &english, &german], "text");
+            let spanish = format!(
+                "{} {} mm",
+                label[3],
+                format!("{distance:.1}").replace('.', ",")
+            );
+            let (label, copy) =
+                drawing_copy(style, [&italian, &english, &german, &spanish], "text");
             write!(markup, r##"<line x1="{x:.3}" y1="0" x2="{x:.3}" y2="{distance:.3}" stroke="#7c4b2b" stroke-width="1.5"/><circle cx="{x:.3}" cy="{distance:.3}" r="2.5"/><text x="{label_x:.3}" y="{label_y:.3}" text-anchor="{anchor}"{copy}>{label}</text>"##).unwrap();
         }
         write!(
@@ -450,7 +470,12 @@ fn rear_projection(
             let (x, y) = project(p(&hole["center_mm"]), side);
             let (hole_label, copy) = drawing_copy(
                 style,
-                ["Foro passante", "Through-hole", "Durchgangsbohrung"],
+                [
+                    "Foro passante",
+                    "Through-hole",
+                    "Durchgangsbohrung",
+                    "Agujero pasante",
+                ],
                 "text",
             );
             write!(markup, r##"<g data-rear-bridge-hole="true"><title{copy}>{hole_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3}" cy="{y:.3}" r="1.3" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
@@ -459,7 +484,12 @@ fn rear_projection(
                 let (x2, y2) = project(p(&recess["floor_center_mm"]), side);
                 let (nut_label, copy) = drawing_copy(
                     style,
-                    ["Sede per il dado", "Nut recess", "Muttersitz"],
+                    [
+                        "Sede per il dado",
+                        "Nut recess",
+                        "Muttersitz",
+                        "Asiento de la tuerca",
+                    ],
                     "text",
                 );
                 write!(markup, r##"<g data-rear-bridge-nut-recess="true"><title{copy}>{nut_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d"/><circle cx="{x2:.3}" cy="{y2:.3}" r="1.1" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
@@ -1302,6 +1332,7 @@ fn render(
                     "Manicotto superiore del piantone",
                     "Upper seat tube sleeve",
                     "Obere Sitzrohrhülse",
+                    "Manguito superior del tubo del sillín",
                 ],
             ),
             (
@@ -1310,6 +1341,7 @@ fn render(
                     "Manicotto inferiore del piantone",
                     "Lower seat tube sleeve",
                     "Untere Sitzrohrhülse",
+                    "Manguito inferior del tubo del sillín",
                 ],
             ),
         ] {
@@ -1560,12 +1592,14 @@ fn render(
             "Profilo del telaio",
             "Frame side view",
             "Rahmen-Seitenansicht",
+            "Vista lateral del cuadro",
         ]
     } else {
         [
             "Carro in pianta",
             "Rear triangle plan",
             "Hinterbau-Draufsicht",
+            "Planta del triángulo trasero",
         ]
     };
     let (aria, copy, title) = drawing_title(style, labels, &spec.name);
@@ -1650,9 +1684,14 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
             group = "headset";
         }
         let labels = match group {
-            "headset" => ["Serie sterzo", "Headset", "Steuersatz"],
-            "stem" => ["Attacco", "Stem", "Vorbau"],
-            _ => ["Manubrio", "Handlebar", "Lenker"],
+            "headset" => [
+                "Serie sterzo",
+                "Headset",
+                "Steuersatz",
+                "Juego de dirección",
+            ],
+            "stem" => ["Attacco", "Stem", "Vorbau", "Potencia"],
+            _ => ["Manubrio", "Handlebar", "Lenker", "Manillar"],
         };
         let (label, copy) = drawing_copy(style, labels, "text");
         let a = p(&c["start_mm"]);
@@ -1669,8 +1708,12 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     let reach_en = format!("Stem reach {stem_reach}");
     let width_de = format!("Breite {}", bar_width.replace('.', ","));
     let reach_de = format!("Vorbau-Reach {}", stem_reach.replace('.', ","));
-    let (width_label, width_copy) = drawing_copy(style, [&width_it, &width_en, &width_de], "text");
-    let (reach_label, reach_copy) = drawing_copy(style, [&reach_it, &reach_en, &reach_de], "text");
+    let width_es = format!("Anchura {}", bar_width.replace('.', ","));
+    let reach_es = format!("Alcance de potencia {}", stem_reach.replace('.', ","));
+    let (width_label, width_copy) =
+        drawing_copy(style, [&width_it, &width_en, &width_de, &width_es], "text");
+    let (reach_label, reach_copy) =
+        drawing_copy(style, [&reach_it, &reach_en, &reach_de, &reach_es], "text");
     write!(m,"<g data-view-part=\"dimensions\"><g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\"{width_copy}>{width_label}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\"{reach_copy}>{reach_label}</text></g></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
     let (x0, x1, y1) = if style.scale.is_some() {
         let center = (stem[0] + bar[0]) / 2.;
@@ -1692,7 +1735,12 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     };
     let (aria, copy, title) = drawing_title(
         style,
-        ["Cockpit in pianta", "Cockpit plan", "Cockpit-Draufsicht"],
+        [
+            "Cockpit in pianta",
+            "Cockpit plan",
+            "Cockpit-Draufsicht",
+            "Planta del cockpit",
+        ],
         &spec.name,
     );
     Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {w:.3} {h:.3}\" role=\"img\" aria-label=\"{aria}\"{copy}>{title}{background}{m}</svg>"),w,h))
@@ -1720,10 +1768,11 @@ fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
         Some(value) if value == "it" => Ok(Language::It),
         Some(value) if value == "en" => Ok(Language::En),
         Some(value) if value == "de" => Ok(Language::De),
+        Some(value) if value == "es" => Ok(Language::Es),
         _ => Err(CoreError::new(
             "validation_error",
             "/payload/language",
-            "Expected it, en or de",
+            "Expected it, en, de or es",
         )),
     }
 }
@@ -2179,6 +2228,103 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("Rechte Kurbel · 17,3°"));
+        assert_eq!(localized, original);
+    }
+    #[test]
+    fn spanish_presentation_preserves_geometry_and_reports() {
+        let resources = resources();
+        let document = bikecraft_core::projects::new("road", Some("Referenz"), &resources).unwrap();
+        let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
+        for (view, label) in [
+            ("side", "Vista lateral del cuadro"),
+            ("top", "Planta del triángulo trasero"),
+            ("cockpit", "Planta del cockpit"),
+        ] {
+            let mut base = preview(&assembly, view, &resources).unwrap();
+            let mut translated =
+                preview_in_language(&assembly, view, &resources, Some(&json!("es")), None).unwrap();
+            base.as_object_mut().unwrap().remove("svg");
+            let svg = translated.as_object_mut().unwrap().remove("svg").unwrap();
+            assert!(svg
+                .as_str()
+                .unwrap()
+                .contains(&format!("aria-label=\"{label}\"")));
+            assert_eq!(translated, base);
+        }
+        let svg = preview_switchable(&assembly, "side", &resources).unwrap()["svg"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(svg.contains("data-drawing-aria-es=\"Vista lateral del cuadro\""));
+        assert!(svg.contains("data-drawing-text-es=\"Vista lateral del cuadro · Referenz\""));
+        let mut annotated = assembly.clone();
+        annotated["frame"]["drawing_annotations"] = json!([{
+            "id":"note-1", "kind":"note", "label":"Original note", "anchors":[{"kind":"datum", "datum":"bb"}], "offset_mm":15
+        }]);
+        let annotated_svg = preview_switchable(&annotated, "side", &resources).unwrap()["svg"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(annotated_svg.contains("data-drawing-aria-es=\"Cotas y notas\""));
+        assert!(annotated_svg.contains("Original note"));
+        let calibration_error =
+            comparison::calibration(&json!({"language":"es"}), &resources).unwrap_err();
+        assert!(calibration_error.message.contains("tamaño de imagen"));
+        let sheet = sheet::from_payload(
+            &json!({"document": assembly, "view":"cockpit", "settings":{"language":"es"}}),
+            &resources,
+        )
+        .unwrap();
+        let svg = sheet["svg"].as_str().unwrap();
+        assert!(svg.contains("Dibujo técnico"));
+        assert!(svg.contains("50 mm en la hoja"));
+        assert!(svg.contains("Alcance de potencia"));
+        assert_eq!(sheet["sheet"]["ruler_mm"], 50);
+        let invalid = sheet::from_payload(
+            &json!({"document":document, "ui_language":"es", "settings":{"scale":201}}),
+            &resources,
+        )
+        .unwrap_err();
+        assert!(invalid.message.contains("escala"));
+        let comparison = comparison::from_payload(
+            &json!({"current":document, "reference":document, "language":"es"}),
+            &resources,
+        )
+        .unwrap();
+        assert!(comparison["svg"]
+            .as_str()
+            .unwrap()
+            .contains("Comparación geométrica"));
+        assert!(comparison["deltas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["label"] == "Caída del pedalier"));
+        let animation = steering_animation::from_payload(&json!({"document":document, "from_deg":-30, "to_deg":30, "frame_count":3, "analysis":"front", "language":"es"}), &resources).unwrap();
+        assert!(animation["frames"][0]
+            .as_str()
+            .unwrap()
+            .contains("Dirección -30,0°"));
+        let morph = morph::from_payload(
+            &json!({"from":document, "to":document, "frame_count":2, "language":"es"}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(morph["frames"].as_array().unwrap().len(), 2);
+        let seated: Value =
+            serde_json::from_str(include_str!("../../../examples/gravel-seating.json")).unwrap();
+        let rider_bike = assembly::add_drivetrain(&seated, &json!({}), &resources).unwrap();
+        let rider_payload = json!({"document":rider_bike, "phase_deg":17.3, "frame_count":3});
+        let mut original = rider_animation::from_payload(&rider_payload, &resources).unwrap();
+        let mut localized_payload = rider_payload.clone();
+        localized_payload["language"] = json!("es");
+        let mut localized = rider_animation::from_payload(&localized_payload, &resources).unwrap();
+        original.as_object_mut().unwrap().remove("frames");
+        let frames = localized.as_object_mut().unwrap().remove("frames").unwrap();
+        assert!(frames[0]
+            .as_str()
+            .unwrap()
+            .contains("Biela derecha · 17,3°"));
         assert_eq!(localized, original);
     }
     #[test]
