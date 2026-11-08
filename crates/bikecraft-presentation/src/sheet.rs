@@ -104,6 +104,7 @@ pub(crate) struct Settings {
 pub(crate) struct Style {
     pub scale: Option<u16>,
     pub overlay: bool,
+    pub chainline: Option<super::PlanChainline>,
     units: Units,
     grid: bool,
 }
@@ -258,6 +259,7 @@ pub(crate) fn compose(
         let style = Style {
             scale: Some(scale),
             overlay: false,
+            chainline: None,
             units: settings.units,
             grid: settings.grid,
         };

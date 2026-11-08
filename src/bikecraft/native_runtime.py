@@ -115,8 +115,11 @@ def run(operation, payload):
     return response["result"]
 
 
-def preview(document, view="side"):
-    return run("studio.preview", {"document": document, "view": view})
+def preview(document, view="side", *, chainline=None):
+    payload = {"document": document, "view": view}
+    if chainline is not None:
+        payload["chainline"] = chainline
+    return run("studio.preview", payload)
 
 
 def drawing_sheet(document, view="side", **settings):

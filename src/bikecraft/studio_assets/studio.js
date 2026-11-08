@@ -2012,15 +2012,41 @@ function applyWheelView() {
   }
 }
 
+const planChainlineMode = $("#plan-chainline-mode");
+const planChainlineShow = $("#plan-chainline-show");
+
 function syncPlanChainline(metrics, resetInputs) {
   const detail = $("#plan-chainline");
-  if (resetInputs) detail.open = false;
+  if (resetInputs) {
+    detail.open = false;
+    planChainlineMode.value = "active";
+    planChainlineShow.checked = false;
+  }
   detail.hidden = renderedView !== "top" || !metrics;
   if (detail.hidden) return;
-  $("#plan-chainline-front").textContent = metrics.front_chainline_selected_mm.toFixed(1) + " mm";
-  $("#plan-chainline-rear").textContent = metrics.rear_chainline_selected_mm.toFixed(1) + " mm";
-  const offset = metrics.chainline_offset_mm;
+  const mean = planChainlineMode.value === "mean";
+  const front = mean ? metrics.front_chainline_mean_mm : metrics.front_chainline_selected_mm;
+  const rear = mean ? metrics.rear_chainline_mean_mm : metrics.rear_chainline_selected_mm;
+  $("#plan-chainline-front-label").textContent = mean ? "Media corone" : "Corona attiva";
+  $("#plan-chainline-rear-label").textContent = mean ? "Media pignoni" : "Pignone attivo";
+  $("#plan-chainline-front").textContent = front.toFixed(1) + " mm";
+  $("#plan-chainline-rear").textContent = rear.toFixed(1) + " mm";
+  const offset = Math.abs(front - rear) < 0.05 ? 0 : front - rear;
   $("#plan-chainline-offset").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + " mm";
+  $("#plan-chainline-help").textContent = mean
+    ? "Medie delle distanze di tutte le corone e di tutti i pignoni dal piano mediano, verso il lato trasmissione."
+    : "Distanze dal piano mediano alla corona e al pignone attivi, verso il lato trasmissione.";
+  for (const layer of drawing.querySelectorAll("[data-plan-chainline]")) {
+    if (planChainlineShow.checked && layer.dataset.planChainline === planChainlineMode.value) {
+      layer.removeAttribute("display");
+    } else {
+      layer.setAttribute("display", "none");
+    }
+  }
+}
+
+for (const control of [planChainlineMode, planChainlineShow]) {
+  control.addEventListener("change", () => syncPlanChainline(lastResult?.drivetrain?.metrics, false));
 }
 
 function addModeSelector(section, key, id, labelText, choices, helpText) {
@@ -3772,6 +3798,7 @@ $("#save").addEventListener("click", () => {
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
+  for (const layer of svg.querySelectorAll('[data-plan-chainline][display="none"]')) layer.remove();
   const grid = svg.querySelector('rect[fill="url(#bike-grid)"]');
   if (drawing.dataset.grid === "hide" && grid?.getAttribute("display") === "none") {
     grid.remove();

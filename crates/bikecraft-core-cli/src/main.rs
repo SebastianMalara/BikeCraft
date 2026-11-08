@@ -13,7 +13,7 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
         .expect("validated request payload")
         .keys()
     {
-        if !["document", "view"].contains(&key.as_str()) {
+        if !["document", "view", "chainline"].contains(&key.as_str()) {
             return Err(CoreError::new(
                 "validation_error",
                 format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
@@ -28,7 +28,22 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
         .get("view")
         .map_or(Some("side"), Value::as_str)
         .ok_or_else(|| CoreError::new("validation_error", "/payload/view", "Expected string"))?;
-    bikecraft_presentation::preview(document, view, resources)
+    let Some(mode) = payload.get("chainline") else {
+        return bikecraft_presentation::preview(document, view, resources);
+    };
+    use bikecraft_presentation::PlanChainline;
+    let chainline = match mode.as_str() {
+        Some("active") => PlanChainline::Active,
+        Some("mean") => PlanChainline::Mean,
+        _ => {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/chainline",
+                "Expected active or mean",
+            ))
+        }
+    };
+    bikecraft_presentation::preview_with_chainline(document, view, resources, chainline)
 }
 
 fn pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {

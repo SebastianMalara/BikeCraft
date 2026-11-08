@@ -61,6 +61,35 @@ def _smooth_closed_path(points):
     return ' '.join(path)+' Z',controls
 
 
+def _plan_chainline(markup, metrics, rear_x, label_base):
+    extent = 0
+    for mode, suffix, title, labels in (
+        ("active", "selected", "Linea catena della marcia attiva", ("Pignone", "Corona")),
+        ("mean", "mean", "Linea catena media", ("Media pignoni", "Media corone")),
+    ):
+        front = metrics[f"front_chainline_{suffix}_mm"]
+        rear = metrics[f"rear_chainline_{suffix}_mm"]
+        label_y = max(front + 18, rear + 18, label_base)
+        delta = front - rear
+        offset = "0.0" if abs(delta) < 0.05 else f"{delta:+.1f}"
+        extent = max(extent, label_y + 30)
+        markup.append(f'<g data-plan-chainline="{mode}" display="none"><title>{title}</title>'
+                      f'<line x1="{rear_x:.3f}" y1="0" x2="0" y2="0" stroke="#7c4b2b" stroke-dasharray="6 5"/>'
+                      '<g fill="#7c4b2b" font-family="system-ui" font-size="15">')
+        for x, distance, label, label_x, anchor in (
+            (rear_x, rear, labels[0], rear_x + 14, "start"),
+            (0, front, labels[1], -14, "end"),
+        ):
+            markup.append(f'<line x1="{x:.3f}" y1="0" x2="{x:.3f}" y2="{distance:.3f}" '
+                          'stroke="#7c4b2b" stroke-width="1.5"/>'
+                          f'<circle cx="{x:.3f}" cy="{distance:.3f}" r="2.5"/>'
+                          f'<text x="{label_x:.3f}" y="{label_y:.3f}" text-anchor="{anchor}">'
+                          f'{label} {distance:.1f} mm</text>')
+        markup.append(f'<text x="{rear_x/2:.3f}" y="{label_y+22:.3f}" text-anchor="middle">'
+                      f'Δ {offset} mm</text></g></g>')
+    return extent
+
+
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
@@ -564,6 +593,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
         for x, y in rear_extents + extra_tube_projection() + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
+        if drivetrain and (metrics := drivetrain.get("metrics")):
+            label_base = max(spec.rear_old / 2 + 24, spec.bb_width / 2 + 44)
+            half = max(half, _plan_chainline(markup, metrics, rear[0], label_base))
         bounds = (x0, -half, x1-x0, 2*half)
     box = " ".join(f"{n:.3f}" for n in bounds)
     title = "Profilo del telaio" if view == "side" else "Carro in pianta"

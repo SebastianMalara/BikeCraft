@@ -592,3 +592,8 @@ Verificati tastiera, limite del diametro, correzione, riuso dei diametri nel PDF
 **Parti visibili** parte chiuso. Chi ispeziona il telaio può applicare **Telaio e forcella** e ritrovare le spunte aggiornate. **Ripristina visibilità** riporta tutte le proiezioni ai valori iniziali. I due comandi annunciano l’esito. I dettagli delle ruote appaiono accanto alle spunte pertinenti e mantengono il valore quando la ruota è nascosta. Le piante possono usare filtri distinti. La pianta cockpit espone **Quote geometriche** per larghezza e avancentro dell’attacco. Le scelte cambiano lo SVG esportato e restano nella sessione di Studio. [Contratto](drawing-view.md#parti-visibili)
 
 La prova browser copre preset e recupero, selezione da tastiera dei livelli ruota, cambio e ripristino dei profili, riapertura del JSON, SVG filtrato e tavola con geometria intera. Il layout è verificato a 1366 e 390 px, a 720 px di reflow e a zoom reale 200% in Chromium. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+
+### Linea catena in pianta
+
+Il riepilogo **Linea catena in pianta** parte chiuso e compare con una trasmissione montata. **Riferimento** parte dalla marcia attiva e permette di leggere le medie. **Mostra quote nel disegno** parte spento. La scelta e le quote restano disponibili quando si cambia proiezione o si chiude il dettaglio. Le impostazioni si azzerano all’apertura di un progetto. Le prove verificano tastiera, 390 px, reflow, zoom reale 200%, cambio di pignone, stabilità delle medie, rimozione delle quote dall’export e riapertura. Screen reader da verificare. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)

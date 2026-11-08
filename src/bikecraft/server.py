@@ -830,9 +830,10 @@ def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "sid
 
 
 @mcp.tool()
-def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
-    """Render the saved frame or assembly, with annotation values and SVG on the side view."""
-    result = native_runtime.preview(document, view)
+def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+                    chainline: Literal["active", "mean"] | None = None) -> dict:
+    """Render the project as SVG. The top view can include the active or mean chainline."""
+    result = native_runtime.preview(document, view, chainline=chainline)
     return {"view":view,"svg":result["svg"],"drawing":result["drawing"]}
 
 

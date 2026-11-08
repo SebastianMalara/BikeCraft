@@ -1,11 +1,16 @@
 """Independent geometric and arithmetic witnesses for the generic drivetrain."""
 import copy
 import math
+import os
+import subprocess
+import sys
 from pathlib import Path
+from xml.etree import ElementTree
 import json
 import pytest
 from pydantic import ValidationError
 from bikecraft.assembly import add_drivetrain, add_front_end, add_seating, load_project, resolve_assembly
+from bikecraft.drawing import draw_assembly
 from bikecraft.drivetrain import DrivetrainSpec
 from bikecraft.project_edits import apply_project_changes
 
@@ -43,6 +48,62 @@ def test_drivetrain_gearing_and_datums():
     spindle=bodies['spindle']; left=bodies['crank_left'];right=bodies['crank_right']
     assert spindle['end_mm'][1] == pytest.approx(left['center_mm'][1])
     assert spindle['start_mm'][1] == pytest.approx(right['center_mm'][1])
+
+
+def test_plan_chainline_projects_lateral_distances_at_axles():
+    assembly = add_drivetrain(sample())
+    edited = apply_project_changes(assembly, {}, {}, drivetrain_changes={"selected_cog": 0})
+    rear_x = -math.sqrt(assembly.frame.geometry.chainstay**2 - assembly.frame.geometry.bb_drop**2)
+    for model, rear_distance, offset in ((assembly, 42.0, "+5.5"), (edited, 58.0, "-10.5")):
+        top = ElementTree.fromstring(draw_assembly(model, "top"))
+        active = top.find('.//*[@data-plan-chainline="active"]')
+        mean = top.find('.//*[@data-plan-chainline="mean"]')
+        assert active.attrib["display"] == "none"
+        assert mean.attrib["display"] == "none"
+        assert f"Δ {offset} mm" in "".join(active.itertext())
+        for group, distances in ((active, (rear_distance, 47.5)), (mean, (40.0, 45.0))):
+            points = [(float(node.attrib["cx"]), float(node.attrib["cy"]))
+                      for node in group.findall(".//{http://www.w3.org/2000/svg}circle")]
+            assert points[0] == pytest.approx((rear_x, distances[0]), abs=0.001)
+            assert points[1] == (0.0, distances[1])
+        assert 'data-plan-chainline' not in draw_assembly(model, "side")
+    assert 'data-plan-chainline' not in draw_assembly(sample(), "top")
+
+
+@pytest.mark.asyncio
+async def test_plan_chainline_cli_and_mcp_select_only_the_requested_layer(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft import native_runtime
+    from bikecraft.solidcraft import decode_result
+
+    assembly = add_drivetrain(sample())
+    document = assembly.model_dump(mode="json")
+    project = tmp_path / "drivetrain.json"
+    project.write_text(assembly.model_dump_json())
+    cli = [sys.executable, "-m", "bikecraft.cli", "draw", str(project), "--view", "top"]
+    env = {**os.environ, "PYTHONPATH": str(Path("src").resolve())}
+    server = StdioServerParameters(command=sys.executable, args=["-m", "bikecraft.server"], env=env)
+    async with stdio_client(server) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            for mode, offset in (("active", "+5.5"), ("mean", "+5.0")):
+                svg = subprocess.check_output([*cli, "--chainline", mode], text=True, env=env).strip()
+                result = await session.call_tool("project_drawing", {
+                    "document": document, "view": "top", "chainline": mode,
+                })
+                assert not result.isError
+                assert svg == decode_result(result)["svg"]
+                groups = ElementTree.fromstring(svg).findall(".//*[@data-plan-chainline]")
+                assert len(groups) == 1
+                assert groups[0].attrib == {"data-plan-chainline": mode}
+                assert f"Δ {offset} mm" in "".join(groups[0].itertext())
+
+    assert 'data-plan-chainline' not in native_runtime.drawing_sheet(document, "top")["svg"]
+    with pytest.raises(native_runtime.NativeCoreError, match="require the top view"):
+        native_runtime.preview(document, "side", chainline="mean")
+    with pytest.raises(native_runtime.NativeCoreError, match="require a mounted drivetrain"):
+        native_runtime.preview(sample().model_dump(mode="json"), "top", chainline="active")
 
 
 def test_drivetrain_coplanar_loop_and_wheel_following():

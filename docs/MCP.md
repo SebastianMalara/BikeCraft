@@ -58,7 +58,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `morph_gif` | start, end e impostazioni facoltative | GIF geometrico in Base64 con revisioni e quote campionate. [Contratto](specs/drawing-morph.md) |
 | `rider_gif` | document, configuration, phase_deg, frame_count, width_px, delay_ms e repeat facoltativi | GIF laterale di un giro con revisione, configurazione effettiva, camera e fasi campionate. [Contratto](specs/drawing-morph.md#gif-della-pedalata) |
 | `steering_gif` | documento, angoli e opzioni facoltative | GIF in pianta con revisione, camera e pose campionate. [Contratto](specs/drawing-morph.md#gif-dello-sterzo) |
-| `project_drawing` | document, view opzionale | SVG, riferimenti e valori delle annotazioni laterali |
+| `project_drawing` | document, view e chainline opzionali | SVG con annotazioni laterali o quote di linea catena in pianta (`active` o `mean`) |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |

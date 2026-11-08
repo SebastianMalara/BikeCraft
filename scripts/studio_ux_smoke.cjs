@@ -3435,17 +3435,58 @@ async function exerciseRearAuxiliary(page) {
   await openPanel(page,'panel-drivetrain','Enter');
   await editAndReadPreview(page, () => page.getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
   assert.equal(await chainline.evaluate(el=>el.open),false);
+  const active = page.locator('#drawing [data-plan-chainline="active"]');
+  const mean = page.locator('#drawing [data-plan-chainline="mean"]');
+  const show = chainline.getByRole('checkbox',{name:'Mostra quote nel disegno'});
+  const mode = chainline.getByLabel('Riferimento');
+  assert.equal(await active.getAttribute('display'),'none');
   await chainline.locator('summary').press('Enter');
+  await show.press('Space');
+  assert.equal(await active.getAttribute('display'),null);
+  assert.equal(await mean.getAttribute('display'),'none');
+  assert.match(await active.textContent(),/Δ \+5.5 mm/);
   assert.equal(await page.locator('#plan-chainline-front').innerText(),'47.5 mm');
   assert.equal(await page.locator('#plan-chainline-rear').innerText(),'42.0 mm');
   assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5.5 mm');
   await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('0'));
   assert.equal(await page.locator('#plan-chainline-rear').innerText(),'58.0 mm');
   assert.equal(await page.locator('#plan-chainline-offset').innerText(),'-10.5 mm');
+  assert.match(await active.textContent(),/Pignone 58.0 mm.*Δ -10.5 mm/);
+  const gear = await page.evaluate(() => window.__lastPreview.document.drivetrain.selected_cog);
+  await mode.press('m');
+  assert.equal(await mode.inputValue(),'mean');
+  assert.equal(await active.getAttribute('display'),'none');
+  assert.equal(await mean.getAttribute('display'),null);
+  assert.match(await mean.textContent(),/Media pignoni 40.0 mm.*Media corone 45.0 mm.*Δ \+5.0 mm/);
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5.0 mm');
+  assert.equal(await page.evaluate(() => window.__lastPreview.document.drivetrain.selected_cog),gear);
+  await show.press('Space');
+  assert.equal(await mean.getAttribute('display'),'none');
+  await show.press('Space');
+
+  const downloadSvg = async () => {
+    await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+    const dialog = page.getByRole('dialog',{name:'Esporta disegno'});
+    const [file] = await Promise.all([page.waitForEvent('download'),
+      dialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
+    const svg = await fs.readFile(await file.path(),'utf8');
+    await page.keyboard.press('Escape');
+    return svg;
+  };
+  const exported = await downloadSvg();
+  assert.match(exported,/data-plan-chainline="mean"/);
+  assert.doesNotMatch(exported,/data-plan-chainline="active"/);
+  await show.press('Space');
+  assert.doesNotMatch(await downloadSvg(),/data-plan-chainline/);
+  await show.press('Space');
   assert.equal(await rear.isChecked(),false);
   await assertNoHorizontalOverflow(page);
   await parts.screenshot({path:path.join(artifacts,'bikecraft-ux-auxiliary-parts-mobile.png')});
   await chainline.screenshot({path:path.join(artifacts,'bikecraft-ux-auxiliary-chainline-mobile.png')});
+  await page.locator('#drawing').screenshot({path:path.join(artifacts,'bikecraft-ux-plan-chainline.png')});
+  await parts.getByRole('button',{name:'Telaio e forcella',exact:true}).press('Enter');
+  assert.equal(await page.locator('#drawing [data-drivetrain="crankset"]').first().getAttribute('display'),'none');
+  assert.equal(await mean.getAttribute('display'),null);
 
   await parts.getByRole('button',{name:'Ripristina visibilità'}).press('Enter');
   assert.equal(await rear.isChecked(),true);
@@ -3454,6 +3495,9 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await rear.isChecked(),true);
   await selectView('top');
   assert.equal(await chainline.evaluate(el=>el.open),true);
+  assert.equal(await show.isChecked(),true);
+  assert.equal(await mode.inputValue(),'mean');
+  assert.equal(await mean.getAttribute('display'),null);
   const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const buffer = await fs.readFile(await project.path());
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
@@ -3461,6 +3505,8 @@ async function exerciseRearAuxiliary(page) {
   }));
   assert.equal(await separate.isChecked(),false);
   assert.equal(await chainline.evaluate(el=>el.open),false);
+  assert.equal(await active.getAttribute('display'),'none');
+  assert.equal(await mean.getAttribute('display'),'none');
   assert.equal(await page.locator('#plan-chainline-offset').textContent(),'-10.5 mm');
 }
 

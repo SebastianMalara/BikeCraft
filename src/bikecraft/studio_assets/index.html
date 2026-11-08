@@ -160,12 +160,23 @@
         </dl>
         <details id="plan-chainline" class="board-metrics-detail" hidden>
           <summary>Linea catena in pianta</summary>
+          <div class="plan-chainline-controls">
+            <label>Riferimento
+              <select id="plan-chainline-mode">
+                <option value="active">Marcia attiva</option>
+                <option value="mean">Media delle linee catena</option>
+              </select>
+            </label>
+            <label class="choice">
+              <input id="plan-chainline-show" type="checkbox"> Mostra quote nel disegno
+            </label>
+          </div>
           <dl class="metrics">
-            <div><dt>Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
-            <div><dt>Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
+            <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
+            <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
             <div><dt>Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
           </dl>
-          <p>Distanze dal piano mediano al centro della corona e del pignone selezionati, misurate verso il lato trasmissione.</p>
+          <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
         </details>
         <details id="ground-metrics" class="board-metrics-detail">
           <summary>Quote a terra</summary>

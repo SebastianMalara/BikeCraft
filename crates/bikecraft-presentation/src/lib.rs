@@ -253,6 +253,73 @@ fn plan_rear_dimension(
         x+8.,-left-10.).unwrap();
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PlanChainline {
+    Active,
+    Mean,
+}
+
+fn plan_chainline(
+    markup: &mut String,
+    drive: &Value,
+    rear_x: f64,
+    label_base: f64,
+    selected: Option<PlanChainline>,
+) -> f64 {
+    let metrics = &drive["metrics"];
+    let mut extent: f64 = 0.;
+    for (kind, mode, suffix, title, labels) in [
+        (
+            PlanChainline::Active,
+            "active",
+            "selected",
+            "Linea catena della marcia attiva",
+            ["Pignone", "Corona"],
+        ),
+        (
+            PlanChainline::Mean,
+            "mean",
+            "mean",
+            "Linea catena media",
+            ["Media pignoni", "Media corone"],
+        ),
+    ] {
+        if selected.is_some_and(|selected| selected != kind) {
+            continue;
+        }
+        let visibility = if selected.is_some() {
+            ""
+        } else {
+            r#" display="none""#
+        };
+        let front = n(&metrics[format!("front_chainline_{suffix}_mm")]);
+        let rear = n(&metrics[format!("rear_chainline_{suffix}_mm")]);
+        let label_y = (front.max(rear) + 18.).max(label_base);
+        let middle = rear_x / 2.;
+        let delta = front - rear;
+        let offset = if delta.abs() < 0.05 {
+            "0.0".to_owned()
+        } else {
+            format!("{delta:+.1}")
+        };
+        extent = extent.max(label_y + 30.);
+        write!(markup, r##"<g data-plan-chainline="{mode}"{visibility}><title>{title}</title><line x1="{rear_x:.3}" y1="0" x2="0" y2="0" stroke="#7c4b2b" stroke-dasharray="6 5"/><g fill="#7c4b2b" font-family="system-ui" font-size="15">"##).unwrap();
+        for (x, distance, label, label_x, anchor) in [
+            (rear_x, rear, labels[0], rear_x + 14., "start"),
+            (0., front, labels[1], -14., "end"),
+        ] {
+            write!(markup, r##"<line x1="{x:.3}" y1="0" x2="{x:.3}" y2="{distance:.3}" stroke="#7c4b2b" stroke-width="1.5"/><circle cx="{x:.3}" cy="{distance:.3}" r="2.5"/><text x="{label_x:.3}" y="{label_y:.3}" text-anchor="{anchor}">{label} {distance:.1} mm</text>"##).unwrap();
+        }
+        write!(
+            markup,
+            r#"<text x="{middle:.3}" y="{:.3}" text-anchor="middle">Δ {offset} mm</text></g></g>"#,
+            label_y + 22.
+        )
+        .unwrap();
+    }
+    extent
+}
+
 fn rear_projection(
     markup: &mut String,
     rear: &Value,
@@ -1396,6 +1463,16 @@ fn render(
             x1 = x1.max(x + 25.);
             half = half.max(y.abs() + 25.);
         }
+        if let Some(drive) = drivetrain.filter(|_| style.interactive()) {
+            let label_base = (spec.rear_old / 2. + 24.).max(spec.bb_width / 2. + 44.);
+            half = half.max(plan_chainline(
+                &mut m,
+                drive,
+                rear[0],
+                label_base,
+                style.chainline,
+            ));
+        }
         [x0, -half, x1 - x0, 2. * half]
     };
     let bounds = layer.extend_viewbox(bounds);
@@ -1525,6 +1602,24 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     preview_inner(document, view, resources, None, Style::default())
 }
 
+pub fn preview_with_chainline(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+    chainline: PlanChainline,
+) -> CoreResult<Value> {
+    if view != "top" {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/chainline",
+            "Chainline dimensions require the top view",
+        ));
+    }
+    let mut style = Style::default();
+    style.chainline = Some(chainline);
+    preview_inner(document, view, resources, None, style)
+}
+
 struct SolvedDrawing {
     doc: Value,
     resolved: Option<Value>,
@@ -1650,6 +1745,13 @@ fn preview_inner(
         .as_ref()
         .map(|r| &r["drivetrain"])
         .filter(|v| !v.is_null());
+    if style.chainline.is_some() && drivetrain.is_none() {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/chainline",
+            "Chainline dimensions require a mounted drivetrain",
+        ));
+    }
     let brakes = resolved
         .as_ref()
         .and_then(|r| r.get("brakes"))
