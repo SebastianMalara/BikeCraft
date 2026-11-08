@@ -412,6 +412,12 @@ La distinta mette in tabella centro-centro, sviluppato e grezzo. Fonte, rifili, 
 
 A 390 px sono stati verificati tastiera, recupero dopo prolunghe incompatibili, cambio vista, coordinate senza spezzare i valori ed entrambi i CSV. In Chrome al 200% reale, verifica e download dei due CSV a richieste locali bloccate dopo il caricamento, senza scorrimento orizzontale. Screen reader e attrezzatura fisica da verificare. [Attrezzaggio mobile](../images/workshop-fixture-mobile.png) · [Dettaglio distinta](../images/workshop-cutlist-mobile.png) · [Zoom 200%](../images/workshop-zoom200.png) · [Specifica](workshop-report.md)
 
+### Contratto BC-010 · Mani e leve rispetto alle borracce
+
+In **Forcella e cockpit → Studia la sterzata**, scegli **Mani e leve rispetto alle borracce**. Angolo, cursore e scansione sono i controlli principali. Il dettaglio chiuso **Quote di mani e leve** raccoglie i raggi facoltativi e mostra le coordinate della leva del lato scelto. Il testo indica riferimento, unità e perimetro delle coppie. Una scansione con quote invalide riapre il dettaglio, sposta il focus sul campo e conserva gli altri valori. Posa e intervallo hanno righe separate. Il cambio modalità conserva le quote di studio e la chiusura ripristina il focus. Il JSON conserva il progetto. [Contratto](steering-study.md#mani-leve-e-borracce-sul-telaio)
+
+La prova in Chrome copre tastiera, riapertura del dettaglio e recupero da raggi o estremi non validi, cambio modalità, salvataggio e riapertura JSON. Verificati italiano a 390 px, inglese a 1366 px e 720 px, e zoom browser reale al 200%. Lo screen reader resta da verificare.
+
 ### Contratto BC-013 · Giunto dell’orizzontale sul piantone
 
 Il **Risalto del piantone** sta in **Tubi e costruzione → Sterzo e giunzioni** e segue i blocchi delle altre quote. L’aiuto accanto al campo definisce la misura in asse. In **Studia una giunzione**, **Orizzontale → piantone** mostra la dima quando il contatto è completo. Se il contatto è incompleto, lo stato invita a verificare diametri e posizione e lo scaricamento rimane disattivato. Il dettaglio dei tagli 3D parte chiuso. La vista Officina distingue la sommità del piantone e i due centri di giunzione. [Specifica](miter-templates.md#risalto-del-piantone)

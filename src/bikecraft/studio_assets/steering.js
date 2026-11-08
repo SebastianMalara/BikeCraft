@@ -60,6 +60,54 @@ export function formatClearanceRange(row) {
   return text("steering.range", {state:text("steering.state." + row.status), lower:number(row.lower_mm), upper:number(row.upper_mm)});
 }
 
+function bindMountedClearance(details, onInput) {
+  const sides = [...details.querySelectorAll("[data-steering-side]")].map(group => ({
+    side: group.dataset.steeringSide,
+    hand: group.querySelector("[data-hand-radius]"),
+    lever: group.querySelector("[data-lever]"),
+    fields: group.querySelector("[data-lever-fields]"),
+    radius: group.querySelector("[data-lever-radius]"),
+    start: [...group.querySelectorAll("[data-start]")],
+    end: [...group.querySelectorAll("[data-end]")],
+  }));
+  details.addEventListener("input", ({target}) => {
+    const side = sides.find(({lever}) => lever === target);
+    if (side) side.fields.hidden = !side.lever.checked;
+    for (const input of details.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
+    onInput();
+  });
+
+  function prepare(snapshot) {
+    if (!snapshot.front_end) return {message:"steering.mountedNeedCockpit"};
+    const payload = {};
+    for (const {side, hand, lever, radius, start, end} of sides) {
+      const model = {};
+      if (!hand.checkValidity()) return {input:hand, message:"steering.handRadiusError"};
+      if (hand.value !== "") model.hand_radius_mm = hand.valueAsNumber;
+      if (lever.checked) {
+        if (!radius.checkValidity()) return {input:radius, message:"steering.leverRadiusError"};
+        const invalid = [...start, ...end].find(input => !input.checkValidity());
+        if (invalid) return {input:invalid, message:"steering.leverOffsetError"};
+        const from = start.map(input => input.valueAsNumber);
+        const to = end.map(input => input.valueAsNumber);
+        const length = Math.hypot(...to.map((value, i) => value - from[i]));
+        if (length < 1 || length > 250) return {input:end[0], message:"steering.leverLengthError"};
+        model.lever = {start_offset_mm:from, end_offset_mm:to, radius_mm:radius.valueAsNumber};
+      }
+      if (Object.keys(model).length) payload[side] = model;
+    }
+    if (!Object.keys(payload).length) return {input:sides[0].hand, message:"steering.mountedNeedShapes"};
+    return {payload};
+  }
+  return {prepare};
+}
+
+function clearancePart(id, mounted) {
+  if (!mounted) return text("steering.part." + id);
+  const [moving, fixed] = id.split(":");
+  return text("steering.mountedPair", {part:text("steering.part." + moving), id:fixed.replace(/_bottle$/, "")});
+}
+
 export function bindSteering({entry, dialog, currentDocument, language, request, requestAnimation, download, onCoreError, openShoes}) {
   const get = (name) => dialog.querySelector("#steering-" + name);
   const analysis = get("analysis");
@@ -71,6 +119,7 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
   const pose = get("pose");
   const plot = get("plot");
   const status = get("status");
+  const mountedInputs = get("mounted-inputs");
   const retry = get("retry");
   const animation = get("animation");
   const form = get("animation-form");
@@ -83,10 +132,17 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
   let snapshot, timer, lastSweep = false;
   let sequence = 0;
   let exporting = false;
+  const mounted = bindMountedClearance(mountedInputs, () => {
+    pose.replaceChildren();
+    summary.replaceChildren();
+    schedule();
+  });
 
   function resetMode() {
-    const front = analysis.value === "front";
-    const limit = front ? 110 : 70;
+    const mode = analysis.value;
+    const limit = mode === "front" ? 110 : 70;
+    mountedInputs.hidden = mode !== "mounted";
+    animation.hidden = mode === "mounted";
     angle.min = slider.min = -limit;
     angle.max = slider.max = limit;
     gifFrom.min = gifTo.min = -limit;
@@ -97,15 +153,9 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
     if (!angle.checkValidity()) angle.value = 0;
     slider.value = angle.value;
     angle.removeAttribute("aria-invalid");
-    get("help").textContent = front
-      ? text("steering.frontHelp")
-      : text("steering.toeHelp");
-    get("legend").textContent = front
-      ? text("steering.frontLegend")
-      : text("steering.toeLegend");
-    get("scope").textContent = front
-      ? text("steering.frontScope")
-      : text("steering.toeScope");
+    get("help").textContent = text("steering." + mode + "Help");
+    get("legend").textContent = mode === "mounted" ? "" : text("steering." + mode + "Legend");
+    get("scope").textContent = text("steering." + mode + "Scope");
     summary.replaceChildren();
     pose.replaceChildren();
     plot.setAttribute("hidden", "");
@@ -113,19 +163,23 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
   }
 
   function showPose(result) {
-    draw(plot, result);
-    plot.removeAttribute("hidden");
-    const items = Object.entries(result.front_clearances ?? result.feet);
-    const front = Boolean(result.front_clearances);
-    get("legend").hidden = false;
-    get("no-shoes").hidden = front || items.length > 0;
-    get("no-crown").hidden = !front || Boolean(result.front_clearances.crown_to_tire);
-    get("profile-note").hidden = result.down_tube_basis !== "bounded_profile_envelope";
-    pose.replaceChildren(...items.map(([side, row]) => {
+    const isMounted = result.analysis === "mounted";
+    const items = Object.entries(result.mounted_clearances ?? result.front_clearances ?? result.feet);
+    if (!isMounted) {
+      draw(plot, result);
+      plot.removeAttribute("hidden");
+      const front = Boolean(result.front_clearances);
+      get("legend").hidden = false;
+      get("no-shoes").hidden = front || items.length > 0;
+      get("no-crown").hidden = !front || Boolean(result.front_clearances.crown_to_tire);
+      get("profile-note").hidden = result.down_tube_basis !== "bounded_profile_envelope";
+    }
+    pose.replaceChildren(...items.map(([id, row]) => {
       const item = document.createElement("li");
-      item.textContent = text("steering.poseRow", {part:text("steering.part." + side), range:formatClearanceRange(row)});
+      item.textContent = text("steering.poseRow", {part:clearancePart(id, isMounted), range:formatClearanceRange(row)});
       return item;
     }));
+    return items.length;
   }
 
   function selectAngle(value) {
@@ -136,18 +190,18 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
   }
 
   function showSweep(result) {
-    const {samples, front_clearances: front, feet, step_deg: actual} = result.sweep;
+    const {samples, mounted_clearances: mountedRows, front_clearances: front, feet, step_deg: actual} = result.sweep;
     if (!samples.length) {
-      summary.textContent = text("steering.needShoes");
+      summary.textContent = mountedRows ? "" : text("steering.needShoes");
       return;
     }
     const caption = document.createElement("p");
     caption.textContent = text("steering.samples", {count:number(samples.length, 0), limit:angle.max, step:number(actual)});
     const list = document.createElement("ul");
-    for (const [side, row] of Object.entries(front ?? feet)) {
+    for (const [side, row] of Object.entries(mountedRows ?? front ?? feet)) {
       const item = document.createElement("li");
       const description = document.createElement("span");
-      const part = text("steering.part." + side);
+      const part = clearancePart(side, Boolean(mountedRows));
       description.textContent = text("steering.sweepRow", {part, range:formatClearanceRange(row)}) + " ";
       const button = document.createElement("button");
       button.type = "button";
@@ -170,16 +224,31 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
       status.textContent = invalid === angle ? text("steering.angleError", {limit:angle.max}) : text("steering.stepError");
       return;
     }
+    const payload = {document: snapshot, angle_deg: angle.valueAsNumber, analysis: analysis.value};
+    if (payload.analysis === "mounted") {
+      const prepared = mounted.prepare(snapshot);
+      if (prepared.message) {
+        status.textContent = text(prepared.message);
+        if (withSweep && prepared.input) {
+          mountedInputs.open = true;
+          if (prepared.message !== "steering.mountedNeedShapes") prepared.input.setAttribute("aria-invalid", "true");
+          prepared.input.focus();
+        }
+        return;
+      }
+      payload.mounted_clearance = prepared.payload;
+    }
+    if (withSweep) payload.step_deg = step.valueAsNumber;
     sweep.disabled = withSweep;
     status.textContent = withSweep ? text("steering.sweeping") : text("analysis.calculatingPose");
-    const payload = {document: snapshot, angle_deg: angle.valueAsNumber, analysis: analysis.value};
-    if (withSweep) payload.step_deg = step.valueAsNumber;
     try {
       const result = await request(payload);
       if (ticket !== sequence || !dialog.open) return;
-      showPose(result);
+      const count = showPose(result);
       if (withSweep && step.valueAsNumber === payload.step_deg) showSweep(result);
-      status.textContent = text("analysis.pose", {angle:number(result.angle_deg)});
+      status.textContent = result.analysis === "mounted" && !count
+        ? text("steering.mountedNoBottles")
+        : text("analysis.pose", {angle:number(result.angle_deg)});
     } catch (error) {
       if (ticket !== sequence || !dialog.open) return;
       status.textContent = error.message;
@@ -199,7 +268,7 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
 
   entry.addEventListener("click", () => {
     snapshot = currentDocument();
-    animation.open = false;
+    animation.open = mountedInputs.open = false;
     angle.value = 0;
     angle.removeAttribute("aria-invalid");
     step.removeAttribute("aria-invalid");

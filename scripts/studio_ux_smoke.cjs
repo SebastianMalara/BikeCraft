@@ -619,6 +619,101 @@ async function exerciseSteering(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
+async function exerciseMountedSteering(page, {english = false, capture = ""} = {}) {
+  const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
+  const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
+  const {wheels} = JSON.parse(await fs.readFile(path.join(fixtures, 'assembly_flat.json')));
+  const setup = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'mounted-steering.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({assembly_version:1, frame, wheels,
+      front_end:{handlebar_width_mm:220},
+      accessories:[
+        {id:'water', tube:'head_tube', distance_mm:10, clock_deg:0, bottle_diameter_mm:140, bottle_offset_mm:-80},
+        {id:'fork', tube:'fork_left'},
+      ],
+    })),
+  }));
+  if (english) {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption('en');
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  }
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  const entry = page.getByRole('button', {name:english ? 'Study steering' : 'Studia la sterzata', exact:true});
+  await entry.press('Enter');
+  const dialog = page.locator('#steering-dialog');
+  const mode = dialog.locator('#steering-analysis');
+  await mode.selectOption('mounted');
+  assert.equal(await mode.inputValue(), 'mounted');
+  const advanced = dialog.locator('#steering-mounted-inputs');
+  const disclosure = advanced.locator('summary');
+  assert.equal(await disclosure.textContent(), english ? 'Hand and lever dimensions' : 'Quote di mani e leve');
+  assert.equal(await advanced.evaluate(el => el.open), false);
+  await dialog.getByText(english ? 'Enter a hand radius or lever dimensions.' : 'Inserisci il raggio di una mano o le quote di una leva.', {exact:true}).waitFor();
+  assert.equal(await dialog.locator('#steering-animation').isVisible(), false);
+  await disclosure.press('Space');
+  assert.equal(await advanced.evaluate(el => el.open), true);
+  const hand = dialog.locator('#steering-hand-left');
+  await disclosure.press('Tab');
+  assert.equal(await hand.evaluate(el => el === document.activeElement), true);
+  const left = advanced.locator('[data-steering-side="left"]');
+  await hand.fill('4');
+  await disclosure.press('Enter');
+  assert.equal(await advanced.evaluate(el => el.open), false);
+  const sweep = dialog.locator('#steering-sweep');
+  await sweep.press('Enter');
+  await dialog.locator('#steering-hand-left[aria-invalid="true"]').waitFor();
+  assert.equal(await hand.evaluate(el => el === document.activeElement), true);
+  assert.equal(await advanced.evaluate(el => el.open), true);
+  await dialog.getByText(english ? /Enter a hand radius from 5 to 100 mm/ : /Inserisci un raggio mano da 5 a 100 mm/).waitFor();
+  await hand.fill('70');
+  const pose = dialog.locator('#steering-pose');
+  await pose.getByText(english ? /Left hand · Bottle water · Separated/ : /Mano sinistra · Borraccia water · Separati/).waitFor();
+  assert.equal(await pose.getByText(/fork/).count(), 0);
+
+  await left.locator('[data-lever]').press('Space');
+  await left.locator('[data-lever-radius]').fill('8');
+  for (const [axis, start, end] of [['x','0','0'], ['y','0','0'], ['z','-110','-110']]) {
+    await left.locator(`[data-start="${axis}"]`).fill(start);
+    await left.locator(`[data-end="${axis}"]`).fill(end);
+  }
+  await sweep.press('Enter');
+  await left.locator('[data-end="x"][aria-invalid="true"]').waitFor();
+  await dialog.getByText(english ? /centreline must be 1 to 250 mm/ : /linea centrale della leva deve misurare da 1 a 250 mm/).waitFor();
+  await left.locator('[data-end="z"]').fill('-190');
+  await pose.getByText(english ? /Left lever · Bottle water · Overlap/ : /Leva sinistra · Borraccia water · Sovrapposizione/).waitFor();
+  await dialog.locator('#steering-step').fill('35');
+  await sweep.press('Enter');
+  const results = dialog.locator('#steering-summary');
+  await results.getByText(english ? /Left hand · Bottle water · Inconclusive.*over the sweep/ : /Mano sinistra · Borraccia water · Indeterminato.*sull’intervallo/).waitFor();
+  await results.getByText(english ? /Left lever · Bottle water · Overlap/ : /Leva sinistra · Borraccia water · Sovrapposizione/).waitFor();
+  await results.getByRole('button', {name:english ? /Go to worst sampled pose.*Left lever/ : /Vai alla posa peggiore.*Leva sinistra/}).press('Enter');
+  await dialog.getByText(english ? 'Pose at 0°.' : 'Posa a 0°.', {exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  if (capture) {
+    await results.scrollIntoViewIfNeeded();
+    await dialog.screenshot({path:path.join(artifacts, `bikecraft-ux-mounted-steering-${capture}.png`)});
+  }
+
+  await mode.selectOption('toe');
+  await dialog.locator('#steering-plot').waitFor();
+  assert.equal(await advanced.isVisible(), false);
+  await mode.selectOption('mounted');
+  assert.equal(await hand.inputValue(), '70');
+  assert.equal(await left.locator('[data-end="z"]').inputValue(), '-190');
+  await mode.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), setup.document);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const savedPath = await saved.path();
+  assert.deepEqual(JSON.parse(await fs.readFile(savedPath)), setup.document);
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(savedPath));
+  assert.deepEqual(reopened.document, setup.document);
+}
+
 async function exerciseAnalysisEnglish(page) {
   const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
   const original = await editAndReadPreview(page,() => page.locator('#file').setInputFiles(file));
@@ -7388,6 +7483,21 @@ async function run() {
     await steeringPage.goto(studioUrl.href);
     await waitUntilReady(steeringPage);
     await exerciseSteering(steeringPage);
+    await steeringPage.close();
+    const mountedSteeringMobile = await browser.newPage({viewport:{width:390,height:844}});
+    mountedSteeringMobile.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(mountedSteeringMobile);
+    await mountedSteeringMobile.goto(studioUrl.href);
+    await waitUntilReady(mountedSteeringMobile);
+    await exerciseMountedSteering(mountedSteeringMobile, {capture:'mobile'});
+    await mountedSteeringMobile.close();
+    const mountedSteeringEnglish = await browser.newPage({viewport:{width:1366,height:768}});
+    mountedSteeringEnglish.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(mountedSteeringEnglish);
+    await mountedSteeringEnglish.goto(studioUrl.href);
+    await waitUntilReady(mountedSteeringEnglish);
+    await exerciseMountedSteering(mountedSteeringEnglish, {english:true, capture:'desktop'});
+    await mountedSteeringEnglish.close();
 
     const importPage = await browser.newPage({viewport: {width: 390, height: 844}});
     importPage.on('pageerror', (error) => pageErrors.push(error.message));
