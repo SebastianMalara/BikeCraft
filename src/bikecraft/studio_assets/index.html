@@ -166,22 +166,22 @@
           <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
         </dl>
         <details id="plan-chainline" class="board-metrics-detail" hidden>
-          <summary>Linea catena in pianta</summary>
+          <summary data-l10n="planChainline.title">Linea catena in pianta</summary>
           <div class="plan-chainline-controls">
-            <label>Riferimento
+            <label data-l10n="planChainline.reference">Riferimento
               <select id="plan-chainline-mode">
-                <option value="active">Marcia attiva</option>
-                <option value="mean">Media delle linee catena</option>
+                <option value="active" data-l10n="planChainline.active">Marcia attiva</option>
+                <option value="mean" data-l10n="planChainline.mean">Media delle linee catena</option>
               </select>
             </label>
             <label class="choice">
-              <input id="plan-chainline-show" type="checkbox"> Mostra quote nel disegno
+              <input id="plan-chainline-show" type="checkbox"> <span data-l10n="planChainline.show">Mostra quote nel disegno</span>
             </label>
           </div>
           <dl class="metrics">
             <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
             <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
-            <div><dt>Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
+            <div><dt data-l10n="planChainline.offset">Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
           </dl>
           <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
         </details>
@@ -1125,7 +1125,7 @@
   </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title" data-l10n="steering.title">Studio della sterzata</h2>
-    <p id="steering-help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
+    <p id="steering-help" data-l10n="steering.help">Scegli una posa o analizza l’intervallo da −70° a +70°. Il controllo usa gli ingombri 3D della gomma e delle scarpe alla fase pedivella del progetto.</p>
     <label for="steering-analysis" data-l10n="steering.analysis">Ingombri da controllare</label>
     <select id="steering-analysis">
       <option value="toe" data-l10n="steering.toe">Scarpa e pneumatico</option>

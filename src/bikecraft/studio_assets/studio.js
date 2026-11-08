@@ -49,6 +49,7 @@ const preferences = bindPreferences({
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
     rearTriangle.refreshLanguage();
+    syncMountedWheelTitles(documentState?.wheels);
     syncControls();
     if (lastResult) {
       syncBoardMetrics(lastResult);
@@ -475,7 +476,7 @@ const rearTriangle = bindRearTriangle({
     syncTubeInspector();
   },
   refresh: syncControls,
-  formatError: error => preferences.current().ui_language === "en" ? error.message : geometryErrorMessage(error),
+  formatError: geometryErrorMessage,
   reportFailure: error => status(error, true),
 });
 const seatSleeve = bindSeatSleeve({
@@ -2234,6 +2235,14 @@ const groundInfo = document.createElement("p");
 wheelPanel.append(groundInfo);
 wheelsPanel.append(wheelPanel);
 
+function syncMountedWheelTitles(wheels) {
+  for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
+    const wheel = wheels?.[button.dataset.selectWheel];
+    const key = wheel?.tire_basis === "measured" ? "wheel.measuredTitle" : "wheel.studyTitle";
+    button.title = wheel ? text(key, {label:wheel.tire_label}) : "";
+  }
+}
+
 function applyWheelView() {
   for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
     button.setAttribute("aria-pressed", String(button.dataset.selectWheel === selectedWheel));
@@ -2263,15 +2272,15 @@ function syncPlanChainline(metrics, resetInputs) {
   const mean = planChainlineMode.value === "mean";
   const front = mean ? metrics.front_chainline_mean_mm : metrics.front_chainline_selected_mm;
   const rear = mean ? metrics.rear_chainline_mean_mm : metrics.rear_chainline_selected_mm;
-  $("#plan-chainline-front-label").textContent = mean ? "Media corone" : "Corona attiva";
-  $("#plan-chainline-rear-label").textContent = mean ? "Media pignoni" : "Pignone attivo";
-  $("#plan-chainline-front").textContent = front.toFixed(1) + " mm";
-  $("#plan-chainline-rear").textContent = rear.toFixed(1) + " mm";
+  bindMessage($("#plan-chainline-front-label"), mean ? "planChainline.meanFront" : "planChainline.activeFront");
+  bindMessage($("#plan-chainline-rear-label"), mean ? "planChainline.meanRear" : "planChainline.activeRear");
+  bindMessage($("#plan-chainline-front"), "planChainline.dimension", () => ({value:decimal(front)}));
+  bindMessage($("#plan-chainline-rear"), "planChainline.dimension", () => ({value:decimal(rear)}));
   const offset = Math.abs(front - rear) < 0.05 ? 0 : front - rear;
-  $("#plan-chainline-offset").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + " mm";
-  $("#plan-chainline-help").textContent = mean
-    ? "Medie delle distanze di tutte le corone e di tutti i pignoni dal piano mediano, verso il lato trasmissione."
-    : "Distanze dal piano mediano alla corona e al pignone attivi, verso il lato trasmissione.";
+  bindMessage($("#plan-chainline-offset"), "planChainline.dimension", () => ({
+    value:(offset > 0 ? "+" : "") + decimal(offset),
+  }));
+  bindMessage($("#plan-chainline-help"), mean ? "planChainline.meanHelp" : "planChainline.activeHelp");
   for (const layer of drawing.querySelectorAll("[data-plan-chainline]")) {
     if (planChainlineShow.checked && layer.dataset.planChainline === planChainlineMode.value) {
       layer.removeAttribute("display");
@@ -2315,80 +2324,81 @@ function addModeSelector(section, key, id, labelId, choices, helpText) {
 const rearGapHint = document.createElement("p");
 rearGapHint.id = "rear-wheel-gap-hint";
 rearGapHint.className = "dimension-hint";
-const rearGapStudy = "Distanza minima in vista laterale tra la gomma circolare di studio e il piantone o la scatola del movimento centrale.";
-const rearGapBodies = new Map([["seat_tube", "piantone"], ["bb_shell", "scatola del movimento centrale"]]);
+const rearGapBodies = new Map([
+  ["seat_tube", "geometry.clearance.seatTube"], ["bb_shell", "geometry.clearance.bbShell"],
+]);
 const rearGapReasons = new Map([
-  ["Seat tube outline exceeds the rear gap resolution limit", "La variazione di sezione è troppo rapida per calcolare la distanza con la precisione prevista."],
-  ["Seat tube bend radius must exceed its radius", "Il raggio di piega del piantone deve superare il raggio della sua sezione."],
-  ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
-  ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
-  ["Rear wheel gap and ground height have no unique valid solution", "Nessuna posizione univoca per questa distanza e altezza. Prova quote più vicine a quelle precedenti."],
-  ["Chainstay and BB drop are derived from rear gap and ground height", "Carro diretto e BB drop sono calcolati dalla distanza ruota–piantone e dall’altezza. Scegli Carro diretto per spostare l’asse."],
-  ["Axle-to-seat control requires an available reference on a standard seat tube", "Usa il piantone standard per impostare la distanza asse–piantone."],
-  ["Axle-to-seat control requires the standard seat tube", "Scegli una quota diretta del carro prima di applicare un profilo personalizzato al piantone."],
-  ["Axle-to-seat control conflicts with top tube angle when the seat joint is inset", "Con il giunto arretrato, scegli un riferimento anteriore diverso dall’inclinazione dell’orizzontale per pilotare anche la piega."],
-  ["Combined axle-to-seat and saddle XY require an independent front control", "Per pilotare insieme piega e coordinate sella, scegli un riferimento anteriore indipendente, per esempio Reach + stack."],
-  ["Axle-to-seat and saddle XY have no unique valid solution", "Le quote asse–piantone e sella non individuano una piega univoca. Prova valori più vicini a quelli precedenti."],
-  ["Changing the seat bend conflicts with saddle-to-handlebar distance control", "Per cambiare la piega, scegli un riferimento anteriore diverso dalle distanze sella–manubrio."],
-  ["Axle-to-seat distance has no unique offset in the supported range", "Queste quote non individuano una piega univoca. Prova una distanza o un carro più vicini al valore precedente."],
-  ["Seat bend offset is derived when axle-to-seat distance drives the geometry", "L’offset della piega è calcolato. Scegli Carro diretto o Carro orizzontale per modificarlo indipendentemente."],
-  ["Chainstay is derived when rear wheel gap drives the geometry", "La distanza ruota–piantone governa l’asse posteriore. Scegli Carro diretto prima di spostare l’asse."],
-  ["Pedal axle height requires a mounted drivetrain", "Aggiungi la trasmissione per impostare l’altezza minima dell’asse pedale."],
-  ["Rear wheel gap must be finite", "Inserisci una distanza ruota–piantone valida."],
-  ["Rear wheel gap is outside the supported branch", "Distanza fuori dal campo calcolabile. Inserisci un valore più vicino alla quota precedente."],
-  ["Rear wheel gap has no solution on the supported branch", "Nessuna posizione dell’asse calcolabile per questa distanza. Prova un altro valore."],
+  ["Seat tube outline exceeds the rear gap resolution limit", "geometry.clearance.resolution"],
+  ["Seat tube bend radius must exceed its radius", "geometry.clearance.bendRadius"],
+  ["Rear axle must remain behind the complete seat tube and BB", "geometry.clearance.axleBehind"],
+  ["Rear axle is inside modeled seat tube or BB", "geometry.clearance.axleInside"],
+  ["Rear wheel gap and ground height have no unique valid solution", "geometry.clearance.noUniqueGap"],
+  ["Chainstay and BB drop are derived from rear gap and ground height", "geometry.clearance.coupledGap"],
+  ["Axle-to-seat control requires an available reference on a standard seat tube", "geometry.clearance.standardReference"],
+  ["Axle-to-seat control requires the standard seat tube", "geometry.clearance.standardTube"],
+  ["Axle-to-seat control conflicts with top tube angle when the seat joint is inset", "geometry.clearance.topAngleConflict"],
+  ["Combined axle-to-seat and saddle XY require an independent front control", "geometry.clearance.frontControl"],
+  ["Axle-to-seat and saddle XY have no unique valid solution", "geometry.clearance.noUniqueBend"],
+  ["Changing the seat bend conflicts with saddle-to-handlebar distance control", "geometry.clearance.barControl"],
+  ["Axle-to-seat distance has no unique offset in the supported range", "geometry.clearance.noUniqueOffset"],
+  ["Seat bend offset is derived when axle-to-seat distance drives the geometry", "geometry.clearance.derivedOffset"],
+  ["Chainstay is derived when rear wheel gap drives the geometry", "geometry.clearance.derivedChainstay"],
+  ["Pedal axle height requires a mounted drivetrain", "geometry.clearance.pedalDrivetrain"],
+  ["Rear wheel gap must be finite", "geometry.clearance.finiteGap"],
+  ["Rear wheel gap is outside the supported branch", "geometry.clearance.gapBranch"],
+  ["Rear wheel gap has no solution on the supported branch", "geometry.clearance.noGapSolution"],
 ]);
 
 function geometryErrorMessage(error) {
   const message = error.message;
   if (message === "Adjacent chainring bolt heads overlap or touch") {
-    return "Le teste dei bulloni si toccano. Controlla il diametro delle teste, il giro bulloni e il loro numero.";
+    return text("geometry.error.boltHeads");
   }
   if (message === "Sprocket outer diameter must cover its pitch circle") {
-    return "Il diametro esterno deve coprire la circonferenza primitiva. Controlla diametro, denti e passo della catena.";
+    return text("geometry.error.sprocketDiameter");
   }
   if (message.includes("Bridge axle distance is unreachable on these stays")) {
     return constraints.frame_locked
-      ? "Il ponticello non può riprendere la quota dall’asse in questa posizione. Riporta lo slider verso la posizione precedente e riprova."
-      : "La distanza dall’asse al centro del ponticello non è raggiungibile. Controlla la quota in Tubi e costruzione.";
+      ? text("geometry.error.lockedBridge")
+      : text("geometry.error.bridgeDistance");
   }
   if (message.startsWith("Fork travel must be positive")) {
-    return "Inserisci una corsa positiva e una compressione compresa tra zero e la corsa.";
+    return text("geometry.error.forkCompression");
   }
   if (message.startsWith("Fork travel exceeds")) {
-    return "Riduci la corsa o aumenta la lunghezza asse–corona a forcella estesa nelle quote del telaio.";
+    return text("geometry.error.forkTravel");
   }
   if (message.startsWith("Seat joint inset must keep")) {
-    return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
+    return text("geometry.error.seatInset");
   }
   if (axleSeatModes.has(constraints.rear_mode) && seatingControlsSeatAngle() && /Locked geometry fields cannot change: .*seat_angle/.test(message)) {
-    return "L’angolo del piantone è bloccato. Sbloccalo per aggiornare insieme la piega e le coordinate sella.";
+    return text("geometry.error.lockedSeatAngle");
   }
   if (axleSeatModes.has(constraints.rear_mode) && /Locked geometry fields cannot change: .*seat_bend_offset/.test(message)) {
-    return "L’offset della piega è bloccato. Sbloccalo in Tubi e costruzione per cambiare la distanza asse–piantone.";
+    return text("geometry.error.lockedBendOffset");
   }
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*bb_drop/.test(message)) {
-    return "Il BB drop è bloccato. Sbloccalo nelle quote calcolate per modificare la distanza o l’altezza.";
+    return text("geometry.error.lockedDrop");
   }
   if (constraints.rear_mode === rearGapKey && /Locked geometry fields cannot change: .*chainstay/.test(message)) {
-    return "Il carro diretto è bloccato. Sbloccalo nelle quote calcolate per impostare la distanza.";
+    return text("geometry.error.lockedChainstay");
   }
   if (message === "Handlebar distances have no stable solution on the current side of the saddle line") {
-    return "Le due distanze non individuano una posizione stabile del manubrio. Prova valori più vicini alle quote precedenti.";
+    return text("geometry.error.barDistances");
   }
   if (/^Hand distance must be positive|^Hand position must be away/.test(message)) {
-    return "Imposta una distanza BB–mani positiva e un angolo maggiore di −180° e al massimo 180°.";
+    return text("geometry.error.handDistance");
   }
   if ([handlebarMode, barDistancesMode, handMode].includes(constraints.mode) && /Locked geometry fields cannot change: .*(reach|stack)/.test(message)) {
-    return "La posizione del manubrio richiede di spostare lo sterzo. Sblocca il telaio o le quote reach e stack interessate.";
+    return text("geometry.error.lockedBar");
   }
-  const seatingCopy = seatingPositionErrors.get(message);
-  return rearGapReasons.get(message) ?? (seatingCopy ? text(seatingCopy) : message);
+  const copy = rearGapReasons.get(message) ?? seatingPositionErrors.get(message);
+  return copy ? text(copy) : message;
 }
 const handContactLink = document.createElement("button");
 handContactLink.type = "button";
 handContactLink.className = "hand-contact-link";
-handContactLink.textContent = "Modifica il punto di presa";
+bindMessage(handContactLink, "geometry.review.handContact");
 handContactLink.hidden = true;
 handContactLink.addEventListener("click", () => {
   const control = documentState.front_end.handlebar_kind === "drop"
@@ -2506,7 +2516,7 @@ for (const [group, entries] of groups) {
       field.classList.add("wide");
       const help = document.createElement("small");
       help.id = "head-taper-help";
-      help.textContent = "Lascia vuoto per uno sterzo cilindrico. Con due diametri diversi, l’esterno varia linearmente. Il foro interno resta cilindrico.";
+      bindMessage(help, "geometry.review.headTaperHelp");
       field.append(help);
       control.setAttribute("aria-describedby", help.id);
     }
@@ -2515,7 +2525,7 @@ for (const [group, entries] of groups) {
       control.min = "0";
       const help = document.createElement("small");
       help.id = "seat-joint-inset-help";
-      help.textContent = "Distanza dalla sommità al giunto con l’orizzontale, lungo il tratto diritto del piantone.";
+      bindMessage(help, "geometry.review.seatInsetHelp");
       field.append(help);
       control.setAttribute("aria-describedby", help.id);
     }
@@ -2531,7 +2541,7 @@ for (const [group, entries] of groups) {
     const taper = document.createElement("details");
     taper.className = "advanced-controls";
     const summary = document.createElement("summary");
-    summary.textContent = "Conicità dello sterzo";
+    bindMessage(summary, "geometry.review.headTaper");
     taper.append(summary, inputs.get("head_upper_od").closest(".geometry-field"));
     section.append(taper);
   }
@@ -2547,7 +2557,8 @@ for (const [group, entries] of groups) {
 // Construction and wheel dimensions have one canonical home in the inspector.
 const construction = document.createElement("section");
 construction.className = "group";
-construction.innerHTML = '<h3>Movimento centrale</h3><div class="input-grid"></div>';
+construction.innerHTML = '<h3></h3><div class="input-grid"></div>';
+bindMessage(construction.firstChild, "geometry.review.bbShell");
 for (const key of ["bb_width", "bb_bore", "bb_od"]) {
   construction.lastChild.append(inputs.get(key).closest(".geometry-field"));
 }
@@ -2559,7 +2570,7 @@ frameWheels.className = "input-grid";
 for (const key of wheelDriven) frameWheels.append(inputs.get(key).closest(".geometry-field"));
 wheelsPanel.prepend(frameWheels);
 const mountedWheelHint = document.createElement("p");
-mountedWheelHint.textContent = "Modifica le gomme montate scegliendo la ruota qui sotto.";
+bindMessage(mountedWheelHint, "geometry.review.mountedWheelHint");
 wheelsPanel.prepend(mountedWheelHint);
 
 function tubeOverride(role) {
@@ -3143,17 +3154,17 @@ function syncGeometry(spec, wheels) {
   modeSelectors.get("bb_mode").select.querySelector(`option[value="${pedalHeightKey}"]`).disabled = !pedalAvailable;
   const gapDetail = geometryControls.rear_wheel_gap_detail;
   const gapBody = rearGapBodies.get(gapDetail?.limiting_body);
-  const gapReason = rearGapReasons.get(gapDetail?.reason) ?? "Misura non disponibile per questa geometria.";
-  rearGapHint.textContent = [
-    rearGapStudy,
-    gapAvailable && gapBody ? "Profilo più vicino: " + gapBody + "." : null,
-    gapDetail?.outline_error_bound_mm > 0 ? "Approssimazione del contorno entro 0,01 mm." : null,
-    gapAvailable && geometryControls[rearGapKey] < 0 ? "Il valore negativo indica sovrapposizione nel modello." : null,
-    !gapAvailable ? gapReason : null,
-    gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? "Distanza e altezza pilotano insieme carro e BB drop." : null,
-    gapDrives && gapAvailable ? "Per trascinare l’asse posteriore, scegli Carro diretto." : null,
-    gapDrives && !gapAvailable ? "Per modificare il carro, scegli Carro diretto o Carro orizzontale." : null,
-  ].filter(Boolean).join(" ");
+  const gapReason = rearGapReasons.get(gapDetail?.reason) ?? "geometry.clearance.unavailable";
+  bindMessage(rearGapHint, "geometry.clearance.hint", () => ({content:[
+    text("geometry.clearance.study"),
+    gapAvailable && gapBody ? text("geometry.clearance.nearest", {body:text(gapBody)}) : null,
+    gapDetail?.outline_error_bound_mm > 0 ? text("geometry.clearance.approx", {value:decimal(0.01, 2)}) : null,
+    gapAvailable && geometryControls[rearGapKey] < 0 ? text("geometry.clearance.overlap") : null,
+    !gapAvailable ? text(gapReason) : null,
+    gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? text("geometry.clearance.coupled") : null,
+    gapDrives && gapAvailable ? text("geometry.clearance.drag") : null,
+    gapDrives && !gapAvailable ? text("geometry.clearance.edit") : null,
+  ].filter(Boolean).join(" ")}));
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key === axleSeatKey ? "seat_bend_offset" : key);
@@ -3269,9 +3280,8 @@ function render(result, resetInputs) {
       const value = wheels?.[position][key];
       if (input.valueAsNumber !== value || input.validity.badInput) input.value = value ?? "";
     }
-    if (wheels) wheelPanel.querySelector(`[data-select-wheel="${position}"]`).title =
-      wheels[position].tire_label + (wheels[position].tire_basis === "measured" ? " · misurata" : " · studio");
   }
+  syncMountedWheelTitles(wheels);
   const suspension = result.front_end?.suspension;
   bindMessage(groundInfo, result.ground && "wheel.groundHeight", () => ({
     height:decimal(result.ground.bb_height_mm),

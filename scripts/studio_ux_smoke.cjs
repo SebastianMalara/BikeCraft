@@ -643,6 +643,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   const entry = page.getByRole('button', {name:english ? 'Study steering' : 'Studia la sterzata', exact:true});
   await entry.press('Enter');
   const dialog = page.locator('#steering-dialog');
+  assert.match(await dialog.locator('#steering-help').innerText(), english ? /Choose a pose/ : /Scegli una posa/);
   const mode = dialog.locator('#steering-analysis');
   await mode.selectOption('mounted');
   assert.equal(await mode.inputValue(), 'mounted');
@@ -4750,6 +4751,57 @@ async function exerciseDrawingToolsEnglish(page) {
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),initial.document);
 }
 
+async function exerciseGeometryReviewEnglish(page) {
+  const selectView = name => editAndReadPreview(page,()=>page.locator(`[data-view=${name}]`).press('Enter'));
+  const preview = () => page.evaluate(()=>window.__lastPreview);
+  await selectView('top');
+  await openPanel(page,'panel-drivetrain','Enter');
+  await editAndReadPreview(page,()=>page.getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
+  const chainline = page.locator('#plan-chainline');
+  const mode = chainline.getByLabel('Riferimento');
+  const offset = chainline.locator('#plan-chainline-offset');
+  await chainline.locator('summary').press('Enter');
+  await mode.selectOption('mean');
+  await chainline.getByRole('checkbox',{name:'Mostra quote nel disegno'}).press('Space');
+  assert.equal(await offset.innerText(),'+5,0 mm');
+  const baseline = await preview();
+
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  assert.equal(await chainline.getByText('Chainline in plan view',{exact:true}).isVisible(),true);
+  assert.equal(await chainline.getByLabel('Reference').inputValue(),'mean');
+  assert.equal(await chainline.getByRole('checkbox',{name:'Show dimensions in drawing'}).isChecked(),true);
+  assert.equal(await offset.innerText(),'+5.0 mm');
+  assert.match(await page.locator('#drawing [data-plan-chainline="mean"]').textContent(),/Mean sprockets.*Mean chainrings/);
+  assert.deepEqual((await preview()).document,baseline.document);
+
+  await selectView('side');
+  await openPanel(page,'panel-tubes','Enter');
+  await page.getByText('Head tube taper',{exact:true}).press('Enter');
+  assert.match(await page.locator('#head-taper-help').innerText(),/cylindrical head tube/);
+  assert.equal(await page.getByRole('heading',{name:'Bottom bracket',exact:true}).isVisible(),true);
+
+  await openPanel(page,'panel-geometry','Enter');
+  const rearMode = page.getByLabel('Rear driving dimension');
+  await rearMode.locator('xpath=ancestor::details[1]').locator('summary').press('Space');
+  const hint = page.locator('#rear-wheel-gap-hint');
+  assert.match(await hint.innerText(),/Minimum side-view distance.*Nearest profile/);
+  await editAndReadPreview(page,()=>page.getByLabel('BB driving dimension').selectOption('bb_height'));
+  const valid = await editAndReadPreview(page,()=>rearMode.selectOption('rear_wheel_gap'));
+  assert.match(await hint.innerText(),/Clearance and height jointly control chainstay length and BB drop/);
+  const height = page.locator('#field-bb_height');
+  await height.fill('900');
+  await page.locator('#field-bb_height[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#status').innerText(),/give no unique position/);
+  assert.deepEqual((await preview()).document,valid.document);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.ok(Math.abs(Number(await height.inputValue())-valid.controls.bb_height)<0.01);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseDrawingParts(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const open = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
@@ -4949,12 +5001,12 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await active.getAttribute('display'),null);
   assert.equal(await mean.getAttribute('display'),'none');
   assert.match(await active.textContent(),/Δ \+5.5 mm/);
-  assert.equal(await page.locator('#plan-chainline-front').innerText(),'47.5 mm');
-  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'42.0 mm');
-  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5.5 mm');
+  assert.equal(await page.locator('#plan-chainline-front').innerText(),'47,5 mm');
+  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'42,0 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5,5 mm');
   await editAndReadPreview(page, () => page.getByLabel('Pignone attivo').selectOption('0'));
-  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'58.0 mm');
-  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'-10.5 mm');
+  assert.equal(await page.locator('#plan-chainline-rear').innerText(),'58,0 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'-10,5 mm');
   assert.match(await active.textContent(),/Pignone 58.0 mm.*Δ -10.5 mm/);
   const gear = await page.evaluate(() => window.__lastPreview.document.drivetrain.selected_cog);
   await mode.press('m');
@@ -4962,7 +5014,7 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await active.getAttribute('display'),'none');
   assert.equal(await mean.getAttribute('display'),null);
   assert.match(await mean.textContent(),/Media pignoni 40.0 mm.*Media corone 45.0 mm.*Δ \+5.0 mm/);
-  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5.0 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5,0 mm');
   assert.equal(await page.evaluate(() => window.__lastPreview.document.drivetrain.selected_cog),gear);
   await show.press('Space');
   assert.equal(await mean.getAttribute('display'),'none');
@@ -5011,7 +5063,7 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await chainline.evaluate(el=>el.open),false);
   assert.equal(await active.getAttribute('display'),'none');
   assert.equal(await mean.getAttribute('display'),'none');
-  assert.equal(await page.locator('#plan-chainline-offset').textContent(),'-10.5 mm');
+  assert.equal(await page.locator('#plan-chainline-offset').textContent(),'-10,5 mm');
 }
 
 async function exerciseDrawingExport(page) {
@@ -8268,6 +8320,13 @@ async function run() {
     await waitUntilReady(toolsEnglish);
     await exerciseDrawingToolsEnglish(toolsEnglish);
     await toolsEnglish.close();
+    const geometryReviewEnglish = await browser.newPage({viewport:{width:390,height:844}});
+    geometryReviewEnglish.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(geometryReviewEnglish);
+    await geometryReviewEnglish.goto(studioUrl.href);
+    await waitUntilReady(geometryReviewEnglish);
+    await exerciseGeometryReviewEnglish(geometryReviewEnglish);
+    await geometryReviewEnglish.close();
     await exerciseRearAuxiliary(cameraPage);
     await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});

@@ -783,3 +783,9 @@ Borsa nel triangolo, carico sul portapacchi e borse laterali localizzano quote, 
 ## Lingua dei filtri di disegno e della tavola
 
 I filtri delle parti, i dettagli delle ruote e i preset di visibilità aggiornano le etichette senza cambiare l’inquadratura o le parti selezionate. Il messaggio di errore della scala segue la lingua di Studio. Cartiglio e quote stampate continuano a seguire la lingua scelta per la tavola. La prova verifica il recupero da una scala che eccede il foglio e l’export con cartiglio italiano mentre Studio è in inglese.
+
+### Lingua delle quote di geometria e della linea catena in pianta
+
+I messaggi di recupero delle quote di geometria, la descrizione della distanza ruota–piantone e gli aiuti per costruzione e ruote seguono la lingua di Studio. La linea catena in pianta mantiene riferimento, visibilità e marcia durante il cambio di lingua. Le misure nel pannello usano la convenzione decimale locale. Le quote del progetto e i valori dei controlli rimangono numerici.
+
+La prova browser apre la linea catena da tastiera, cambia la lingua con quote visibili e verifica la stessa modalità e lo stesso progetto. Imposta quindi distanza e altezza del carro come quote pilotanti, verifica il messaggio per un’altezza irraggiungibile e ripristina la geometria valida.
