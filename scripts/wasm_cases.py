@@ -185,6 +185,7 @@ def main():
         ('de', 'german', ('svg', 'pdf', 'dxf')),
         ('es', 'spanish', ('svg', 'pdf', 'dxf')),
         ('fr', 'french', ('svg', 'pdf', 'dxf')),
+        ('pt', 'portuguese', ('svg', 'pdf', 'dxf')),
         ('en', 'english', ('dxf',)),
     ]:
         for format in formats:
@@ -1005,13 +1006,15 @@ def main():
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel'):
             case['python'] = execute(case['request'])
         case['native'] = response
-    miter_exports = {case['label']: case['native'] for case in requests
-                     if case['label'].startswith(('miter-german-', 'miter-spanish-', 'miter-french-', 'miter-english-'))}
     miter_labels = {
         'german': 'Oberrohr',
         'spanish': 'Tubo superior → tubo de dirección',
         'french': 'Tube supérieur → douille de direction',
+        'portuguese': 'Tubo superior → tubo de direção',
     }
+    miter_prefixes = tuple(f'miter-{name}-' for name in (*miter_labels, 'english'))
+    miter_exports = {case['label']: case['native'] for case in requests
+                     if case['label'].startswith(miter_prefixes)}
     for name, label in miter_labels.items():
         svg = miter_exports[f'miter-{name}-svg']
         if not svg['ok'] or label not in svg['result']['template_svg']:
@@ -1024,7 +1027,7 @@ def main():
     canonical_miter = miter_exports['miter-english-dxf']['result']
     geometry = {key:value for key,value in canonical_miter.items()
                 if key not in ('template_svg', 'template_export')}
-    for name in ('spanish', 'french'):
+    for name in ('spanish', 'french', 'portuguese'):
         for format in ('svg', 'pdf', 'dxf'):
             result = miter_exports[f'miter-{name}-{format}']['result']
             assert {key:value for key,value in result.items()
@@ -1198,6 +1201,7 @@ def main():
         ('german-cockpit', assembly, 'cockpit', {'language':'de'}),
         ('spanish-cockpit', assembly, 'cockpit', {'language':'es'}),
         ('french-cockpit', assembly, 'cockpit', {'language':'fr'}),
+        ('portuguese-cockpit', assembly, 'cockpit', {'language':'pt'}),
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
@@ -1218,6 +1222,7 @@ def main():
     for name, language, captions in [
         ('spanish', 'es', ('Dibujo técnico', '50 mm en la hoja', 'Alcance de potencia')),
         ('french', 'fr', ('Plan technique', '50 mm sur la feuille', 'Avancée potence')),
+        ('portuguese', 'pt', ('Desenho técnico', '50 mm na folha', 'Alcance do avanço')),
     ]:
         sheet = next(case['native'] for case in sheets if case['label'] == f'{name}-cockpit')
         assert sheet['ok'], sheet
@@ -1238,22 +1243,24 @@ def main():
                                     (assembly, 'cockpit', {'language':'en'}),
                                     (assembly, 'cockpit', {'language':'de'}),
                                     (assembly, 'cockpit', {'language':'es'}),
-                                    (assembly, 'cockpit', {'language':'fr'})]:
+                                    (assembly, 'cockpit', {'language':'fr'}),
+                                    (assembly, 'cockpit', {'language':'pt'})]:
         payload = {'document':document,'view':view,**options}
         native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
         assert native['ok'], native
         dxf.append({'payload':payload,'native':native['result']})
-    english_dxf, german_dxf, spanish_dxf, french_dxf = (case['native']['dxf'] for case in dxf[-4:])
-    if len({english_dxf, german_dxf, spanish_dxf, french_dxf}) != 4:
+    localized_dxfs = {case['payload']['language']: case['native']['dxf']
+                      for case in dxf if 'language' in case['payload']}
+    if len(set(localized_dxfs.values())) != len(localized_dxfs):
         raise RuntimeError('Localized cockpit DXFs should contain distinct labels')
     # Drawing DXF stores captions as outline polylines on LABELS. All other
     # entities, layers, units and the revision comment should remain identical.
     label_polylines = re.compile(r'^0\nLWPOLYLINE\n100\nAcDbEntity\n8\nLABELS\n.*?(?=^0\n(?:LWPOLYLINE|ENDSEC)\n)',
                                  re.MULTILINE | re.DOTALL)
-    english_linework = label_polylines.sub('', english_dxf)
-    for name, localized_dxf in [('spanish', spanish_dxf), ('french', french_dxf)]:
-        assert label_polylines.sub('', localized_dxf) == english_linework, (
-            f'{name} drawing DXF changed geometry or metadata')
+    english_linework = label_polylines.sub('', localized_dxfs['en'])
+    for language in ('es', 'fr', 'pt'):
+        assert label_polylines.sub('', localized_dxfs[language]) == english_linework, (
+            f'{language} drawing DXF changed geometry or metadata')
     images = []
     for document, format, width in [
         (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
