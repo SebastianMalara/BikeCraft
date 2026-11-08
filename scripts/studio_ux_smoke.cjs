@@ -1976,6 +1976,108 @@ async function exerciseDriveEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),changed.document);
 }
 
+async function exerciseStudioTaskNavigation(page, mouse = false) {
+  const activate = locator => mouse ? locator.click() : locator.press('Enter');
+  const focused = locator => locator.evaluate(element => document.activeElement === element);
+  const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const chooseFile = async (value) => {
+    const chooser = page.waitForEvent('filechooser');
+    await activate(page.locator('#open'));
+    return editAndReadPreview(page, async () => (await chooser).setFiles(value));
+  };
+  await chooseFile(file);
+  const entry = page.getByRole('button',{name:'Vai a un’attività'});
+  const menu = page.getByRole('dialog',{name:'Vai a un’attività'});
+  const geometryTask = menu.getByRole('button',{name:'Modifica le quote del telaio'});
+  const steeringTask = menu.getByRole('button',{name:'Controlla gli ingombri in sterzata'});
+  const wheelTask = menu.getByRole('button',{name:'Configura le ruote'});
+  await activate(entry);
+  assert.equal(await focused(geometryTask),true);
+  if (!mouse) {
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(wheelTask),true);
+  }
+  await page.keyboard.press('Escape');
+  assert.equal(await focused(entry),true);
+  await activate(entry);
+  await assertNoHorizontalOverflow(page);
+  await menu.screenshot({path:path.join(artifacts,'bikecraft-ux-task-navigation.png')});
+  await activate(geometryTask);
+  await assertOpenPanel(page,'panel-geometry');
+  assert.equal(await focused(page.getByLabel('Quote di riferimento anteriori')),true);
+
+  const reach = page.locator('#field-reach');
+  const drawing = page.locator('#drawing');
+  await reach.focus();
+  const updated = await editAndReadPreview(page, () => reach.fill('403'));
+  assert.equal(updated.effective_geometry.reach,403);
+  await activate(page.getByRole('button',{name:'Vai al disegno'}));
+  assert.equal(await focused(drawing),true);
+  await activate(page.getByRole('button',{name:'Torna all’editor'}));
+  assert.equal(await focused(reach),true);
+  assert.equal(await reach.inputValue(),'403');
+
+  await reach.fill('');
+  await reach.and(page.locator('[aria-invalid="true"]')).waitFor();
+  await openPanel(page,'panel-project',mouse ? undefined : 'Enter');
+  assert.equal(await reach.isVisible(),false);
+  const recovery = page.locator('#geometry-recovery');
+  await recovery.getByText(/Completa la quota evidenziata/).waitFor();
+  await activate(entry);
+  assert.equal(await steeringTask.isDisabled(),true);
+  assert.equal(await menu.getByRole('button',{name:'Esporta disegno'}).isDisabled(),true);
+  await page.keyboard.press('Escape');
+  await activate(recovery.getByRole('button',{name:'Vai al campo da correggere'}));
+  assert.equal(await focused(reach),true);
+  await activate(recovery.getByRole('button',{name:'Ripristina quote valide'}));
+  await recovery.waitFor({state:'hidden'});
+  assert.equal(await focused(reach),true);
+  assert.equal(await reach.inputValue(),'403');
+  await editAndReadPreview(page,() => activate(page.locator('#undo-edit')));
+  assert.notEqual(await reach.inputValue(),'403');
+  await editAndReadPreview(page,() => activate(page.locator('#redo-edit')));
+  assert.equal(await reach.inputValue(),'403');
+
+  await activate(entry);
+  await activate(wheelTask);
+  await assertOpenPanel(page,'panel-wheels');
+  assert.equal(await focused(page.locator('[data-select-wheel="rear"]')),true);
+  if (mouse) {
+    const tire = drawing.locator('[data-wheel="wheel.front"] [data-wheel-part="tire"] circle').first();
+    await clickDrawingStroke(page,tire,'circle');
+  } else {
+    await activate(page.getByRole('button',{name:'Ruota anteriore',exact:true}));
+  }
+  const front = page.locator('[data-wheel-details="front"]');
+  const height = front.getByLabel('Altezza gomma');
+  const newHeight = Number(await height.inputValue()) + 1;
+  const wheelChanged = await editAndReadPreview(page,() => height.fill(String(newHeight)));
+  assert.equal(wheelChanged.document.wheels.front.tire_height_mm,newHeight);
+
+  await activate(entry);
+  await activate(steeringTask);
+  const steering = page.getByRole('dialog',{name:'Studio della sterzata'});
+  await steering.getByText('Posa a 0°.',{exact:true}).waitFor();
+  assert.equal(await focused(steering.locator('#steering-angle')),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await focused(page.getByRole('button',{name:'Studia la sterzata',exact:true})),true);
+
+  await activate(entry);
+  await activate(menu.getByRole('button',{name:'Esporta disegno'}));
+  const exportDialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const [svg] = await Promise.all([page.waitForEvent('download'),activate(exportDialog.getByRole('button',{name:'Scarica SVG'}))]);
+  assert.match(svg.suggestedFilename(),/\.svg$/);
+  await activate(exportDialog.getByRole('button',{name:'Chiudi',exact:true}));
+  await exportDialog.waitFor({state:'hidden'});
+  await activate(page.getByRole('button',{name:'Torna all’editor'}));
+  assert.equal(await focused(height),true);
+
+  const [project] = await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);
+  const reopened = await chooseFile(await project.path());
+  assert.deepEqual(reopened.document,wheelChanged.document);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseProjectEnglish(page) {
   const switchLanguage = async value => {
     await page.locator('#open-preferences').press('Enter');
@@ -4549,7 +4651,7 @@ async function exerciseSavedHeadTaper(page) {
   await upper.fill('40');
   await page.locator('#field-head_upper_od[aria-invalid="true"]').waitFor();
   assert.equal(await page.locator('#save').isDisabled(),true);
-  await page.getByText(/Il diametro in sommità deve essere maggiore/).waitFor();
+  await page.locator("#status").filter({hasText:/Il diametro in sommità deve essere maggiore/}).waitFor();
   const updated = await editAndReadPreview(page, () => upper.fill('48'));
   assert.equal(updated.document.geometry.head_upper_od,48);
   assert.equal(before.document.geometry.head_od,updated.document.geometry.head_od);
@@ -6716,6 +6818,13 @@ async function run() {
     await waitUntilReady(driveEnglishPage);
     await exerciseDriveEnglish(driveEnglishPage);
     await driveEnglishPage.close();
+    const taskNavigationPage = await browser.newPage({viewport:{width:390,height:844}});
+    taskNavigationPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(taskNavigationPage);
+    await taskNavigationPage.goto(studioUrl.href);
+    await waitUntilReady(taskNavigationPage);
+    await exerciseStudioTaskNavigation(taskNavigationPage);
+    await taskNavigationPage.close();
     const projectEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
     projectEnglishPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(projectEnglishPage);

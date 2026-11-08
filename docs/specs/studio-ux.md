@@ -16,7 +16,7 @@ Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel 
 
 1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
 2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare gruppi richiudibili per Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella e Progetto, con dettagli avanzati apribili su richiesta. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
-3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi.
+3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi. Per i collegamenti tra disegno e ispettore, ripristinare il focus sull’ultimo campo utilizzabile. Dopo una validazione fallita, offrire un collegamento al campo anche a gruppo chiuso.
 4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
 5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
 6. **Verificare e documentare.** Provare il percorso principale, errore e recupero, tastiera, viewport largo e stretto, zoom 200%, mantenimento dello stato e salvataggio/riapertura quando pertinenti. Allegare test, passi e risultato, più screenshot quando il layout cambia; segnalare ciò che non è stato verificato. Aggiornare questa specifica se cambia il contratto UX.
@@ -671,3 +671,26 @@ I pannelli **Ruote**, **Forcella e cockpit** e **Sella** localizzano controlli, 
 In **Trasmissione** sono bilingui anche i rapporti, i dettagli di corona e pignone, i deragliatori, le scarpe e il dimensionamento di catena e cinghia. I **Freni** traducono le opzioni disco e pattino, le quote e il controllo del montaggio sul ponticello. Il cambio lingua aggiorna testi, unità di presentazione e nomi accessibili delle azioni sulle righe mantenendo il rapporto scelto e il pannello aperto. Il runner verifica aggiunta di una corona, selezione di un pignone, deragliatore, risultato della catena e modifica del diametro disco.
 
 In **Progetto**, archivio, template riutilizzabili e livrea usano la lingua dell’interfaccia. L’archivio adatta formato di data e ora e singolare o plurale del conteggio. Nomi, identificativi e contenuto delle revisioni sono conservati. L’anteprima del template spiega quali dati sostituisce. La livrea conserva le scritte e i loghi inseriti. I dettagli diagnostici restituiti dal motore o dal servizio possono ancora essere in italiano.
+
+## Navigazione per attività e recupero
+
+**Vai a un’attività** parte chiuso nella testata. Chi cerca un risultato può raggiungere quote telaio, ruote, verifica della sterzata ed export usando il nome dell’attività. Chi conosce l’ispettore continua a usare i pannelli e la selezione dal disegno. Apertura e salvataggio JSON rimangono azioni dirette. I dettagli tecnici si aprono nel pannello di destinazione. La scelta di una scorciatoia mantiene progetto e inquadratura.
+
+Nell’ispettore **Vai al disegno** porta il focus alla vista. Accanto al disegno **Torna all’editor** riapre, quando serve, il pannello dell’ultimo campo utilizzato e restituisce il focus. Con una quota non valida, l’ispettore mostra il motivo anche dopo la chiusura del gruppo interessato. **Vai al campo da correggere** riapre il gruppo. **Ripristina quote valide** recupera la geometria e rimette il focus sul campo quando è disponibile. Sterzata ed export riprendono dopo la correzione.
+
+### Confronto con la baseline
+
+Con la fixture `assembly_flat.json`, apri il file dal selettore, chiudi Geometria aprendo Progetto, porta il reach a 403 mm, seleziona la ruota anteriore e porta l’altezza della gomma a 43 mm. Apri lo studio della sterzata e attendi la posa a 0°. Chiudi lo studio e salva il JSON. Per misurare il ritorno al campo, riparti con il focus sul reach. Nella baseline `c0bdbfb` raggiungi il disegno con Maiusc+Tab e torna al reach con Tab. Nella revisione raggiungi allo stesso modo **Vai al disegno** e **Torna all’editor**, contando anche i due Invio.
+
+| Compito | Azioni nella baseline | Azioni con la nuova navigazione |
+| --- | ---: | ---: |
+| Aprire il progetto | 2 | 2 |
+| Modificare il reach da un altro pannello | 2 | 3 |
+| Selezionare e regolare la ruota anteriore | 3 | 4 |
+| Aprire la verifica della sterzata | 2 | 2 |
+| Salvare il JSON | 1 | 1 |
+| Tornare al reach dopo aver raggiunto il disegno, solo tastiera | 12 | 7 |
+
+Le prime cinque righe contano le azioni sui controlli, senza il Tab necessario per raggiungerli. La sesta conta tutte le pressioni. I conteggi coincidono a 1366, 390 e 720 px. Il percorso esperto dai pannelli conserva le azioni della baseline. Nell’esecuzione automatica il ritorno disegno–campo passa da 57–70 a 35–36 ms. Gli altri tempi sono dominati dal selettore del file e dalle risposte del motore. La misura riguarda l’esecuzione automatica. Restano da misurare i tempi di orientamento delle persone e il percorso con lettore di schermo.
+
+Nella baseline la verifica si trova nel gruppo Forcella e cockpit e un errore chiuso richiede di ritrovare il gruppo. Le prove della revisione controllano la selezione della ruota da disegno e da elenco, il campo invalido con il gruppo chiuso, il focus, annulla e ripeti, export SVG e salvataggio con riapertura. Verificati mouse su desktop, tastiera a 390 e 720 px e Chrome a zoom reale 200%. La prova ripetibile è `exerciseStudioTaskNavigation` nel [runner Studio](../../scripts/studio_ux_smoke.cjs).

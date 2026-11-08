@@ -73,6 +73,7 @@
     <div class="brand"><span class="mark" aria-hidden="true">△</span> BikeCraft <span class="version">STUDIO</span></div>
     <div class="topbar-tools">
       <span class="local" data-l10n="shell.local"><span aria-hidden="true">●</span> Progetto locale</span>
+      <button id="open-studio-tasks" type="button" aria-haspopup="dialog" disabled data-l10n="tasks.entry">Vai a un’attività</button>
       <button id="open-preferences" type="button" data-l10n="shell.preferences">Preferenze</button>
     </div>
   </header>
@@ -149,7 +150,10 @@
           <div class="drawing-part-groups"></div>
         </details>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
-        <div class="board-caption" id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>
+        <div class="board-caption">
+          <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+          <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
+        </div>
         <dl class="metrics">
           <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
           <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
@@ -194,16 +198,23 @@
         </details>
       </section>
       <aside class="inspector" aria-labelledby="geometry-title">
-        <h2 id="geometry-title" data-l10n="inspector.title">Progetta la bici</h2>
+        <h2 id="geometry-title" tabindex="-1" data-l10n="inspector.title">Progetta la bici</h2>
         <p data-l10n="inspector.help">Apri una sezione o seleziona una parte nel disegno.</p>
         <div class="actions">
           <div class="actions" role="group" aria-label="Cronologia modifiche" data-l10n-aria-label="inspector.history">
             <button id="undo-edit" type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled data-l10n="common.undo">Annulla</button>
             <button id="redo-edit" type="button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled data-l10n="common.redo">Ripeti</button>
           </div>
+          <button id="focus-drawing" type="button" data-l10n="tasks.drawing">Vai al disegno</button>
           <button id="lock-frame" type="button" aria-pressed="false" disabled><span class="lock-icon" aria-hidden="true"></span> <span id="frame-lock-label" data-l10n="inspector.lock">Blocca telaio</span></button>
         </div>
-        <button id="restore-geometry" class="with-icon" type="button" hidden data-l10n="inspector.restore"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Ripristina quote valide</button>
+        <div id="geometry-recovery" hidden>
+          <p id="geometry-recovery-message"></p>
+          <div class="actions">
+            <button id="focus-invalid-geometry" type="button" hidden data-l10n="tasks.correct">Vai al campo da correggere</button>
+            <button id="restore-geometry" class="with-icon" type="button" hidden data-l10n="inspector.restore"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Ripristina quote valide</button>
+          </div>
+        </div>
         <form id="geometry">
           <fieldset id="fields" disabled>
             <label class="editor-label" for="field-name" data-l10n="project.name">Nome del progetto</label>
@@ -1097,6 +1108,17 @@
       <button id="fork-travel-retry" type="button" hidden>Riprova il calcolo</button>
       <button id="fork-travel-close" type="button">Chiudi</button>
     </div>
+  </dialog>
+  <dialog id="studio-tasks-dialog" aria-labelledby="studio-tasks-title" aria-describedby="studio-tasks-help">
+    <h2 id="studio-tasks-title" data-l10n="tasks.entry">Vai a un’attività</h2>
+    <p id="studio-tasks-help" data-l10n="tasks.help">Apri direttamente il controllo che ti serve.</p>
+    <div class="studio-task-list">
+      <button type="button" data-studio-task="geometry" data-l10n="tasks.geometry" autofocus>Modifica le quote del telaio</button>
+      <button type="button" data-studio-task="wheels" data-l10n="tasks.wheels">Configura le ruote</button>
+      <button type="button" data-studio-task="steering" data-l10n="tasks.steering">Controlla gli ingombri in sterzata</button>
+      <button type="button" data-studio-task="export" data-l10n="drawing.export">Esporta disegno</button>
+    </div>
+    <div class="actions"><button id="close-studio-tasks" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
   <dialog id="steering-dialog" aria-labelledby="steering-title" aria-describedby="steering-help">
     <h2 id="steering-title">Studio della sterzata</h2>

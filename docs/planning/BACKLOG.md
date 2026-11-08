@@ -30,7 +30,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-013 — Sgolature, tagli e preparazione del telaio](https://github.com/SebastianMalara/BikeCraft/issues/13) | P1 | BC-003, BC-005, BC-008 | Pianificata |
 | [BC-014 — Trasmissione, freni e interfacce funzionali](https://github.com/SebastianMalara/BikeCraft/issues/14) | P2 | BC-002, BC-008, BC-009 | Parziale: trasmissione generica e rapporti; freni/clearance aperti |
 | [BC-015 — Distinta, massa e baricentro con incertezza](https://github.com/SebastianMalara/BikeCraft/issues/15) | P2 | BC-003, BC-006, BC-008 | Inventario, baricentro, reazioni statiche con limiti degli appoggi e report di revisione |
-| [BC-016 — Posizione rider e fit assistito](https://github.com/SebastianMalara/BikeCraft/issues/16) | P2 | BC-007, BC-012 | Parziale: sella/reggisella (#45); manichino e fit aperti |
+| [BC-016 — Posizione rider e fit assistito](https://github.com/SebastianMalara/BikeCraft/issues/16) | P2 | BC-007, BC-012 | Verificata e chiusa. Fit con schemi versionati, quote sella, dropper e manichino sagittale |
 | [BC-017 — Tavole, confronti ed export di progetto](https://github.com/SebastianMalara/BikeCraft/issues/17) | P2 | BC-005, BC-012, BC-013 | Verificata: tavole, confronti, foto calibrata, animazioni ed export |
 | [BC-018 — Interfaccia moderna per configurazione e revisione](https://github.com/SebastianMalara/BikeCraft/issues/18) | P2 | BC-005, BC-010 | Parziale: Studio, cronologia e job; viste 3D/sezioni aperte |
 | [BC-019 — Harness agenti: proposta, verifica e curatela](https://github.com/SebastianMalara/BikeCraft/issues/19) | P1 | BC-001, BC-002, BC-004, BC-005 | Tre task MCP con verifiche geometriche e rapporto archiviabile |
@@ -40,7 +40,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 
 ## Ergonomia e qualità visiva di Studio
 
-- [#68 · Revisione ergonomica e usabilità](https://github.com/SebastianMalara/BikeCraft/issues/68). Misurare i flussi di progettazione e verificare reperibilità dei comandi, carico dell’ispettore, recupero dagli errori e accessibilità.
+- [#68 · Revisione ergonomica e usabilità](https://github.com/SebastianMalara/BikeCraft/issues/68). Percorsi per attività, rientro al campo dal disegno e recupero da validazione. [Prove prima e dopo](../specs/studio-ux.md#navigazione-per-attività-e-recupero).
 - [#69 · Wow-ification della GUI](https://github.com/SebastianMalara/BikeCraft/issues/69). Definire la qualità visiva del canvas e dell’interfaccia, con confronto prima e dopo, leggibilità e prove di prestazione.
 
 Entrambe fanno capo a [BC-018](https://github.com/SebastianMalara/BikeCraft/issues/18).

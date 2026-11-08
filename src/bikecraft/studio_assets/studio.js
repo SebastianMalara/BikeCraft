@@ -496,6 +496,57 @@ function openInspector(id) {
   inspectorPanels.get(id).panel.open = true;
 }
 
+const studioTasks = $("#studio-tasks-dialog");
+const openStudioTasks = $("#open-studio-tasks");
+const taskButtons = [...studioTasks.querySelectorAll("[data-studio-task]")];
+let lastEditorControl;
+let invalidGeometryControl;
+
+fields.addEventListener("focusin", ({target}) => {
+  if (target.matches("input, select, textarea")) lastEditorControl = target;
+});
+$("#focus-drawing").addEventListener("click", () => drawing.focus());
+$("#resume-editor").addEventListener("click", () => {
+  if (lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled")) {
+    revealControl(lastEditorControl, true);
+    if (document.activeElement === lastEditorControl) return;
+  }
+  $("#geometry-title").focus();
+});
+$("#focus-invalid-geometry").addEventListener("click", () => revealControl(invalidGeometryControl, true));
+openStudioTasks.addEventListener("click", () => studioTasks.showModal());
+$("#close-studio-tasks").addEventListener("click", () => studioTasks.close());
+
+for (const button of taskButtons) {
+  button.addEventListener("click", () => {
+    studioTasks.close();
+    switch (button.dataset.studioTask) {
+      case "geometry": {
+        const mode = modeSelectors.get("mode").select;
+        revealControl(mode.disabled ? inspectorPanels.get("panel-geometry").summary : mode, true);
+        break;
+      }
+      case "wheels": {
+        const control = documentState.wheels
+          ? wheelPanel.querySelector(`[data-select-wheel="${selectedWheel}"]`)
+          : inputs.get("rear_tire_height");
+        revealControl(control, true);
+        break;
+      }
+      case "steering":
+        revealControl(steeringEntry, true);
+        steeringEntry.click();
+        break;
+      case "export": {
+        const entry = $("#open-drawing-export");
+        entry.focus();
+        entry.click();
+        break;
+      }
+    }
+  });
+}
+
 const accessoryPanel = $("#accessories-panel");
 tubesPanel.append(accessoryPanel);
 const accessories = bindAccessories({
@@ -2922,7 +2973,16 @@ function syncControls() {
     button.title = text(pressed ? "geometry.unlock" : "geometry.lock", {field: fieldLabel(key)});
     button.setAttribute("aria-label", text("geometry.lock", {field: fieldLabel(key)}));
   }
-  $("#restore-geometry").hidden = previewState !== "invalid";
+  const invalid = previewState === "invalid";
+  $("#geometry-recovery").hidden = !invalid;
+  $("#focus-invalid-geometry").hidden = !invalidGeometryControl;
+  $("#focus-invalid-geometry").disabled = locked;
+  $("#restore-geometry").hidden = !invalid;
+  openStudioTasks.disabled = locked || Boolean(drag);
+  for (const button of taskButtons) {
+    const needsValidPreview = ["steering", "export"].includes(button.dataset.studioTask);
+    button.disabled = needsValidPreview ? !ready : locked || Boolean(drag);
+  }
   $("#restore-geometry").disabled = locked;
   $("#new").disabled = !canReplace;
   $("#open").disabled = !canReplace;
@@ -3374,12 +3434,14 @@ document.addEventListener("keydown", (event) => {
 function invalidPreview(error, editPanel, control) {
   control = error.control ?? control;
   revealControl(control);
-  if (control?.matches("input, select")) control.setAttribute("aria-invalid", "true");
+  invalidGeometryControl = control?.matches("input, select") ? control : undefined;
+  invalidGeometryControl?.setAttribute("aria-invalid", "true");
   previewState = "invalid";
   view = renderedView;
   syncControls();
   const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel") ?? editPanel;
   const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
+  $("#geometry-recovery-message").textContent = message;
   status(message, true);
   if (panel === frontEndPanel) setFrontEndError(message);
   if (panel === seatingPanel) setSeatingError(message);
@@ -3585,6 +3647,8 @@ $("#restore-geometry").addEventListener("click", () => {
   dirty = lastValidDirty;
   syncControls();
   status("Ultime quote valide ripristinate.");
+  revealControl(invalidGeometryControl, true);
+  if (document.activeElement !== invalidGeometryControl) $("#geometry-title").focus();
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
@@ -3712,6 +3776,8 @@ async function replaceProject(load, options) {
   try {
     const result = await load(projectView, ++revision);
     view = viewForProject(projectView, result.document);
+    lastEditorControl = undefined;
+    invalidGeometryControl = undefined;
     selectedWheel = "rear";
     selectedComponent = "stem";
     selectedSeating = "post";
