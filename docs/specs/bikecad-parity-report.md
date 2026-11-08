@@ -214,7 +214,7 @@ Studio, CLI e MCP sviluppano le dime 1:1 a settore per una sorgente tonda diritt
 
 ## Incremento BC-008/013 · Dime dei foderi
 
-Studio, CLI e MCP sviluppano le quattro giunzioni anteriori dei foderi dichiarati e le riportano separatamente in distinta. Le prove verificano orientazione tridimensionale, simmetria, cilindri finiti e tratto rettilineo prima di una curva. Restano i tagli ai forcellini e l’applicazione CAD dei tagli al carro. P50–P52 restano parziali e il registro di confronto diretto è **1/90**. [Contratto](miter-templates.md#dime-dei-foderi-del-carro) · [Funzioni BikeCAD documentate](https://www.bikecad.ca/miter_templates_at_motor_mount)
+Studio, CLI e MCP sviluppano le quattro giunzioni anteriori dei foderi dichiarati e le riportano separatamente in distinta. Le prove verificano orientazione tridimensionale, simmetria, cilindri finiti e tratto rettilineo prima di una curva. I quattro tagli si applicano anche al CAD. Le prove verificano volume, superficie, separazione dei corpi e riapertura nativa e STEP. Restano i tagli ai forcellini. P50–P52 restano parziali e il registro di confronto diretto è **1/90**. [Contratto](miter-templates.md#dime-dei-foderi-del-carro) · [Funzioni BikeCAD documentate](https://www.bikecad.ca/miter_templates_at_motor_mount)
 
 ## Incremento BC-022 · Controlli geometrici UCI
 

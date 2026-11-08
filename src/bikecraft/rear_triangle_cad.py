@@ -1,7 +1,8 @@
 """Exact line/arc pipes and original generic dropout plates from resolved data."""
 import math
 
-from .geometry import sub, unit, cross, norm
+from .geometry import add, sub, scale, unit, cross, norm
+from .steering import dot
 
 
 def _command(command_id, **params):
@@ -109,6 +110,43 @@ def stay_bounds(stay):
                 lower[k] = min(lower[k], segment['center_mm'][k]+bend_radius*lo-radius*math.hypot(lo, n[k]))
                 upper[k] = max(upper[k], segment['center_mm'][k]+bend_radius*hi+radius*math.hypot(hi, n[k]))
     return {'min': lower, 'max': upper}
+
+
+def clear_after_first_segment(stay, target):
+    """Prove the entire tail stays clear of the finite cylindrical cutter."""
+    start, end = target['start_mm'], target['end_mm']
+    length = norm(sub(end, start))
+    axis = unit(sub(end, start))
+    cutter_radius = target['outside_diameters_mm'][0] / 2
+    radius = stay['diameter_mm'] / 2
+    first_end = stay['segments'][0]['s1_mm']
+
+    def distance(section):
+        relative = sub(section['origin_mm'], start)
+        axial = dot(relative, axis)
+        radial = norm(sub(relative, scale(axis, axial)))
+        return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
+
+    tail = [(section['s_mm'], distance(section)) for section in stay['sections']
+            if section['s_mm'] >= first_end - 1e-8]
+    # Distance to a solid is 1-Lipschitz. Every point of the path is within
+    # half a station interval of one of its two end samples.
+    return all(min(d0, d1) > radius + (s1-s0)/2 + 1e-6
+               for (s0,d0),(s1,d1) in zip(tail, tail[1:]))
+
+
+def miter_bounds(stay, cut):
+    bounds = stay_bounds(stay)
+    _, cut_end = cut['source_axis_interval_mm']
+    first, *tail = stay['segments']
+    if cut_end < first['s1_mm'] - 1e-8:
+        axis = unit(sub(first['end_mm'], first['start_mm']))
+        tail.insert(0, {**first, 'start_mm':add(first['start_mm'], scale(axis, cut_end))})
+    intact = stay_bounds({**stay, 'segments':tail}) if tail else None
+    for side in ('min','max'):
+        bounds[side+'_anchored'] = ([abs(a-b) <= 1e-6 for a,b in zip(bounds[side], intact[side])]
+                                    if intact else [False]*3)
+    return bounds
 
 
 def expected_bodies(rear):

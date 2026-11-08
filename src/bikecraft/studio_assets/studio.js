@@ -621,10 +621,11 @@ const miterPreview = $("#miter-preview");
 const miterHeadSetup = $("#miter-head-setup");
 const miterBuildOptions = $("#miter-build-options");
 const miterBuild = $("#start-miter-build");
+const miterRearBuildChoices = $("#miter-rear-build-choices");
 const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
-const selectedMiters = () => miterChoices.filter(choice => choice.checked).map(choice => choice.value);
+const selectedMiters = () => miterChoices.filter(choice => !choice.disabled && choice.checked).map(choice => choice.value);
 function syncMiterBuild() {
-  miterBuildOptions.hidden = isRearMiter() || currentMiter?.target.diameter_basis === "explicit_analysis_input";
+  miterBuildOptions.hidden = currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
     || $("#build").disabled || selectedMiters().length === 0;
 }
@@ -675,6 +676,8 @@ miterEntry.addEventListener("click", () => {
   const hasRear = Boolean(lastResult.rear_triangle);
   if (!hasRear && isRearMiter()) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
+  miterRearBuildChoices.hidden = !hasRear;
+  for (const choice of miterRearBuildChoices.querySelectorAll("input")) choice.disabled = !hasRear;
   $("#miter-rear-hint").hidden = hasRear;
   const {head_od, head_upper_od} = lastResult.effective_geometry;
   miterHeadDiameters[0].value = head_od;

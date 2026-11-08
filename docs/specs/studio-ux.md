@@ -53,7 +53,7 @@ Nel dialogo **Studio di sgolatura** la procedura resta scegliere la giunzione, c
 
 ### Dime del carro
 
-Il selettore delle giunzioni di **Studio di sgolatura** mostra le quattro opzioni del carro in un gruppo dedicato quando il progetto ha un carro dichiarato. Nei progetti senza carro il testo indica come accedere alle dime dei foderi. Il risultato mostra la lunghezza del tratto iniziale studiato. Una dima incompleta rimanda all’attacco e alla prima curva. I comandi 3D restano disponibili nelle giunzioni principali del telaio. **Distinta di taglio** mostra la sgolatura anteriore nel dettaglio del fodero.
+Il selettore delle giunzioni di **Studio di sgolatura** mostra le quattro opzioni del carro in un gruppo dedicato quando il progetto ha un carro dichiarato. Nei progetti senza carro il testo indica come accedere alle dime dei foderi. Il risultato mostra la lunghezza del tratto iniziale studiato. Una dima incompleta rimanda all’attacco e alla prima curva. Dopo il calcolo, **Applica sgolature al modello 3D** mostra anche le quattro selezioni del carro. I progetti senza carro dichiarato non mostrano queste selezioni. **Distinta di taglio** mostra la sgolatura anteriore nel dettaglio del fodero.
 
 ### Icone di orientamento
 

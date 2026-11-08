@@ -3494,7 +3494,13 @@ async function exerciseRearMiters(page) {
   await joint.selectOption('seat_left_seat');
   await compute.press('Enter');
   await dialog.getByText(/Tratto rettilineo dal giunto/).waitFor();
-  assert.equal(await dialog.locator('#miter-build-options').isVisible(),false);
+  const buildOptions = dialog.locator('#miter-build-options');
+  assert.equal(await buildOptions.isVisible(),true);
+  assert.equal(await buildOptions.evaluate(node => node.open),false);
+  await buildOptions.locator('summary').press('Enter');
+  const left = buildOptions.locator('input[value="seat_left_seat"]');
+  await left.waitFor();
+  assert.equal(await left.isChecked(),true);
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rear-miter-mobile.png')});
   const [svg] = await Promise.all([page.waitForEvent('download'),
@@ -3505,9 +3511,20 @@ async function exerciseRearMiters(page) {
   await compute.press('Enter');
   await dialog.getByText(/Tratto rettilineo dal giunto/).waitFor();
   assert.equal((await page.evaluate(() => window.__miterPayload)).joint,'chain_drive_bb');
-  await page.keyboard.press('Escape');
+  await buildOptions.locator('input[value="chain_drive_bb"]').press('Space');
+  await assertNoHorizontalOverflow(page);
+  await buildOptions.screenshot({path:path.join(artifacts,'bikecraft-ux-rear-miter-build-mobile.png')});
+  let request;
+  await page.route('**/api/build/start', async route => {
+    request = route.request().postDataJSON();
+    await route.fulfill({json:{job_id:'f'.repeat(32),status:'complete',input_sha256:'hash',
+      attempt:1,error:null,miter_joints:request.miter_joints,body_count:11,download:{}}});
+  });
+  await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
   await dialog.waitFor({state:'hidden'});
-  await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
+  await page.locator('#build-status').filter({hasText:'Sgolature selezionate: 2'}).waitFor();
+  assert.deepEqual(request.miter_joints, ['seat_left_seat','chain_drive_bb']);
+  assert.equal(request.document.geometry.rear_triangle.stays.seat_left.bends.length,1);
   await page.locator('#open-workshop').press('Enter');
   const workshop = page.getByRole('dialog',{name:'Quote d’officina'});
   await workshop.getByRole('table',{name:'Coordinate di attrezzaggio'}).waitFor();

@@ -246,3 +246,49 @@ async def test_tapered_round_stock_with_two_miters_reopens_as_one_shell(tmp_path
     for stage in ('native_roundtrip','step_roundtrip'):
         row = next(row for row in proof[stage]['body_checks'] if row['body']=='top_tube')
         assert row['shells']==1 and row['miter_topology_passed']
+
+
+REAR_JOINTS = ['seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb']
+
+
+def test_rear_miter_plan_targets_independent_stays_and_rejects_unproven_tail_clearance():
+    raw = fixture('rear_miters')
+    document = load_document(raw)
+    plan = compile_frame(document.geometry, document=document, miter_joints=list(reversed(REAR_JOINTS)))
+    assert plan['miter_joints'] == REAR_JOINTS
+    assert set(plan['miter_cuts']) == {'rear_seat_left', 'rear_seat_drive', 'rear_chain_left', 'rear_chain_drive'}
+    for body, (cut,) in plan['miter_cuts'].items():
+        operation = next(step for step in plan['commands'] if step['params'].get('name') == cut['feature'])
+        assert operation['params']['targets'] == [body]
+        assert cut['removed_volume_mm3'] > 0
+    raw['geometry']['rear_triangle']['stays']['seat_left']['bends'] = [
+        {'fraction':.05, 'offset_y_mm':2., 'radius_mm':18.},
+    ]
+    assert native_runtime.run('frame.miter', {'document':raw,'joint':'seat_left_seat'})['status']=='lateral_contact'
+    document = load_document(raw)
+    with pytest.raises(ValueError,match='oltre il tratto rettilineo'):
+        compile_frame(document.geometry, document=document, miter_joints=['seat_left_seat'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_four_rear_stay_miters_and_revision_preserve_unaffected_bodies(tmp_path):
+    document = load_document(fixture('rear_miters'))
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=REAR_JOINTS)
+    folder = Path(result['directory'])
+    proof = json.loads((folder/'validation.json').read_text())
+    cut_bodies = {row['body'] for row in proof['rear_triangle_checks'] if row.get('miter_topology_passed')}
+    assert cut_bodies == {'rear_seat_left','rear_seat_drive','rear_chain_left','rear_chain_drive'}
+    for phase in ('native_roundtrip','step_roundtrip'):
+        assert {row['body'] for row in proof[phase]['body_checks'] if row.get('miter_topology_passed')} == cut_bodies
+        assert all(row['shells']==1 for row in proof[phase]['body_checks'] if row['body'] in cut_bodies)
+    revised = await build_frame(document.geometry, root=tmp_path, document=document,
+                                source_bundle=folder, miter_joints=['seat_left_seat','chain_drive_bb'])
+    assert set(revised['update_summary']['replaced']) == {'rear_seat_drive','rear_chain_left'}
+    assert {'rear_seat_left','rear_chain_drive','rear_dropout_left','rear_dropout_drive'} <= set(
+        revised['update_summary']['preserved'])
+    original_map = json.loads((folder/'semantic-map.json').read_text())['bodies']
+    revised_map = json.loads((Path(revised['directory'])/'semantic-map.json').read_text())['bodies']
+    for body in ('rear_seat_left','rear_chain_drive','rear_dropout_left','rear_dropout_drive'):
+        assert original_map[body]['producer_id'] == revised_map[body]['producer_id']

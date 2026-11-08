@@ -55,7 +55,9 @@ Con un carro dichiarato, **Studia una giunzione** mostra quattro opzioni distint
 
 Si sviluppa il tratto diritto dall’attacco alla prima curva o all’altra estremità. Una curva a valle del taglio è ammessa. Se una generatrice richiede un taglio oltre il tratto rettilineo o entra nel bersaglio solo dopo l’estremo del fodero, la dima risulta incompleta e il download viene sospeso. La modifica dell’attacco si fa nel pannello del carro. Le sagome illustrative del carro dei progetti precedenti non producono queste dime.
 
-CLI e MCP usano `seat_left_seat`, `seat_drive_seat`, `chain_left_bb` e `chain_drive_bb`. Il rapporto distingue lunghezza del tratto studiato, corda e lunghezza sviluppata dell’intero fodero. Studio, CLI e MCP esportano SVG, PDF e DXF. La distinta riporta il taglio anteriore per lato. Le giunzioni ai forcellini, i tagli 3D del carro e il CNC X/A dei foderi restano fuori dal flusso. [Sgolature del carro documentate in BikeCAD](https://www.bikecad.ca/miter_templates_at_motor_mount)
+CLI e MCP usano `seat_left_seat`, `seat_drive_seat`, `chain_left_bb` e `chain_drive_bb`. Il rapporto distingue lunghezza del tratto studiato, corda e lunghezza sviluppata dell’intero fodero. Studio, CLI e MCP esportano SVG, PDF e DXF. La distinta riporta il taglio anteriore per lato. Le giunzioni ai forcellini e il CNC X/A dei foderi restano fuori dal flusso. [Sgolature del carro documentate in BikeCAD](https://www.bikecad.ca/miter_templates_at_motor_mount)
+
+Dopo aver calcolato una dima del carro, aprire **Applica sgolature al modello 3D** e selezionare i foderi da tagliare. CLI e MCP accettano gli stessi identificativi nei comandi di build. Il cilindro viene sottratto solo al fodero selezionato. Il compilatore rifiuta un bersaglio che potrebbe raggiungere il percorso dopo il primo tratto rettilineo, anche se la dima locale è calcolabile. I controlli confrontano volume rimosso, superficie di taglio, inviluppo e porzioni intatte. Le prove riaprono nativo e STEP e verificano la revisione con una selezione diversa.
 
 ## Formati di officina
 

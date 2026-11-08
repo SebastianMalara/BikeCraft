@@ -490,27 +490,35 @@ def validate_custom_tubes(geometry, measurements, *, excluded=()):
     return checks
 
 
-def validate_rear_triangle(geometry, measurements):
+def validate_rear_triangle(geometry, measurements, *, miter_cuts=None, miter_bounds=None):
     """Check exact pipe volumes, plate cut volumes and analytical sweep bounds."""
     rear = geometry.get('rear_triangle')
     if rear is None:
         return []
     bodies = {body['name']: body for body in measurements['bodies']}
     checks = []
+    miter_cuts = miter_cuts or {}
+    miter_bounds = miter_bounds or {}
     for name, expected in rear_triangle_cad.expected_bodies(rear).items():
         body = bodies.get(name)
         if body is None or not body.get('closed') or body.get('kernel', {}).get('shells') != 1:
             raise BuildValidationError(f'{name}: rear component must be one closed connected shell')
         volume = body['volume_mm3']
-        relative = abs(volume-expected['volume_mm3'])/expected['volume_mm3']
-        error = max(abs(a-b) for edge in ('min', 'max')
-                    for a,b in zip(body['bbox'][edge], expected['bbox'][edge]))
+        cuts = miter_cuts.get(name, [])
+        expected_volume = expected['volume_mm3'] - sum(cut['removed_volume_mm3'] for cut in cuts)
+        if expected_volume <= 0 or (cuts and volume >= expected['volume_mm3']):
+            raise BuildValidationError(f'{name}: rear miter must remove material and leave a body')
+        relative = abs(volume-expected_volume)/expected_volume
+        bound = miter_bounds.get(name)
+        error = miters_cad.stock_bound_error(body['bbox'], bound) if bound else max(
+            abs(a-b) for edge in ('min', 'max') for a,b in zip(body['bbox'][edge], expected['bbox'][edge]))
         if not math.isfinite(relative) or relative > .001 or not math.isfinite(error) or error > .1:
             raise BuildValidationError(f'{name}: rear volume or analytical bounds validation failed ({relative=}, {error=})')
-        checks.append({'body': name, 'expected_volume_mm3': expected['volume_mm3'],
+        checks.append({'body': name, 'expected_volume_mm3': expected_volume,
                        'cad_volume_mm3': volume, 'relative_error': relative, 'volume_tolerance': .001,
                        'expected_bbox_mm': expected['bbox'], 'max_error_mm': error,
-                       'bbox_tolerance_mm': .1, 'closed': True, 'passed': True})
+                       'bbox_tolerance_mm': .1, 'closed': True, 'passed': True,
+                       **({'miter_cuts':cuts,'bounds_method':'uncut_envelope_and_anchored_extrema'} if cuts else {})})
     return checks
 
 
@@ -823,7 +831,12 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     miter_cuts = plan.get('miter_cuts', {})
                     miter_bounds = {name:miters_cad.stock_bounds(
                         plan['geometry']['tubes'][name], cuts, plan['geometry'].get('tubing', {}).get(name),
-                    ) for name,cuts in miter_cuts.items()}
+                    ) for name,cuts in miter_cuts.items() if name in plan['geometry']['tubes']}
+                    rear_stays = plan['geometry'].get('rear_triangle', {}).get('stays', {})
+                    miter_bounds.update({
+                        'rear_'+role:rear_triangle_cad.miter_bounds(stay, miter_cuts['rear_'+role][0])
+                        for role,stay in rear_stays.items() if 'rear_'+role in miter_cuts
+                    })
                     members = [*plan['geometry']['tubes'].items(),
                                *((extra_tube_name(tube), tube) for tube in plan['geometry'].get('extra_tubes', []))]
                     for name,tube in members:
@@ -872,7 +885,14 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                 'relative_error':relative_error,'tolerance':.001,'closed':True,'passed':True})
                     checks.extend(validate_custom_tubes(plan['geometry'], measurements, excluded=miter_cuts))
-                    rear_checks = validate_rear_triangle(plan['geometry'], measurements)
+                    rear_checks = validate_rear_triangle(plan['geometry'], measurements,
+                                                        miter_cuts=miter_cuts, miter_bounds=miter_bounds)
+                    for check in rear_checks:
+                        if cuts := check.get('miter_cuts'):
+                            topology = await miters_cad.topology_for_cuts(call, check['body'], cuts)
+                            if not miters_cad.has_cut_faces(cuts, topology):
+                                raise BuildValidationError(f"{check['body']}: rear miter surface topology failed")
+                            check['miter_topology_passed'] = True
                     if rear_checks:
                         topologies = {side: await call('body_topology', {'body':'rear_dropout_'+side, 'faces':'cylinders'})
                                       for side in ('left', 'drive')}

@@ -2,7 +2,7 @@
 import math
 from typing import get_args
 
-from . import native_runtime, tubing_cad
+from . import native_runtime, rear_triangle_cad, tubing_cad
 from .core_contract import MiterCadJoint
 from .geometry import add, cross, norm, radial_axis, scale, sub, unit
 from .steering import dot
@@ -35,7 +35,12 @@ def apply_to_plan(plan, document, joints, command):
         if report['status'] == 'incomplete':
             raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')
         source = report['source']
-        role = source['role']
+        rear = source.get('study_scope') == 'start_segment'
+        role = 'rear_' + source['role'] if rear else source['role']
+        if rear:
+            stay = plan['geometry']['rear_triangle']['stays'][source['role']]
+            if not rear_triangle_cad.clear_after_first_segment(stay, report['target']):
+                raise ValueError(f'{joint}: il bersaglio può raggiungere il fodero oltre il tratto rettilineo iniziale.')
         overlap = report['solid_overlap']
         removed = overlap['volume_mm3']
         delta = overlap['refinement_delta_mm3']
@@ -43,8 +48,8 @@ def apply_to_plan(plan, document, joints, command):
             raise ValueError(f'{joint}: volume della sgolatura non risolto.')
         lo, hi = overlap['source_axis_interval_mm']
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
-        tube_start = plan['geometry']['tubes'][role]['start']
         for port in plan.get('cable_port_cuts', {}).get(role, ()):
+            tube_start = plan['geometry']['tubes'][role]['start']
             station = dot(sub(port['centerline_mm'], tube_start), port['tangent'])
             half = port['round_end_offset_mm'] + port['radius_mm']
             previous.append([station - half, station + half])
@@ -56,7 +61,7 @@ def apply_to_plan(plan, document, joints, command):
             name = 'miter_' + joint
             if key == 'additional_target':
                 name += '_seat'
-            cutters.append(append_cutter(plan, command, name, source, report[key]))
+            cutters.append(append_cutter(plan, command, name, {**source, "role":role}, report[key]))
         cut = {
             'joint':joint, 'status':report['status'],
             'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
@@ -86,7 +91,7 @@ def append_cutter(plan, command, name, source, target):
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
     source_kind = source.get('outside_section', {}).get('kind')
-    if tapered or source_kind in ('oval', 'round_taper'):
+    if tapered or source_kind in ('oval', 'round_taper') or source.get('study_scope') == 'start_segment':
         # Put the cylinder seam away from the near-side contact. A seam
         # through that contact can degrade the boolean and STEP round-trip.
         inward = source['inward_axis']
@@ -181,7 +186,7 @@ def mating_shells(spec, geometry, joints):
         'Head_tube_PROXY':head_volume(spec, geometry),
         'BB_shell_PROXY':math.pi / 4 * (spec.bb_od**2 - bore**2) * spec.bb_width,
     }
-    if {'top_seat', 'down_bb_seat'}.intersection(joints) and 'seat_tube' not in geometry.get('tubing', {}):
+    if {'top_seat', 'down_bb_seat', 'seat_left_seat', 'seat_drive_seat'}.intersection(joints) and 'seat_tube' not in geometry.get('tubing', {}):
         start, bend, end = geometry['seat_path']
         lower, upper = sub(bend, start), sub(end, bend)
         length = norm(lower) + norm(upper)

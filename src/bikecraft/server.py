@@ -9,7 +9,7 @@ from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
-from .core_contract import MiterCadJoint, MiterStudyJoint
+from .core_contract import MiterCadJoint, MiterCncJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
@@ -619,7 +619,7 @@ def frame_workshop(document: dict, origin: Literal['bb', 'rear_axle'] = 'bb', ti
 
 
 @mcp.tool()
-def frame_miter_cnc(document: dict, joint: MiterCadJoint,
+def frame_miter_cnc(document: dict, joint: MiterCncJoint,
                     machine: dict, head_diameters_mm: tuple[StrictFloat, StrictFloat] | None = None) -> dict:
     """Return a simulation-only LinuxCNC X/A program for one straight round tube end."""
     payload = {'document':document, 'joint':joint, 'machine':machine}
@@ -629,7 +629,7 @@ def frame_miter_cnc(document: dict, joint: MiterCadJoint,
 
 
 @mcp.tool()
-def frame_miter(document: dict, joint: MiterStudyJoint,
+def frame_miter(document: dict, joint: MiterCadJoint,
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
                 paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:
