@@ -100,3 +100,11 @@ async def test_cnc_cli_and_mcp():
             })
             assert not response.isError
             assert decode_result(response)['gcode'] == gcode
+
+
+def test_cnc_explicitly_rejects_an_elliptical_development():
+    document = load(ROAD.with_name('oval_miter.json'))
+    with pytest.raises(native_runtime.NativeCoreError, match='sezione circolare'):
+        native_runtime.run('frame.miter_cnc',{
+            'document':document, 'joint':'top_head', 'machine':load(PROFILE),
+        })

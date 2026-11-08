@@ -101,6 +101,12 @@ def main():
         ('cnc-incomplete','top_seat',{}),
     ]:
         add(label,'frame.miter_cnc',{'document':road,'joint':joint,'machine':{**machine,**overrides}})
+    oval_miter = json.loads((FIXTURES/'oval_miter.json').read_text())
+    add('miter-oval-tapered', 'frame.miter', {'document':oval_miter,'joint':'top_head',
+        'head_diameters_mm':[55,48],'template_format':'pdf','measure_volume':True})
+    add('miter-oval-seat', 'frame.miter', {'document':oval_miter,'joint':'top_seat','template_format':'dxf'})
+    add('workshop-oval-tube', 'frame.workshop', {'document':oval_miter})
+    add('cnc-oval-unsupported', 'frame.miter_cnc', {'document':oval_miter,'joint':'top_head','machine':machine})
     add('miter-top-tapered', 'frame.miter', {'document':road, 'joint':'top_head', 'head_diameters_mm':[52,44]})
     add('miter-down-head', 'frame.miter', {'document':gravel, 'joint':'down_head', 'measure_volume':True})
     add('miter-down-bb', 'frame.miter', {'document':assembly, 'joint':'down_bb'})

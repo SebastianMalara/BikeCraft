@@ -1,7 +1,7 @@
 """Numerical witnesses for the finite, variable-wall manufacturing study."""
 from copy import deepcopy
 import json
-from math import cos, dist, pi, sin
+from math import atan2, cos, dist, hypot, pi, sin
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -193,7 +193,7 @@ def test_miter_assembly_and_unsupported_inputs():
     assert result['template_svg'] is None
 
 
-def test_miter_accepts_custom_round_stock_and_rejects_oval():
+def test_miter_accepts_custom_round_stock_and_rejects_tapered_source():
     doc = fixture('road')
     stations = [
         {'s_mm':s, 'kind':'round', 'width_mm':28, 'height_mm':28, 'wall_mm':w}
@@ -206,7 +206,76 @@ def test_miter_accepts_custom_round_stock_and_rejects_oval():
     assert result['source']['stock_code'] == 'CUSTOM'
     assert result['source']['stock_source'] == 'Witness stock'
     assert result['wrap_mm'] == pytest.approx(28*pi)
-    for station in stations:
-        station.update(kind='oval',width_mm=27)
-    with pytest.raises(native_runtime.NativeCoreError, match='straight round source'):
+    stations[-1].update(width_mm=30,height_mm=30)
+    with pytest.raises(native_runtime.NativeCoreError, match='constant round or elliptical'):
         solve(doc, 'top_head')
+
+
+def test_rolled_elliptical_source_develops_and_intersects_a_tapered_head():
+    report = solve(fixture('oval_miter'), 'top_head', head_diameters_mm=[55,48])
+    assert report['status'] == 'lateral_contact'
+    assert report['sample_step_deg'] is None
+    source, target = report['source'], report['target']
+    assert source['diameter_mm'] is None
+    section = source['outside_section']
+    a, b = section['width_mm']/2, section['height_mm']/2
+    u, v = section['axis_u'], section['axis_v']
+
+    def dot(x, y):
+        return sum(a * b for a, b in zip(x,y,strict=True))
+
+    def arc(start, finish, intervals=20000):
+        step = (finish - start) / intervals
+        return abs(step) * sum(
+            hypot(a * sin(start + (i+.5) * step), b * cos(start + (i+.5) * step))
+            for i in range(intervals)
+        )
+
+    def parameter(radial):
+        return atan2(dot(radial,v) / b, dot(radial,u) / a)
+
+    start = parameter(source['seam_direction'])
+    left = parameter(source['quarter_turn_direction'])
+    advance = (left - start + pi) % (2*pi) - pi
+    first_quadrant = arc(start,start+advance)
+    perimeter = arc(0,2*pi)
+    assert report['wrap_mm'] == pytest.approx(perimeter,abs=1e-7)
+    assert abs(first_quadrant - perimeter/4) > 0.5
+    assert report['clock_wrap_mm'] == pytest.approx([
+        0,first_quadrant,perimeter/2,first_quadrant+perimeter/2,perimeter,
+    ],abs=1e-7)
+
+    target_start, target_end = target['start_mm'], target['end_mm']
+    target_length = dist(target_start,target_end)
+    target_axis = scale(add(target_end,scale(target_start,-1)),1/target_length)
+    low, high = [diameter/2 for diameter in target['outside_diameters_mm']]
+    stations = source['wall_stations_from_joint_mm']
+
+    def cut_coordinates(cut, inner):
+        s = cut['axial_mm']
+        wall = 0
+        if inner:
+            (s0,w0),(s1,w1) = next((p,q) for p,q in zip(stations,stations[1:]) if p[0] <= s <= q[0])
+            wall = w0 + (w1-w0)*(s-s0)/(s1-s0)
+        relative = add(cut['point_mm'],scale(target_start,-1))
+        axial = dot(relative,target_axis)
+        assert 0 < axial < target_length
+        residual = add(relative,scale(target_axis,-axial))
+        assert hypot(*residual) == pytest.approx(low + (high-low)*axial/target_length,abs=1e-8)
+        axis_point = add(source['origin_mm'],scale(source['inward_axis'],s))
+        offset = add(cut['point_mm'],scale(axis_point,-1))
+        uv = [dot(offset,u)/(a-wall),dot(offset,v)/(b-wall)]
+        assert hypot(*uv) == pytest.approx(1,abs=1e-8)
+        return uv, offset
+
+    for i in sorted(set(range(0,721,39)) | {180,360,540,720}):
+        sample = report['samples'][i]
+        outer, offset = cut_coordinates(sample['outer'],False)
+        inner, _ = cut_coordinates(sample['inner'],True)
+        assert outer == pytest.approx(inner,abs=1e-8)
+        if i % 180 == 0:
+            directions = [source['seam_direction'],source['quarter_turn_direction'],
+                          scale(source['seam_direction'],-1),scale(source['quarter_turn_direction'],-1)]
+            assert scale(offset,1/hypot(*offset)) == pytest.approx(directions[i//180%4],abs=1e-8)
+    opposite = solve(fixture('oval_miter'),'top_seat')
+    assert opposite['clock_wrap_mm'] == pytest.approx(report['clock_wrap_mm'],abs=1e-8)

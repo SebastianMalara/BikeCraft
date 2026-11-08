@@ -101,14 +101,14 @@ struct Point {
 
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
     let machine = Machine::read(profile)?;
+    let diameter = study["source"]["diameter_mm"].as_f64().ok_or_else(|| {
+        CoreError::geometry("La simulazione CNC X/A richiede una sezione circolare.")
+    })?;
     if study["status"] != "lateral_contact" {
         return Err(CoreError::geometry(
             "Serve una sgolatura completa senza contatti con i bordi del tubo bersaglio.",
         ));
     }
-    let diameter = study["source"]["diameter_mm"]
-        .as_f64()
-        .expect("resolved miter diameter");
     let wrap = study["wrap_mm"].as_f64().expect("resolved miter wrap");
     let radius = machine.tool_diameter_mm / 2.;
     if radius >= wrap / 2. {

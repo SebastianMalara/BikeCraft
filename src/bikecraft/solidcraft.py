@@ -557,7 +557,9 @@ def validate_frame_bounds(spec, geometry, measurements, *, miter_bounds=None, in
                   'max':[max(a,b)+r for a,b,r in zip(start,end,extents)]}
         actual=bodies[name]['bbox']
         if name in miter_bounds:
-            error=miters_cad.stock_bound_error(actual, miter_bounds[name])
+            bound = miter_bounds[name]
+            expected = {edge:bound[edge] for edge in ('min', 'max')}
+            error=miters_cad.stock_bound_error(actual, bound)
         else:
             error=max(abs(a-b) for edge in ('min','max') for a,b in zip(actual[edge],expected[edge]))
         if not math.isfinite(error) or error > .1:
@@ -807,8 +809,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         raise BuildValidationError('One or more frame bodies are not closed')
                     checks=[]
                     miter_cuts = plan.get('miter_cuts', {})
-                    miter_bounds = {name:miters_cad.stock_bounds(plan['geometry']['tubes'][name], cuts)
-                                    for name,cuts in miter_cuts.items()}
+                    miter_bounds = {name:miters_cad.stock_bounds(
+                        plan['geometry']['tubes'][name], cuts, plan['geometry'].get('tubing', {}).get(name),
+                    ) for name,cuts in miter_cuts.items()}
                     members = [*plan['geometry']['tubes'].items(),
                                *((extra_tube_name(tube), tube) for tube in plan['geometry'].get('extra_tubes', []))]
                     for name,tube in members:

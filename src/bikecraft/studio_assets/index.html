@@ -1655,7 +1655,7 @@
   </dialog>
   <dialog id="miter-dialog" aria-labelledby="miter-title" aria-describedby="miter-help">
     <h2 id="miter-title">Studio di sgolatura</h2>
-    <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti circolari a diametro esterno costante.</p>
+    <p id="miter-help">Scegli una giunzione per sviluppare il contorno esterno e interno. Per tubi diritti a sezione esterna circolare o ovale costante.</p>
     <form id="miter-form">
       <label class="editor-label" for="miter-joint">Giunzione</label>
       <select id="miter-joint" autofocus>
@@ -1666,6 +1666,15 @@
         <option value="down_bb_seat">Obliquo → movimento e piantone</option>
       </select>
       <button type="submit" id="compute-miter">Calcola dima</button>
+      <details id="miter-head-options" class="advanced-controls">
+        <summary>Diametri dello sterzo per la dima</summary>
+        <label class="choice"><input id="miter-head-override" type="checkbox"> Usa diametri di studio</label>
+        <fieldset id="miter-head-diameters" class="input-grid" disabled>
+          <label>Diametro inferiore (mm)<input id="miter-head-lower" type="number" min="30" max="90" step="any" required></label>
+          <label>Diametro superiore (mm)<input id="miter-head-upper" type="number" min="30" max="90" step="any" required></label>
+        </fieldset>
+        <p>I due valori definiscono il profilo conico usato per anteprima e file della dima.</p>
+      </details>
     </form>
     <p id="miter-status" role="status"></p>
     <section id="miter-result" aria-labelledby="miter-result-title" hidden>

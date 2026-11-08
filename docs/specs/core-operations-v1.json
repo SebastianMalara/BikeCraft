@@ -91,10 +91,10 @@
       "required_payload_fields": ["document", "joint"],
       "optional_payload_fields": ["head_diameters_mm", "measure_volume", "template_format", "paper"],
       "result": "read-only sampled outer and inner cuts, finite mating envelope, stock profile and physical SVG, PDF or DXF template",
-      "fixtures": ["road.json", "assembly_flat.json"],
+      "fixtures": ["road.json", "assembly_flat.json", "oval_miter.json"],
       "proof_suite": "tests/test_rust_miters.py",
       "independent_proof": "Bisect the radial distance to a tapered mating surface with varying wall thickness. Independently verify finite axial limits and the unrolled SVG width against the outside circumference.",
-      "tests": ["test_miter_taper_against_numerical_surface_and_butting", "test_miter_finite_head_and_physical_svg_scale", "test_miter_assembly_and_unsupported_inputs", "test_miter_accepts_custom_round_stock_and_rejects_oval"],
+      "tests": ["test_miter_taper_against_numerical_surface_and_butting", "test_miter_finite_head_and_physical_svg_scale", "test_miter_assembly_and_unsupported_inputs", "test_miter_accepts_custom_round_stock_and_rejects_tapered_source", "test_rolled_elliptical_source_develops_and_intersects_a_tapered_head"],
       "comparison": ["exact", "length_mm_absolute", "unit_vector_component_absolute"]
     },
     {
@@ -106,7 +106,7 @@
       "fixtures": ["road.json", "bent_seat.json", "assembly_flat.json"],
       "proof_suite": "tests/test_workshop.py",
       "independent_proof": "Compute a tilted fixture and axial support offsets from reach, stack and head angle; distinguish nominal OLD planes from the slider carrier and test the sampled down tube from both ends.",
-      "tests": ["test_fixture_origin_rotation_and_head_support", "test_fixture_bent_angle_and_declared_dropout_carrier_are_distinct", "test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents", "test_workshop_keeps_oval_cut_partial_and_escapes_csv_project", "test_workshop_rejects_invalid_setup_and_cli_exports_csv"],
+      "tests": ["test_fixture_origin_rotation_and_head_support", "test_fixture_bent_angle_and_declared_dropout_carrier_are_distinct", "test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents", "test_workshop_pairs_oval_cuts_and_escapes_csv_project", "test_workshop_rejects_invalid_setup_and_cli_exports_csv"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {

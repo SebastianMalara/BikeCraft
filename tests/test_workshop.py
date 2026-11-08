@@ -103,7 +103,7 @@ def test_cutlist_distinguishes_stock_centerline_and_sampled_finished_extents():
     assert rows['chainstay_left']['stock']['length_mm'] is None
 
 
-def test_workshop_keeps_oval_cut_partial_and_escapes_csv_project():
+def test_workshop_pairs_oval_cuts_and_escapes_csv_project():
     doc = fixture('road')
     doc['geometry']['name'] = '=SUM(1,2)'
     doc['geometry']['tube_overrides'] = {'down_tube':{
@@ -114,12 +114,20 @@ def test_workshop_keeps_oval_cut_partial_and_escapes_csv_project():
     result = report(doc)
     down = parts(result)['down_tube']
     assert down['stock']['code'] == 'CUSTOM'
-    assert down['finished'] is None
-    assert [cut['status'] for cut in down['cuts']] == ['unsupported_profile','unsupported_profile']
+    assert [cut['status'] for cut in down['cuts']] == ['lateral_contact','lateral_contact']
+    assert down['finished']['sample_step_deg'] is None
+    cuts = [native_runtime.run('frame.miter', {'document':doc, 'joint':cut['joint']})
+            for cut in down['cuts']]
+    spans = [down['center_to_center_mm'] - left[side]['axial_mm'] - right[side]['axial_mm']
+             for left,right in zip(cuts[0]['samples'],cuts[1]['samples'],strict=True)
+             for side in ('outer','inner')]
+    assert down['finished']['pointwise_span_mm'] == pytest.approx([min(spans),max(spans)])
+    assert down['finished']['axial_envelope_mm'] >= max(spans)
     csv_rows = list(csv.DictReader(io.StringIO(result['cutlist_csv'])))
     assert csv_rows[0]['project'] == "'=SUM(1,2)"
     down_csv = next(row for row in csv_rows if row['member'] == 'down_tube')
-    assert down_csv['cut_start_status'] == 'unsupported_profile' and down_csv['axial_envelope_mm'] == ''
+    assert down_csv['cut_start_status'] == 'lateral_contact'
+    assert float(down_csv['axial_envelope_mm']) == pytest.approx(down['finished']['axial_envelope_mm'])
     fixture_csv = list(csv.DictReader(io.StringIO(result['fixture_csv'])))
     assert fixture_csv[0]['project'] == "'=SUM(1,2)"
     assert fixture_csv[0]['x_mm'] == '0.000000'

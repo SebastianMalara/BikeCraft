@@ -547,3 +547,9 @@ Verificati tastiera, pausa e ripresa, fine del giro, modifica durante la riprodu
 **GIF della pedalata** è una sezione richiudibile sotto il grafico. I controlli esplicitano fotogrammi, pixel, millisecondi e ripetizione. L’export usa la posa corrente, mette in pausa la riproduzione e indica calcolo, codifica ed esito accanto al comando. Le misure del progetto e la bozza restano disponibili. Il focus torna a **Scarica GIF** quando la codifica lo ha spostato.
 
 Verificati tastiera, valori fuori intervallo e correzione, fase e busto della bozza, download con nome e larghezza corretti, ripetizione disattivata, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](drawing-morph.md#gif-della-pedalata) · [Controlli a 390 px](../images/rider-gif-mobile.png)
+
+### Dima ovale e sterzo conico
+
+**Tubi e costruzione → Sgolature → Studia una giunzione** mostra le dimensioni della sezione ovale nel risultato. **Diametri dello sterzo per la dima** compare solo per le giunzioni allo sterzo e resta chiuso all’apertura. Il comando di studio attiva i due diametri in millimetri. Modificarli invalida l’anteprima precedente. Anteprima e file usano gli stessi valori. L’applicazione al modello 3D è disponibile con le quote del progetto.
+
+Verificati tastiera, limite del diametro, correzione, riuso dei diametri nel PDF, cambio giunzione, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-templates.md) · [Dialogo a 390 px](../images/miter-oval-mobile.png)

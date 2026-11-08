@@ -583,6 +583,13 @@ const miterEntry = $("#open-miter");
 const miterDialog = $("#miter-dialog");
 const miterJoint = $("#miter-joint");
 const miterButton = $("#compute-miter");
+const miterHeadOptions = $("#miter-head-options");
+const miterHeadOverride = $("#miter-head-override");
+const miterHeadDiameters = [$("#miter-head-lower"), $("#miter-head-upper")];
+function syncMiterHeadOptions() {
+  miterHeadOptions.hidden = !miterJoint.value.endsWith("_head");
+  $("#miter-head-diameters").disabled = miterHeadOptions.hidden || !miterHeadOverride.checked;
+}
 const miterDownload = $("#download-miter");
 const miterFormat = $("#miter-format");
 const miterPaper = $("#miter-paper");
@@ -614,7 +621,9 @@ const miterBuild = $("#start-miter-build");
 const miterChoices = [...$("#miter-build-selection").querySelectorAll("input")];
 const selectedMiters = () => miterChoices.filter(choice => choice.checked).map(choice => choice.value);
 function syncMiterBuild() {
-  miterBuild.disabled = !currentMiter || $("#build").disabled || selectedMiters().length === 0;
+  miterBuildOptions.hidden = currentMiter?.target.diameter_basis === "explicit_analysis_input";
+  miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
+    || $("#build").disabled || selectedMiters().length === 0;
 }
 const lowerMiterChoices = miterChoices.filter(choice => ["down_bb", "down_bb_seat"].includes(choice.value));
 function enforceLowerMiterChoice(choice) {
@@ -636,14 +645,14 @@ miterBuild.addEventListener("click", () => {
 });
 let miterRevision = 0;
 let currentMiter;
-let currentMiterDocument;
+let currentMiterPayload;
 let miterExportRevision = 0;
 let miterExportPending = false;
 
 function clearMiter() {
   miterRevision++;
   currentMiter = undefined;
-  currentMiterDocument = undefined;
+  currentMiterPayload = undefined;
   miterExportRevision++;
   miterExportPending = false;
   miterExportStatus.textContent = "";
@@ -656,6 +665,10 @@ function clearMiter() {
 }
 miterEntry.addEventListener("click", () => {
   miterBuildOptions.open = false;
+  miterHeadOptions.open = false;
+  miterHeadOverride.checked = false;
+  for (const field of miterHeadDiameters) field.value = lastResult.effective_geometry.head_od;
+  syncMiterHeadOptions();
   for (const choice of miterChoices) choice.checked = false;
   clearMiter();
   miterDialog.showModal();
@@ -665,24 +678,32 @@ miterDialog.addEventListener("close", () => {
   clearMiter();
   if (!miterEntry.disabled) miterEntry.focus();
 });
-miterJoint.addEventListener("change", clearMiter);
+for (const control of [miterJoint, miterHeadOverride]) {
+  control.addEventListener("change", () => {
+    syncMiterHeadOptions();
+    clearMiter();
+  });
+}
+for (const field of miterHeadDiameters) field.addEventListener("input", clearMiter);
 $("#miter-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   clearMiter();
   const requestId = miterRevision;
-  const document = documentState;
+  const payload = {document:documentState, joint:miterJoint.value};
+  if (!miterHeadOptions.hidden && miterHeadOverride.checked) {
+    payload.head_diameters_mm = miterHeadDiameters.map(field => field.valueAsNumber);
+  }
   miterButton.disabled = true;
   miterStatus.textContent = "Calcolo del profilo…";
   try {
-    const result = await core.request(++revision, {operation: "frame.miter",
-      payload: {document, joint: miterJoint.value}, resultOnly: true});
+    const result = await core.request(++revision, {operation:"frame.miter", payload, resultOnly:true});
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (!result.template_svg) {
       miterStatus.textContent = "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
       return;
     }
     currentMiter = result;
-    currentMiterDocument = document;
+    currentMiterPayload = payload;
     const choice = miterChoices.find(item => item.value === result.joint);
     if (!selectedMiters().length || (lowerMiterChoices.includes(choice) && lowerMiterChoices.some(item => item.checked))) {
       choice.checked = true;
@@ -694,7 +715,11 @@ $("#miter-form").addEventListener("submit", async (event) => {
       : "Profili interno ed esterno calcolati. Verifica la giunzione sul pezzo reale.";
     const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
     const [low, high] = result.outer_depth_range_mm.map(mm.format);
-    $("#miter-measurements").textContent = `Sviluppo ${mm.format(result.wrap_mm)} mm · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
+    const section = result.source.outside_section;
+    const source = section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
+    const target = payload.head_diameters_mm
+      ? `Sterzo di studio ${payload.head_diameters_mm.map(mm.format).join(" / ")} mm · ` : "";
+    $("#miter-measurements").textContent = `${source}${target}Sviluppo ${mm.format(result.wrap_mm)} mm · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
     // This SVG is generated by the core from fixed labels and finite dimensions.
     miterPreview.innerHTML = result.template_svg;
     miterResult.hidden = false;
@@ -703,8 +728,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
   } catch (error) {
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
-    miterStatus.textContent = error.message.includes("straight round source")
-      ? "Scegli una giunzione con un tubo diritto circolare a diametro esterno costante."
+    miterStatus.textContent = error.message.includes("straight source of constant")
+      ? "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante."
       : error.message.includes("round seat target")
         ? "Per questa dima serve un piantone circolare a diametro esterno costante."
         : error.message;
@@ -725,7 +750,7 @@ miterDownload.addEventListener("click", async () => {
   }
   const requestId = ++miterExportRevision;
   const payload = {
-    document: currentMiterDocument, joint, template_format: format,
+    ...currentMiterPayload, template_format: format,
     ...(format === "pdf" && {paper: miterPaper.value}),
   };
   miterExportPending = true;

@@ -30,6 +30,7 @@ async function observePreview(page) {
       window.Worker = class extends NativeWorker {
         postMessage(packet, ...options) {
           if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
+          if (packet.payload?.operation === 'frame.miter') window.__miterPayload = packet.payload.payload;
           if (packet.payload?.operation === 'studio.rider_animation') {
             window.__riderAnimationPayload = packet.payload.payload;
           }
@@ -67,6 +68,7 @@ async function openPanel(page, panel, key) {
   const summary = page.locator(`#${panel} > summary`);
   if (key) await summary.press(key);
   else await summary.click();
+  await page.waitForFunction(id => document.getElementById(id)?.open, panel);
   await assertOpenPanel(page, panel);
 }
 
@@ -3419,6 +3421,54 @@ async function exerciseAnnotations(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseOvalMiters(page) {
+  const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const entry = page.locator('#open-miter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  const compute = dialog.getByRole('button',{name:'Calcola dima'});
+  const options = dialog.getByText('Diametri dello sterzo per la dima',{exact:true});
+  await compute.press('Enter');
+  await dialog.getByText(/Ovale 26 × 34 mm · Sviluppo 94,67 mm/).waitFor();
+  const first = await dialog.locator('#miter-preview polyline').first().getAttribute('points');
+  assert.equal(await dialog.locator('#miter-build-options').isVisible(),true);
+
+  await options.press('Enter');
+  await dialog.getByRole('checkbox',{name:'Usa diametri di studio'}).press('Space');
+  const lower = dialog.getByRole('spinbutton',{name:'Diametro inferiore (mm)'});
+  await lower.fill('91');
+  await compute.press('Enter');
+  assert.equal(await dialog.getByRole('button',{name:'Scarica SVG 1:1'}).isDisabled(),true);
+  assert.equal(await lower.evaluate(input => input.validity.rangeOverflow),true);
+  await lower.fill('55');
+  await dialog.getByRole('spinbutton',{name:'Diametro superiore (mm)'}).fill('48');
+  await options.press('Enter');
+  await compute.press('Enter');
+  await dialog.getByText(/Ovale 26 × 34 mm · Sterzo di studio 55 \/ 48 mm/).waitFor();
+  assert.notEqual(await dialog.locator('#miter-preview polyline').first().getAttribute('points'),first);
+  assert.equal(await dialog.locator('#miter-build-options').isVisible(),false);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-oval-mobile.png')});
+  const format = dialog.getByLabel('Formato dima');
+  await format.selectOption('pdf');
+  const [pdf] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica PDF 1:1'}).press('Enter')]);
+  assert.match(await fs.readFile(await pdf.path(),'latin1'),/Sezione 26\.00 x 34\.00 mm/);
+  const payload = await page.evaluate(() => window.__miterPayload);
+  assert.deepEqual(payload.head_diameters_mm,[55,48]);
+  assert.deepEqual(payload.document,before.document);
+  await dialog.getByLabel('Giunzione').selectOption('top_seat');
+  assert.equal(await options.isVisible(),false);
+  await compute.press('Enter');
+  await dialog.getByText(/Ovale 26 × 34 mm · Sviluppo/).waitFor();
+  assert.equal((await page.evaluate(() => window.__miterPayload)).head_diameters_mm,undefined);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
+}
+
 async function exerciseMiters(page) {
   const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -3518,9 +3568,9 @@ async function exerciseMiters(page) {
   await dialog.waitFor({state:'hidden'});
   const custom = JSON.parse(await fs.readFile(road, 'utf8'));
   custom.geometry.tube_overrides = {top_tube: {stock_length_mm:650, source:'Fixture di prova',
-    stations: [0,650].map(s_mm => ({s_mm,kind:'oval',width_mm:30,height_mm:28,wall_mm:0.8}))}};
+    stations: [0,650].map(s_mm => ({s_mm,kind:'oval',width_mm:s_mm === 0 ? 30 : 36,height_mm:28,wall_mm:0.8}))}};
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
-    name:'miter-oval.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(custom)),
+    name:'miter-tapered-source.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(custom)),
   }));
   if (!(await page.locator('#panel-tubes').evaluate(node => node.open))) {
     await openPanel(page, 'panel-tubes', 'Enter');
@@ -3528,7 +3578,7 @@ async function exerciseMiters(page) {
   await entry.press('Enter');
   await select.selectOption('top_head');
   await compute.press('Enter');
-  await page.waitForFunction(() => document.querySelector('#miter-status').textContent.includes('diametro esterno costante'));
+  await page.waitForFunction(() => document.querySelector('#miter-status').textContent.includes('sezione esterna circolare o ovale costante'));
   assert.equal(await save.isDisabled(), true);
   assert.equal(await compute.evaluate(node => node === document.activeElement), true);
   await select.selectOption('down_bb');
@@ -4718,6 +4768,13 @@ async function run() {
     await waitUntilReady(annotationsPage);
     await exerciseAnnotations(annotationsPage);
     await annotationsPage.close();
+    const ovalMiterPage = await browser.newPage({viewport:{width:390,height:844}});
+    ovalMiterPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(ovalMiterPage);
+    await ovalMiterPage.goto(studioUrl.href);
+    await waitUntilReady(ovalMiterPage);
+    await exerciseOvalMiters(ovalMiterPage);
+    await ovalMiterPage.close();
     const miterPage = await browser.newPage({viewport:{width:390,height:844}});
     miterPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(miterPage);

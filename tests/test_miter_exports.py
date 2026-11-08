@@ -1,14 +1,18 @@
 """Physical sheet sizes, shared curve coordinates and export boundaries."""
 import base64
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 import pytest
 
 from bikecraft import native_runtime
+from bikecraft.solidcraft import decode_result
 
 
 ROAD = Path('tests/fixtures/core_contract/v1/road.json')
@@ -109,3 +113,43 @@ def test_cli_writes_pdf_and_dxf_bytes():
     assert pdf_sizes(pdf)[0] == pytest.approx((215.9,279.4),abs=.001)
     dxf = subprocess.check_output([*base,'dxf'])
     assert next(dxf_polylines(dxf))[0] == 'OUTER'
+
+
+def test_oval_clock_and_perimeter_are_shared_by_svg_pdf_and_dxf():
+    document = json.loads(ROAD.with_name('oval_miter.json').read_text())
+    pdf = study(document,'pdf')
+    dxf = study(document,'dxf')
+    pdf_bytes = decode(pdf)
+    assert b'Sezione 26.00 x 34.00 mm' in pdf_bytes
+    assert pdf_sizes(pdf_bytes)[0] == pytest.approx((210,297),abs=.001)
+    assert pdf['clock_wrap_mm'] == dxf['clock_wrap_mm']
+    clock = dxf['clock_wrap_mm']
+    lines = list(dxf_polylines(decode(dxf)))
+    assert [line[0][0] for layer,line in lines if layer == 'CLOCK'] == pytest.approx(clock,abs=1e-6)
+    assert lines[0][1][-1][0] == pytest.approx(clock[-1],abs=1e-6)
+    svg_offsets = re.findall(r'<path d="M([0-9.]+),30 V', pdf['template_svg'])
+    assert [float(value)-10 for value in svg_offsets] == pytest.approx(clock,abs=1e-6)
+    vertical = re.findall(rb'([0-9.]+) ([0-9.]+) m\s+\1 ([0-9.]+) l',pdf_bytes)
+    x_values = [float(x)*MM_PER_POINT for x,top,bottom in vertical
+                if (float(top)-float(bottom))*MM_PER_POINT > 10]
+    assert x_values[:5] == pytest.approx([12+s for s in clock],abs=.001)
+
+
+@pytest.mark.asyncio
+async def test_oval_taper_pdf_agrees_between_cli_and_mcp():
+    path = ROAD.with_name('oval_miter.json')
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'miter', str(path), 'top_head',
+           '--head-diameters','55','48','--format','pdf']
+    expected = subprocess.check_output(cli,env=env)
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            report = decode_result(await session.call_tool('frame_miter', {
+                'document':json.loads(path.read_text()), 'joint':'top_head',
+                'head_diameters_mm':[55,48], 'output':'pdf',
+            }))
+    assert report['source']['outside_section']['kind'] == 'oval'
+    assert report['target']['diameter_basis'] == 'explicit_analysis_input'
+    assert decode(report) == expected

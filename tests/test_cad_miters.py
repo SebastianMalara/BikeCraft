@@ -10,7 +10,7 @@ import pytest
 from bikecraft import cad_updates, miters_cad, native_runtime
 from bikecraft.assembly import AssemblyDocument
 from bikecraft.build_jobs import BuildJobs, JobConflict
-from bikecraft.solidcraft import BuildValidationError, compile_assembly, compile_frame, validate_step_roundtrip
+from bikecraft.solidcraft import BuildValidationError, build_frame, compile_assembly, compile_frame, validate_step_roundtrip
 from bikecraft.specifications import load_document
 
 
@@ -139,3 +139,17 @@ def test_miter_jobs_verify_exports_revisions_and_option_snapshot(tmp_path):
     assert 'top_tube' in update['result']['update_summary']['preserved']
     (tmp_path/update['job_id']/'build-options.json').write_text('{"miter_joints":["down_bb"]}')
     assert jobs.status(update['job_id'])['error']['code'] == 'artifact_corrupt'
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_oval_seat_cut_survives_native_and_step_reopen(tmp_path):
+    document = load_document(fixture('oval_miter'))
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=['top_seat'])
+    proof = json.loads((Path(result['directory'])/'validation.json').read_text())
+    top = next(row for row in proof['tube_checks'] if row['body']=='top_tube')
+    assert top['relative_error'] <= .001
+    for stage in ('native_roundtrip','step_roundtrip'):
+        reopened = next(row for row in proof[stage]['body_checks'] if row['body']=='top_tube')
+        assert reopened['shells'] == 1 and reopened['miter_topology_passed']

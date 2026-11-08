@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 use crate::{CoreError, CoreResult};
 
 type Point = [f64; 2];
-const CLOCK: [f64; 5] = [0., 0.25, 0.5, 0.75, 1.];
 const OVERLAP: f64 = 15.;
 const MARGIN: f64 = 12.;
 const TOP: f64 = 50.;
@@ -74,6 +73,7 @@ pub(crate) struct Template<'a> {
     label: &'a str,
     touches_edge: bool,
     width: f64,
+    clock: [f64; 5],
     depth: f64,
     outer: Vec<Point>,
     inner: Vec<Point>,
@@ -83,7 +83,7 @@ impl<'a> Template<'a> {
     pub(crate) fn new(
         label: &'a str,
         touches_edge: bool,
-        width: f64,
+        clock: [f64; 5],
         outer: Vec<Point>,
         inner: Vec<Point>,
     ) -> Self {
@@ -91,17 +91,29 @@ impl<'a> Template<'a> {
         Self {
             label,
             touches_edge,
-            width,
+            width: clock[4],
+            clock,
             depth,
             outer,
             inner,
         }
     }
 
-    pub(crate) fn export(&self, format: Export, joint: &str, stock: &str, diameter: f64) -> Value {
+    pub(crate) fn export(
+        &self,
+        format: Export,
+        joint: &str,
+        stock: &str,
+        [width, height]: Point,
+    ) -> Value {
         match format {
             Export::Pdf(paper) => {
-                let (bytes, tiles) = self.pdf(paper, stock, diameter);
+                let section = if (width - height).abs() <= 1e-8 {
+                    format!("Diametro {width:.2} mm")
+                } else {
+                    format!("Sezione {width:.2} x {height:.2} mm")
+                };
+                let (bytes, tiles) = self.pdf(paper, stock, &section);
                 json!({
                     "format":"pdf", "paper":paper.id(), "pages":tiles.count(),
                     "tile_columns":tiles.columns, "tile_rows":tiles.rows,
@@ -135,7 +147,7 @@ impl<'a> Template<'a> {
         let _ = write!(
             svg,
             r#"<text x="10" y="27">Alto</text><text x="{:.6}" y="27" text-anchor="middle">Basso</text><text x="{:.6}" y="27" text-anchor="end">Alto</text></g><g fill="none" stroke-width="0.25">"#,
-            10. + width / 2.,
+            10. + self.clock[2],
             10. + width
         );
         for (path, dash) in [
@@ -150,8 +162,8 @@ impl<'a> Template<'a> {
         }
         let bottom = depth + 35.;
         let ruler = bottom + 9.;
-        for fraction in CLOCK {
-            let x = 10. + width * fraction;
+        for offset in self.clock {
+            let x = 10. + offset;
             let _ = write!(
                 svg,
                 r##"<path d="M{x:.6},30 V{bottom:.6}" stroke="#6c7771" stroke-dasharray="1 1"/>"##
@@ -188,8 +200,7 @@ impl<'a> Template<'a> {
         out.push_str("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
         dxf_path(&mut out, "OUTER", &self.outer);
         dxf_path(&mut out, "INNER", &self.inner);
-        for fraction in CLOCK {
-            let x = self.width * fraction;
+        for x in self.clock {
             dxf_path(&mut out, "CLOCK", &[[x, 0.], [x, self.depth + 5.]]);
         }
         let scale_y = self.depth + 14.;
@@ -201,7 +212,7 @@ impl<'a> Template<'a> {
         out
     }
 
-    fn pdf(&self, paper: Paper, stock: &str, diameter: f64) -> (Vec<u8>, Tiles) {
+    fn pdf(&self, paper: Paper, stock: &str, section: &str) -> (Vec<u8>, Tiles) {
         let tiles = Tiles::new(paper, self.width, self.depth + 5.);
         let mut pdf = Pdf::new();
         pdf.set_version(1, 7);
@@ -228,13 +239,13 @@ impl<'a> Template<'a> {
                 .contents(stream_ref);
             page.resources().fonts().pair(Name(b"F1"), font);
             page.finish();
-            let content = self.pdf_page(&tiles, index, stock, diameter);
+            let content = self.pdf_page(&tiles, index, stock, section);
             pdf.stream(stream_ref, &content);
         }
         (pdf.finish(), tiles)
     }
 
-    fn pdf_page(&self, tiles: &Tiles, index: usize, stock: &str, diameter: f64) -> pdf_writer::Buf {
+    fn pdf_page(&self, tiles: &Tiles, index: usize, stock: &str, section: &str) -> pdf_writer::Buf {
         let mut content = Content::new();
         let [width, height] = tiles.paper.size();
         let col = index % tiles.columns;
@@ -255,10 +266,10 @@ impl<'a> Template<'a> {
             height - 24.,
             9.,
             &format!(
-                "{}  |  Grezzo {}  |  Diametro {:.2} mm  |  Sviluppo {:.3} mm",
+                "{}  |  Grezzo {}  |  {}  |  Sviluppo {:.3} mm",
                 tiles.paper.id().to_ascii_uppercase(),
                 stock,
-                diameter,
+                section,
                 self.width,
             ),
         );
@@ -306,8 +317,7 @@ impl<'a> Template<'a> {
             .set_stroke_gray(0.55)
             .set_line_width(pt(0.18))
             .set_dash_pattern([pt(1.), pt(1.)], 0.);
-        for fraction in CLOCK {
-            let x = self.width * fraction;
+        for x in self.clock {
             pdf_path(
                 &mut content,
                 [project([x, 0.]), project([x, self.depth + 5.])],
@@ -321,8 +331,8 @@ impl<'a> Template<'a> {
         content.set_dash_pattern([pt(1.5), pt(1.)], 0.);
         pdf_path(&mut content, self.inner.iter().copied().map(project));
         content.restore_state();
-        for (fraction, label) in [(0., "ALTO"), (0.5, "BASSO"), (1., "ALTO")] {
-            let x = self.width * fraction;
+        for (index, label) in [(0, "ALTO"), (2, "BASSO"), (4, "ALTO")] {
+            let x = self.clock[index];
             if row == 0 && x >= x0 && x <= x0 + view_w {
                 let place = (MARGIN + x - x0 - 3.).clamp(MARGIN, width - MARGIN - 10.);
                 pdf_text(&mut content, place, top + 2., 7., label);

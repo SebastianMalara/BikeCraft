@@ -225,7 +225,7 @@ impl Cut {
 struct Finished {
     pointwise_span_mm: [f64; 2],
     axial_envelope_mm: f64,
-    sample_step_deg: f64,
+    sample_step_deg: Option<f64>,
 }
 
 fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Finished> {
@@ -271,7 +271,7 @@ fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Fin
     Some(Finished {
         pointwise_span_mm: [min, max],
         axial_envelope_mm: length - shallowest(a)? - shallowest(b)?,
-        sample_step_deg: start["sample_step_deg"].as_f64()?,
+        sample_step_deg: start["sample_step_deg"].as_f64(),
     })
 }
 

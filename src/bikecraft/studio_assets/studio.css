@@ -487,3 +487,6 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #rider-gif-controls { min-width: 0; }
 #rider-gif-controls .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
 #rider-gif-controls .choice input { width: auto; margin: 0; accent-color: #24533d; }
+#miter-head-diameters { min-width: 0; }
+#miter-head-options .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
+#miter-head-options .choice input { width: auto; margin: 0; accent-color: #24533d; }

@@ -110,7 +110,7 @@ Questo rende utilizzabile un primo flusso di distinta, senza sommare i volumi so
 
 ### Sgolature · avanzamento della quarta tappa
 
-Studio, CLI e MCP restituiscono i contorni di quattro giunzioni, con orientamento, spessore variabile e dime SVG, PDF e DXF in millimetri. L’uscita sul bordo dello sterzo è visibile. Per il capo inferiore dell’obliquo si può calcolare anche il profilo composto sul movimento e sul piantone. I tagli opzionali conservano corpi separati e sono verificati nel nativo e nello STEP riaperti. La vista Officina esporta coordinate di attrezzaggio generico e distinta con grezzo, rifili e misure dei tagli disponibili. Restano la stampa fisica, le fixture commerciali e il perimetro completo di giunzioni e sezioni. [Sgolature](miter-templates.md) · [Quote d’officina](workshop-report.md)
+Studio, CLI e MCP restituiscono i contorni di quattro giunzioni, con sorgenti tonde o ellittiche diritte a sezione costante, orientamento, spessore variabile e dime SVG, PDF e DXF in millimetri. L’uscita sul bordo dello sterzo è visibile. Per il capo inferiore dell’obliquo si può calcolare anche il profilo composto sul movimento e sul piantone. I tagli opzionali conservano corpi separati e sono verificati nel nativo e nello STEP riaperti. La vista Officina esporta coordinate di attrezzaggio generico e distinta con grezzo, rifili e misure dei tagli disponibili. Restano la stampa fisica, le fixture commerciali e il perimetro completo di giunzioni e sezioni. [Sgolature](miter-templates.md) · [Quote d’officina](workshop-report.md)
 
 ### Consolidamento BC-005 · Revisioni CAD e identità native
 

@@ -1,7 +1,7 @@
 """Compile and validate optional finite-envelope cuts on frame joints."""
 import math
 
-from . import native_runtime
+from . import native_runtime, tubing_cad
 from .geometry import add, cross, norm, radial_axis, scale, sub, unit
 from .steering import dot
 
@@ -137,7 +137,7 @@ def mating_shells(spec, geometry, joints):
     return volumes
 
 
-def stock_bounds(tube, cuts):
+def stock_bounds(tube, cuts, custom_tube=None):
     """Full stock envelope and extremal planes that the finite cutters cannot reach."""
     start, end = tube['start'], tube['end']
     length = norm(sub(end, start))
@@ -145,14 +145,17 @@ def stock_bounds(tube, cuts):
     radius = tube['stock']['od'] / 2
     start_intact = min(cut['source_axis_interval_mm'][0] for cut in cuts) > 1e-6
     end_intact = max(cut['source_axis_interval_mm'][1] for cut in cuts) < length - 1e-6
-    bounds = {'min':[], 'max':[], 'min_anchored':[], 'max_anchored':[]}
-    for a, b, component in zip(start, end, axis):
-        projection = radius * math.sqrt(max(0, 1 - component**2))
-        bounds['min'].append(min(a, b) - projection)
-        bounds['max'].append(max(a, b) + projection)
+    if custom_tube is None:
+        extents = [radius * math.sqrt(max(0, 1 - component**2)) for component in axis]
+        bounds = {'min':[min(a, b) - r for a, b, r in zip(start, end, extents)],
+                  'max':[max(a, b) + r for a, b, r in zip(start, end, extents)]}
+    else:
+        bounds = tubing_cad.section_envelope(custom_tube)
+    bounds.update(min_anchored=[], max_anchored=[])
+    for component in axis:
         if abs(component) <= 1e-10:
             # No longitudinal variation on this axis. Either intact end
-            # retains the full circular extent.
+            # retains the full section extent.
             lo = hi = start_intact or end_intact
         else:
             lo, hi = (start_intact, end_intact) if component > 0 else (end_intact, start_intact)
