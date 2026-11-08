@@ -204,7 +204,7 @@ def assembly_rider(document: dict, configuration: dict | None) -> dict:
     return native_runtime.run("assembly.rider", {"document": document, "configuration": configuration})
 
 
-def _fit_payload(document: dict, scheme: dict | None, measurements: dict | None) -> dict:
+def _fit_payload(document: dict, scheme: dict | Literal["rider-direct"] | None, measurements: dict | None) -> dict:
     payload = {"document": document}
     if scheme is not None:
         payload["scheme"] = scheme
@@ -214,13 +214,13 @@ def _fit_payload(document: dict, scheme: dict | None, measurements: dict | None)
 
 
 @mcp.tool()
-def project_fit(document: dict, scheme: dict | None = None,
+def project_fit(document: dict, scheme: dict | Literal["rider-direct"] | None = None,
                 measurements: dict[str, StrictFloat | None] | None = None) -> dict:
     """Compare fit targets from a reference bicycle or user-defined affine fit scheme in mm.
 
-    Omit scheme for the reference-bicycle scheme and its measurement IDs. The report
-    lists current, target and delta, missing or estimated inputs, and whether each
-    target can be applied through the project solver. This tool does not edit the document.
+    Omit scheme for reference-bicycle measurements or use "rider-direct" for
+    direct rider measurements. The report lists current, target and delta,
+    missing or estimated inputs, and whether each target can be applied. This tool does not edit the document.
     """
     return native_runtime.run("project.fit", _fit_payload(document, scheme, measurements))
 
@@ -228,11 +228,11 @@ def project_fit(document: dict, scheme: dict | None = None,
 @mcp.tool()
 def project_fit_apply(
     document: dict,
-    target: Literal["saddle_height", "saddle_xy", "handlebar_xy", "hands_xy", "crank_length"],
-    scheme: dict | None = None,
+    target: Literal["saddle_height", "saddle_xy", "handlebar_xy", "hands_xy", "crank_length", "rider_anatomy"],
+    scheme: dict | Literal["rider-direct"] | None = None,
     measurements: dict[str, StrictFloat | None] | None = None,
 ) -> dict:
-    """Return a project with one fit target applied through its geometry and component constraints."""
+    """Apply one fit target. Rider anatomy merges its measured lengths into the saved rider configuration."""
     return native_runtime.run("project.fit.apply", {
         **_fit_payload(document, scheme, measurements), "target": target,
     })

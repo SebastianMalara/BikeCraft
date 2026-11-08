@@ -1,5 +1,6 @@
 const axisNames = {x:"X", z:"Z", distance:"Distanza", length:"Lunghezza"};
 const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2});
+const formulaNumber = value => String(value).replace(".", ",");
 const signed = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2, signDisplay:"exceptZero"});
 const adjustments = {
   saddle_height:"L’altezza pilota l’estensione del reggisella.",
@@ -7,6 +8,7 @@ const adjustments = {
   handlebar_xy:"Il centro manubrio diventa una quota pilotante della geometria anteriore.",
   hands_xy:"La posizione delle mani diventa una quota pilotante della geometria anteriore.",
   crank_length:"La lunghezza aggiorna la trasmissione e le quote che dipendono dall’asse del pedale.",
+  rider_anatomy:"Salva queste misure nel manichino. Le altre impostazioni del ciclista restano disponibili in Studia la postura.",
 };
 
 function explain(message) {
@@ -30,6 +32,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     get("controls").disabled = pending || !scheme;
     get("close").disabled = pending;
     get("apply").disabled = pending || !ready || !result?.can_apply;
+    get("apply").textContent = select.value === "rider_anatomy" ? "Salva misure del manichino" : "Applica quota";
   }
 
   function showError(message = "") {
@@ -41,6 +44,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   function invalidate() {
     result = undefined;
     get("result").hidden = true;
+    get("origins").open = false;
     get("status").textContent = "";
     showError();
     sync();
@@ -107,10 +111,10 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     const entries = [];
     for (const [index, axis] of row.axes.entries()) {
       const name = document.createElement("dt");
-      name.textContent = axisNames[axis];
+      name.textContent = row.axis_labels?.[axis] ?? axisNames[axis];
       const value = document.createElement("dd");
       const mm = (numbers, formatter = format) =>
-        numbers ? formatter.format(numbers[index]) + " mm" : "—";
+        numbers?.[index] != null ? formatter.format(numbers[index]) + " mm" : "—";
       value.textContent = "Attuale " + mm(row.current_mm) + " · Obiettivo " + mm(row.target_mm)
         + " · Scarto " + mm(row.delta_mm, signed);
       entries.push(name, value);
@@ -118,6 +122,9 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     get("comparison").replaceChildren(...entries);
     const inputLabel = id => scheme.inputs.find(input => input.id === id).label;
     const notes = [
+      row.current_basis === "example_rider" ? "I valori attuali sono misure di esempio." : "",
+      row.id === "rider_anatomy" && row.can_apply && !current().assembly_version
+        ? "Il salvataggio crea un assieme con le ruote generiche del progetto." : "",
       explain(row.reason),
       row.missing.length ? "Misure mancanti: " + row.missing.map(inputLabel).join(", ") + "." : "",
       ...row.estimated.map(id => "Stima: " + inputLabel(id) + " · " + format.format(readings[id].value_mm)
@@ -125,6 +132,23 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       row.can_apply ? adjustments[row.id] : "",
     ];
     get("result-note").textContent = notes.filter(Boolean).join(" ");
+    get("origins").hidden = row.id !== "rider_anatomy";
+    if (row.id === "rider_anatomy") {
+      const items = row.axes.map(axis => {
+        const formula = scheme.targets[row.id][axis];
+        const terms = Object.entries(formula.terms).map(([id, coefficient]) => {
+          const reading = readings[id];
+          const origin = !reading ? "mancante" : formulaNumber(reading.value_mm) + " mm, "
+            + (reading.basis === "estimated" ? "stimata" : "inserita");
+          return formulaNumber(coefficient) + " × " + inputLabel(id) + " (" + origin + ")";
+        });
+        if (formula.offset_mm || !terms.length) terms.unshift(formulaNumber(formula.offset_mm) + " mm");
+        const item = document.createElement("li");
+        item.textContent = row.axis_labels[axis] + " = " + terms.join(" + ");
+        return item;
+      });
+      get("origin-list").replaceChildren(...items);
+    }
     get("result-title").textContent = row.label;
     get("result").hidden = false;
   }
@@ -183,10 +207,12 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       sync();
     }
   });
-  get("reset").addEventListener("click", async () => {
-    await loadScheme();
+  async function usePreset(preset) {
+    await loadScheme(preset);
     if (scheme && get("error").hidden && dialog.open) select.focus();
-  });
+  }
+  get("reset").addEventListener("click", () => void usePreset());
+  get("rider-direct").addEventListener("click", () => void usePreset("rider-direct"));
   get("export").addEventListener("click", () =>
     download(JSON.stringify(scheme, null, 2) + "\n", "application/json", "schema-fit.json"));
   get("apply").addEventListener("click", async () => {
@@ -195,7 +221,11 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     sync();
     try {
       const applied = await apply({...payload(), target:result.id}, failure => showError(failure.message));
-      if (applied && dialog.open) await compare("Quota applicata. Puoi annullarla dalla cronologia del progetto.");
+      if (applied && dialog.open) {
+        await compare(select.value === "rider_anatomy"
+          ? "Misure salvate nel manichino. Puoi annullare dalla cronologia del progetto."
+          : "Quota applicata. Puoi annullarla dalla cronologia del progetto.");
+      }
     } finally {
       pending = false;
       sync();

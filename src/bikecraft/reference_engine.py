@@ -202,7 +202,7 @@ class AssemblyRider(DocumentPayload):
 
 
 class ProjectFit(DocumentPayload):
-    scheme: dict[str, Any] | None = None
+    scheme: dict[str, Any] | Literal['rider-direct'] | None = None
     measurements: dict[str, Any] | None = None
 
 

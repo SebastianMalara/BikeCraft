@@ -188,7 +188,9 @@ P88 passa a parziale. Studio, CLI e MCP salvano e riaprono revisioni locali immu
 
 ## Incremento BC-016 · Fit assistito
 
-P65 passa a parziale. Studio, CLI e MCP confrontano e applicano quote di sella, cockpit e pedivella da rilievi o formule affini personalizzate. Il rapporto distingue misure inserite, stimate e mancanti. Le prove coprono stima e sostituzione con una misura, scarti, blocchi, applicazione e riapertura. Restano preset antropometrici e diagrammi di misura, altre quote e collegamento fra le formule e le misure anatomiche del manichino. Il confronto usa la documentazione pubblica e il registro diretto resta **1/90**. [Contratto](fit-advisor.md) · [Guida BikeCAD](https://www.bikecad.ca/fit_advisor)
+P65 passa a parziale. Studio, CLI e MCP confrontano e applicano quote di sella, cockpit e pedivella da rilievi o formule affini personalizzate. Il rapporto distingue misure inserite, stimate e mancanti. Le prove coprono stima e sostituzione con una misura, scarti, blocchi, applicazione e riapertura. Restano preset antropometrici e diagrammi di misura, altre quote e il confronto numerico diretto. Il confronto usa la documentazione pubblica e il registro diretto resta **1/90**. [Contratto](fit-advisor.md) · [Guida BikeCAD](https://www.bikecad.ca/fit_advisor)
+
+Studio, CLI e MCP possono anche compilare le misure del manichino da uno schema di rilievo diretto o da formule affini personalizzate. L’anteprima mostra valori parziali e origine degli input. L’applicazione aggiorna le sole misure dello schema. Le prove leggono le lunghezze risultanti nella posa del manichino e confrontano la geometria della bici prima e dopo. P65 resta parziale per il perimetro anatomico, le altre quote e il confronto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](fit-advisor.md#misure-del-manichino) · [Anatomia in BikeCAD](https://www.bikecad.ca/rider_anatomy)
 
 ## Incremento BC-016 · Postura e pedalata
 

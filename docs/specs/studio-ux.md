@@ -529,3 +529,9 @@ Verificati apertura e azioni da tastiera, confronto prima dell’applicazione, i
 **Sella → Studia la postura** mostra la fase e l’inclinazione del busto per prime. Le misure anatomiche e il profilo del piede sono in sezioni richiudibili. Il dialogo indica i componenti da aggiungere quando mancano gli appoggi. Il grafico distingue i lati anche dal tratteggio e le quote leggibili riportano angoli e appoggi fuori portata. Un errore mantiene le misure modificabili e disabilita salvataggio e download. Le impostazioni si salvano nel progetto con un’azione annullabile. La fase resta temporanea.
 
 Verificati tastiera, ritorno del focus, componenti mancanti e recupero, profilo con fasi duplicate e correzione, download, annulla/ripeti, riapertura e rimozione, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](rider-study.md) · [Dialogo a 390 px](../images/rider-study-mobile.png)
+
+### Dal fit al manichino
+
+**Fit assistito → Schema e formule personalizzate → Usa rilievo del ciclista** apre le misure anatomiche. Gli schemi personalizzati possono usare misure stimate e mostrare risultati parziali. **Origine delle quote del manichino** raccoglie le formule e la provenienza dei dati in una sezione richiudibile. L’azione di salvataggio richiede un risultato completo e valido. I valori applicati si ritrovano in **Studia la postura**.
+
+Verificati tastiera, misura mancante, schema personalizzato con stima, visualizzazione dell’origine, applicazione, lettura in Postura, annullamento, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](fit-advisor.md#misure-del-manichino) · [Dialogo a 390 px](../images/fit-anatomy-mobile.png)

@@ -4,6 +4,8 @@ Apri **Sella → Studia la postura** con sella, cockpit e trasmissione già mont
 
 **Scarica studio** include pose, riferimenti, configurazione e campionamento. **Salva nel progetto** conserva le impostazioni del manichino nel JSON e registra una modifica annullabile. La fase selezionata nel dialogo è temporanea. All’apertura la posa parte dalla fase della trasmissione. **Rimuovi impostazioni** ripristina l’assenza del manichino salvato.
 
+Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa [Fit assistito](fit-advisor.md#misure-del-manichino). Le misure salvate dal fit compaiono negli stessi campi del manichino.
+
 ## Convenzioni del modello
 
 - **Coordinate**. Origine al BB, X verso l’anteriore e Z in alto nel riferimento del telaio. Gli angoli della pedivella partono dalla posizione orizzontale in avanti e crescono verso l’alto. Le due pedivelle hanno 180° di differenza.

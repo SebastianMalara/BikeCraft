@@ -1086,6 +1086,68 @@ async function exerciseRider(page) {
   await close.press('Enter');
 }
 
+async function exerciseFitAnatomy(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  await openPanel(page,'panel-drivetrain','Enter');
+  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await openPanel(page,'panel-seating','Enter');
+  await page.getByRole('button',{name:'Fit assistito'}).press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Fit assistito'});
+  const advanced = dialog.getByText('Schema e formule personalizzate',{exact:true});
+  await advanced.press('Enter');
+  await dialog.getByRole('button',{name:'Usa rilievo del ciclista'}).press('Enter');
+  await dialog.getByText('Rilievo diretto del ciclista',{exact:true}).waitFor();
+  assert.equal(await dialog.locator('#fit-measurements input').count(),5);
+  await dialog.getByLabel('Anca–ginocchio (mm)',{exact:true}).fill('455');
+  const compare = dialog.getByRole('button',{name:'Confronta quota'});
+  const apply = dialog.getByRole('button',{name:'Salva misure del manichino'});
+  await compare.press('Enter');
+  await dialog.getByText(/Misure mancanti:/).waitFor();
+  await dialog.getByText(/Obiettivo 455 mm/).waitFor();
+  assert.equal(await apply.isDisabled(),true);
+
+  const schema = {
+    version:1, name:'Schema di prova del ciclista',
+    inputs:[{id:'inseam',label:'Cavallo'},
+      {id:'shank',label:'Gamba inferiore',estimate:{from:'inseam',factor:0.5}}],
+    targets:{rider_anatomy:{
+      thigh_mm:{offset_mm:35,terms:{inseam:0.5}},
+      shank_mm:{terms:{shank:1}},
+    }},
+  };
+  await dialog.getByLabel('Apri schema JSON').setInputFiles({
+    name:'fit-rider.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(schema)),
+  });
+  await dialog.getByLabel('Cavallo (mm)',{exact:true}).fill('840');
+  await advanced.press('Enter');
+  await compare.press('Enter');
+  await dialog.getByText(/Stima: Gamba inferiore · 420 mm/).waitFor();
+  await dialog.getByText('Origine delle quote del manichino',{exact:true}).press('Enter');
+  await dialog.getByText(/35 mm \+ 0,5 × Cavallo \(840 mm, inserita\)/).waitFor();
+  await dialog.getByText(/Gamba inferiore \(420 mm, stimata\)/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-fit-anatomy-mobile.png')});
+
+  const updated = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.getByRole('status').filter({hasText:'Misure salvate nel manichino'}).waitFor();
+  assert.equal(updated.document.rider.thigh_mm,455);
+  assert.equal(updated.document.rider.shank_mm,420);
+  assert.deepEqual(updated.document.drivetrain,bike.document.drivetrain);
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-fit');
+  await page.getByRole('button',{name:'Studia la postura'}).press('Enter');
+  const rider = page.getByRole('dialog',{name:'Postura e pedalata'});
+  await rider.getByRole('status').filter({hasText:'Impostazioni presenti nel progetto'}).waitFor();
+  await rider.getByText('Misure e riferimenti del ciclista',{exact:true}).press('Enter');
+  assert.equal(await rider.getByLabel('Anca–ginocchio (mm)',{exact:true}).inputValue(),'455');
+  assert.equal(await rider.getByLabel('Ginocchio–caviglia (mm)',{exact:true}).inputValue(),'420');
+  await rider.getByRole('button',{name:'Chiudi'}).press('Enter');
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document,bike.document);
+}
+
 async function exerciseFit(page) {
   const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../examples/gravel-seating.json')));
@@ -4430,6 +4492,13 @@ async function run() {
     await waitUntilReady(riderPage);
     await exerciseRider(riderPage);
     await riderPage.close();
+    const fitAnatomyPage = await browser.newPage({viewport:{width:390,height:844}});
+    fitAnatomyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(fitAnatomyPage);
+    await fitAnatomyPage.goto(studioUrl.href);
+    await waitUntilReady(fitAnatomyPage);
+    await exerciseFitAnatomy(fitAnatomyPage);
+    await fitAnatomyPage.close();
     const fitPage = await browser.newPage({viewport:{width:390,height:844}});
     fitPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(fitPage);

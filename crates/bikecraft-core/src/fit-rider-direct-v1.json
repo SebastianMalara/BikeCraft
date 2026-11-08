@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Rilievo diretto del ciclista",
+  "inputs": [
+    {"id": "thigh", "label": "Anca–ginocchio"},
+    {"id": "shank", "label": "Ginocchio–caviglia"},
+    {"id": "torso", "label": "Anca–spalla"},
+    {"id": "upper_arm", "label": "Spalla–gomito"},
+    {"id": "forearm", "label": "Gomito–presa"}
+  ],
+  "targets": {
+    "rider_anatomy": {
+      "thigh_mm": {"terms": {"thigh": 1}},
+      "shank_mm": {"terms": {"shank": 1}},
+      "torso_mm": {"terms": {"torso": 1}},
+      "upper_arm_mm": {"terms": {"upper_arm": 1}},
+      "forearm_mm": {"terms": {"forearm": 1}}
+    }
+  }
+}

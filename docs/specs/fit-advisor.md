@@ -14,6 +14,12 @@ Lo schema iniziale **Rilievo bici di riferimento** trasferisce misure in millime
 
 X è positiva verso l’anteriore e Z verso l’alto nel riferimento del telaio. Il progetto deve avere già montato il componente corrispondente. La prova rifiuta le modifiche che violano i vincoli esistenti o non raggiungono l’obiettivo. Per riprodurre più misure, applicare una quota alla volta e ricontrollare gli scarti dopo ogni modifica.
 
+## Misure del manichino
+
+In **Schema e formule personalizzate → Usa rilievo del ciclista** trovi cinque distanze tra punti anatomici. Inseriscile in millimetri e confronta i valori. **Origine delle quote del manichino** mostra formula, valore di ogni input e se è stato inserito, stimato o manca. Le quote calcolabili compaiono anche quando altre sono incomplete. **Salva misure del manichino** si abilita quando tutto il gruppo è valido e lo salva in una singola modifica annullabile.
+
+Nel progetto vengono aggiornate le sole misure comprese nello schema. Restano disponibili inclinazione del busto, profilo del piede e ogni altro valore già salvato. Al primo utilizzo, i campi fuori dallo schema partono dai valori di esempio del manichino. Puoi salvare le misure anche prima di montare i componenti e ritrovarle in [Studia la postura](rider-study.md) quando ci sono gli appoggi. Se il file contiene solo il telaio, il salvataggio crea un assieme con le ruote generiche ricavate dal progetto.
+
 ## Schemi personalizzati
 
 Il valore di ogni formula è `offset_mm + somma(coefficienti × misure)`. Un offset con `terms: {}` esprime una quota fissa. Le formule possono usare misure del corpo, di una bici o di un banco, definite dall’autore dello schema. Una misura può essere stimata da una sola altra misura inserita esplicitamente. Una misura fornita ha precedenza sulla propria stima. Le stime sono visibili nel risultato e non si propagano in catena. Gli obiettivi senza tutti gli input rimangono in sospeso.
@@ -35,15 +41,18 @@ Questo schema sintetico illustra il formato. I coefficienti servono come test de
 }
 ```
 
-Gli ID sono univoci, fino a 40 caratteri fra lettere minuscole ASCII, cifre e underscore. Lo schema accetta fino a 24 misure. Le chiavi in `targets` sono `saddle_height` (campo `distance`), `saddle_xy`, `handlebar_xy`, `hands_xy` (campi `x` e `z`), `crank_length` (campo `length`). I coefficienti sono limitati a ±100, le misure e gli offset a ±10.000 mm. I limiti del progetto continuano a valere.
+Gli ID sono univoci, fino a 40 caratteri fra lettere minuscole ASCII, cifre e underscore. Lo schema accetta fino a 24 misure. Le chiavi in `targets` sono `saddle_height` (campo `distance`), `saddle_xy`, `handlebar_xy`, `hands_xy` (campi `x` e `z`), `crank_length` (campo `length`) e `rider_anatomy`. I coefficienti sono limitati a ±100, le misure e gli offset a ±10.000 mm. I limiti del progetto continuano a valere.
+
+Per `rider_anatomy` scegli uno o più campi in millimetri fra `thigh_mm`, `shank_mm`, `torso_mm`, `upper_arm_mm`, `forearm_mm`, `hip_x_mm`, `hip_z_mm`, `ankle_from_heel_mm`, `ankle_above_sole_mm`, `nominal_foot_mm` e `nominal_heel_to_pedal_mm`. Ogni campo ha la stessa struttura di formula dell’esempio. Con il rilievo diretto gli ID di ingresso sono `thigh`, `shank`, `torso`, `upper_arm` e `forearm`.
 
 ## CLI e MCP
 
 ```sh
 bikecraft fit progetto.json --scheme schema.json --measurements misure.json
 bikecraft fit progetto.json --scheme schema.json --measurements misure.json --apply saddle_height > progetto-fit.json
+bikecraft fit progetto.json --scheme-preset rider-direct --measurements misure.json --apply rider_anatomy > progetto-rider.json
 ```
 
-`misure.json` associa gli ID a valori numerici in millimetri. Omettere `--scheme` per usare il rilievo della bici di riferimento. `project_fit` restituisce il rapporto. `project_fit_apply` restituisce il documento aggiornato per una singola `target`. I tre canali usano lo stesso motore.
+`misure.json` associa gli ID a valori numerici in millimetri. Omettere `--scheme` per usare il rilievo della bici di riferimento. `project_fit` restituisce il rapporto e accetta `scheme="rider-direct"` o un oggetto con formule personalizzate. `project_fit_apply` restituisce il documento aggiornato per una singola `target`. I tre canali usano lo stesso motore.
 
-P65 rimane parziale. Restano preset antropometrici e diagrammi di misura, trasferimento delle formule al [manichino sagittale](rider-study.md), altre quote e confronto diretto con BikeCAD Pro. [Guida Fit Advisor](https://www.bikecad.ca/fit_advisor) · [Formule personalizzate in BikeCAD](https://www.bikecad.ca/customizing_fit_formulas)
+P65 rimane parziale. Restano preset antropometrici e diagrammi di misura, altre quote e il confronto diretto con BikeCAD Pro. [Riferimento anatomico di BikeCAD](https://www.bikecad.ca/rider_anatomy) [Guida Fit Advisor](https://www.bikecad.ca/fit_advisor) · [Formule personalizzate in BikeCAD](https://www.bikecad.ca/customizing_fit_formulas)

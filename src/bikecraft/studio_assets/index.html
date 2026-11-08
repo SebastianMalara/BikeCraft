@@ -1766,10 +1766,11 @@
         <button id="fit-calculate" class="primary" type="submit">Confronta quota</button>
         <details id="fit-scheme-details" class="advanced-controls">
           <summary>Schema e formule personalizzate</summary>
-          <p>Le misure sono in millimetri. Lo schema iniziale riprende le quote di una bici già misurata.</p>
+          <p>Misure in millimetri. Scegli uno schema di rilievo per la bici o il ciclista, oppure apri le tue formule.</p>
           <label>Apri schema JSON<input id="fit-file" type="file" accept=".json,application/json"></label>
           <div class="actions">
             <button id="fit-export" type="button">Scarica schema</button>
+            <button id="fit-rider-direct" type="button">Usa rilievo del ciclista</button>
             <button id="fit-reset" type="button">Usa schema iniziale</button>
           </div>
         </details>
@@ -1781,6 +1782,10 @@
       <h3 id="fit-result-title" tabindex="-1"></h3>
       <dl id="fit-comparison"></dl>
       <p id="fit-result-note"></p>
+      <details id="fit-origins" class="advanced-controls" hidden>
+        <summary>Origine delle quote del manichino</summary>
+        <ul id="fit-origin-list"></ul>
+      </details>
     </section>
     <div class="actions">
       <button id="fit-close" type="button">Chiudi</button>

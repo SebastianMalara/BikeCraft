@@ -197,9 +197,12 @@ def _main():
     p.add_argument('--save-configuration', action='store_true', help='Return a project with the specified configuration')
     p=sub.add_parser('fit', help='Compare or apply fit targets from measured dimensions')
     p.add_argument('spec', type=Path)
-    p.add_argument('--scheme', type=Path, help='Custom fit scheme JSON')
+    schemes = p.add_mutually_exclusive_group()
+    schemes.add_argument('--scheme', type=Path, help='Custom fit scheme JSON')
+    schemes.add_argument('--scheme-preset', choices=['rider-direct'], help='Use the direct rider measurement scheme')
     p.add_argument('--measurements', type=Path, help='Measurement values by ID in mm')
-    p.add_argument('--apply', choices=['saddle_height', 'saddle_xy', 'handlebar_xy', 'hands_xy', 'crank_length'])
+    p.add_argument('--apply', choices=['saddle_height', 'saddle_xy', 'handlebar_xy', 'hands_xy',
+                                     'crank_length', 'rider_anatomy'])
     p=sub.add_parser('uci-check', help='Screen geometry against the pinned UCI mass-start road profile')
     p.add_argument('spec', type=Path)
     p.add_argument('--profile', default='uci-road-mass-2026-02')
@@ -463,6 +466,8 @@ def _main():
             path = getattr(args, field)
             if path is not None:
                 payload[field] = json.loads(path.read_text())
+        if args.scheme_preset is not None:
+            payload['scheme'] = args.scheme_preset
         if args.apply is None:
             result = native_runtime.run('project.fit', payload)
         else:

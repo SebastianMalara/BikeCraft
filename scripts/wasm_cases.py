@@ -438,6 +438,12 @@ def main():
     add('rider-variable-pitch', 'project.rider', {'document':rider_bike,'phase_deg':360,'configuration':rider_config})
     add('rider-invalid-phase', 'project.rider', {'document':rider_bike,'phase_deg':361})
     add('rider-save', 'assembly.rider', {'document':rider_bike,'configuration':rider_config})
+    anatomy = {'document':rider_bike,'scheme':'rider-direct',
+               'measurements':{'thigh':455,'shank':420,'torso':480,'upper_arm':305,'forearm':290}}
+    add('fit-rider-partial', 'project.fit', {**anatomy,'measurements':{'thigh':455}})
+    add('fit-rider-report', 'project.fit', anatomy)
+    add('fit-rider-apply', 'project.fit.apply', {**anatomy,'target':'rider_anatomy'})
+    add('fit-rider-missing', 'project.fit.apply', {**anatomy,'measurements':{},'target':'rider_anatomy'})
     add('fit-reference-report', 'project.fit', fit)
     add('fit-apply-saddle-height', 'project.fit.apply', {**fit, 'target': 'saddle_height'})
     add('fit-no-measurements', 'project.fit.apply', {'document': seated, 'target': 'saddle_height'})
@@ -682,7 +688,9 @@ def main():
     fit_results = {case['label']:case['native'] for case in requests
                    if case['request']['operation'] in ('project.fit', 'project.fit.apply')}
     for label, expected in [('fit-reference-report', True), ('fit-apply-saddle-height', True),
-                            ('fit-custom-estimate', True), ('fit-no-measurements', False)]:
+                            ('fit-custom-estimate', True), ('fit-no-measurements', False),
+                            ('fit-rider-partial', True), ('fit-rider-report', True),
+                            ('fit-rider-apply', True), ('fit-rider-missing', False)]:
         if fit_results[label]['ok'] != expected:
             raise RuntimeError('Unexpected native fit result: ' + label)
     by_label = {case['label']:case['python'] for case in requests if 'python' in case}

@@ -141,3 +141,97 @@ async def test_cli_and_real_mcp_fit_transaction(tmp_path):
             }))
     assert report == cli_report
     assert edited['document'] == cli_edited
+
+
+ANATOMY_SCHEME = {
+    'version': 1,
+    'name': 'Misure sintetiche del ciclista',
+    'inputs': [
+        {'id': 'inseam', 'label': 'Cavallo'},
+        {'id': 'lower_leg', 'label': 'Gamba inferiore',
+         'estimate': {'from': 'inseam', 'factor': 0.5}},
+        {'id': 'arm', 'label': 'Braccio'},
+    ],
+    'targets': {'rider_anatomy': {
+        'thigh_mm': {'offset_mm': 35, 'terms': {'inseam': 0.5}},
+        'shank_mm': {'terms': {'lower_leg': 1}},
+        'upper_arm_mm': {'terms': {'arm': 1}},
+    }},
+}
+
+
+def test_anatomy_preview_and_atomic_merge_into_existing_rider():
+    complete = run('assembly.drivetrain', load(SEATED))['document']
+    motion = {'phase_a_deg':90, 'pitch_a_deg':10, 'phase_b_deg':270, 'pitch_b_deg':-10}
+    document = run('assembly.rider', complete, configuration={
+        'torso_deg': 46, 'hip_x_mm': -28, 'foot_motion': motion,
+    })['document']
+    readings = {'inseam': 840}
+    payload = {'scheme': ANATOMY_SCHEME, 'measurements': readings}
+    row, = run('project.fit', document, **payload)['targets']
+    assert row['axes'] == ['thigh_mm', 'shank_mm', 'upper_arm_mm']
+    assert row['current_basis'] == 'saved_rider'
+    assert row['current_mm'] == [450, 430, 310]
+    assert row['target_mm'] == [455, 420, None]
+    assert row['delta_mm'] == [5, -10, None]
+    assert row['missing'] == ['arm'] and row['estimated'] == ['lower_leg']
+    assert not row['can_apply']
+    with pytest.raises(native_runtime.NativeCoreError, match='Mancano'):
+        run('project.fit.apply', document, **payload, target='rider_anatomy')
+
+    payload['measurements'] = {**readings, 'arm': 315}
+    candidate = run('project.fit.apply', document, **payload, target='rider_anatomy')['document']
+    assert candidate['rider'] == {**document['rider'], 'thigh_mm':455, 'shank_mm':420, 'upper_arm_mm':315}
+    assert run('assembly.solve', candidate) == run('assembly.solve', document)
+    reopened = run('document.normalize', json.loads(json.dumps(candidate)))['document']
+    observed = run('project.rider', reopened)
+    assert observed['saved'] and observed['configuration'] == candidate['rider']
+    pose = observed['pose']
+    knee = pose['right']['knee']['joint_xz_mm']
+    assert math.dist(pose['hip_xz_mm'], knee) == pytest.approx(455)
+    assert math.dist(knee, pose['right']['ankle_xz_mm']) == pytest.approx(420)
+
+
+def test_anatomy_validation_and_direct_preset_on_bare_frame():
+    document = load(ROAD)
+    inputs = {'thigh':455, 'shank':420, 'torso':480, 'upper_arm':305, 'forearm':290}
+    row, = run('project.fit', document, scheme='rider-direct', measurements=inputs)['targets']
+    assert row['current_basis'] == 'example_rider'
+    assert row['can_apply']
+    updated = run('project.fit.apply', document, scheme='rider-direct',
+                  measurements=inputs, target='rider_anatomy')['document']
+    assert updated['frame']['geometry'] == document['geometry']
+    assert updated['rider']['thigh_mm'] == 455
+    assert run('project.rider', updated)['status'] == 'missing_components'
+
+    invalid = copy.deepcopy(ANATOMY_SCHEME)
+    invalid['targets']['rider_anatomy']['torso_deg'] = {'offset_mm':45, 'terms':{}}
+    with pytest.raises(native_runtime.NativeCoreError, match='formule'):
+        run('project.fit', document, scheme=invalid)
+    row, = run('project.fit', document, scheme='rider-direct',
+               measurements={**inputs, 'thigh':0})['targets']
+    assert not row['can_apply']
+    assert 'misure del manichino' in row['reason']
+
+
+@pytest.mark.asyncio
+async def test_anatomy_direct_cli_and_mcp_agree(tmp_path):
+    path = tmp_path / 'measurements.json'
+    readings = {'thigh':465, 'shank':425, 'torso':500, 'upper_arm':310, 'forearm':300}
+    path.write_text(json.dumps(readings))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'fit', str(ROAD), '--scheme-preset',
+           'rider-direct', '--measurements', str(path)]
+    expected_report = json.loads(subprocess.check_output(cli, env=env))
+    expected_document = json.loads(subprocess.check_output([*cli, '--apply', 'rider_anatomy'], env=env))
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    payload = {'document':load(ROAD), 'scheme':'rider-direct', 'measurements':readings}
+    async with stdio_client(parameters) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            report = decode_result(await session.call_tool('project_fit', payload))
+            edited = decode_result(await session.call_tool('project_fit_apply', {
+                **payload, 'target': 'rider_anatomy',
+            }))
+    assert report == expected_report
+    assert edited['document'] == expected_document

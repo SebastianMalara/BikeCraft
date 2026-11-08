@@ -1,10 +1,24 @@
 //! User-defined affine fit schemes and explicit, solver-checked applications.
-use crate::{assembly, interfaces::vector, CoreError, CoreResult, Resources};
+use crate::{assembly, interfaces::vector, rider, CoreError, CoreResult, Resources};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_LENGTH: f64 = 10_000.;
+
+const ANATOMY_AXES: &[(&str, &str)] = &[
+    ("thigh_mm", "Anca–ginocchio"),
+    ("shank_mm", "Ginocchio–caviglia"),
+    ("torso_mm", "Anca–spalla"),
+    ("upper_arm_mm", "Spalla–gomito"),
+    ("forearm_mm", "Gomito–presa"),
+    ("hip_x_mm", "Anca X dalla sella"),
+    ("hip_z_mm", "Anca Z dalla sella"),
+    ("ankle_from_heel_mm", "Caviglia dal tallone"),
+    ("ankle_above_sole_mm", "Caviglia dalla suola"),
+    ("nominal_foot_mm", "Lunghezza piede nominale"),
+    ("nominal_heel_to_pedal_mm", "Tallone–pedale nominale"),
+];
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Ord, PartialOrd)]
 #[serde(rename_all = "snake_case")]
@@ -14,6 +28,7 @@ enum Target {
     HandlebarXy,
     HandsXy,
     CrankLength,
+    RiderAnatomy,
 }
 
 impl Target {
@@ -28,6 +43,7 @@ impl Target {
             Self::HandlebarXy => ("Centro manubrio dal BB", &["x", "z"], "Forcella e cockpit"),
             Self::HandsXy => ("Presa mani dal BB", &["x", "z"], "Forcella e cockpit"),
             Self::CrankLength => ("Lunghezza pedivella", &["length"], "Trasmissione"),
+            Self::RiderAnatomy => ("Misure del manichino", &[], ""),
         }
     }
 
@@ -42,12 +58,19 @@ impl Target {
             Self::CrankLength => solved["drivetrain"]["parameters"]["crank_length_mm"]
                 .as_f64()
                 .map(|length| vec![length]),
+            Self::RiderAnatomy => None,
         }
     }
 
-    fn transaction(self, values: &[f64]) -> Value {
+    fn candidate(
+        self,
+        axes: &[&str],
+        values: &[f64],
+        document: &Value,
+        resources: &Resources,
+    ) -> CoreResult<Value> {
         let first = values[0];
-        match self {
+        let transaction = match self {
             Self::SaddleHeight => json!({"seating_changes":{
                 "position_control":{"mode":"height","height_mm":first}
             }}),
@@ -62,16 +85,17 @@ impl Target {
                 "bb_to_hands_angle":values[1].atan2(first).to_degrees()
             }}),
             Self::CrankLength => json!({"drivetrain_changes":{"crank_length_mm":first}}),
-        }
-    }
-
-    fn candidate(
-        self,
-        values: &[f64],
-        document: &Value,
-        resources: &Resources,
-    ) -> CoreResult<Value> {
-        let candidate = assembly::apply_geometry(document, &self.transaction(values), resources)?;
+            Self::RiderAnatomy => {
+                let mut configuration = anatomy_configuration(document)?;
+                for (&axis, &value) in axes.iter().zip(values) {
+                    configuration[axis] = json!(value);
+                }
+                let candidate = assembly::set_rider(document, &configuration)?;
+                rider::study(&candidate, None, None, resources)?;
+                return Ok(candidate);
+            }
+        };
+        let candidate = assembly::apply_geometry(document, &transaction, resources)?;
         let achieved = self.current(&assembly::solve(&candidate, resources)?);
         if !achieved.is_some_and(|actual| {
             actual
@@ -85,6 +109,14 @@ impl Target {
         }
         Ok(candidate)
     }
+}
+
+fn anatomy_configuration(document: &Value) -> CoreResult<Value> {
+    let settings = document.get("rider").filter(|value| !value.is_null());
+    Ok(json!(settings
+        .map(rider::Configuration::read)
+        .transpose()?
+        .unwrap_or_default()))
 }
 
 #[derive(Deserialize, Serialize)]
@@ -155,6 +187,10 @@ fn invalid(field: &str, message: impl Into<String>) -> CoreError {
 impl Scheme {
     fn read(value: Option<&Value>) -> CoreResult<Self> {
         let scheme: Self = match value {
+            Some(value) if value == "rider-direct" => {
+                serde_json::from_str(include_str!("fit-rider-direct-v1.json"))
+                    .expect("valid bundled rider fit scheme")
+            }
             Some(value) => serde_json::from_value(value.clone())
                 .map_err(|error| invalid("scheme", format!("Schema fit non valido. {error}")))?,
             None => serde_json::from_str(include_str!("fit-reference-v1.json"))
@@ -203,13 +239,15 @@ impl Scheme {
         }
         for (target, formulas) in &scheme.targets {
             let (name, axes, _) = target.description();
-            if formulas.len() != axes.len()
-                || !axes.iter().all(|axis| {
-                    formulas
-                        .get(*axis)
-                        .is_some_and(|formula| formula.valid(&ids))
-                })
-            {
+            let axes_valid = if *target == Target::RiderAnatomy {
+                !formulas.is_empty()
+                    && formulas
+                        .keys()
+                        .all(|key| ANATOMY_AXES.iter().any(|(axis, _)| axis == key))
+            } else {
+                formulas.len() == axes.len() && axes.iter().all(|axis| formulas.contains_key(*axis))
+            };
+            if !axes_valid || !formulas.values().all(|formula| formula.valid(&ids)) {
                 return Err(invalid(
                     "scheme",
                     format!("Controlla le formule per {name}."),
@@ -324,7 +362,16 @@ pub(crate) fn study(
         if selected.is_some_and(|selected| selected != target) {
             continue;
         }
-        let (label, axes, requirement) = target.description();
+        let (label, fixed_axes, requirement) = target.description();
+        let anatomy = target == Target::RiderAnatomy;
+        let axes: Vec<_> = if anatomy {
+            ANATOMY_AXES
+                .iter()
+                .filter_map(|&(axis, _)| formulas.contains_key(axis).then_some(axis))
+                .collect()
+        } else {
+            fixed_axes.to_vec()
+        };
         let missing: BTreeSet<_> = formulas
             .values()
             .flat_map(|formula| formula.terms.keys())
@@ -339,12 +386,32 @@ pub(crate) fn study(
                     .is_some_and(|reading| reading.basis == "estimated")
             })
             .collect();
-        let current = target.current(&solved);
-        let desired = missing.is_empty().then(|| {
-            axes.iter()
-                .map(|axis| formulas[*axis].evaluate(&readings))
-                .collect::<Vec<_>>()
-        });
+        let current = if anatomy {
+            let configuration = anatomy_configuration(document)?;
+            Some(
+                axes.iter()
+                    .map(|axis| {
+                        configuration[*axis]
+                            .as_f64()
+                            .expect("length in rider configuration")
+                    })
+                    .collect(),
+            )
+        } else {
+            target.current(&solved)
+        };
+        let values: Vec<_> = axes
+            .iter()
+            .map(|axis| {
+                let formula = &formulas[*axis];
+                formula
+                    .terms
+                    .keys()
+                    .all(|id| readings.contains_key(id.as_str()))
+                    .then(|| formula.evaluate(&readings))
+            })
+            .collect();
+        let desired: Option<Vec<_>> = values.iter().copied().collect();
         let proposal = match (&desired, &current) {
             (None, _) => Err("Mancano le misure richieste.".into()),
             (Some(values), _) if !values.iter().copied().all(bounded) => {
@@ -352,7 +419,7 @@ pub(crate) fn study(
             }
             (_, None) => Err(format!("Aggiungi {requirement} al progetto.")),
             (Some(values), Some(_)) => target
-                .candidate(values, document, resources)
+                .candidate(&axes, values, document, resources)
                 .map_err(|error| error.message),
         };
         if apply {
@@ -370,11 +437,34 @@ pub(crate) fn study(
                     .map(|(a, b)| b - a)
                     .collect::<Vec<_>>()
             });
-        rows.push(json!({
+        let mut row = json!({
             "id":target,"label":label,"axes":axes,"current_mm":current,"target_mm":desired,
             "delta_mm":delta,"missing":missing,"estimated":estimated,"can_apply":proposal.is_ok(),
             "reason":proposal.err(),
-        }));
+        });
+        if anatomy {
+            let before = current.as_ref().expect("baseline rider configuration");
+            row["target_mm"] = json!(values);
+            row["delta_mm"] = json!(before
+                .iter()
+                .zip(values)
+                .map(|(a, b)| b.map(|b| b - a))
+                .collect::<Vec<_>>());
+            row["axis_labels"] = json!(ANATOMY_AXES
+                .iter()
+                .filter(|(axis, _)| formulas.contains_key(*axis))
+                .copied()
+                .collect::<BTreeMap<_, _>>());
+            row["current_basis"] = json!(if document
+                .get("rider")
+                .is_some_and(|value| !value.is_null())
+            {
+                "saved_rider"
+            } else {
+                "example_rider"
+            });
+        }
+        rows.push(row);
     }
     Ok(json!({"scheme":scheme,"readings":readings,"targets":rows,"units":"mm"}))
 }

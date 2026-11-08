@@ -185,7 +185,7 @@
       "fixtures": ["road.json"],
       "independent_proof": "Affine formula and direct estimate arithmetic, independent resolved datums and explicit missing inputs.",
       "proof_suite": "tests/test_fit.py",
-      "tests": ["test_custom_formula_reports_measured_estimated_and_missing_inputs", "test_reference_fit_moves_only_after_explicit_apply_and_respects_locks"],
+      "tests": ["test_custom_formula_reports_measured_estimated_and_missing_inputs", "test_reference_fit_moves_only_after_explicit_apply_and_respects_locks", "test_anatomy_preview_and_atomic_merge_into_existing_rider"],
       "comparison": ["exact", "length_mm_absolute"]
     },
     {
@@ -197,7 +197,7 @@
       "fixtures": [],
       "independent_proof": "Reopen the updated model, verify the actual target against independent measurements and reject a locked edit.",
       "proof_suite": "tests/test_fit.py",
-      "tests": ["test_reference_fit_moves_only_after_explicit_apply_and_respects_locks", "test_cli_and_real_mcp_fit_transaction"],
+      "tests": ["test_reference_fit_moves_only_after_explicit_apply_and_respects_locks", "test_cli_and_real_mcp_fit_transaction", "test_anatomy_direct_cli_and_mcp_agree"],
       "comparison": ["exact", "length_mm_absolute"]
     },
     {
