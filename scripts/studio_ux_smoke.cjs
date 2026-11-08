@@ -7305,6 +7305,61 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exercisePumpLibrary(page) {
+  const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
+  const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
+  const {wheels} = JSON.parse(await fs.readFile(path.join(fixtures, 'assembly_flat.json')));
+  const pump = {tube:'down_tube', reference:'end', distance_mm:35, clock_deg:20, compression_mm:25,
+    extended_length_mm:410, travel_mm:40, barrel_diameter_mm:28};
+  const input = page.locator('#file');
+  const original = await editAndReadPreview(page, () => input.setInputFiles({
+    name:'pompa.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({assembly_version:1, frame, wheels, pump})),
+  }));
+  await openPanel(page, 'panel-project', 'Enter');
+  const entry = page.locator('#open-component-library');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('frame_pump');
+  assert.equal(await dialog.locator('#library-slot-label').isVisible(), false);
+  const choice = dialog.locator('#library-preset');
+  const builtin = JSON.stringify(['generic-frame-pump', 1]);
+  await choice.selectOption(builtin);
+  const registry = JSON.parse(await fs.readFile(path.resolve(__dirname, '../src/bikecraft/data/component_library.json')));
+  const short = structuredClone(registry.presets.find(({id}) => id === 'generic-frame-pump'));
+  Object.assign(short, {id:'pompa-corsa-breve', name:'Pompa a corsa breve'});
+  short.parameters.travel_mm = 10;
+  await dialog.locator('#library-file-details summary').press('Enter');
+  await dialog.locator('#library-file').setInputFiles({
+    name:'pompe.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1, presets:[short]})),
+  });
+  await choice.selectOption(JSON.stringify([short.id, 1]));
+  const verify = dialog.getByRole('button', {name:'Verifica applicazione'});
+  const apply = dialog.getByRole('button', {name:'Applica al progetto'});
+  await verify.press('Enter');
+  await dialog.locator('#library-error').filter({hasText:'La compressione deve rientrare nella corsa.'}).waitFor();
+  assert.equal(await apply.isVisible(), false);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+
+  await choice.selectOption(builtin);
+  await verify.press('Enter');
+  await apply.waitFor();
+  await dialog.getByText('Inviluppo generico della pompa. Verifica montaggio e compatibilità sul componente.', {exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(), /Lunghezza estesa/);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+  await assertNoHorizontalOverflow(page);
+  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.pump, {...original.document.pump,
+    extended_length_mm:390, travel_mm:30, barrel_diameter_mm:26});
+  assert.equal(mounted.document.component_presets.frame_pump.id, 'generic-frame-pump');
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document, mounted.document);
+}
+
 async function exerciseComponentLibrary(page) {
   const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
   const open = page.locator('#open-component-library');
@@ -8961,6 +9016,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const pumpLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    pumpLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(pumpLibraryPage);
+    await pumpLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(pumpLibraryPage);
+    await exercisePumpLibrary(pumpLibraryPage);
+    await pumpLibraryPage.close();
     const discLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     discLibraryPage.on('pageerror', error=>pageErrors.push(error.message));
     await observePreview(discLibraryPage);

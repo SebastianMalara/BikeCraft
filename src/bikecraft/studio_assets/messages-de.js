@@ -884,7 +884,7 @@ export const german = {
   "library.kind.rigid": "Starr",
   "library.kind.dropper": "Vario-Sattelstütze",
   "library.family.frame_pump": "Rahmenpumpe",
-  "library.field.frame_pump": "Rahmenpumpe",
+  "library.field.pump": "Rahmenpumpe",
   "library.field.extended_length_mm": "Ausgefahrene Länge",
   "library.field.travel_mm": "Verfügbarer Hub",
   "library.field.barrel_diameter_mm": "Gehäusedurchmesser",

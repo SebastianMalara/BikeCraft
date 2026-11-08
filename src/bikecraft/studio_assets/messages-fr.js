@@ -884,7 +884,7 @@ export const french = {
   "library.kind.rigid": "Rigide",
   "library.kind.dropper": "Télescopique",
   "library.family.frame_pump": "Pompe de cadre",
-  "library.field.frame_pump": "Pompe de cadre",
+  "library.field.pump": "Pompe de cadre",
   "library.field.extended_length_mm": "Longueur déployée",
   "library.field.travel_mm": "Course disponible",
   "library.field.barrel_diameter_mm": "Diamètre du corps",

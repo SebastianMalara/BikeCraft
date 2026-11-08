@@ -884,7 +884,7 @@ export const portuguese = {
   "library.kind.rigid": "Rígido",
   "library.kind.dropper": "Telescópico",
   "library.family.frame_pump": "Bomba de quadro",
-  "library.field.frame_pump": "Bomba de quadro",
+  "library.field.pump": "Bomba de quadro",
   "library.field.extended_length_mm": "Comprimento estendido",
   "library.field.travel_mm": "Curso disponível",
   "library.field.barrel_diameter_mm": "Diâmetro do corpo",

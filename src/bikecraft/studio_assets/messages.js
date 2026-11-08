@@ -884,7 +884,7 @@ export const messages = {
   "library.kind.rigid": {"it": "Rigido", "en": "Rigid"},
   "library.kind.dropper": {"it": "Telescopico", "en": "Dropper"},
   "library.family.frame_pump": {"it": "Pompa da telaio", "en": "Frame pump"},
-  "library.field.frame_pump": {"it": "Pompa da telaio", "en": "Frame pump"},
+  "library.field.pump": {"it": "Pompa da telaio", "en": "Frame pump"},
   "library.field.extended_length_mm": {"it": "Lunghezza estesa", "en": "Extended length"},
   "library.field.travel_mm": {"it": "Corsa disponibile", "en": "Available stroke"},
   "library.field.barrel_diameter_mm": {"it": "Diametro corpo", "en": "Body diameter"},

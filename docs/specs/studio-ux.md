@@ -837,3 +837,7 @@ Studio mostra **Português (Portugal)** nelle preferenze. I formati del browser 
 ## Borsa nello studio della sterzata
 
 In **Forcella e cockpit → Studia la sterzata**, scegli **Mani e leve rispetto al telaio e agli accessori**. Una borsa già configurata nel triangolo compare tra le coppie controllate nella posa corrente e nell’analisi dell’intervallo. Lo studio usa l’inviluppo della borsa risolto nel progetto. Le quote delle mani e delle leve restano nel dialogo, anche se cambi modalità, e il progetto resta invariato. Le cinghie, le dita e la deformazione della borsa richiedono verifiche separate.
+
+## Preset della pompa da telaio
+
+Apri **Progetto → Libreria parti** e scegli **Pompa da telaio**. La verifica mostra lunghezza estesa, corsa e diametro, poi chiede conferma. Se la pompa è già montata, le quote di installazione e la compressione restano quelle del progetto. Se la corsa del preset è troppo corta, l’anteprima spiega il motivo e si può scegliere un altro preset. I nuovi montaggi usano quote generiche da verificare.

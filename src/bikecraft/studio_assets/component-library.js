@@ -20,7 +20,7 @@ const fields = new Set([
   "rear_tire_height", "rear_tire_width", "brakes", "rotor_diameter_mm", "rotor_thickness_mm", "track_width_mm",
   "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
-  "frame_pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
+  "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
