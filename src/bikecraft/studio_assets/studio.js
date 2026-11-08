@@ -364,14 +364,14 @@ const projectArchive = bindProjectArchive({
     savedDocumentKey = documentKey;
     syncDocumentDirty();
     syncControls();
-    status("Revisione archiviata.");
+    status({id:"archive.saved"});
   },
   openRevision: async (revision, reportError) => {
-    if (dirty && !window.confirm("Scartare le modifiche e aprire la revisione archiviata?")) return;
+    if (dirty && !window.confirm(text("archive.discard"))) return;
     await replaceProject(async (view, ticket) => {
       const {document} = await api("/api/archive/get", {revision});
       return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
-    }, {unsaved: false, message: "Revisione aperta dall’archivio.", dialog: projectArchive.dialog, reportError});
+    }, {unsaved: false, message: {id:"archive.opened"}, dialog: projectArchive.dialog, reportError});
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
   download,
@@ -394,7 +394,7 @@ const projectTemplates = bindProjectTemplates({
   },
   apply: (template, success, failure) => {
     if (template.kind !== "visibility" && template.kind !== "sheet") {
-      return commitProjectEdit("project.template.apply", {template}, "Template applicato.", success, failure);
+      return commitProjectEdit("project.template.apply", {template}, {id:"template.applied"}, success, failure);
     }
     try {
       const settings = template.kind === "visibility" ? drawingParts : drawingSheet;
@@ -404,7 +404,7 @@ const projectTemplates = bindProjectTemplates({
       return;
     }
     success();
-    status(template.kind === "visibility" ? "Template di visibilità applicato." : "Template applicato a Tavola in scala.");
+    status({id:template.kind === "visibility" ? "template.visibilityApplied" : "template.sheetApplied"});
   },
   download,
 });
@@ -412,7 +412,7 @@ const frameAppearance = bindFrameAppearance({
   entry: $("#open-frame-appearance"), dialog: $("#appearance-dialog"),
   current: () => (documentState?.frame ?? documentState)?.appearance,
   apply: (appearance, success, failure) => commitProjectEdit(
-    "project.appearance", {appearance}, "Livrea aggiornata.", success, failure),
+    "project.appearance", {appearance}, {id:"appearance.saved"}, success, failure),
 });
 const componentLibrary = bindComponentLibrary({
   currentDocument: () => documentState,

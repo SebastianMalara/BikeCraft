@@ -206,7 +206,7 @@
         <button id="restore-geometry" class="with-icon" type="button" hidden data-l10n="inspector.restore"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Ripristina quote valide</button>
         <form id="geometry">
           <fieldset id="fields" disabled>
-            <label class="editor-label" for="field-name">Nome del progetto</label>
+            <label class="editor-label" for="field-name" data-l10n="project.name">Nome del progetto</label>
             <input id="field-name" type="text">
             <div id="component-library-entry" class="library-entry">
               <button id="open-component-library" type="button" disabled data-l10n="inspector.library">Libreria parti</button>
@@ -2065,80 +2065,80 @@
   </dialog>
   <button id="open-project-archive" type="button" disabled data-l10n="inspector.archive">Archivio progetti</button>
   <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
-    <h2 id="archive-heading">Archivio progetti</h2>
-    <p>Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
+    <h2 id="archive-heading" data-l10n="inspector.archive">Archivio progetti</h2>
+    <p data-l10n="archive.help">Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
     <fieldset id="archive-controls">
-      <button id="archive-save" class="primary" type="button">Archivia revisione corrente</button>
+      <button id="archive-save" class="primary" type="button" data-l10n="archive.save">Archivia revisione corrente</button>
       <form id="archive-search" class="archive-search">
-        <label>Cerca per nome<input id="archive-query" type="search" maxlength="120"></label>
-        <button type="submit">Cerca</button>
+        <label data-l10n="archive.searchLabel">Cerca per nome<input id="archive-query" type="search" maxlength="120"></label>
+        <button type="submit" data-l10n="archive.search">Cerca</button>
       </form>
-      <ul id="archive-list" class="archive-list" aria-label="Revisioni salvate"></ul>
-      <button id="archive-more" type="button" hidden>Mostra altre revisioni</button>
+      <ul id="archive-list" class="archive-list" aria-label="Revisioni salvate" data-l10n-aria-label="archive.list"></ul>
+      <button id="archive-more" type="button" hidden data-l10n="archive.more">Mostra altre revisioni</button>
     </fieldset>
     <p id="archive-status" role="status"></p>
     <p id="archive-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
-    <div class="actions"><button id="archive-close" type="button">Chiudi</button></div>
+    <div class="actions"><button id="archive-close" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
-  <button id="open-project-templates" type="button" disabled>Template riutilizzabili</button>
+  <button id="open-project-templates" type="button" disabled data-l10n="template.title">Template riutilizzabili</button>
   <dialog id="project-templates-dialog" aria-labelledby="template-title">
     <form>
-      <h2 id="template-title">Template riutilizzabili</h2>
-      <p>Riusa i filtri del disegno, la tavola o una parte del progetto.</p>
+      <h2 id="template-title" data-l10n="template.title">Template riutilizzabili</h2>
+      <p data-l10n="template.help">Riusa i filtri del disegno, la tavola o una parte del progetto.</p>
       <fieldset id="template-controls" class="template-controls">
-        <label>Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
+        <label data-l10n="template.open">Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
         <p id="template-summary" role="status"></p>
         <details id="template-export-details" class="advanced-controls">
-          <summary>Crea un template dal progetto</summary>
-          <label>Che cosa vuoi salvare?
+          <summary data-l10n="template.create">Crea un template dal progetto</summary>
+          <label data-l10n="template.kind">Che cosa vuoi salvare?
             <select id="template-kind" aria-describedby="template-description">
-              <option value="project">Progetto intero</option>
-              <option value="geometry">Geometria telaio</option>
-              <option value="components">Componenti montati</option>
-              <option value="dimensions">Quote del disegno</option>
-              <option value="notes">Note del disegno</option>
-              <option value="appearance">Colori e decal</option>
-              <option value="rider">Misure e posa del ciclista</option>
-              <option value="visibility">Visibilità del disegno</option>
-              <option value="sheet">Tavola e cartiglio</option>
+              <option value="project" data-l10n="template.kind.project">Progetto intero</option>
+              <option value="geometry" data-l10n="template.kind.geometry">Geometria telaio</option>
+              <option value="components" data-l10n="template.kind.components">Componenti montati</option>
+              <option value="dimensions" data-l10n="template.kind.dimensions">Quote del disegno</option>
+              <option value="notes" data-l10n="template.kind.notes">Note del disegno</option>
+              <option value="appearance" data-l10n="appearance.title">Colori e decal</option>
+              <option value="rider" data-l10n="template.kind.rider">Misure e posa del ciclista</option>
+              <option value="visibility" data-l10n="template.kind.visibility">Visibilità del disegno</option>
+              <option value="sheet" data-l10n="template.kind.sheet">Tavola e cartiglio</option>
             </select>
           </label>
           <p id="template-description"></p>
-          <button type="button" id="template-save">Scarica template</button>
+          <button type="button" id="template-save" data-l10n="template.download">Scarica template</button>
         </details>
       </fieldset>
       <p id="template-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
-        <button type="button" id="template-cancel">Chiudi</button>
-        <button type="submit" id="template-apply" class="primary" disabled>Applica template</button>
+        <button type="button" id="template-cancel" data-l10n="common.close">Chiudi</button>
+        <button type="submit" id="template-apply" class="primary" disabled data-l10n="template.apply">Applica template</button>
       </div>
     </form>
   </dialog>
-  <button id="open-frame-appearance" type="button" disabled>Colori e decal</button>
+  <button id="open-frame-appearance" type="button" disabled data-l10n="appearance.title">Colori e decal</button>
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <form>
-      <h2 id="appearance-title">Colori e decal</h2>
-      <p>Modifica la livrea del telaio. Scritte e loghi sono visibili nella vista laterale.</p>
+      <h2 id="appearance-title" data-l10n="appearance.title">Colori e decal</h2>
+      <p data-l10n="appearance.help">Modifica la livrea del telaio. Scritte e loghi sono visibili nella vista laterale.</p>
       <fieldset id="appearance-controls">
         <div class="appearance-color">
-          <label><input type="checkbox" id="appearance-base-on"> Colore base telaio</label>
-          <input type="color" id="appearance-base" aria-label="Colore base" value="#375d49" disabled>
+          <label data-l10n="appearance.frameColour"><input type="checkbox" id="appearance-base-on"> Colore base telaio</label>
+          <input type="color" id="appearance-base" aria-label="Colore base" data-l10n-aria-label="appearance.baseColour" value="#375d49" disabled>
         </div>
         <details id="appearance-tube-colors" class="advanced-controls">
-          <summary>Colori per parte</summary>
+          <summary data-l10n="appearance.partColours">Colori per parte</summary>
           <div id="appearance-colors"></div>
         </details>
         <details id="appearance-mark-controls" class="advanced-controls">
-          <summary>Scritte e loghi</summary>
+          <summary data-l10n="appearance.marks">Scritte e loghi</summary>
           <div id="appearance-marks"></div>
-          <button type="button" id="appearance-add-text">Aggiungi scritta</button>
-          <label>Importa logo JSON<input type="file" id="appearance-import" accept=".json,application/json"></label>
+          <button type="button" id="appearance-add-text" data-l10n="appearance.addText">Aggiungi scritta</button>
+          <label data-l10n="appearance.import">Importa logo JSON<input type="file" id="appearance-import" accept=".json,application/json"></label>
         </details>
       </fieldset>
       <p id="appearance-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
-        <button type="button" id="appearance-cancel">Annulla</button>
-        <button type="submit" id="appearance-apply" class="primary">Applica livrea</button>
+        <button type="button" id="appearance-cancel" data-l10n="common.cancel">Annulla</button>
+        <button type="submit" id="appearance-apply" class="primary" data-l10n="appearance.apply">Applica livrea</button>
       </div>
     </form>
   </dialog>

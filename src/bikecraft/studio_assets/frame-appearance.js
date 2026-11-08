@@ -1,18 +1,18 @@
-const paintParts = [
-  ["top_tube","Orizzontale"],["down_tube","Obliquo"],["seat_tube","Piantone"],
-  ["head_tube","Sterzo"],["seat_stays","Foderi alti"],["chain_stays","Foderi bassi"],
-  ["bb_shell","Movimento"],["fork","Forcella"],
-];
+import {bindAriaLabel, bindMessage, localizedOption, text as message} from "./i18n.js";
+
+const paintParts = ["top_tube", "down_tube", "seat_tube", "head_tube",
+  "seat_stays", "chain_stays", "bb_shell", "fork"];
 const markNumbers = [
-  ["station_pct","Posizione sul tubo (%)",0,100],
-  ["offset_mm","Scostamento trasversale (mm)",-60,60],
-  ["size_mm","Dimensione (mm)",4,120],
-  ["rotation_deg","Rotazione aggiuntiva (°)",-180,180],
+  ["station_pct",0,100],
+  ["offset_mm",-60,60],
+  ["size_mm",4,120],
+  ["rotation_deg",-180,180],
 ];
 
-function field(text,input) {
+function field(key,input) {
   const label = document.createElement("label");
-  label.append(text,input);
+  bindMessage(label, "appearance." + key);
+  label.append(input);
   return label;
 }
 
@@ -32,14 +32,13 @@ export function bindFrameAppearance({entry, dialog, current, apply}) {
   let pending = false;
   let generation = 0;
 
-  for (const [key,name] of paintParts) {
+  for (const key of paintParts) {
     const enabled = input("checkbox","");
     const color = input("color","#24392d",{disabled:true});
     const line = document.createElement("div");
     line.className = "appearance-color";
-    const checkLabel = document.createElement("label");
-    checkLabel.append(enabled,name);
-    color.setAttribute("aria-label","Colore " + name.toLowerCase());
+    const checkLabel = field(key, enabled);
+    bindAriaLabel(color, "appearance.partColour", () => ({part:message("appearance." + key)}));
     line.append(checkLabel,color);
     get("colors").append(line);
     colorRows.set(key,{enabled,color});
@@ -64,33 +63,33 @@ export function bindFrameAppearance({entry, dialog, current, apply}) {
     const row = document.createElement("fieldset");
     row.className = "tube-row";
     const legend = document.createElement("legend");
-    legend.textContent = mark.art.kind === "text" ? "Scritta " + mark.id : "Logo " + mark.id;
+    bindMessage(legend, mark.art.kind === "text" ? "appearance.textLegend" : "appearance.logoLegend", {id:mark.id});
     const grid = document.createElement("div");
     grid.className = "input-grid tube-edit-grid";
     const tube = document.createElement("select");
-    for (const [key,name] of paintParts.slice(0,4)) tube.add(new Option(name,key));
+    for (const key of paintParts.slice(0,4)) tube.add(localizedOption("appearance." + key, key));
     tube.value = mark.tube;
     const color = input("color",mark.color);
-    grid.append(field("Tubo",tube),field("Colore decal",color));
+    grid.append(field("tube",tube),field("decalColour",color));
     const advanced = document.createElement("details");
     advanced.className = "advanced-controls";
     const summary = document.createElement("summary");
-    summary.textContent = "Rotazione e scostamento";
+    bindMessage(summary, "appearance.rotation");
     const advancedGrid = document.createElement("div");
     advancedGrid.className = grid.className;
     advanced.append(summary,advancedGrid);
     const values = new Map();
-    for (const [key,text,min,max] of markNumbers) {
+    for (const [key,min,max] of markNumbers) {
       const control = input("number",mark[key],{min,max,step:"any",required:true});
       values.set(key,control);
       const group = key === "rotation_deg" || key === "offset_mm" ? advancedGrid : grid;
-      group.append(field(text,control));
+      group.append(field(key,control));
     }
     const text = mark.art.kind === "text" ? input("text",mark.art.text,{required:true,maxLength:40}) : null;
-    if (text) grid.prepend(field("Testo decal",text));
+    if (text) grid.prepend(field("decalText",text));
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Rimuovi decal";
+    bindMessage(remove, "appearance.remove");
     remove.addEventListener("click",()=>{
       drafts.delete(mark.id);
       row.remove();
@@ -161,7 +160,7 @@ export function bindFrameAppearance({entry, dialog, current, apply}) {
               point.some(value=>!Number.isFinite(value) || Math.abs(value) > .5)))) throw new Error();
       if (generation === ticket && dialog.open && !pending) { error(); nextMark({kind:"vector",polygons}); }
     } catch {
-      if (generation === ticket && dialog.open) error("Apri un logo JSON con poligoni normalizzati. Le coordinate devono essere tra −0,5 e 0,5.");
+      if (generation === ticket && dialog.open) error(message("appearance.invalidLogo"));
     }
   });
   form.addEventListener("submit",async event=>{

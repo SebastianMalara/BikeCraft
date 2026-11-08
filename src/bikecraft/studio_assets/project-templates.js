@@ -1,13 +1,15 @@
+import {text} from "./i18n.js";
+
 const descriptions = {
-  project: "Sostituisce il progetto intero, compresi nome, geometria e componenti.",
-  geometry: "Sostituisce forma e quote del telaio. Conserva nome, blocchi e componenti.",
-  components: "Sostituisce ruote, componenti e accessori. Conserva telaio e dati di massa.",
-  dimensions: "Sostituisce le quote del disegno. Conserva geometria, componenti e note.",
-  notes: "Sostituisce le note del disegno. Conserva geometria, componenti e quote.",
-  appearance: "Sostituisce colori e decal. Conserva quote e componenti.",
-  visibility: "Sostituisce i filtri di Parti visibili nelle tre proiezioni. Il progetto resta intatto.",
-  sheet: "Sostituisce i campi di Tavola in scala. Il progetto resta intatto.",
-  rider: "Sostituisce le impostazioni salvate del manichino in un assieme. Conserva telaio e componenti.",
+  project: "template.description.project",
+  geometry: "template.description.geometry",
+  components: "template.description.components",
+  dimensions: "template.description.dimensions",
+  notes: "template.description.notes",
+  appearance: "template.description.appearance",
+  visibility: "template.description.visibility",
+  sheet: "template.description.sheet",
+  rider: "template.description.rider",
 };
 
 export function bindProjectTemplates({entry, dialog, extract, apply, download, isAssembly}) {
@@ -51,7 +53,7 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
       kind.querySelector('option[value="' + value + '"]').disabled = !isAssembly();
     }
     if (kind.selectedOptions[0]?.disabled) kind.value = "project";
-    get("description").textContent = descriptions[kind.value];
+    get("description").textContent = text(descriptions[kind.value]);
     error();
     sync();
     dialog.showModal();
@@ -63,29 +65,29 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
     const file = event.target.files[0];
     candidate = undefined;
     reading = Boolean(file);
-    get("summary").textContent = file ? "Lettura del template…" : "";
+    get("summary").textContent = file ? text("template.reading") : "";
     error();
     sync();
     if (!file) return;
     try {
-      if (file.size > 1_000_000) throw new Error("Il file supera 1 MB.");
+      if (file.size > 1_000_000) throw new Error(text("template.tooLarge"));
       const parsed = JSON.parse(await file.text());
       if (ticket !== importRevision || !dialog.open) return;
       if (!parsed || parsed.template_version !== 1 || !Object.hasOwn(descriptions, parsed.kind) ||
           !Object.hasOwn(parsed, "data") || (parsed.kind === "sheet" && Object.keys(parsed).length !== 3)) {
-        throw new Error("File template BikeCraft non valido.");
+        throw new Error(text("template.invalid"));
       }
       const label = [...kind.options].find(option => option.value === parsed.kind).textContent;
       candidate = parsed;
       const description = parsed.kind === "rider" && parsed.data === null
-        ? "Rimuove le impostazioni salvate del manichino. Conserva telaio e componenti."
-        : descriptions[parsed.kind];
+        ? text("template.removeRider")
+        : text(descriptions[parsed.kind]);
       get("summary").textContent = label + ". " + description;
     } catch (failure) {
       if (ticket !== importRevision || !dialog.open) return;
       event.target.value = "";
       get("summary").textContent = "";
-      error(failure instanceof SyntaxError ? "Il file non è un JSON valido." : failure.message);
+      error(failure instanceof SyntaxError ? text("template.invalidJson") : failure.message);
     } finally {
       if (ticket === importRevision) {
         reading = false;
@@ -95,7 +97,7 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
   });
 
   kind.addEventListener("change", () => {
-    get("description").textContent = descriptions[kind.value];
+    get("description").textContent = text(descriptions[kind.value]);
   });
 
   get("save").addEventListener("click", async () => {

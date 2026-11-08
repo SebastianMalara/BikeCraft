@@ -1,5 +1,4 @@
-const dateFormat = new Intl.DateTimeFormat("it-IT", {dateStyle:"short", timeStyle:"short"});
-const kinds = {frame:"Telaio", assembly:"Assieme"};
+import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
 
 export function bindProjectArchive({entry, dialog, current, request, openRevision, saved, download}) {
   const get = id => dialog.querySelector("#archive-" + id);
@@ -17,10 +16,16 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
     dialog.setAttribute("aria-busy", String(busy));
   }
 
-  function error(text = "") {
-    get("error").textContent = text;
-    get("error").hidden = !text;
-    if (text) get("error").focus();
+  function error(message = "") {
+    get("error").textContent = message;
+    get("error").hidden = !message;
+    if (message) get("error").focus();
+  }
+
+  function reportFailure(failure) {
+    const message = failure?.status === 404 ? text("archive.missing")
+      : failure?.status === 503 ? text("archive.unavailable") : failure?.message;
+    error(message);
   }
 
   async function perform(work) {
@@ -32,7 +37,7 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
       await work();
     } catch (failure) {
       get("status").textContent = "";
-      error(failure.message);
+      reportFailure(failure);
     } finally {
       busy = false;
       sync();
@@ -45,22 +50,22 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
     const title = document.createElement("strong");
     title.textContent = entry.name;
     const details = document.createElement("small");
-    details.textContent = kinds[entry.kind] + " · " + dateFormat.format(new Date(entry.archived_at)) +
+    details.textContent = text("archive." + entry.kind) + " · " + dateTime(entry.archived_at) +
       " · " + entry.revision.slice(0,12);
     const actions = document.createElement("div");
     actions.className = "actions";
     for (const [label, action] of [
-      ["Apri", () => openRevision(entry.revision, error)],
-      ["Scarica JSON", async () => {
+      ["archive.open", () => openRevision(entry.revision, error)],
+      ["archive.download", async () => {
         const {document} = await request("get", {revision:entry.revision});
         download(JSON.stringify(document) + "\n", "application/json", "bikecraft-" + entry.revision.slice(0,12) + ".json");
-        get("status").textContent = "Revisione pronta per il download.";
+        get("status").textContent = text("archive.downloadReady");
       }],
     ]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
-      button.setAttribute("aria-label", label + " · " + entry.name + " · " + entry.revision.slice(0,12));
+      bindMessage(button, label);
+      bindAriaLabel(button, "archive.action", () => ({action:text(label), name:entry.name, revision:entry.revision.slice(0,12)}));
       button.addEventListener("click", async () => {
         await perform(action);
         if (dialog.open && get("error").hidden) button.focus();
@@ -78,8 +83,8 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
     if (!append) list.replaceChildren();
     for (const entry of page.entries) add(entry);
     get("status").textContent = message || (list.children.length
-      ? `${list.children.length} revisioni visualizzate.`
-      : query ? "Nessuna revisione corrisponde alla ricerca." : "L’archivio è vuoto.");
+      ? plural("archive.count", list.children.length)
+      : text(query ? "archive.noMatch" : "archive.empty"));
   }
 
   entry.addEventListener("click", () => {
@@ -87,7 +92,7 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
     before = null;
     get("query").value = "";
     list.replaceChildren();
-    get("status").textContent = "Caricamento dell’archivio…";
+    get("status").textContent = text("archive.loading");
     dialog.showModal();
     perform(async () => {
       await load();
@@ -115,13 +120,13 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
       const result = await request("save", {document});
       archived = true;
       saved(document);
-      const message = result.created ? "Revisione archiviata." : "Questa revisione è già archiviata.";
+      const message = text(result.created ? "archive.saved" : "archive.alreadySaved");
       get("status").textContent = message;
       await load({message, requestedQuery:""});
       get("query").value = "";
     }).then(() => {
       if (archived && !get("error").hidden) {
-        error("Revisione archiviata. " + get("error").textContent);
+        error(text("archive.saved") + " " + get("error").textContent);
       } else if (get("error").hidden) {
         get("save").focus();
       }

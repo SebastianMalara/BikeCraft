@@ -27,7 +27,7 @@ function translateNode(node) {
   for (const [binding, attribute] of attributes) {
     if (node.hasAttribute(binding)) {
       const values = attribute === "aria-label" ? boundAriaValues.get(node) : undefined;
-      node.setAttribute(attribute, text(node.getAttribute(binding), values));
+      node.setAttribute(attribute, text(node.getAttribute(binding), typeof values === "function" ? values() : values));
     }
   }
 }
@@ -101,6 +101,10 @@ export function signedDecimal(value, digits = 3) {
 
 export function number(value, digits = 2) {
   return formatNumber(value, 0, digits, "auto");
+}
+
+export function dateTime(value) {
+  return new Intl.DateTimeFormat(language, {dateStyle:"short", timeStyle:"short"}).format(new Date(value));
 }
 
 export function plural(id, count) {

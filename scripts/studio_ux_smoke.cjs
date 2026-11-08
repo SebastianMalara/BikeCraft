@@ -1598,7 +1598,7 @@ async function exerciseProjectArchive(page) {
       await openPanel(page,'panel-project','Enter');
     }
     await entry.press('Enter');
-    await status.filter({hasText:/visualizzate|archivio è vuoto/}).waitFor();
+    await status.filter({hasText:/visualizzat[ae]|archivio è vuoto/}).waitFor();
   };
   const search = async text => {
     await query.fill(text);
@@ -1974,6 +1974,78 @@ async function exerciseDriveEnglish(page) {
   assert.equal(await front.getByRole('spinbutton',{name:'Diametro disco (mm)'}).inputValue(),'180');
   assert.equal(await page.locator('#drivetrain-ratio').textContent(),gear.drivetrain.metrics.selected.ratio.toFixed(2).replace('.',','));
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),changed.document);
+}
+
+async function exerciseProjectEnglish(page) {
+  const switchLanguage = async value => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await switchLanguage('en');
+  await openPanel(page,'panel-project','Enter');
+  const name = 'Progetto officina ' + Date.now();
+  await editAndReadPreview(page, () => page.getByRole('textbox',{name:'Project name'}).fill(name));
+  const archiveEntry = page.getByRole('button',{name:'Project archive',exact:true});
+  await archiveEntry.press('Enter');
+  const archive = page.getByRole('dialog',{name:'Project archive'});
+  const archiveStatus = archive.getByRole('status');
+  await archiveStatus.filter({hasText:/Showing|archive is empty/}).waitFor();
+  await archive.getByRole('button',{name:'Archive current revision'}).press('Enter');
+  await archiveStatus.filter({hasText:'Revision archived.'}).waitFor();
+  const query = archive.getByRole('searchbox',{name:'Search by name'});
+  await query.fill(name);
+  const [archiveResponse] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/api/archive/list') && response.ok()),
+    archive.getByRole('button',{name:'Search',exact:true}).press('Enter'),
+  ]);
+  await archiveStatus.filter({hasText:'Showing 1 revision.'}).waitFor();
+  const saved = (await archiveResponse.json()).entries[0];
+  const date = new Intl.DateTimeFormat('en', {dateStyle:'short', timeStyle:'short'}).format(new Date(saved.archived_at));
+  const row = archive.getByRole('listitem').filter({hasText:name});
+  assert.match(await row.locator('small').textContent(), /^Frame · /);
+  assert.ok((await row.locator('small').textContent()).includes(date));
+  await row.getByRole('button',{name:new RegExp('^Download JSON · ' + name)}).waitFor();
+  await archive.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.equal(await archiveEntry.evaluate(element => element === document.activeElement),true);
+
+  const templates = page.getByRole('dialog',{name:'Reusable templates'});
+  await page.getByRole('button',{name:'Reusable templates'}).press('Enter');
+  const importTemplate = buffer => templates.getByLabel('Open a JSON template').setInputFiles({
+    name:'shape.template.json',mimeType:'application/json',buffer:Buffer.from(buffer),
+  });
+  await importTemplate('{');
+  await templates.getByRole('alert').filter({hasText:'The file is not valid JSON.'}).waitFor();
+  await templates.getByText('Create a template from this project',{exact:true}).press('Enter');
+  await templates.getByLabel('What would you like to save?').selectOption('geometry');
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    templates.getByRole('button',{name:'Download template'}).press('Enter')]);
+  await importTemplate(await fs.readFile(await file.path()));
+  await templates.getByRole('status').filter({hasText:'Keeps the name, locks and components.'}).waitFor();
+  await templates.getByRole('button',{name:'Close',exact:true}).press('Enter');
+
+  await page.getByRole('button',{name:'Colours and decals',exact:true}).press('Enter');
+  const appearance = page.getByRole('dialog',{name:'Colours and decals'});
+  await appearance.getByRole('checkbox',{name:'Base frame colour'}).press('Space');
+  await appearance.getByLabel('Base colour',{exact:true}).fill('#9c432f');
+  await appearance.getByText('Text and logos',{exact:true}).press('Enter');
+  await appearance.getByRole('button',{name:'Add text decal'}).press('Enter');
+  await appearance.getByRole('textbox',{name:'Decal text'}).fill('Officina · prova');
+  await appearance.getByRole('option',{name:'Down tube'}).waitFor({state:'attached'});
+  await assertNoHorizontalOverflow(page);
+  await appearance.screenshot({path:path.join(artifacts,'bikecraft-ux-project-english.png')});
+  const painted = await editAndReadPreview(page, () =>
+    appearance.getByRole('button',{name:'Apply finish'}).press('Enter'));
+  assert.equal(painted.document.appearance.base,'#9c432f');
+  assert.equal(painted.document.appearance.marks[0].art.text,'Officina · prova');
+
+  await switchLanguage('it');
+  await page.getByRole('button',{name:'Colori e decal',exact:true}).press('Enter');
+  const italian = page.getByRole('dialog',{name:'Colori e decal'});
+  assert.equal(await italian.getByRole('textbox',{name:'Testo decal'}).inputValue(),'Officina · prova');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),painted.document);
 }
 
 async function exerciseProjectTemplates(page) {
@@ -6644,6 +6716,13 @@ async function run() {
     await waitUntilReady(driveEnglishPage);
     await exerciseDriveEnglish(driveEnglishPage);
     await driveEnglishPage.close();
+    const projectEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    projectEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(projectEnglishPage);
+    await projectEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(projectEnglishPage);
+    await exerciseProjectEnglish(projectEnglishPage);
+    await projectEnglishPage.close();
     const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
     templatesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(templatesPage);
