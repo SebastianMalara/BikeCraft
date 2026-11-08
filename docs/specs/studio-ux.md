@@ -765,3 +765,7 @@ La libreria localizza famiglie, destinazioni, parametri e unità di presentazion
 ## Lingua di attacchi e accessori
 
 Il pannello localizza l’editor dei boss, la configurazione di parafanghi, pompa e portapacchi, i limiti dei controlli e i messaggi di recupero. Il cambio lingua aggiorna le quote e i risultati del pannello, senza modificare identificativi o valori salvati. I flussi di guide cavo e bagagli hanno editor separati.
+
+## Lingua dell’officina e del carro
+
+Distinta e riferimenti di officina, studio CNC ed editor del carro localizzano controlli, quote visualizzate e messaggi di recupero. Il CSV conserva le intestazioni del contratto e la simulazione conserva i programmi macchina canonici. L’editor del carro mantiene il componente selezionato, le quote e il documento mentre aggiorna le etichette. La prova usa una configurazione non valida, la correzione da tastiera e il salvataggio e la riapertura.

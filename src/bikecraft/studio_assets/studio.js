@@ -48,6 +48,7 @@ const preferences = bindPreferences({
   onChange: values => {
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
+    rearTriangle.refreshLanguage();
     syncControls();
     if (lastResult) {
       syncBoardMetrics(lastResult);
@@ -463,17 +464,18 @@ const rearTriangle = bindRearTriangle({
   apply: (configuration, existing, onSuccess, onError) => commitProjectEdit(
     existing ? "project.geometry" : "project.rear_triangle",
     existing ? {changes: {rear_triangle: configuration}} : {configuration},
-    "Carro aggiornato.", onSuccess, onError,
+    {id:"rear.status.updated"}, onSuccess, onError,
   ),
   reveal: revealControl,
-  cancel: () => status("Configurazione del carro invariata."),
+  cancel: () => status({id:"rear.status.unchanged"}),
   active: () => rearContext,
   activate: () => {
     rearContext = true;
     syncTubeInspector();
   },
   refresh: syncControls,
-  formatError: geometryErrorMessage,
+  formatError: error => preferences.current().ui_language === "en" ? error.message : geometryErrorMessage(error),
+  reportFailure: error => status(error, true),
 });
 const seatSleeve = bindSeatSleeve({
   commit: (key, sleeve, success, error) => commitProjectEdit("project.geometry",

@@ -6615,6 +6615,83 @@ async function exerciseRearEnvelope(page) {
   assert.equal(await page.locator('#drawing [data-drivetrain-part^="chainring_bolt_0_"]').count(),0);
 }
 
+async function exerciseRearTriangleEnglish(page, capture = "") {
+  const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/bridge_miters.json');
+  const setup = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const panel = page.locator('#rear-triangle-panel');
+  await panel.getByRole('heading', {name:'Carro e forcellini'}).waitFor();
+  const member = panel.locator('#rear-member');
+  await member.selectOption('seat_bridge');
+  await panel.getByText(/Ovale 14 mm × 10 mm.*Parete 1,2 mm/).waitFor();
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await panel.getByRole('heading', {name:'Rear triangle and dropouts'}).waitFor();
+  await panel.getByText(/Fixed dropouts.*Hub seat unknown/).waitFor();
+  const edit = panel.getByRole('button', {name:'Edit rear triangle'});
+  await panel.getByLabel('Rear triangle part').waitFor();
+  assert.equal(await member.inputValue(), 'seat_bridge');
+  assert.equal(await member.locator('option:checked').textContent(), 'Seatstay bridge');
+  await panel.getByText(/Oval 14 mm × 10 mm.*Wall thickness 1.2 mm/).waitFor();
+  await edit.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Rear triangle setup'});
+  const mode = dialog.getByLabel('Dropout type');
+  await mode.waitFor();
+  await dialog.locator('#rear-apply:enabled').waitFor();
+  assert.equal(await mode.evaluate(input => input === document.activeElement), true);
+  const bridge = dialog.locator('#rear-editor-seat_bridge');
+  assert.equal(await bridge.getByLabel('Distance reference').inputValue(), 'axle_to_hole_face_xz_mm');
+  await bridge.getByText('Oval section', {exact:true}).press('Enter');
+  assert.equal(await bridge.getByLabel('Perpendicular diameter (mm)').inputValue(), '10');
+  await dialog.getByRole('button', {name:'Cancel'}).press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await edit.evaluate(button => button === document.activeElement), true);
+
+  await member.selectOption({label:'Drive-side chainstay'});
+  await edit.press('Enter');
+  const apply = dialog.getByRole('button', {name:'Apply to project'});
+  await dialog.locator('#rear-apply:enabled').waitFor();
+  await dialog.getByText('Bend positions and radii', {exact:true}).press('Space');
+  await dialog.getByRole('button', {name:'Add bend', exact:true}).press('Enter');
+  const bend = dialog.getByRole('group', {name:'Bend 1'});
+  const radius = bend.getByLabel('Radius (mm)');
+  assert.equal(await bend.getByLabel('Position along chord (%)').evaluate(input => input === document.activeElement), true);
+  await bend.getByLabel('Z offset (mm)').fill('-4.5');
+  await radius.fill('1');
+  await dialog.getByText('Bend positions and radii', {exact:true}).press('Enter');
+  await apply.press('Enter');
+  const error = dialog.getByRole('alert');
+  await error.filter({hasText:/Drive-side chainstay · Increase the bend radius/}).waitFor();
+  assert.equal(await error.evaluate(node => node === document.activeElement), true);
+  assert.equal(await dialog.locator('#rear-stay-bends').evaluate(el => el.open), true);
+  assert.equal(await bend.getByLabel('Z offset (mm)').inputValue(), '-4.5');
+  assert.equal(await bend.getByRole('button', {name:'Remove bend 1'}).isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), setup.document);
+  await assertNoHorizontalOverflow(page);
+  if (capture) await dialog.screenshot({path:path.join(artifacts, `bikecraft-ux-rear-english-${capture}.png`)});
+  await radius.fill('65');
+  const updated = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await edit.evaluate(button => button === document.activeElement), true);
+  await page.getByText('Rear triangle updated.', {exact:true}).waitFor();
+  const geometry = doc => (doc.frame ?? doc).geometry;
+  assert.equal(geometry(updated.document).name, 'Dime ponticelli');
+  assert.deepEqual(geometry(updated.document).tube_overrides, geometry(setup.document).tube_overrides);
+  const before = geometry(setup.document).rear_triangle;
+  const after = geometry(updated.document).rear_triangle;
+  assert.deepEqual(after.bridges, before.bridges);
+  assert.deepEqual(after.dropouts, before.dropouts);
+  assert.deepEqual(after.stays.chain_drive.bends, [{fraction:.5, offset_y_mm:-12, offset_z_mm:-4.5, radius_mm:65}]);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const savedPath = await saved.path();
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(savedPath));
+  assert.deepEqual(reopened.document, updated.document);
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await panel.getByRole('heading', {name:'Rear triangle and dropouts'}).waitFor();
+}
+
 async function exerciseRearTriangle(page) {
   const dialog = page.getByRole('dialog', {name: 'Configurazione del carro'});
   const edit = page.locator('#configure-rear-triangle');
@@ -7845,6 +7922,13 @@ async function run() {
     await waitUntilReady(rearPage);
     await exerciseRearTriangle(rearPage);
     await rearPage.close();
+    const rearEnglish = await browser.newPage({viewport:{width:1366,height:768}});
+    rearEnglish.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(rearEnglish);
+    await rearEnglish.goto(studioUrl.href);
+    await waitUntilReady(rearEnglish);
+    await exerciseRearTriangleEnglish(rearEnglish, 'desktop');
+    await rearEnglish.close();
     const envelopePage = await browser.newPage({viewport:{width:390,height:844}});
     envelopePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(envelopePage);

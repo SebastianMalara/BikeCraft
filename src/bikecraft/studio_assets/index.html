@@ -269,26 +269,26 @@
               <button id="open-miter-cnc" type="button" disabled>Simula percorso CNC</button>
             </section>
             <section class="group" id="rear-triangle-panel" aria-labelledby="rear-triangle-title">
-              <h3 id="rear-triangle-title">Carro e forcellini</h3>
+              <h3 id="rear-triangle-title" data-l10n="rear.panel">Carro e forcellini</h3>
               <div id="rear-stock-controls" class="input-grid">
                 <div id="rear-ds-field" class="geometry-field" hidden>
-                  <span id="rear-ds-label">Interasse riferimenti (DS)</span>
+                  <span id="rear-ds-label" data-l10n="rear.referenceSpacing">Interasse riferimenti (DS)</span>
                   <output id="rear-ds" aria-labelledby="rear-ds-label"></output>
                 </div>
               </div>
               <p id="rear-triangle-summary"></p>
               <p id="rear-hub-warning" hidden></p>
               <div id="rear-triangle-selection" hidden>
-                <label class="editor-label" for="rear-member">Parte del carro</label>
+                <label class="editor-label" for="rear-member" data-l10n="rear.member">Parte del carro</label>
                 <select id="rear-member"></select>
                 <p id="rear-member-summary"></p>
                 <p id="rear-envelope-status" hidden></p>
               </div>
-              <button id="configure-rear-triangle" type="button" disabled>Configura carro</button>
-              <label id="rear-plan-overlay-row" hidden><input id="rear-plan-overlay" type="checkbox"> Mostra sella e trasmissione in pianta</label>
+              <button id="configure-rear-triangle" type="button" disabled data-l10n="rear.configure">Configura carro</button>
+              <label id="rear-plan-overlay-row" hidden data-l10n="rear.planOverlay"><input id="rear-plan-overlay" type="checkbox"> Mostra sella e trasmissione in pianta</label>
               <details id="rear-clearance-details" class="advanced-controls" hidden>
-                <summary>Ingombri di studio</summary>
-                <p>Intervalli per gli ingombri di studio, anche per i componenti nascosti in pianta. Per le pedivelle puoi leggere la posizione attuale e il giro completo. Una sovrapposizione dell’inviluppo richiede verifica sulla parte reale.</p>
+                <summary data-l10n="rear.clearance.title">Ingombri di studio</summary>
+                <p data-l10n="rear.clearance.help">Intervalli per gli ingombri di studio, anche per i componenti nascosti in pianta. Per le pedivelle puoi leggere la posizione attuale e il giro completo. Una sovrapposizione dell’inviluppo richiede verifica sulla parte reale.</p>
                 <dl id="rear-clearance-rows"></dl>
               </details>
             </section>
@@ -1365,71 +1365,71 @@
   </dialog>
   <dialog id="rear-triangle-editor" aria-labelledby="rear-triangle-editor-title">
     <form id="rear-triangle-form" novalidate>
-      <h2 id="rear-triangle-editor-title">Configurazione del carro</h2>
-      <p id="rear-editor-context">Quote in millimetri. I riferimenti dei forcellini sono indipendenti dalla battuta del mozzo.</p>
+      <h2 id="rear-triangle-editor-title" data-l10n="rear.dialog">Configurazione del carro</h2>
+      <p id="rear-editor-context" data-l10n="rear.context">Quote in millimetri. I riferimenti dei forcellini sono indipendenti dalla battuta del mozzo.</p>
       <p id="rear-editor-status" role="status" tabindex="-1"></p>
       <p id="rear-editor-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <fieldset id="rear-editor-controls" disabled>
         <div id="rear-mode-row">
-          <label class="editor-label" for="rear-dropout-mode">Tipo di forcellino</label>
+          <label class="editor-label" for="rear-dropout-mode" data-l10n="rear.dropout.type">Tipo di forcellino</label>
           <select id="rear-dropout-mode">
-            <option value="fixed">Fisso</option>
-            <option value="slider">Scorrevole</option>
+            <option value="fixed" data-l10n="rear.dropout.fixed">Fisso</option>
+            <option value="slider" data-l10n="rear.dropout.slider">Scorrevole</option>
           </select>
         </div>
         <div id="rear-slider-row" hidden>
-          <label class="editor-label" for="rear-slider-position">Posizione slider (mm)</label>
+          <label class="editor-label" for="rear-slider-position" data-l10n="rear.slider.position">Posizione slider (mm)</label>
           <input id="rear-slider-position" type="number" min="-100" max="100" step="any" required>
           <p id="rear-slider-help"></p>
         </div>
         <div id="rear-construction-fields">
           <details id="rear-dropout-details" class="advanced-controls">
-            <summary>Forcellini e riferimenti</summary>
-            <p>I valori Y sono riferiti al centro del telaio, positivi a sinistra.</p>
+            <summary data-l10n="rear.dropout.details">Forcellini e riferimenti</summary>
+            <p data-l10n="rear.dropout.help">I valori Y sono riferiti al centro del telaio, positivi a sinistra.</p>
             <div id="rear-dropout-dimensions" class="input-grid rear-grid"></div>
             <div id="rear-slider-limits" class="input-grid rear-grid" hidden></div>
             <details id="rear-hood-details" class="advanced-controls">
-              <summary>Superfici d’innesto per le dime</summary>
-              <p>Indica il cilindro misurato sul forcellino. Gli scostamenti X e Z partono dal centro del portaforcellino. I limiti partono dal piano Y del lato scelto, positivi verso l’esterno. Lascia vuoto il diametro per escludere quel lato.</p>
-              <p>La superficie serve a calcolare le dime. Controlla sul pezzo quale porzione di cilindro è realmente presente.</p>
-              <fieldset class="tube-row"><legend>Sinistro</legend><div id="rear-hood-left" class="input-grid rear-grid"></div></fieldset>
-              <fieldset class="tube-row"><legend>Lato trasmissione</legend><div id="rear-hood-drive" class="input-grid rear-grid"></div></fieldset>
+              <summary data-l10n="rear.dropout.hood">Superfici d’innesto per le dime</summary>
+              <p data-l10n="rear.dropout.hoodHelp">Indica il cilindro misurato sul forcellino. Gli scostamenti X e Z partono dal centro del portaforcellino. I limiti partono dal piano Y del lato scelto, positivi verso l’esterno. Lascia vuoto il diametro per escludere quel lato.</p>
+              <p data-l10n="rear.dropout.hoodScope">La superficie serve a calcolare le dime. Controlla sul pezzo quale porzione di cilindro è realmente presente.</p>
+              <fieldset class="tube-row"><legend data-l10n="rear.dropout.left">Sinistro</legend><div id="rear-hood-left" class="input-grid rear-grid"></div></fieldset>
+              <fieldset class="tube-row"><legend data-l10n="rear.dropout.drive">Lato trasmissione</legend><div id="rear-hood-drive" class="input-grid rear-grid"></div></fieldset>
             </details>
           </details>
           <details id="rear-stay-details" class="advanced-controls">
-            <summary>Foderi e percorso</summary>
-            <label class="editor-label" for="rear-stay-member">Fodero da modificare</label>
+            <summary data-l10n="rear.stay.details">Foderi e percorso</summary>
+            <label class="editor-label" for="rear-stay-member" data-l10n="rear.stay.select">Fodero da modificare</label>
             <select id="rear-stay-member"></select>
             <div id="rear-stay-dimensions" class="input-grid rear-grid"></div>
             <details id="rear-stay-flange" class="advanced-controls">
-              <summary>Flangia al forcellino</summary>
-              <p>Misura il settore per il fodero selezionato. X e Z partono dal portaforcellino e i limiti Y dal piano del lato, positivi verso l’esterno. L’angolo centrale è 0° in avanti e +90° in alto, su entrambi i lati.</p>
-              <p>Lascia vuoto il diametro per usare l’eventuale cilindro comune del lato.</p>
-              <p>Inserisci lo spessore radiale per aggiungere la flangia al modello 3D. Il corpo viene esportato separato dalla piastra e dal fodero.</p>
+              <summary data-l10n="rear.stay.flange">Flangia al forcellino</summary>
+              <p data-l10n="rear.stay.flangeHelp">Misura il settore per il fodero selezionato. X e Z partono dal portaforcellino e i limiti Y dal piano del lato, positivi verso l’esterno. L’angolo centrale è 0° in avanti e +90° in alto, su entrambi i lati.</p>
+              <p data-l10n="rear.stay.flangeBlank">Lascia vuoto il diametro per usare l’eventuale cilindro comune del lato.</p>
+              <p data-l10n="rear.stay.flange3d">Inserisci lo spessore radiale per aggiungere la flangia al modello 3D. Il corpo viene esportato separato dalla piastra e dal fodero.</p>
               <div id="rear-flange-fields" class="input-grid rear-grid"></div>
             </details>
             <details id="rear-stay-offsets" class="advanced-controls">
-              <summary>Offset degli attacchi</summary>
+              <summary data-l10n="rear.stay.offsets">Offset degli attacchi</summary>
               <p id="rear-attachment-help"></p>
               <div id="rear-stay-offset-fields"></div>
             </details>
             <details id="rear-stay-bends" class="advanced-controls">
-              <summary>Posizioni e raggi delle pieghe</summary>
-              <p>Le posizioni seguono la corda dall’attacco anteriore al forcellino. Gli scostamenti Y e Z sono positivi a sinistra e in alto.</p>
+              <summary data-l10n="rear.stay.bends">Posizioni e raggi delle pieghe</summary>
+              <p data-l10n="rear.stay.bendsHelp">Le posizioni seguono la corda dall’attacco anteriore al forcellino. Gli scostamenti Y e Z sono positivi a sinistra e in alto.</p>
               <div id="rear-bend-rows"></div>
-              <button id="rear-add-bend" type="button">Aggiungi piega</button>
+              <button id="rear-add-bend" type="button" data-l10n="rear.stay.addBend">Aggiungi piega</button>
             </details>
           </details>
           <details id="rear-bridge-details" class="advanced-controls">
-            <summary>Ponticelli del carro</summary>
-            <p>Misura lungo il fodero sinistro, partendo dall’attacco al forcellino. Il lato trasmissione usa la stessa distanza salvo correzione. I tubi 3D arrivano agli assi dei foderi e richiedono la sgolatura delle estremità.</p>
+            <summary data-l10n="rear.bridge.details">Ponticelli del carro</summary>
+            <p data-l10n="rear.bridge.help">Misura lungo il fodero sinistro, partendo dall’attacco al forcellino. Il lato trasmissione usa la stessa distanza salvo correzione. I tubi 3D arrivano agli assi dei foderi e richiedono la sgolatura delle estremità.</p>
             <div id="rear-bridge-fields"></div>
           </details>
         </div>
       </fieldset>
       <div class="actions">
-        <button id="rear-cancel" type="button">Annulla</button>
-        <button id="rear-apply" class="primary" type="submit" disabled>Applica al progetto</button>
+        <button id="rear-cancel" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="rear-apply" class="primary" type="submit" disabled data-l10n="rear.apply">Applica al progetto</button>
       </div>
     </form>
   </dialog>
