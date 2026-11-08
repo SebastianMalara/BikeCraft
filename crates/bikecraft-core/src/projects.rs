@@ -76,7 +76,7 @@ fn set(g: &mut Value, k: &str, v: f64) -> CoreResult<()> {
     g[k] = json!(v);
     Ok(())
 }
-fn axle(g: &Value) -> CoreResult<(f64, f64)> {
+pub fn axle(g: &Value) -> CoreResult<(f64, f64)> {
     let h = number(g, "head_angle")?.to_radians();
     let len = number(g, "fork_length")?;
     let offset = number(g, "fork_offset")?;
@@ -88,7 +88,7 @@ fn axle(g: &Value) -> CoreResult<(f64, f64)> {
         number(g, "stack")? - axial * h.sin() + offset * h.cos(),
     ))
 }
-fn bb_height(g: &Value) -> CoreResult<f64> {
+pub fn bb_height(g: &Value) -> CoreResult<f64> {
     let (x, z) = axle(g)?;
     let chain = number(g, "chainstay")?;
     let drop = number(g, "bb_drop")?;

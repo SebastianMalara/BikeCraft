@@ -93,6 +93,8 @@ class AssemblyDocument(StrictModel):
             raise ValueError("Rear hub OLD differs from the frame rear OLD")
         if self.front_end is not None and self.front_end.steerer_diameter_mm >= self.frame.geometry.head_id:
             raise ValueError("Steerer diameter must be less than frame head bore")
+        if self.front_end and self.front_end.suspension:
+            self.front_end.suspension.mounted_length(self.frame.geometry)
         if self.front_end is not None and not math.isclose(self.front_end.fork_hub_old_mm, self.wheels.front.hub_old_mm, rel_tol=0, abs_tol=1e-6):
             raise ValueError("Front hub OLD differs from fork hub OLD")
         if (self.front_end is not None and self.front_end.fork_axle_diameter_mm is not None
@@ -161,11 +163,14 @@ def load_project(payload):
     return load_document(payload)
 
 
-def effective_frame(document):
-    """A mounted wheel owns its tire dimensions. Preserve the original frame document."""
+def effective_frame(document, *, posed=True):
+    """Resolve mounted dimensions while preserving the stored frame."""
     front, rear = document.wheels.front, document.wheels.rear
+    spec = document.frame.geometry
+    suspension = document.front_end.suspension if document.front_end else None
     return type(document.frame.geometry).model_validate({
-        **document.frame.geometry.model_dump(),
+        **spec.model_dump(),
+        "fork_length": suspension.mounted_length(spec) if posed and suspension else spec.fork_length,
         "front_bsd": front.tire_bsd_mm,
         "rear_bsd": rear.tire_bsd_mm,
         "front_tire_height": front.tire_height_mm,

@@ -290,6 +290,19 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert attached['document']['front_end']['stem_length_mm'] == 100
             resolved=decode_result(await s.call_tool('assembly_solve', {'document':attached['document']}))
             assert resolved['front_end'] == attached['front_end']
+            suspended = decode_result(await s.call_tool('assembly_front_end', {
+                'document': attached['document'],
+                'changes': {'suspension': {'travel_mm': 60, 'compression_mm': 15}}}))
+            assert suspended['document']['frame'] == attached['document']['frame']
+            assert suspended['front_end']['suspension']['compression_percent'] == 25
+            assert suspended['front_end']['datums']['front_axle'] != resolved['front_end']['datums']['front_axle']
+            assert (await s.call_tool('assembly_front_end', {
+                'document': suspended['document'],
+                'changes': {'suspension': {'travel_mm': 60, 'compression_mm': 61}}})).isError
+            rigid = decode_result(await s.call_tool('assembly_front_end', {
+                'document': suspended['document'], 'changes': {'suspension': None}}))
+            assert rigid['document'] == attached['document']
+            assert rigid['front_end'] == resolved['front_end']
             seated=decode_result(await s.call_tool('assembly_seating', {
                 'document':attached['document'], 'changes':{'post_kind':'dropper','dropper_travel_mm':150}}))
             assert seated['document']['front_end'] == attached['document']['front_end']

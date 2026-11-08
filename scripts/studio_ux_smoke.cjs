@@ -85,6 +85,53 @@ async function assertNoHorizontalOverflow(page) {
   assert.equal(width, viewport);
 }
 
+async function exerciseForkSuspension(page, capture = false) {
+  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  const summary = page.getByText('Tipo e sospensione', {exact: true});
+  await summary.press('Space');
+  const type = page.getByLabel('Tipo di forcella');
+  const travel = page.getByLabel('Corsa totale (mm)', {exact: true});
+  const sag = page.getByLabel('Compressione / sag (mm)', {exact: true});
+  assert.equal(await travel.isHidden(), true);
+  const extended = await editAndReadPreview(page, () => type.selectOption('suspension'));
+  assert.equal(extended.front_end.suspension.compression_mm, 0);
+  const compressed = await editAndReadPreview(page, () => sag.fill('12'));
+  assert.equal(compressed.front_end.suspension.compression_percent, 30);
+  assert.deepEqual(compressed.document.frame, extended.document.frame);
+  assert.equal(compressed.controls.bb_height, extended.controls.bb_height);
+  assert.equal(compressed.controls.front_center, extended.controls.front_center);
+  assert.ok(compressed.metrics.bb_height_mm < extended.metrics.bb_height_mm);
+  assert.ok(compressed.metrics.effective_head_angle_deg > extended.metrics.effective_head_angle_deg);
+  await sag.fill('41');
+  await page.locator('#front-end-fork-compression_mm[aria-invalid="true"]').waitFor();
+  assert.match(await page.locator('#front-end-error').innerText(), /corsa positiva/);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await sag.inputValue(), '12');
+  await assertNoHorizontalOverflow(page);
+  if (capture) {
+    await sag.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-fork-suspension.png') });
+    const pending = page.waitForEvent('download');
+    await page.locator('#save').press('Enter');
+    const saved = await pending;
+    const bytes = await fs.readFile(await saved.path());
+    await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+      name: saved.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
+    }));
+    await openPanel(page, 'panel-cockpit', 'Enter');
+    await page.locator('[data-select-front-end="fork"]').press('Enter');
+    if (!(await type.isVisible())) await summary.press('Space');
+    assert.equal(await sag.inputValue(), '12');
+  }
+  const bottomed = await editAndReadPreview(page, async () => sag.fill(await travel.inputValue()));
+  assert.equal(bottomed.front_end.suspension.compression_percent, 100);
+  const rigid = await editAndReadPreview(page, () => type.selectOption('rigid'));
+  assert.equal(rigid.document.front_end.suspension, undefined);
+  assert.equal(rigid.effective_geometry.fork_length, extended.effective_geometry.fork_length);
+  assert.equal(await travel.isDisabled(), true);
+}
+
 async function assertLabeledIcons(page) {
   const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta disegno'];
   for (const name of labels) {
@@ -5053,7 +5100,7 @@ async function run() {
     assert.equal(await cockpitView.isEnabled(), true);
     await page.locator('[data-select-front-end="fork"]').press('Enter');
     assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
-    await page.locator('#front-end-fork summary').press('Space');
+    await page.getByText('Accoppiamento asse e mozzo', {exact: true}).press('Space');
     const axle = page.getByLabel('Ø asse forcella (mm)', { exact: true });
     const axleDiameter = mounted.document.wheels.front.axle_diameter_mm;
     await editAndReadPreview(page, () => axle.fill(String(axleDiameter)));
@@ -5065,6 +5112,7 @@ async function run() {
     assert.equal(Number(await axle.inputValue()), axleDiameter);
     await editAndReadPreview(page, () => axle.fill(''));
     assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
+    await exerciseForkSuspension(page, true);
     await page.locator('[data-select-front-end="stem"]').press('Enter');
     const changedStem = await editAndReadPreview(page, () => page.locator('#front-end-stem_length_mm').fill('95'));
     assert.equal(changedStem.document.front_end.stem_length_mm, 95);
@@ -5593,6 +5641,9 @@ async function run() {
     assert.equal(await zoomProxy.locator('#field-name').isEditable(), true);
     await openPanel(zoomProxy, 'panel-geometry', 'Enter');
     await exerciseHistoryAndGround(zoomProxy);
+    await openPanel(zoomProxy, 'panel-cockpit', 'Enter');
+    await editAndReadPreview(zoomProxy, () => zoomProxy.locator('#attach-front-end').press('Enter'));
+    await exerciseForkSuspension(zoomProxy);
     await assertNoHorizontalOverflow(zoomProxy);
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(serverCalculations, [], 'Ordinary edits must not call server solve endpoints');

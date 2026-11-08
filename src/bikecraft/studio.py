@@ -79,8 +79,10 @@ def reference_preview(document, view="side"):
     resolved = resolve_assembly(document) if isinstance(document, AssemblyDocument) else None
     spec = effective_frame(document) if resolved else document.geometry
     geometry = resolved["geometry"] if resolved else solve(spec)
+    suspension = resolved and (resolved.get("front_end") or {}).get("suspension")
+    control_spec = effective_frame(document, posed=False) if suspension else spec
     controls = geometry_controls(
-        document.frame.model_copy(update={"geometry": spec}) if resolved else document,
+        document.frame.model_copy(update={"geometry": control_spec}) if resolved else document,
         document.drivetrain.crank_length_mm if resolved and document.drivetrain else None)
     if resolved and resolved.get("front_end"):
         center = resolved["front_end"]["datums"]["handlebar_center"]
@@ -117,6 +119,7 @@ def reference_preview(document, view="side"):
         "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],
+            **({"front_center_frame_mm": geometry["points"]["front_axle"][0]} if suspension else {}),
             "wheelbase": geometry["wheelbase_frame_coordinates"],
             "pitch": geometry["ground_pitch_deg"],
             "seat_id": None if "seat_tube" in geometry.get("tubing", {}) else spec.seat_od - 2 * spec.seat_wall,

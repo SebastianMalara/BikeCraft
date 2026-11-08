@@ -12,6 +12,26 @@ from .models import StrictModel
 from .geometry import add, scale
 
 
+class SuspensionFork(StrictModel):
+    travel_mm: float = Field(gt=0)
+    compression_mm: float = Field(default=0, ge=0)
+
+    @model_validator(mode='after')
+    def within_travel(self):
+        if self.compression_mm > self.travel_mm:
+            raise ValueError('Fork compression must be within the declared travel')
+        return self
+
+    def mounted_length(self, spec):
+        axial = math.sqrt(spec.fork_length**2 - spec.fork_offset**2)
+        bottomed = axial - self.travel_mm
+        if bottomed <= 0 or math.hypot(bottomed, spec.fork_offset) <= 200:
+            raise ValueError('Fork travel exceeds the supported crown-to-axle length at full compression')
+        if self.compression_mm == 0:
+            return spec.fork_length
+        return math.hypot(axial - self.compression_mm, spec.fork_offset)
+
+
 class FrontEndSpec(StrictModel):
     steerer_diameter_mm: float = Field(default=28.6, gt=15, lt=60)
     stem_steerer_clamp_diameter_mm: float = Field(default=28.6, gt=15, lt=60)
@@ -37,6 +57,7 @@ class FrontEndSpec(StrictModel):
     fork_blade_diameter_mm: float = Field(default=22, gt=5, lt=60)
     fork_hub_old_mm: float = Field(default=100, gt=50, lt=200)
     fork_axle_diameter_mm: float | None = Field(default=None, gt=1, lt=50)
+    suspension: SuspensionFork | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode='after')
     def compatible_clamps(self):
@@ -124,8 +145,24 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
     crown = p['fork_crown']; axle = p['front_axle']; half_old = front_end.fork_hub_old_mm/2
     cylinder('fork_steerer', crown, steerer_top, front_end.steerer_diameter_mm)
     cylinder('fork_crown', add(crown,[0,-half_old,0]), add(crown,[0,half_old,0]), front_end.fork_blade_diameter_mm*1.4)
+    suspension = front_end.suspension
+    if suspension:
+        delta = add(crown, scale(axle, -1))
+        axial = sum(d * axis for d, axis in zip(delta, u))
+        offset = math.dist(delta, scale(u, axial))
+        extended = axial + suspension.compression_mm
+        bottomed = extended - suspension.travel_mm
+        exposed = suspension.travel_mm - suspension.compression_mm + bottomed / 4
+        slider_top, slider_end = along(crown, -exposed), along(crown, -axial)
     for side, sign in [('left', 1), ('right', -1)]:
-        cylinder('fork_blade_'+side, add(crown,[0,sign*half_old,0]), add(axle,[0,sign*half_old,0]), front_end.fork_blade_diameter_mm)
+        lateral = [0, sign * half_old, 0]
+        diameter = front_end.fork_blade_diameter_mm
+        if suspension:
+            cylinder('fork_stanchion_'+side, add(crown, lateral), add(slider_top, lateral), diameter)
+            cylinder('fork_blade_'+side, add(slider_top, lateral), add(slider_end, lateral), diameter * 1.25)
+            cylinder('fork_axle_lug_'+side, add(slider_end, lateral), add(axle, lateral), diameter)
+        else:
+            cylinder('fork_blade_'+side, add(crown, lateral), add(axle, lateral), diameter)
     cylinder('headset_lower', crown, p['head_bottom'], front_end.steerer_diameter_mm+8)
     cylinder('headset_upper', p['head_top'], upper, front_end.steerer_diameter_mm+8)
     cylinder('spacers', upper, stem_base, front_end.steerer_diameter_mm+6)
@@ -172,4 +209,15 @@ def resolve_front_end(front_end: FrontEndSpec, geometry: dict):
         warnings.append('Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.')
     x, y, z = hand_offset(front_end)
     datums.update(hand_left=add(bar_center, [x, y, z]), hand_right=add(bar_center, [x, -y, z]))
-    return {'datums': datums, 'primitives': primitives, 'warnings': warnings}
+    result = {'datums': datums, 'primitives': primitives, 'warnings': warnings}
+    if suspension:
+        result['suspension'] = {
+            'travel_mm': suspension.travel_mm, 'compression_mm': suspension.compression_mm,
+            'compression_percent': 100 * (suspension.compression_mm / suspension.travel_mm),
+            'extended_axial_mm': extended, 'axial_mm': axial,
+            'extended_crown_to_axle_mm': math.hypot(extended, offset),
+            'crown_to_axle_mm': math.dist(crown, axle),
+            'bottomed_crown_to_axle_mm': math.hypot(bottomed, offset),
+        }
+        warnings.append('Suspension fork uses a static telescopic envelope with assumed slider and axle-lug geometry.')
+    return result

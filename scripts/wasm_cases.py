@@ -2,6 +2,7 @@
 """Generate deterministic Python and native reference cases for browser WASM parity."""
 import copy
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -286,6 +287,20 @@ def main():
         'front_end_changes':{'fork_axle_diameter_mm':15}})
     add('mixed-wheels-measurement-invalidated', 'project.geometry', {'document':mixed,
         'wheel_changes':{'rear':{'tire_height_mm':49}}})
+    suspension = copy.deepcopy(matched)
+    suspension['frame']['geometry']['fork_length'] = 510
+    suspension['front_end']['suspension'] = {'travel_mm': 100, 'compression_mm': 25}
+    documents['assembly_suspension'] = suspension
+    add('suspension-sag', 'assembly.solve', {'document': suspension})
+    for label, changes in [
+        ('extension', {'travel_mm': 100}),
+        ('bottom-out', {'travel_mm': 100, 'compression_mm': 100}),
+        ('over-travel', {'travel_mm': 100, 'compression_mm': 101}),
+        ('short-at-bottom-out', {'travel_mm': 400}),
+        ('rigid', None),
+    ]:
+        add('suspension-' + label, 'project.geometry', {'document': suspension,
+            'front_end_changes': {'suspension': changes}})
     from bikecraft.assembly import add_seating
     seated = add_seating(load_project(assembly)).model_dump(mode='json')
     dropper = copy.deepcopy(seated)
@@ -821,6 +836,24 @@ def main():
             or by_label['mixed-wheels-matched-axle'].get('result',{}).get('front_hub_fit') != 'matched_old_and_axle'
             or by_label['mixed-wheels-mismatch-axle']['ok']):
         raise RuntimeError('Mixed-wheel fork-axle witnesses did not produce the expected states')
+    sag = by_label['suspension-sag']['result']
+    axis = sag['geometry']['steering_axis']
+    axle = sag['geometry']['points']['front_axle']
+    crown = sag['geometry']['points']['fork_crown']
+    offset = suspension['frame']['geometry']['fork_offset']
+    if (abs(sum((c - a) * u for a, c, u in zip(axle, crown, axis)) -
+            (math.sqrt(510**2 - offset**2) - 25)) > 1e-7
+            or sag['front_end']['suspension']['compression_percent'] != 25
+            or abs(sag['ground']['contacts_xz_mm']['front'][1]) > 1e-7
+            or by_label['suspension-over-travel']['ok'] or by_label['suspension-short-at-bottom-out']['ok']):
+        raise RuntimeError('Suspension axial compression, ground contact or validation witness failed')
+    for label, compression in [('extension', 0), ('bottom-out', 100)]:
+        edited_suspension = by_label['suspension-' + label]['result']['document']
+        if (edited_suspension['frame'] != suspension['frame']
+                or edited_suspension['front_end']['suspension']['compression_mm'] != compression):
+            raise RuntimeError('Suspension endpoint edits must preserve the extended frame')
+    if 'suspension' in by_label['suspension-rigid']['result']['document']['front_end']:
+        raise RuntimeError('Returning to a rigid fork must remove the suspension object')
     edited = by_label['mixed-wheels-measurement-invalidated'].get('result',{}).get('document',{})
     tire = edited.get('wheels',{}).get('rear',{})
     if tire.get('tire_basis') != 'assumed' or tire.get('measurement_reference') is not None:

@@ -402,6 +402,9 @@ impl Assembly {
         }
         if let Some(front) = &self.front_end {
             front.validate()?;
+            if let Some(suspension) = &front.suspension {
+                suspension.mounted_length(&spec)?;
+            }
             if front.steerer_diameter_mm >= spec.head_id {
                 return Err(CoreError::validation(
                     "Steerer diameter must be less than frame head bore",
@@ -431,6 +434,14 @@ impl Assembly {
         }
         Ok(())
     }
+
+    fn posed_spec(&self) -> CoreResult<FrameSpec> {
+        let mut spec = self.wheels.mounted_spec(&self.frame["geometry"])?;
+        if let Some(suspension) = self.front_end.as_ref().and_then(|f| f.suspension.as_ref()) {
+            spec.fork_length = suspension.mounted_length(&spec)?;
+        }
+        Ok(spec)
+    }
 }
 
 pub fn normalize(document: &Value) -> CoreResult<Value> {
@@ -446,13 +457,9 @@ pub(crate) fn promote_document(document: &Value) -> CoreResult<Value> {
     Ok(json!(assembly))
 }
 
-/// Canonical mounted dimensions for presentation adapters; wheel geometry is
-/// resolved here, never independently reconstructed by a renderer.
+/// Canonical mounted dimensions at the selected pose for presentation adapters.
 pub fn effective_geometry(document: &Value) -> CoreResult<Value> {
-    let assembly = Assembly::parse(document)?;
-    Ok(json!(assembly
-        .wheels
-        .mounted_spec(&assembly.frame["geometry"])?))
+    Ok(json!(Assembly::parse(document)?.posed_spec()?))
 }
 
 pub(crate) fn cnc_mounts(
@@ -474,7 +481,7 @@ pub(crate) fn cnc_mounts(
 
 pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let assembly = Assembly::parse(document)?;
-    let spec = assembly.wheels.mounted_spec(&assembly.frame["geometry"])?;
+    let spec = assembly.posed_spec()?;
     let mut geometry = geometry::solve(&spec, resources)?;
     let front_axle = vector(&geometry["points"]["front_axle"])?;
     let rear_axle = vector(&geometry["points"]["rear_axle"])?;
@@ -1155,6 +1162,10 @@ fn apply_assembly_changes(
         || assembly.rack.is_some()
         || assembly.cables.is_some()
         || assembly.cargo.is_some()
+        || assembly
+            .front_end
+            .as_ref()
+            .is_some_and(|f| f.suspension.is_some())
     {
         solve(&updated, resources)?;
     }

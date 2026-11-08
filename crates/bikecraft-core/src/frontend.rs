@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::{
     interfaces::{add, distance, scale, vector, Vector},
-    models::coerce_number,
+    models::{coerce_number, FrameSpec},
     CoreError, CoreResult,
 };
 
@@ -19,7 +19,11 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
         .as_object_mut()
         .ok_or_else(|| CoreError::validation("Front end must be an object or null"))?;
     for (field, parameter) in parameters {
-        if !["handlebar_kind", "drop_hand_position"].contains(&field.as_str()) {
+        if field == "suspension" {
+            if let Some(fields) = parameter.as_object_mut() {
+                fields.values_mut().for_each(coerce_number);
+            }
+        } else if !["handlebar_kind", "drop_hand_position"].contains(&field.as_str()) {
             coerce_number(parameter);
         }
     }
@@ -52,6 +56,44 @@ fn is_zero(value: &f64) -> bool {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SuspensionFork {
+    travel_mm: f64,
+    #[serde(default)]
+    compression_mm: f64,
+}
+
+impl SuspensionFork {
+    fn validate(&self) -> CoreResult<()> {
+        if !self.travel_mm.is_finite()
+            || self.travel_mm <= 0.
+            || !(0. ..=self.travel_mm).contains(&self.compression_mm)
+        {
+            return Err(CoreError::validation(
+                "Fork travel must be positive and compression must be within the declared travel",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn mounted_length(&self, spec: &FrameSpec) -> CoreResult<f64> {
+        self.validate()?;
+        let axial = (spec.fork_length.powi(2) - spec.fork_offset.powi(2)).sqrt();
+        let bottom_out = axial - self.travel_mm;
+        if !bottom_out.is_finite() || bottom_out <= 0. || bottom_out.hypot(spec.fork_offset) <= 200.
+        {
+            return Err(CoreError::validation(
+                "Fork travel exceeds the supported crown-to-axle length at full compression",
+            ));
+        }
+        if self.compression_mm == 0. {
+            return Ok(spec.fork_length);
+        }
+        Ok((axial - self.compression_mm).hypot(spec.fork_offset))
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct FrontEnd {
     pub(crate) steerer_diameter_mm: f64,
@@ -81,6 +123,8 @@ pub(crate) struct FrontEnd {
     fork_blade_diameter_mm: f64,
     pub(crate) fork_hub_old_mm: f64,
     pub(crate) fork_axle_diameter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) suspension: Option<SuspensionFork>,
 }
 
 impl Default for FrontEnd {
@@ -110,6 +154,7 @@ impl Default for FrontEnd {
             fork_blade_diameter_mm: 22.,
             fork_hub_old_mm: 100.,
             fork_axle_diameter_mm: None,
+            suspension: None,
         }
     }
 }
@@ -123,6 +168,9 @@ impl FrontEnd {
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(suspension) = &self.suspension {
+            suspension.validate()?;
+        }
         let exclusive = [
             (self.steerer_diameter_mm, 15., 60.),
             (self.stem_steerer_clamp_diameter_mm, 15., 60.),
@@ -329,13 +377,56 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
         lateral(crown, half_old),
         blade_diameter * 1.4,
     );
-    for (side, sign) in sides {
-        cylinder(
-            &format!("fork_blade_{side}"),
-            lateral(crown, sign * half_old),
-            lateral(axle, sign * half_old),
-            blade_diameter,
-        );
+    let mut suspension_report = Value::Null;
+    if let Some(suspension) = &front.suspension {
+        let delta = add(crown, scale(axle, -1.));
+        let axial: f64 = delta.iter().zip(steering).map(|(d, u)| d * u).sum();
+        let offset = distance(delta, scale(steering, axial));
+        let extended_axial = axial + suspension.compression_mm;
+        let bottomed_axial = extended_axial - suspension.travel_mm;
+        let exposed = suspension.travel_mm - suspension.compression_mm + bottomed_axial / 4.;
+        let slider_top = along(crown, -exposed);
+        let slider_end = along(crown, -axial);
+        for (side, sign) in sides {
+            let y = sign * half_old;
+            cylinder(
+                &format!("fork_stanchion_{side}"),
+                lateral(crown, y),
+                lateral(slider_top, y),
+                blade_diameter,
+            );
+            cylinder(
+                &format!("fork_blade_{side}"),
+                lateral(slider_top, y),
+                lateral(slider_end, y),
+                blade_diameter * 1.25,
+            );
+            cylinder(
+                &format!("fork_axle_lug_{side}"),
+                lateral(slider_end, y),
+                lateral(axle, y),
+                blade_diameter,
+            );
+        }
+        suspension_report = json!({
+            "travel_mm": suspension.travel_mm,
+            "compression_mm": suspension.compression_mm,
+            "compression_percent": 100. * (suspension.compression_mm / suspension.travel_mm),
+            "extended_axial_mm": extended_axial,
+            "axial_mm": axial,
+            "extended_crown_to_axle_mm": extended_axial.hypot(offset),
+            "crown_to_axle_mm": distance(crown, axle),
+            "bottomed_crown_to_axle_mm": bottomed_axial.hypot(offset),
+        });
+    } else {
+        for (side, sign) in sides {
+            cylinder(
+                &format!("fork_blade_{side}"),
+                lateral(crown, sign * half_old),
+                lateral(axle, sign * half_old),
+                blade_diameter,
+            );
+        }
     }
     cylinder("headset_lower", crown, head_bottom, steerer_diameter + 8.);
     cylinder("headset_upper", head_top, upper, steerer_diameter + 8.);
@@ -438,7 +529,14 @@ pub(crate) fn resolve(front: &FrontEnd, geometry: &Value) -> CoreResult<Value> {
             "Resolved front-end coordinates must be finite",
         ));
     }
-    Ok(json!({"datums": datums, "primitives": primitives, "warnings": warnings}))
+    let mut result = json!({"datums": datums, "primitives": primitives, "warnings": warnings});
+    if !suspension_report.is_null() {
+        result["suspension"] = suspension_report;
+        result["warnings"].as_array_mut().unwrap().push(json!(
+            "Suspension fork uses a static telescopic envelope with assumed slider and axle-lug geometry."
+        ));
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

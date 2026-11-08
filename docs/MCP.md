@@ -62,7 +62,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
 | `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
-| `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici; documento e riferimenti risolti |
+| `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici. `changes.suspension` accetta corsa e compressione in mm. [Convenzioni](specs/parametric-components.md#forcella-sospesa) |
 | `project_rear_triangle` | document, configuration completa opzionale | Proposta carro generico, senza salvataggio; OLD e riferimenti distinti |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
 | `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |

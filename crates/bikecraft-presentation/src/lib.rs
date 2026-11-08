@@ -1520,6 +1520,18 @@ fn preview_inner(
     {
         controls["pedal_axle_height"] = height.clone();
     }
+    let suspension_active = doc["front_end"]["suspension"].is_object();
+    if suspension_active {
+        // Keep the editable dimensions aligned with the frame solver at full extension.
+        let mut nominal = effective.clone();
+        nominal["fork_length"] = frame["geometry"]["fork_length"].clone();
+        let nominal_height = bikecraft_core::projects::bb_height(&nominal)?;
+        controls["bb_height"] = json!(nominal_height);
+        controls["front_center"] = json!(bikecraft_core::projects::axle(&nominal)?.0);
+        if let Some(crank) = doc["drivetrain"]["crank_length_mm"].as_f64() {
+            controls["pedal_axle_height"] = json!(nominal_height - crank);
+        }
+    }
     let wheels = resolved.as_ref().map(|r| &r["wheels"]);
     let front_end = resolved
         .as_ref()
@@ -1628,6 +1640,9 @@ fn preview_inner(
         geometry["wheelbase_frame_coordinates"].clone(),
     );
     fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
+    if suspension_active {
+        fields.insert("front_center_frame_mm".into(), json!(front[0]));
+    }
     fields.insert(
         "seat_id".into(),
         if geometry["tubing"]["seat_tube"].is_null() {

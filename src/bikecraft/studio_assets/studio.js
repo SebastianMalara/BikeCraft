@@ -513,7 +513,7 @@ const rack = bindRack({
 });
 
 const frontEndPanel = $("#front-end-panel");
-cockpitPanel.append(frontEndPanel);
+steeringEntry.before(frontEndPanel);
 const seatingPanel = $("#seating-panel");
 seatingInspector.append(seatingPanel);
 const seatingDetails = $("#seating-details");
@@ -863,6 +863,15 @@ const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
 const frontEndInputs = new Map();
+const forkType = document.createElement("select");
+forkType.id = "front-end-fork-type";
+forkType.add(new Option("Rigida", "rigid"));
+forkType.add(new Option("Sospesa", "suspension"));
+const forkSuspensionInputs = new Map();
+const forkSuspensionGrid = document.createElement("div");
+forkSuspensionGrid.className = "input-grid";
+const forkSuspensionResult = document.createElement("p");
+forkSuspensionResult.className = "front-end-datum";
 const handDefaults = {drop_hand_position: "hoods", hand_offset_x_mm: 0, hand_offset_z_mm: 0};
 const dropHandLabels = {tops: "Presa alta", hoods: "Sulle leve", drops: "Presa bassa"};
 const dropHandPosition = document.createElement("select");
@@ -983,7 +992,31 @@ for (const [component, title, entries, helpText] of frontEndGroups) {
     label.append(axle);
     axleGrid.append(label);
     advanced.append(summary, axleGrid, axleHelp);
-    details.append(fit, advanced);
+    const suspension = document.createElement("details");
+    suspension.className = "advanced-controls";
+    const suspensionSummary = document.createElement("summary");
+    suspensionSummary.textContent = "Tipo e sospensione";
+    const forkTypeLabel = document.createElement("label");
+    forkTypeLabel.textContent = "Tipo di forcella";
+    forkTypeLabel.append(forkType);
+    for (const [key, title] of [["travel_mm", "Corsa totale (mm)"], ["compression_mm", "Compressione / sag (mm)"]]) {
+      const field = document.createElement("label");
+      field.textContent = title;
+      const input = document.createElement("input");
+      input.id = "front-end-fork-" + key;
+      input.type = "number";
+      input.step = "any";
+      input.required = true;
+      input.setAttribute("aria-describedby", "front-end-fork-suspension-help");
+      field.append(input);
+      forkSuspensionInputs.set(key, input);
+      forkSuspensionGrid.append(field);
+    }
+    const suspensionHelp = document.createElement("p");
+    suspensionHelp.id = "front-end-fork-suspension-help";
+    suspensionHelp.textContent = "Le quote pilotanti usano la forcella estesa. Il disegno e le misure a terra seguono la compressione lungo il cannotto. Usa 0 per l’estensione e il valore della corsa per il fine corsa.";
+    suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult);
+    details.append(fit, advanced, suspension);
   }
   if (component === "handlebar") {
     const contact = document.createElement("details");
@@ -1072,6 +1105,18 @@ function syncFrontEnd(resolved, hubFit) {
     if (current !== value || input.validity.badInput) input.value = value ?? "";
   }
   syncHandlebarKind(Boolean(frontEnd));
+  forkType.disabled = !frontEnd;
+  forkType.value = frontEnd?.suspension ? "suspension" : "rigid";
+  for (const [key, input] of forkSuspensionInputs) {
+    const value = frontEnd?.suspension?.[key] ?? (key === "travel_mm" ? 40 : 0);
+    if (input.valueAsNumber !== value || input.validity.badInput) input.value = value;
+  }
+  syncForkType();
+  const suspension = resolved?.suspension;
+  forkSuspensionResult.hidden = !suspension;
+  forkSuspensionResult.textContent = suspension
+    ? `Compressione ${suspension.compression_percent.toFixed(1)}% · Asse–corona ${suspension.crown_to_axle_mm.toFixed(1)} mm · Estesa ${suspension.extended_crown_to_axle_mm.toFixed(1)} mm · A fine corsa ${suspension.bottomed_crown_to_axle_mm.toFixed(1)} mm`
+    : "";
   const datums = {
     fork: ["Sede corona", resolved?.datums.fork_crown],
     stem: ["Centro morsetto manubrio", resolved?.datums.handlebar_center],
@@ -1090,6 +1135,24 @@ function syncFrontEnd(resolved, hubFit) {
   }[hubFit] ?? "";
   setFrontEndError();
   selectComponent(selectedComponent);
+}
+
+function syncForkType() {
+  const active = !forkType.disabled && forkType.value === "suspension";
+  forkSuspensionGrid.hidden = !active;
+  for (const input of forkSuspensionInputs.values()) input.disabled = !active;
+}
+
+function frontEndChanges(frontEnd) {
+  const changes = inputChanges(frontEndInputs, {...handDefaults, ...frontEnd});
+  if (forkType.value === "suspension") {
+    const previous = frontEnd.suspension ?? {};
+    const edits = inputChanges(forkSuspensionInputs, previous);
+    if (Object.keys(edits).length) changes.suspension = {...previous, ...edits};
+  } else if (frontEnd.suspension) {
+    changes.suspension = null;
+  }
+  return changes;
 }
 
 const seatingGroups = [
@@ -1949,6 +2012,12 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message.startsWith("Fork travel must be positive")) {
+    return "Inserisci una corsa positiva e una compressione compresa tra zero e la corsa.";
+  }
+  if (message.startsWith("Fork travel exceeds")) {
+    return "Riduci la corsa o aumenta la lunghezza asse–corona a forcella estesa nelle quote del telaio.";
+  }
   if (message.startsWith("Seat joint inset must keep")) {
     return "Riduci il risalto. Il giunto deve restare sul tratto diritto superiore del piantone.";
   }
@@ -2731,9 +2800,12 @@ function syncGeometry(spec, wheels) {
     const unit = angleFields.has(key) ? "°" : "mm";
     const indicator = unavailable ? " · non disponibile" : locked ? " · bloccato" : mountedWheel ? " · ruota"
       : fixedStack ? " · fisso" : derived || seatDriven ? " · calcolato" : key === rearGapKey ? " · impostata" : "";
-    $("#label-" + key).textContent = `${fieldLabels.get(key)} (${unit})${indicator}`;
+    const nominalForkLength = key === "fork_length" && documentState.front_end?.suspension
+      ? documentState.frame.geometry.fork_length : undefined;
+    const label = nominalForkLength ? "Asse-corona estesa" : fieldLabels.get(key);
+    $("#label-" + key).textContent = `${label} (${unit})${indicator}`;
     input.readOnly = locked || derived || mountedWheel || seatDriven;
-    const value = geometryControls[key] ?? geometryFieldValue(spec, key);
+    const value = geometryControls[key] ?? nominalForkLength ?? geometryFieldValue(spec, key);
     const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
     displayedGeometryValues.set(key, displayed);
     input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
@@ -2764,7 +2836,9 @@ function render(result, resetInputs) {
     if (wheels) wheelPanel.querySelector(`[data-select-wheel="${position}"]`).title =
       wheels[position].tire_label + (wheels[position].tire_basis === "measured" ? " · misurata" : " · studio");
   }
-  groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm` : "";
+  const suspension = result.front_end?.suspension;
+  const pose = suspension ? ` · Compressione forcella ${suspension.compression_mm} mm` : "";
+  groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm${pose}` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   drawingView.render(renderedView, resetInputs);
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
@@ -2793,7 +2867,8 @@ function render(result, resetInputs) {
   $("#drop").textContent = spec.bb_drop.toFixed(1) + " mm";
   $("#stay").textContent = spec.chainstay.toFixed(1) + " mm";
   for (const [id, key] of [["front-center", "front_center"], ["rear-horizontal", "rear_horizontal"], ["bb-height", "bb_height"]]) {
-    const value = key === "bb_height" ? result.metrics.bb_height_mm ?? geometryControls[key] : geometryControls[key];
+    const value = key === "bb_height" ? result.metrics.bb_height_mm ?? geometryControls[key]
+      : key === "front_center" ? result.metrics.front_center_frame_mm ?? geometryControls[key] : geometryControls[key];
     $("#" + id).textContent = value.toFixed(1) + " mm";
   }
   for (const [id, key, unit] of [
@@ -2900,7 +2975,7 @@ function previewPayload() {
     ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
-      front_end_changes: inputChanges(frontEndInputs, {...handDefaults, ...documentState.front_end}),
+      front_end_changes: frontEndChanges(documentState.front_end),
     }),
     ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
     ...(Object.keys(gearChanges).length && {drivetrain_changes: gearChanges}),
@@ -3205,6 +3280,7 @@ $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
   if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
+  if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {
     const travel = seatingInputs.get("dropper_travel_mm");
     if (event.target.value === "dropper" && documentState.seating.post_kind === "rigid") {

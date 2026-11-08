@@ -423,7 +423,15 @@ def component_asset_verify(content_base64: str, metadata: dict) -> dict:
 
 @mcp.tool()
 def assembly_front_end(document: dict, changes: dict | None = None) -> dict:
-    """Add a generic fork, headset, stem and flat bar, or edit their dimensions."""
+    """Add or edit a generic fork, headset, stem and handlebar.
+
+    Set changes.suspension to {"travel_mm": 100, "compression_mm": 20}
+    to study a static telescopic fork. Compression defaults to zero and is
+    measured along the steering axis. Send the whole object when editing it
+    or null to return to a rigid fork. Frame fork_length stays the direct
+    crown-to-axle distance at full extension. Frame driving dimensions use
+    that reference, while assembly.solve returns the selected mounted pose.
+    """
     result = native_runtime.run("assembly.front_end", {"document": document, "changes": changes or {}})
     result["front_end"] = native_runtime.run("assembly.solve", {"document": result["document"]})["front_end"]
     return result

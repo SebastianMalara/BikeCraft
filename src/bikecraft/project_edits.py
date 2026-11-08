@@ -76,8 +76,8 @@ def apply_project_changes(document, changes, wheel_changes, *, mode=None, values
             wheel.update(tire_basis="assumed", measurement_reference=None)
         wheels[position] = wheel
     pair = WheelPair.model_validate(wheels)
-    effective_before = effective_frame(document)
-    effective_after = effective_frame(document.model_copy(update={"wheels": pair}))
+    effective_before = effective_frame(document, posed=False)
+    effective_after = effective_frame(document.model_copy(update={"wheels": pair}), posed=False)
     mounted_changes = {key: getattr(effective_after, key) for key in WHEEL_DRIVEN_FIELDS
                        if getattr(effective_after, key) != getattr(effective_before, key)}
     original = document.frame.model_copy(update={"geometry": effective_before})
