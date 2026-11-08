@@ -1,0 +1,28 @@
+# Studio di postura e pedalata
+
+Apri **Sella → Studia la postura** con sella, cockpit e trasmissione già montati. Le misure iniziali sono un esempio modificabile. Regola la fase della pedivella destra e l’inclinazione del busto. La vista laterale e gli angoli di ginocchia e gomito si aggiornano insieme. **Misure e riferimenti del ciclista** raccoglie le lunghezze articolari e la posizione dell’anca rispetto alla sella. **Piedi e variazione durante il giro** raccoglie i riferimenti delle caviglie e, facoltativamente, la posa del piede in due fasi.
+
+**Scarica studio** include pose, riferimenti, configurazione e campionamento. **Salva nel progetto** conserva le impostazioni del manichino nel JSON e registra una modifica annullabile. La fase selezionata nel dialogo è temporanea. All’apertura la posa parte dalla fase della trasmissione. **Rimuovi impostazioni** ripristina l’assenza del manichino salvato.
+
+## Convenzioni del modello
+
+- **Coordinate**. Origine al BB, X verso l’anteriore e Z in alto nel riferimento del telaio. Gli angoli della pedivella partono dalla posizione orizzontale in avanti e crescono verso l’alto. Le due pedivelle hanno 180° di differenza.
+- **Bacino e busto**. L’anca è spostata dal riferimento della sella nella posa corrente, anche con il telescopico compresso. La spalla è a distanza anca–spalla e all’inclinazione impostata sopra l’orizzontale.
+- **Braccio**. Si usa la proiezione della presa selezionata nel cockpit. Il gomito è l’intersezione più bassa delle circonferenze centrate sulla spalla e sulla presa, con raggi spalla–gomito e gomito–presa.
+- **Gambe**. Le caviglie derivano dalla posizione del tallone e dagli offset lungo e sopra la suola. Il ginocchio è l’intersezione più avanzata delle circonferenze centrate sull’anca e sulla caviglia. L’angolo riportato vale 180° per un’articolazione distesa. Se i segmenti non si chiudono, la posa lascia l’articolazione senza coordinate e indica di quanto l’appoggio supera il limite geometrico.
+- **Scarpe**. Dove montate, si usano lunghezza, posizione longitudinale e spessore della tacchetta, imbardata e inclinazione del modello. Senza scarpa si usa il piede nominale appoggiato sopra il pedale. Il profilo opzionale sostituisce l’inclinazione statica con una transizione periodica a mezzo coseno fra due fasi distinte, riferite alla pedivella di ogni lato.
+- **Giro**. Il motore controlla 72 pose per lato ogni 5°. Gli intervalli sono gli estremi dei campioni raggiungibili. La vista della fase scelta è calcolata separatamente.
+
+La vista mostra un manichino sagittale schematico. Restano anatomia completa, asimmetrie del corpo, modellazione laterale, contatti dinamici, interferenze, stime di carico e confronto diretto con BikeCAD Pro. [Anatomia in BikeCAD](https://www.bikecad.ca/rider_anatomy) · [Postura](https://www.bikecad.ca/rider_position) · [Pedalata](https://www.bikecad.ca/pedal_stroke)
+
+## CLI e MCP
+
+```sh
+bikecraft rider progetto.json --phase-deg 90
+bikecraft rider progetto.json --configuration misure.json --save-configuration > progetto-con-rider.json
+bikecraft rider progetto-con-rider.json --remove > progetto-senza-rider.json
+```
+
+`project_rider(document, configuration, phase_deg)` restituisce lo studio. La configurazione è facoltativa e i campi omessi usano i valori di esempio. Omettere l’intero oggetto per usare la configurazione già salvata nel progetto. `assembly_rider(document, configuration)` salva il modello di studio e restituisce il documento aggiornato. Passare `null` per rimuoverlo.
+
+Le lunghezze sono in mm, gli angoli in gradi. Il rapporto indica i campi della configurazione con i valori effettivi e distingue `mounted_shoe` da `nominal_foot`. [Prove indipendenti](../../tests/test_rider.py)

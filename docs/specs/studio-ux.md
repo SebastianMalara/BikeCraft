@@ -523,3 +523,9 @@ Verificati tastiera, errore e recupero, download, invalidazione dell’anteprima
 **Sella → Fit assistito** apre il confronto. La quota scelta mostra solo le misure pertinenti e conserva i valori quando si cambia quota nello stesso dialogo. Lo schema JSON è in una sezione richiudibile. Un file errato lascia attivo lo schema precedente con i suoi valori. Il risultato distingue attuale, obiettivo, scarto, input mancanti o stimati e motivo di un eventuale blocco. Il focus va al risultato e **Applica quota** resta disponibile solo per il confronto corrente. Dopo l’applicazione, le quote si rileggono dal progetto aggiornato. Chiudi riporta il focus al comando.
 
 Verificati apertura e azioni da tastiera, confronto prima dell’applicazione, importazione non valida e recupero, stima, applicazione, annulla/ripeti, salvataggio e riapertura, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](fit-advisor.md) · [Dialogo a 390 px](../images/fit-advisor-mobile.png)
+
+### Postura e pedalata
+
+**Sella → Studia la postura** mostra la fase e l’inclinazione del busto per prime. Le misure anatomiche e il profilo del piede sono in sezioni richiudibili. Il dialogo indica i componenti da aggiungere quando mancano gli appoggi. Il grafico distingue i lati anche dal tratteggio e le quote leggibili riportano angoli e appoggi fuori portata. Un errore mantiene le misure modificabili e disabilita salvataggio e download. Le impostazioni si salvano nel progetto con un’azione annullabile. La fase resta temporanea.
+
+Verificati tastiera, ritorno del focus, componenti mancanti e recupero, profilo con fasi duplicate e correzione, download, annulla/ripeti, riapertura e rimozione, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](rider-study.md) · [Dialogo a 390 px](../images/rider-study-mobile.png)

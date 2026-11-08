@@ -263,6 +263,7 @@
               <p id="front-end-error" class="dialog-error" hidden></p>
             </section>
             <section class="group seating-panel" id="seating-panel" aria-label="Sella e reggisella">
+              <button id="open-rider" type="button" disabled>Studia la postura</button>
               <button id="open-fit" type="button" disabled>Fit assistito</button>
               <button id="attach-seating" type="button" disabled>Aggiungi sella e reggisella</button>
               <div id="seating-details" hidden>
@@ -1707,6 +1708,50 @@
     <div class="actions">
       <button id="close-miter" type="button">Chiudi</button>
       <button id="download-miter" class="primary" type="button" disabled>Scarica SVG 1:1</button>
+    </div>
+  </dialog>
+
+  <dialog id="rider-dialog" aria-labelledby="rider-heading">
+    <h2 id="rider-heading">Postura e pedalata</h2>
+    <p>Studio in vista laterale con la sella, la presa e i pedali del progetto. Sostituisci le misure di esempio con quelle del ciclista.</p>
+    <p id="rider-status" role="status"></p>
+    <p id="rider-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <div id="rider-study" hidden>
+      <fieldset id="rider-controls">
+        <div class="input-grid">
+          <div>
+            <label for="rider-phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase"></output>
+            <input id="rider-phase" type="range" min="0" max="360" step="any" value="0">
+          </div>
+          <div>
+            <label for="rider-torso">Inclinazione busto</label> <output id="rider-torso-value" for="rider-torso"></output>
+            <input id="rider-torso" type="range" min="0" max="100" step="any" value="40">
+          </div>
+        </div>
+        <details class="advanced-controls">
+          <summary>Misure e riferimenti del ciclista</summary>
+          <div id="rider-body-fields" class="input-grid"></div>
+        </details>
+        <details class="advanced-controls">
+          <summary>Piedi e variazione durante il giro</summary>
+          <div id="rider-foot-fields" class="input-grid"></div>
+          <label class="choice"><input id="rider-variable-pitch" type="checkbox"> Varia l’inclinazione del piede</label>
+          <p>Due angoli del piede riferiti alla fase della pedivella di quel lato. Punta alta con angolo positivo.</p>
+          <div id="rider-pitch-fields" class="input-grid" hidden></div>
+        </details>
+      </fieldset>
+      <section id="rider-result" aria-label="Risultato della posa" hidden>
+        <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale"></svg>
+        <p class="rider-legend"><span>Destra · linea continua</span><span>Sinistra · tratteggio</span></p>
+        <dl id="rider-metrics"></dl>
+        <p id="rider-cycle"></p>
+      </section>
+    </div>
+    <div class="actions">
+      <button id="rider-close" type="button">Chiudi</button>
+      <button id="rider-remove" type="button" hidden>Rimuovi impostazioni</button>
+      <button id="rider-download" type="button" disabled>Scarica studio</button>
+      <button id="rider-save" class="primary" type="button" disabled>Salva nel progetto</button>
     </div>
   </dialog>
 

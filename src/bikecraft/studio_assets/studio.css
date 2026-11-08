@@ -470,3 +470,16 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 #fit-result { border-top: 1px solid var(--line); padding-top: 8px; }
 #fit-result dd { margin: 0 0 8px; }
 #fit-dialog { overflow-wrap: anywhere; }
+#rider-dialog { overflow-wrap: anywhere; }
+#rider-controls { min-width: 0; }
+#rider-controls label:not(.choice) { display: block; }
+#rider-controls input[type="range"] { display: block; width: 100%; accent-color: #2d694f; }
+#rider-plot { display: block; width: 100%; height: min(29vh, 340px); margin-top: 10px; background: #eef3ed; border-radius: 8px; }
+#rider-plot polyline { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+#rider-plot .rider-bike { fill: none; stroke: #71877c; stroke-width: 7; }
+#rider-plot .rider-body, #rider-plot .rider-right { stroke: #235b45; }
+#rider-plot .rider-left { stroke: #9d4929; stroke-dasharray: 16 12; }
+#rider-plot .rider-datum { fill: #f8fbf7; stroke: #244c38; stroke-width: 6; }
+.rider-legend { display: flex; gap: 4px 16px; flex-wrap: wrap; }
+#rider-metrics { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+#rider-metrics dd { margin: 0; }

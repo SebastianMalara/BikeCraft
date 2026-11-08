@@ -1,0 +1,437 @@
+//! Sagittal linkage study using resolved bicycle contact points.
+use crate::{assembly, interfaces::vector, CoreError, CoreResult, Resources};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::f64::consts::PI;
+
+type Point = [f64; 2];
+const CYCLE_SAMPLES: u16 = 72;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct FootMotion {
+    phase_a_deg: f64,
+    pitch_a_deg: f64,
+    phase_b_deg: f64,
+    pitch_b_deg: f64,
+}
+
+impl FootMotion {
+    fn pitch(self, phase: f64) -> f64 {
+        let span = (self.phase_b_deg - self.phase_a_deg).rem_euclid(360.);
+        let elapsed = (phase - self.phase_a_deg).rem_euclid(360.);
+        let (start, end, fraction) = if elapsed <= span {
+            (self.pitch_a_deg, self.pitch_b_deg, elapsed / span)
+        } else {
+            (
+                self.pitch_b_deg,
+                self.pitch_a_deg,
+                (elapsed - span) / (360. - span),
+            )
+        };
+        start + (end - start) * (1. - (PI * fraction).cos()) / 2.
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Configuration {
+    thigh_mm: f64,
+    shank_mm: f64,
+    torso_mm: f64,
+    upper_arm_mm: f64,
+    forearm_mm: f64,
+    hip_x_mm: f64,
+    hip_z_mm: f64,
+    torso_deg: f64,
+    ankle_from_heel_mm: f64,
+    ankle_above_sole_mm: f64,
+    nominal_foot_mm: f64,
+    nominal_heel_to_pedal_mm: f64,
+    foot_motion: Option<FootMotion>,
+}
+
+impl Default for Configuration {
+    fn default() -> Self {
+        Self {
+            thigh_mm: 450.,
+            shank_mm: 430.,
+            torso_mm: 490.,
+            upper_arm_mm: 310.,
+            forearm_mm: 295.,
+            hip_x_mm: -18.,
+            hip_z_mm: 90.,
+            torso_deg: 40.,
+            ankle_from_heel_mm: 65.,
+            ankle_above_sole_mm: 65.,
+            nominal_foot_mm: 270.,
+            nominal_heel_to_pedal_mm: 170.,
+            foot_motion: None,
+        }
+    }
+}
+
+impl Configuration {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
+        let ranges = [
+            (self.thigh_mm, 100., 800.),
+            (self.shank_mm, 100., 800.),
+            (self.torso_mm, 120., 950.),
+            (self.upper_arm_mm, 80., 650.),
+            (self.forearm_mm, 80., 650.),
+            (self.hip_x_mm, -150., 150.),
+            (self.hip_z_mm, 0., 250.),
+            (self.torso_deg, 0., 100.),
+            (self.nominal_foot_mm, 120., 400.),
+            (self.nominal_heel_to_pedal_mm, 1., self.nominal_foot_mm - 1.),
+            (self.ankle_from_heel_mm, 0., self.nominal_foot_mm),
+            (self.ankle_above_sole_mm, 0., 150.),
+        ];
+        if ranges
+            .iter()
+            .any(|&(value, min, max)| !(min..=max).contains(&value))
+        {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/configuration",
+                "Controlla misure del manichino, inclinazione del busto e riferimenti del piede.",
+            ));
+        }
+        if self.foot_motion.is_some_and(|m| {
+            !(0. ..360.).contains(&m.phase_a_deg)
+                || !(0. ..360.).contains(&m.phase_b_deg)
+                || m.phase_a_deg == m.phase_b_deg
+                || !(-45. ..=45.).contains(&m.pitch_a_deg)
+                || !(-45. ..=45.).contains(&m.pitch_b_deg)
+        }) {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/configuration/foot_motion",
+                "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read(value: &Value) -> CoreResult<Self> {
+        let config: Self = serde_json::from_value(value.clone()).map_err(|error| {
+            CoreError::new(
+                "validation_error",
+                "/payload/configuration",
+                format!("Misure del manichino non valide. {error}"),
+            )
+        })?;
+        config.validate()?;
+        Ok(config)
+    }
+}
+
+fn xz(value: &Value) -> CoreResult<Point> {
+    vector(value).map(|[x, _, z]| [x, z])
+}
+
+fn number(value: &Value) -> CoreResult<f64> {
+    value
+        .as_f64()
+        .ok_or_else(|| CoreError::geometry("Riferimento del manichino non risolto."))
+}
+
+fn add([x, z]: Point, [dx, dz]: Point) -> Point {
+    [x + dx, z + dz]
+}
+fn sub([x, z]: Point, [x0, z0]: Point) -> Point {
+    [x - x0, z - z0]
+}
+fn scale([x, z]: Point, s: f64) -> Point {
+    [x * s, z * s]
+}
+
+#[derive(Serialize)]
+struct Link {
+    status: &'static str,
+    joint_xz_mm: Option<Point>,
+    angle_deg: Option<f64>,
+    reach_gap_mm: f64,
+}
+
+fn link(start: Point, end: Point, proximal: f64, distal: f64, knee: bool) -> Link {
+    let [dx, dz] = sub(end, start);
+    let distance = dx.hypot(dz);
+    let min = (proximal - distal).abs();
+    let max = proximal + distal;
+    if distance < min - 1e-8 || distance > max + 1e-8 || distance <= 1e-8 {
+        let status = if distance > max {
+            "too_far"
+        } else if distance < min {
+            "too_close"
+        } else {
+            "coincident"
+        };
+        return Link {
+            status,
+            joint_xz_mm: None,
+            angle_deg: None,
+            reach_gap_mm: (distance - max).max(min - distance).max(0.),
+        };
+    }
+    let u = [dx / distance, dz / distance];
+    let d = distance.clamp(min, max);
+    let axial = (proximal * proximal - distal * distal + d * d) / (2. * d);
+    let offset = (proximal * proximal - axial * axial).max(0.).sqrt();
+    let base = add(start, scale(u, axial));
+    let normal = [-u[1], u[0]];
+    let sign = if knee {
+        normal[0] >= 0.
+    } else {
+        normal[1] <= 0.
+    };
+    let joint = add(base, scale(normal, if sign { offset } else { -offset }));
+    let cosine = (proximal * proximal + distal * distal - d * d) / (2. * proximal * distal);
+    Link {
+        status: "reachable",
+        joint_xz_mm: Some(joint),
+        angle_deg: Some(cosine.clamp(-1., 1.).acos().to_degrees()),
+        reach_gap_mm: 0.,
+    }
+}
+
+struct Foot {
+    length: f64,
+    heel_to_contact: f64,
+    stack: f64,
+    yaw_cos: f64,
+    pitch: f64,
+    pedal_top: f64,
+    mounted: bool,
+}
+
+#[derive(Serialize)]
+struct Leg {
+    pedal_axis_xz_mm: Point,
+    pedal_contact_xz_mm: Point,
+    heel_xz_mm: Point,
+    toe_xz_mm: Point,
+    ankle_xz_mm: Point,
+    foot_pitch_deg: f64,
+    foot_basis: &'static str,
+    knee: Link,
+}
+
+impl Foot {
+    fn read(drive: &Value, side: &str, config: &Configuration) -> CoreResult<Self> {
+        let pedal_top = number(&drive["parameters"]["pedal_thickness_mm"])? / 2.;
+        let shoe = &drive["parameters"]["pedal_fit"][side];
+        let foot = &drive["pedal_fit"]["feet"][side];
+        if foot.is_null() {
+            return Ok(Self {
+                length: config.nominal_foot_mm,
+                heel_to_contact: config.nominal_heel_to_pedal_mm,
+                stack: 0.,
+                yaw_cos: 1.,
+                pitch: 0.,
+                pedal_top,
+                mounted: false,
+            });
+        }
+        let length = number(&shoe["length_mm"])?;
+        if config.ankle_from_heel_mm > length {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/configuration/ankle_from_heel_mm",
+                "La caviglia supera la lunghezza di una scarpa montata.",
+            ));
+        }
+        Ok(Self {
+            length,
+            heel_to_contact: number(&foot["axle_to_heel_mm"])?,
+            stack: if shoe["mounting"] == "clipless" {
+                number(&shoe["cleat_stack_mm"])?
+            } else {
+                0.
+            },
+            yaw_cos: number(&shoe["yaw_deg"])?.to_radians().cos(),
+            pitch: number(&shoe["pitch_deg"])?,
+            pedal_top,
+            mounted: true,
+        })
+    }
+
+    fn leg(&self, phase: f64, crank: f64, hip: Point, config: &Configuration) -> Leg {
+        let (sin, cos) = phase.to_radians().sin_cos();
+        let pedal_axis = [crank * cos, crank * sin];
+        let contact = add(pedal_axis, [0., self.pedal_top]);
+        let pitch = config
+            .foot_motion
+            .map_or(self.pitch, |motion| motion.pitch(phase));
+        let (sin, cos) = pitch.to_radians().sin_cos();
+        let tangent = [cos * self.yaw_cos, sin];
+        let normal = [-sin * self.yaw_cos, cos];
+        let sole = add(contact, scale(normal, self.stack));
+        let heel = add(sole, scale(tangent, -self.heel_to_contact));
+        let toe = add(heel, scale(tangent, self.length));
+        let ankle = add(
+            add(heel, scale(tangent, config.ankle_from_heel_mm)),
+            scale(normal, config.ankle_above_sole_mm),
+        );
+        Leg {
+            pedal_axis_xz_mm: pedal_axis,
+            pedal_contact_xz_mm: contact,
+            heel_xz_mm: heel,
+            toe_xz_mm: toe,
+            ankle_xz_mm: ankle,
+            foot_pitch_deg: pitch,
+            foot_basis: if self.mounted {
+                "mounted_shoe"
+            } else {
+                "nominal_foot"
+            },
+            knee: link(hip, ankle, config.thigh_mm, config.shank_mm, true),
+        }
+    }
+}
+
+fn cycle(foot: &Foot, offset: f64, crank: f64, hip: Point, config: &Configuration) -> Value {
+    let mut min = f64::INFINITY;
+    let mut max = f64::NEG_INFINITY;
+    let mut unreachable = 0;
+    for i in 0..CYCLE_SAMPLES {
+        let phase = f64::from(i) * 360. / f64::from(CYCLE_SAMPLES);
+        let leg = foot.leg(phase + offset, crank, hip, config);
+        if let Some(angle) = leg.knee.angle_deg {
+            min = min.min(angle);
+            max = max.max(angle);
+        } else {
+            unreachable += 1;
+        }
+    }
+    json!({"knee_range_deg":(unreachable < CYCLE_SAMPLES).then_some([min,max]),
+        "unreachable_samples":unreachable})
+}
+
+fn bicycle(solved: &Value) -> CoreResult<Value> {
+    let geometry = &solved["geometry"];
+    let points = &geometry["points"];
+    let path = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| xz(&points[*name]))
+            .collect::<CoreResult<Vec<_>>>()
+    };
+    let mut paths = vec![
+        path(&["head_top", "head_bottom", "bb", "rear_axle", "seat_top"])?,
+        path(&["head_bottom", "fork_crown", "front_axle"])?,
+    ];
+    if !geometry["topology"]["omit_top_tube"]
+        .as_bool()
+        .unwrap_or(false)
+    {
+        paths.push(path(&["top_head_joint", "seat_top"])?);
+    }
+    let seat = geometry["seat_curve"]["samples"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Piantone non risolto."))?;
+    paths.push(seat.iter().map(xz).collect::<CoreResult<_>>()?);
+    let mut wheels = Vec::new();
+    for side in ["rear", "front"] {
+        let wheel = &solved["wheels"][side];
+        let params = &wheel["parameters"];
+        wheels.push(json!({"center_xz_mm":xz(&wheel["center_mm"])?,
+            "radius_mm":number(&params["tire_bsd_mm"])? / 2. + number(&params["tire_height_mm"])?}));
+    }
+    Ok(json!({"paths_xz_mm":paths,"wheels":wheels}))
+}
+
+pub(crate) fn study(
+    document: &Value,
+    config: Option<&Value>,
+    phase: Option<&Value>,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let doc = assembly::promote_document(document)?;
+    let config = config
+        .or_else(|| doc.get("rider"))
+        .map(Configuration::read)
+        .transpose()?
+        .unwrap_or_default();
+    let requested_phase = phase
+        .map(|value| {
+            value
+                .as_f64()
+                .filter(|v| (0. ..=360.).contains(v))
+                .ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/payload/phase_deg",
+                        "La fase deve essere fra 0° e 360°.",
+                    )
+                })
+        })
+        .transpose()?;
+    let missing: Vec<_> = ["seating", "front_end", "drivetrain"]
+        .into_iter()
+        .filter(|name| doc[*name].is_null())
+        .collect();
+    if !missing.is_empty() {
+        return Ok(
+            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some()}),
+        );
+    }
+    let solved = assembly::solve(&doc, resources)?;
+    let drive = &solved["drivetrain"];
+    let phase = requested_phase
+        .unwrap_or(number(&drive["parameters"]["crank_phase_deg"])?)
+        .rem_euclid(360.);
+    let crank = number(&drive["parameters"]["crank_length_mm"])?;
+    let saddle = xz(&solved["seating"]["datums"]["saddle_reference"])?;
+    let hip = add(saddle, [config.hip_x_mm, config.hip_z_mm]);
+    let (sin, cos) = config.torso_deg.to_radians().sin_cos();
+    let shoulder = add(hip, [config.torso_mm * cos, config.torso_mm * sin]);
+    let hand = xz(&solved["front_end"]["datums"]["hand_left"])?;
+    let arm = link(
+        shoulder,
+        hand,
+        config.upper_arm_mm,
+        config.forearm_mm,
+        false,
+    );
+    let left = Foot::read(drive, "left", &config)?;
+    let right = Foot::read(drive, "right", &config)?;
+    Ok(
+        json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
+        "phase_deg":phase,"contacts":{"saddle_xz_mm":saddle,"hand_xz_mm":hand},
+        "pose":{"hip_xz_mm":hip,"shoulder_xz_mm":shoulder,"arm":arm,
+            "left":left.leg(phase + 180., crank, hip, &config),
+            "right":right.leg(phase, crank, hip, &config)},
+        "cycle":{"samples_per_leg":CYCLE_SAMPLES,"step_deg":360. / f64::from(CYCLE_SAMPLES),
+            "left":cycle(&left,180.,crank,hip,&config),"right":cycle(&right,0.,crank,hip,&config)},
+        "bicycle":bicycle(&solved)?}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_closes_and_reports_unreachable_distance() {
+        let result = link([0., 0.], [0., -8.], 5., 5., true);
+        assert_eq!(result.joint_xz_mm, Some([3., -4.]));
+        assert_eq!(link([0., 0.], [0., -11.], 5., 5., true).reach_gap_mm, 1.);
+        assert_eq!(link([0., 0.], [0., -1.], 5., 3., true).status, "too_close");
+        assert_eq!(link([0., 0.], [0., 0.], 5., 5., true).status, "coincident");
+    }
+
+    #[test]
+    fn pitch_interpolates_across_the_phase_seam() {
+        let profile = FootMotion {
+            phase_a_deg: 330.,
+            pitch_a_deg: -10.,
+            phase_b_deg: 30.,
+            pitch_b_deg: 20.,
+        };
+        assert_eq!(profile.pitch(330.), -10.);
+        assert_eq!(profile.pitch(30.), 20.);
+        assert!((profile.pitch(0.) - 5.).abs() < 1e-12);
+        assert_eq!(profile.pitch(0.), profile.pitch(360.));
+    }
+}

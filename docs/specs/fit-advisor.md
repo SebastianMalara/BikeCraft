@@ -46,4 +46,4 @@ bikecraft fit progetto.json --scheme schema.json --measurements misure.json --ap
 
 `misure.json` associa gli ID a valori numerici in millimetri. Omettere `--scheme` per usare il rilievo della bici di riferimento. `project_fit` restituisce il rapporto. `project_fit_apply` restituisce il documento aggiornato per una singola `target`. I tre canali usano lo stesso motore.
 
-P65 rimane parziale. Restano preset antropometrici e diagrammi di misura, manichino, altre quote e confronto diretto con BikeCAD Pro. [Guida Fit Advisor](https://www.bikecad.ca/fit_advisor) · [Formule personalizzate in BikeCAD](https://www.bikecad.ca/customizing_fit_formulas)
+P65 rimane parziale. Restano preset antropometrici e diagrammi di misura, trasferimento delle formule al [manichino sagittale](rider-study.md), altre quote e confronto diretto con BikeCAD Pro. [Guida Fit Advisor](https://www.bikecad.ca/fit_advisor) · [Formule personalizzate in BikeCAD](https://www.bikecad.ca/customizing_fit_formulas)

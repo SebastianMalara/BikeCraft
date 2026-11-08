@@ -188,6 +188,13 @@ def _main():
     p=sub.add_parser('accessories', help='Replace tube-mounted accessory patterns from JSON')
     p.add_argument('spec', type=Path)
     p.add_argument('mounts', type=Path)
+    p=sub.add_parser('rider', help='Study rider position or save its settings in the project')
+    p.add_argument('spec', type=Path)
+    settings=p.add_mutually_exclusive_group()
+    settings.add_argument('--configuration', type=Path, help='Rider configuration JSON')
+    settings.add_argument('--remove', action='store_true', help='Remove saved rider settings')
+    p.add_argument('--phase-deg', type=float, help='Override right crank phase for a study')
+    p.add_argument('--save-configuration', action='store_true', help='Return a project with the specified configuration')
     p=sub.add_parser('fit', help='Compare or apply fit targets from measured dimensions')
     p.add_argument('spec', type=Path)
     p.add_argument('--scheme', type=Path, help='Custom fit scheme JSON')
@@ -434,6 +441,22 @@ def _main():
     elif args.command=='accessories':
         result=native_runtime.run('assembly.accessories', {'document':json.loads(args.spec.read_text()),
             'mounts':json.loads(args.mounts.read_text())})['document']
+    elif args.command=='rider':
+        payload = {'document': json.loads(args.spec.read_text())}
+        if args.configuration is not None:
+            payload['configuration'] = json.loads(args.configuration.read_text())
+        if args.save_configuration or args.remove:
+            if args.phase_deg is not None:
+                raise ValueError('A phase override is only available for a rider study')
+            if args.remove:
+                payload['configuration'] = None
+            else:
+                payload.setdefault('configuration', {})
+            result = native_runtime.run('assembly.rider', payload)['document']
+        else:
+            if args.phase_deg is not None:
+                payload['phase_deg'] = args.phase_deg
+            result = native_runtime.run('project.rider', payload)
     elif args.command=='fit':
         payload = {'document': json.loads(args.spec.read_text())}
         for field in ('scheme', 'measurements'):

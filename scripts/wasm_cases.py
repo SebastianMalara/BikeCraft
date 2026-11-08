@@ -429,6 +429,15 @@ def main():
     add('hands-invalid-angle', 'project.geometry', {'document':hands, 'mode':'hand_polar',
         'values':{'bb_to_hands':740,'bb_to_hands_angle':181}})
     fit = {'document': seated, 'measurements': {'saddle_height': 740}}
+    rider_config = {'torso_deg': 48, 'foot_motion': {'phase_a_deg': 330, 'pitch_a_deg': -10,
+                    'phase_b_deg': 30, 'pitch_b_deg': 20}}
+    rider_bike = seat_control_step('rider-mount-drive', 'assembly.drivetrain', {'document': seated, 'changes': {
+        'crank_phase_deg':30, 'pedal_fit':{'right':{'pitch_deg':12,'yaw_deg':8}}}})
+    add('rider-missing', 'project.rider', {'document':road})
+    add('rider-pose', 'project.rider', {'document':rider_bike})
+    add('rider-variable-pitch', 'project.rider', {'document':rider_bike,'phase_deg':360,'configuration':rider_config})
+    add('rider-invalid-phase', 'project.rider', {'document':rider_bike,'phase_deg':361})
+    add('rider-save', 'assembly.rider', {'document':rider_bike,'configuration':rider_config})
     add('fit-reference-report', 'project.fit', fit)
     add('fit-apply-saddle-height', 'project.fit.apply', {**fit, 'target': 'saddle_height'})
     add('fit-no-measurements', 'project.fit.apply', {'document': seated, 'target': 'saddle_height'})
@@ -661,9 +670,15 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply'):
+        if case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
             case['python'] = execute(case['request'])
         case['native'] = response
+    rider_results = {case['label']:case['native'] for case in requests
+                     if case['request']['operation'] in ('project.rider', 'assembly.rider')}
+    for label, expected in [('rider-missing', True), ('rider-pose', True), ('rider-variable-pitch', True),
+                            ('rider-invalid-phase', False), ('rider-save', True)]:
+        if rider_results[label]['ok'] != expected:
+            raise RuntimeError('Unexpected native rider result: ' + label)
     fit_results = {case['label']:case['native'] for case in requests
                    if case['request']['operation'] in ('project.fit', 'project.fit.apply')}
     for label, expected in [('fit-reference-report', True), ('fit-apply-saddle-height', True),

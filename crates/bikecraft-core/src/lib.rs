@@ -30,6 +30,7 @@ mod rack;
 pub mod rear_clearance;
 pub mod rear_gap;
 pub mod rear_triangle;
+mod rider;
 mod seating;
 mod steering;
 mod tandem;
@@ -128,6 +129,8 @@ pub const OPERATIONS: &[&str] = &[
     "project.rear_triangle",
     "project.steering",
     "project.lean",
+    "project.rider",
+    "assembly.rider",
     "project.uci",
     "project.fit",
     "project.fit.apply",
@@ -224,6 +227,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
+        "project.rider" => &["document", "configuration", "phase_deg"],
+        "assembly.rider" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
         "project.fit" => &["document", "scheme", "measurements"],
         "project.fit.apply" => &["document", "scheme", "measurements", "target"],
@@ -410,6 +415,24 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             p.get("measurements"),
             resources,
         ),
+        "project.rider" => rider::study(
+            object_member(p, "document")?,
+            p.get("configuration"),
+            p.get("phase_deg"),
+            resources,
+        ),
+        "assembly.rider" => {
+            let configuration = p.get("configuration").ok_or_else(|| {
+                CoreError::new(
+                    "validation_error",
+                    "/payload/configuration",
+                    "Serve una configurazione o null per rimuoverla.",
+                )
+            })?;
+            Ok(
+                json!({"document":assembly::set_rider(object_member(p, "document")?, configuration)?}),
+            )
+        }
         "project.lean" => {
             let choice = |key: &str, default: &'static str, allowed: &[&str]| match p.get(key) {
                 None => Ok(default),

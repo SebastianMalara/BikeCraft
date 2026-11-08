@@ -17,6 +17,7 @@ from .mass_properties import MassProperties, resolve_mass_properties
 from .models import StrictModel
 from .pump import FramePump, resolve_pump
 from .rack import RearRack, resolve_rack
+from .rider import RiderConfiguration
 from .specifications import SpecDocument, load_document
 
 
@@ -60,6 +61,7 @@ class AssemblyDocument(StrictModel):
     front_end: FrontEndSpec | None = None
     seating: SeatingSpec | None = None
     drivetrain: DrivetrainSpec | None = None
+    rider: RiderConfiguration | None = Field(default=None, exclude_if=lambda value: value is None)
     brakes: Brakes | None = Field(default=None, exclude_if=lambda value: value is None)
     mass_properties: MassProperties | None = None
     cargo: Cargo | None = Field(default=None, exclude_if=lambda value: value is None)

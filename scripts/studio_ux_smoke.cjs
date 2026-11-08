@@ -1016,6 +1016,76 @@ async function exerciseAccessories(page) {
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
 }
 
+async function exerciseRider(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  await openPanel(page,'panel-seating','Enter');
+  const entry = page.getByRole('button',{name:'Studia la postura'});
+  const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
+  const close = dialog.getByRole('button',{name:'Chiudi'});
+  const save = dialog.getByRole('button',{name:'Salva nel progetto'});
+  await entry.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Aggiungi nel progetto: trasmissione'}).waitFor();
+  assert.equal(await save.isDisabled(),true);
+  await close.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  await openPanel(page,'panel-drivetrain','Enter');
+  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await openPanel(page,'panel-seating','Enter');
+  await entry.press('Enter');
+  const phase = dialog.getByRole('slider',{name:'Fase pedivella destra'});
+  const torso = dialog.getByRole('slider',{name:'Inclinazione busto'});
+  await page.waitForFunction(() => document.activeElement?.id === 'rider-phase');
+  await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
+  const graphic = dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'});
+  assert.equal(await graphic.locator('polyline.rider-left').count(),2);
+  assert.equal(await graphic.locator('polyline.rider-right').count(),2);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rider-mobile.png')});
+  await phase.press('ArrowRight');
+  await dialog.getByRole('status').filter({hasText:'Destra a 3,6°'}).waitFor();
+  await torso.press('ArrowRight');
+  await dialog.getByRole('status').filter({hasText:'Destra a 3,6°'}).waitFor();
+  assert.equal(await torso.inputValue(),'41');
+
+  await dialog.getByText('Piedi e variazione durante il giro',{exact:true}).press('Enter');
+  await dialog.getByRole('checkbox',{name:'Varia l’inclinazione del piede'}).press('Space');
+  const second = dialog.getByLabel('Fase B (°)',{exact:true});
+  await second.fill('90');
+  await dialog.getByRole('alert').filter({hasText:'due fasi distinte'}).waitFor();
+  assert.equal(await save.isDisabled(),true);
+  await second.fill('250');
+  await dialog.getByRole('status').filter({hasText:'Destra a 3,6°'}).waitFor();
+  const [study] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica studio'}).press('Enter')]);
+  const report = JSON.parse(await fs.readFile(await study.path(),'utf8'));
+  assert.equal(report.cycle.samples_per_leg,72);
+  assert.equal(report.configuration.foot_motion.phase_b_deg,250);
+
+  const applied = await editAndReadPreview(page, () => save.press('Enter'));
+  await dialog.getByRole('status').filter({hasText:'Impostazioni salvate'}).waitFor();
+  assert.equal(applied.document.rider.torso_deg,41);
+  assert.deepEqual(applied.document.drivetrain,bike.document.drivetrain);
+  await close.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,bike.document);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:await fs.readFile(await file.path()),
+  }));
+  assert.deepEqual(reopened.document.rider,applied.document.rider);
+  if (await page.locator('#panel-seating').getAttribute('open') === null) {
+    await openPanel(page,'panel-seating','Enter');
+  }
+  await entry.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Impostazioni presenti nel progetto'}).waitFor();
+  const removed = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Rimuovi impostazioni'}).press('Enter'));
+  assert.equal(removed.document.rider,undefined);
+  await close.press('Enter');
+}
+
 async function exerciseFit(page) {
   const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../examples/gravel-seating.json')));
@@ -4353,6 +4423,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const riderPage = await browser.newPage({viewport:{width:390,height:844}});
+    riderPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(riderPage);
+    await riderPage.goto(studioUrl.href);
+    await waitUntilReady(riderPage);
+    await exerciseRider(riderPage);
+    await riderPage.close();
     const fitPage = await browser.newPage({viewport:{width:390,height:844}});
     fitPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(fitPage);

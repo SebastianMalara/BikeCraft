@@ -154,6 +154,29 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.rider",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["configuration", "phase_deg"],
+      "result": "sagittal rider contacts and linkage, with reachable knee range over sampled crank phases",
+      "fixtures": ["road.json"],
+      "independent_proof": "Resolved shoe/pedal contact, closure of limb lengths and angle at fixed phase, cyclic pitch and unreachable poses.",
+      "proof_suite": "tests/test_rider.py",
+      "tests": ["test_rider_contacts_and_linkage_close_against_resolved_bicycle", "test_pedal_cycle_seam_and_out_of_reach"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "assembly.rider",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "configuration"],
+      "result": "project with optional rider settings saved or removed, preserving bicycle geometry",
+      "fixtures": [],
+      "independent_proof": "Save and normalize rider settings without changing the resolved bicycle.",
+      "proof_suite": "tests/test_rider.py",
+      "tests": ["test_rider_settings_reopen_without_moving_bike_and_validate_input", "test_rider_cli_and_real_mcp"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.fit",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

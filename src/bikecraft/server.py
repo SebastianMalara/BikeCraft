@@ -182,6 +182,28 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
     return {"document": updated, "accessories": result.get("accessories")}
 
 
+@mcp.tool()
+def project_rider(document: dict, configuration: dict | None = None,
+                  phase_deg: StrictFloat | None = None) -> dict:
+    """Study both legs, the sagittal arm and bike contacts without editing the project.
+
+    Omit configuration to use saved rider settings or the default study dimensions.
+    Phase is the right crank angle from the forward horizontal, positive upwards.
+    """
+    payload = {"document": document}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    if phase_deg is not None:
+        payload["phase_deg"] = phase_deg
+    return native_runtime.run("project.rider", payload)
+
+
+@mcp.tool()
+def assembly_rider(document: dict, configuration: dict | None) -> dict:
+    """Save rider settings in the project. Pass null to remove saved settings."""
+    return native_runtime.run("assembly.rider", {"document": document, "configuration": configuration})
+
+
 def _fit_payload(document: dict, scheme: dict | None, measurements: dict | None) -> dict:
     payload = {"document": document}
     if scheme is not None:

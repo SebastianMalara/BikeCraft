@@ -244,6 +244,8 @@ struct Assembly {
     seating: Option<Seating>,
     drivetrain: Option<Drivetrain>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    rider: Option<crate::rider::Configuration>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     brakes: Option<crate::brakes::Brakes>,
     mass_properties: Option<MassProperties>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -321,6 +323,7 @@ impl Assembly {
             front_end: None,
             seating: None,
             drivetrain: None,
+            rider: None,
             brakes: None,
             mass_properties: None,
             accessories: vec![],
@@ -336,6 +339,9 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if let Some(rider) = &self.rider {
+            rider.validate()?;
+        }
         if self.frame["constraints"]["mode"] == "handlebar_distances"
             && (self.front_end.is_none() || self.seating.is_none())
         {
@@ -646,6 +652,22 @@ pub fn add_drivetrain(
         return Ok(json!(assembly));
     }
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
+}
+
+pub(crate) fn set_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
+    let mut assembly = if document.get("assembly_version").is_some() {
+        Assembly::parse(document)?
+    } else {
+        let frame = documents::load_document(document)?;
+        if configuration.is_null() {
+            return Ok(frame);
+        }
+        Assembly::promote(frame)?
+    };
+    assembly.rider = (!configuration.is_null())
+        .then(|| crate::rider::Configuration::read(configuration))
+        .transpose()?;
+    Ok(json!(assembly))
 }
 
 pub fn set_cargo(document: &Value, changes: &Value, resources: &Resources) -> CoreResult<Value> {
