@@ -2,6 +2,10 @@
 import asyncio
 import hashlib
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -139,6 +143,36 @@ def preview(document, view="side"):
     return native_runtime.preview(payload, view)
 
 
+# The mesh is a transient visualization, never a verified CAD artifact.
+MAX_MESH_BYTES = 32 * 1024 * 1024
+MESH_TIMEOUT_SECONDS = 30
+
+
+class MeshUnavailable(Exception):
+    pass
+
+
+def export_preview_mesh(native):
+    executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
+    if not executable:
+        raise MeshUnavailable('SolidCraft unavailable')
+    try:
+        with tempfile.TemporaryDirectory(prefix='bikecraft-preview-') as directory:
+            output = Path(directory) / 'preview.obj'
+            subprocess.run([executable, 'run', '--in', str(native), '--out', str(output), '--quiet'],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=MESH_TIMEOUT_SECONDS, check=True)
+            with output.open('rb') as stream:
+                data = stream.read(MAX_MESH_BYTES + 1)
+            if not data or len(data) > MAX_MESH_BYTES:
+                raise MeshUnavailable('Mesh empty or too large')
+            # Materials are intentionally not served or fetched by the browser.
+            return b''.join(line for line in data.splitlines(keepends=True)
+                            if not line.lstrip().startswith(b'mtllib '))
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise MeshUnavailable('Mesh export failed') from exc
+
+
 _ARCHIVE_ROUTES = {
     "/api/archive/save": ("save", {"document"}, {"document"}),
     "/api/archive/list": ("list", {"query", "limit", "before"}, set()),
@@ -152,6 +186,7 @@ def make_server(document, port):
     jobs = BuildJobs()
     job_downloads = {}
     build_lock = threading.Lock()
+    mesh_lock = threading.Lock()
     catalog = load_catalog()
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
     resource_metadata = {
@@ -172,7 +207,7 @@ def make_server(document, port):
             key=(job['job_id'],job['attempt'],job['manifest_sha256'])
             if key not in job_downloads:
                 prefix = f"/download/{secrets.token_urlsafe(18)}"
-                kinds = ['native','step','manifest','validation','report']
+                kinds = ['native','step','manifest','validation','report','mesh']
                 if 'mass_report' in job['result'] and 'bom' in job['result']: kinds += ['mass_report','bom']
                 if 'update_report' in job['result']: kinds += ['update_report']
                 if job.get('source'):
@@ -248,6 +283,19 @@ def make_server(document, port):
                 try:
                     target = artifacts[self.path]
                     if isinstance(target, tuple):
+                        if target[1] == 'mesh':
+                            if not mesh_lock.acquire(blocking=False):
+                                self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D temporaneamente occupata. Riprova."}); return
+                            try:
+                                native_target = (target[0], 'native', target[2], target[3])
+                                native = jobs.artifact(*native_target)
+                                data = export_preview_mesh(native)
+                                # Recheck the pinned revision after conversion; stale links never serve a mesh.
+                                jobs.artifact(*native_target)
+                            finally:
+                                mesh_lock.release()
+                            self.send_data(200, data, "text/plain; charset=utf-8")
+                            return
                         path = jobs.artifact(*target)
                         data = path.read_bytes()
                     else:
@@ -257,7 +305,11 @@ def make_server(document, port):
                                 hashlib.sha256(data).hexdigest()!=target['artifact_sha256']):
                             raise JobNotFound('Artefatto non disponibile.')
                     self.send_data(200, data, "application/octet-stream", filename=path.name)
-                except (JobNotFound, OSError):
+                except JobNotFound:
+                    self.reply(404, {"error":"Artefatto non disponibile."})
+                except MeshUnavailable:
+                    self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D non disponibile. Verifica SolidCraft e riprova."})
+                except OSError:
                     self.reply(404, {"error":"Artefatto non disponibile."})
             else:
                 self.reply(404, {"error": "Risorsa non trovata."})

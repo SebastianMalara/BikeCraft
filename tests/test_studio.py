@@ -517,3 +517,64 @@ def test_project_archive_requires_token_and_valid_host(studio, monkeypatch, tmp_
     assert request(studio, 'POST', '/api/archive/list', {}, token)[1]['entries'] == [result['entry']]
     status, reopened = request(studio, 'POST', '/api/archive/get', {'revision': revision}, token)
     assert status == 200 and reopened['document'] == document
+
+
+def test_completed_job_mesh_is_lazy_pinned_and_failure_is_separate(monkeypatch, tmp_path):
+    from bikecraft.build_jobs import JobNotFound
+    import subprocess
+
+    class Server:
+        def __init__(self, address, handler): self.server_port = 8769; self.handler = handler
+    native = tmp_path / 'frame.solidcraft'
+    native.write_bytes(b'verified native')
+    manifest = tmp_path / 'manifest.json'
+    manifest.write_text('{}')
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    state = {'job_id':'c'*32, 'status':'complete', 'attempt':1, 'manifest_sha256':'one',
+             'input_sha256':'input', 'error':None, 'result':{'directory':str(tmp_path), 'body_count':1}}
+    calls = []
+    class Jobs:
+        def status(self, job_id): return state
+        def artifact(self, job_id, kind, attempt=None, manifest_sha256=None):
+            calls.append((job_id, kind, attempt, manifest_sha256))
+            if attempt != state['attempt'] or manifest_sha256 != state['manifest_sha256']:
+                raise JobNotFound('stale')
+            assert kind == 'native'
+            return native
+    def export(command, **kwargs):
+        assert command[:3] == ['/safe/solidcraft-cli', 'run', '--in']
+        assert command[3] == str(native) and command[-1] == '--quiet'
+        Path(command[command.index('--out') + 1]).write_bytes(b'mtllib preview.mtl\no frame\nv 0 0 0\n')
+    monkeypatch.setattr('bikecraft.studio.BuildJobs', Jobs)
+    monkeypatch.setattr('bikecraft.studio.ThreadingHTTPServer', Server)
+    monkeypatch.setenv('BIKECRAFT_SOLIDCRAFT_CLI', '/safe/solidcraft-cli')
+    server = make_server(from_geometry(FrameSpec()), 0)
+    _, initial = request(server, 'GET', '/api/project')
+    monkeypatch.setattr('bikecraft.studio.subprocess.run', export)
+    _, job = request(server, 'GET', f"/api/build/status?id={state['job_id']}", token=initial['token'])
+    link = job['download']['mesh']
+    assert not calls
+    code, headers, data = request(server, 'GET', link, raw_response=True)
+    assert code == 200 and b'Content-Type: text/plain; charset=utf-8' in headers
+    assert data == b'o frame\nv 0 0 0\n' and len(calls) == 2
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    state['attempt'] = 2
+    assert request(server, 'GET', link)[0] == 404
+    state['attempt'] = 1
+    def timeout(*args, **kwargs): raise subprocess.TimeoutExpired(args[0], 30)
+    monkeypatch.setattr('bikecraft.studio.subprocess.run', timeout)
+    code, error = request(server, 'GET', link)
+    assert code == 503 and error['code'] == 'mesh_unavailable'
+    assert state['status'] == 'complete'
+
+
+def test_mesh_export_rejects_oversized_or_missing_output(monkeypatch, tmp_path):
+    from bikecraft.studio import MeshUnavailable, export_preview_mesh
+    monkeypatch.setenv('BIKECRAFT_SOLIDCRAFT_CLI', '/safe/solidcraft-cli')
+    monkeypatch.setattr('bikecraft.studio.MAX_MESH_BYTES', 4)
+    def too_large(command, **kwargs):
+        Path(command[command.index('--out') + 1]).write_bytes(b'12345')
+    monkeypatch.setattr('bikecraft.studio.subprocess.run', too_large)
+    with pytest.raises(MeshUnavailable): export_preview_mesh(tmp_path/'frame.solidcraft')
+    monkeypatch.setattr('bikecraft.studio.subprocess.run', lambda *a, **kw: None)
+    with pytest.raises(MeshUnavailable): export_preview_mesh(tmp_path/'frame.solidcraft')
