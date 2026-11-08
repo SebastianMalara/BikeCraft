@@ -5366,6 +5366,78 @@ async function exerciseMiters(page) {
   assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
 }
 
+async function exerciseTubingEnglish(page) {
+  const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page,() => page.locator('#file').setInputFiles(file));
+  const language = async value => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await language('en');
+  await openPanel(page,'panel-tubes','Enter');
+  const edit = page.getByRole('button',{name:'Edit profile'});
+  const editor = page.getByRole('dialog',{name:'Profile · Top tube'});
+  const shape = editor.getByRole('combobox',{name:'Cross-section shape'});
+  const first = editor.locator('#tube-first-section');
+  await edit.press('Enter');
+  await shape.selectOption('oval');
+  await first.getByLabel('Width (mm)').fill('40');
+  await first.getByLabel('Height (mm)').fill('30');
+  await first.getByLabel('Wall (mm)').fill('1.2');
+  await editor.getByText('Path and bends',{exact:true}).press('Enter');
+  await editor.getByRole('button',{name:'Add bend'}).press('Enter');
+  await editor.getByRole('button',{name:'Remove bend 1'}).waitFor();
+  const profile = await editAndReadPreview(page,() => editor.getByRole('button',{name:'Apply profile'}).press('Enter'));
+  assert.equal(profile.document.geometry.tube_overrides.top_tube.bends.length,1);
+  const section = page.locator('#tube-section-inspector');
+  await section.getByText('Tube cross-section',{exact:true}).press('Enter');
+  await section.getByRole('combobox',{name:'Position along tube'}).waitFor();
+  const station = section.locator('#tube-section-station');
+  await station.selectOption('1');
+  await section.getByText(/Nominal wall 1\.2 mm/).waitFor();
+  await section.getByRole('img',{name:'Outer and inner cross-section in the tube’s local axes'}).waitFor();
+  await language('it');
+  assert.equal(await station.inputValue(),'1');
+  await section.getByText(/Parete nominale 1,2 mm/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),profile.document);
+  await language('en');
+
+  await edit.press('Enter');
+  await shape.selectOption('aero');
+  await editor.getByRole('button',{name:'Apply profile'}).press('Enter');
+  await editor.getByRole('alert').filter({hasText:'the chord must exceed the rear diameter'}).waitFor();
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state:'hidden'});
+
+  await page.getByRole('combobox',{name:'Frame tube',exact:true}).selectOption('seat_tube');
+  const sleeve = page.locator('#seat-sleeve-entry');
+  await sleeve.getByText('Seat tube sleeves',{exact:true}).press('Enter');
+  await sleeve.getByRole('button',{name:'Add upper sleeve'}).press('Enter');
+  const sleeveEditor = page.getByRole('dialog',{name:'Upper seat tube sleeve'});
+  await sleeveEditor.getByLabel('Sleeve length (mm)').fill('58.5');
+  const sleeved = await editAndReadPreview(page,() => sleeveEditor.getByRole('button',{name:'Apply sleeve'}).press('Enter'));
+  assert.equal(sleeved.document.geometry.seat_sleeve.length_mm,58.5);
+  await sleeve.getByText(/Length 58\.5 mm/).waitFor();
+
+  const topology = page.locator('#topology-details');
+  await topology.getByText('Frame topology',{exact:true}).press('Enter');
+  await topology.getByRole('button',{name:'Configure topology'}).press('Enter');
+  const topologyEditor = page.getByRole('dialog',{name:'Frame topology'});
+  await topologyEditor.getByRole('button',{name:'Add tube'}).press('Enter');
+  const endpoint = topologyEditor.getByLabel('End anchor');
+  await endpoint.selectOption('seat_tube');
+  const apply = topologyEditor.getByRole('button',{name:'Apply topology'});
+  await apply.press('Enter');
+  await topologyEditor.getByRole('alert').filter({hasText:'two different tubes'}).waitFor();
+  await endpoint.selectOption('down_tube');
+  await assertNoHorizontalOverflow(page);
+  const reinforced = await editAndReadPreview(page,() => apply.press('Enter'));
+  assert.equal(reinforced.document.geometry.topology.extra_tubes[0].id,'aggiuntivo-1');
+  await topology.getByText(/1 extra tube/).waitFor();
+}
+
 async function exerciseFrameTopology(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -6795,6 +6867,13 @@ async function run() {
     await exerciseSeatSleeve(tubesPage);
     await exerciseTubeProfiles(tubesPage);
     await tubesPage.close();
+    const tubingEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    tubingEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(tubingEnglishPage);
+    await tubingEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(tubingEnglishPage);
+    await exerciseTubingEnglish(tubingEnglishPage);
+    await tubingEnglishPage.close();
     const topologyPage = await browser.newPage({viewport:{width:390,height:844}});
     topologyPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(topologyPage);

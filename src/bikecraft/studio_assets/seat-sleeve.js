@@ -1,12 +1,13 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const defaults = {length_mm: 60, wall_mm: 1.5, setback_mm: 0, radial_gap_mm: 0};
 const errors = new Map([
-  ["Seat sleeve dimensions are out of bounds", "Controlla gli intervalli di lunghezza, parete, distanza e gioco."],
-  ["Seat sleeve requires a circular seat tube section", "Il manicotto richiede un profilo tondo del piantone."],
-  ["Seat sleeve must stay on the upper straight segment", "Riduci lunghezza o distanza dalla sommità. Il manicotto deve restare sopra la piega."],
-  ["Seat sleeve must stay on the lower straight segment", "Riduci lunghezza o distanza dal centro del movimento. Il manicotto deve restare sotto la piega."],
-  ["Seat sleeves overlap on the straight seat tube", "Riduci lunghezza o distanza. I due manicotti si sovrappongono sul piantone."],
+  ["Seat sleeve dimensions are out of bounds", "sleeve.dimensions"],
+  ["Seat sleeve requires a circular seat tube section", "sleeve.roundOnly"],
+  ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
+  ["Seat sleeve must stay on the lower straight segment", "sleeve.lowerFit"],
+  ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
 ]);
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 export function bindSeatSleeve({commit}) {
   const get = id => document.getElementById("seat-sleeve-" + id);
@@ -18,8 +19,8 @@ export function bindSeatSleeve({commit}) {
   const remove = get("remove");
   const advanced = dialog.querySelector("details");
   const entries = [
-    {key: "seat_sleeve", label: "superiore", datum: "dalla sommità", edit: get("edit"), summary: get("summary")},
-    {key: "seat_sleeve_lower", label: "inferiore", datum: "dal centro del movimento centrale",
+    {key: "seat_sleeve", side: "Upper", edit: get("edit"), summary: get("summary")},
+    {key: "seat_sleeve_lower", side: "Lower",
       edit: get("edit-lower"), summary: get("summary-lower")},
   ];
   let active, busy = false;
@@ -43,8 +44,9 @@ export function bindSeatSleeve({commit}) {
       await commit(active.key, value, () => {
         dialog.close();
       }, failure => {
-        if (errors.has(failure.message)) advanced.open = true;
-        setError(errors.get(failure.message) ?? failure.message);
+        const id = errors.get(failure.message);
+        if (id) advanced.open = true;
+        setError(id ? text(id) : failure.message);
       });
     } finally {
       setBusy(false);
@@ -55,9 +57,9 @@ export function bindSeatSleeve({commit}) {
     entry.edit.addEventListener("click", () => {
       active = entry;
       for (const [name, value] of Object.entries({...defaults, ...entry.settings})) form.elements[name].value = value;
-      get("title").textContent = `Manicotto ${entry.label} del piantone`;
-      get("help").textContent = `Rinforzo esterno sul tratto diritto ${entry.label}. Il foro segue il diametro del piantone tondo.`;
-      get("datum").textContent = `Distanza ${entry.datum} (mm)`;
+      bindMessage(get("title"), "sleeve.title" + entry.side);
+      bindMessage(get("help"), "sleeve.help" + entry.side);
+      bindMessage(get("datum"), "sleeve.datum" + entry.side);
       remove.hidden = !entry.settings;
       advanced.open = false;
       setError();
@@ -82,15 +84,16 @@ export function bindSeatSleeve({commit}) {
       if (reset) details.open = false;
       for (const entry of entries) {
         entry.settings = result?.effective_geometry[entry.key];
-        entry.edit.textContent = `${entry.settings ? "Modifica" : "Aggiungi"} manicotto ${entry.label}`;
+        bindMessage(entry.edit, "sleeve." + (entry.settings ? "edit" : "add") + entry.side);
         const resolved = result?.[entry.key];
         entry.summary.hidden = !resolved;
         if (!resolved) continue;
         const radii = resolved.bore_profile_mm.map(([, radius]) => radius);
-        const diameters = [Math.min(...radii), Math.max(...radii)].map(radius =>
-          mm.format(2 * (radius + resolved.wall_mm)));
-        const diameter = diameters[0] === diameters[1] ? diameters[0] : diameters.join("–");
-        entry.summary.textContent = `Lunghezza ${mm.format(resolved.length_mm)} mm · Ø esterno ${diameter} mm · Margine gomma in laterale ${mm.format(resolved.rear_disk_gap_mm)} mm`;
+        const bounds = [Math.min(...radii), Math.max(...radii)].map(radius => 2 * (radius + resolved.wall_mm));
+        bindMessage(entry.summary, "sleeve.summary", () => ({
+          length:number(resolved.length_mm), diameter:[...new Set(bounds.map(value => number(value)))].join("–"),
+          gap:number(resolved.rear_disk_gap_mm),
+        }));
       }
     },
     setReady(canEdit) {

@@ -1,9 +1,6 @@
-const hosts = [
-  ["seat_tube", "Piantone"],
-  ["down_tube", "Tubo obliquo"],
-  ["head_tube", "Tubo sterzo"],
-  ["top_tube", "Tubo orizzontale"],
-];
+import {bindMessage, localizedOption, plural, text} from "./i18n.js";
+
+const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube"];
 
 export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   const form = dialog.querySelector("form");
@@ -21,9 +18,10 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     error.hidden = !message;
   }
 
-  function label(text, input) {
+  function label(id, input) {
     const field = document.createElement("label");
-    field.append(text, input);
+    bindMessage(field, id);
+    field.append(input);
     return field;
   }
 
@@ -36,12 +34,12 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   function endpoint(row, key, anchor, title) {
     const field = document.createElement("select");
     field.name = key + "_tube";
-    for (const [value, text] of hosts) field.add(new Option(text, value));
+    for (const value of hosts) field.add(localizedOption("tube.role." + value, value));
     field.value = anchor.tube;
     const position = number(key + "_fraction", Number((anchor.fraction * 100).toFixed(10)), 0, 100);
     position.dataset.originalFraction = anchor.fraction;
     position.defaultValue = position.value;
-    row.append(label(title, field), label("Posizione " + (key === "start" ? "iniziale" : "finale") + " (%)", position));
+    row.append(label(title, field), label(key === "start" ? "topology.startPosition" : "topology.endPosition", position));
   }
 
   function update() {
@@ -60,16 +58,16 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     row.className = "tube-row";
     row.dataset.extraTubeId = tube.id;
     const title = document.createElement("legend");
-    title.textContent = "Tubo " + tube.id;
+    bindMessage(title, "topology.tube", {id:tube.id});
     const fields = document.createElement("div");
     fields.className = "input-grid tube-edit-grid";
-    endpoint(fields, "start", tube.start, "Attacco iniziale");
-    endpoint(fields, "end", tube.end, "Attacco finale");
-    fields.append(label("Diametro (mm)", number("diameter_mm", tube.diameter_mm, 6, 90)),
-      label("Parete (mm)", number("wall_mm", tube.wall_mm, 0.2, 5)));
+    endpoint(fields, "start", tube.start, "topology.startAnchor");
+    endpoint(fields, "end", tube.end, "topology.endAnchor");
+    fields.append(label("tube.diameter", number("diameter_mm", tube.diameter_mm, 6, 90)),
+      label("tube.wall", number("wall_mm", tube.wall_mm, 0.2, 5)));
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Rimuovi " + tube.id;
+    bindMessage(remove, "topology.remove", {id:tube.id});
     remove.addEventListener("click", () => {
       row.remove();
       showError();
@@ -136,12 +134,12 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     const extra_tubes = [...rows.children].map(read);
     for (const [index, tube] of extra_tubes.entries()) {
       if (tube.start.tube === tube.end.tube || (omit.checked && [tube.start.tube, tube.end.tube].includes("top_tube"))) {
-        showError("Ogni tubo deve collegare due tubi presenti e diversi.");
+        showError(text("topology.invalidHosts"));
         rows.children[index].querySelector("select").focus();
         return;
       }
       if (2 * tube.wall_mm >= tube.diameter_mm) {
-        showError("La parete deve essere inferiore a metà del diametro.");
+        showError(text("topology.invalidWall"));
         rows.children[index].querySelector('[name="wall_mm"]').focus();
         return;
       }
@@ -161,8 +159,10 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     sync(topology) {
       const summary = entry.parentElement.querySelector("p");
       const count = topology?.extra_tubes?.length ?? 0;
-      summary.textContent = [topology?.omit_top_tube ? "Orizzontale rimosso" : "Orizzontale presente",
-        count === 1 ? "1 tubo aggiuntivo" : count + " tubi aggiuntivi"].join(" · ");
+      bindMessage(summary, "topology.summary", () => ({
+        state:text(topology?.omit_top_tube ? "topology.omitted" : "topology.present"),
+        count:plural("topology.extra", count),
+      }));
     },
   };
 }

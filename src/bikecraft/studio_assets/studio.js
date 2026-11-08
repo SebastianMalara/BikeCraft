@@ -1,4 +1,4 @@
-import {bindAriaLabel, bindMessage, decimal, localizedOption, signedDecimal, text, translateDrawing} from "./i18n.js";
+import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -434,7 +434,7 @@ const frameTopology = bindFrameTopology({
   dialog: $("#topology-dialog"),
   current: () => lastResult?.effective_geometry.topology,
   apply: (topology, success, failure) => commitProjectEdit(
-    "project.geometry", {changes: {topology}}, "Topologia aggiornata.", success, failure),
+    "project.geometry", {changes: {topology}}, {id:"topology.updated"}, success, failure),
   reveal: () => {
     openInspector("panel-tubes");
     $("#topology-details").open = true;
@@ -470,7 +470,7 @@ const rearTriangle = bindRearTriangle({
 });
 const seatSleeve = bindSeatSleeve({
   commit: (key, sleeve, success, error) => commitProjectEdit("project.geometry",
-    {changes: {[key]: sleeve}}, "Manicotto del piantone aggiornato.", success, error),
+    {changes: {[key]: sleeve}}, {id:"sleeve.updated"}, success, error),
 });
 tubesPanel.append($("#rear-triangle-panel"));
 inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", rearTriangle.syncSelection);
@@ -643,7 +643,7 @@ const tubeEditButton = $("#edit-tube");
 const tubeSection = $("#tube-section-inspector");
 const tubeSectionStation = $("#tube-section-station");
 const tubeSectionPositions = new Map();
-const tubeKinds = {round: "Circolare", oval: "Ovale", rectangular: "Rettangolare", aero: "Aero di studio"};
+const tubeKinds = ["round", "oval", "rectangular", "aero"];
 let tubeEditRole;
 tubesPanel.append($("#tube-profiles"), $("#miter-entry"), $("#workshop-entry"));
 const workshop = bindWorkshop({
@@ -983,7 +983,7 @@ miterDownload.addEventListener("click", async () => {
     }
   }
 });
-for (const [kind, label] of Object.entries(tubeKinds)) tubeKind.add(new Option(label, kind));
+for (const kind of tubeKinds) tubeKind.add(localizedOption("tube.kind." + kind, kind));
 const massItem = $("#mass-item");
 const attachMass = $("#attach-mass");
 let massReport, massEdit;
@@ -2527,7 +2527,7 @@ function selectedTube() {
 }
 
 function formatTubeLength(value) {
-  return Number(value.toFixed(2)).toLocaleString("it-IT") + " mm";
+  return number(value) + " mm";
 }
 
 function drawTubeSection() {
@@ -2548,16 +2548,15 @@ function drawTubeSection() {
   contour.setAttribute("fill-rule", "evenodd");
   contour.setAttribute("fill", "#395e4d");
   svg.replaceChildren(contour);
-  const dimensions = section.kind === "aero"
-    ? "Diametro posteriore " + formatTubeLength(section.width_mm) + " · Corda " + formatTubeLength(section.height_mm)
-    : "Sezione " + formatTubeLength(section.width_mm) + " × " + formatTubeLength(section.height_mm);
-  $("#tube-section-size").textContent = [
-    dimensions,
-    "Parete nominale " + formatTubeLength(section.wall_mm),
-    "Dal riferimento del grezzo " + formatTubeLength(sample.stock_s_mm),
-  ].join(" · ");
-  $("#tube-section-stock").textContent = "Scarto iniziale " + formatTubeLength(tube.trim_start_mm) +
-    " · Scarto finale " + formatTubeLength(Math.max(0, tube.trim_end_mm));
+  bindMessage($("#tube-section-size"), "tube.sectionReport", () => ({
+    dimensions: text(section.kind === "aero" ? "tube.aeroDims" : "tube.sectionDims", {
+      width:formatTubeLength(section.width_mm), height:formatTubeLength(section.height_mm),
+    }),
+    wall:formatTubeLength(section.wall_mm), station:formatTubeLength(sample.stock_s_mm),
+  }));
+  bindMessage($("#tube-section-stock"), "tube.stockReport", () => ({
+    start:formatTubeLength(tube.trim_start_mm), end:formatTubeLength(Math.max(0, tube.trim_end_mm)),
+  }));
 }
 
 function syncTubeInspector(reset = false) {
@@ -2574,24 +2573,30 @@ function syncTubeInspector(reset = false) {
   const override = tubeOverride(role);
   const resolved = selectedTube();
   const samples = resolved?.stations ?? [];
-  $("#tube-profile-state").textContent = override
-    ? [tubeKinds[override.stations[0].kind], "Profilo personalizzato",
-      resolved && "Lunghezza sviluppata " + formatTubeLength(resolved.path.length_mm)].filter(Boolean).join(" · ")
-    : role === "seat_tube" ? "Profilo standard del piantone" : ["Profilo di catalogo", lastResult?.effective_geometry[role].code].filter(Boolean).join(" · ");
+  const profile = $("#tube-profile-state");
+  if (override) {
+    bindMessage(profile, resolved ? "tube.profileResolved" : "tube.profileCustom", () => ({
+      kind:text("tube.kind." + override.stations[0].kind),
+      length:resolved ? formatTubeLength(resolved.path.length_mm) : "",
+    }));
+  } else {
+    const code = lastResult?.effective_geometry[role]?.code;
+    bindMessage(profile, role === "seat_tube" ? "tube.profileSeat" : code ? "tube.profileWithCode" : "tube.profileCatalogue", {code});
+  }
   const envelope = $("#tube-envelope-status");
   envelope.hidden = !resolved?.continuous_envelope;
-  envelope.textContent = resolved?.continuous_envelope?.status === "separated"
-    ? "Modello analitico senza auto-intersezioni."
-    : "Controllo delle auto-intersezioni inconcludente.";
+  bindMessage(envelope, resolved?.continuous_envelope?.status === "separated"
+    ? "tube.envelopeSeparated" : "tube.envelopeUncertain");
   const wall = $("#tube-wall-bound");
   const bound = resolved?.minimum_section_wall_bound_mm;
   wall.hidden = !Number.isFinite(bound);
-  wall.textContent = wall.hidden ? "" : "Limite inferiore della parete in sezione · " +
-    (bound < 0.001 ? "< 0,001 mm" : (Math.floor(bound * 1000) / 1000).toLocaleString("it-IT", {maximumFractionDigits:3}) + " mm");
+  bindMessage(wall, wall.hidden ? null : "tube.wallBound", () => ({
+    bound:bound < 0.001 ? "< " + number(0.001, 3) + " mm" : number(Math.floor(bound * 1000) / 1000, 3) + " mm",
+  }));
   tubeSection.hidden = !samples.length;
   tubeSectionStation.replaceChildren(...samples.map((sample, index) => {
-    const label = index === 0 ? "Inizio" : index === samples.length - 1 ? "Fine" : "Stazione " + (index + 1);
-    return new Option(label + " · " + formatTubeLength(sample.s_mm), index);
+    const id = index === 0 ? "tube.stationStart" : index === samples.length - 1 ? "tube.stationEnd" : "tube.stationOption";
+    return localizedOption(id, index, () => ({index:index + 1, length:formatTubeLength(sample.s_mm)}));
   }));
   if (samples.length) {
     tubeSectionStation.value = Math.min(tubeSectionPositions.get(role) ?? 0, samples.length - 1);
@@ -2605,7 +2610,7 @@ function syncTubeInspector(reset = false) {
 
 function tubeNumber(key, label, value, minimum, maximum) {
   const field = document.createElement("label");
-  field.textContent = label;
+  bindMessage(field, label);
   const control = document.createElement("input");
   control.type = "number";
   control.step = "any";
@@ -2620,10 +2625,10 @@ function tubeNumber(key, label, value, minimum, maximum) {
 
 function sectionFields(station) {
   return [
-    tubeNumber("width_mm", "Larghezza (mm)", station.width_mm, 0, 200),
-    tubeNumber("height_mm", "Altezza (mm)", station.height_mm, 0, 200),
-    tubeNumber("wall_mm", "Parete (mm)", station.wall_mm, 0, 100),
-    tubeNumber("corner_radius_mm", "Raggio angoli (mm)", station.corner_radius_mm ?? 0, 0, 100),
+    tubeNumber("width_mm", "tube.width", station.width_mm, 0, 200),
+    tubeNumber("height_mm", "tube.height", station.height_mm, 0, 200),
+    tubeNumber("wall_mm", "tube.wall", station.wall_mm, 0, 100),
+    tubeNumber("corner_radius_mm", "tube.cornerRadius", station.corner_radius_mm ?? 0, 0, 100),
   ];
 }
 
@@ -2638,7 +2643,7 @@ function tubeDraftRow(fields, removable) {
   if (removable) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Rimuovi";
+    bindMessage(button, "tube.remove");
     button.addEventListener("click", () => {
       const target = row.nextElementSibling ?? row.previousElementSibling;
       row.remove();
@@ -2656,15 +2661,15 @@ const stockLength = $("#tube-stock-length");
 
 function tubeStationRow(station, end = false) {
   const fields = sectionFields(station);
-  if (!end) fields.unshift(tubeNumber("s_mm", "Posizione sul grezzo (mm)", station.s_mm, 0, 5000));
+  if (!end) fields.unshift(tubeNumber("s_mm", "tube.stockPosition", station.s_mm, 0, 5000));
   return tubeDraftRow(fields, end ? null : "#add-tube-station");
 }
 
 function tubeBendRow(bend) {
   return tubeDraftRow([
-    tubeNumber("fraction", "Posizione sulla corda (%)", bend.fraction * 100, 0, 100),
-    tubeNumber("offset_mm", "Scostamento (mm)", bend.offset_mm, -200, 200),
-    tubeNumber("radius_mm", "Raggio (mm)", bend.radius_mm, 0, 2000),
+    tubeNumber("fraction", "tube.chordPosition", bend.fraction * 100, 0, 100),
+    tubeNumber("offset_mm", "tube.offset", bend.offset_mm, -200, 200),
+    tubeNumber("radius_mm", "tube.radius", bend.radius_mm, 0, 2000),
   ], "#add-tube-bend");
 }
 
@@ -2684,18 +2689,20 @@ function syncTubeDraft() {
     const key = input.dataset.tubeValue;
     const hidden = (key === "height_mm" && kind === "round") ||
       (key === "corner_radius_mm" && kind !== "rectangular");
-    if (key === "width_mm") input.parentElement.firstChild.data = {
-      round: "Diametro (mm)", aero: "Diametro posteriore (mm)",
-    }[kind] ?? "Larghezza (mm)";
-    if (key === "height_mm") input.parentElement.firstChild.data = kind === "aero" ? "Corda (mm)" : "Altezza (mm)";
+    if (key === "width_mm") bindMessage(input.parentElement, {
+      round:"tube.diameter", aero:"tube.rearDiameter",
+    }[kind] ?? "tube.width");
+    if (key === "height_mm") bindMessage(input.parentElement, kind === "aero" ? "tube.chord" : "tube.height");
     input.parentElement.hidden = hidden;
     input.disabled = hidden || (uniform && stationRows.contains(input));
   }
-  for (const [rows, title] of [[stationRows, "Stazione"], [bendRows, "Piega"]]) {
+  for (const [rows, title] of [[stationRows, "tube.station"], [bendRows, "tube.bend"]]) {
     [...rows.children].forEach((row, index) => {
-      const label = rows === stationRows && row === rows.lastElementChild ? "Stazione finale" : title + " " + (index + (rows === stationRows ? 2 : 1));
-      row.querySelector("legend").textContent = label;
-      row.querySelector("button")?.setAttribute("aria-label", "Rimuovi " + label.toLowerCase());
+      const id = rows === stationRows && row === rows.lastElementChild ? "tube.finalStation" : title;
+      const values = {index:index + (rows === stationRows ? 2 : 1)};
+      bindMessage(row.querySelector("legend"), id, values);
+      const button = row.querySelector("button");
+      if (button) bindAriaLabel(button, "tube.removeRow", () => ({label:text(id, values).toLowerCase()}));
     });
   }
   $("#add-tube-station").disabled = stationRows.children.length >= 15;
@@ -2737,7 +2744,7 @@ function openTubeEditor() {
   const draft = existing ?? defaultTubeDraft(tubeEditRole);
   const first = draft.stations[0];
   tubeKind.value = first.kind;
-  $("#tube-editor-title").textContent = "Profilo · " + tubeMember.selectedOptions[0].textContent;
+  bindMessage($("#tube-editor-title"), "tube.profileTitle", () => ({role:text("tube.role." + tubeEditRole)}));
   $("#tube-first-section").replaceChildren(...sectionFields(first));
   stockLength.value = draft.stock_length_mm;
   $("#tube-trim-start").value = draft.trim_start_mm;
@@ -2748,17 +2755,13 @@ function openTubeEditor() {
     ["width_mm", "height_mm", "wall_mm", "corner_radius_mm"].every((key) => first[key] === draft.stations[1][key]);
   stationRows.replaceChildren(...draft.stations.slice(1).map((station, index) => tubeStationRow(station, index === draft.stations.length - 2)));
   bendRows.replaceChildren(...draft.bends.map(tubeBendRow));
-  const endpoints = {
-    top_tube: "dal giunto sul piantone al giunto alto dello sterzo",
-    down_tube: "dal movimento centrale al giunto basso dello sterzo",
-    seat_tube: "dal movimento centrale alla sommità del piantone",
-  };
-  $("#tube-bend-reference").textContent = "La posizione segue la corda " + endpoints[tubeEditRole] +
-    ". Nel disegno laterale, uno scostamento positivo è a destra guardando dalla partenza verso l’arrivo.";
+  bindMessage($("#tube-bend-reference"), "tube.bendReference", () => ({
+    endpoints:text("tube.endpoints." + tubeEditRole),
+  }));
   for (const details of tubeEditor.querySelectorAll("details")) details.open = false;
   const reset = $("#reset-tube-profile");
   reset.hidden = !existing;
-  reset.textContent = tubeEditRole === "seat_tube" ? "Usa profilo standard" : "Usa profilo di catalogo";
+  bindMessage(reset, tubeEditRole === "seat_tube" ? "tube.resetStandard" : "tube.resetCatalogue");
   setTubeEditorError();
   syncTubeDraft();
   tubeEditor.showModal();
@@ -2785,8 +2788,8 @@ function applyTubeDraft(draft) {
   if (draft) overrides[tubeEditRole] = draft;
   else delete overrides[tubeEditRole];
   setTubeEditorError();
-  const message = draft ? "Profilo del tubo aggiornato."
-    : tubeEditRole === "seat_tube" ? "Profilo standard ripristinato." : "Profilo di catalogo ripristinato.";
+  const message = {id:draft ? "tube.updated"
+    : tubeEditRole === "seat_tube" ? "tube.standardRestored" : "tube.catalogueRestored"};
   return commitProjectEdit("project.geometry", {changes: {tube_overrides: overrides}}, message, () => {
       tubeEditor.close();
       tubeEditButton.focus();
@@ -2796,7 +2799,7 @@ function applyTubeDraft(draft) {
         kind === "aero" && height_mm <= width_mm + 0.1) ?? -1;
       if (aeroStation !== -1) {
         const row = aeroStation === 0 || $("#tube-uniform").checked ? $("#tube-first-section") : stationRows.children[aeroStation - 1];
-        setTubeEditorError("In ogni stazione aero, la corda deve superare il diametro posteriore di oltre 0,1 mm.");
+        setTubeEditorError(text("tube.aeroError"));
         revealControl(row.querySelector("[data-tube-value='height_mm']"), true);
         return;
       }
@@ -2804,10 +2807,10 @@ function applyTubeDraft(draft) {
         ? $("#tube-bend-details") : $("#tube-stock-details");
       details.open = true;
       const translation = {
-        "Tube stock is too short for the curved cut": "Il grezzo è troppo corto per il percorso e il taglio richiesti.",
-        "Bend radius is too small for section envelope": "Aumenta il raggio della piega per contenere la sezione.",
+        "Tube stock is too short for the curved cut": "tube.stockError",
+        "Bend radius is too small for section envelope": "tube.bendError",
       }[error.message];
-      setTubeEditorError(translation ?? geometryErrorMessage(error));
+      setTubeEditorError(translation ? text(translation) : geometryErrorMessage(error));
       details.querySelector("summary").focus();
     });
 }

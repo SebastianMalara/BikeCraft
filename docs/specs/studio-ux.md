@@ -716,3 +716,9 @@ Alternando l’altezza della gomma fra 42 e 43 mm, su dodici modifiche dopo il r
 Sterzata, corsa della forcella e inclinazione seguono la lingua di Studio per comandi, legenda, risultati e nomi accessibili. Le quote visualizzate seguono la convenzione decimale della lingua. Il GIF dello sterzo usa la stessa lingua per le scritte dei fotogrammi. L’operazione `studio.steering_animation` accetta `language: "it"` o `"en"`; senza il campo restituisce le scritte storiche. Pose, camera, ingombri e documento sono identici tra le lingue. I messaggi generici del motore possono ancora usare la propria lingua.
 
 Le prove includono ripresa da un angolo non valido, scansione e posa critica, GIF con due angoli distinti, inclinazione e fine corsa. Verificati tastiera, assenza di scorrimento orizzontale e ritorno al controllo a 1366, 390 e 720 px e con zoom reale al 200%. La prova nativa confronta pose e camera nelle due lingue.
+
+## Lingua dei profili e della costruzione
+
+**Profili e curve**, **Sezione del tubo**, **Manicotti del piantone** e **Topologia del telaio** usano la lingua di Studio per controlli, riepiloghi, messaggi di convalida dell’editor e nomi accessibili. Il cambio lingua aggiorna il rapporto della sezione corrente, compresi decimali e posizione sul grezzo. Il tubo selezionato e la stazione rimangono aperti. Fonti inserite dall’utente, codici di catalogo, identificativi dei tubi aggiuntivi e valori salvati sono dati del progetto.
+
+La prova inglese aggiunge un profilo ovale con una piega, verifica la parete nominale nelle due lingue sulla stessa stazione, recupera da una sezione aero non valida, applica un manicotto e corregge gli attacchi di un tubo aggiuntivo. Verificati tastiera, assenza di scorrimento orizzontale e zoom reale al 200%. Carro, accessori e lavorazioni hanno dialoghi separati. Alcuni messaggi generici del motore possono ancora apparire nella propria lingua.
