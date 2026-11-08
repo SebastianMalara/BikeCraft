@@ -427,7 +427,7 @@ const componentLibrary = bindComponentLibrary({
     }
   },
   applyDocument: (document, onSuccess, onError) =>
-    commitProjectEdit(undefined, {document}, "Parte applicata al progetto.", onSuccess, onError),
+    commitProjectEdit(undefined, {document}, {id:"library.applied"}, onSuccess, onError),
   download,
 });
 const frameTopology = bindFrameTopology({

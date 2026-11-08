@@ -1,72 +1,42 @@
 import {CoreUnavailableError} from "./core-client.js";
+import {localizedOption, number, plural, text} from "./i18n.js";
 
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = {
-  wheel: "Ruota", fork: "Forcella", headset: "Serie sterzo", stem: "Attacco",
-  handlebar: "Manubrio", seatpost: "Reggisella", saddle: "Sella",
-  crankset: "Guarnitura", cassette: "Cassetta", pedals: "Pedali",
-};
-const destinations = {
-  ...families, wheel_front: "Ruota anteriore", wheel_rear: "Ruota posteriore",
-};
-const changeLabels = {
-  assembly: "Assieme", geometry: "Telaio", wheels: "Ruote", front: "Anteriore", rear: "Posteriore",
-  front_end: "Avantreno", seating: "Seduta", drivetrain: "Trasmissione",
-  component_presets: "Revisione della parte", tire_label: "Nome pneumatico",
-  tire_bsd_mm: "Diametro di calettamento pneumatico", rim_bsd_mm: "Diametro di calettamento cerchio",
-  tire_width_mm: "Larghezza pneumatico", tire_height_mm: "Altezza pneumatico",
-  hub_old_mm: "Battuta mozzo", axle_diameter_mm: "Diametro asse",
-  tire_basis: "Base delle quote pneumatico", measurement_reference: "Riferimento misura",
-  rim_internal_width_mm: "Larghezza interna cerchio", rim_width_mm: "Larghezza cerchio",
-  rim_depth_mm: "Altezza profilo cerchio", hub_diameter_mm: "Diametro mozzo",
-  fork_length: "Asse-corona", fork_offset: "Offset forcella", steerer_diameter_mm: "Diametro cannotto",
-  fork_blade_diameter_mm: "Diametro steli", fork_hub_old_mm: "Battuta forcella",
-  fork_axle_diameter_mm: "Diametro asse forcella",
-  lower_headset_stack: "Altezza serie sterzo inferiore", upper_headset_stack_mm: "Altezza serie sterzo superiore",
-  stem_steerer_clamp_diameter_mm: "Diametro morsetto cannotto", stem_clamp_height_mm: "Altezza morsetto",
-  stem_length_mm: "Lunghezza attacco", stem_angle_deg: "Angolo attacco",
-  stem_bar_clamp_diameter_mm: "Diametro morsetto manubrio",
-  handlebar_clamp_diameter_mm: "Diametro manubrio al morsetto", handlebar_kind: "Tipo di manubrio",
-  drop_width_mm: "Larghezza sulle pieghe", drop_reach_mm: "Avanzamento piega", drop_depth_mm: "Profondità piega",
-  drop_flare_deg: "Svasatura piega", drop_tail_mm: "Coda piega", handlebar_width_mm: "Larghezza manubrio",
-  handlebar_sweep_deg: "Inclinazione manubrio", handlebar_rise_mm: "Rialzo manubrio",
-  post_kind: "Tipo di reggisella", post_diameter_mm: "Diametro reggisella",
-  minimum_insertion_mm: "Inserimento minimo", dropper_travel_mm: "Corsa telescopica", post_setback_mm: "Arretramento reggisella",
-  saddle_length_mm: "Lunghezza sella", saddle_width_mm: "Larghezza sella", saddle_thickness_mm: "Spessore sella",
-  rail_to_top_mm: "Altezza sella dalle guide", crank_length_mm: "Lunghezza pedivelle", q_factor_mm: "Fattore Q",
-  crank_arm_width_mm: "Larghezza pedivella", crank_arm_thickness_mm: "Spessore pedivella",
-  spindle_diameter_mm: "Diametro perno pedivelle", chain_pitch_mm: "Passo catena",
-  chainrings: "Corone", cassette: "Pignoni", teeth: "Denti", chainline_mm: "Linea catena", thickness_mm: "Spessore", outer_diameter_mm: "Diametro esterno",
-  bolt_heads: "Teste dei bulloni", bolt_circle_mm: "Ø giro bulloni", head_diameter_mm: "Ø testa",
-  inward_projection_mm: "Sporgenza verso il telaio", phase_offset_deg: "Angolo dalla pedivella destra",
-  pedal_length_mm: "Lunghezza pedale", pedal_width_mm: "Larghezza pedale", pedal_thickness_mm: "Spessore pedale",
-  front_bsd: "BSD anteriore", rear_bsd: "BSD posteriore", front_tire_height: "Altezza gomma anteriore",
-  rear_tire_height: "Altezza gomma posteriore", rear_tire_width: "Larghezza gomma posteriore",
-  reach: "Reach", stack: "Stack", head_angle: "Angolo sterzo", head_length: "Tubo sterzo",
-  seat_angle: "Angolo sella", seat_length: "Lunghezza piantone", chainstay: "Carro diretto",
-  rear_old: "Battuta posteriore", bb_drop: "BB drop",
-  revision: "Revisione",
-};
-const evidenceBasis = new Map([
-  ["assumed", "Indicativa"], ["declared", "Dichiarata"], ["measured", "Misurata"], ["imported", "Importata"],
+const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear"]);
+const fields = new Set([
+  "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
+  "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
+  "hub_old_mm", "axle_diameter_mm", "tire_basis", "measurement_reference", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm",
+  "hub_diameter_mm", "fork_length", "fork_offset", "steerer_diameter_mm", "fork_blade_diameter_mm", "fork_hub_old_mm", "fork_axle_diameter_mm",
+  "lower_headset_stack", "upper_headset_stack_mm", "stem_steerer_clamp_diameter_mm", "stem_clamp_height_mm", "stem_length_mm", "stem_angle_deg", "stem_bar_clamp_diameter_mm",
+  "handlebar_clamp_diameter_mm", "handlebar_kind", "drop_width_mm", "drop_reach_mm", "drop_depth_mm", "drop_flare_deg", "drop_tail_mm",
+  "handlebar_width_mm", "handlebar_sweep_deg", "handlebar_rise_mm", "post_kind", "post_diameter_mm", "minimum_insertion_mm", "dropper_travel_mm",
+  "post_setback_mm", "saddle_length_mm", "saddle_width_mm", "saddle_thickness_mm", "rail_to_top_mm", "crank_length_mm", "q_factor_mm",
+  "crank_arm_width_mm", "crank_arm_thickness_mm", "spindle_diameter_mm", "chain_pitch_mm", "chainrings", "cassette", "teeth",
+  "chainline_mm", "thickness_mm", "outer_diameter_mm", "bolt_heads", "bolt_circle_mm", "head_diameter_mm", "inward_projection_mm",
+  "phase_offset_deg", "pedal_length_mm", "pedal_width_mm", "pedal_thickness_mm", "front_bsd", "rear_bsd", "front_tire_height",
+  "rear_tire_height", "rear_tire_width", "reach", "stack", "head_angle", "head_length", "seat_angle",
+  "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
 ]);
+const familyName = id => families.has(id) ? text("library.family." + id) : id;
+const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
-  ["Promoted frame to assembly with generic wheel assumptions.", "Il telaio diventa un assieme. Le ruote aggiunte partono da quote generiche."],
-  ["Added generic front_end assumptions.", "L’avantreno viene aggiunto con quote generiche per le parti rimanenti."],
-  ["Added generic seating assumptions.", "La seduta viene aggiunta con quote generiche per la parte rimanente."],
-  ["Added generic drivetrain assumptions.", "La trasmissione viene aggiunta con quote generiche per le parti rimanenti."],
-  ["Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.", "Corone e cassetta condividono il passo della catena. La compatibilità con la catena resta da verificare."],
-  ["Front hub fit is not evaluated without a fork.", "La compatibilità del mozzo anteriore resta da valutare quando monti una forcella."],
-  ["Front hub fit checks OLD only; fork axle diameter is unknown.", "La verifica del mozzo anteriore riguarda solo la battuta. Il diametro dell’asse della forcella è sconosciuto."],
-  ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "La verifica del mozzo posteriore riguarda solo la battuta. Standard di forcellini e asse da verificare."],
+  ["Promoted frame to assembly with generic wheel assumptions.", "library.warning.0"],
+  ["Added generic front_end assumptions.", "library.warning.1"],
+  ["Added generic seating assumptions.", "library.warning.2"],
+  ["Added generic drivetrain assumptions.", "library.warning.3"],
+  ["Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.", "library.warning.4"],
+  ["Front hub fit is not evaluated without a fork.", "library.warning.5"],
+  ["Front hub fit checks OLD only; fork axle diameter is unknown.", "library.warning.6"],
+  ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
-  ["Component slot is not present", "La parte selezionata non è montata nel progetto."],
-  ["Component id cannot change family across revisions", "Lo stesso codice parte deve appartenere alla stessa famiglia in tutte le revisioni."],
-  ["Measured tire dimensions require matching measured evidence and reference", "Le misure dello pneumatico devono indicare lo stesso riferimento dichiarato per la ruota."],
-  ["Component chain pitch differs from the existing drivetrain.", "Il passo della catena della parte è diverso da quello della trasmissione montata."],
+  ["Component slot is not present", "library.error.0"],
+  ["Component id cannot change family across revisions", "library.error.1"],
+  ["Measured tire dimensions require matching measured evidence and reference", "library.error.2"],
+  ["Component chain pitch differs from the existing drivetrain.", "library.error.3"],
 ]);
 const projectMetadata = new Set(["/assembly_version", "/constraints", "/conventions", "/evidence", "/frame",
   "/geometry", "/origin_format", "/schema_version", "/units"]);
@@ -91,47 +61,49 @@ function describeChange(path) {
   const names = path.split("/").filter(Boolean).map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"));
   const index = names.findIndex((part) => /^\d+$/.test(part));
   if (index > 0 && ["chainrings", "cassette"].includes(names[index - 1])) {
-    return [names[index - 1] === "chainrings" ? "Corona " : "Pignone ", Number(names[index]) + 1,
-      " · ", changeLabels[names.at(-1)]].join("");
+    const key = names[index - 1] === "chainrings" ? "library.chainring" : "library.sprocket";
+    return [text(key, {index:number(Number(names[index]) + 1, 0)}), fieldName(names.at(-1))].join(" · ");
   }
   if (names[0] === "parameters") names.shift();
-  return names.slice(-2).map((part) => changeLabels[part] ?? part.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ")).join(" · ");
+  return names.slice(-2).map(fieldName).join(" · ");
 }
 
 function showValue(value, path) {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "boolean") return value ? "Sì" : "No";
+  if (typeof value === "boolean") return text(value ? "library.yes" : "library.no");
   if (typeof value === "number") {
     const frameGeometry = path.startsWith("/frame/geometry/");
     const unit = path.endsWith("_deg") || (frameGeometry && path.endsWith("_angle")) ? "°"
       : path.endsWith("_rpm") ? " rpm"
       : path.endsWith("_mm") || frameGeometry || /\/(fork_length|fork_offset|lower_headset_stack)$/.test(path) ? " mm" : "";
-    return value.toLocaleString("it-IT", {maximumFractionDigits: 3}) + unit;
+    return number(value, 3) + unit;
   }
   if (Array.isArray(value)) {
     if (value.every((item) => typeof item !== "object" || Number.isFinite(item?.teeth))) {
-      return value.map((item) => typeof item === "object" ? showValue(item.teeth, "") + " denti" : showValue(item, path)).join(", ");
+      return value.map((item) => typeof item === "object" ? text("library.teeth", {count:number(item.teeth, 0)}) : showValue(item, path)).join(", ");
     }
-    return value.length + " elementi";
+    return plural("library.items", value.length);
   }
-  if (typeof value === "object") return value.name && value.revision ? value.name + " · rev. " + value.revision : "Presente";
-  if (path.endsWith("/tire_basis")) return evidenceBasis.get(value) ?? String(value);
-  if (path.endsWith("/handlebar_kind")) return ({flat: "Dritto", drop: "A piega"})[value] ?? String(value);
-  if (path.endsWith("/post_kind")) return ({rigid: "Rigido", dropper: "Telescopico"})[value] ?? String(value);
+  if (typeof value === "object") return value.name && value.revision
+    ? text("library.itemRevision", {name:value.name, revision:number(value.revision, 0)})
+    : text("library.present");
+  if (path.endsWith("/tire_basis")) return ["assumed", "declared", "measured", "imported"].includes(value) ? text("library.basis." + value) : String(value);
+  if (path.endsWith("/handlebar_kind")) return ["flat", "drop"].includes(value) ? text("library.kind." + value) : String(value);
+  if (path.endsWith("/post_kind")) return ["rigid", "dropper"].includes(value) ? text("library.kind." + value) : String(value);
   return String(value);
 }
 
-function reviewRow(path, text, evidence) {
+function reviewRow(path, description, evidence) {
   const row = document.createElement("div");
   const label = document.createElement("dt");
   label.textContent = describeChange(path);
   const value = document.createElement("dd");
-  value.textContent = text;
+  value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
     const note = evidence.note === "Extracted from project; not independently verified."
-      ? "Dal progetto. Verifica indipendente assente." : evidence.note;
-    source.textContent = [evidenceBasis.get(evidence.basis), evidence.reference, note].filter(Boolean).join(" · ");
+      ? text("library.evidenceExtracted") : evidence.note;
+    source.textContent = [text("library.basis." + evidence.basis), evidence.reference, note].filter(Boolean).join(" · ");
     value.append(source);
   }
   row.append(label, value);
@@ -231,7 +203,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       focus = await action();
     } catch (failure) {
       status();
-      error(errorMessages.get(failure.message) ?? failure.message);
+      const message = errorMessages.get(failure.message);
+      error(message ? text(message) : failure.message);
       focus = byId("library-error");
     } finally {
       busy = false;
@@ -248,19 +221,17 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     const choice = selectedPreset();
     const note = byId("library-selection");
     note.textContent = choice
-      ? [choice.preset.name, "Revisione " + choice.preset.revision, choice.personal ? "Personale" : "Inclusa", "Modello di ingombro"].join(" · ")
-      : "Nessuna parte corrispondente.";
+      ? [choice.preset.name, text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)}),
+        text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
+      : text("library.noMatches");
     const binding = bindings.get(slot.value);
-    byId("library-save-target").textContent = "Destinazione da salvare · " + (destinations[slot.value] ?? slot.value);
+    byId("library-save-target").textContent = text("library.saveTarget", {destination:familyName(slot.value)});
     const bound = byId("library-binding");
     bound.hidden = !binding;
     if (binding) {
-      const state = {
-        matching: "Corrisponde alla revisione applicata",
-        modified: "Modificata nel progetto",
-        unsupported_generator: "Versione della geometria non disponibile",
-      }[binding.status];
-      bound.textContent = ["Nel progetto", binding.preset.name, "Revisione " + binding.preset.revision, state].filter(Boolean).join(" · ");
+      bound.textContent = [text("library.bound"), binding.preset.name,
+        text("library.revisionDisplay", {revision:number(binding.preset.revision, 0)}),
+        text("library.state." + binding.status)].join(" · ");
     }
     syncActions();
   }
@@ -268,14 +239,15 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   function updateChoices(preferred = presetSelect.value) {
     choices.clear();
     presetSelect.replaceChildren();
-    const term = search.value.trim().toLocaleLowerCase("it-IT");
-    for (const [items, isPersonal, label] of [[catalog.presets, false, "Incluse"], [personal, true, "Personali"]]) {
+    const language = document.documentElement.lang;
+    const term = search.value.trim().toLocaleLowerCase(language);
+    for (const [items, isPersonal, label] of [[catalog.presets, false, "library.groupIncluded"], [personal, true, "library.groupPersonal"]]) {
       const group = document.createElement("optgroup");
-      group.label = label;
+      group.label = text(label);
       for (const preset of items.filter((item) => item.family === family.value &&
-        item.name.toLocaleLowerCase("it-IT").includes(term)).sort((a, b) => a.name.localeCompare(b.name, "it-IT") || b.revision - a.revision)) {
+        item.name.toLocaleLowerCase(language).includes(term)).sort((a, b) => a.name.localeCompare(b.name, language) || b.revision - a.revision)) {
         const key = keyOf(preset);
-        group.append(new Option(preset.name + " · rev. " + preset.revision, key));
+        group.append(localizedOption("library.itemRevision", key, () => ({name:preset.name, revision:number(preset.revision, 0)})));
         choices.set(key, {preset, personal: isPersonal});
       }
       if (group.children.length) presetSelect.append(group);
@@ -286,7 +258,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function updateFamily() {
     const current = catalog.families.find((item) => item.family === family.value);
-    slot.replaceChildren(...current.slots.map((id) => new Option(destinations[id] ?? id, id)));
+    slot.replaceChildren(...current.slots.map(id => families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id)));
     if (current.slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
     byId("library-slot-label").hidden = current.slots.length === 1;
     family.parentElement.classList.toggle("wide", current.slots.length === 1);
@@ -301,8 +273,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       const key = keyOf(preset);
       if (known.has(key)) {
         if (canonical(known.get(key)) !== canonical(preset)) {
-          throw new Error("La parte “" + preset.id + "” ha già una revisione " + preset.revision +
-            " con dati diversi. Scegli una nuova revisione o correggi il file prima di importarlo.");
+          throw new Error(text("library.conflict", {id:preset.id, revision:number(preset.revision, 0)}));
         }
         continue;
       }
@@ -333,36 +304,37 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       if (failure instanceof CoreUnavailableError) throw failure;
       storageReadable = false;
       exportOriginal.hidden = typeof savedText !== "string";
-      storageNotice("Impossibile leggere la libreria salvata. Le nuove parti restano in questa scheda. Esportale in JSON prima di chiuderla.");
+      storageNotice(text("library.storageRead"));
     }
   }
 
   async function saveCollection(next) {
     await validateMerged(next);
     personal = next;
-    const text = JSON.stringify(collection(next));
+    const encoded = JSON.stringify(collection(next));
     try {
       const persist = () => {
         if (!storageReadable || localStorage.getItem(storageKey) !== savedText) throw new Error();
-        localStorage.setItem(storageKey, text);
-        savedText = text;
+        localStorage.setItem(storageKey, encoded);
+        savedText = encoded;
       };
       if (navigator.locks) await navigator.locks.request(storageKey, persist);
       else persist();
       storageNotice("");
       return true;
     } catch {
-      storageNotice("Salvataggio nel browser non riuscito. Le parti restano in questa scheda. Esportale in JSON prima di chiuderla.");
+      storageNotice(text("library.storageWrite"));
       return false;
     }
   }
 
   function loadForProject() {
     return run(async () => {
-      status("Caricamento della libreria…");
+      status(text("library.loading"));
       if (!catalog) {
         catalog = await request("component.library", {});
-        family.replaceChildren(...catalog.families.map(({family: id, label}) => new Option(families[id] ?? label ?? id, id)));
+        family.replaceChildren(...catalog.families.map(({family: id, label}) =>
+          families.has(id) ? localizedOption("library.family." + id, id) : new Option(label ?? id, id)));
       }
       if (!savedLibraryLoaded) {
         await readSavedLibrary();
@@ -406,19 +378,21 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   preview.addEventListener("click", () => run(async () => {
     invalidateReview();
-    status("Verifica della parte in corso…");
+    status(text("library.checking"));
     const choice = selectedPreset();
     const base = currentDocument();
     const destination = slot.value;
     const result = await request("component.apply", {document: base, slot: destination, preset: choice.preset});
     proposal = result.changes.length ? {base, document: result.document} : undefined;
     byId("library-review-target").textContent =
-      destinations[destination] + " · " + choice.preset.name + " · Revisione " + choice.preset.revision;
+      [familyName(destination), choice.preset.name,
+        text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)})].join(" · ");
     const warnings = byId("library-warnings");
     warnings.replaceChildren(...result.warnings.map((warning) => {
       const item = document.createElement("li");
       const message = typeof warning === "string" ? warning : warning.message;
-      item.textContent = warningsByMessage.get(message) ?? message;
+      const key = warningsByMessage.get(message);
+      item.textContent = key ? text(key) : message;
       return item;
     }));
     warnings.hidden = !warnings.children.length;
@@ -428,18 +402,19 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
         !path.startsWith("/component_presets") && !path.startsWith("/frame/evidence/")),
     ];
     const rows = visibleChanges.map(({path, before, after}) => {
-      const text = before === null && after && typeof after === "object" && !Array.isArray(after)
-        ? "Aggiunta all’assieme" : "Da " + showValue(before, path) + " a " + showValue(after, path);
-      return reviewRow(path, text);
+      const description = before === null && after && typeof after === "object" && !Array.isArray(after)
+        ? text("library.addedAssembly") : text("library.fromTo", {before:showValue(before, path), after:showValue(after, path)});
+      return reviewRow(path, description);
     });
     if (result.changes.some(({path}) => path.startsWith("/component_presets"))) {
-      rows.push(reviewRow("/component_presets", "Da " + showValue(base.component_presets?.[destination], "") +
-        " a " + showValue(choice.preset, "")));
+      rows.push(reviewRow("/component_presets", text("library.fromTo", {
+        before:showValue(base.component_presets?.[destination], ""), after:showValue(choice.preset, ""),
+      })));
     }
     byId("library-changes").replaceChildren(...rows);
     byId("library-parameters-details").open = false;
     byId("library-parameters").replaceChildren(...parameterRows(choice.preset.parameters, choice.preset.evidence));
-    status(proposal ? "" : "La parte corrisponde già alla revisione selezionata.");
+    status(proposal ? "" : text("library.alreadyMatches"));
     review.hidden = false;
     return byId("library-review-title");
   }));
@@ -448,13 +423,13 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     if (busy || !proposal) return;
     if (!projectReady || proposal.base !== currentDocument()) {
       invalidateReview();
-      error("Il progetto è cambiato. Ripeti la verifica prima di applicare la parte.");
+      error(text("library.projectChanged"));
       byId("library-error").focus();
       return;
     }
     busy = true;
     error();
-    status("Applicazione della parte…");
+    status(text("library.applying"));
     syncActions();
     try {
       await applyDocument(proposal.document, () => {
@@ -482,7 +457,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   byId("library-save-form").addEventListener("submit", (event) => {
     event.preventDefault();
     run(async () => {
-      status("Salvataggio della parte…");
+      status(text("library.saving"));
       const {preset} = await request("component.extract", {
         document: currentDocument(), slot: slot.value, id: saveId.value.trim(), name: saveName.value.trim(),
         revision: saveRevision.valueAsNumber,
@@ -492,7 +467,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       invalidateReview();
       search.value = "";
       updateChoices(keyOf(preset));
-      status(persisted ? "Parte salvata nella libreria personale." : "Parte disponibile in questa scheda.");
+      status(persisted ? text("library.saved") : text("library.inTab"));
       return byId("library-status");
     });
   });
@@ -506,28 +481,28 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       try {
         parsed = JSON.parse(await selected.text());
       } catch {
-        throw new Error("Seleziona un file di libreria JSON valido.");
+        throw new Error(text("library.invalidJson"));
       }
-      status("Verifica del file di libreria…");
+      status(text("library.checkingFile"));
       const incoming = await validateLibrary(parsed);
       const next = mergePresets(incoming.presets);
       const count = next.length - personal.length;
       const persisted = await saveCollection(next);
       invalidateReview();
       updateChoices();
-      status(count === 0 ? "La libreria contiene già queste revisioni."
-        : (count === 1 ? "Una parte aggiunta." : count + " parti aggiunte.") +
-          (persisted ? "" : " Le aggiunte restano in questa scheda."));
+      status(count === 0 ? text("library.alreadyInLibrary") : text("library.importedResult", {
+        added:plural("library.imported", count), local:persisted ? "" : text("library.addedInTab"),
+      }));
       return byId("library-status");
     });
   });
   exportButton.addEventListener("click", () => {
     download(JSON.stringify(collection(personal), null, 2) + "\n", "application/json", "bikecraft-libreria.json");
-    status("File della libreria pronto per il download.");
+    status(text("library.exported"));
   });
   exportOriginal.addEventListener("click", () => {
     download(savedText, "application/json", "bikecraft-libreria-originale.json");
-    status("Copia originale pronta per il download.");
+    status(text("library.exportedOriginal"));
   });
 
   return {

@@ -6082,6 +6082,62 @@ async function exerciseTubeProfiles(page) {
   await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-aero-mobile.png') });
 }
 
+async function exerciseComponentLibraryEnglish(page) {
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page, 'panel-project', 'Enter');
+  const entry = page.getByRole('button',{name:'Parts library',exact:true});
+  const dialog = page.getByRole('dialog',{name:'Parts library'});
+  const open = async () => {
+    await entry.press('Enter');
+    await dialog.locator('#library-fields:enabled').waitFor();
+  };
+  await open();
+  await dialog.getByLabel('Family',{exact:true}).selectOption({label:'Wheel'});
+  await dialog.getByLabel('Destination',{exact:true}).selectOption({label:'Front wheel'});
+  const verify = dialog.getByRole('button',{name:'Review changes'});
+  const apply = dialog.getByRole('button',{name:'Apply to project'});
+  const before = await page.evaluate(() => window.__lastPreview.document);
+  await verify.press('Enter');
+  await apply.waitFor();
+  await dialog.getByRole('heading',{name:'Preview changes'}).waitFor();
+  assert.match(await dialog.locator('#library-review-target').textContent(), /Front wheel.*Revision 1/);
+  assert.match(await dialog.locator('#library-warnings').textContent(), /The frame becomes an assembly/);
+  await dialog.getByText('Part dimensions and data',{exact:true}).press('Enter');
+  assert.match(await dialog.locator('#library-parameters').textContent(), /Tyre width.*Assumed/);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
+  await assertNoHorizontalOverflow(page);
+  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.ok(mounted.document.component_presets.wheel_front);
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+
+  await open();
+  await dialog.locator('#library-binding').filter({hasText:'Matches the applied revision'}).waitFor();
+  await dialog.getByText('Save current part',{exact:true}).press('Enter');
+  await dialog.getByLabel('Part name').fill('Ruota personale 42');
+  const save = dialog.getByRole('button',{name:'Save to library'});
+  const status = dialog.locator('#library-status');
+  await save.press('Enter');
+  await status.filter({hasText:'Part saved to the personal library.'}).waitFor();
+  await dialog.getByText('Import or export library',{exact:true}).press('Enter');
+  await dialog.locator('#library-file').setInputFiles({
+    name:'libreria invalida.json',mimeType:'application/json',buffer:Buffer.from('bad'),
+  });
+  await dialog.getByRole('alert').filter({hasText:'Choose a valid library JSON file.'}).waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Export library JSON'}).press('Enter')]);
+  const library = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.equal(library.presets.length,1);
+  assert.equal(library.presets[0].name,'Ruota personale 42');
+  assert.equal(library.presets[0].id,'ruota-personale-42');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),mounted.document);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+}
+
 async function exerciseComponentLibrary(page) {
   const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
   const open = page.locator('#open-component-library');
@@ -7572,6 +7628,14 @@ async function run() {
     await libraryPage.goto(studioUrl.href);
     await waitUntilReady(libraryPage);
     await exerciseComponentLibrary(libraryPage);
+    await libraryPage.close();
+    const libraryEnglish = await browser.newPage({viewport:{width:390,height:844}});
+    libraryEnglish.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(libraryEnglish);
+    await libraryEnglish.goto(studioUrl.href);
+    await waitUntilReady(libraryEnglish);
+    await exerciseComponentLibraryEnglish(libraryEnglish);
+    await libraryEnglish.close();
     const rearPage = await browser.newPage({viewport: {width: 390, height: 844}});
     rearPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(rearPage);

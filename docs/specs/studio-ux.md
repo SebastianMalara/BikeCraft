@@ -757,3 +757,7 @@ Comandi, allineamento, quote a confronto, calibrazione e messaggi del morph segu
 ## Lingua delle quote e note
 
 L’editor delle annotazioni e il selettore sul disegno localizzano tipi, riferimenti, suggerimenti, misure e messaggi di correzione. Le etichette scritte dall’utente, i riferimenti geometrici e gli identificativi restano dati del progetto. La prova verifica il recupero da punti coincidenti, l’applicazione da tastiera e la riapertura dell’annotazione.
+
+## Lingua della libreria parti
+
+La libreria localizza famiglie, destinazioni, parametri e unità di presentazione, evidenze, anteprima di applicazione, stati ed errori noti. Nomi, riferimenti, identificativi, revisioni e dati dei preset restano quelli della fonte o della libreria personale. L’utente può verificare una parte prima di applicarla e recuperare da un file non valido senza perdere la raccolta.
