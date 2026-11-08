@@ -6,7 +6,7 @@ const stayNames = {
 };
 const bridgeNames = {chain_bridge: "Ponticello foderi bassi", seat_bridge: "Ponticello foderi alti"};
 const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione", ...bridgeNames};
-const bridgeDefaults = {from_dropout_mm: 340, axle_to_center_xz_mm: 340, diameter_mm: 14, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
+const bridgeDefaults = {from_dropout_mm: 340, axle_to_center_xz_mm: 340, diameter_mm: 14, normal_diameter_mm: 12, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
 const dropoutFields = [
   ["left_reference_y_mm", "Riferimento sinistro Y (mm)", 0, 200],
   ["drive_reference_y_mm", "Riferimento trasmissione Y (mm)", -200, 0],
@@ -44,7 +44,7 @@ const errors = new Map([
   ["Stay bend has no definable angle", "Imposta uno scostamento Y o Z per creare la piega."],
   ["Stay bends must be ordered", "Ordina le pieghe dalla partenza verso il forcellino."],
   ["Stay wall must be below its radius", "Lo spessore della parete deve essere minore del raggio del fodero."],
-  ["Invalid bridge dimensions", "Controlla distanza, diametro e parete. Per un ponticello curvo, la freccia minima è 0,01 mm."],
+  ["Invalid bridge dimensions", "La parete deve essere minore di metà del diametro più piccolo. Per un ponticello curvo, la freccia minima è 0,01 mm."],
   ["Bridge attachment lies outside the stay", "La distanza dall’attacco al forcellino deve collocare entrambe le estremità all’interno dei foderi."],
   ["Bridge needs separated left and drive attachment points", "Scegli due posizioni con spazio sufficiente tra i foderi."],
   ["Bridge rise must be less than half its span", "Riduci la freccia a meno di metà della distanza tra gli attacchi."],
@@ -102,6 +102,21 @@ function bridgeEditor(container, role, title) {
     ["diameter_mm", "Diametro del ponticello (mm)", 4, 60],
     ["wall_mm", "Parete del ponticello (mm)", .01, 30],
   ]);
+  const profile = document.createElement("details");
+  profile.className = "advanced-controls";
+  const profileSummary = document.createElement("summary");
+  const ovalLabel = document.createElement("label");
+  ovalLabel.className = "rear-bridge-toggle";
+  const oval = document.createElement("input");
+  oval.type = "checkbox";
+  ovalLabel.append(oval, "Usa sezione ovale");
+  const {label: normalLabel, input: normal} = numericField("normal_diameter_mm", "Diametro perpendicolare (mm)", 4, 60);
+  const normalRow = document.createElement("div");
+  normalRow.className = "input-grid rear-grid";
+  normalRow.append(normalLabel);
+  const profileHelp = document.createElement("p");
+  profileHelp.textContent = "Il diametro principale è radiale rispetto alla curva. Il secondo diametro è perpendicolare al suo piano.";
+  profile.append(profileSummary, ovalLabel, normalRow, profileHelp);
   const options = document.createElement("details");
   options.className = "advanced-controls";
   const summary = document.createElement("summary");
@@ -115,11 +130,15 @@ function bridgeEditor(container, role, title) {
     ["drive_offset_mm", "Correzione lato trasmissione (mm)", -500, 500],
   ]);
   options.append(summary, help, advanced);
-  const inputs = new Map([...fields, ...other]);
+  const inputs = new Map([...fields, ["normal_diameter_mm", normal], ...other]);
   const sync = () => {
-    grid.hidden = options.hidden = !enabled.checked;
+    grid.hidden = profile.hidden = options.hidden = !enabled.checked;
     reference.disabled = !enabled.checked;
     for (const input of inputs.values()) input.disabled = !enabled.checked;
+    oval.disabled = !enabled.checked;
+    normalRow.hidden = profileHelp.hidden = !oval.checked;
+    normal.disabled ||= !oval.checked;
+    profileSummary.textContent = oval.checked ? "Sezione ovale" : "Sezione tonda";
     for (const key of ["from_dropout_mm", "axle_to_center_xz_mm"]) {
       const input = inputs.get(key);
       input.parentElement.hidden = key !== reference.value;
@@ -127,10 +146,11 @@ function bridgeEditor(container, role, title) {
     }
   };
   enabled.addEventListener("change", sync);
+  oval.addEventListener("change", sync);
   reference.addEventListener("change", sync);
-  fieldset.append(label, grid, options);
+  fieldset.append(label, grid, profile, options);
   container.append(fieldset);
-  return {enabled, inputs, reference, sync};
+  return {enabled, inputs, oval, reference, sync};
 }
 
 function targetName(row) {
@@ -251,7 +271,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       element.classList.toggle("selected-rear", showSelection && role === element.dataset.rearPart);
     }
     byId("rear-member-summary").textContent = stay
-      ? ["Sviluppo " + mm(stay.length_mm), "Diametro " + mm(stay.diameter_mm), "Parete " + mm(stay.wall_mm),
+      ? ["Sviluppo " + mm(stay.length_mm),
+          stay.normal_diameter_mm ? `Ovale ${mm(stay.diameter_mm)} × ${mm(stay.normal_diameter_mm)}` : "Diametro " + mm(stay.diameter_mm),
+          "Parete " + mm(stay.wall_mm),
           ...(bridge ? ["Asse–centro in laterale " + mm(bridge.axle_to_center_xz_mm)] : [])].join(" · ")
       : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
     const report = rear?.clearance ?? result?.rear_clearance;
@@ -469,6 +491,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         const prior = draft.bridges?.[role];
         const resolved = currentResolved()?.bridges?.[role];
         editor.enabled.checked = Boolean(prior);
+        editor.oval.checked = prior?.normal_diameter_mm != null;
         editor.reference.value = prior?.axle_to_center_xz_mm == null ? "from_dropout_mm" : "axle_to_center_xz_mm";
         for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? resolved?.[key] ?? bridgeDefaults[key];
         editor.sync();

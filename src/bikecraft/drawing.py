@@ -149,6 +149,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             if stay is None:
                 continue
             radius = stay["diameter_mm"]/2
+            normal_radius = stay.get("normal_diameter_mm", stay["diameter_mm"])/2
             rings = []
             for sample in stay["sections"]:
                 origin, u, v = (sample[key] for key in ("origin_mm", "axis_u", "axis_v"))
@@ -156,7 +157,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 for index in range(32):
                     angle = math.tau*index/32
                     ring_points.append(project([origin[i] + radius*math.cos(angle)*u[i] +
-                                                radius*math.sin(angle)*v[i] for i in range(3)]))
+                                                normal_radius*math.sin(angle)*v[i] for i in range(3)]))
                 if bucket == 'bridges':
                     ring_points = [(math.floor(x*1000 + .5)/1000, math.floor(y*1000 + .5)/1000)
                                    for x, y in ring_points]

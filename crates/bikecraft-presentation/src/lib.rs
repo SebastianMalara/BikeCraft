@@ -280,6 +280,9 @@ fn rear_projection(
         };
         let color = look.color(target, color);
         let radius = n(&stay["diameter_mm"]) / 2.;
+        let normal_radius = stay["normal_diameter_mm"]
+            .as_f64()
+            .map_or(radius, |value| value / 2.);
         let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
             .as_array()
             .unwrap()
@@ -295,7 +298,7 @@ fn rear_projection(
                             [0, 1, 2].map(|i| {
                                 origin[i]
                                     + radius * angle.cos() * u[i]
-                                    + radius * angle.sin() * v[i]
+                                    + normal_radius * angle.sin() * v[i]
                             }),
                             side,
                         );

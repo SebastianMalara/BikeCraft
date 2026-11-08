@@ -309,7 +309,8 @@ async def apply_revision(call,source,new_plan,new_plan_path):
                     arcs=[e['id'] for e in before['sketches'][sketch]['entities'] if e['type']=='arc']
                     aliases={f'a{i+1}':entity for i,entity in enumerate(arcs)}
                 params=_aliases(params,aliases)
-            if kind in ('solid.cylinder','solid.extrude','solid.pipe') and (cmd!=old_body['command'] or aliases):
+            redefine = kind in ('solid.cylinder','solid.extrude','solid.pipe') or (kind == 'solid.revolve' and 'profiles' in params)
+            if redefine and (cmd!=old_body['command'] or aliases):
                 await _execute(call,'timeline.redefine',{'feature':old_body['producer_name'],'command':kind,'params':params})
             if kind=='solid.loft':
                 # Recreated sketch entities invalidate SolidCraft's captured profile

@@ -23,12 +23,14 @@ def test_cli_rear_configuration_preserves_versioned_document(tmp_path):
     assert document['geometry']['seat_bend_height']==120
     assert document['evidence']['seat_bend_height']['basis']=='declared'
     configuration = document['geometry']['rear_triangle']
-    configuration['bridges'] = {'chain_bridge': {'axle_to_center_xz_mm': 310, 'diameter_mm': 14, 'wall_mm': 1}}
+    configuration['bridges'] = {'chain_bridge': {'axle_to_center_xz_mm': 310, 'diameter_mm': 14,
+                                                  'normal_diameter_mm': 12, 'wall_mm': 1}}
     config_path = tmp_path/'carro.json'
     config_path.write_text(json.dumps(configuration))
     configured = subprocess.run([sys.executable,'-m','bikecraft.cli','rear-triangle',str(source),
                                  '--configuration',str(config_path)], env=env,check=True,capture_output=True,text=True)
     assert json.loads(configured.stdout)['geometry']['rear_triangle']['bridges']['chain_bridge']['axle_to_center_xz_mm'] == 310
+    assert json.loads(configured.stdout)['geometry']['rear_triangle']['bridges']['chain_bridge']['normal_diameter_mm'] == 12
 
 
 @pytest.mark.asyncio
@@ -41,6 +43,7 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert 'project_rear_triangle' in tools
             assert tools['project_rear_triangle'].inputSchema['required']==['document']
             assert 'configuration.bridges' in tools['project_rear_triangle'].description
+            assert 'normal_diameter_mm' in tools['project_rear_triangle'].description
             async def call(name,args):
                 result=await session.call_tool(name,args)
                 assert not result.isError,result
@@ -51,11 +54,13 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             config=copy.deepcopy(mounted['frame']['geometry']['rear_triangle'])
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
                                      left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=20)
-            config['bridges'] = {'seat_bridge': {'axle_to_center_xz_mm':330, 'diameter_mm':14, 'wall_mm':1, 'rise_mm':8}}
+            config['bridges'] = {'seat_bridge': {'axle_to_center_xz_mm':330, 'diameter_mm':14,
+                                                'normal_diameter_mm':10, 'wall_mm':1, 'rise_mm':8}}
             changed=(await call('project_rear_triangle',{'document':mounted,'configuration':config}))['document']
             config = copy.deepcopy(changed['frame']['geometry']['rear_triangle'])
             before=await call('assembly_solve',{'document':changed})
             assert before['geometry']['rear_triangle']['bridges']['seat_bridge']['axle_to_center_xz_mm'] == pytest.approx(330)
+            assert before['geometry']['rear_triangle']['bridges']['seat_bridge']['normal_diameter_mm'] == 10
             locked=(await call('project_geometry',{'document':changed,'constraints':{'frame_locked':True}}))['document']
             config['dropouts']['slider_position_mm']=3
             moved=(await call('project_geometry',{'document':locked,'changes':{'rear_triangle':config}}))['document']

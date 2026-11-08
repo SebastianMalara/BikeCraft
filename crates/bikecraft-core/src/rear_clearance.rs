@@ -86,7 +86,12 @@ fn row(
         return json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":"unknown","lower_mm":null,"upper_mm":null,"witness_center_mm":null,"sample_max_interval_mm":null});
     };
     let sections = stay["sections"].as_array().unwrap();
-    let radius = stay["diameter_mm"].as_f64().unwrap() / 2.;
+    let radial = stay["diameter_mm"].as_f64().unwrap() / 2.;
+    let normal = stay["normal_diameter_mm"]
+        .as_f64()
+        .map_or(radial, |value| value / 2.);
+    let radius = radial.max(normal);
+    let inner = radial.min(normal);
     let distances: Vec<_> = sections
         .iter()
         .map(|section| distance(vec3(&section["origin_mm"]), target) - radius)
@@ -94,7 +99,7 @@ fn row(
     let best = distances.iter().copied().fold(f64::INFINITY, f64::min);
     // Keep the first tied witness on symmetric parts without changing the lower bound.
     let index = distances.iter().position(|&d| d <= best + 1e-8).unwrap();
-    let upper = distances[index];
+    let upper = distances[index] + (radius - inner);
     let gap = sections
         .windows(2)
         .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())

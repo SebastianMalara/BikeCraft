@@ -74,6 +74,8 @@ def straight_seatstay_volume(stay, topology):
 
 def stay_commands(role, stay):
     name = 'rear_' + role
+    if 'normal_diameter_mm' in stay and stay['normal_diameter_mm'] != stay['diameter_mm']:
+        return oval_bridge_commands(name, stay)
     commands = []
     for index, segment in enumerate(stay['segments']):
         sketch = f'{name}_path_{index}'
@@ -101,6 +103,35 @@ def stay_commands(role, stay):
         commands.append(_command('solid.pipe', name=f'{name}_pipe_{index}', path_sketch=sketch,
                                  path=entities, diameter=stay['diameter_mm'], wall=stay['wall_mm'],
                                  operation='new' if index == 0 else 'join', **options))
+    return commands
+
+
+def oval_bridge_commands(name, bridge):
+    section = bridge['sections'][0]
+    segment, = bridge['segments']
+    a, b = bridge['diameter_mm']/2, bridge['normal_diameter_mm']/2
+    wall = bridge['wall_mm']
+    arc = segment['kind'] == 'arc'
+    origin = segment['center_mm'] if arc else section['origin_mm']
+    radial_station = segment['radius_mm'] if arc else 0
+    sketch = name + '_section'
+    commands = [_command('sketch.create', name=sketch, plane={
+        'origin': origin, 'x_dir': section['axis_u'], 'y_dir': section['axis_v']})]
+    for radial, normal in ((a, b), (a-wall, b-wall)):
+        commands.append(_command('sketch.ellipse', center=[radial_station, 0],
+            major=[radial_station+radial, 0] if radial >= normal else [radial_station, normal],
+            minor_radius=min(radial, normal)))
+    commands += [_command('sketch.constraint.fix', entities=['e1', 'e2'], fixed=True),
+                 _command('sketch.finish')]
+    profile = [{'point': [radial_station+a-wall/2, 0]}]
+    if arc:
+        # SolidCraft's sketch-normal convention turns toward the forward tangent.
+        commands.append(_command('solid.revolve', sketch=sketch, profiles=profile, axis='y',
+            angle=math.degrees(segment['angle_rad']), operation='new', body_name=name, name=name+'_revolve'))
+    else:
+        commands.append(_command('solid.extrude', sketch=sketch, profiles=profile,
+            distance=bridge['length_mm'], direction='positive', operation='new',
+            body_name=name, name=name+'_extrude'))
     return commands
 
 
@@ -199,14 +230,19 @@ def compile_rear(rear):
 
 
 def stay_bounds(stay):
-    """Analytic circular sweep extrema, including arc interiors and flat ends."""
+    """Analytic circular or elliptical sweep extrema, including flat ends."""
     radius = stay['diameter_mm']/2
+    normal_radius = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
     lower, upper = [math.inf]*3, [-math.inf]*3
     for segment in stay['segments']:
         if segment['kind'] == 'line':
             tangent = unit(sub(segment['end_mm'], segment['start_mm']))
             for k in range(3):
-                extent = radius * math.sqrt(max(0, 1-tangent[k]**2))
+                if 'normal_diameter_mm' in stay:
+                    section = stay['sections'][0]
+                    extent = math.hypot(radius * section['axis_u'][k], normal_radius * section['axis_v'][k])
+                else:
+                    extent = radius * math.sqrt(max(0, 1-tangent[k]**2))
                 lower[k] = min(lower[k], min(segment['start_mm'][k], segment['end_mm'][k])-extent)
                 upper[k] = max(upper[k], max(segment['start_mm'][k], segment['end_mm'][k])+extent)
         else:
@@ -219,8 +255,8 @@ def stay_bounds(stay):
                 values = [a[k]*math.cos(t)+b[k]*math.sin(t) for t in candidates]
                 lo, hi = min(values), max(values)
                 # R > tube radius makes both support functions monotonic in w.
-                lower[k] = min(lower[k], segment['center_mm'][k]+bend_radius*lo-radius*math.hypot(lo, n[k]))
-                upper[k] = max(upper[k], segment['center_mm'][k]+bend_radius*hi+radius*math.hypot(hi, n[k]))
+                lower[k] = min(lower[k], segment['center_mm'][k]+bend_radius*lo-math.hypot(radius*lo, normal_radius*n[k]))
+                upper[k] = max(upper[k], segment['center_mm'][k]+bend_radius*hi+math.hypot(radius*hi, normal_radius*n[k]))
     return {'min': lower, 'max': upper}
 
 
@@ -277,7 +313,8 @@ def expected_bodies(rear):
     result = {}
     for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         radius, wall = stay['diameter_mm']/2, stay['wall_mm']
-        result['rear_'+role] = {'volume_mm3': math.pi*(radius**2-(radius-wall)**2)*stay['length_mm'],
+        normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
+        result['rear_'+role] = {'volume_mm3': math.pi*(radius*normal-(radius-wall)*(normal-wall))*stay['length_mm'],
                                 'bbox': stay_bounds(stay)}
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:

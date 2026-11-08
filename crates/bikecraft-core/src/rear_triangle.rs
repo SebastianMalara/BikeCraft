@@ -270,6 +270,8 @@ pub struct Bridge {
     #[serde(default)]
     drive_offset_mm: f64,
     diameter_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    normal_diameter_mm: Option<f64>,
     wall_mm: f64,
     #[serde(default)]
     rise_mm: f64,
@@ -277,6 +279,7 @@ pub struct Bridge {
 
 impl Bridge {
     fn validate(&self) -> CoreResult<()> {
+        let normal = self.normal_diameter_mm.unwrap_or(self.diameter_mm);
         let valid = matches!((self.from_dropout_mm, self.axle_to_center_xz_mm),
             (Some(x), None) | (None, Some(x)) if x > 0. && x <= 1000.)
             && self.locked_slider_reference_mm.is_none_or(|x| {
@@ -284,8 +287,11 @@ impl Bridge {
             })
             && (-500. ..=500.).contains(&self.drive_offset_mm)
             && (4. ..=60.).contains(&self.diameter_mm)
+            && self
+                .normal_diameter_mm
+                .is_none_or(|x| (4. ..=60.).contains(&x))
             && 0. < self.wall_mm
-            && self.wall_mm < self.diameter_mm / 2.
+            && self.wall_mm < self.diameter_mm.min(normal) / 2.
             && (self.rise_mm == 0. || (0.01..=100.).contains(&self.rise_mm.abs()));
         if !valid {
             return invalid("Invalid bridge dimensions");
@@ -613,7 +619,12 @@ fn bridge_segment(
     let end = point_from_dropout(left, distance)?;
     let chord = sub(end, start);
     let length = norm(chord);
-    if chord[1] <= 0. || length <= spec.diameter_mm {
+    if chord[1] <= 0.
+        || length
+            <= spec
+                .diameter_mm
+                .max(spec.normal_diameter_mm.unwrap_or(spec.diameter_mm))
+    {
         return geometry("Bridge needs separated left and drive attachment points");
     }
     let mut segment = Segment {
@@ -729,7 +740,30 @@ fn resolve_bridge(
     };
     let segment = bridge_segment(spec, left, drive, carrier, station)?;
     let middle = segment.point(0.5);
-    let mut bridge = circular_path(&[segment], spec.diameter_mm, spec.wall_mm)?;
+    let mut bridge = circular_path(
+        std::slice::from_ref(&segment),
+        spec.diameter_mm,
+        spec.wall_mm,
+    )?;
+    if let Some(normal_diameter) = spec.normal_diameter_mm {
+        let [sx, _, sz] = sub(middle, carrier);
+        let radial = [sx, 0., sz];
+        for station in bridge["sections"].as_array_mut().unwrap() {
+            let tangent = crate::interfaces::vector(&station["tangent"])?;
+            let u = if let Some(center) = segment.center {
+                unit(sub(
+                    crate::interfaces::vector(&station["origin_mm"])?,
+                    center,
+                ))?
+            } else {
+                unit(sub(radial, mul(tangent, dot(radial, tangent))))
+                    .unwrap_or(crate::interfaces::vector(&station["axis_u"])?)
+            };
+            station["axis_u"] = json!(u);
+            station["axis_v"] = json!(cross(tangent, u));
+        }
+        bridge["normal_diameter_mm"] = json!(normal_diameter);
+    }
     bridge["center_mm"] = json!(middle);
     bridge["from_dropout_mm"] = json!(station);
     bridge["axle_to_center_xz_mm"] = json!((middle[0] - rear[0]).hypot(middle[2] - rear[2]));

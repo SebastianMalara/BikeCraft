@@ -201,6 +201,34 @@ def test_axle_bridge_tracks_free_slider_freezes_and_resumes(engine):
     assert bridge(unlocked)['axle_to_center_xz_mm'] == pytest.approx(290)
 
 
+@pytest.mark.parametrize('engine', [reference, native], ids=['reference', 'native'])
+def test_oval_bridge_uses_bend_frame_and_conservative_clearance(engine):
+    doc = call(engine, 'project.rear_triangle', {'document': frame()})['document']
+    config = copy.deepcopy(doc['geometry']['rear_triangle'])
+    profile = {'axle_to_center_xz_mm': 320, 'diameter_mm': 16, 'wall_mm': 1.2, 'rise_mm': -8}
+    config['bridges'] = {'seat_bridge': profile}
+    doc = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
+    mounted = call(engine, 'assembly.front_end', {'document': doc})['document']
+    round_rear = call(engine, 'assembly.solve', {'document': mounted})['geometry']['rear_triangle']
+    profile['normal_diameter_mm'] = 10
+    oval = call(engine, 'project.rear_triangle', {'document': mounted, 'configuration': config})['document']
+    rear = call(engine, 'assembly.solve', {'document': oval})['geometry']['rear_triangle']
+    bridge = rear['bridges']['seat_bridge']
+    assert bridge['normal_diameter_mm'] == 10
+    assert bridge['center_mm'] == pytest.approx(round_rear['bridges']['seat_bridge']['center_mm'])
+    arc, = bridge['segments']
+    for section in bridge['sections'][::5]:
+        radial = [(a-b)/arc['radius_mm'] for a,b in zip(section['origin_mm'],arc['center_mm'])]
+        assert section['axis_u'] == pytest.approx(radial)
+        assert section['axis_v'] == pytest.approx([-n for n in arc['normal']])
+    before = next(row for row in round_rear['clearance']['rows'] if row['stay_id'] == 'seat_bridge')
+    after = next(row for row in rear['clearance']['rows'] if row['stay_id'] == 'seat_bridge')
+    assert after['lower_mm'] == pytest.approx(before['lower_mm'])
+    assert after['upper_mm'] == pytest.approx(before['upper_mm'] + 3)
+    profile['wall_mm'] = 5
+    call(engine, 'project.rear_triangle', {'document': mounted, 'configuration': config}, ok=False)
+
+
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
 def test_three_dimensional_bend_and_invalid_attachments(engine):
     doc=call(engine,'project.rear_triangle',{'document':frame()})['document'];cfg=copy.deepcopy(doc['geometry']['rear_triangle'])

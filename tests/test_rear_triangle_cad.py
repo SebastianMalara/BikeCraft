@@ -57,6 +57,33 @@ def test_plan_builds_only_flange_sectors_with_a_radial_wall():
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
+async def test_oval_bridges_survive_native_step_and_parameter_revision(tmp_path):
+    config = defaults(FrameSpec()).model_dump(mode='json')
+    config['bridges'] = {
+        'chain_bridge': dict(axle_to_center_xz_mm=310, diameter_mm=12, normal_diameter_mm=18, wall_mm=1),
+        'seat_bridge': dict(axle_to_center_xz_mm=330, diameter_mm=16, normal_diameter_mm=10, wall_mm=1.2, rise_mm=8),
+    }
+    first = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path)
+    folder = Path(first['directory'])
+    plan = json.loads((folder/'plan.json').read_text())
+    report = json.loads((folder/'validation.json').read_text())
+    checks = {row['body']: row for row in report['rear_triangle_checks'] if 'body' in row}
+    for role, axes, wall in [('chain_bridge', (6, 9), 1), ('seat_bridge', (8, 5), 1.2)]:
+        a, b = axes
+        name = 'rear_' + role
+        length = plan['geometry']['rear_triangle']['bridges'][role]['length_mm']
+        assert checks[name]['expected_volume_mm3'] == pytest.approx(math.pi*(a*b-(a-wall)*(b-wall))*length)
+        assert checks[name]['passed']
+        for key in ('native_roundtrip', 'step_roundtrip'):
+            check = next(row for row in report[key]['body_checks'] if row['body'] == name)
+            assert check['shells'] == 1 and check['passed']
+    config['bridges']['seat_bridge'].update(rise_mm=-6, normal_diameter_mm=11)
+    revision = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path, source_bundle=folder)
+    assert {'rear_chain_bridge', 'rear_seat_bridge'} <= set(revision['update_summary']['preserved'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
 async def test_measured_flange_bodies_survive_native_and_step_and_can_be_removed(tmp_path):
     config = flange_fixture()
     first = await build_frame(FrameSpec(rear_triangle=config),root=tmp_path)

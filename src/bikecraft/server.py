@@ -370,8 +370,10 @@ def project_rear_triangle(document: dict, configuration: dict | None = None) -> 
     from_dropout_mm (developed along the left stay from the dropout) or
     axle_to_center_xz_mm (rear axle to bridge center in side view). Locked
     slider edits hold the bridge on the stays until the frame is unlocked.
-    Positive rise
-    arches away from the carrier; zero is straight. Ends need coping.
+    Positive rise arches away from the carrier; zero is straight. Set
+    normal_diameter_mm for an oval section. diameter_mm is then radial and
+    the second diameter is perpendicular to the bend plane. Both bore
+    semi-axes subtract wall_mm. Ends need coping.
     The operation preserves locks and writes no file.
     """
     payload = {'document': document}

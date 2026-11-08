@@ -113,14 +113,16 @@ class Bridge(StrictModel):
     locked_slider_reference_mm: float | None = Field(default=None, ge=-100, le=100, exclude_if=lambda v: v is None)
     drive_offset_mm: float = Field(default=0, ge=-500, le=500)
     diameter_mm: float = Field(ge=4, le=60)
+    normal_diameter_mm: float | None = Field(default=None, ge=4, le=60, exclude_if=lambda v: v is None)
     wall_mm: float = Field(gt=0)
     rise_mm: float = Field(default=0, ge=-100, le=100)
 
     @model_validator(mode='after')
     def dimensions(self):
+        minor = min(self.diameter_mm, self.normal_diameter_mm or self.diameter_mm)
         if ((self.from_dropout_mm is None) == (self.axle_to_center_xz_mm is None)
                 or self.locked_slider_reference_mm is not None and self.axle_to_center_xz_mm is None
-                or self.wall_mm >= self.diameter_mm / 2 or 0 < abs(self.rise_mm) < .01):
+                or self.wall_mm >= minor / 2 or 0 < abs(self.rise_mm) < .01):
             raise ValueError('Invalid bridge dimensions')
         return self
 
@@ -246,7 +248,7 @@ def _bridge_segment(spec, left, drive, carrier, station):
     end = _from_dropout(left, station)
     chord = _sub(end, start)
     length = _norm(chord)
-    if chord[1] <= 0 or length <= spec.diameter_mm:
+    if chord[1] <= 0 or length <= max(spec.diameter_mm, spec.normal_diameter_mm or spec.diameter_mm):
         raise ValueError('Bridge needs separated left and drive attachment points')
     segment = {'kind': 'line', 'start_mm': start, 'end_mm': end, 's0_mm': 0, 's1_mm': length}
     rise = abs(spec.rise_mm)
@@ -312,8 +314,19 @@ def _resolve_bridge(spec, left, drive, carrier, axle):
         station = _axle_bridge_station(spec, left, drive, carrier, reference)
     segment = _bridge_segment(spec, left, drive, carrier, station)
     center = _path_point(segment, .5)
-    return {**_circular_path([segment], spec.diameter_mm, spec.wall_mm), 'center_mm': center,
-            'from_dropout_mm': station,
+    result = _circular_path([segment], spec.diameter_mm, spec.wall_mm)
+    if spec.normal_diameter_mm is not None:
+        radial = [center[0] - carrier[0], 0, center[2] - carrier[2]]
+        for section in result['sections']:
+            tangent = section['tangent']
+            if segment['kind'] == 'arc':
+                u = _unit(_sub(section['origin_mm'], segment['center_mm']))
+            else:
+                projected = _sub(radial, _mul(tangent, _dot(radial, tangent)))
+                u = _unit(projected) if _norm(projected) >= 1e-8 else section['axis_u']
+            section['axis_u'], section['axis_v'] = u, _cross(tangent, u)
+        result['normal_diameter_mm'] = spec.normal_diameter_mm
+    return {**result, 'center_mm': center, 'from_dropout_mm': station,
             'axle_to_center_xz_mm': math.hypot(center[0] - axle[0], center[2] - axle[2])}
 
 

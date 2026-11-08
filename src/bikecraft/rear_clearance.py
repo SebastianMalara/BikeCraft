@@ -51,11 +51,14 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
             return
         stay = stays[stay_id]
         samples = stay['sections']
-        distances = [_distance(s['origin_mm'], target)-stay['diameter_mm']/2 for s in samples]
+        radial = stay['diameter_mm']/2
+        normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
+        radius = max(radial, normal)
+        distances = [_distance(s['origin_mm'], target)-radius for s in samples]
         best = min(distances)
         index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
         interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
-        upper = distances[index]
+        upper = distances[index] + (radius - min(radial, normal))
         lower = best-interval/2
         status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
         rows.append({**base,'status':status,'lower_mm':lower,'upper_mm':upper,

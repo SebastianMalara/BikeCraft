@@ -24,6 +24,8 @@ Un dimple della guida BikeCAD ha lato, posizione, larghezza o diametro e profond
 
 In Studio apri **Tubi e costruzione → Configura carro → Ponticelli del carro** e attiva il ponticello dei foderi bassi, alti o entrambi. Scegli se misurare lungo il fodero sinistro o dall’asse posteriore, quindi indica distanza, diametro e parete. In **Curvatura e asimmetria** puoi impostare una freccia e spostare l’attacco lato trasmissione. Entrambe le viste del telaio mostrano il risultato. Selezionando il ponticello puoi leggere lunghezza sviluppata, distanza asse–centro nella vista laterale e, con ruota montata, l’intervallo di luce dell’ingombro rispetto allo pneumatico.
 
+Apri **Sezione tonda** e attiva **Usa sezione ovale** per impostare il secondo diametro. Sul ponticello curvo il primo diametro è radiale e il secondo è normale al piano dell’arco. Sul ponticello diritto il primo asse segue la direzione dal riferimento dei forcellini al centro del ponticello, proiettata sulla sezione. Il foro interno sottrae la parete da ciascun semiasse. La parete è quindi una quota sui due assi. Il calcolo della luce usa i raggi del cerchio inscritto e di quello circoscritto alla sezione, quindi può dare un intervallo più ampio rispetto alla sezione tonda. [D1 e D2 in BikeCAD](https://bikecad.ca/bridges)
+
 La misura lungo il fodero parte dall’estremità al forcellino. Il lato trasmissione usa lo stesso sviluppo più l’eventuale correzione. La misura dall’asse usa il centro del ponticello nel piano XZ. Il calcolo cerca, partendo dai forcellini, il primo attraversamento della quota sul tratto di foderi utilizzabile. Su geometrie ripiegate o in un punto di tangenza isolato può essere necessario scegliere direttamente lo sviluppo. Gli attacchi sono risolti sui segmenti e sugli archi effettivi. Zero dà un tubo diritto. La freccia curva misura lo scostamento a metà corda. Una freccia positiva allontana il centro dal carrier. [Ponticelli in BikeCAD](https://bikecad.ca/bridges) · [Ponticelli curvi](https://www.bikecad.ca/curved_bridge)
 
 Con lo slider e il telaio libero la quota dall’asse resta pilotante. Con il telaio bloccato il ponticello resta solidale ai foderi, mentre cambia la distanza dal vero asse. Lo sblocco riprende la quota impostata. Se lo sblocco segnala che la quota è irraggiungibile, riporta lo slider verso la posizione di partenza. [Slider in BikeCAD](https://www.bikecad.ca/track_and_sliding_dropouts)
@@ -34,12 +36,12 @@ In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` co
 {
   "bridges": {
     "chain_bridge": {"from_dropout_mm": 340, "diameter_mm": 14, "wall_mm": 1},
-    "seat_bridge": {"axle_to_center_xz_mm": 330, "diameter_mm": 15, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
+    "seat_bridge": {"axle_to_center_xz_mm": 330, "diameter_mm": 15, "normal_diameter_mm": 10, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
   }
 }
 ```
 
-Usa un solo riferimento per ponticello. Il CAD esporta i tubi cavi diritti e curvi come corpi separati. Le estremità del grezzo arrivano agli assi dei foderi e richiedono lavorazione. Restano da implementare profili ovali, sgolature, fori e attacchi freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. Le estremità del grezzo arrivano agli assi dei foderi e richiedono lavorazione. Restano da implementare sgolature, fori e attacchi freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
 
 ## Standard e compatibilità
 

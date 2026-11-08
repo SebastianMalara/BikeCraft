@@ -640,6 +640,12 @@ def main():
     add('rear-axle-bridge-slide-solved', 'assembly.solve', {'document': shifted_bridge})
     add('rear-axle-bridge-unlock', 'project.geometry',
         {'document': shifted_bridge, 'constraints': {'frame_locked': False}})
+    oval_bridges = copy.deepcopy(with_bridges)
+    oval_bridges['bridges']['chain_bridge']['normal_diameter_mm'] = 18
+    oval_bridges['bridges']['seat_bridge']['normal_diameter_mm'] = 10
+    oval_rear = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': oval_bridges})
+    documents['assembly_rear_oval_bridges'] = oval_rear
+    add('rear-oval-bridges', 'assembly.solve', {'document': oval_rear})
     moved_rear = copy.deepcopy(rear_config)
     moved_rear['dropouts']['slider_position_mm'] = 4
     unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}
