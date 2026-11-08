@@ -184,6 +184,7 @@ def main():
     for language, name, formats in [
         ('de', 'german', ('svg', 'pdf', 'dxf')),
         ('es', 'spanish', ('svg', 'pdf', 'dxf')),
+        ('fr', 'french', ('svg', 'pdf', 'dxf')),
         ('en', 'english', ('dxf',)),
     ]:
         for format in formats:
@@ -1005,8 +1006,13 @@ def main():
             case['python'] = execute(case['request'])
         case['native'] = response
     miter_exports = {case['label']: case['native'] for case in requests
-                     if case['label'].startswith(('miter-german-', 'miter-spanish-', 'miter-english-'))}
-    for name, label in [('german', 'Oberrohr'), ('spanish', 'Tubo superior → tubo de dirección')]:
+                     if case['label'].startswith(('miter-german-', 'miter-spanish-', 'miter-french-', 'miter-english-'))}
+    miter_labels = {
+        'german': 'Oberrohr',
+        'spanish': 'Tubo superior → tubo de dirección',
+        'french': 'Tube supérieur → douille de direction',
+    }
+    for name, label in miter_labels.items():
         svg = miter_exports[f'miter-{name}-svg']
         if not svg['ok'] or label not in svg['result']['template_svg']:
             raise RuntimeError(f'{name} miter template did not contain the expected label')
@@ -1018,16 +1024,17 @@ def main():
     canonical_miter = miter_exports['miter-english-dxf']['result']
     geometry = {key:value for key,value in canonical_miter.items()
                 if key not in ('template_svg', 'template_export')}
-    for format in ('svg', 'pdf', 'dxf'):
-        result = miter_exports[f'miter-spanish-{format}']['result']
-        assert {key:value for key,value in result.items()
-                if key not in ('template_svg', 'template_export')} == geometry, format
-    spanish_miter_dxf = miter_exports['miter-spanish-dxf']['result']['template_export']
-    assert spanish_miter_dxf == canonical_miter['template_export'], 'Canonical miter DXF changed'
-    spanish_miter_pdf = miter_exports['miter-spanish-pdf']['result']['template_export']
-    caption = 'Tubo superior / tubo de dirección'.encode('cp1252').hex().upper().encode('ascii')
-    pdf_bytes = base64.b64decode(spanish_miter_pdf['content_base64'])
-    assert b'<' + caption + b'> Tj' in pdf_bytes, 'Spanish miter PDF caption missing'
+    for name in ('spanish', 'french'):
+        for format in ('svg', 'pdf', 'dxf'):
+            result = miter_exports[f'miter-{name}-{format}']['result']
+            assert {key:value for key,value in result.items()
+                    if key not in ('template_svg', 'template_export')} == geometry, (name, format)
+        dxf_export = miter_exports[f'miter-{name}-dxf']['result']['template_export']
+        assert dxf_export == canonical_miter['template_export'], f'{name} canonical miter DXF changed'
+        pdf_export = miter_exports[f'miter-{name}-pdf']['result']['template_export']
+        caption = miter_labels[name].replace('→', '/').encode('cp1252').hex().upper().encode('ascii')
+        pdf_bytes = base64.b64decode(pdf_export['content_base64'])
+        assert b'<' + caption + b'> Tj' in pdf_bytes, f'{name} miter PDF caption missing'
     rider_results = {case['label']:case['native'] for case in requests
                      if case['request']['operation'] in ('project.rider', 'assembly.rider')}
     for label, expected in [('rider-missing', True), ('rider-pose', True), ('rider-variable-pitch', True),
@@ -1190,6 +1197,7 @@ def main():
         ('english-cockpit', assembly, 'cockpit', {'language':'en'}),
         ('german-cockpit', assembly, 'cockpit', {'language':'de'}),
         ('spanish-cockpit', assembly, 'cockpit', {'language':'es'}),
+        ('french-cockpit', assembly, 'cockpit', {'language':'fr'}),
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
@@ -1205,13 +1213,17 @@ def main():
     german_sheet = next(case['native'] for case in sheets if case['label'] == 'german-cockpit')
     if not german_sheet['ok'] or 'Technische Zeichnung' not in german_sheet['result']['svg']:
         raise RuntimeError('German sheet did not contain the expected label')
-    spanish_sheet = next(case['native'] for case in sheets if case['label'] == 'spanish-cockpit')
-    assert spanish_sheet['ok'], spanish_sheet
-    for caption in ('Dibujo técnico', '50 mm en la hoja', 'Alcance de potencia'):
-        assert caption in spanish_sheet['result']['svg'], caption
     english_sheet = next(case['native'] for case in sheets if case['label'] == 'english-cockpit')
     assert english_sheet['ok'], english_sheet
-    assert spanish_sheet['result']['sheet'] == {**english_sheet['result']['sheet'], 'language':'es'}
+    for name, language, captions in [
+        ('spanish', 'es', ('Dibujo técnico', '50 mm en la hoja', 'Alcance de potencia')),
+        ('french', 'fr', ('Plan technique', '50 mm sur la feuille', 'Avancée potence')),
+    ]:
+        sheet = next(case['native'] for case in sheets if case['label'] == f'{name}-cockpit')
+        assert sheet['ok'], sheet
+        for caption in captions:
+            assert caption in sheet['result']['svg'], caption
+        assert sheet['result']['sheet'] == {**english_sheet['result']['sheet'], 'language':language}
     pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
     pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
@@ -1225,20 +1237,23 @@ def main():
     for document, view, options in [(annotated, 'side', {}), (assembly, 'top', {}),
                                     (assembly, 'cockpit', {'language':'en'}),
                                     (assembly, 'cockpit', {'language':'de'}),
-                                    (assembly, 'cockpit', {'language':'es'})]:
+                                    (assembly, 'cockpit', {'language':'es'}),
+                                    (assembly, 'cockpit', {'language':'fr'})]:
         payload = {'document':document,'view':view,**options}
         native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
         assert native['ok'], native
         dxf.append({'payload':payload,'native':native['result']})
-    english_dxf, german_dxf, spanish_dxf = (case['native']['dxf'] for case in dxf[-3:])
-    if len({english_dxf, german_dxf, spanish_dxf}) != 3:
-        raise RuntimeError('Spanish, German and English cockpit DXF should contain distinct labels')
+    english_dxf, german_dxf, spanish_dxf, french_dxf = (case['native']['dxf'] for case in dxf[-4:])
+    if len({english_dxf, german_dxf, spanish_dxf, french_dxf}) != 4:
+        raise RuntimeError('Localized cockpit DXFs should contain distinct labels')
     # Drawing DXF stores captions as outline polylines on LABELS. All other
     # entities, layers, units and the revision comment should remain identical.
     label_polylines = re.compile(r'^0\nLWPOLYLINE\n100\nAcDbEntity\n8\nLABELS\n.*?(?=^0\n(?:LWPOLYLINE|ENDSEC)\n)',
                                  re.MULTILINE | re.DOTALL)
-    assert label_polylines.sub('', spanish_dxf) == label_polylines.sub('', english_dxf), (
-        'Spanish drawing DXF changed geometry or metadata')
+    english_linework = label_polylines.sub('', english_dxf)
+    for name, localized_dxf in [('spanish', spanish_dxf), ('french', french_dxf)]:
+        assert label_polylines.sub('', localized_dxf) == english_linework, (
+            f'{name} drawing DXF changed geometry or metadata')
     images = []
     for document, format, width in [
         (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
