@@ -1,29 +1,30 @@
+import {bindMessage, number} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 const groups = {
   layout: [
-    ["boom_x_mm", "Distanza orizzontale movimenti (mm)", 420, 1050],
-    ["stoker_bb_z_mm", "Dislivello movimento posteriore (mm)", -120, 120],
+    ["boom_x_mm", "special.tandem.boom_x_mm", 420, 1050],
+    ["stoker_bb_z_mm", "special.tandem.stoker_bb_z_mm", -120, 120],
   ],
   fit: [
-    ["stoker_seat_length_mm", "Lunghezza piantone posteriore (mm)", 280, 700],
-    ["stoker_seat_angle_deg", "Angolo piantone posteriore (°)", 60, 88],
-    ["captain_saddle_rise_mm", "Sella anteriore dal piantone (mm)", 40, 350],
-    ["stoker_saddle_rise_mm", "Sella posteriore dal piantone (mm)", 40, 350],
-    ["stoker_bar_back_mm", "Arretramento manubrio posteriore (mm)", 30, 400],
-    ["stoker_bar_rise_mm", "Dislivello manubrio posteriore (mm)", -180, 240],
+    ["stoker_seat_length_mm", "special.tandem.stoker_seat_length_mm", 280, 700],
+    ["stoker_seat_angle_deg", "special.tandem.stoker_seat_angle_deg", 60, 88],
+    ["captain_saddle_rise_mm", "special.tandem.captain_saddle_rise_mm", 40, 350],
+    ["stoker_saddle_rise_mm", "special.tandem.stoker_saddle_rise_mm", 40, 350],
+    ["stoker_bar_back_mm", "special.tandem.stoker_bar_back_mm", 30, 400],
+    ["stoker_bar_rise_mm", "special.tandem.stoker_bar_rise_mm", -180, 240],
   ],
   chains: [
-    ["timing_captain_teeth", "Denti sincronizzazione anteriore", 12, 100, 1],
-    ["timing_stoker_teeth", "Denti sincronizzazione posteriore", 12, 100, 1],
-    ["drive_ring_teeth", "Denti corona finale", 12, 100, 1],
-    ["rear_cog_teeth", "Denti pignone ruota", 9, 60, 1],
-    ["timing_captain_line_mm", "Linea sincronizzazione anteriore (mm)", 20, 95],
-    ["timing_stoker_line_mm", "Linea sincronizzazione posteriore (mm)", 20, 95],
-    ["drive_ring_line_mm", "Linea corona finale (mm)", 20, 95],
-    ["rear_cog_line_mm", "Linea pignone ruota (mm)", 20, 95],
-    ["chain_pitch_mm", "Passo catene (mm)", 6, 25.4],
+    ["timing_captain_teeth", "special.tandem.timing_captain_teeth", 12, 100, 1],
+    ["timing_stoker_teeth", "special.tandem.timing_stoker_teeth", 12, 100, 1],
+    ["drive_ring_teeth", "special.tandem.drive_ring_teeth", 12, 100, 1],
+    ["rear_cog_teeth", "special.tandem.rear_cog_teeth", 9, 60, 1],
+    ["timing_captain_line_mm", "special.tandem.timing_captain_line_mm", 20, 95],
+    ["timing_stoker_line_mm", "special.tandem.timing_stoker_line_mm", 20, 95],
+    ["drive_ring_line_mm", "special.tandem.drive_ring_line_mm", 20, 95],
+    ["rear_cog_line_mm", "special.tandem.rear_cog_line_mm", 20, 95],
+    ["chain_pitch_mm", "special.tandem.chain_pitch_mm", 6, 25.4],
   ],
 };
 
@@ -79,7 +80,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
       const label = document.createElement("label");
       const input = document.createElement("input");
       Object.assign(input,{type:"number",step,min,max,required:true,disabled:true});
-      label.append(text,input);
+      const caption = document.createElement("span");
+      bindMessage(caption, text);
+      label.append(caption,input);
       get(group).append(label);
       fields.set(key,input);
     }
@@ -96,19 +99,18 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
     entry.disabled = !ready;
     get("calculate").disabled = !ready || pending;
     get("export").disabled = pending || !result || stale;
-    get("status").textContent = pending ? "Calcolo del tandem…" : !ready ? "Motore in attesa." : "";
+    bindMessage(get("status"), pending ? "special.tandem.pending" : !ready ? "special.waiting" : "");
   }
 
-  function report(circuit) {
-    if (circuit.state === "solved") return format.format(circuit.ideal_loop_length_mm) + " mm";
-    if (circuit.state === "misaligned") return "Fuori piano di " + format.format(Math.abs(circuit.chainline_offset_mm)) + " mm";
-    return "Ruote dentate sovrapposte";
+  function report(node, circuit) {
+    const id = circuit.state === "solved" ? "special.numberMm" : circuit.state === "misaligned" ? "special.tandem.misaligned" : "special.tandem.overlap";
+    bindMessage(node, id, () => ({value:number(circuit.state === "solved" ? circuit.ideal_loop_length_mm : Math.abs(circuit.chainline_offset_mm), 2)}));
   }
 
   async function calculate() {
     const mine = ++ticket;
     pending = true;
-    get("error").textContent = "";
+    bindMessage(get("error"), "");
     sync();
     const payload = {document:snapshot};
     if (configuration) payload.configuration = Object.fromEntries([...fields].map(([key,input])=>[key,input.valueAsNumber]));
@@ -126,14 +128,14 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
       configuration = result.configuration;
       stale = false;
       get("result").hidden = false;
-      get("freshness").textContent = "";
+      bindMessage(get("freshness"), "");
       draw(get("plot"),result);
-      get("wheelbase").textContent = format.format(result.ground.wheelbase_mm) + " mm";
-      get("timing").textContent = report(result.timing);
-      get("drive").textContent = report(result.final_drive);
-      get("ratio").textContent = format.format(result.timing.speed_ratio) + " : 1";
+      bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.ground.wheelbase_mm, 2)}));
+      report(get("timing"), result.timing);
+      report(get("drive"), result.final_drive);
+      bindMessage(get("ratio"), "special.ratio", () => ({value:number(result.timing.speed_ratio, 2)}));
     } catch (error) {
-      if (mine === ticket && dialog.open) get("error").textContent = error.message;
+      if (mine === ticket && dialog.open) bindMessage(get("error"), "special.failure");
     } finally {
       if (mine === ticket) { pending = false; sync(); }
     }
@@ -142,8 +144,8 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
   form.addEventListener("submit",event=>{ event.preventDefault(); calculate(); });
   form.addEventListener("input",()=>{
     stale = true;
-    get("error").textContent = "";
-    if (result) get("freshness").textContent = "Risultato precedente. Calcola per applicare i valori correnti.";
+    bindMessage(get("error"), "");
+    if (result) bindMessage(get("freshness"), "special.stale");
     if (pending) { ticket++; pending = false; }
     sync();
   });
@@ -156,7 +158,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
     snapshot = currentDocument();
     result = undefined;
     get("result").hidden = true;
-    get("error").textContent = "";
+    bindMessage(get("error"), "");
     for (const group of dialog.querySelectorAll("details")) group.open = false;
     dialog.showModal();
     (configuration ? fields.get("boom_x_mm") : get("calculate")).focus();

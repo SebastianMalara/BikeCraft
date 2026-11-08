@@ -245,8 +245,10 @@ const steering = bindSteering({
 });
 const bakfietsEntry = document.createElement("details");
 bakfietsEntry.className = "advanced-controls";
-bakfietsEntry.innerHTML = '<summary>Cargo a passo lungo</summary><button type="button" id="open-bakfiets" disabled>Studia lo sterzo remoto</button>';
+bakfietsEntry.innerHTML = '<summary data-l10n="special.bakfiets.entry">Cargo a passo lungo</summary><button type="button" id="open-bakfiets" data-l10n="special.bakfiets.open" disabled>Studia lo sterzo remoto</button>';
 cockpitPanel.append(bakfietsEntry);
+bindMessage(bakfietsEntry.querySelector("summary"), "special.bakfiets.entry");
+bindMessage(bakfietsEntry.querySelector("button"), "special.bakfiets.open");
 const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
   request: async (payload) => {
@@ -260,8 +262,10 @@ const bakfiets = bindBakfiets({
 });
 const tandemEntry = document.createElement("details");
 tandemEntry.className = "advanced-controls";
-tandemEntry.innerHTML = '<summary>Tandem</summary><button type="button" id="open-tandem" disabled>Studia due postazioni</button>';
+tandemEntry.innerHTML = '<summary data-l10n="special.tandem.entry">Tandem</summary><button type="button" id="open-tandem" data-l10n="special.tandem.open" disabled>Studia due postazioni</button>';
 cockpitPanel.append(tandemEntry);
+bindMessage(tandemEntry.querySelector("summary"), "special.tandem.entry");
+bindMessage(tandemEntry.querySelector("button"), "special.tandem.open");
 const tandem = bindTandem({
   entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
   request: async (payload) => {
@@ -275,8 +279,10 @@ const tandem = bindTandem({
 });
 const powerUnitEntry = document.createElement("details");
 powerUnitEntry.className = "advanced-controls";
-powerUnitEntry.innerHTML = '<summary>Motore e gearbox</summary><button type="button" id="open-power-unit" disabled>Studia gruppo e batteria</button>';
+powerUnitEntry.innerHTML = '<summary data-l10n="special.power.entry">Motore e gearbox</summary><button type="button" id="open-power-unit" data-l10n="special.power.open" disabled>Studia gruppo e batteria</button>';
 cockpitPanel.append(powerUnitEntry);
+bindMessage(powerUnitEntry.querySelector("summary"), "special.power.entry");
+bindMessage(powerUnitEntry.querySelector("button"), "special.power.open");
 const powerUnit = bindPowerUnit({
   entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
   request: async (payload) => {

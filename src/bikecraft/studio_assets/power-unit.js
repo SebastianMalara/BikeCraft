@@ -1,26 +1,23 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 const dimensions = [
-  ["housing_length_mm", "Lunghezza corpo (mm)", 60, 500],
-  ["housing_width_mm", "Larghezza corpo (mm)", 40, 250],
-  ["housing_height_mm", "Altezza corpo (mm)", 50, 320],
-  ["housing_center_x_mm", "Centro corpo dal perno · X (mm)", -150, 150],
-  ["housing_center_z_mm", "Centro corpo dal perno · Z (mm)", -150, 150],
-  ["output_x_mm", "Uscita locale · X (mm)", -180, 180],
-  ["output_z_mm", "Uscita locale · Z (mm)", -180, 180],
-  ["output_chainline_mm", "Linea catena lato trasmissione (mm)", 15, 120],
+  ["housing_length_mm", "special.power-unit.housing_length_mm", 60, 500],
+  ["housing_width_mm", "special.power-unit.housing_width_mm", 40, 250],
+  ["housing_height_mm", "special.power-unit.housing_height_mm", 50, 320],
+  ["housing_center_x_mm", "special.power-unit.housing_center_x_mm", -150, 150],
+  ["housing_center_z_mm", "special.power-unit.housing_center_z_mm", -150, 150],
+  ["output_x_mm", "special.power-unit.output_x_mm", -180, 180],
+  ["output_z_mm", "special.power-unit.output_z_mm", -180, 180],
+  ["output_chainline_mm", "special.power-unit.output_chainline_mm", 15, 120],
 ];
 const battery = [
-  ["battery_length_mm", "Lunghezza batteria (mm)", 80, 650],
-  ["battery_width_mm", "Larghezza batteria (mm)", 25, 200],
-  ["battery_height_mm", "Altezza batteria (mm)", 25, 250],
-  ["battery_station_pct", "Posizione lungo il supporto (%)", 0, 100],
-  ["battery_gap_mm", "Distanza dalla superficie (mm)", 0, 120],
+  ["battery_length_mm", "special.power-unit.battery_length_mm", 80, 650],
+  ["battery_width_mm", "special.power-unit.battery_width_mm", 25, 200],
+  ["battery_height_mm", "special.power-unit.battery_height_mm", 25, 250],
+  ["battery_station_pct", "special.power-unit.battery_station_pct", 0, 100],
+  ["battery_gap_mm", "special.power-unit.battery_gap_mm", 0, 120],
 ];
-const partLabels = {
-  housing:"Gruppo", battery:"Batteria", down_tube:"Obliquo", seat_tube:"Piantone", top_tube:"Orizzontale",
-};
-const states = {separated:"Separati", overlap:"Sovrapposti", indeterminate:"Contatto indeterminato"};
 
 function draw(svg, result) {
   const frame = result.frame_geometry;
@@ -83,7 +80,9 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       const label = document.createElement("label");
       const input = document.createElement("input");
       Object.assign(input,{type:"number",step:"any",min,max,required:true,disabled:true});
-      label.append(text,input);
+      const caption = document.createElement("span");
+      bindMessage(caption, text);
+      label.append(caption,input);
       get(group).append(label);
       fields.set(key,input);
     }
@@ -99,27 +98,23 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     entry.disabled = !ready;
     get("calculate").disabled = !ready || pending;
     get("export").disabled = !configuration || pending || stale;
-    get("status").textContent = pending ? "Calcolo degli ingombri…" : !ready ? "Motore in attesa." : "";
+    bindMessage(get("status"), pending ? "special.power.pending" : !ready ? "special.waiting" : "");
   }
 
   function show(result) {
     draw(get("plot"),result);
     get("result").hidden = false;
-    get("freshness").textContent = "";
-    get("mounting").textContent = {
-      undeclared:"Punti di attacco da dichiarare.",
-      aligned:"Punti dichiarati entro la tolleranza impostata.",
-      mismatch:"Almeno un punto dichiarato supera la tolleranza.",
-    }[result.mounting.status];
-    get("source").textContent = result.configuration.source ? "Fonte dichiarata " + result.configuration.source : "Ingombri generici di studio.";
-    get("offset").textContent = format.format(result.output_to_rear_center_distance_mm) + " mm";
+    bindMessage(get("freshness"), "");
+    bindMessage(get("mounting"), "special.power." + result.mounting.status);
+    bindMessage(get("source"), result.configuration.source ? "special.power.source" : "special.power.generic", () => ({source:result.configuration.source}));
+    bindMessage(get("offset"), "special.numberMm", () => ({value:number(result.output_to_rear_center_distance_mm, 2)}));
     const mounts = get("mounts");
     mounts.replaceChildren();
     get("mount-details").hidden = !result.mounting.pairs.length;
     for (const pair of result.mounting.pairs) {
       const term = document.createElement("dt"), value = document.createElement("dd");
-      term.textContent = "Punto " + pair.index;
-      value.textContent = "Radiale " + format.format(pair.radial_offset_mm) + " mm · assiale " + format.format(pair.axial_offset_mm) + " mm";
+      bindMessage(term, "special.power.point", () => ({index:number(pair.index, 0)}));
+      bindMessage(value, "special.power.pointOffsets", () => ({radial:number(pair.radial_offset_mm, 2), axial:number(pair.axial_offset_mm, 2)}));
       mounts.append(term,value);
     }
     const rows = get("clearances");
@@ -127,8 +122,8 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     for (const [part,checks] of Object.entries(result.clearance)) {
       for (const [target,row] of Object.entries(checks)) {
         const term = document.createElement("dt"), value = document.createElement("dd");
-        term.textContent = partLabels[part] + " · " + partLabels[target];
-        value.textContent = states[row.status] + " · " + format.format(row.lower_mm) + "–" + format.format(row.upper_mm) + " mm";
+        bindMessage(term, "special.pair", () => ({first:text("special.power."+part), second:text("special.power."+target)}));
+        bindMessage(value, "special.power.bounds", () => ({state:text("special.power."+row.status), lower:number(row.lower_mm, 2), upper:number(row.upper_mm, 2)}));
         rows.append(term,value);
       }
     }
@@ -142,7 +137,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   async function calculate(options, populate = false) {
     const mine = ++ticket;
     pending = true;
-    get("error").textContent = "";
+    bindMessage(get("error"), "");
     sync();
     try {
       const result = await request({document:snapshot,...(options ? {configuration:options} : {})});
@@ -154,9 +149,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       if (populate && [dialog,document.body,get("calculate")].includes(document.activeElement)) fields.get("kind").focus();
     } catch (error) {
       if (mine === ticket && dialog.open) {
-        get("error").textContent = error.message.includes("requires a configured rear rack")
-          ? "Configura un portapacchi posteriore nel progetto oppure cambia supporto batteria."
-          : error.message;
+        bindMessage(get("error"), error.message.includes("requires a configured rear rack") ? "special.power.rackError" : "special.failure");
       }
     } finally {
       if (mine === ticket) { pending = false; sync(); }
@@ -170,8 +163,8 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   form.addEventListener("input",event=>{
     if (event.target.type === "file") return;
     stale = true;
-    get("error").textContent = "";
-    if (!get("result").hidden) get("freshness").textContent = "Risultato precedente. Calcola per applicare i valori correnti.";
+    bindMessage(get("error"), "");
+    if (!get("result").hidden) bindMessage(get("freshness"), "special.stale");
     ticket++;
     pending = false;
     sync();
@@ -191,7 +184,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
       if (current === ticket && dialog.open) await calculate(parsed,true);
     } catch {
-      if (current === ticket && dialog.open) get("error").textContent = "Apri un file JSON di configurazione fino a 64 KB.";
+      if (current === ticket && dialog.open) bindMessage(get("error"), "special.power.importError");
     }
   });
   entry.addEventListener("click",()=>{
@@ -199,7 +192,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     snapshot = currentDocument();
     stale = true;
     get("result").hidden = true;
-    get("error").textContent = "";
+    bindMessage(get("error"), "");
     for (const group of dialog.querySelectorAll("details")) group.open = false;
     dialog.showModal();
     (configuration ? fields.get("kind") : get("calculate")).focus();

@@ -2923,6 +2923,65 @@ async function exerciseBakfiets(page) {
   await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
 }
 
+async function exerciseSpecialStudiesEnglish(page) {
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await page.reload();
+  await waitUntilReady(page);
+  const before = await page.evaluate(() => structuredClone(window.__lastPreview.document));
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await page.getByText('Long-wheelbase cargo', {exact:true}).press('Enter');
+  await page.locator('#open-bakfiets').press('Enter');
+  const cargo = page.getByRole('dialog', {name:'Long-wheelbase cargo study'});
+  await cargo.getByText('Pose solved.', {exact:true}).waitFor();
+  assert.equal(await cargo.locator('#bakfiets-plot').getAttribute('aria-label'), 'Cargo steering top view');
+  await cargo.getByText('Fork, tie rod and box', {exact:true}).press('Enter');
+  await cargo.getByLabel('Handlebar lever (mm)').fill('150');
+  await cargo.getByLabel('Fork lever (mm)').fill('25');
+  await cargo.getByLabel('Handlebar angle (°)').fill('65');
+  await cargo.getByRole('button', {name:'Calculate pose'}).press('Enter');
+  await cargo.getByText(/Pose unreachable/).waitFor();
+  await cargo.getByLabel('Handlebar lever (mm)').fill('75');
+  await cargo.getByLabel('Fork lever (mm)').fill('75');
+  await cargo.getByLabel('Handlebar angle (°)').fill('20');
+  await cargo.getByRole('button', {name:'Calculate pose'}).press('Enter');
+  await cargo.getByText('Pose solved.', {exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
+  await page.getByText('Tandem', {exact:true}).press('Enter');
+  await page.locator('#open-tandem').press('Enter');
+  const tandem = page.getByRole('dialog', {name:'Tandem study'});
+  await tandem.locator('#tandem-plot').waitFor();
+  await tandem.getByText('Timing and final drive', {exact:true}).press('Enter');
+  const chainline = tandem.getByLabel('Rear timing chainline (mm)');
+  await chainline.fill('49');
+  await tandem.getByRole('button', {name:'Calculate tandem'}).press('Enter');
+  await tandem.locator('#tandem-timing').filter({hasText:'Out of plane by 4 mm'}).waitFor();
+  await chainline.fill('45');
+  await tandem.getByRole('button', {name:'Calculate tandem'}).press('Enter');
+  await tandem.locator('#tandem-plot .chain.timing').waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+  await page.getByText('Motor and gearbox', {exact:true}).press('Enter');
+  await page.locator('#open-power-unit').press('Enter');
+  const power = page.getByRole('dialog', {name:'Motor and battery study'});
+  await power.locator('#power-unit-plot').waitFor();
+  await power.getByText('Battery position and envelope', {exact:true}).press('Enter');
+  const mount = power.getByLabel('Battery mount');
+  await mount.selectOption('rear_rack');
+  await power.getByRole('button', {name:'Calculate envelopes'}).press('Enter');
+  await power.getByRole('alert').filter({hasText:'Configure a rear rack'}).waitFor();
+  await mount.selectOption('none');
+  await power.getByRole('button', {name:'Calculate envelopes'}).press('Enter');
+  await power.locator('#power-unit-plot .battery').waitFor({state:'detached'});
+  await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-power-unit');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), before);
+}
+
 async function exerciseLean(page) {
   const ground = page.locator('#ground-metrics');
   await ground.locator('summary').press('Enter');
@@ -7336,6 +7395,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const specialEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    specialEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(specialEnglishPage);
+    await specialEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(specialEnglishPage);
+    await exerciseSpecialStudiesEnglish(specialEnglishPage);
+    await specialEnglishPage.close();
     const riderGifPage = await browser.newPage({viewport:{width:390,height:844}});
     riderGifPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(riderGifPage);

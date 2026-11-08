@@ -1,23 +1,24 @@
+import {bindMessage, bindAriaLabel, number} from "./i18n.js";
+
 const ns = "http://www.w3.org/2000/svg";
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 1});
 
 const geometryFields = [
-  ["front_offset_x_mm", "Distanza tra basi sterzo (mm)", 300, 1300],
-  ["front_offset_z_mm", "Dislivello basi sterzo (mm)", -300, 200],
+  ["front_offset_x_mm", "special.bakfiets.front_offset_x_mm", 300, 1300],
+  ["front_offset_z_mm", "special.bakfiets.front_offset_z_mm", -300, 200],
 ];
 const detailFields = [
-  ["front_head_angle_deg", "Angolo sterzo anteriore (°)", 55, 90],
-  ["front_head_length_mm", "Lunghezza sterzo anteriore (mm)", 50, 250],
-  ["fork_length_mm", "Lunghezza forcella (mm)", 170, 550],
-  ["fork_offset_mm", "Offset forcella (mm)", 0, 100],
-  ["front_tire_radius_mm", "Raggio ruota anteriore (mm)", 170, 410],
-  ["handlebar_arm_mm", "Leva manubrio (mm)", 25, 150],
-  ["fork_arm_mm", "Leva forcella (mm)", 25, 150],
-  ["bucket_offset_x_mm", "Distanza cassone dalla base centrale (mm)", -150, 1200],
-  ["bucket_offset_z_mm", "Dislivello cassone (mm)", -400, 250],
-  ["bucket_length_mm", "Lunghezza cassone (mm)", 200, 1200],
-  ["bucket_width_mm", "Larghezza cassone (mm)", 200, 1000],
-  ["bucket_height_mm", "Altezza cassone (mm)", 50, 650],
+  ["front_head_angle_deg", "special.bakfiets.front_head_angle_deg", 55, 90],
+  ["front_head_length_mm", "special.bakfiets.front_head_length_mm", 50, 250],
+  ["fork_length_mm", "special.bakfiets.fork_length_mm", 170, 550],
+  ["fork_offset_mm", "special.bakfiets.fork_offset_mm", 0, 100],
+  ["front_tire_radius_mm", "special.bakfiets.front_tire_radius_mm", 170, 410],
+  ["handlebar_arm_mm", "special.bakfiets.handlebar_arm_mm", 25, 150],
+  ["fork_arm_mm", "special.bakfiets.fork_arm_mm", 25, 150],
+  ["bucket_offset_x_mm", "special.bakfiets.bucket_offset_x_mm", -150, 1200],
+  ["bucket_offset_z_mm", "special.bakfiets.bucket_offset_z_mm", -400, 250],
+  ["bucket_length_mm", "special.bakfiets.bucket_length_mm", 200, 1200],
+  ["bucket_width_mm", "special.bakfiets.bucket_width_mm", 200, 1000],
+  ["bucket_height_mm", "special.bakfiets.bucket_height_mm", 50, 650],
 ];
 
 function ring(center, radius, forward, up) {
@@ -58,7 +59,7 @@ function draw(svg, result, plan) {
   if (!plan) rows.unshift(["ground", [[left,0],[right,0]], false]);
   svg.setAttribute("viewBox", [left,top,right-left,bottom-top].join(" "));
   svg.dataset.projection = plan ? "top" : "side";
-  svg.setAttribute("aria-label", plan ? "Pianta della cinematica cargo" : "Profilo laterale dello studio cargo");
+  bindAriaLabel(svg, plan ? "special.bakfiets.top" : "special.bakfiets.side");
   svg.replaceChildren(...rows.map(([kind,points,closed]) => {
     const node = document.createElementNS(ns, closed ? "polygon" : "polyline");
     node.setAttribute("class", kind);
@@ -76,7 +77,9 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
       const label = document.createElement("label");
       const input = document.createElement("input");
       Object.assign(input, {type:"number", step:"any", min, max, required:true});
-      label.append(title,input);
+      const caption = document.createElement("span");
+      bindMessage(caption, title);
+      label.append(caption,input);
       get(group).append(label);
       fields.set(name,input);
     }
@@ -97,29 +100,25 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
     for (const input of fields.values()) input.disabled = !configured;
     get("calculate").disabled = pending || !ready;
     get("export").disabled = pending || !result || dirty;
-    get("status").textContent = pending ? "Calcolo della posa…" : !ready ? "Motore in attesa." : "";
+    bindMessage(get("status"), pending ? "special.bakfiets.pending" : !ready ? "special.waiting" : "");
   }
 
   function show() {
     draw(get("plot"), result, view.value === "top");
     get("result").hidden = false;
     const forkAngle = result.pose?.fork_deg;
-    get("fork-angle").textContent = forkAngle === undefined ? "—"
-      : number.format(Math.abs(forkAngle) < 1e-9 ? 0 : forkAngle) + "°";
-    get("rod").textContent = number.format(result.tie_rod_length_mm) + " mm";
-    get("wheelbase").textContent = number.format(result.neutral.wheelbase_ground_mm) + " mm";
-    get("pose-state").textContent = {
-      solved:"Posa risolta.",
-      singular:"Posa al limite geometrico. Le due soluzioni coincidono.",
-      unreachable:"Posa irraggiungibile. La ruota anteriore è mostrata in posizione neutra.",
-    }[result.state];
+    bindMessage(get("fork-angle"), forkAngle === undefined ? "" : "special.numberDegrees", () => ({value:number(Math.abs(forkAngle) < 1e-9 ? 0 : forkAngle, 1)}));
+    if (forkAngle === undefined) get("fork-angle").textContent = "—";
+    bindMessage(get("rod"), "special.numberMm", () => ({value:number(result.tie_rod_length_mm, 1)}));
+    bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.neutral.wheelbase_ground_mm, 1)}));
+    bindMessage(get("pose-state"), "special.bakfiets." + result.state);
   }
 
   async function calculate(defaults = false) {
     const mine = ++ticket;
     const handlebar_deg = angle.valueAsNumber;
     pending = true;
-    get("error").textContent = "";
+    bindMessage(get("error"), "");
     sync();
     const payload = {document:snapshot, handlebar_deg};
     if (!defaults) payload.configuration = Object.fromEntries([...fields].map(([key,input]) => [key,input.valueAsNumber]));
@@ -136,7 +135,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
       dirty = false;
       show();
     } catch (error) {
-      if (mine === ticket && dialog.open) get("error").textContent = error.message;
+      if (mine === ticket && dialog.open) bindMessage(get("error"), "special.failure");
     } finally {
       if (mine === ticket) { pending = false; sync(); }
     }
@@ -146,8 +145,8 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
   form.addEventListener("input", event => {
     if (event.target === view) return;
     dirty = true;
-    get("error").textContent = "";
-    get("pose-state").textContent = result ? "Risultato precedente. Calcola per applicare i valori correnti." : "";
+    bindMessage(get("error"), "");
+    bindMessage(get("pose-state"), result ? "special.stale" : "");
     // Edits can be made during a calculation. Ignore the superseded result.
     if (pending) { ticket++; pending = false; }
     sync();
