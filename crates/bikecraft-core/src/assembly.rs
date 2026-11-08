@@ -340,13 +340,18 @@ impl Assembly {
 
     fn validate_axle_seat_control(&self) -> CoreResult<()> {
         if projects::axle_seat_mode(&self.frame["constraints"]["rear_mode"])
-            && self
-                .seating
-                .as_ref()
-                .is_some_and(|s| s.position_control.is_some())
+            && matches!(
+                self.seating
+                    .as_ref()
+                    .and_then(|s| s.position_control.as_ref()),
+                Some(
+                    seating::PositionControl::SaddleXy { .. }
+                        | seating::PositionControl::ClampXy { .. }
+                )
+            )
         {
             return Err(CoreError::geometry(
-                "Axle-to-seat control requires manual saddle positioning",
+                "Axle-to-seat control conflicts with saddle XY positioning",
             ));
         }
         Ok(())

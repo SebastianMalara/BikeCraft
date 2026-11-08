@@ -4745,6 +4745,18 @@ async function exerciseAxleSeatControl(page) {
   }));
   assert.deepEqual(reopened.document,revised.document);
   assert.equal(reopened.constraints.rear_mode,'rear_axle_seat_horizontal');
+
+  await openPanel(page,'panel-seating','Enter');
+  await edit(() => page.locator('#attach-seating').press('Enter'));
+  await page.locator('#seating-position-details > summary').press('Enter');
+  const height = await edit(() => page.locator('#seating-position-mode').selectOption('height'));
+  const targetHeight = height.document.seating.position_control.height_mm;
+  await openPanel(page,'panel-geometry','Enter');
+  const shifted = await edit(() => distance.fill(String(target+10)));
+  assert.ok(Math.abs(shifted.controls.rear_axle_to_seat_tube - target - 10) < 1e-6);
+  assert.ok(Math.abs(Math.hypot(...shifted.seating.datums.extended_saddle_reference)-targetHeight) < 1e-6);
+  assert.notEqual(shifted.document.seating.exposed_length_mm,height.document.seating.exposed_length_mm);
+  await assertNoHorizontalOverflow(page);
 }
 
 async function exerciseRearWheelGap(page) {

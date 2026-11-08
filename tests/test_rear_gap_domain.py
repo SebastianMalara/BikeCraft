@@ -526,7 +526,45 @@ def test_native_axle_seat_control_rejects_competing_piantone_controls():
     with pytest.raises(NativeCoreError,match='conflicts with top tube angle'):
         run('project.geometry',{'document':frame,'changes':{'seat_joint_inset':15},
             'constraints':{**select,'mode':'effective_top_tube_angle'}})
+    from bikecraft.native_runtime import preview
+    seated = run('assembly.seating',{'document':frame})['document']
+    x,_,z = preview(seated)['seating']['datums']['extended_saddle_reference']
+    seated = run('assembly.seating',{'document':seated,
+        'changes':{'position_control':{'mode':'saddle_xy','x_mm':x,'z_mm':z}}})['document']
+    with pytest.raises(NativeCoreError,match='conflicts with saddle XY positioning'):
+        run('project.geometry',{'document':seated,'constraints':select})
+
+
+@pytest.mark.parametrize('rear_mode,rear_key', [
+    ('rear_axle_seat_direct','chainstay'),('rear_axle_seat_horizontal','rear_horizontal'),
+])
+def test_native_axle_seat_and_radial_height_solve_in_order(rear_mode,rear_key):
+    from bikecraft.native_runtime import run, preview
+    frame = run('project.new',{'preset':'gravel'})['document']
     seated = run('assembly.seating',{'document':frame,
         'changes':{'position_control':{'mode':'height','height_mm':750}}})['document']
-    with pytest.raises(NativeCoreError,match='requires manual saddle positioning'):
-        run('project.geometry',{'document':seated,'constraints':select})
+    selected = run('project.geometry',{'document':seated,'constraints':{'rear_mode':rear_mode}})['document']
+    initial = preview(selected)
+    assert initial['document']['frame']['geometry'] == seated['frame']['geometry']
+    target = initial['controls']['rear_axle_to_seat_tube'] - 17
+    values = {key:initial['controls'][key] for key in ('reach','stack',rear_key)}
+    values['rear_axle_to_seat_tube'] = target
+    edited = run('project.geometry',{'document':selected,'mode':'reach_stack','values':values})['document']
+    solved = preview(edited)
+    assert solved['controls']['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
+    assert solved['controls'][rear_key] == pytest.approx(values[rear_key],abs=1e-7)
+    assert math.hypot(*solved['seating']['datums']['extended_saddle_reference']) == pytest.approx(750,abs=1e-7)
+    assert edited['seating']['exposed_length_mm'] != pytest.approx(selected['seating']['exposed_length_mm'],abs=1e-6)
+    assert edited['frame']['geometry']['seat_bend_offset'] < 0
+    assert run('document.normalize',{'document':edited})['document'] == edited
+
+
+def test_native_axle_seat_rejects_bend_change_with_cockpit_distances():
+    from bikecraft.native_runtime import run, NativeCoreError
+    frame = run('project.new',{'preset':'gravel'})['document']
+    document = run('assembly.front_end',{'document':frame})['document']
+    document = run('assembly.seating',{'document':document})['document']
+    selected = run('project.geometry',{'document':document,
+        'constraints':{'mode':'handlebar_distances','rear_mode':'rear_axle_seat_direct'}})['document']
+    with pytest.raises(NativeCoreError,match='Changing the seat bend conflicts'):
+        run('project.geometry',{'document':selected,'changes':{'chainstay':445}})

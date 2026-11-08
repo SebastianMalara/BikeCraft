@@ -1933,7 +1933,8 @@ const rearGapReasons = new Map([
   ["Axle-to-seat control requires an available reference on a standard seat tube", "Usa il piantone standard per impostare la distanza asse–piantone."],
   ["Axle-to-seat control requires the standard seat tube", "Scegli una quota diretta del carro prima di applicare un profilo personalizzato al piantone."],
   ["Axle-to-seat control conflicts with top tube angle when the seat joint is inset", "Con il giunto arretrato, scegli un riferimento anteriore diverso dall’inclinazione dell’orizzontale per pilotare anche la piega."],
-  ["Axle-to-seat control requires manual saddle positioning", "Scegli la posizione manuale della sella per pilotare la piega del piantone."],
+  ["Axle-to-seat control conflicts with saddle XY positioning", "Scegli Altezza radiale della sella o Lunghezza esposta per pilotare anche la piega del piantone."],
+  ["Changing the seat bend conflicts with saddle-to-handlebar distance control", "Per cambiare la piega, scegli un riferimento anteriore diverso dalle distanze sella–manubrio."],
   ["Axle-to-seat distance has no unique offset in the supported range", "Queste quote non individuano una piega univoca. Prova una distanza o un carro più vicini al valore precedente."],
   ["Seat bend offset is derived when axle-to-seat distance drives the geometry", "L’offset della piega è calcolato. Scegli Carro diretto o Carro orizzontale per modificarlo indipendentemente."],
   ["Chainstay is derived when rear wheel gap drives the geometry", "La distanza ruota–piantone governa l’asse posteriore. Scegli Carro diretto prima di spostare l’asse."],
@@ -2005,7 +2006,7 @@ for (const [title, entries] of groups) {
         : value === rearGapKey
         ? "La distanza resta fissa quando cambiano piantone, pneumatico o BB drop."
         : "Distanza dal BB all’asse posteriore, diretta o proiettata in orizzontale sul telaio."
-          + (documentState?.seating?.position_control ? " Per pilotare la piega imposta la sella in modalità manuale."
+          + (seatingControlsSeatAngle() ? " Per pilotare la piega scegli Altezza radiale della sella o Lunghezza esposta."
             : documentState && !Number.isFinite(geometryControls[axleSeatKey]) ? " La quota asse–piantone richiede un piantone standard con riferimento disponibile." : ""));
     modeSelectors.get("rear_mode").select.setAttribute("aria-describedby", "rear-mode-help " + rearGapHint.id);
     addModeSelector(section, "bb_mode", "bb-mode", "Quota di riferimento del BB",
@@ -2660,7 +2661,7 @@ function syncGeometry(spec, wheels) {
   const gapAvailable = Number.isFinite(geometryControls[rearGapKey]);
   const gapDrives = constraints.rear_mode === rearGapKey;
   const axleSeatDrives = axleSeatModes.has(constraints.rear_mode);
-  const axleSeatAvailable = Number.isFinite(geometryControls[axleSeatKey]) && !documentState.seating?.position_control;
+  const axleSeatAvailable = Number.isFinite(geometryControls[axleSeatKey]) && !seatingControlsSeatAngle();
   for (const [key, {select, help, helpText}] of modeSelectors) {
     select.value = constraints[key];
     help.textContent = helpText(constraints[key]);

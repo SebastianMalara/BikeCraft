@@ -794,6 +794,16 @@ pub(crate) fn apply_geometry_with_components(
             })?,
         };
         solve_axle_seat(&mut d["geometry"], target)?;
+        if d["constraints"]["mode"] == "handlebar_distances"
+            && (number(&d["geometry"], "seat_bend_offset")?
+                - number(&original, "seat_bend_offset")?)
+            .abs()
+                > 1e-9
+        {
+            return Err(err(
+                "Changing the seat bend conflicts with saddle-to-handlebar distance control",
+            ));
+        }
     }
     if d["geometry"]["tube_overrides"]
         .as_object()

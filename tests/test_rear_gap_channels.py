@@ -150,9 +150,13 @@ async def test_mounted_wheel_changes_keep_gap_without_values_via_cli_and_mcp(tmp
 
 
 @pytest.mark.asyncio
-async def test_axle_seat_control_survives_cli_and_mcp_roundtrip(tmp_path):
+@pytest.mark.parametrize('radial_height',[None,750])
+async def test_axle_seat_control_survives_cli_and_mcp_roundtrip(tmp_path,radial_height):
     from bikecraft.native_runtime import run, preview
     document = run('project.new',{'preset':'gravel'})['document']
+    if radial_height is not None:
+        document = run('assembly.seating',{'document':document,
+            'changes':{'position_control':{'mode':'height','height_mm':radial_height}}})['document']
     controls = preview(document)['controls']
     target = controls['rear_axle_to_seat_tube'] - 10
     values = {'reach':controls['reach'],'stack':controls['stack'],
@@ -163,13 +167,17 @@ async def test_axle_seat_control_survives_cli_and_mcp_roundtrip(tmp_path):
     cli = subprocess.check_output([sys.executable,'-m','bikecraft.cli','geometry',str(source),
         '--mode','reach_stack','--values',json.dumps(values)],env=env,text=True,timeout=30)
     edited = json.loads(cli)
-    assert edited['geometry']['seat_bend_offset'] < 0
+    assert edited.get('frame',edited)['geometry']['seat_bend_offset'] < 0
     parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
         await session.initialize()
         response = await session.call_tool('project_geometry',{'document':edited,'changes':{'bb_drop':78}})
         assert not response.isError
         result = decode_result(response)
-        assert result['document']['constraints']['rear_mode'] == 'rear_axle_seat_direct'
+        revised = result['document']
+        assert revised.get('frame',revised)['constraints']['rear_mode'] == 'rear_axle_seat_direct'
         assert result['controls']['chainstay'] == controls['chainstay']
         assert result['controls']['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
+    if radial_height is not None:
+        reference = preview(revised)['seating']['datums']['extended_saddle_reference']
+        assert math.hypot(*reference) == pytest.approx(radial_height,abs=1e-7)
