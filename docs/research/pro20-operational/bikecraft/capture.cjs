@@ -8,7 +8,9 @@ const {chromium} = require('playwright');
 const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8799';
 const selected = JSON.parse(process.env.BIKECRAFT_COMPARISON_INPUTS ||
   '{"reach":392,"stack":566,"head_angle":73,"head_length":145,"seat_angle":74,"seat_length":515,"chainstay":405,"bb_drop":70,"fork_length":378,"fork_offset":45}');
-const edited = Number(process.env.BIKECRAFT_COMPARISON_EDITED_REACH || selected.reach + 10);
+const editedField = process.env.BIKECRAFT_COMPARISON_EDITED_FIELD || 'reach';
+const edited = Number(process.env.BIKECRAFT_COMPARISON_EDITED_VALUE ||
+  process.env.BIKECRAFT_COMPARISON_EDITED_REACH || selected[editedField] + 10);
 const targetName = process.env.BIKECRAFT_COMPARISON_NAME || 'Confronto sintetico Pro 20.1';
 const view = {width:1440,height:1000};
 const output = path.resolve(process.env.BIKECRAFT_CAPTURE_DIR ||
@@ -46,6 +48,7 @@ async function download(page, control, name) {
 
 function geometryWitness(result) {
   return {
+    head_angle_deg: result.effective_geometry.head_angle,
     reach_mm: result.effective_geometry.reach,
     stack_mm: result.effective_geometry.stack,
     chainstay_mm: result.effective_geometry.chainstay,
@@ -112,8 +115,10 @@ async function capture() {
     const resaved = await download(second,'#save','bikecraft-reopened.json');
     assert.deepEqual(resaved,baseline);
 
-    const changed = await update(second, () => second.locator('#field-reach').fill(String(edited)));
-    assert.equal(changed.effective_geometry.reach,edited);
+    const geometryPanel = second.locator('#panel-geometry');
+    if (await geometryPanel.getAttribute('open') === null) await geometryPanel.locator(':scope > summary').press('Enter');
+    const changed = await update(second, () => second.locator('#field-' + editedField).fill(String(edited)));
+    assert.equal(changed.effective_geometry[editedField],edited);
     assert.equal(changed.effective_geometry.stack,reopened.effective_geometry.stack);
     assert.notEqual(changed.metrics.wheelbase,reopened.metrics.wheelbase);
     await screenshot(second, 'bikecraft-edited.png');
@@ -154,7 +159,7 @@ async function capture() {
     assert.equal(landmarks.parserErrors,0);
     assert.ok(landmarks.viewBox[2] > 0 && landmarks.viewBox[3] > 0);
     assert.deepEqual(landmarks.bottomBracketXY_mm,[0,0]);
-    assert.deepEqual(landmarks.headTopXY_mm,[edited,-redone.effective_geometry.stack]);
+    assert.deepEqual(landmarks.headTopXY_mm,[redone.effective_geometry.reach,-redone.effective_geometry.stack]);
     assert.equal(landmarks.tireCentersXY_mm.length,2);
     assert.ok(Math.abs((landmarks.tireCentersXY_mm[1][0]-landmarks.tireCentersXY_mm[0][0]) - redone.metrics.wheelbase) <= .001);
     const [rear,front] = landmarks.tireCentersXY_mm;
@@ -184,7 +189,8 @@ async function capture() {
       P76: {criterion:'Fresh page opens saved JSON; decoded document and geometry match, and resaved bytes are identical',
         saved:geometryWitness(before),reopened:geometryWitness(reopened),byteIdentical:true,
         sha256:hash(baseline),file:'bikecraft-before.json'},
-      P77: {criterion:'Commit a reach edit and invoke project Undo then Redo; full document and derived geometry restored exactly',
+      P77: {criterion:'Commit an edit and invoke project Undo then Redo; full document and derived geometry restored exactly',
+        field:editedField,
         baseline:geometryWitness(reopened),edited:geometryWitness(changed),undo:geometryWitness(undone),redo:geometryWitness(redone)},
       P69: {criterion:'Side SVG export is identical to the visible drawing, opens independently and preserves landmarks. SVG coordinate tolerance 0.001 mm.',
         projection:'side',svgSha256:hash(svg),...landmarks,normalized,

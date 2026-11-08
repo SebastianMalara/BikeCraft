@@ -9,7 +9,22 @@ const os = require('os');
 const root = path.resolve(__dirname, '..');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8774';
 const python = process.env.BIKECRAFT_PYTHON || 'python3';
-const cases = JSON.parse(execFileSync(python, [path.join(__dirname, 'wasm_cases.py')], {cwd:root, maxBuffer:64*1024*1024, encoding:'utf8'}));
+function loadCases() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-wasm-cases-'));
+  const file = path.join(directory, 'cases.json');
+  try {
+    const output = fs.openSync(file, 'w');
+    try {
+      execFileSync(python, [path.join(__dirname, 'wasm_cases.py')], {cwd:root, stdio:['ignore',output,'inherit']});
+    } finally {
+      fs.closeSync(output);
+    }
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } finally {
+    fs.rmSync(directory, {recursive:true,force:true});
+  }
+}
+const cases = loadCases();
 const angle = new Set(['head_angle','seat_angle','top_tube_angle','ground_pitch_deg','declared_seat_chord_angle_deg','upper_seat_tangent_angle_deg']);
 function compare(a, b, p = []) {
   const where = p.join('.') || '<root>';

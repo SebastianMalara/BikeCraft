@@ -26,7 +26,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Integrata con #46, issue chiusa |
 | [BC-010 — Assieme cinematico e interferenze durante lo sterzo](https://github.com/SebastianMalara/BikeCraft/issues/10) | P1 | BC-005, BC-007, BC-008, BC-009 | Pianificata |
 | [BC-011 — Cage, borse, cavi e attacchi accessori](https://github.com/SebastianMalara/BikeCraft/issues/11) | P1 | BC-010 | Parziale. [Boss, gabbie e borracce](../specs/accessory-mounts.md) |
-| [BC-012 — Modalità di controllo della geometria e metriche](https://github.com/SebastianMalara/BikeCraft/issues/12) | P1 | BC-001, BC-007, BC-009 | Parziale: modi telaio e blocchi; contatti rider aperti |
+| [BC-012 — Modalità di controllo della geometria e metriche](https://github.com/SebastianMalara/BikeCraft/issues/12) | P1 | BC-001, BC-007, BC-009 | Verificata: modi telaio e componenti, blocchi, gap e variazioni delle quote calcolate |
 | [BC-013 — Sgolature, tagli e preparazione del telaio](https://github.com/SebastianMalara/BikeCraft/issues/13) | P1 | BC-003, BC-005, BC-008 | Pianificata |
 | [BC-014 — Trasmissione, freni e interfacce funzionali](https://github.com/SebastianMalara/BikeCraft/issues/14) | P2 | BC-002, BC-008, BC-009 | Parziale: trasmissione generica e rapporti; freni/clearance aperti |
 | [BC-015 — Distinta, massa e baricentro con incertezza](https://github.com/SebastianMalara/BikeCraft/issues/15) | P2 | BC-003, BC-006, BC-008 | Inventario, masse/COM e report implementati; limiti geometrici completi aperti |
@@ -44,6 +44,16 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 - [#69 · Wow-ification della GUI](https://github.com/SebastianMalara/BikeCraft/issues/69). Definire la qualità visiva del canvas e dell’interfaccia, con confronto prima e dopo, leggibilità e prove di prestazione.
 
 Entrambe fanno capo a [BC-018](https://github.com/SebastianMalara/BikeCraft/issues/18).
+
+## Localizzazione di Studio
+
+L’inglese ha la priorità P0 e introduce l’infrastruttura comune. Le lingue successive seguono l’ordine indicato.
+
+1. [#106 · Inglese](https://github.com/SebastianMalara/BikeCraft/issues/106)
+2. [#107 · Tedesco](https://github.com/SebastianMalara/BikeCraft/issues/107)
+3. [#108 · Spagnolo](https://github.com/SebastianMalara/BikeCraft/issues/108)
+4. [#109 · Francese](https://github.com/SebastianMalara/BikeCraft/issues/109)
+5. [#110 · Portoghese](https://github.com/SebastianMalara/BikeCraft/issues/110)
 
 ## Percorso architetturale Rust / WebAssembly
 

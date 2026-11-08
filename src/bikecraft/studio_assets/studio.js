@@ -2259,6 +2259,8 @@ handContactLink.addEventListener("click", () => {
   revealControl(control, true);
 });
 const geometrySections = new Map();
+const geometryDelta = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 3, signDisplay: "always"});
+let lastDerivedDeltas = new Map();
 const legacyTubeSections = [];
 for (const [title, entries] of groups) {
   const section = document.createElement("section");
@@ -2306,7 +2308,14 @@ for (const [title, entries] of groups) {
   advanced.append(derivedGrid);
   const grid = document.createElement("div");
   grid.className = "input-grid";
-  if (["Posizione", "Carro e movimento"].includes(title)) geometrySections.set(title, {grid, derivedGrid});
+  if (["Posizione", "Carro e movimento"].includes(title)) {
+    const deltas = document.createElement("ul");
+    deltas.className = "geometry-deltas";
+    deltas.hidden = true;
+    deltas.setAttribute("aria-label", "Variazioni delle quote calcolate");
+    advanced.append(deltas);
+    geometrySections.set(title, {grid, derivedGrid, deltas});
+  }
   for (const [key, title] of entries) {
     const field = document.createElement("div");
     field.className = "geometry-field";
@@ -3031,7 +3040,35 @@ function syncGeometry(spec, wheels) {
   for (const section of legacyTubeSections) section.hidden = !section.querySelector(".geometry-field:not([hidden])");
 }
 
+function syncDerivedDeltas(previous, reset) {
+  if (reset) lastDerivedDeltas.clear();
+  else if (previous) {
+    const changed = [...pairedFields].flatMap((key) => {
+      const before = previous[key];
+      const after = geometryControls[key];
+      return Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) >= .0005
+        ? [[key, after - before]] : [];
+    });
+    if (changed.length) lastDerivedDeltas = new Map(changed);
+  }
+  const active = activeControls();
+  for (const [group, {deltas}] of geometrySections) {
+    const rows = [...lastDerivedDeltas].flatMap(([key, delta]) => {
+      const belongs = rearControlFields.has(key) ? group === "Carro e movimento" : group === "Posizione";
+      if (!belongs || active.has(key) || !Number.isFinite(geometryControls[key])) return [];
+      const row = document.createElement("li");
+      row.dataset.derivedChange = key;
+      const unit = angleFields.has(key) ? "°" : " mm";
+      row.textContent = `${fieldLabels.get(key)} ${geometryDelta.format(delta)}${unit}`;
+      return [row];
+    });
+    deltas.replaceChildren(...rows);
+    deltas.hidden = !rows.length;
+  }
+}
+
 function render(result, resetInputs) {
+  const previousControls = lastResult?.controls;
   for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
   documentState = result.document;
   lastResult = result;
@@ -3097,6 +3134,7 @@ function render(result, resetInputs) {
     $("#ground-" + id).textContent = Number.isFinite(value) ? value.toFixed(1) + unit : "—";
   }
   syncGeometry(spec, wheels);
+  syncDerivedDeltas(previousControls, resetInputs);
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 

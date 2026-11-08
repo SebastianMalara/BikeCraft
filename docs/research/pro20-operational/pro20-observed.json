@@ -1,0 +1,47 @@
+{
+  "product": "BikeCAD Pro",
+  "version": "20.1",
+  "capture_date": "2026-11-08",
+  "method": "Read Italian Dimensioni primarie accessibility values on the road model. User performed Save As; automation incremented the head angle, used Annulla and Ripristina, and reopened the saved file from the recent list.",
+  "bcad_sha256": "9b2563fd7ea012b3ace082af71c5c07745ffa77c2954d67bee91d935dc3121ff",
+  "P76": {
+    "saved": {
+      "head_angle_deg": 73,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6,
+      "chainstay_mm": 405,
+      "bb_drop_mm": 70
+    },
+    "reopened": {
+      "head_angle_deg": 73,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6,
+      "chainstay_mm": 405,
+      "bb_drop_mm": 70
+    }
+  },
+  "P77": {
+    "baseline": {
+      "head_angle_deg": 73,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6,
+      "chainstay_mm": 405,
+      "bb_drop_mm": 70
+    },
+    "edited": {
+      "head_angle_deg": 73.5,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6
+    },
+    "undo": {
+      "head_angle_deg": 73,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6
+    },
+    "redo": {
+      "head_angle_deg": 73.5,
+      "reach_mm": 392.3,
+      "stack_mm": 565.6
+    }
+  }
+}

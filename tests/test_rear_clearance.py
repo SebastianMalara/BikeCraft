@@ -158,6 +158,8 @@ def test_real_assembly_report_matches_reference_and_tracks_phase():
     assert {r['stay_id'] for r in targets if r['target_id']=='cog_0_outer'} == set(solved['geometry']['rear_triangle']['stays'])
     response = execute({'contract_version': 1, 'operation': 'assembly.solve', 'payload': {'document': document}})
     assert response['ok']
+    assert response['result']['drivetrain']['metrics']['selected']['rollout_mm'] == pytest.approx(
+        legacy['drivetrain']['metrics']['selected']['rollout_mm'],abs=1e-7)
     reference = response['result']['geometry']['rear_triangle']['clearance']
     assert len(report['rows']) == len(reference['rows'])
     for actual, expected in zip(report['rows'], reference['rows']):

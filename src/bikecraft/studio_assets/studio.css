@@ -112,6 +112,7 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 #mass-editor .input-grid { margin-top: 8px; }
 .mass-checkbox { display: block; margin: 8px 0; }
 .mass-checkbox input { width: auto; }
+.geometry-deltas { margin: 10px 0 0; padding-inline-start: 20px; font-size: 13px; }
 .drivetrain-rows { margin: 10px 0; }
 .drivetrain-row { margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
 .drivetrain-row legend { padding: 0; font-weight: 650; }

@@ -11,19 +11,20 @@ Aggiornamento: 6 novembre 2026. Stato della revisione: CORE-03 integrato con #42
 
 Le righe raggruppano famiglie della [matrice BC-001–022](bikecad-coverage.md#matrice-di-copertura), non operazioni atomiche. Una famiglia parziale può contenere operazioni assenti o non verificate. Non si riporta una percentuale globale: il numero di link FAQ o di famiglie non è un denominatore di funzionalità confrontabili. L'[inventario](../research/bikecad-inventory.json) è un indice di fonti, non una misura di parità.
 
-La [scheda di avanzamento](progress-scorecard.md) distingue stato delle issue e capacità per canale. Il [registro di parità v1](bikecad-parity-ledger-v1.md) rende misurabile il traguardo del 30% su un perimetro fisso: **1 confronto verificato su 90; soglia 27**. È una misura circoscritta al registro, non una percentuale globale di parità.
+La [scheda di avanzamento](progress-scorecard.md) distingue stato delle issue e capacità per canale. Il [registro di parità v1](bikecad-parity-ledger-v1.md) rende misurabile il traguardo del 30% su un perimetro fisso: **3 confronti verificati su 90 (soglia 27)**. È una misura circoscritta al registro, non una percentuale globale di parità.
 
-## Confronto diretto disponibile
+## Confronti diretti disponibili
 
 | Operazione e risultato | Evidenza e limite |
 | --- | --- |
 | **Verificata, caso circoscritto:** import delle righe numeriche selezionate di un CSV italiano di BikeCAD Pro 20.1 e controllo dell'interasse risolto. Il CSV espone 990 mm; BikeCraft calcola circa 989,57 mm con i valori selezionati e le assunzioni documentate. | [Provenienza, convenzioni e limiti](../research/bikecad-csv-validation.md) · [fixture](../../examples/import-presets/bikecad-pro-20.1-it-numeric.csv) · [test import](../../tests/test_bikecad_export.py) · [test contratto](../../tests/test_core_contract.py). Accordo entro l'arrotondamento visualizzato, non ricostruzione completa: modello strada predefinito, piantone dritto, una lingua e un layout. |
+| **Verificate, casi circoscritti:** salvataggio e riapertura nei rispettivi formati, e annulla/ripeti su una modifica di angolo sterzo da 73° a 73,5°. | [Pro 20.1 e Studio WASM](../research/pro20-operational.md#confronti-diretti-dell8-novembre-2026). Reach, stack, carro e drop concordano alla riapertura. Reach e stack concordano anche nella sequenza di cronologia. |
 
 L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in esecuzione; censire un controllo non equivale a provarne il comportamento. Le novità fino alla **24.5** provengono dalle note ufficiali: la 24.5 non è stata eseguita per questo confronto. Sottoschede, varianti, export e calcoli richiedono prove dedicate. I test geometrici con valori indipendenti verificano proprietà di BikeCraft; il confronto Python/Rust verifica coerenza fra implementazioni BikeCraft. Nessuno dei due, da solo, dimostra corrispondenza completa con Pro. [Test geometrici](../../tests/test_geometry.py) · [test Python/Rust](../../tests/test_rust_core.py)
 
 ## Stato per famiglia
 
-Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equivalenza BikeCAD salvo il caso CSV sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
+Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
 
 | ID | Famiglia | Stato e limite principale | Evidenza BikeCraft |
 | --- | --- | --- | --- |

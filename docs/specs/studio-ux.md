@@ -57,6 +57,10 @@ Il selettore delle giunzioni di **Studio di sgolatura** mostra le quattro opzion
 
 Le misure lato forcellino sono un dettaglio secondario di **Modifica carro → Forcellini e riferimenti**. **Superfici d’innesto per le dime** parte chiuso. Lasciare vuoto il diametro disattiva i campi del lato. Se l’ordine dei limiti è invalido, il gruppo si riapre con il messaggio e conserva i valori inseriti. **Studio di sgolatura** offre le estremità lato forcellino con cilindro dichiarato e mostra l’avviso sulla flangia reale. La generazione con tagli rimane disponibile per le giunzioni anteriori supportate. Verificati tastiera, recupero da un errore con gruppo chiuso, salvataggio e riapertura, download, desktop, 390 px e zoom reale al 200%. [Contratto](miter-templates.md#dime-lato-forcellino)
 
+### Variazioni delle quote calcolate
+
+In **Geometria telaio**, il dettaglio **Modalità e quote calcolate** mostra le differenze con segno dell’ultima variazione geometrica, nelle sezioni Posizione e Carro e movimento. Mostra soltanto le quote calcolate nella modalità attiva. L’apertura di un progetto azzera le differenze. La lista resta nel dettaglio richiudibile e segue anche Annulla e Ripeti.
+
 In **Carro e forcellini**, il selettore **Parte del carro** mostra l'esito del controllo continuo per il fodero selezionato. Un esito inconcludente indica le due zone del percorso da ispezionare. La selezione di un altro fodero aggiorna l'esito e i relativi intervalli. Il messaggio riguarda il singolo fodero. [Contratto](rear-triangle.md#controllo-continuo-del-singolo-fodero)
 
 Scegliendo un fodero basso, **Ingombri di studio** mostra **Posizione attuale** e **Giro completo** per ogni pedivella. Il dettaglio resta chiuso all'apertura del pannello. Le righe mantengono intervalli e stati distinti per le due analisi. [Contratto](rear-triangle.md#distanze-di-studio)

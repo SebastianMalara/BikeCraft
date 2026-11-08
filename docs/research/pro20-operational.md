@@ -1,6 +1,6 @@
 # Salvataggio, cronologia ed export SVG
 
-Prove P76, P77 e P69 del [registro di parità](../specs/bikecad-parity-ledger-v1.md). Il 7 novembre 2026 BikeCAD Pro 20.1 ha esposto il pannello Ciclista dopo la riapertura del modello di prova. L’accesso alla finestra principale è scaduto e i risultati operativi Pro sono da acquisire. L’audit delle spec ha ritrovato il precedente confronto P05 e le quote di ingresso del modello stradale. [Provenienza CSV](bikecad-csv-validation.md).
+Prove P76, P77 e P69 del [registro di parità](../specs/bikecad-parity-ledger-v1.md). Il 7 novembre 2026 BikeCAD Pro 20.1 ha esposto il pannello Ciclista dopo la riapertura del modello di prova. L’accesso alla finestra principale è scaduto in quella sessione. L’audit delle spec ha ritrovato il precedente confronto P05 e le quote di ingresso del modello stradale. [Provenienza CSV](bikecad-csv-validation.md).
 
 Il caso sintetico BikeCraft parte da reach 392 mm, stack 566 mm, carro 405 mm e drop 70 mm. L’edit porta reach a 402 mm. Le rimanenti quote di ingresso e le assunzioni sono nel JSON della prova. Le cifre del modello di prova BikeCraft si confrontano con la stessa operazione in Pro dopo aver verificato la geometria iniziale e i riferimenti pertinenti.
 
@@ -11,6 +11,14 @@ Il caso sintetico BikeCraft parte da reach 392 mm, stack 566 mm, carro 405 mm e 
 | P69 · Export SVG | Esportare la vista laterale risultante e aprire il file SVG in un visualizzatore indipendente. Annotare centro BB e assi ruota. Identificare origine, direzione degli assi e scala prima di confrontare le coordinate. |
 
 Per l’export, conservare il file originale e il criterio di tolleranza coerente con la sua precisione. La posizione di un datum non è sempre esposta con lo stesso elemento SVG o la stessa unità nei due programmi.
+
+## Confronti diretti dell’8 novembre 2026
+
+BikeCAD Pro 20.1 ha salvato una copia locale BCAD del modello stradale. Il file è stato riaperto dopo una modifica temporanea non salvata. Reach 392,3 mm, stack 565,6 mm, carro 405 mm, drop 70 mm e angolo sterzo 73° sono tornati ai valori salvati. In Studio, la copia JSON si è riaperta con gli stessi valori e il nuovo salvataggio ha riprodotto gli stessi byte. Il criterio P76 riguarda il salvataggio e la riapertura nei rispettivi formati.
+
+Per P77, il controllo dell’angolo sterzo è passato da 73° a 73,5°, poi a 73° con **Annulla** e a 73,5° con **Ripristina**. BikeCraft Studio ha ripetuto la stessa sequenza con **Annulla** e **Ripeti**. Reach e stack concordano durante la sequenza, alla precisione visualizzata da Pro di 0,1 mm. L’interasse è disponibile nell’output BikeCraft e resta fuori dal confronto di questa sessione. La prova riguarda l’operazione di cronologia con un edit di angolo e la persistenza delle quote rilevate. Restano separati il salvataggio nei rispettivi formati e la fedeltà della geometria completa.
+
+[Osservazioni Pro](pro20-operational/pro20-observed.json) · [Riscontro Studio](pro20-operational/bikecraft/head-angle-capture.json). Per ripetere il lato Studio usare le quote in `fixture.overrides` come `BIKECRAFT_COMPARISON_INPUTS` e impostare `BIKECRAFT_COMPARISON_EDITED_FIELD=head_angle` e `BIKECRAFT_COMPARISON_EDITED_VALUE=73.5` nel [programma di acquisizione](pro20-operational/bikecraft/capture.cjs). Il confronto diretto P69 resta aperto.
 
 ### Riferimenti nell’SVG di Pro
 

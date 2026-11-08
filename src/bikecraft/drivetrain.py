@@ -122,15 +122,15 @@ def resolve_drivetrain(spec, geometry, frame):
             continue
         face_y = -ring.chainline_mm + ring.thickness_mm/2
         tip_y = face_y + heads.inward_projection_mm
-        radius, head_radius = heads.bolt_circle_mm/2, heads.head_diameter_mm/2
+        bolt_radius, head_radius = heads.bolt_circle_mm/2, heads.head_diameter_mm/2
         for bolt in range(heads.count):
             angle = math.radians(spec.crank_phase_deg + heads.phase_offset_deg + 360*bolt/heads.count)
-            x, z = radius*math.cos(angle), radius*math.sin(angle)
+            x, z = bolt_radius*math.cos(angle), bolt_radius*math.sin(angle)
             primitives.append({'id':f'chainring_bolt_{index}_{bolt}','kind':'cylinder',
                                'start_mm':[x,face_y,z],'end_mm':[x,tip_y,z],'diameter_mm':heads.head_diameter_mm})
         bolt_sweeps.append({'id':f'chainring_{index}_bolt_sweep','kind':'annulus',
-                            'center_mm':[0,(face_y+tip_y)/2,0],'inner_radius_mm':radius-head_radius,
-                            'outer_radius_mm':radius+head_radius,'thickness_mm':heads.inward_projection_mm})
+                            'center_mm':[0,(face_y+tip_y)/2,0],'inner_radius_mm':bolt_radius-head_radius,
+                            'outer_radius_mm':bolt_radius+head_radius,'thickness_mm':heads.inward_projection_mm})
     phase=math.radians(spec.crank_phase_deg); base=[math.cos(phase),0,math.sin(phase)]; mounts={}
     for side,sign in [('left',1),('right',-1)]:
         direction=[-v for v in base] if side=='left' else base

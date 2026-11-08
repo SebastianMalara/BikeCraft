@@ -6032,6 +6032,14 @@ async function run() {
     assert.equal(changedHead.effective_geometry.head_angle, headAngle);
     assertExactPosition(changedHead, pilot);
     assert.equal(await ett.inputValue(), displayedEtt);
+    const delta = frontAdvanced.locator('[data-derived-change="front_center"]');
+    assert.equal(await delta.isVisible(),false);
+    await frontAdvanced.locator('summary').press('Enter');
+    const change = changedHead.controls.front_center - pilot.controls.front_center;
+    const deltaText = new Intl.NumberFormat('it-IT',{maximumFractionDigits:3,signDisplay:'always'}).format(change);
+    assert.equal(await delta.innerText(),`Avancentro orizzontale ${deltaText} mm`);
+    assert.equal(await frontAdvanced.locator('[data-derived-change="effective_top_tube"]').count(),0);
+    await assertNoHorizontalOverflow(page);
 
     await openPanel(page, 'panel-project');
     const name = 'Prova Studio con cockpit';

@@ -4,11 +4,13 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 
 **Criterio:** una riga conta solo con confronto riproducibile contro una versione Pro identificata, input equivalenti, esito osservato e tolleranza o criterio di accettazione dichiarato. L’evidenza può essere numerica o, per un flusso non numerico, una prova operativa su entrambi i prodotti. Un’opzione vista nell’interfaccia, la sola documentazione, l’esistenza della funzione in BikeCraft e il confronto fra i nostri motori non bastano. I casi parziali o senza prova restano nel denominatore, segnati con «—». Un esempio non certifica tutte le configurazioni: il confronto circoscritto è descritto nella riga o nella prova collegata.
 
-**Baseline:** 1/90 confronti verificati (1,1% nel perimetro). Per il 30% servono almeno **27/90**. Questa cifra misura la prova di equivalenza, non il completamento o la percentuale globale di BikeCAD Pro. La [scheda di avanzamento](progress-scorecard.md) resta la misura separata delle capacità BikeCraft. Il denominatore resta fisso per la v1; aggiunte o accorpamenti richiedono nuova versione e motivazione, con il conteggio v1 ancora confrontabile.
+**Stato all’8 novembre 2026:** 3/90 confronti verificati (3,3% nel perimetro). Per il 30% servono almeno **27/90**. Questa cifra misura la prova di equivalenza, non il completamento o la percentuale globale di BikeCAD Pro. La [scheda di avanzamento](progress-scorecard.md) resta la misura separata delle capacità BikeCraft. Il denominatore resta fisso per la v1; aggiunte o accorpamenti richiedono nuova versione e motivazione, con il conteggio v1 ancora confrontabile.
 
 **Sessione del 7 novembre 2026.** L’accesso alla finestra di Pro 20.1 è scaduto con il processo ancora in esecuzione. Restano da acquisire nuovi risultati Pro. Il [protocollo di confronto](../research/pro20-comparison.md) contiene le schede numeriche e la sequenza di acquisizione per le 26 operazioni candidate.
 
 **Ripresa della raccolta.** Dopo la riapertura di Pro 20.1 è stato possibile leggere il pannello Ciclista. I tentativi di raggiungere la finestra principale del modello sono scaduti. La verifica delle spec e degli artefatti disponibili ha ritrovato la prova P05 e quote di ingresso utili a preparare altre prove. Le tre operazioni richieste hanno una [prova separata in BikeCraft](../research/pro20-operational.md). Il conteggio diretto resta **1/90**.
+
+**Sessione dell’8 novembre 2026.** P76 e P77 sono verificati in Pro 20.1 e in BikeCraft Studio su un modello stradale. Riapertura nei rispettivi formati e cronologia della modifica dell’angolo sterzo concordano sulle quote osservate. [Criteri, osservazioni e riscontro](../research/pro20-operational.md#confronti-diretti-dell8-novembre-2026).
 
 **Riscontro SVG.** Il [campione ufficiale](../research/pro20-operational.md#riferimenti-nellsvg-di-pro) permette di preparare la misura per P69. È privo della versione Pro e dell’identificazione del modello sorgente. P69 resta in attesa dell’export dal modello di prova in Pro 20.1.
 
@@ -89,8 +91,8 @@ Per fissare il traguardo del 30%, questo registro congela **90 operazioni** sele
 | P73 | BC-017 | Esportare tabella di costruzione CSV | — |
 | P74 | BC-017 | Confrontare con snapshot o fotografia calibrata | — |
 | P75 | BC-017 | Generare morph o GIF | — |
-| P76 | BC-018 | Aprire, salvare e riaprire un progetto | — |
-| P77 | BC-018 | Annullare e ripetere una modifica | — |
+| P76 | BC-018 | Aprire, salvare e riaprire un progetto | 20.1 · [salvataggio e riapertura](../research/pro20-operational.md#confronti-diretti-dell8-novembre-2026) |
+| P77 | BC-018 | Annullare e ripetere una modifica | 20.1 · [modifica dell’angolo sterzo](../research/pro20-operational.md#confronti-diretti-dell8-novembre-2026) |
 | P78 | BC-018 | Regolare zoom e bloccare scala | — |
 | P79 | BC-018 | Configurare la visibilità per parte | — |
 | P80 | BC-018 | Ispezionare foderi in vista ausiliaria | — |

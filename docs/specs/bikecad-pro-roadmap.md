@@ -6,11 +6,11 @@ L’obiettivo è progettare, verificare e documentare una bici nuova da un proge
 
 L’[audit di copertura](bikecad-pro-audit.md) confronta i menu e i pannelli di BikeCAD Pro 20.1 con la guida pubblica e le note fino alla 24.5. Le operazioni aggiunte dall’audit fanno parte dei criteri di uscita delle rispettive issue. La corrispondenza fra indice e issue dimostra la tracciabilità delle famiglie. La parità richiede le prove per operazione.
 
-## Priorità corrente: copertura funzionale Pro
+## Priorità corrente · chiusure verificabili
 
-La priorità richiesta è ridurre i gap funzionali rispetto a BikeCAD Pro. Il lavoro locale su installazione guidata e distribuzione è conservato separatamente e non precede i prossimi incrementi di progettazione. MCP, coerenza Rust/WASM, UX-SOP e rapporto di parità restano criteri di consegna di ogni funzione.
+La priorità è completare e chiudere le issue con criteri di accettazione verificabili. I confronti diretti con BikeCAD Pro sono tracciati separatamente. MCP, coerenza Rust/WASM e UX-SOP accompagnano le nuove funzioni. La [localizzazione](../planning/BACKLOG.md#localizzazione-di-studio) parte dall’inglese.
 
-BC-012 include il carro pilotato dalla distanza ruota–piantone circolare, la sella, l’asse pedale e le modalità di cockpit, compresa la posizione BB–mani. Restano aperti i profili e le combinazioni geometriche fuori dal perimetro documentato, oltre ai confronti diretti. BC-014 include freni a disco con interassi nominali, freni a pattino con fissaggio centrale o due perni, dimensionamento discreto di catena e cinghia e pose dei deragliatori con percorso teorico della catena e attacchi anteriori di studio, oltre alle pose di scarpe e tacchette rispetto ai pedali. Restano interfacce complete, adattatori di catalogo, ponticelli e verifiche di installazione catena/cinghia, oltre alle altre capacità di componenti e analisi delle tappe 2–3. Seguono le tavole di officina della tappa 4, secondo le dipendenze. Ogni incremento dichiara il proprio perimetro e mantiene aperta l'issue quando restano criteri non soddisfatti; l'implementazione di un algoritmo non dimostra da sola equivalenza numerica con Pro.
+BC-012 include il carro pilotato dalla distanza laterale minima al profilo curvo del piantone, la sella, l’asse pedale e le modalità di cockpit, compresa la posizione BB–mani. Studio mostra le variazioni delle quote calcolate. Le prove di parità per modalità seguono il loro registro. BC-014 include freni a disco con interassi nominali, freni a pattino con fissaggio centrale o due perni, dimensionamento discreto di catena e cinghia e pose dei deragliatori con percorso teorico della catena e attacchi anteriori di studio, oltre alle pose di scarpe e tacchette rispetto ai pedali. Restano interfacce complete, adattatori di catalogo, ponticelli e verifiche di installazione catena/cinghia, oltre alle altre capacità di componenti e analisi delle tappe 2–3. Seguono le tavole di officina della tappa 4, secondo le dipendenze. Ogni incremento dichiara il proprio perimetro e mantiene aperta l'issue quando restano criteri non soddisfatti; l'implementazione di un algoritmo non dimostra da sola equivalenza numerica con Pro.
 
 BC-004 include [importazione offline BCAD](bcad-import.md) per quote telaio selezionate, con modalità, assunzioni e conferma prima di sostituire il progetto. Restano il modello completo, l’export BCAD e le prove Pro dirette.
 
@@ -53,7 +53,7 @@ La validazione attraversa tutte le tappe. Studio, CLI e MCP usano le stesse oper
 
 ## Verifica della prima tappa
 
-Il flusso telaio della prima tappa include ora le prove seguenti. Le issue #12 e #18 restano epic trasversali, con capacità di cockpit, fit e viste 3D previste dalle tappe successive.
+Il flusso telaio della prima tappa include ora le prove seguenti. Le modalità geometriche e le quote calcolate sono tracciate in #12. Fit e interfaccia 3D proseguono nelle rispettive issue.
 
 | Operazione | Implementazione e prova |
 | --- | --- |
