@@ -21,6 +21,7 @@ from .annotations import AnnotationList
 from . import templates
 from .specifications import compare_documents, load_document, normalize_document
 from .steering_mounted import MountedClearance, MountedClearanceError
+from .cables import CableSweep, CableSweepError
 
 
 class ProjectNew(ContractModel):
@@ -123,6 +124,10 @@ class TandemPayload(DocumentPayload):
 class BakfietsPayload(DocumentPayload):
     configuration: dict = Field(default_factory=dict)
     handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
+
+
+class CableSteeringPayload(DocumentPayload):
+    configuration: CableSweep
 
 
 class SteeringPayload(DocumentPayload):
@@ -228,7 +233,7 @@ class ProjectFitApply(ProjectFit):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload,
+             'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
@@ -344,6 +349,10 @@ def _dispatch(operation, payload):
         from .lean import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
         return analyze(solved, payload.side, payload.angle_deg, payload.phase)
+    if operation == 'project.cable_steering':
+        from .cables import steering_sweep
+        document = promote_assembly(load_project(payload.document))
+        return steering_sweep(document.cables, resolve_assembly(document), payload.configuration)
     if operation == 'project.steering':
         from .steering import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
@@ -477,6 +486,10 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
             for error in errors:
                 if error['loc'][:1] == ('mounted_clearance',):
                     error['loc'] = ('mounted_clearance',)
+        if parsed.operation == 'project.cable_steering':
+            for error in errors:
+                if error['loc'][:1] == ('configuration',):
+                    error['loc'] = ('configuration',)
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
                              for error in errors])
     if parsed.operation == 'project.uci':
@@ -500,6 +513,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':'/payload', 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
+    except CableSweepError as exc:
+        return reply(errors=[{'code':'validation_error', 'path':'/payload/configuration', 'message':str(exc)}])
     except MountedClearanceError as exc:
         return reply(errors=[{'code':'validation_error', 'path':'/payload/mounted_clearance', 'message':str(exc)}])
     except (ValueError, TypeError, ArithmeticError, KeyError) as exc:

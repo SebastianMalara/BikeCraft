@@ -237,6 +237,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.cable_steering",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "configuration"],
+      "optional_payload_fields": [],
+      "result": "read-only cable status by sampled steering angle and sampled housing bounds",
+      "fixtures": ["../../../../examples/cable-steering-study.json"],
+      "independent_proof": "Fixed guide and moving endpoint distances, impossible sampled bend, housing radius and sampled arc envelope.",
+      "proof_suite": "tests/test_cable_steering.py",
+      "tests": ["test_cable_sweep_fixture", "test_straight_route_witness_and_housing_bounds", "test_sampled_envelope_contains_arc_extremum"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.fork_travel",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

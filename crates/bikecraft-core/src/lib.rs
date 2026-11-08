@@ -132,6 +132,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.template.apply",
     "project.rear_triangle",
     "project.steering",
+    "project.cable_steering",
     "project.fork_travel",
     "project.lean",
     "project.rider",
@@ -249,6 +250,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mounted_clearance",
         ],
         "project.fork_travel" => &["document", "max_step_mm", "tolerance_mm"],
+        "project.cable_steering" => &["document", "configuration"],
         "assembly.accessories" => &["document", "mounts"],
         "assembly.fenders" | "assembly.pump" | "assembly.rack" | "assembly.cables"
         | "assembly.cargo" => &["document", "changes"],
@@ -567,6 +569,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 step,
                 tolerance,
             )
+        }
+        "project.cable_steering" => {
+            let document = object_member(p, "document")?;
+            let configuration = object_member(p, "configuration")?;
+            let solved = solve_steering_document(document, resources)?;
+            cables::steering_sweep(document, &solved, configuration)
         }
         "project.steering" => {
             let mounted = p.get("analysis").is_some_and(|v| v == "mounted");

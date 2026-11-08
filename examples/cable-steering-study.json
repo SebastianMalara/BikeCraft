@@ -1,0 +1,235 @@
+{
+  "contract_version": 1,
+  "operation": "project.cable_steering",
+  "request_id": "five-housing-steering-study",
+  "payload": {
+    "document": {
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Five declared cable housings",
+          "reach": 385.0,
+          "stack": 555.0,
+          "head_angle": 73.0,
+          "head_length": 140.0,
+          "seat_angle": 73.5,
+          "chainstay": 410.0,
+          "bb_drop": 70.0,
+          "chainstay_layout": "tubular",
+          "seat_bend_offset": 0.0,
+          "fork_length": 370.0,
+          "fork_offset": 45.0,
+          "front_tire_height": 28.0,
+          "rear_tire_height": 28.0,
+          "rear_tire_width": 28.0,
+          "source_id": "user-project"
+        }
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 28.0,
+          "tire_width_mm": 28.0,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 16.8,
+          "rim_width_mm": 20.8,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 28.0,
+          "tire_width_mm": 28.0,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 16.8,
+          "rim_width_mm": 20.8,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "cables": {
+        "guides": [
+          {
+            "id": "frame-front-brake",
+            "reference": "end",
+            "distance_mm": 75.0,
+            "clock_deg": 180.0,
+            "width_mm": 7.0
+          },
+          {
+            "id": "frame-rear-brake",
+            "reference": "end",
+            "distance_mm": 90.0,
+            "width_mm": 7.0
+          },
+          {
+            "id": "frame-front-shift",
+            "reference": "end",
+            "distance_mm": 105.0,
+            "clock_deg": 180.0,
+            "width_mm": 7.0
+          },
+          {
+            "id": "frame-rear-shift",
+            "reference": "end",
+            "distance_mm": 120.0,
+            "width_mm": 7.0
+          },
+          {
+            "id": "frame-dropper",
+            "reference": "end",
+            "distance_mm": 135.0,
+            "clock_deg": 180.0,
+            "width_mm": 7.0
+          }
+        ],
+        "routes": [
+          {
+            "id": "front-brake",
+            "purpose": "front_brake",
+            "diameter_mm": 5.0,
+            "bend_radius_mm": 25.0,
+            "waypoints": [
+              [
+                440.0,
+                80.0,
+                570.0
+              ],
+              [
+                480.0,
+                57.0,
+                505.0
+              ],
+              {
+                "guide": "frame-front-brake"
+              }
+            ]
+          },
+          {
+            "id": "rear-brake",
+            "purpose": "rear_brake",
+            "diameter_mm": 5.0,
+            "bend_radius_mm": 32.0,
+            "waypoints": [
+              [
+                448.0,
+                -90.0,
+                566.0
+              ],
+              [
+                475.0,
+                -62.0,
+                501.0
+              ],
+              {
+                "guide": "frame-rear-brake"
+              }
+            ]
+          },
+          {
+            "id": "front-shift",
+            "purpose": "front_shift",
+            "bend_radius_mm": 55.0,
+            "waypoints": [
+              [
+                456.0,
+                100.0,
+                562.0
+              ],
+              [
+                470.0,
+                67.0,
+                497.0
+              ],
+              {
+                "guide": "frame-front-shift"
+              }
+            ]
+          },
+          {
+            "id": "rear-shift",
+            "purpose": "rear_shift",
+            "bend_radius_mm": 65.0,
+            "waypoints": [
+              [
+                464.0,
+                -110.0,
+                558.0
+              ],
+              [
+                465.0,
+                -72.0,
+                493.0
+              ],
+              {
+                "guide": "frame-rear-shift"
+              }
+            ]
+          },
+          {
+            "id": "dropper",
+            "purpose": "dropper",
+            "bend_radius_mm": 180,
+            "waypoints": [
+              [
+                472.0,
+                120.0,
+                554.0
+              ],
+              [
+                460.0,
+                77.0,
+                489.0
+              ],
+              {
+                "guide": "frame-dropper"
+              }
+            ]
+          }
+        ]
+      },
+      "assembly_version": 1
+    },
+    "configuration": {
+      "moving_waypoints": {
+        "front-brake": [
+          1,
+          2
+        ],
+        "rear-brake": [
+          1,
+          2
+        ],
+        "front-shift": [
+          1,
+          2
+        ],
+        "rear-shift": [
+          1,
+          2
+        ],
+        "dropper": [
+          1,
+          2
+        ]
+      },
+      "from_deg": -60,
+      "to_deg": 60,
+      "step_deg": 15
+    }
+  }
+}

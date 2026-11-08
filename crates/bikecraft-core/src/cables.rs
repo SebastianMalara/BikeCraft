@@ -7,7 +7,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::f64::consts::PI;
 
 const EPSILON: f64 = 1e-7;
@@ -214,6 +214,155 @@ impl CableLayout {
             .collect();
         Ok(json!({"guides":guides, "routes":routes, "primitives":primitives}))
     }
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Sweep {
+    moving_waypoints: BTreeMap<String, Vec<usize>>,
+    from_deg: f64,
+    to_deg: f64,
+    step_deg: f64,
+}
+
+impl Default for Sweep {
+    fn default() -> Self {
+        Self {
+            moving_waypoints: BTreeMap::new(),
+            from_deg: -70.,
+            to_deg: 70.,
+            step_deg: 10.,
+        }
+    }
+}
+
+pub(crate) fn steering_sweep(
+    document: &Value,
+    solved: &Value,
+    configuration: &Value,
+) -> CoreResult<Value> {
+    let invalid = |message: String| CoreError::new("validation_error", "/payload/configuration", message);
+    let layout: CableLayout = serde_json::from_value(document["cables"].clone())
+        .map_err(|_| CoreError::geometry("Cable steering requires a declared cable layout."))?;
+    let study: Sweep = serde_json::from_value(configuration.clone())
+        .map_err(|_| invalid("Invalid cable steering configuration.".into()))?;
+    if !within(&[
+        (study.from_deg, -70., 70.),
+        (study.to_deg, -70., 70.),
+        (study.step_deg, 1., 35.),
+    ]) || study.from_deg >= study.to_deg
+        || study.moving_waypoints.is_empty()
+    {
+        return Err(invalid(
+            "Cable steering requires an increasing interval in ±70°, a 1–35° step and moving waypoints.".into(),
+        ));
+    }
+    for (id, indices) in &study.moving_waypoints {
+        let route = layout
+            .routes
+            .iter()
+            .find(|route| &route.id == id)
+            .ok_or_else(|| invalid(format!("Unknown moving cable route {id}.")))?;
+        let unique: HashSet<_> = indices.iter().collect();
+        if indices.is_empty()
+            || unique.len() != indices.len()
+            || indices.iter().any(|index| {
+                !matches!(
+                    index.checked_sub(1).and_then(|i| route.waypoints.get(i)),
+                    Some(Waypoint::Position(_))
+                )
+            })
+        {
+            return Err(invalid(format!(
+                "Cable route {id} requires distinct one-based indices of free waypoints."
+            )));
+        }
+    }
+
+    let geometry = &solved["geometry"];
+    let origin = vector(&geometry["points"]["head_top"])?;
+    let axis = vector(&geometry["steering_axis"])?;
+    let guides = solved["cables"]["guides"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Missing resolved cable guides."))?;
+    let span = study.to_deg - study.from_deg;
+    let count = (span / study.step_deg).ceil().max(1.) as u32;
+    let spacing = span / f64::from(count);
+    let angles: Vec<_> = (0..count)
+        .map(|i| study.from_deg + f64::from(i) * spacing)
+        .chain(std::iter::once(study.to_deg))
+        .collect();
+    let mut routes = Vec::new();
+    for route in &layout.routes {
+        let Some(indices) = study.moving_waypoints.get(&route.id) else {
+            continue;
+        };
+        let mut bounds: Option<[[f64; 3]; 2]> = None;
+        let mut poses = Vec::new();
+        let mut feasible = 0;
+        for &angle in &angles {
+            let rotate = crate::steering::rotation(origin, axis, angle);
+            let mut posed = route.clone();
+            for &index in indices {
+                if let Waypoint::Position(point) = &mut posed.waypoints[index - 1] {
+                    *point = rotate(*point);
+                }
+            }
+            match resolve_route(&posed, guides) {
+                Ok(result) => {
+                    if result["status"] == "feasible" {
+                        let current = housing_bounds(&result, route)?;
+                        bounds = Some(bounds.map_or(current, |prior| {
+                            [
+                                std::array::from_fn(|i| prior[0][i].min(current[0][i])),
+                                std::array::from_fn(|i| prior[1][i].max(current[1][i])),
+                            ]
+                        }));
+                        feasible += 1;
+                    }
+                    poses.push(json!({"angle_deg":angle,"status":result["status"],
+                        "length_mm":result["length_mm"],"available_radius_mm":result["available_radius_mm"],
+                        "sharp_waypoints":result["sharp_waypoints"]}));
+                }
+                Err(error) => poses
+                    .push(json!({"angle_deg":angle,"status":"unresolved","error":error.message})),
+            }
+        }
+        routes.push(json!({"id":route.id,"diameter_mm":route.diameter_mm,"moving_waypoints":indices,
+            "feasible_pose_count":feasible,"failed_pose_count":poses.len() - feasible,
+            "sampled_envelope_mm":bounds.map(|[min,max]| json!({"min":min,"max":max})), "poses":poses}));
+    }
+    Ok(
+        json!({"axis_origin_mm":origin,"axis":axis,"step_deg":spacing,
+        "coverage":"sampled_poses_only","routes":routes}),
+    )
+}
+
+fn housing_bounds(result: &Value, route: &Route) -> CoreResult<[[f64; 3]; 2]> {
+    // The existing route samples each arc at no more than about 10°. Using
+    // an 11° chord sagitta covers the exact arc between centerline samples.
+    let has_arc = result["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|segment| segment["kind"] == "arc");
+    let padding = route.diameter_mm / 2.
+        + if has_arc {
+            route.bend_radius_mm * (1. - 5.5_f64.to_radians().cos())
+        } else {
+            0.
+        };
+    let points = result["points_mm"].as_array().unwrap();
+    let mut min = vector(&points[0])?;
+    let mut max = min;
+    for point in points {
+        let p = vector(point)?;
+        for i in 0..3 {
+            min[i] = min[i].min(p[i]);
+            max[i] = max[i].max(p[i]);
+        }
+    }
+    Ok([min.map(|v| v - padding), max.map(|v| v + padding)])
 }
 
 fn dot(a: Vector, b: Vector) -> f64 {

@@ -203,3 +203,81 @@ def resolve_cables(layout, geometry, spec):
     guides = {guide.id: resolve_guide(guide, geometry, spec) for guide in layout.guides}
     return {'guides': list(guides.values()), 'routes': [resolve_route(route, guides) for route in layout.routes],
             'primitives': [p for guide in guides.values() for p in guide['primitives']]}
+
+
+class CableSweepError(ValueError):
+    """Invalid steering-study configuration."""
+
+
+class CableSweep(StrictModel):
+    moving_waypoints: dict[str, list[StrictInt]]
+    from_deg: float = Field(default=-70, ge=-70, le=70, strict=True)
+    to_deg: float = Field(default=70, ge=-70, le=70, strict=True)
+    step_deg: float = Field(default=10, ge=1, le=35, strict=True)
+
+
+def steering_sweep(layout, solved, study):
+    from .steering import rotation
+
+    if layout is None:
+        raise ValueError('Cable steering requires a declared cable layout.')
+    if study.from_deg >= study.to_deg or not study.moving_waypoints:
+        raise CableSweepError('Cable steering requires an increasing interval in ±70°, a 1–35° step and moving waypoints.')
+    routes_by_id = {route.id: route for route in layout.routes}
+    for route_id, indices in sorted(study.moving_waypoints.items()):
+        if route_id not in routes_by_id:
+            raise CableSweepError(f'Unknown moving cable route {route_id}.')
+        waypoints = routes_by_id[route_id].waypoints
+        if (not indices or len(set(indices)) != len(indices) or
+                any(not 1 <= i <= len(waypoints) or isinstance(waypoints[i - 1], GuidePoint) for i in indices)):
+            raise CableSweepError(f'Cable route {route_id} requires distinct one-based indices of free waypoints.')
+
+    geometry = solved['geometry']
+    origin, axis = geometry['points']['head_top'], geometry['steering_axis']
+    guides = {guide['id']: guide for guide in solved['cables']['guides']}
+    span = study.to_deg - study.from_deg
+    count = max(1, math.ceil(span / study.step_deg))
+    spacing = span / count
+    angles = [study.from_deg + i * spacing for i in range(count)] + [study.to_deg]
+    routes = []
+    for route in layout.routes:
+        if route.id not in study.moving_waypoints:
+            continue
+        indices = study.moving_waypoints[route.id]
+        poses = []
+        bounds = None
+        feasible = 0
+        for angle in angles:
+            rotate = rotation(origin, axis, angle)
+            points = list(route.waypoints)
+            for index in indices:
+                points[index - 1] = rotate(points[index - 1])
+            try:
+                result = resolve_route(route.model_copy(update={'waypoints': points}), guides)
+            except ValueError as error:
+                poses.append({'angle_deg': angle, 'status': 'unresolved', 'error': str(error)})
+                continue
+            poses.append({'angle_deg': angle, **{key:result[key] for key in
+                          ('status', 'length_mm', 'available_radius_mm', 'sharp_waypoints')}})
+            if result['status'] == 'feasible':
+                current = housing_bounds(result, route)
+                bounds = current if bounds is None else {
+                    'min': list(map(min, bounds['min'], current['min'])),
+                    'max': list(map(max, bounds['max'], current['max'])),
+                }
+                feasible += 1
+        routes.append({'id':route.id, 'diameter_mm':route.diameter_mm, 'moving_waypoints':indices,
+                       'feasible_pose_count':feasible, 'failed_pose_count':len(poses) - feasible,
+                       'sampled_envelope_mm':bounds, 'poses':poses})
+    return {'axis_origin_mm':origin, 'axis':axis, 'step_deg':spacing,
+            'coverage':'sampled_poses_only', 'routes':routes}
+
+
+def housing_bounds(result, route):
+    # Match the route sampler's conservative 11° chord sagitta allowance.
+    padding = route.diameter_mm / 2
+    if any(segment['kind'] == 'arc' for segment in result['segments']):
+        padding += route.bend_radius_mm * (1 - math.cos(math.radians(5.5)))
+    axes = tuple(zip(*result['points_mm']))
+    return {'min':[min(axis) - padding for axis in axes],
+            'max':[max(axis) + padding for axis in axes]}

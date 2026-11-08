@@ -25,7 +25,7 @@ fn dot(a: Vector, b: Vector) -> f64 {
     (0..3).map(|i| a[i] * b[i]).sum()
 }
 
-fn rotation(origin: Vector, axis: Vector, angle: f64) -> impl Fn(Vector) -> Vector {
+pub(crate) fn rotation(origin: Vector, axis: Vector, angle: f64) -> impl Fn(Vector) -> Vector {
     let (sn, cs) = angle.to_radians().sin_cos();
     move |point| {
         let v = sub(point, origin);

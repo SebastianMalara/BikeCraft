@@ -500,6 +500,11 @@ def main():
     seat_control_step('cables-invalid-bend', 'assembly.cables', {'document': cables, 'changes': {
         'routes': [{'id': 'rear-brake', 'bend_radius_mm': 55,
                     'waypoints': [[0,0,0], [100,0,0], [100,25,0]]}]}})
+    cable_sweep = json.loads((ROOT / 'examples/cable-steering-study.json').read_text())['payload']
+    add('cable-steering-five-housings', 'project.cable_steering', cable_sweep)
+    bad_cable_sweep = copy.deepcopy(cable_sweep)
+    bad_cable_sweep['configuration']['moving_waypoints']['front-brake'] = [3]
+    add('cable-steering-fixed-guide', 'project.cable_steering', bad_cable_sweep)
     add('cables-invalid-guide', 'assembly.cables', {'document': road, 'changes': {
         'routes': [{'id': 'missing', 'waypoints': [{'guide': 'not-here'}, [100,0,0]]}]}})
     with_mounts = seat_control_step('accessory-patterns', 'assembly.accessories', {'document': road, 'mounts': [

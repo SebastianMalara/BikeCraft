@@ -329,6 +329,21 @@ def project_bakfiets(document: dict, handlebar_deg: float = 0,
 
 
 @mcp.tool()
+def project_cable_steering(document: dict, configuration: dict) -> dict:
+    """Sample cable routing while steering without editing the assembly.
+
+    Set moving_waypoints to a map of route IDs to distinct one-based free
+    waypoint indices. Frame guides and other points stay fixed. Optional
+    from_deg, to_deg and step_deg default to -70, 70 and 10. The housing
+    envelope covers only feasible sampled poses, without collision or
+    between-pose guarantees.
+    """
+    return native_runtime.run("project.cable_steering", {
+        "document": document, "configuration": configuration,
+    })
+
+
+@mcp.tool()
 def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
                      tolerance_mm: float = 1, analysis: Literal["toe", "front", "mounted"] = "toe",
                      mounted_clearance: dict | None = None) -> dict:

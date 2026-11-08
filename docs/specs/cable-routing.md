@@ -17,3 +17,20 @@ SolidCraft e STEP includono i solidi di studio delle guide esterne e le aperture
 Via CLI, usare `bikecraft cables progetto.json --changes '{"guides":[{"id":"obliquo","channels":4}]}'`. Via MCP, `assembly_cables` accetta `document` e `changes`. Le proprietà `guides` e `routes` sostituiscono ciascuna la propria lista. Il valore `null` rimuove l’intera configurazione. Una guida referenziata da un percorso va prima sostituita o rimossa dal percorso.
 
 P33 è parziale nella matrice di copertura. Il registro dei confronti diretti con BikeCAD Pro rimane a **1/90**. [Prove](../../tests/test_cables.py) · [Documentazione BikeCAD](https://www.bikecad.ca/cable_guides) · [Riferimento dalle estremità](https://www.bikecad.ca/version_13) · [Registro](bikecad-parity-ledger-v1.md)
+
+## Studio di sterzata campionata
+
+`project.cable_steering` ricalcola le linee e gli archi delle guaine alle pose dichiarate senza modificare il progetto. Usa l’asse di sterzo del quadro e la convenzione della mano destra rispetto all’asse rivolto verso l’alto. In `configuration.moving_waypoints`, associa l’ID di ogni percorso da studiare agli indici dei punti liberi solidali allo sterzo, contando da **1** anche i punti che fanno riferimento a una guida. Le guide e i punti liberi non elencati restano fissi. I percorsi senza dichiarazione di movimento sono esclusi dallo studio. Cambiando l’ordine dei punti nel progetto, aggiorna gli indici nella configurazione.
+
+`from_deg` e `to_deg` devono definire un intervallo crescente entro ±70°, con valori predefiniti −70° e +70°. `step_deg` è il passo massimo richiesto, da 1° a 35°, con valore predefinito 10°. Il modello divide l’intervallo in passi uniformi, includendo entrambi gli estremi, e restituisce il passo effettivo.
+
+Per ogni percorso il rapporto distingue le pose fattibili da quelle con punti angolosi, lunghezza insufficiente o geometria non risolvibile. L’inviluppo cartesiano contiene solo le pose fattibili campionate, con un margine pari al raggio della guaina e, per i percorsi con archi, alla saetta massima usata per coprire gli archi fra i punti campionati dell’asse della guaina. Se nessuna posa è fattibile, l’inviluppo è assente. La verifica riguarda la possibilità di costruire un percorso alla singola posa. Non impone lunghezza costante, gioco, attrito, contatto con altri corpi o continuità tra pose.
+
+L'[esempio con cinque guaine](../../examples/cable-steering-study.json) è un assieme illustrativo. I primi due punti di ogni percorso ruotano insieme allo sterzo, il terzo resta su una guida fissa. La guaina del reggisella telescopico usa un raggio di curvatura dichiarato che non è fattibile in due delle nove pose. I valori non provengono da misure di componenti reali.
+
+```sh
+bikecraft core-run examples/cable-steering-study.json
+bikecraft cable-steering progetto.json --configuration sterzata-cavi.json
+```
+
+Su MCP, `project_cable_steering` accetta `document` e `configuration`. La modalità è disponibile anche nel core WASM. L’editor Studio continua a configurare il percorso statico.
