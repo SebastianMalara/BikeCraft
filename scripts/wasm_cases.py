@@ -646,6 +646,12 @@ def main():
     oval_rear = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': oval_bridges})
     documents['assembly_rear_oval_bridges'] = oval_rear
     add('rear-oval-bridges', 'assembly.solve', {'document': oval_rear})
+    drilled_bridges = copy.deepcopy(oval_bridges)
+    drilled_bridges['bridges']['seat_bridge'].pop('from_dropout_mm')
+    drilled_bridges['bridges']['seat_bridge'].update(axle_to_hole_face_xz_mm=330, brake_hole_diameter_mm=6)
+    drilled_rear = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': drilled_bridges})
+    documents['assembly_rear_drilled_bridge'] = drilled_rear
+    add('rear-drilled-bridge', 'assembly.solve', {'document': drilled_rear})
     moved_rear = copy.deepcopy(rear_config)
     moved_rear['dropouts']['slider_position_mm'] = 4
     unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}

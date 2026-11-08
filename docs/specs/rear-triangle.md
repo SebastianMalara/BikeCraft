@@ -30,18 +30,20 @@ La misura lungo il fodero parte dall’estremità al forcellino. Il lato trasmis
 
 Con lo slider e il telaio libero la quota dall’asse resta pilotante. Con il telaio bloccato il ponticello resta solidale ai foderi, mentre cambia la distanza dal vero asse. Lo sblocco riprende la quota impostata. Se lo sblocco segnala che la quota è irraggiungibile, riporta lo slider verso la posizione di partenza. [Slider in BikeCAD](https://www.bikecad.ca/track_and_sliding_dropouts)
 
+Apri **Foro del ponticello** e attiva **Aggiungi foro passante** per forare entrambe le pareti. Il foro parte a metà sviluppo del ponticello, con asse perpendicolare al piano dell’arco. Sul ponticello diritto usa il secondo asse della sezione. **Asse–faccia foro** misura in laterale fino al centro dell’apertura esterna sul verso positivo del secondo asse locale. Le viste mostrano il centro e l’asse del foro. Il diametro resta sotto la larghezza interna del tubo in direzione radiale. [Riferimento al foro in BikeCAD](https://bikecad.ca/bridges)
+
 In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` con una configurazione completa. In MCP usa `project_rear_triangle` con lo stesso oggetto `configuration`. Esempio del campo opzionale da aggiungere a `geometry.rear_triangle`:
 
 ```json
 {
   "bridges": {
     "chain_bridge": {"from_dropout_mm": 340, "diameter_mm": 14, "wall_mm": 1},
-    "seat_bridge": {"axle_to_center_xz_mm": 330, "diameter_mm": 15, "normal_diameter_mm": 10, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
+    "seat_bridge": {"axle_to_hole_face_xz_mm": 330, "brake_hole_diameter_mm": 6, "diameter_mm": 15, "normal_diameter_mm": 10, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
   }
 }
 ```
 
-Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. Le estremità del grezzo arrivano agli assi dei foderi e richiedono lavorazione. Restano da implementare sgolature, fori e attacchi freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica del foro confronta volume asportato, diametro e asse cilindrico in nativo e STEP. Le estremità del grezzo arrivano agli assi dei foderi e richiedono sgolatura. Restano sedi per dado, filettature e compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
 
 ## Standard e compatibilità
 

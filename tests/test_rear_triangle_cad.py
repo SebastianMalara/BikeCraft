@@ -84,6 +84,32 @@ async def test_oval_bridges_survive_native_step_and_parameter_revision(tmp_path)
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
+async def test_brake_holes_cross_both_walls_after_step_reopen(tmp_path):
+    config = defaults(FrameSpec()).model_dump(mode='json')
+    config['bridges'] = {
+        'chain_bridge': dict(axle_to_hole_face_xz_mm=310, diameter_mm=14, wall_mm=1, brake_hole_diameter_mm=6),
+        'seat_bridge': dict(axle_to_hole_face_xz_mm=330, diameter_mm=16, normal_diameter_mm=10,
+                            wall_mm=1.2, rise_mm=8, brake_hole_diameter_mm=6),
+    }
+    result = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path)
+    folder = Path(result['directory'])
+    report = json.loads((folder/'validation.json').read_text())
+    checks = {row['body']: row for row in report['rear_triangle_checks'] if 'brake_hole' in row}
+    assert set(checks) == {'rear_chain_bridge', 'rear_seat_bridge'}
+    for row, target in zip(checks.values(), (310, 330), strict=True):
+        assert row['brake_hole']['axle_to_face_xz_mm'] == pytest.approx(target)
+        assert row['removed_volume_mm3'] > 2 * math.pi * 3**2
+        assert row['brake_hole_topology_passed']
+    for key in ('native_roundtrip', 'step_roundtrip'):
+        verified = {row['body'] for row in report[key]['body_checks'] if row.get('brake_hole_topology_passed')}
+        assert verified == set(checks)
+    config['bridges']['seat_bridge']['brake_hole_diameter_mm'] = 5
+    revision = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path, source_bundle=folder)
+    assert 'rear_seat_bridge' in revision['update_summary']['preserved']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
 async def test_measured_flange_bodies_survive_native_and_step_and_can_be_removed(tmp_path):
     config = flange_fixture()
     first = await build_frame(FrameSpec(rear_triangle=config),root=tmp_path)

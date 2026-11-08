@@ -170,35 +170,66 @@ def test_bridge_uses_developed_arc_station_and_physical_sagitta(engine):
 
 
 @pytest.mark.parametrize('engine', [reference, native], ids=['reference', 'native'])
-def test_axle_bridge_tracks_free_slider_freezes_and_resumes(engine):
+@pytest.mark.parametrize('datum', ['axle_to_center_xz_mm', 'axle_to_hole_face_xz_mm'])
+def test_axle_bridge_tracks_free_slider_freezes_and_resumes(engine, datum):
     doc = call(engine, 'project.rear_triangle', {'document': frame()})['document']
     config = copy.deepcopy(doc['geometry']['rear_triangle'])
     config['dropouts'].update(mode='slider', slider_min_mm=-5, slider_max_mm=5)
-    config['bridges'] = {'seat_bridge': {'axle_to_center_xz_mm': 290, 'diameter_mm': 14, 'wall_mm': 1}}
+    profile = {datum: 290, 'diameter_mm': 14, 'wall_mm': 1}
+    if datum == 'axle_to_hole_face_xz_mm':
+        profile['brake_hole_diameter_mm'] = 6
+    config['bridges'] = {'seat_bridge': profile}
     doc = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
 
     def bridge(current):
         return call(engine, 'frame.solve', {'document': current})['rear_triangle']['bridges']['seat_bridge']
 
+    def distance(resolved):
+        return (resolved['brake_hole']['axle_to_face_xz_mm'] if 'brake_hole' in resolved
+                else resolved['axle_to_center_xz_mm'])
+
     initial = bridge(doc)
     config['dropouts']['slider_position_mm'] = 3
     free = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
     free_bridge = bridge(free)
-    assert free_bridge['axle_to_center_xz_mm'] == pytest.approx(290)
+    assert distance(free_bridge) == pytest.approx(290)
     assert free_bridge['from_dropout_mm'] != pytest.approx(initial['from_dropout_mm'])
     locked = call(engine, 'project.geometry', {'document': free, 'constraints': {'frame_locked': True}})['document']
     config['dropouts']['slider_position_mm'] = -4
     shifted = call(engine, 'project.rear_triangle', {'document': locked, 'configuration': config})['document']
     assert 'locked_slider_reference_mm' not in config['bridges']['seat_bridge']
     assert bridge(shifted)['center_mm'] == pytest.approx(free_bridge['center_mm'])
-    assert bridge(shifted)['axle_to_center_xz_mm'] != pytest.approx(290)
+    assert distance(bridge(shifted)) != pytest.approx(290)
     frozen_config = copy.deepcopy(shifted['geometry']['rear_triangle'])
     frozen_config['dropouts']['slider_position_mm'] = 4
     shifted_again = call(engine, 'project.rear_triangle', {'document': shifted, 'configuration': frozen_config})['document']
     assert bridge(shifted_again)['center_mm'] == pytest.approx(free_bridge['center_mm'])
     unlocked = call(engine, 'project.geometry', {'document': shifted_again, 'constraints': {'frame_locked': False}})['document']
     assert 'locked_slider_reference_mm' not in unlocked['geometry']['rear_triangle']['bridges']['seat_bridge']
-    assert bridge(unlocked)['axle_to_center_xz_mm'] == pytest.approx(290)
+    assert distance(bridge(unlocked)) == pytest.approx(290)
+
+
+@pytest.mark.parametrize('engine', [reference, native], ids=['reference', 'native'])
+def test_bridge_hole_uses_the_two_outer_openings(engine):
+    doc = call(engine, 'project.rear_triangle', {'document': frame()})['document']
+    config = copy.deepcopy(doc['geometry']['rear_triangle'])
+    profile = dict(axle_to_hole_face_xz_mm=320, diameter_mm=16, normal_diameter_mm=10,
+                   wall_mm=1.2, rise_mm=-8, brake_hole_diameter_mm=6)
+    config['bridges'] = {'seat_bridge': profile}
+    edited = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': config})['document']
+    rear = call(engine, 'frame.solve', {'document': edited})['rear_triangle']
+    bridge = rear['bridges']['seat_bridge']
+    hole = bridge['brake_hole']
+    axle = rear['dropouts']['rear_axle_mm']
+    assert math.dist(hole['start_face_mm'], hole['end_face_mm']) == pytest.approx(10)
+    assert hole['center_mm'] == pytest.approx([(a+b)/2 for a,b in zip(hole['start_face_mm'], hole['end_face_mm'])])
+    assert math.hypot(hole['end_face_mm'][0]-axle[0], hole['end_face_mm'][2]-axle[2]) == pytest.approx(320)
+    assert abs(bridge['axle_to_center_xz_mm']-320) > .01
+    profile['brake_hole_diameter_mm'] = 16
+    errors = call(engine, 'project.rear_triangle', {'document': edited, 'configuration': config}, ok=False)
+    assert 'Bridge brake hole is too large' in errors[0]['message']
+    del profile['brake_hole_diameter_mm']
+    call(engine, 'project.rear_triangle', {'document': edited, 'configuration': config}, ok=False)
 
 
 @pytest.mark.parametrize('engine', [reference, native], ids=['reference', 'native'])

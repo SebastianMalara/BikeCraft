@@ -110,6 +110,8 @@ class Stay(StrictModel):
 class Bridge(StrictModel):
     from_dropout_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
     axle_to_center_xz_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
+    axle_to_hole_face_xz_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
+    brake_hole_diameter_mm: float | None = Field(default=None, ge=1, le=30, exclude_if=lambda v: v is None)
     locked_slider_reference_mm: float | None = Field(default=None, ge=-100, le=100, exclude_if=lambda v: v is None)
     drive_offset_mm: float = Field(default=0, ge=-500, le=500)
     diameter_mm: float = Field(ge=4, le=60)
@@ -120,10 +122,15 @@ class Bridge(StrictModel):
     @model_validator(mode='after')
     def dimensions(self):
         minor = min(self.diameter_mm, self.normal_diameter_mm or self.diameter_mm)
-        if ((self.from_dropout_mm is None) == (self.axle_to_center_xz_mm is None)
-                or self.locked_slider_reference_mm is not None and self.axle_to_center_xz_mm is None
+        positions = (self.from_dropout_mm, self.axle_to_center_xz_mm, self.axle_to_hole_face_xz_mm)
+        if (sum(value is not None for value in positions) != 1
+                or self.axle_to_hole_face_xz_mm is not None and self.brake_hole_diameter_mm is None
+                or self.locked_slider_reference_mm is not None and self.from_dropout_mm is not None
                 or self.wall_mm >= minor / 2 or 0 < abs(self.rise_mm) < .01):
             raise ValueError('Invalid bridge dimensions')
+        if (self.brake_hole_diameter_mm is not None
+                and self.brake_hole_diameter_mm/2 + .05 >= self.diameter_mm/2 - self.wall_mm):
+            raise ValueError('Bridge brake hole is too large for the radial bore')
         return self
 
 
@@ -267,18 +274,38 @@ def _bridge_segment(spec, left, drive, carrier, station):
     return segment
 
 
+def _bridge_axes(segment, carrier, point):
+    if segment['kind'] == 'arc':
+        radial = _unit(_sub(point, segment['center_mm']))
+        tangent = _cross(segment['normal'], radial)
+    else:
+        tangent = _unit(_sub(segment['end_mm'], segment['start_mm']))
+        center = _path_point(segment, .5)
+        direction = [center[0] - carrier[0], 0, center[2] - carrier[2]]
+        projected = _sub(direction, _mul(tangent, _dot(direction, tangent)))
+        reference = [0, 1, 0] if abs(tangent[1]) < .9 else [0, 0, 1]
+        radial = _unit(projected if _norm(projected) >= 1e-8 else _cross(reference, tangent))
+    return radial, _cross(tangent, radial)
+
+
 def _axle_bridge_station(spec, left, drive, carrier, reference):
     low = max(0, -spec.drive_offset_mm) + 1e-7
     high = min(left['length_mm'], drive['length_mm'] - spec.drive_offset_mm) - 1e-7
     if high <= low:
         raise ValueError('Bridge axle distance is unreachable on these stays')
 
+    target = spec.axle_to_center_xz_mm or spec.axle_to_hole_face_xz_mm
+
     def residual(station):
         try:
-            center = _path_point(_bridge_segment(spec, left, drive, carrier, station), .5)
+            segment = _bridge_segment(spec, left, drive, carrier, station)
+            point = _path_point(segment, .5)
+            if spec.axle_to_hole_face_xz_mm is not None:
+                _, axis = _bridge_axes(segment, carrier, point)
+                point = _add(point, _mul(axis, (spec.normal_diameter_mm or spec.diameter_mm) / 2))
         except ValueError:
             return None
-        return math.hypot(center[0] - reference[0], center[2] - reference[2]) - spec.axle_to_center_xz_mm
+        return math.hypot(point[0] - reference[0], point[2] - reference[2]) - target
 
     count = max(1, math.ceil(high - low))
     previous = None
@@ -316,16 +343,16 @@ def _resolve_bridge(spec, left, drive, carrier, axle):
     center = _path_point(segment, .5)
     result = _circular_path([segment], spec.diameter_mm, spec.wall_mm)
     if spec.normal_diameter_mm is not None:
-        radial = [center[0] - carrier[0], 0, center[2] - carrier[2]]
         for section in result['sections']:
-            tangent = section['tangent']
-            if segment['kind'] == 'arc':
-                u = _unit(_sub(section['origin_mm'], segment['center_mm']))
-            else:
-                projected = _sub(radial, _mul(tangent, _dot(radial, tangent)))
-                u = _unit(projected) if _norm(projected) >= 1e-8 else section['axis_u']
-            section['axis_u'], section['axis_v'] = u, _cross(tangent, u)
+            section['axis_u'], section['axis_v'] = _bridge_axes(segment, carrier, section['origin_mm'])
         result['normal_diameter_mm'] = spec.normal_diameter_mm
+    if spec.brake_hole_diameter_mm is not None:
+        _, axis = _bridge_axes(segment, carrier, center)
+        half = (spec.normal_diameter_mm or spec.diameter_mm) / 2
+        start, end = _sub(center, _mul(axis, half)), _add(center, _mul(axis, half))
+        result['brake_hole'] = {'diameter_mm': spec.brake_hole_diameter_mm, 'center_mm': center, 'axis': axis,
+                                'start_face_mm': start, 'end_face_mm': end,
+                                'axle_to_face_xz_mm': math.hypot(end[0] - axle[0], end[2] - axle[2])}
     return {**result, 'center_mm': center, 'from_dropout_mm': station,
             'axle_to_center_xz_mm': math.hypot(center[0] - axle[0], center[2] - axle[2])}
 

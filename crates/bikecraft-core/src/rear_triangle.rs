@@ -266,6 +266,10 @@ pub struct Bridge {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     axle_to_center_xz_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    axle_to_hole_face_xz_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brake_hole_diameter_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     locked_slider_reference_mm: Option<f64>,
     #[serde(default)]
     drive_offset_mm: f64,
@@ -280,11 +284,15 @@ pub struct Bridge {
 impl Bridge {
     fn validate(&self) -> CoreResult<()> {
         let normal = self.normal_diameter_mm.unwrap_or(self.diameter_mm);
-        let valid = matches!((self.from_dropout_mm, self.axle_to_center_xz_mm),
-            (Some(x), None) | (None, Some(x)) if x > 0. && x <= 1000.)
-            && self.locked_slider_reference_mm.is_none_or(|x| {
-                self.axle_to_center_xz_mm.is_some() && (-100. ..=100.).contains(&x)
-            })
+        let valid = matches!((self.from_dropout_mm, self.axle_to_center_xz_mm, self.axle_to_hole_face_xz_mm),
+            (Some(x), None, None) | (None, Some(x), None) | (None, None, Some(x)) if x > 0. && x <= 1000.)
+            && (self.axle_to_hole_face_xz_mm.is_none() || self.brake_hole_diameter_mm.is_some())
+            && self
+                .brake_hole_diameter_mm
+                .is_none_or(|x| (1. ..=30.).contains(&x))
+            && self
+                .locked_slider_reference_mm
+                .is_none_or(|x| self.from_dropout_mm.is_none() && (-100. ..=100.).contains(&x))
             && (-500. ..=500.).contains(&self.drive_offset_mm)
             && (4. ..=60.).contains(&self.diameter_mm)
             && self
@@ -295,6 +303,12 @@ impl Bridge {
             && (self.rise_mm == 0. || (0.01..=100.).contains(&self.rise_mm.abs()));
         if !valid {
             return invalid("Invalid bridge dimensions");
+        }
+        if self
+            .brake_hole_diameter_mm
+            .is_some_and(|diameter| diameter / 2. + 0.05 >= self.diameter_mm / 2. - self.wall_mm)
+        {
+            return invalid("Bridge brake hole is too large for the radial bore");
         }
         Ok(())
     }
@@ -657,6 +671,40 @@ fn bridge_segment(
     Ok(segment)
 }
 
+fn bridge_axes(segment: &Segment, carrier: P, point: P) -> CoreResult<(P, P)> {
+    let (tangent, radial) = if let Some(center) = segment.center {
+        let u = unit(sub(point, center))?;
+        (cross(segment.normal, u), u)
+    } else {
+        let tangent = unit(sub(segment.end, segment.start))?;
+        let point = segment.point(0.5);
+        let radial = [point[0] - carrier[0], 0., point[2] - carrier[2]];
+        let projected = sub(radial, mul(tangent, dot(radial, tangent)));
+        let reference = if tangent[1].abs() < 0.9 {
+            [0., 1., 0.]
+        } else {
+            [0., 0., 1.]
+        };
+        let u = if norm(projected) >= 1e-8 {
+            unit(projected)?
+        } else {
+            unit(cross(reference, tangent))?
+        };
+        (tangent, u)
+    };
+    Ok((radial, cross(tangent, radial)))
+}
+
+fn bridge_datum(spec: &Bridge, segment: &Segment, carrier: P) -> CoreResult<P> {
+    let center = segment.point(0.5);
+    if spec.axle_to_hole_face_xz_mm.is_some() {
+        let (_, axis) = bridge_axes(segment, carrier, center)?;
+        let half = spec.normal_diameter_mm.unwrap_or(spec.diameter_mm) / 2.;
+        return Ok(add(center, mul(axis, half)));
+    }
+    Ok(center)
+}
+
 fn axle_bridge_station(
     spec: &Bridge,
     left: &[Segment],
@@ -678,8 +726,9 @@ fn axle_bridge_station(
     let residual = |station| {
         bridge_segment(spec, left, drive, carrier, station)
             .ok()
-            .map(|s| {
-                let [x, _, z] = sub(s.point(0.5), reference);
+            .and_then(|s| bridge_datum(spec, &s, carrier).ok())
+            .map(|datum| {
+                let [x, _, z] = sub(datum, reference);
                 x.hypot(z) - target
             })
     };
@@ -735,7 +784,9 @@ fn resolve_bridge(
             drive,
             carrier,
             reference,
-            spec.axle_to_center_xz_mm.unwrap(),
+            spec.axle_to_center_xz_mm
+                .or(spec.axle_to_hole_face_xz_mm)
+                .unwrap(),
         )?
     };
     let segment = bridge_segment(spec, left, drive, carrier, station)?;
@@ -746,27 +797,31 @@ fn resolve_bridge(
         spec.wall_mm,
     )?;
     if let Some(normal_diameter) = spec.normal_diameter_mm {
-        let [sx, _, sz] = sub(middle, carrier);
-        let radial = [sx, 0., sz];
         for station in bridge["sections"].as_array_mut().unwrap() {
-            let tangent = crate::interfaces::vector(&station["tangent"])?;
-            let u = if let Some(center) = segment.center {
-                unit(sub(
-                    crate::interfaces::vector(&station["origin_mm"])?,
-                    center,
-                ))?
-            } else {
-                unit(sub(radial, mul(tangent, dot(radial, tangent))))
-                    .unwrap_or(crate::interfaces::vector(&station["axis_u"])?)
-            };
+            let (u, v) = bridge_axes(
+                &segment,
+                carrier,
+                crate::interfaces::vector(&station["origin_mm"])?,
+            )?;
             station["axis_u"] = json!(u);
-            station["axis_v"] = json!(cross(tangent, u));
+            station["axis_v"] = json!(v);
         }
         bridge["normal_diameter_mm"] = json!(normal_diameter);
     }
     bridge["center_mm"] = json!(middle);
     bridge["from_dropout_mm"] = json!(station);
     bridge["axle_to_center_xz_mm"] = json!((middle[0] - rear[0]).hypot(middle[2] - rear[2]));
+    if let Some(diameter) = spec.brake_hole_diameter_mm {
+        let (_, axis) = bridge_axes(&segment, carrier, middle)?;
+        let half = spec.normal_diameter_mm.unwrap_or(spec.diameter_mm) / 2.;
+        let positive = add(middle, mul(axis, half));
+        let [x, _, z] = sub(positive, rear);
+        bridge["brake_hole"] = json!({
+            "diameter_mm":diameter, "center_mm":middle, "axis":axis,
+            "start_face_mm":sub(middle,mul(axis,half)), "end_face_mm":positive,
+            "axle_to_face_xz_mm":x.hypot(z)
+        });
+    }
     Ok(bridge)
 }
 pub fn interface_check(hole: f64, wheel_axle: Option<f64>) -> Value {

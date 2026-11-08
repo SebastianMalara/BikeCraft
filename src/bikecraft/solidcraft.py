@@ -534,12 +534,21 @@ def validate_rear_triangle(geometry, measurements, *, miter_cuts=None, miter_bou
         bound = miter_bounds.get(name)
         error = miters_cad.stock_bound_error(body['bbox'], bound) if bound else max(
             abs(a-b) for edge in ('min', 'max') for a,b in zip(body['bbox'][edge], expected['bbox'][edge]))
+        hole = expected.get('brake_hole')
+        if hole:
+            end_bbox = expected['intact_end_bbox']
+            actual = body['bbox']
+            stock = expected['bbox']
+            error = max(0., *(max(lo-value, value-hi) for value,lo,hi in zip(actual['min'],stock['min'],end_bbox['min'])),
+                            *(max(lo-value, value-hi) for value,lo,hi in zip(actual['max'],end_bbox['max'],stock['max'])))
         if not math.isfinite(relative) or relative > .001 or not math.isfinite(error) or error > .1:
             raise BuildValidationError(f'{name}: rear volume or analytical bounds validation failed ({relative=}, {error=})')
         checks.append({'body': name, 'expected_volume_mm3': expected_volume,
                        'cad_volume_mm3': volume, 'relative_error': relative, 'volume_tolerance': .001,
                        'expected_bbox_mm': expected['bbox'], 'max_error_mm': error,
                        'bbox_tolerance_mm': .1, 'closed': True, 'passed': True,
+                       **({'brake_hole':hole, 'removed_volume_mm3':expected['removed_volume_mm3'],
+                           'bounds_method':'uncut_envelope_and_intact_end_sections'} if hole else {}),
                        **({'miter_cuts':cuts,'bounds_method':'uncut_envelope_and_anchored_extrema'} if cuts else {})})
     return checks
 
@@ -975,7 +984,15 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         checks.append(validate_seat_sleeve(name, plan['geometry'][name], measurements))
                     rear_checks = validate_rear_triangle(plan['geometry'], measurements,
                                                         miter_cuts=miter_cuts, miter_bounds=miter_bounds)
+                    bridge_holes = {}
                     for check in rear_checks:
+                        if hole := check.get('brake_hole'):
+                            body = check['body']
+                            topology = await call('body_topology', {'body':body, 'faces':'cylinders'})
+                            if not rear_triangle_cad.bridge_hole_matches(hole, topology):
+                                raise BuildValidationError(f'{body}: brake hole must pass through both walls')
+                            check['brake_hole_topology_passed'] = True
+                            bridge_holes[body] = hole
                         if cuts := check.get('miter_cuts'):
                             topology = await miters_cad.topology_for_cuts(call, check['body'], cuts)
                             if not miters_cad.has_cut_faces(cuts, topology):
@@ -1021,11 +1038,16 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             volume_proofs=volume_proofs)
                         for check in roundtrip['body_checks']:
                             miters = miter_cuts.get(check['body'])
-                            if not miters: continue
-                            topology = await miters_cad.topology_for_cuts(call, check['step_body'], miters)
-                            if not miters_cad.has_cut_faces(miters, topology):
-                                raise BuildValidationError(f"{check['body']}: reopened miter topology does not match")
-                            check['miter_topology_passed'] = True
+                            if miters:
+                                topology = await miters_cad.topology_for_cuts(call, check['step_body'], miters)
+                                if not miters_cad.has_cut_faces(miters, topology):
+                                    raise BuildValidationError(f"{check['body']}: reopened miter topology does not match")
+                                check['miter_topology_passed'] = True
+                            if hole := bridge_holes.get(check['body']):
+                                topology = await call('body_topology', {'body':check['step_body'], 'faces':'cylinders'})
+                                if not rear_triangle_cad.bridge_hole_matches(hole, topology):
+                                    raise BuildValidationError(f"{check['body']}: reopened brake hole does not match")
+                                check['brake_hole_topology_passed'] = True
                         return roundtrip
                     native_check = await verify_roundtrip(native_reopened)
                     after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')

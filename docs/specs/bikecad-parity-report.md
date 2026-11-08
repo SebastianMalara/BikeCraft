@@ -50,7 +50,7 @@ Le evidenze BikeCraft nelle righe parziali mostrano capacità interne, non equiv
 
 ### P04 · Ponticelli del carro
 
-P04 è parziale. Studio, CLI e MCP configurano ponticelli cavi tondi o ovali, diritti o curvi, tra i foderi alti o bassi. Si può usare lo sviluppo del fodero o la distanza asse–centro nel piano laterale. Lo slider a telaio bloccato cambia la distanza dall’asse mantenendo il ponticello solidale ai foderi. Le viste e il piano CAD condividono percorso e sezione. Restano lavorazioni, riferimento al foro freno e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#ponticelli-dei-foderi) · [Flusso BikeCAD](https://bikecad.ca/bridges)
+P04 è parziale. Studio, CLI e MCP configurano ponticelli cavi tondi o ovali, diritti o curvi, tra i foderi alti o bassi. Si può usare lo sviluppo del fodero, la distanza asse–centro o quella alla faccia del foro passante nella vista laterale. Lo slider a telaio bloccato cambia la distanza dall’asse mantenendo il ponticello solidale ai foderi. Il CAD verifica il foro in nativo e STEP. Restano sgolature, sedi per dado, montaggio freno e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#ponticelli-dei-foderi) · [Flusso BikeCAD](https://bikecad.ca/bridges)
 
 ### P04 · Manicotto del piantone
 

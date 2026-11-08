@@ -368,7 +368,10 @@ def project_rear_triangle(document: dict, configuration: dict | None = None) -> 
     with keys chain_bridge or seat_bridge. Each takes diameter_mm, wall_mm,
     optional drive_offset_mm and rise_mm, and exactly one position input:
     from_dropout_mm (developed along the left stay from the dropout) or
-    axle_to_center_xz_mm (rear axle to bridge center in side view). Locked
+    axle_to_center_xz_mm (rear axle to bridge center in side view), or
+    axle_to_hole_face_xz_mm with brake_hole_diameter_mm (rear axle to
+    the center of the positive outer opening in side view). The transverse
+    through-hole can also be used with the other position references. Locked
     slider edits hold the bridge on the stays until the frame is unlocked.
     Positive rise arches away from the carrier; zero is straight. Set
     normal_diameter_mm for an oval section. diameter_mm is then radial and

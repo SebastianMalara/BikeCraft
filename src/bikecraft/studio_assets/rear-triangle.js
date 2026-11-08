@@ -6,7 +6,8 @@ const stayNames = {
 };
 const bridgeNames = {chain_bridge: "Ponticello foderi bassi", seat_bridge: "Ponticello foderi alti"};
 const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione", ...bridgeNames};
-const bridgeDefaults = {from_dropout_mm: 340, axle_to_center_xz_mm: 340, diameter_mm: 14, normal_diameter_mm: 12, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
+const bridgeDefaults = {from_dropout_mm: 340, axle_to_center_xz_mm: 340, axle_to_hole_face_xz_mm: 340,
+  diameter_mm: 14, normal_diameter_mm: 12, brake_hole_diameter_mm: 6, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
 const dropoutFields = [
   ["left_reference_y_mm", "Riferimento sinistro Y (mm)", 0, 200],
   ["drive_reference_y_mm", "Riferimento trasmissione Y (mm)", -200, 0],
@@ -49,6 +50,7 @@ const errors = new Map([
   ["Bridge needs separated left and drive attachment points", "Scegli due posizioni con spazio sufficiente tra i foderi."],
   ["Bridge rise must be less than half its span", "Riduci la freccia a meno di metà della distanza tra gli attacchi."],
   ["Bridge axle distance is unreachable on these stays", "La distanza dall’asse non è raggiungibile con questi foderi. Modifica la distanza, la freccia o l’asimmetria."],
+  ["Bridge brake hole is too large for the radial bore", "Riduci il diametro del foro. Deve attraversare entrambe le pareti senza raggiungere i bordi del ponticello."],
 ]);
 
 const mm = (value) => value.toLocaleString("it-IT", {maximumFractionDigits: 2}) + " mm";
@@ -94,11 +96,14 @@ function bridgeEditor(container, role, title) {
   const reference = document.createElement("select");
   reference.add(new Option("Lungo il fodero sinistro", "from_dropout_mm"));
   reference.add(new Option("Dall’asse posteriore", "axle_to_center_xz_mm"));
+  const faceReference = new Option("Asse–faccia foro", "axle_to_hole_face_xz_mm");
+  reference.add(faceReference);
   referenceLabel.append(reference);
   grid.append(referenceLabel);
   const fields = fieldsFor(grid, [
     ["from_dropout_mm", "Distanza lungo il fodero sinistro (mm)", .01, 1000],
     ["axle_to_center_xz_mm", "Asse–centro in laterale (mm)", .01, 1000],
+    ["axle_to_hole_face_xz_mm", "Asse–faccia del foro in laterale (mm)", .01, 1000],
     ["diameter_mm", "Diametro del ponticello (mm)", 4, 60],
     ["wall_mm", "Parete del ponticello (mm)", .01, 30],
   ]);
@@ -117,6 +122,19 @@ function bridgeEditor(container, role, title) {
   const profileHelp = document.createElement("p");
   profileHelp.textContent = "Il diametro principale è radiale rispetto alla curva. Il secondo diametro è perpendicolare al suo piano.";
   profile.append(profileSummary, ovalLabel, normalRow, profileHelp);
+  const drilling = document.createElement("details");
+  drilling.className = "advanced-controls";
+  const drillingSummary = document.createElement("summary");
+  drillingSummary.textContent = "Foro del ponticello";
+  const drillLabel = document.createElement("label");
+  drillLabel.className = "rear-bridge-toggle";
+  const drill = document.createElement("input");
+  drill.type = "checkbox";
+  drillLabel.append(drill, "Aggiungi foro passante");
+  const drillRow = document.createElement("div");
+  drillRow.className = "input-grid rear-grid";
+  const drillFields = fieldsFor(drillRow, [["brake_hole_diameter_mm", "Diametro del foro (mm)", 1, 30]]);
+  drilling.append(drillingSummary, drillLabel, drillRow);
   const options = document.createElement("details");
   options.className = "advanced-controls";
   const summary = document.createElement("summary");
@@ -130,16 +148,22 @@ function bridgeEditor(container, role, title) {
     ["drive_offset_mm", "Correzione lato trasmissione (mm)", -500, 500],
   ]);
   options.append(summary, help, advanced);
-  const inputs = new Map([...fields, ["normal_diameter_mm", normal], ...other]);
+  const inputs = new Map([...fields, ["normal_diameter_mm", normal], ...drillFields, ...other]);
   const sync = () => {
-    grid.hidden = profile.hidden = options.hidden = !enabled.checked;
+    grid.hidden = profile.hidden = drilling.hidden = options.hidden = !enabled.checked;
     reference.disabled = !enabled.checked;
     for (const input of inputs.values()) input.disabled = !enabled.checked;
     oval.disabled = !enabled.checked;
     normalRow.hidden = profileHelp.hidden = !oval.checked;
     normal.disabled ||= !oval.checked;
+    drill.disabled = !enabled.checked;
+    faceReference.disabled = faceReference.hidden = !drill.checked;
+    drillRow.hidden = !drill.checked;
+    drillFields.get("brake_hole_diameter_mm").disabled ||= !drill.checked;
+    drillingSummary.textContent = drill.checked ? "Foro passante" : "Foro del ponticello";
+    if (!drill.checked && reference.value === faceReference.value) reference.value = "axle_to_center_xz_mm";
     profileSummary.textContent = oval.checked ? "Sezione ovale" : "Sezione tonda";
-    for (const key of ["from_dropout_mm", "axle_to_center_xz_mm"]) {
+    for (const key of ["from_dropout_mm", "axle_to_center_xz_mm", "axle_to_hole_face_xz_mm"]) {
       const input = inputs.get(key);
       input.parentElement.hidden = key !== reference.value;
       input.disabled ||= input.parentElement.hidden;
@@ -147,10 +171,11 @@ function bridgeEditor(container, role, title) {
   };
   enabled.addEventListener("change", sync);
   oval.addEventListener("change", sync);
+  drill.addEventListener("change", sync);
   reference.addEventListener("change", sync);
-  fieldset.append(label, grid, profile, options);
+  fieldset.append(label, grid, profile, drilling, options);
   container.append(fieldset);
-  return {enabled, inputs, oval, reference, sync};
+  return {enabled, inputs, oval, drill, reference, sync};
 }
 
 function targetName(row) {
@@ -274,7 +299,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       ? ["Sviluppo " + mm(stay.length_mm),
           stay.normal_diameter_mm ? `Ovale ${mm(stay.diameter_mm)} × ${mm(stay.normal_diameter_mm)}` : "Diametro " + mm(stay.diameter_mm),
           "Parete " + mm(stay.wall_mm),
-          ...(bridge ? ["Asse–centro in laterale " + mm(bridge.axle_to_center_xz_mm)] : [])].join(" · ")
+          ...(bridge ? ["Asse–centro in laterale " + mm(bridge.axle_to_center_xz_mm)] : []),
+          ...(bridge?.brake_hole ? ["Foro Ø " + mm(bridge.brake_hole.diameter_mm),
+            "Asse–faccia in laterale " + mm(bridge.brake_hole.axle_to_face_xz_mm)] : [])].join(" · ")
       : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
     const report = rear?.clearance ?? result?.rear_clearance;
     const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
@@ -492,8 +519,14 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         const resolved = currentResolved()?.bridges?.[role];
         editor.enabled.checked = Boolean(prior);
         editor.oval.checked = prior?.normal_diameter_mm != null;
-        editor.reference.value = prior?.axle_to_center_xz_mm == null ? "from_dropout_mm" : "axle_to_center_xz_mm";
+        editor.drill.checked = prior?.brake_hole_diameter_mm != null;
+        editor.reference.value = prior?.axle_to_hole_face_xz_mm != null ? "axle_to_hole_face_xz_mm"
+          : prior?.axle_to_center_xz_mm != null ? "axle_to_center_xz_mm" : "from_dropout_mm";
         for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? resolved?.[key] ?? bridgeDefaults[key];
+        if (prior?.axle_to_hole_face_xz_mm == null) {
+          editor.inputs.get("axle_to_hole_face_xz_mm").value =
+            resolved?.brake_hole?.axle_to_face_xz_mm ?? resolved?.axle_to_center_xz_mm ?? bridgeDefaults.axle_to_hole_face_xz_mm;
+        }
         editor.sync();
       }
       byId("rear-mode-row").hidden = positionOnly;

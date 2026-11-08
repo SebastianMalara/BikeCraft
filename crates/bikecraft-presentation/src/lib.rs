@@ -316,9 +316,16 @@ fn rear_projection(
         let path = swept_outline(&rings);
         write!(
             markup,
-            "<g data-rear-part=\"{role}\"><path d=\"{path}\" fill=\"{color}\"/></g>"
+            "<g data-rear-part=\"{role}\"><path d=\"{path}\" fill=\"{color}\"/>"
         )
         .unwrap();
+        if let Some(hole) = stay.get("brake_hole") {
+            let (x1, y1) = project(p(&hole["start_face_mm"]), side);
+            let (x2, y2) = project(p(&hole["end_face_mm"]), side);
+            let (x, y) = project(p(&hole["center_mm"]), side);
+            write!(markup, r##"<g data-rear-bridge-hole="true"><title>Foro passante</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3}" cy="{y:.3}" r="1.3" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+        }
+        markup.push_str("</g>");
         extents.extend(rings.into_iter().flatten());
     }
     let d = &rear["dropouts"];

@@ -4749,24 +4749,37 @@ async function exerciseRearTriangle(page) {
   await apply.press('Enter');
   await error.filter({hasText: /minore di metà del diametro più piccolo/i}).waitFor();
   await bridgeWall.fill('1');
+  await upper.getByText('Foro del ponticello', {exact: true}).press('Enter');
+  const drill = upper.getByLabel('Aggiungi foro passante');
+  await drill.press('Space');
+  await reference.selectOption('axle_to_hole_face_xz_mm');
+  const faceDistance = upper.getByLabel('Asse–faccia del foro in laterale (mm)');
+  const drillDiameter = upper.getByLabel('Diametro del foro (mm)');
+  await faceDistance.fill('330');
+  await drillDiameter.fill('18');
+  await apply.press('Enter');
+  await error.filter({hasText: /Riduci il diametro del foro/}).waitFor();
+  await drillDiameter.fill('6');
   await assertNoHorizontalOverflow(page);
   const bridged = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(bridged.rear_triangle.bridges.chain_bridge.segments[0].kind, 'line');
   assert.equal(bridged.rear_triangle.bridges.seat_bridge.segments[0].kind, 'arc');
   assert.equal(bridged.rear_triangle.bridges.seat_bridge.normal_diameter_mm, 10);
-  assert.ok(Math.abs(bridged.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
+  assert.ok(Math.abs(bridged.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) < 1e-6);
   assert.equal(bridged.document.geometry.rear_triangle.bridges.seat_bridge.from_dropout_mm, undefined);
   assert.equal(await page.locator('#drawing [data-rear-part$="_bridge"]').count(), 2);
+  assert.equal(await page.locator('#drawing [data-rear-bridge-hole]').count(), 1);
   await member.selectOption('seat_bridge');
   assert.match(await page.locator('#rear-member-summary').textContent(), /Asse–centro in laterale/);
   assert.match(await page.locator('#rear-member-summary').textContent(), /Ovale 14 mm × 10 mm/);
+  assert.match(await page.locator('#rear-member-summary').textContent(), /Foro Ø 6 mm.*Asse–faccia in laterale 330 mm/);
   await page.locator('#rear-triangle-panel').screenshot({path: path.join(artifacts, 'bikecraft-ux-rear-bridges.png')});
   await openEditor();
   await position.fill('5');
   const unlocked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(unlocked.rear_triangle.dropouts.rear_axle_mm, base.rear_axle_mm);
   assert.equal(unlocked.rear_triangle.dropouts.carrier_origin_mm[0], base.carrier_origin_mm[0] + 5);
-  assert.ok(Math.abs(unlocked.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
+  assert.ok(Math.abs(unlocked.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) < 1e-6);
   const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
   assert.equal(undone.rear_triangle.dropouts.slider_position_mm, 0);
   const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
@@ -4782,7 +4795,7 @@ async function exerciseRearTriangle(page) {
   assert.deepEqual(locked.rear_triangle.dropouts.carrier_origin_mm, unlocked.rear_triangle.dropouts.carrier_origin_mm);
   assert.ok(locked.rear_triangle.bridges.seat_bridge.center_mm.every((value, index) =>
     Math.abs(value - unlocked.rear_triangle.bridges.seat_bridge.center_mm[index]) < 1e-6));
-  assert.ok(Math.abs(locked.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) > 1);
+  assert.ok(Math.abs(locked.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) > 1);
   assert.ok(Math.abs(locked.rear_triangle.dropouts.rear_axle_mm[0] - (base.rear_axle_mm[0] - 4)) < 1e-7);
   assert.ok(Math.abs(locked.metrics.wheelbase - (unlocked.metrics.wheelbase + 4)) < 1e-7);
   await assertNoHorizontalOverflow(page);
@@ -4811,7 +4824,7 @@ async function exerciseRearTriangle(page) {
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   const released = await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
-  assert.ok(Math.abs(released.rear_triangle.bridges.seat_bridge.axle_to_center_xz_mm - 330) < 1e-6);
+  assert.ok(Math.abs(released.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) < 1e-6);
 }
 
 async function exerciseSeatingPosition(page) {

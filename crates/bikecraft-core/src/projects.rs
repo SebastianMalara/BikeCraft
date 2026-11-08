@@ -427,7 +427,8 @@ pub(crate) fn apply_geometry_with_components(
                 .and_then(Value::as_object_mut)
             {
                 for bridge in bridges.values_mut() {
-                    if !bridge["axle_to_center_xz_mm"].is_null()
+                    if (!bridge["axle_to_center_xz_mm"].is_null()
+                        || !bridge["axle_to_hole_face_xz_mm"].is_null())
                         && bridge["locked_slider_reference_mm"].is_null()
                     {
                         bridge["locked_slider_reference_mm"] = json!(old);

@@ -43,7 +43,7 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert 'project_rear_triangle' in tools
             assert tools['project_rear_triangle'].inputSchema['required']==['document']
             assert 'configuration.bridges' in tools['project_rear_triangle'].description
-            assert 'normal_diameter_mm' in tools['project_rear_triangle'].description
+            assert 'axle_to_hole_face_xz_mm' in tools['project_rear_triangle'].description
             async def call(name,args):
                 result=await session.call_tool(name,args)
                 assert not result.isError,result
@@ -54,12 +54,13 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             config=copy.deepcopy(mounted['frame']['geometry']['rear_triangle'])
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
                                      left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=20)
-            config['bridges'] = {'seat_bridge': {'axle_to_center_xz_mm':330, 'diameter_mm':14,
-                                                'normal_diameter_mm':10, 'wall_mm':1, 'rise_mm':8}}
+            config['bridges'] = {'seat_bridge': {'axle_to_hole_face_xz_mm':330, 'diameter_mm':14,
+                                                'normal_diameter_mm':10, 'wall_mm':1, 'rise_mm':8,
+                                                'brake_hole_diameter_mm':6}}
             changed=(await call('project_rear_triangle',{'document':mounted,'configuration':config}))['document']
             config = copy.deepcopy(changed['frame']['geometry']['rear_triangle'])
             before=await call('assembly_solve',{'document':changed})
-            assert before['geometry']['rear_triangle']['bridges']['seat_bridge']['axle_to_center_xz_mm'] == pytest.approx(330)
+            assert before['geometry']['rear_triangle']['bridges']['seat_bridge']['brake_hole']['axle_to_face_xz_mm'] == pytest.approx(330)
             assert before['geometry']['rear_triangle']['bridges']['seat_bridge']['normal_diameter_mm'] == 10
             locked=(await call('project_geometry',{'document':changed,'constraints':{'frame_locked':True}}))['document']
             config['dropouts']['slider_position_mm']=3
@@ -74,6 +75,7 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             drawing=await call('assembly_draw',{'document':moved,'view':'top'})
             assert '135' in drawing['svg'] and '142' in drawing['svg']
             assert 'data-rear-part="seat_bridge"' in drawing['svg']
+            assert 'data-rear-bridge-hole="true"' in drawing['svg']
             assert rear['bridges']['seat_bridge']['center_mm'] == pytest.approx(
                 before['geometry']['rear_triangle']['bridges']['seat_bridge']['center_mm'])
             # Contract errors are structured and do not replace the caller's last good document.

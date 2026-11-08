@@ -221,12 +221,72 @@ def compile_rear(rear):
     commands = []
     for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         commands.extend(stay_commands(role, stay))
+        if hole := stay.get('brake_hole'):
+            axis = hole['axis']
+            commands.append(_command('solid.cylinder', base=sub(hole['start_face_mm'], axis),
+                axis=axis, diameter=hole['diameter_mm'],
+                height=math.dist(hole['start_face_mm'], hole['end_face_mm']) + 2,
+                operation='cut', targets=['rear_'+role], name='rear_'+role+'_brake_hole'))
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:
             commands.extend(flange_commands(role, flange))
     for side in ('left', 'drive'):
         commands.extend(dropout_commands(side, rear['dropouts']))
     return commands
+
+
+def bridge_hole_volume(bridge):
+    """Integrate both walls over the drill disk in the midsection coordinates."""
+    a = bridge['diameter_mm']/2
+    b = bridge.get('normal_diameter_mm', bridge['diameter_mm'])/2
+    wall = bridge['wall_mm']
+    radius = bridge['brake_hole']['diameter_mm']/2
+    bend = bridge['segments'][0].get('radius_mm')
+
+    def half_walls(u, t):
+        # Difference of radii, rationalized to retain precision for shallow bends.
+        radial = (2*bend*u + u*u + t*t)/(math.hypot(bend+u, t) + bend) if bend else u
+        return b*math.sqrt(1-(radial/a)**2) - (b-wall)*math.sqrt(1-(radial/(a-wall))**2)
+
+    # u = r*sin(angle) removes the disk boundary singularity. t is symmetric.
+    count = 96
+    weights = [1] + [4 if i % 2 else 2 for i in range(1, count)] + [1]
+    total = 0.
+    for i, weight in enumerate(weights):
+        angle = math.pi*(i/count - .5)
+        u, span = radius*math.sin(angle), radius*math.cos(angle)
+        slice_integral = sum(w*half_walls(u, span*j/count) for j,w in enumerate(weights))
+        total += weight*span**2*slice_integral
+    return 4*math.pi*total/(9*count**2)
+
+
+def bridge_hole_matches(hole, topology):
+    """Recognize the coaxial cylindrical cuts at both walls."""
+    center, axis = hole['center_mm'], hole['axis']
+    radius = hole['diameter_mm']/2
+    half = math.dist(center, hole['end_face_mm'])
+    extents = []
+    for cylinder in topology.get('cylinders', []):
+        relative = sub(cylinder['origin'], center)
+        along = dot(relative, axis)
+        alignment = dot(cylinder['axis'], axis)
+        if (abs(cylinder['radius']-radius) <= .01 and abs(alignment) >= 1-1e-6
+                and norm(sub(relative, scale(axis, along))) <= .01):
+            extents.extend(along + t*alignment for t in cylinder['extent'])
+    # Trimmed cylinder extents may be sampled. Any outer rim point lies
+    # between the minimum skin depth over the drill disk and its midplane depth.
+    low = hole['minimum_outer_extent_mm'] - .05
+    return bool(extents) and low <= -min(extents) <= half + .05 and low <= max(extents) <= half + .05
+
+
+def bridge_end_bounds(bridge):
+    radial = bridge['diameter_mm']/2
+    normal = bridge.get('normal_diameter_mm', bridge['diameter_mm'])/2
+    ends = [bridge['sections'][0], bridge['sections'][-1]]
+    extents = [[math.hypot(radial*u, normal*v) for u,v in zip(section['axis_u'],section['axis_v'])] for section in ends]
+    lower = [sub(section['origin_mm'], extent) for section, extent in zip(ends, extents)]
+    upper = [add(section['origin_mm'], extent) for section, extent in zip(ends, extents)]
+    return {'min': list(map(min, zip(*lower))), 'max': list(map(max, zip(*upper)))}
 
 
 def stay_bounds(stay):
@@ -314,8 +374,15 @@ def expected_bodies(rear):
     for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         radius, wall = stay['diameter_mm']/2, stay['wall_mm']
         normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
-        result['rear_'+role] = {'volume_mm3': math.pi*(radius*normal-(radius-wall)*(normal-wall))*stay['length_mm'],
-                                'bbox': stay_bounds(stay)}
+        expected = {'volume_mm3': math.pi*(radius*normal-(radius-wall)*(normal-wall))*stay['length_mm'],
+                    'bbox': stay_bounds(stay)}
+        if hole := stay.get('brake_hole'):
+            removed = bridge_hole_volume(stay)
+            edge = normal * math.sqrt(1 - (hole['diameter_mm'] / (2*radius))**2)
+            expected['volume_mm3'] -= removed
+            expected.update(brake_hole={**hole, 'minimum_outer_extent_mm':edge},
+                            removed_volume_mm3=removed, intact_end_bbox=bridge_end_bounds(stay))
+        result['rear_'+role] = expected
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:
             result['rear_flange_'+role] = flange_expected(flange)

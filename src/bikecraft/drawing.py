@@ -163,7 +163,13 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                                    for x, y in ring_points]
                 rings.append(ring_points)
             shape = _swept_outline(rings)
-            markup.append(f'<g data-rear-part="{role}"><path d="{shape}" fill="{color}"/></g>')
+            markup.append(f'<g data-rear-part="{role}"><path d="{shape}" fill="{color}"/>')
+            if hole := stay.get("brake_hole"):
+                x1, y1 = project(hole["start_face_mm"])
+                x2, y2 = project(hole["end_face_mm"])
+                x, y = project(hole["center_mm"])
+                markup.append(f'<g data-rear-bridge-hole="true"><title>Foro passante</title><path d="M {x1:.3f} {y1:.3f} L {x2:.3f} {y2:.3f}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3f}" cy="{y:.3f}" r="1.3" fill="white" stroke="#a75c2d"/></g>')
+            markup.append("</g>")
             extents.extend(itertools.chain.from_iterable(rings))
         d = rear_triangle["dropouts"]
         carrier_x, _, carrier_z = d["carrier_origin_mm"]

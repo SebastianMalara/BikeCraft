@@ -209,7 +209,8 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             if horizontal<=0: raise ValueError('Slider would move the axle past the bottom bracket')
             geometry['chainstay']=math.hypot(horizontal,original['bb_drop'])
             for bridge in geometry['rear_triangle'].get('bridges', {}).values():
-                if bridge.get('axle_to_center_xz_mm') is not None and bridge.get('locked_slider_reference_mm') is None:
+                if ((bridge.get('axle_to_center_xz_mm') is not None or bridge.get('axle_to_hole_face_xz_mm') is not None)
+                        and bridge.get('locked_slider_reference_mm') is None):
                     bridge['locked_slider_reference_mm'] = old_position
             slider_only_locked=True
     if constraints is not None:
