@@ -805,7 +805,7 @@ async function exerciseBcadImport(page) {
   await title.waitFor();
   assert.equal(await title.evaluate(el => el === document.activeElement), true);
   await dialog.getByText(/BCAD 15.0/).waitFor();
-  await dialog.getByText(/392.3 mm/).waitFor();
+  await dialog.getByText(/392,3 mm/).waitFor();
   await dialog.locator('#bcad-preview svg').waitFor();
   const assumptions = dialog.getByText(/Quote del preset e derivate/);
   await assumptions.press('Enter');
@@ -847,6 +847,57 @@ async function exerciseBcadImport(page) {
   await title.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),reopened.document);
+}
+
+async function exerciseImportEnglish(page) {
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  const original = await page.evaluate(() => window.__lastPreview.document);
+  await page.locator('#open-csv').press('Enter');
+  const dialog = page.locator('#csv-dialog');
+  await dialog.getByLabel('Format', {exact:true}).selectOption('bcad');
+  const verify = dialog.getByRole('button', {name:'Check import'});
+  const file = dialog.getByLabel('BCAD file');
+  await file.setInputFiles({name:'invalid.bcad', mimeType:'application/xml', buffer:Buffer.from('<properties>')});
+  await verify.press('Enter');
+  const alert = dialog.getByRole('alert');
+  await alert.getByText('Invalid BCAD XML file.').waitFor();
+  assert.equal(await alert.evaluate(el => el === document.activeElement), true);
+  await file.setInputFiles(path.join(__dirname, '../tests/fixtures/core_contract/v1/bcad_geometry.bcad'));
+  await verify.press('Enter');
+  const title = dialog.getByRole('heading', {name:'Import preview'});
+  await title.waitFor();
+  assert.equal(await title.evaluate(el => el === document.activeElement), true);
+  await dialog.getByText(/BCAD 15.0/).waitFor();
+  await dialog.getByText(/392\.3 mm/).waitFor();
+  await dialog.getByText(/Unconverted properties/).waitFor();
+  const svg = dialog.locator('#bcad-preview svg');
+  assert.equal(await svg.getAttribute('aria-label'), 'Side preview of the imported frame');
+  assert.match(await svg.locator('title').textContent(), /^Frame profile · /);
+  await dialog.getByText(/Preset and derived dimensions/).press('Enter');
+  assert.equal(await dialog.locator('#bcad-assumptions ul').isVisible(), true);
+  await assertNoHorizontalOverflow(page);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original);
+  await title.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-csv').press('Enter');
+  const root = path.join(__dirname, '../examples/import-presets');
+  await dialog.getByLabel('CSV table').setInputFiles(path.join(root, 'bikecad-pro-20.1-it-numeric.csv'));
+  const mapping = dialog.getByLabel('JSON mapping preset');
+  await mapping.setInputFiles({name:'bad.json', mimeType:'application/json', buffer:Buffer.from('{')});
+  await verify.press('Enter');
+  await alert.getByText('The mapping preset must be a valid JSON file.').waitFor();
+  assert.equal(await alert.evaluate(el => el === document.activeElement), true);
+  await mapping.setInputFiles(path.join(root, 'bikecad-pro-20.1-it.json'));
+  await verify.press('Enter');
+  await title.waitFor();
+  await dialog.getByText(/Model 1/).waitFor();
+  await dialog.getByText(/vertical export contains one model/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await title.press('Escape');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original);
 }
 
 async function exerciseCargoEnglish(page, capture = "") {
@@ -8556,6 +8607,17 @@ async function run() {
     await importPage.goto(studioUrl.href);
     await waitUntilReady(importPage);
     await exerciseBcadImport(importPage);
+    await importPage.close();
+    for (const viewport of [{width:390,height:844}, {width:720,height:500}]) {
+      const importEnglish = await browser.newPage({viewport});
+      importEnglish.on('pageerror', error => pageErrors.push(error.message));
+      await observePreview(importEnglish);
+      await importEnglish.goto(studioUrl.href);
+      await waitUntilReady(importEnglish);
+      await exerciseImportEnglish(importEnglish);
+      await importEnglish.close();
+    }
+
 
     const pannierPage = await browser.newPage({viewport: {width: 390, height: 844}});
     pannierPage.on('pageerror', (error) => pageErrors.push(error.message));

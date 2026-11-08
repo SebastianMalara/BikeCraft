@@ -3967,9 +3967,21 @@ function clearCsvReview() {
   setCsvError();
 }
 
-function setCsvError(message = "") {
-  csvError.textContent = message;
+const importErrors = {"Il file BCAD supera 500 kB.": "import.error.bcadSize", "Il file BCAD deve essere codificato in UTF-8.": "import.error.encoding", "I file di importazione superano 512 kB.": "import.error.totalSize", "Il preset di mappatura deve essere un file JSON valido.": "import.error.json", "File BCAD XML non valido.": "import.error.xml", "Seleziona un file BCAD di testo.": "import.error.select", "Il file BCAD deve avere una dimensione fra 1 byte e 500 kB.": "import.error.bounds", "Dichiarazione XML BCAD non supportata.": "import.error.declaration", "Il file BCAD deve contenere proprietà Java XML.": "import.error.properties", "Proprietà XML BCAD non valida.": "import.error.property", "Il file BCAD contiene proprietà vuote o duplicate.": "import.error.duplicates", "Il file BCAD non contiene quote telaio riconosciute.": "import.error.noGeometry"};
+const importWarnings = {"Tabular import only; this is not a BCAD parser.": "import.warning.table", "Vertical CSV import only; this is not a BCAD parser.": "import.warning.vertical", "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "import.warning.seat", "Assumed fields remain demonstration defaults and require review.": "import.warning.assumed", "La modalità del carro nel file non è convertita. Si usa la lunghezza del preset.": "import.warning.rear", "Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.": "import.warning.joint", "La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.": "import.warning.seatLength", "L’angolo del piantone resta quello del preset. Il file BikeCAD può riferirlo al reggisella anziché alla corda.": "import.warning.seatAngle", "Il diametro esterno delle ruote viene dal file. Il diametro del cerchio viene dal preset.": "import.warning.wheels", "La coppia di quote anteriori è incompleta o non supportata. Si usano reach e stack del preset.": "import.warning.front", "La modalità del movimento centrale nel file non è convertita. Si usa il BB drop del preset.": "import.warning.bb", "Tubi sagomati, componenti e dettagli grafici del file restano fuori da questa importazione.": "import.warning.outside", "Alcune quote vengono ricalcolate dalle modalità importate usando il preset.": "import.warning.derived"};
+const importFieldKeys = new Set(["name", "front_outer_diameter", "rear_outer_diameter", "effective_top_tube", "top_tube_angle", "front_center", "bb_height"]);
+function importFieldLabel(field) {
+  return fieldLabel(field) ?? (importFieldKeys.has(field) ? text(`import.field.${field}`) : field);
+}
+function setCsvError(message = "", focus = false) {
+  if (!message) bindMessage(csvError, null);
+  else {
+    const numeric = message.match(/^Valore numerico BCAD non valido per «(.+)»\.$/);
+    bindMessage(csvError, importErrors[message] ?? (numeric ? "import.error.number" : "import.unknownError"),
+      numeric ? {key: numeric[1]} : {detail: message});
+  }
   csvError.hidden = !message;
+  if (message && focus) csvError.focus();
 }
 
 function syncImportFormat() {
@@ -3985,69 +3997,59 @@ function syncImportFormat() {
 function showImportReview(result, format, preset) {
   const report = result.import_report;
   const bcad = format === "bcad";
-  const source = preset?.layout === "vertical" ? "Modello" : "Riga";
-  $("#csv-project-name").textContent = bcad
-    ? "BCAD " + (report.source_version ?? "· versione non dichiarata") + " · " + result.effective_geometry.name
-    : `${source} ${report.row + 1} · ${result.effective_geometry.name}`;
+  bindMessage($("#csv-project-name"), bcad ? "import.projectBCAD" : "import.projectCSV", () => bcad
+    ? {version: report.source_version ?? text("import.unknownVersion"), name: result.effective_geometry.name}
+    : {source: text(preset?.layout === "vertical" ? "import.modelLabel" : "import.rowLabel"), row: number(report.row + 1, 0), name: result.effective_geometry.name});
   const graphic = $("#bcad-preview");
   graphic.hidden = !bcad;
   graphic.innerHTML = bcad ? result.svg : "";
+  if (bcad) {
+    const svg = graphic.querySelector("svg");
+    if (svg) {
+      bindAriaLabel(svg, "import.framePreview");
+      const title = svg.querySelector("title");
+      if (title) bindMessage(title, "import.frameSvgTitle", {name: result.effective_geometry.name});
+    }
+  }
   const mapped = $("#csv-mapped-fields");
   mapped.replaceChildren();
   const rows = bcad ? report.mapped_fields : Object.entries(preset.columns).map(([key, binding]) => ({
     key, field: binding.field, value: result.effective_geometry[binding.field], unit: angleFields.has(binding.field) ? "deg" : "mm",
   }));
-  const importLabels = {
-    front_outer_diameter: "Diametro esterno anteriore", rear_outer_diameter: "Diametro esterno posteriore",
-    effective_top_tube: "Orizzontale effettivo", top_tube_angle: "Angolo orizzontale",
-    front_center: "Avancentro", bb_height: "Altezza BB da terra",
-  };
   for (const {key, field, value, unit} of rows) {
     const title = document.createElement("dt");
-    title.textContent = `${fieldLabel(field) ?? importLabels[field] ?? field} · ${key}`;
-    const number = document.createElement("dd");
-    number.textContent = `${value} ${unit === "deg" ? "°" : unit}`;
-    mapped.append(title, number);
+    bindMessage(title, "import.pair", () => ({label: importFieldLabel(field), value: key}));
+    const dimension = document.createElement("dd");
+    bindMessage(dimension, "import.quantity", () => ({value: typeof value === "number" ? number(value, 8) : value, unit: unit === "deg" ? "°" : unit}));
+    mapped.append(title, dimension);
   }
   const notes = $("#csv-notes");
-  const translatedWarnings = {
-    "Tabular import only; this is not a BCAD parser.": "L’importazione legge le quote tabellari del CSV.",
-    "Vertical CSV import only; this is not a BCAD parser.": "L’export verticale contiene le quote di un solo modello.",
-    "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.": "L’angolo sella è riferito alla corda dal movimento centrale alla sommità del piantone.",
-    "Assumed fields remain demonstration defaults and require review.": "Verifica i valori di esempio usati per le quote mancanti.",
-  };
-  const warnings = report.warnings.map((warning) => translatedWarnings[warning] ?? warning);
-  if (bcad) {
-    warnings.unshift(`Preset · ${bcadPreset.selectedOptions[0].textContent}. Proprietà non convertite · ${report.ignored_count}.`);
-  } else if (report.ignored_columns.length) {
-    warnings.push("Colonne ignorate · " + report.ignored_columns.join(", "));
+  notes.replaceChildren();
+  const note = (id, values) => { const item = document.createElement("li"); bindMessage(item, id, values); notes.append(item); };
+  if (bcad) note("import.presetNotes", () => ({preset: bcadPreset.selectedOptions[0].textContent, count: number(report.ignored_count, 0)}));
+  for (const warning of report.warnings) {
+    const id = importWarnings[warning];
+    if (id) note(id);
+    else { const item = document.createElement("li"); item.textContent = warning; notes.append(item); }
   }
+  if (!bcad && report.ignored_columns.length) note("import.ignored", {columns: report.ignored_columns.join(", ")});
   const assumptions = $("#bcad-assumptions");
   assumptions.open = false;
   assumptions.hidden = !bcad || !report.assumed_fields.length;
   if (report.assumed_fields.length) {
-    const labels = report.assumed_fields.map((key) => fieldLabel(key) ?? (key === "name" ? "Nome" : key));
     if (bcad) {
-      assumptions.querySelector("summary").textContent = `Quote del preset e derivate (${labels.length})`;
-      assumptions.querySelector("ul").replaceChildren(...report.assumed_fields.map((field, index) => {
+      bindMessage(assumptions.querySelector("summary"), "import.assumptions", () => ({count: number(report.assumed_fields.length, 0)}));
+      assumptions.querySelector("ul").replaceChildren(...report.assumed_fields.map((field) => {
         const item = document.createElement("li");
         const value = result.effective_geometry[field];
-        const display = typeof value === "number" ? `${value} ${angleFields.has(field) ? "°" : "mm"}`
-          : typeof value === "string" ? value : value?.code ?? "—";
-        item.textContent = `${labels[index]} · ${display}`;
+        bindMessage(item, "import.pair", () => ({label: importFieldLabel(field), value: typeof value === "number"
+          ? `${number(value, 8)} ${angleFields.has(field) ? "°" : "mm"}` : typeof value === "string" ? value : value?.code ?? "—"}));
         return item;
       }));
-    } else {
-      warnings.push("Valori di esempio · " + labels.join(", "));
-    }
+    } else note("import.examples", () => ({fields: report.assumed_fields.map(importFieldLabel).join(", ")}));
   }
-  notes.replaceChildren(...warnings.map((warning) => {
-    const item = document.createElement("li");
-    item.textContent = warning;
-    return item;
-  }));
   $("#csv-discard-notice").hidden = !dirty;
-  csvAccept.textContent = dirty ? "Scarta e importa" : "Usa progetto importato";
+  bindMessage(csvAccept, dirty ? "import.discardApply" : "import.apply");
   csvReview.hidden = false;
   csvAccept.hidden = false;
   $("#csv-review-title").focus();
@@ -4106,7 +4108,7 @@ csvForm.addEventListener("submit", async (event) => {
     showImportReview(result, format, preset);
     csvCandidate = {result, projectView, format};
   } catch (error) {
-    setCsvError(error.message);
+    setCsvError(error.message, true);
   } finally {
     csvLoading = false;
     for (const control of controls) control.disabled = false;
@@ -4122,12 +4124,12 @@ csvAccept.addEventListener("click", async () => {
   try {
     await replaceProject(
       (view, ticket) => core.request(ticket, {payload: {document}, view}),
-      {unsaved: true, message: format === "bcad" ? {id: "project.bcadImported"} : {id: "project.csvImported"}, projectView, dialog: csvDialog, reportError: setCsvError},
+      {unsaved: true, message: format === "bcad" ? {id: "project.bcadImported"} : {id: "project.csvImported"}, projectView, dialog: csvDialog, reportError: message => setCsvError(message, true)},
     );
   } finally {
     for (const control of controls) control.disabled = false;
     csvForm.removeAttribute("aria-busy");
-    if (csvDialog.open) csvAccept.focus();
+    if (csvDialog.open && csvError.hidden) csvAccept.focus();
   }
 });
 
