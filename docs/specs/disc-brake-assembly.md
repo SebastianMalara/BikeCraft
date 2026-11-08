@@ -57,3 +57,32 @@ Le quote misurate del perno aggiungono un corpo cilindrico nominale a partire da
 In `bridge_mount.hardware.nut_shape` usa `head_height_mm`, `bore_diameter_mm` e `bore_kind` (`through` o `blind`). Il dado cieco richiede `nut_bore_depth_mm`; per quello passante il foro attraversa testa e corpo. Il risultato `hardware_geometry` indica quali corpi sono risolti. Il controllo dimensionale segnala anche quando il diametro interno dichiarato raggiunge o supera quello del perno.
 
 Il profilo nominale usa superfici lisce. I solidi possono sovrapporsi dove le filettature reali si accoppiano. Restano da verificare passo e profilo dei filetti, superficie di serraggio e compatibilità del componente. [Prove](../../tests/test_rim_brakes.py)
+
+### Interasse dei perni SRAM Shorty Ultimate
+
+Il controllo esplicito `brake-boss-check` confronta una misura dichiarata tra i
+centri dei perni con l'intervallo **79–82 mm** mostrato per **Shorty Ultimate**
+a pagina 137 delle specifiche SRAM *2024 MTB Components Frame Fit
+Specifications*, GEN.0000000007996 Rev C (2026), [documento del produttore](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf).
+L'impronta SHA-256 del PDF consultato è
+`3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b`;
+l'URL del produttore può essere aggiornato a una revisione successiva. Il
+disegno indica un intervallo, non una tolleranza aggiuntiva da applicare.
+
+```sh
+bikecraft brake-boss-check --spacing-mm 80 --uncertainty-mm 0.5 --evidence 'Misura tra centri sul telaio'
+```
+
+`uncertainty-mm` è l'incertezza simmetrica dichiarata della misura. Il risultato
+è `within` solo se l'intero intervallo misurato è compreso nei limiti pubblicati,
+`outside` se è completamente esterno, `unknown` se li attraversa o se mancano
+misura, incertezza o descrizione dell'evidenza. L'incertezza zero è una
+dichiarazione dell'utente, non una precisione verificata dal programma.
+Via MCP `brake_boss_spacing_check` accetta gli stessi tre campi. Senza misura
+restituisce `unknown`. La sorgente e i limiti sono inclusi nel risultato.
+
+Il controllo non legge l'interasse nominale del modello generico, non modifica
+il progetto e non certifica la misura o la compatibilità del freno. La stessa
+pagina distingue anche larghezza del cerchio, lunghezza dei perni e distanziali:
+questi aspetti, le superfici di montaggio, la cinematica e la sicurezza restano
+fuori dal controllo. L'intervallo non è uno standard universale per cantilever.

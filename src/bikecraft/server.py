@@ -584,6 +584,19 @@ def assembly_drivetrain(document: dict, changes: dict | None = None) -> dict:
     return result
 
 @mcp.tool()
+def brake_boss_spacing_check(spacing_mm: StrictFloat | None = None, uncertainty_mm: StrictFloat | None = None,
+                             evidence: str | None = None) -> dict:
+    """Compare user-declared Shorty Ultimate boss-centre spacing with SRAM's published range.
+
+    Supply symmetric measurement uncertainty and evidence description for a
+    within/outside result. Missing or boundary-overlapping evidence is unknown.
+    This does not check brake compatibility or modify a project.
+    """
+    from .brake_evidence import shorty_boss_spacing
+    return shorty_boss_spacing(spacing_mm, uncertainty_mm, evidence)
+
+
+@mcp.tool()
 def assembly_brakes(document: dict, changes: dict | None = None) -> dict:
     """Add or edit disc or rim brake study envelopes by wheel.
 

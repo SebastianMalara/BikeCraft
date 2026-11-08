@@ -291,6 +291,8 @@ def _main():
     p=sub.add_parser('front-end',help='Add and configure a generic fork and cockpit assembly')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
+    p=sub.add_parser('brake-boss-check', help='Compare declared Shorty Ultimate brake boss spacing with the published range')
+    p.add_argument('--spacing-mm', type=float); p.add_argument('--uncertainty-mm', type=float); p.add_argument('--evidence')
     p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
@@ -476,7 +478,10 @@ def _main():
         else:
             _write_binary(native_runtime.drawing_image(document,args.view,args.format,width_px=args.width_px))
         return
-    if args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
+    if args.command=='brake-boss-check':
+        from .brake_evidence import shorty_boss_spacing
+        result=shorty_boss_spacing(args.spacing_mm,args.uncertainty_mm,args.evidence)
+    elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
     elif args.command=='geometry':
