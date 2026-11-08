@@ -168,7 +168,9 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   dialog.addEventListener("close", () => {
     opening++;
     invalidate();
-    entry.focus();
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      entry.focus();
+    }
   });
   form.addEventListener("input", invalidate);
 

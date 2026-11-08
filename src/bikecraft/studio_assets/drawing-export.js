@@ -40,7 +40,9 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
   $("#drawing-export-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
     opening++;
-    entry.focus();
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      entry.focus();
+    }
   });
   $("#export-svg").addEventListener("click", () => {
     download(source.svg, "image/svg+xml", "bikecraft-" + source.view + ".svg");
