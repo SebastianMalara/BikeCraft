@@ -38,3 +38,84 @@ Ogni build ha una cartella e una sessione isolate, con timeout. Conserva documen
 `manifest.json` registra versione del contratto, motore e generatori, impronta del catalogo, SHA-256 del binario nativo usato per il solve, documento e artefatti, più commit e stato sporco del checkout quando disponibili. Il commit con modifiche locali non identifica il contenuto esatto dei sorgenti: il manifest aiuta a tracciare gli input ma non garantisce una ricostruzione completa dell'ambiente o della build.
 
 Le prove dedicate verificano gli errori e la corrispondenza geometrica anche con dati STEP malformati; con `BIKECRAFT_INTEGRATION=1` usano SolidCraft installato per costruire e riaprire modelli reali. Le misure di prestazione non includono automaticamente avvio, rendering o latenza percepita e non dimostrano guadagni senza un benchmark comparabile.
+
+### Conservare una wheel e tornare a una versione precedente
+
+Conserva **ogni wheel con il suo SHA-256 e la revisione Git completa** in una
+cartella separata. Due revisioni possono avere lo stesso nome e la stessa
+versione Python `0.1.0`: il nome non identifica il contenuto. Per una build
+locale registra anche `git status --short`, piattaforma, Python, Rust,
+`wasm-bindgen`, Hatchling e `Cargo.lock`. Un checkout modificato richiede di
+conservare anche il diff; l'hash identifica il file, ma non ne dimostra da solo
+la provenienza. Non sostituire separatamente il binario nativo o i file WASM.
+
+Prima di cambiare versione salva il progetto come JSON e conserva una copia
+immutata. Per esempio, su macOS arm64, con due wheel già conservate in cartelle
+distinte e dipendenze disponibili, crea due ambienti separati:
+
+```sh
+PYTHON312=/percorso/a/python3.12
+NEW_WHEEL=/percorso/nuovo/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl
+OLD_WHEEL=/percorso/precedente/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl
+shasum -a 256 "$NEW_WHEEL" "$OLD_WHEEL"
+"$PYTHON312" -m venv /percorso/bikecraft-nuovo
+"$PYTHON312" -m venv /percorso/bikecraft-precedente
+/percorso/bikecraft-nuovo/bin/python -m pip install "$NEW_WHEEL"
+/percorso/bikecraft-precedente/bin/python -m pip install "$OLD_WHEEL"
+```
+
+Confronta gli hash con quelli registrati **prima** dell'installazione. Per
+un'installazione offline prepara prima una raccolta locale delle dipendenze
+compatibili e aggiungi `--no-index --find-links /percorso/wheelhouse` ai due
+comandi `pip install`. Le dipendenze non sono incorporate nella wheel.
+
+Per la prova usa una directory fuori dal checkout e disattiva gli override del
+core: altrimenti `PYTHONPATH` o `BIKECRAFT_CORE_BINARY` potrebbero selezionare
+codice diverso da quello della wheel. Non sovrascrivere il progetto originale:
+
+```sh
+cd /tmp
+env -u PYTHONPATH -u BIKECRAFT_CORE_BINARY \
+  /percorso/bikecraft-precedente/bin/bikecraft normalize /percorso/progetto-salvato.json \
+  > /percorso/progetto-verifica-precedente.json
+```
+
+Se la normalizzazione riesce, confronta il JSON risultante con il progetto
+salvato e controlla le quote importanti. Avvia la versione desiderata con
+`env -u PYTHONPATH -u BIKECRAFT_CORE_BINARY /percorso/bikecraft-precedente/bin/bikecraft studio`;
+per tornare alla nuova usa il comando dell'altro ambiente. Chiudi e ricarica la
+scheda Studio dopo il cambio, così il Worker non conserva il WASM della sessione
+precedente. Preferenze e archivi del browser sono separati dal JSON del progetto.
+Se la versione precedente rifiuta il progetto o la normalizzazione cambia dati
+necessari, conserva l'originale e riapri l'ambiente nuovo: non eliminare campi
+per forzare il downgrade senza una migrazione verificata.
+
+Per confrontare il riferimento Python **della wheel selezionata**, prepara una
+richiesta di contratto v1 `request.json` con `operation: "frame.solve"` e il
+progetto in `payload.document`, poi esegui, sempre fuori dal checkout:
+
+```sh
+env -u PYTHONPATH -u BIKECRAFT_CORE_BINARY \
+  /percorso/bikecraft-precedente/bin/bikecraft core-run /percorso/request.json --reference
+```
+
+Senza `--reference` lo stesso comando usa il core nativo incluso; controlla
+`engine.id` nella risposta. Il riferimento è un percorso di confronto esplicito,
+non un fallback automatico né una garanzia che tutte le operazioni native siano
+supportate.
+
+**Test locale circoscritto.** Su macOS arm64 con Python 3.12 sono stati usati
+due ambienti già installati separati: wheel da `af5215ca52c06955407b18c9170b36a3ce154a8f` (SHA-256
+`14ce4cd2766815bcc5f1ee33fd8c1494dab051c0db3b50aafb6250069158f89d`) e
+wheel da `162848ddfb7dbd73fafd7d140297afe462549635`, cioè `2b3d83e` più il commit di packaging (SHA-256
+`7b9b97bc04b745ac930826ccad982da2484224119f35516dcbeeba90a4b98c7e`).
+Il JSON v1 di un nuovo telaio strada creato con la prima wheel (nome
+`Rollback witness`, reach 385 mm, stack 555 mm; SHA-256 del file
+`c69e85b21349b37b2480aeeb65bc400998e569d72721c4fc86c7c0a043d44f24`) è stato
+normalizzato dalla seconda senza differenze nel contenuto JSON. I solve nativi
+di entrambe e il riferimento Python della seconda hanno restituito, per quel
+solo esempio, interasse `983.828889485799 mm` e lo stesso hash del catalogo.
+In entrambi gli ambienti i byte del core nativo, dei due WASM e dei relativi
+file JavaScript corrispondevano alla rispettiva wheel. Questa prova non ha
+esercitato il Worker nel browser durante il rollback e non dimostra compatibilità
+retroattiva per documenti con funzioni o schemi introdotti successivamente.
