@@ -25,7 +25,7 @@ python -m venv .venv-wheel
 .venv-wheel/bin/bikecraft studio
 ```
 
-Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modalità release con `Cargo.lock`. Controlla architettura e versione minima dichiarata dal binario prima di creare la wheel. La wheel include anche il catalogo e gli asset Studio. Conservare la stessa revisione e le versioni degli strumenti di build per riprodurre l'artefatto. L'installazione usa le normali dipendenze Python, reperibili anche da una cache locale.
+Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modalità release con `Cargo.lock`. Ogni build della wheel usa una cartella Cargo temporanea privata, anche se `CARGO_TARGET_DIR` è impostato. Così un’altra build in un checkout separato non può sostituire i file da impacchettare. Le compilazioni da sorgente al di fuori di questo script mantengono la configurazione Cargo abituale. Controlla architettura e versione minima dichiarata dal binario prima di creare la wheel. La wheel include anche il catalogo e gli asset Studio. Conservare la stessa revisione e le versioni degli strumenti di build per riprodurre l'artefatto. L'installazione usa le normali dipendenze Python, reperibili anche da una cache locale.
 
 Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questo percorso copre la distribuzione locale su macOS arm64. Restano da verificare macOS Intel, Linux, Windows e la pubblicazione automatica.
 

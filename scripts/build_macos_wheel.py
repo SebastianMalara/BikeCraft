@@ -39,20 +39,24 @@ def main():
     if find_spec("hatchling") is None:
         parser.error("install hatchling in the Python environment running this script")
 
-    subprocess.run(["cargo", "build", "--locked", "--release", "--target", NATIVE_TARGET,
-                    "-p", "bikecraft-core-cli"], cwd=ROOT, check=True,
-                   env={**os.environ, "MACOSX_DEPLOYMENT_TARGET": DEPLOYMENT_TARGET})
-    target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    binary = ROOT / target / NATIVE_TARGET / "release" / "bikecraft-core-cli"
-    check_native(binary)
     with tempfile.TemporaryDirectory(prefix="bikecraft-wheel-") as directory:
-        staging = Path(directory)
-        build_wasm(staging)
+        workspace = Path(directory)
+        # Cargo releases its build lock before the caller stages the output.
+        # Private output paths prevent another checkout from replacing it then.
+        target = workspace / "target"
+        staging = workspace / "runtime"
+        staging.mkdir()
+        subprocess.run(["cargo", "build", "--locked", "--release", "--target", NATIVE_TARGET,
+                        "--target-dir", str(target), "-p", "bikecraft-core-cli"], cwd=ROOT, check=True,
+                       env={**os.environ, "MACOSX_DEPLOYMENT_TARGET": DEPLOYMENT_TARGET})
+        binary = target / NATIVE_TARGET / "release" / "bikecraft-core-cli"
+        check_native(binary)
         shutil.copy2(binary, staging)
+        build_wasm(staging, target_dir=target)
         subprocess.run([sys.executable, "-m", "hatchling", "build", "-t", "wheel",
                         "-d", str(args.out_dir.resolve())], cwd=ROOT, check=True,
                        env={**os.environ, "HATCH_BUILD_HOOK_ENABLE_CUSTOM": "true",
-                            "BIKECRAFT_WHEEL_RUNTIME": directory})
+                            "BIKECRAFT_WHEEL_RUNTIME": str(staging)})
 
 
 if __name__ == "__main__":
