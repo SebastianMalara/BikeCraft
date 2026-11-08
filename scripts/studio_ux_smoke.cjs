@@ -3905,6 +3905,16 @@ async function exerciseDrawingComparison(page) {
   await status.filter({hasText:'Il file JSON non è leggibile.'}).waitFor();
   assert.equal(await referenceLayer.count(),1);
   await options.locator('summary').press('Enter');
+  await dialog.locator('#comparison-differences > summary').press('Enter');
+  const csvButton = dialog.getByRole('button',{name:'Scarica differenze CSV'});
+  const [csv] = await Promise.all([page.waitForEvent('download'),csvButton.press('Enter')]);
+  assert.equal(csv.suggestedFilename(),'differenze-revisioni.csv');
+  const text = await fs.readFile(await csv.path(),'utf8');
+  assert.match(text,/^reference_project,reference_revision,current_project,current_revision,anchor,field,label,unit,reference,current,delta\r\n/);
+  assert.match(text,/"Strada","[a-f0-9]{64}","Gravel","[a-f0-9]{64}","rear_axle","bb_drop","BB drop","mm","70\.000000","75\.000000","5\.000000"/);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-comparison-csv.png')});
+  await dialog.locator('#comparison-differences > summary').press('Enter');
   const slider = dialog.getByLabel('Opacità riferimento');
   await slider.fill('35');
   assert.equal(await referenceLayer.getAttribute('opacity'),'0.35');

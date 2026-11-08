@@ -167,7 +167,7 @@ def _main():
     p.add_argument('current',type=Path)
     p.add_argument('reference',type=Path)
     p.add_argument('--anchor',choices=['bb','rear_axle','front_axle','head_top'],default='bb')
-    p.add_argument('--format',choices=['json','svg'],default='json')
+    p.add_argument('--format',choices=['json','svg','csv'],default='json')
     p=sub.add_parser('calibrate-photo',help='Compute a photo overlay matrix from two point pairs')
     p.add_argument('calibration',type=Path,help='JSON with image_size_px, source_points_px and target_points_mm')
     p=sub.add_parser('morph',help='Export a solved geometry morph as animated GIF')
@@ -426,7 +426,10 @@ def _main():
     if args.command=='drawing-compare':
         result = native_runtime.drawing_compare(json.loads(args.current.read_text()),
             json.loads(args.reference.read_text()),args.anchor)
-        print(result['svg'] if args.format == 'svg' else json.dumps(result,ensure_ascii=False,indent=2))
+        if args.format == 'csv':
+            sys.stdout.buffer.write(result['csv'].encode('utf-8'))
+        else:
+            print(result['svg'] if args.format == 'svg' else json.dumps(result,ensure_ascii=False,indent=2))
         return
     if args.command=='calibrate-photo':
         result = native_runtime.run('studio.calibrate_photo',json.loads(args.calibration.read_text()))

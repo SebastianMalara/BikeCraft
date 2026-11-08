@@ -17,6 +17,18 @@ Scegli **Foto calibrata** e apri un JPG, PNG o WebP locale. Nel dettaglio **Alli
 
 Riferimento, foto, opacità e calibrazione restano nella scheda di Studio. Il file JSON del progetto conserva la propria geometria. Lo SVG del confronto è disponibile per due revisioni. La foto viene letta e mostrata localmente in Studio.
 
+## Esportare le differenze
+
+In **Quote a confronto**, **Scarica differenze CSV** esporta le stesse righe del riepilogo quando sono presenti entrambe le revisioni. Ogni riga include i nomi e le impronte complete delle revisioni, il datum di allineamento, la quota, l’unità, i due valori e lo scarto corrente meno riferimento. Il datum indica come sono sovrapposti i disegni. I valori vengono misurati sui due progetti nei riferimenti indicati dalle rispettive quote.
+
+Il CSV è UTF-8 con virgola come separatore, punto decimale e sei decimali. Le etichette sono in italiano. I nomi che potrebbero essere interpretati come formule sono protetti. Il CSV riguarda le revisioni del progetto. La calibrazione fotografica ha il proprio template.
+
+```sh
+bikecraft drawing-compare corrente.json riferimento.json --anchor rear_axle --format csv > differenze.csv
+```
+
+Via MCP, `drawing_compare` restituisce la stringa `csv` quando riceve anche `reference`.
+
 ## Template della foto calibrata
 
 In **Confronta → Foto calibrata → Template di calibrazione**, scarica la configurazione dopo aver applicato la calibrazione. Il JSON contiene i due punti applicati, i riferimenti X/Z o i datum della bici, l’opacità, la risoluzione e l’impronta SHA-256 del file. Conserva anche la foto. Una copia rinominata funziona se ha gli stessi byte.

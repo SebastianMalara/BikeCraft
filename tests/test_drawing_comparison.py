@@ -1,6 +1,9 @@
 """Geometric witnesses for revision alignment and photo calibration."""
+import csv
+import io
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -39,9 +42,52 @@ def test_rear_axle_alignment_preserves_revisions_and_reports_original_dimensions
     assert subprocess.check_output(cli,text=True).strip() == result['svg']
 
 
+@pytest.mark.asyncio
+async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    current, reference = load('gravel'), load('road')
+    name = '=HYPERLINK("A","B")'
+    current['geometry']['name'] = name
+    reference['geometry']['name'] = 'Strada, prova'
+    result = native_runtime.drawing_compare(current, reference, 'rear_axle')
+    parsed = list(csv.DictReader(io.StringIO(result['csv'], newline='')))
+    assert len(parsed) == len(result['deltas'])
+    for row, delta in zip(parsed, result['deltas'], strict=True):
+        assert row['reference_project'] == 'Strada, prova'
+        assert row['current_project'] == "'" + name
+        assert row['reference_revision'] == result['reference']['revision']
+        assert row['current_revision'] == result['current']['revision']
+        assert row['anchor'] == 'rear_axle'
+        assert (row['field'], row['label'], row['unit']) == (delta['id'], delta['label'], delta['unit'])
+        for key in ('reference', 'current', 'delta'):
+            assert float(row[key]) == pytest.approx(delta[key], abs=0.0000005)
+    assert next(row for row in parsed if row['field'] == 'bb_drop')['delta'] == '5.000000'
+
+    current_path, reference_path = tmp_path/'current.json', tmp_path/'reference.json'
+    current_path.write_text(json.dumps(current))
+    reference_path.write_text(json.dumps(reference))
+    args = [sys.executable,'-m','bikecraft.cli','drawing-compare',str(current_path),str(reference_path),
+            '--anchor','rear_axle','--format','csv']
+    assert subprocess.check_output(args) == result['csv'].encode('utf-8')
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(server) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            response = await session.call_tool('drawing_compare', {
+                'current':current, 'reference':reference, 'anchor':'rear_axle',
+            })
+            assert not response.isError
+            assert decode_result(response)['csv'] == result['csv']
+
+
 def test_current_layer_and_validation():
     result = native_runtime.drawing_compare(load('road'))
     assert result['reference'] is None
+    assert 'csv' not in result
     assert result['current']['datums_mm']['bb'] == [0,0]
     assert result['view_box'] == result['current']['view_box']
     with pytest.raises(native_runtime.NativeCoreError,match='Riferimento'):

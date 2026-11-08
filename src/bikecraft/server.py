@@ -785,7 +785,7 @@ def construction_table(documents: list[dict], fields: list[str] | None = None) -
 @mcp.tool()
 def drawing_compare(current: dict, reference: dict | None = None,
                     anchor: Literal["bb", "rear_axle", "front_axle", "head_top"] = "bb") -> dict:
-    """Return transparent side-view layers and datum points. A reference also yields an aligned SVG and geometry deltas."""
+    """Return transparent side-view layers and datum points. A reference also yields an aligned SVG, geometry deltas and CSV with both revisions."""
     return native_runtime.drawing_compare(current, reference, anchor)
 
 

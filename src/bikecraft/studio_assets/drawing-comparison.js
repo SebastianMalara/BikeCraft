@@ -134,6 +134,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   const status = $("#comparison-status");
   const differences = $("#comparison-differences");
   const deltas = $("#comparison-delta-list");
+  const saveDeltas = $("#comparison-delta-download");
   const save = $("#comparison-download");
   const morph = $("#comparison-morph");
   const morphForm = $("#comparison-morph-form");
@@ -160,6 +161,7 @@ export function bindDrawingComparison({entry, dialog, current, request, download
     templateFile.disabled = calibrate.disabled;
     saveTemplate.disabled = pending || !photo?.recipe;
     save.disabled = pending || isPhoto() || !result?.reference;
+    saveDeltas.disabled = save.disabled || !result?.csv;
     save.hidden = isPhoto();
     morph.hidden = isPhoto() || !result?.reference;
     morphStatus.hidden = morph.hidden;
@@ -469,6 +471,9 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   opacity.addEventListener("input", updateOpacity);
   save.addEventListener("click", () => {
     if (!save.disabled) download(preview.firstElementChild.outerHTML, "image/svg+xml", "confronto-bikecraft.svg");
+  });
+  saveDeltas.addEventListener("click", () => {
+    if (!saveDeltas.disabled) download(result.csv, "text/csv;charset=utf-8", "differenze-revisioni.csv");
   });
   return {setReady(ready) { entry.disabled = !ready; }};
 }

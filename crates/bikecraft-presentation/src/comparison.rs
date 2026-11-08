@@ -3,7 +3,7 @@ use super::{
     preview_inner,
     sheet::{document_revision, Style},
 };
-use bikecraft_core::{CoreError, CoreResult, Resources};
+use bikecraft_core::{write_csv_row, CoreError, CoreResult, Resources};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -97,6 +97,35 @@ fn deltas(current: &Value, reference: &Value) -> Vec<Value> {
     }).collect()
 }
 
+fn delta_csv(current: &Value, reference: &Value, anchor: &str, deltas: &[Value]) -> String {
+    let mut csv = "reference_project,reference_revision,current_project,current_revision,anchor,field,label,unit,reference,current,delta\r\n".to_owned();
+    let metadata = [
+        &reference["project"],
+        &reference["revision"],
+        &current["project"],
+        &current["revision"],
+    ]
+    .map(|value| value.as_str().expect("comparison metadata"));
+    for row in deltas {
+        let labels = [&row["id"], &row["label"], &row["unit"]]
+            .map(|value| value.as_str().expect("comparison label"));
+        let numbers = [&row["reference"], &row["current"], &row["delta"]].map(|value| {
+            let value = value.as_f64().expect("comparison measurement");
+            format!("{:.6}", if value.abs() < 0.0000005 { 0. } else { value })
+        });
+        write_csv_row(
+            &mut csv,
+            metadata
+                .into_iter()
+                .chain([anchor])
+                .chain(labels)
+                .map(str::to_owned)
+                .chain(numbers),
+        );
+    }
+    csv
+}
+
 pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     let fields = payload
         .as_object()
@@ -148,9 +177,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" role="img" aria-label="Confronto geometrico"><defs><filter id="reference-color" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .38 0 0 0 0 .23 0 0 0 0 .60 0 0 0 1 0"/></filter></defs><g data-comparison-layer="reference" filter="url(#reference-color)" opacity=".55">{reference_svg}</g><g data-comparison-layer="current">{current_svg}</g></svg>"##
     );
+    let deltas = deltas(&current_rendered, &reference_rendered);
+    let csv = delta_csv(&current, &reference, anchor, &deltas);
     Ok(json!({
         "view_box":bounds, "current":current, "reference":reference, "anchor":anchor,
-        "reference_offset_mm":[dx,dz], "svg":svg, "deltas":deltas(&current_rendered,&reference_rendered),
+        "reference_offset_mm":[dx,dz], "svg":svg, "deltas":deltas, "csv":csv,
     }))
 }
 

@@ -623,3 +623,10 @@ Il dettaglio **Crea un template dal progetto** include **Tavola e cartiglio**. I
 In **Confronta → Foto calibrata**, **Template di calibrazione** parte chiuso e compare dopo l’apertura della foto. Il download si attiva dopo una calibrazione applicata. Il recupero indica se riaprire la foto originale o correggere il file. Un errore conserva l’allineamento precedente e permette di riprovare. [Contratto](drawing-comparison.md#template-della-foto-calibrata)
 
 Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, foto originale rinominata, rifiuto di punti coincidenti e conservazione dell’ultima calibrazione. Le prove Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+
+### CSV delle differenze tra revisioni
+
+**Scarica differenze CSV** è in **Confronta → Quote a confronto**, inizialmente chiuso. Il comando è disponibile quando ci sono due revisioni valide e il confronto è pronto. Il CSV contiene le righe della vista e identifica entrambe le revisioni con l’impronta completa. Se il file di riferimento è invalido, Studio conserva il confronto precedente. [Contratto](drawing-comparison.md#esportare-le-differenze)
+
+Verificati recupero da riferimento invalido e download da tastiera su desktop, 390 px, reflow e zoom reale al 200%. Il CSV è stato letto con un parser indipendente e confrontato con CLI e MCP. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

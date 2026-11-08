@@ -53,7 +53,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `drawing_batch` | pages e formato SVG o PDF | Archivio ZIP con una tavola per elemento e indice con revisioni. [Contratto](specs/drawing-sheet.md#esportazione-in-blocco) |
 | `construction_fields` | — | Quote di costruzione, unità e colonne predefinite. [Contratto](specs/construction-table.md) |
 | `construction_table` | documents, fields facoltativo | CSV configurabile e righe strutturate con revisione per 1–1000 progetti. [Contratto](specs/construction-table.md) |
-| `drawing_compare` | current, reference e anchor facoltativi | Livelli laterali, revisioni, allineamento e differenze di quota. [Contratto](specs/drawing-comparison.md) |
+| `drawing_compare` | current, reference e anchor facoltativi | Livelli laterali, revisioni, allineamento e differenze di quota. Con un riferimento include il CSV delle differenze. [Contratto](specs/drawing-comparison.md) |
 | `photo_calibration` | dimensioni, due punti in pixel e due punti X/Z | Matrice di similarità per sovrapporre la foto. [Contratto](specs/drawing-comparison.md#calibrazione) |
 | `morph_gif` | start, end e impostazioni facoltative | GIF geometrico in Base64 con revisioni e quote campionate. [Contratto](specs/drawing-morph.md) |
 | `rider_gif` | document, configuration, phase_deg, frame_count, width_px, delay_ms e repeat facoltativi | GIF laterale di un giro con revisione, configurazione effettiva, camera e fasi campionate. [Contratto](specs/drawing-morph.md#gif-della-pedalata) |
