@@ -1058,10 +1058,13 @@ fn render(
                 ("front", front_ax, fr, spec.front_bsd),
             ] {
                 write!(m, r#"<g data-wheel="wheel.{position}">"#).unwrap();
+                m.push_str(r#"<g data-wheel-part="tire">"#);
                 ring(&mut m, ax, true, r, "#bccac1", 3., "none", "");
+                m.push_str(r#"</g><g data-wheel-part="rim">"#);
                 ring(&mut m, ax, true, bsd / 2., "#dce5de", 1.5, "none", "");
+                m.push_str(r#"</g><g data-wheel-part="hub">"#);
                 ring(&mut m, ax, true, 7., "#657568", 2., "#fff", "");
-                m.push_str("</g>");
+                m.push_str("</g></g>");
             }
         }
         if let Some(f) = front {
@@ -1495,7 +1498,7 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     let font = style.font(15.);
     let bar_width = style.length((l[1] - r[1]).abs(), 1);
     let stem_reach = style.length(bar[0] - stem[0], 1);
-    write!(m,"<g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\">Larghezza {bar_width}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">Avanc. attacco {stem_reach}</text></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
+    write!(m,"<g data-view-part=\"dimensions\"><g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\">Larghezza {bar_width}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">Avanc. attacco {stem_reach}</text></g></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
     let (x0, x1, y1) = if style.scale.is_some() {
         let center = (stem[0] + bar[0]) / 2.;
         let half_label = font * (stem_reach.chars().count() + 15) as f64 / 2.;

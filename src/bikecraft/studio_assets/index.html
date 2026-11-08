@@ -139,10 +139,14 @@
           <label id="drawing-parts-separate-row" hidden>
             <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
             <span id="drawing-parts-separate-name">Filtri separati per la pianta</span>
-            <small id="drawing-parts-separate-help">La pianta può conservare spunte diverse dalla vista laterale.</small>
+            <small id="drawing-parts-separate-help">Questa proiezione può conservare filtri e dettagli propri.</small>
           </label>
+          <div class="actions" role="group" aria-label="Preset di visibilità">
+            <button id="drawing-parts-frame" type="button" disabled>Telaio e forcella</button>
+            <button id="drawing-parts-reset" type="button" disabled>Ripristina visibilità</button>
+          </div>
+          <p id="drawing-parts-status" role="status"></p>
           <div class="drawing-part-groups"></div>
-          <div class="actions"><button type="button" disabled>Ripristina visibilità</button></div>
         </details>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0"></div>
         <div class="board-caption" id="caption">Il disegno sarà disponibile quando il motore di calcolo è pronto.</div>

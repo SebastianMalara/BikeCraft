@@ -449,10 +449,13 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             for position, axle, radius, bsd in (("rear", rear, rear_radius, spec.rear_bsd),
                                                ("front", front, front_radius, spec.front_bsd)):
                 markup.append(f'<g data-wheel="wheel.{position}">')
+                markup.append('<g data-wheel-part="tire">')
                 ring(axle, radius, "#bccac1", 3)
+                markup.append('</g><g data-wheel-part="rim">')
                 ring(axle, bsd / 2, "#dce5de", 1.5)
+                markup.append('</g><g data-wheel-part="hub">')
                 ring(axle, 7, "#657568", 2, "#fff")
-                markup.append("</g>")
+                markup.append("</g></g>")
         if front_end:
             for component in front_end["primitives"]:
                 if component["kind"] != "cylinder": raise ValueError("Unsupported front-end primitive")
@@ -615,14 +618,14 @@ def draw_cockpit(spec, front_end):
     # Lines indicate projected width between left/right endpoints (or drop-bar shoulders) and
     # horizontal stem-center to bar-center reach (not stem centerline length).
     ly, ry = -left[1], -right[1]
-    markup.append(f'<g fill="none" stroke="#657568" stroke-width="1.5">'
+    markup.append(f'<g data-view-part="dimensions"><g fill="none" stroke="#657568" stroke-width="1.5">'
                   f'<path d="M {dim_x:.3f} {ly:.3f} V {ry:.3f} M {dim_x-5:.3f} {ly:.3f} h 10 '
                   f'M {dim_x-5:.3f} {ry:.3f} h 10 M {stem[0]:.3f} {dim_y:.3f} H {bar[0]:.3f} '
                   f'M {stem[0]:.3f} {dim_y-5:.3f} v 10 M {bar[0]:.3f} {dim_y-5:.3f} v 10"/></g>')
     markup.append(f'<g fill="#324539" font-family="system-ui" font-size="15">'
                   f'<text x="{dim_x+8:.3f}" y="{(ly+ry)/2:.3f}">Larghezza {width:.1f} mm</text>'
                   f'<text x="{(stem[0]+bar[0])/2:.3f}" y="{dim_y+20:.3f}" text-anchor="middle">'
-                  f'Avanc. attacco {reach:.1f} mm</text></g>')
+                  f'Avanc. attacco {reach:.1f} mm</text></g></g>')
     box = ' '.join(f'{n:.3f}' for n in bounds)
     title = 'Cockpit in pianta'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'

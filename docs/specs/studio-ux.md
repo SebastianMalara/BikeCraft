@@ -585,3 +585,10 @@ Verificati tastiera, valori fuori intervallo e correzione, fase e busto della bo
 **Tubi e costruzione → Sgolature → Studia una giunzione** mostra le dimensioni della sezione ovale nel risultato. **Diametri dello sterzo per la dima** compare solo per le giunzioni allo sterzo e resta chiuso all’apertura. Il comando di studio attiva i due diametri in millimetri. Modificarli invalida l’anteprima precedente. Anteprima e file usano gli stessi valori. L’applicazione al modello 3D è disponibile con le quote del progetto.
 
 Verificati tastiera, limite del diametro, correzione, riuso dei diametri nel PDF, cambio giunzione, ritorno del focus, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-templates.md) · [Dialogo a 390 px](../images/miter-oval-mobile.png)
+
+
+### Preset e dettaglio della visibilità
+
+**Parti visibili** parte chiuso. Chi ispeziona il telaio può applicare **Telaio e forcella** e ritrovare le spunte aggiornate. **Ripristina visibilità** riporta tutte le proiezioni ai valori iniziali. I due comandi annunciano l’esito. I dettagli delle ruote appaiono accanto alle spunte pertinenti e mantengono il valore quando la ruota è nascosta. Le piante possono usare filtri distinti. La pianta cockpit espone **Quote geometriche** per larghezza e avancentro dell’attacco. Le scelte cambiano lo SVG esportato e restano nella sessione di Studio. [Contratto](drawing-view.md#parti-visibili)
+
+La prova browser copre preset e recupero, selezione da tastiera dei livelli ruota, cambio e ripristino dei profili, riapertura del JSON, SVG filtrato e tavola con geometria intera. Il layout è verificato a 1366 e 390 px, a 720 px di reflow e a zoom reale 200% in Chromium. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

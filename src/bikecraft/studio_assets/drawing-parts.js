@@ -14,6 +14,8 @@ const partGroups = [
     ["Fodero basso destro", '[data-rear-part="chain_drive"]'],
     ["Forcellino sinistro", '[data-rear-part="dropout_left"]'],
     ["Forcellino destro", '[data-rear-part="dropout_drive"]'],
+    ["Ponticelli", '[data-rear-part="seat_bridge"], [data-rear-part="chain_bridge"]'],
+    ["Tubi aggiuntivi", "[data-extra-tube]"],
   ]],
   ["Ruote", [
     ["Ruota anteriore", '[data-wheel="wheel.front"]', "front"],
@@ -57,21 +59,25 @@ const partGroups = [
 export function bindDrawingParts(drawing, panel, applyWheels) {
   const parts = [];
   const wheels = new Map();
-  const sharedHidden = new Set();
-  let rearHidden;
+  const shared = {hidden: new Set(), wheelDetails: new Map()};
+  const separateProfiles = new Map();
+  const separatedViews = new Set();
   let view;
   const separateRow = panel.querySelector("#drawing-parts-separate-row");
   const separate = separateRow.querySelector("input");
-  const reset = panel.querySelector("button");
+  const separateName = panel.querySelector("#drawing-parts-separate-name");
+  const bareFrame = panel.querySelector("#drawing-parts-frame");
+  const reset = panel.querySelector("#drawing-parts-reset");
+  const status = panel.querySelector("#drawing-parts-status");
   const groups = panel.querySelector(".drawing-part-groups");
   const overlayHint = panel.querySelector("#drawing-parts-overlay-hint");
   const fieldsets = [];
   let ready = false;
   let defaultGrid = drawing.dataset.grid !== "hide";
-  for (const [name, entries] of partGroups) {
+  for (const [groupName, entries] of partGroups) {
     const fieldset = document.createElement("fieldset");
     const legend = document.createElement("legend");
-    legend.textContent = name;
+    legend.textContent = groupName;
     fieldset.append(legend);
     groups.append(fieldset);
     fieldsets.push(fieldset);
@@ -82,37 +88,73 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
       input.checked = true;
       label.append(input, name);
       fieldset.append(label);
-      const part = {selector, wheel, input, label, nodes: []};
+      const part = {selector, wheel, input, label, nodes: [],
+        reference: groupName === "Riferimenti", keepForFrame: groupName === "Telaio" || name === "Forcella"};
       parts.push(part);
-      if (wheel) wheels.set(wheel, part);
+      if (wheel) {
+        const detailLabel = document.createElement("label");
+        detailLabel.className = "wheel-drawing-detail";
+        detailLabel.textContent = wheel === "front" ? "Dettaglio anteriore" : "Dettaglio posteriore";
+        const detail = document.createElement("select");
+        for (const [value, text] of [
+          ["complete", "Completa"],
+          ["rim", "Gomma e cerchio"],
+          ["tire", "Solo pneumatico"],
+        ]) {
+          detail.add(new Option(text, value));
+        }
+        detailLabel.append(detail);
+        fieldset.append(detailLabel);
+        Object.assign(part, {detail, detailLabel, segments: []});
+        wheels.set(wheel, part);
+        detail.addEventListener("change", () => {
+          status.textContent = "";
+          activeProfile().wheelDetails.set(wheel, detail.value);
+          applyWheelDetail(part);
+        });
+      }
       input.addEventListener("change", () => setPartVisible(part, input.checked));
     }
   }
 
-  function hiddenParts() {
-    return view === "top" && separate.checked ? rearHidden : sharedHidden;
+  function activeProfile() {
+    return separatedViews.has(view) ? separateProfiles.get(view) : shared;
   }
 
   function apply({selector, input, nodes}) {
-    input.checked = !hiddenParts().has(selector);
+    input.checked = !activeProfile().hidden.has(selector);
     for (const node of nodes) {
       if (input.checked) node.removeAttribute("display");
       else node.setAttribute("display", "none");
     }
   }
 
+  function applyWheelDetail({detail, wheel, segments, input}) {
+    detail.value = activeProfile().wheelDetails.get(wheel) ?? "complete";
+    detail.disabled = !ready || !input.checked;
+    for (const node of segments) {
+      const role = node.dataset.wheelPart;
+      const visible = detail.value === "complete" || role === "tire" ||
+        (detail.value === "rim" && role === "rim");
+      if (visible) node.removeAttribute("display");
+      else node.setAttribute("display", "none");
+    }
+  }
+
   function syncVisibility() {
     const visibility = {};
-    for (const [position, {input, selector}] of wheels) {
-      input.checked = !hiddenParts().has(selector);
-      visibility[position] = input.checked;
+    for (const [position, part] of wheels) {
+      part.input.checked = !activeProfile().hidden.has(part.selector);
+      visibility[position] = part.input.checked;
+      applyWheelDetail(part);
     }
     applyWheels(visibility);
   }
 
   function setPartVisible(part, visible) {
-    if (visible) hiddenParts().delete(part.selector);
-    else hiddenParts().add(part.selector);
+    status.textContent = "";
+    if (visible) activeProfile().hidden.delete(part.selector);
+    else activeProfile().hidden.add(part.selector);
     if (part.wheel) syncVisibility();
     else apply(part);
   }
@@ -125,7 +167,15 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   }
 
   separate.addEventListener("change", () => {
-    if (separate.checked && !rearHidden) rearHidden = new Set(sharedHidden);
+    if (separate.checked) {
+      if (!separateProfiles.has(view)) {
+        separateProfiles.set(view, {hidden: new Set(shared.hidden), wheelDetails: new Map(shared.wheelDetails)});
+      }
+      separatedViews.add(view);
+    } else {
+      separatedViews.delete(view);
+    }
+    status.textContent = "";
     applyAll();
   });
 
@@ -133,14 +183,16 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     ready = next;
     const clearPlan = drawing.dataset.rearClearPlan === "true";
     let showHint = false;
-    for (const {nodes, input, label} of parts) {
+    for (const {nodes, input, label, detail} of parts) {
       const suppressed = clearPlan && nodes.some(node => node.matches("[data-seating], [data-drivetrain]"));
       input.disabled = !ready || suppressed;
+      if (detail) detail.disabled = !ready || !input.checked;
       if (suppressed && !label.hidden) showHint = true;
     }
     overlayHint.hidden = !showHint;
     separate.disabled = !ready;
     reset.disabled = !ready;
+    bareFrame.disabled = !ready;
   }
 
   function applyDefaultGrid(filters) {
@@ -150,29 +202,52 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
 
   function render(nextView, resetInputs) {
     view = nextView;
-    separateRow.hidden = view !== "top";
     if (resetInputs) {
-      sharedHidden.clear();
-      applyDefaultGrid(sharedHidden);
-      rearHidden = undefined;
-      separate.checked = false;
+      resetProfile(shared);
+      separateProfiles.clear();
+      separatedViews.clear();
     }
+    status.textContent = "";
+    separateRow.hidden = view === "side";
+    separateName.textContent = view === "cockpit" ? "Filtri separati per il cockpit" : "Filtri separati per la pianta";
+    separate.checked = separatedViews.has(view);
     for (const part of parts) {
       part.nodes = Array.from(drawing.querySelectorAll(part.selector));
       part.label.hidden = !part.nodes.length;
+      if (part.wheel) {
+        part.segments = part.nodes.flatMap(node => [...node.querySelectorAll("[data-wheel-part]")]);
+        part.detailLabel.hidden = !part.segments.some(node => node.dataset.wheelPart !== "tire");
+      }
     }
     for (const fieldset of fieldsets) fieldset.hidden = !fieldset.querySelector("label:not([hidden])");
     panel.hidden = fieldsets.every(fieldset => fieldset.hidden);
+    bareFrame.hidden = !parts.some(part => part.keepForFrame && part.nodes.length);
     applyAll();
     setReady(ready);
   }
 
-  reset.addEventListener("click", () => {
-    sharedHidden.clear();
-    rearHidden?.clear();
-    applyDefaultGrid(sharedHidden);
-    if (rearHidden) applyDefaultGrid(rearHidden);
+  function resetProfile(profile) {
+    profile.hidden.clear();
+    profile.wheelDetails.clear();
+    applyDefaultGrid(profile.hidden);
+  }
+
+  bareFrame.addEventListener("click", () => {
+    const {hidden} = activeProfile();
+    for (const {selector, reference, keepForFrame} of parts) {
+      if (reference) continue;
+      if (keepForFrame) hidden.delete(selector);
+      else hidden.add(selector);
+    }
     applyAll();
+    status.textContent = "Preset Telaio e forcella applicato.";
+  });
+
+  reset.addEventListener("click", () => {
+    resetProfile(shared);
+    for (const profile of separateProfiles.values()) resetProfile(profile);
+    applyAll();
+    status.textContent = "Visibilità predefinita ripristinata in tutte le viste.";
   });
 
   return {
@@ -181,8 +256,8 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     setDefaultGrid(visible) {
       if (defaultGrid === visible) return;
       defaultGrid = visible;
-      applyDefaultGrid(sharedHidden);
-      if (rearHidden) applyDefaultGrid(rearHidden);
+      applyDefaultGrid(shared.hidden);
+      for (const profile of separateProfiles.values()) applyDefaultGrid(profile.hidden);
       applyAll();
     },
     setWheelVisible: (position, visible) => setPartVisible(wheels.get(position), visible),

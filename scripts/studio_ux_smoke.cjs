@@ -3266,6 +3266,16 @@ async function exerciseDrawingParts(page) {
   assert.equal(await parts.evaluate(el=>el.open),false);
   await parts.locator('summary').press('Enter');
   const framing = await svg.getAttribute('viewBox');
+  const frontDetail = parts.getByLabel('Dettaglio anteriore');
+  const frontSegment = role => frontWheel.locator(`[data-wheel-part="${role}"]`);
+  const rearSegment = role => rearWheel.locator(`[data-wheel-part="${role}"]`);
+  assert.equal(await frontDetail.inputValue(),'complete');
+  await frontDetail.press('s');
+  assert.equal(await frontDetail.inputValue(),'tire');
+  assert.equal(await frontSegment('tire').getAttribute('display'),null);
+  assert.equal(await frontSegment('rim').getAttribute('display'),'none');
+  assert.equal(await frontSegment('hub').getAttribute('display'),'none');
+  assert.equal(await rearSegment('hub').getAttribute('display'),null);
   await head.press('Space');
   await rear.press('Space');
   await parts.getByRole('checkbox',{name:'Griglia'}).press('Space');
@@ -3291,6 +3301,8 @@ async function exerciseDrawingParts(page) {
   const exported = await fs.readFile(await file.path(),'utf8');
   assert.match(exported,/<g data-view-part="head_tube" display="none"/);
   assert.match(exported,/<g data-wheel="wheel.rear" visibility="hidden"/);
+  assert.match(exported,/<g data-wheel="wheel.front" visibility="visible"><g data-wheel-part="tire"><circle/);
+  assert.match(exported,/<g data-wheel-part="rim" display="none"/);
   async function raster() {
     await exportDialog.locator('#drawing-export-raster > summary').press('Enter');
     const [image] = await Promise.all([page.waitForEvent('download'),
@@ -3330,6 +3342,69 @@ async function exerciseDrawingParts(page) {
   await inspectorRear.press('Space');
   assert.equal(await rear.isChecked(),true);
   assert.equal(await rearWheel.getAttribute('visibility'),'visible');
+
+  const rearDetail = parts.getByLabel('Dettaglio posteriore');
+  await rearDetail.press('g');
+  assert.equal(await rearDetail.inputValue(),'rim');
+  assert.equal(await rearSegment('rim').getAttribute('display'),null);
+  assert.equal(await rearSegment('hub').getAttribute('display'),'none');
+  await rear.press('Space');
+  assert.equal(await rearDetail.isDisabled(),true);
+  await inspectorRear.press('Space');
+  assert.equal(await rearDetail.inputValue(),'rim');
+
+  await selectView('top');
+  const separateRear = parts.getByRole('checkbox',{name:'Filtri separati per la pianta'});
+  await separateRear.press('Space');
+  assert.equal(await rearDetail.inputValue(),'rim');
+  await rearDetail.selectOption('tire');
+  assert.equal(await rearSegment('rim').getAttribute('display'),'none');
+  await selectView('side');
+  assert.equal(await rearDetail.inputValue(),'rim');
+
+  await selectView('cockpit');
+  const separateCockpit = parts.getByRole('checkbox',{name:'Filtri separati per il cockpit'});
+  const bar = parts.getByRole('checkbox',{name:'Manubrio',exact:true});
+  const framePreset = parts.getByRole('button',{name:'Telaio e forcella',exact:true});
+  assert.equal(await framePreset.isVisible(),false);
+  await separateCockpit.press('Space');
+  await bar.press('Space');
+  const dimensions = parts.getByRole('checkbox',{name:'Quote geometriche'});
+  await dimensions.press('Space');
+  assert.equal(await svg.locator('[data-view-part="dimensions"]').getAttribute('display'),'none');
+  await selectView('side');
+  assert.equal(await dimensions.isChecked(),true);
+  assert.equal(await bar.isChecked(),true);
+  await head.press('Space');
+  await framePreset.press('Enter');
+  await parts.getByRole('status').filter({hasText:'Preset Telaio e forcella applicato'}).waitFor();
+  assert.equal(await head.isChecked(),true);
+  assert.equal(await bar.isChecked(),false);
+  assert.equal(await rear.isChecked(),false);
+  assert.equal(await frontWheel.getAttribute('visibility'),'hidden');
+  assert.equal(await svg.locator('[data-component="fork"]').first().getAttribute('display'),null);
+  await assertNoHorizontalOverflow(page);
+  await parts.screenshot({path:path.join(artifacts,'bikecraft-ux-display-preset.png')});
+  await selectView('top');
+  assert.equal(await rearDetail.inputValue(),'tire');
+  assert.equal(await rear.isChecked(),true);
+  await selectView('cockpit');
+  assert.equal(await bar.isChecked(),false);
+  await separateCockpit.press('Space');
+  assert.equal(await bar.isChecked(),false);
+  await selectView('side');
+  await parts.getByRole('button',{name:'Ripristina visibilità'}).press('Enter');
+  assert.equal(await rearDetail.inputValue(),'complete');
+  assert.equal(await bar.isChecked(),true);
+  await selectView('top');
+  assert.equal(await separateRear.isChecked(),true);
+  assert.equal(await rearDetail.inputValue(),'complete');
+
+  const assembly = await save();
+  await page.locator('#file').setInputFiles({name:'reopen.json',mimeType:'application/json',buffer:Buffer.from(assembly)});
+  await page.waitForFunction(() => document.querySelector('#drawing-parts-separate-row input').checked === false);
+  assert.equal(await save(),assembly);
+  await selectView('side');
 }
 
 async function exerciseRearAuxiliary(page) {

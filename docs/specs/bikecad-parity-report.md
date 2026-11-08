@@ -441,7 +441,7 @@ Per P76 e P77 le regressioni Studio coprono apertura, salvataggio JSON e riapert
 
 ## Incremento BC-018 · Visibilità delle parti
 
-P79 passa a parziale nel report di implementazione. Studio filtra i componenti disegnati, quote, griglia e maniglie. La visibilità delle ruote è sincronizzata con l’ispettore. I filtri lasciano invariata la revisione, accompagnano l’export del disegno e si azzerano all’apertura di un progetto. Le tavole usano la geometria del progetto. Restano livelli di dettaglio delle ruote, preset, profili indipendenti per tutte le proiezioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#parti-visibili) · [Guida BikeCAD](https://bikecad.ca/display_dialog_box)
+P79 resta parziale nel report di implementazione. Studio filtra i componenti disegnati, quote, griglia e maniglie. Il preset Telaio e forcella agisce sul profilo attivo. Ogni ruota può essere nascosta o mostrata con tre livelli di dettaglio, compreso il solo pneumatico documentato in Pro 24. Pianta carro e cockpit possono conservare filtri indipendenti. La visibilità delle ruote è sincronizzata con l’ispettore. I filtri lasciano invariata la revisione, accompagnano l’export del disegno e si azzerano all’apertura di un progetto. Le tavole usano la geometria del progetto. Restano template personali persistenti, altri controlli granulari e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#parti-visibili) · [Guida BikeCAD](https://www.bikecad.ca/display_dialog_box) · [Note Pro 24](https://bikecad.ca/version_24)
 
 ## Incremento BC-018 · Vista ausiliaria del carro
 
