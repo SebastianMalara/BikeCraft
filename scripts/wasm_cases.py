@@ -707,10 +707,13 @@ def main():
         'seat_tube':tubing_stock('oval', [(0,30,46,1,0),(1000,44,36,1,0)], roll_deg=31,
             bends=[{'fraction':.3,'offset_mm':17,'radius_mm':45}])}
     aero_gap = copy.deepcopy(straight_gap)
-    aero_gap['geometry']['tube_overrides'] = {'seat_tube':tubing_stock('aero', [(0,30,46,1,0),(1000,30,46,1,0)])}
+    aero_gap['geometry']['tube_overrides'] = {
+        'seat_tube':tubing_stock('aero', [(0,30,39,1,0),(1000,30,60,1,0)], roll_deg=60,
+            bends=[{'fraction':.4,'offset_mm':17,'radius_mm':48}])}
     add('rear-gap-oval-coupled', 'project.geometry', {'document':oval_gap,'mode':'reach_stack',
         'values':{**gap_values,'bb_height':300}})
-    add('rear-gap-aero-unsupported', 'project.geometry', {'document':aero_gap,'mode':'reach_stack','values':gap_values})
+    add('rear-gap-aero-coupled', 'project.geometry', {'document':aero_gap,'mode':'reach_stack',
+        'values':{**gap_values,'bb_height':300}})
     add('rear-gap-overlap', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, 'rear_wheel_gap':-1}})
     for label, extra in [('unreachable', {'rear_wheel_gap':-10000}),
                          ('boolean', {'rear_wheel_gap':True}), ('overconstrained', {'chainstay':430})]:
@@ -722,7 +725,7 @@ def main():
         'wheel_changes':{'rear':{'tire_height_mm':60}}})
     native_gap_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
                         'rear-gap-coupled-unreachable': False, 'rear-gap-oval-coupled': True,
-                        'rear-gap-aero-unsupported': False}
+                        'rear-gap-aero-coupled': True}
     add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
     add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
@@ -858,8 +861,9 @@ def main():
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
     from bikecraft.native_runtime import execute as native_execute, preview as native_preview
-    previews.append({'label':'rear-gap-oval-side','document':oval_gap,'view':'side',
-                     'python':native_preview(oval_gap,'side')})
+    for label, document in [('oval',oval_gap),('aero',aero_gap)]:
+        previews.append({'label':f'rear-gap-{label}-side','document':document,'view':'side',
+                         'python':native_preview(document,'side')})
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'python':native_preview(annotated,'side')})

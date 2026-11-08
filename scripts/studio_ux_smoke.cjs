@@ -4834,14 +4834,27 @@ async function exerciseRearWheelGap(page) {
     path:path.join(artifacts,'bikecraft-ux-shaped-gap-mobile.png'),
   });
   await edit(() => page.locator('#undo-edit').press('Enter'));
-  for (const station of seatTube.stations) {
-    Object.assign(station,{kind:'aero',width_mm:30,height_mm:45});
+  seatTube.roll_deg = 120;
+  for (const [index, station] of seatTube.stations.entries()) {
+    Object.assign(station,{kind:'aero',width_mm:30,height_mm:40 + index * 10});
   }
-  const unsupported = await loadShaped('piantone-aero.json');
+  const aero = await loadShaped('piantone-aero.json');
+  assert.equal(aero.controls.rear_wheel_gap_detail.outline_error_bound_mm,.01);
+  assert.equal(await input.isEditable(),true);
+  const aeroTarget = Math.round(aero.controls[gapKey] + 4);
+  const aeroEdited = await edit(() => input.fill(String(aeroTarget)));
+  assert.ok(Math.abs(aeroEdited.controls[gapKey] - aeroTarget) < 1e-6);
+  assert.ok(Math.abs(aeroEdited.controls.bb_height - aero.controls.bb_height) < 1e-6);
+  await input.locator('xpath=ancestor::section[1]').screenshot({
+    path:path.join(artifacts,'bikecraft-ux-aero-gap-mobile.png'),
+  });
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  Object.assign(shaped.geometry,{chainstay:205,seat_angle:55,bb_drop:120});
+  const unsupported = await loadShaped('asse-avanzato.json');
   assert.equal(unsupported.controls[gapKey], null);
   assert.equal(unsupported.constraints.rear_mode, gapKey);
   assert.equal(await input.isVisible(), false);
-  assert.match(await hint.textContent(), /tondo, ovale o rettangolare.*scegli Carro diretto/);
+  assert.match(await hint.textContent(), /asse posteriore deve trovarsi dietro.*scegli Carro diretto/);
   if (await details.getAttribute('open') === null) await details.locator('summary').press('Enter');
   const fallback = await edit(() => mode.selectOption('chainstay'));
   assert.deepEqual(fallback.document.geometry, unsupported.document.geometry);

@@ -1921,7 +1921,6 @@ rearGapHint.className = "dimension-hint";
 const rearGapStudy = "Distanza minima in vista laterale tra la gomma circolare di studio e il piantone o la scatola del movimento centrale.";
 const rearGapBodies = new Map([["seat_tube", "piantone"], ["bb_shell", "scatola del movimento centrale"]]);
 const rearGapReasons = new Map([
-  ["Rear wheel gap supports round, oval and rectangular seat tubes", "La misura richiede un piantone tondo, ovale o rettangolare."],
   ["Seat tube outline exceeds the rear gap resolution limit", "La variazione di sezione è troppo rapida per calcolare la distanza con la precisione prevista."],
   ["Seat tube bend radius must exceed its radius", "Il raggio di piega del piantone deve superare il raggio della sua sezione."],
   ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],

@@ -268,7 +268,7 @@ def test_native_coupled_targets_reject_two_distinct_rear_axles():
             'reach':geometry['reach'],'stack':geometry['stack'],'bb_height':310,'rear_wheel_gap':gap}})
 
 
-@pytest.mark.parametrize('kind', ['round', 'oval', 'rectangular'])
+@pytest.mark.parametrize('kind', ['round', 'oval', 'rectangular', 'aero'])
 def test_native_projected_seat_outline_matches_straight_edge(kind):
     from bikecraft.native_runtime import run, preview
     document = run('project.new', {'preset':'gravel'})['document']
@@ -291,6 +291,8 @@ def test_native_projected_seat_outline_matches_straight_edge(kind):
             return (30 + (48-30)*original/1200)/2
         if kind == 'oval':
             return math.hypot(15*math.sin(roll),20*math.cos(roll))
+        if kind == 'aero':
+            return 20*math.cos(roll)
         return 11*math.sin(roll) + 16*math.cos(roll) + 4
 
     start = tuple(v*half_width(0) for v in rearward)
@@ -314,21 +316,22 @@ def test_native_projected_seat_outline_matches_straight_edge(kind):
     assert preview(solved)['controls']['rear_wheel_gap'] == pytest.approx(expected+8,abs=1e-8)
 
 
-def test_native_curved_oval_taper_agrees_with_independent_dense_outline():
+@pytest.mark.parametrize('kind', ['oval', 'aero'])
+def test_native_curved_taper_agrees_with_independent_dense_outline(kind):
     from bikecraft.native_runtime import run, preview
     from bikecraft.tubing import resolve_tube
     bend = {'fraction':.27748613540120515,'offset_mm':-130.04547129612303,'radius_mm':98.27047246246272}
-    tube = stock('oval',widths=(28,52),bends=[bend])
-    tube.update(reverse=True, roll_deg=37)
-    tube['stations'][0]['height_mm'] = 62
-    tube['stations'][1]['height_mm'] = 31
+    tube = stock(kind,widths=(28,52),bends=[bend])
+    tube.update(reverse=True, roll_deg=37 if kind == 'oval' else 124)
+    for station, height in zip(tube['stations'], (62,31) if kind == 'oval' else (64,65), strict=True):
+        station['height_mm'] = height
     document = run('project.new',{'preset':'gravel'})['document']
     geometry = document['geometry']
     geometry.update(seat_length=480, seat_angle=66.60934651264816,bb_drop=-74.20849144232105,
                     chainstay=402.3838794703792,tube_overrides={'seat_tube':tube})
     spec = FrameSpec.model_validate(geometry)
     angle = math.radians(spec.seat_angle)
-    roll = math.radians(37)
+    roll = math.radians(tube['roll_deg'])
     end = [-spec.seat_length*math.cos(angle),0,spec.seat_length*math.sin(angle)]
     resolved = resolve_tube(spec.tube_overrides['seat_tube'],[0,0,0],end)
     axle = (-math.sqrt(spec.chainstay**2-spec.bb_drop**2),spec.bb_drop)
@@ -350,14 +353,20 @@ def test_native_curved_oval_taper_agrees_with_independent_dense_outline():
         for i in range(count+1):
             t = i/count
             material = (1200-40-start-(finish-start)*t)/1200
-            width = math.hypot((28+24*material)*math.sin(roll),(62-31*material)*math.cos(roll))/2
+            a = (28+24*material)/2
+            if kind == 'oval':
+                b = (62-31*material)/2
+                widths = [math.hypot(a*math.sin(roll),b*math.cos(roll))]*2
+            else:
+                b = (64+material)/2
+                widths = [max(a+side*(a-b)*math.cos(roll),side*b*math.cos(roll)) for side in (-1,1)]
             if arc:
                 theta = phase+sweep*t
                 nx,nz = -math.copysign(1,sweep)*math.cos(theta),-math.copysign(1,sweep)*math.sin(theta)
                 center = (cx+radius*math.cos(theta),cz+radius*math.sin(theta))
             else:
                 center = (x0+dx*t,z0+dz*t)
-            for side in (-1,1):
+            for side,width in zip((-1,1),widths,strict=True):
                 point = (center[0]+side*width*nx,center[1]+side*width*nz)
                 dist = math.dist(axle,point)
                 if dist < closest[0]:
@@ -374,3 +383,39 @@ def test_native_curved_oval_taper_agrees_with_independent_dense_outline():
     assert controls['rear_wheel_gap'] == pytest.approx(5,abs=1e-7)
     assert controls['bb_height'] == pytest.approx(300,abs=1e-7)
     assert run('document.normalize',{'document':solved})['document'] == solved
+
+
+@pytest.mark.parametrize('roll,drop,tip_limits', [(60,-60,False),(60,120,True),(120,120,False)])
+def test_native_aero_taper_follows_disc_to_tip_transition(roll, drop, tip_limits):
+    from bikecraft.native_runtime import run, preview
+    document = run('project.new',{'preset':'gravel'})['document']
+    geometry = document['geometry']
+    tube = stock('aero')
+    tube.update(stock_length_mm=500,trim_start_mm=0,roll_deg=roll)
+    tube['stations'][0]['height_mm'] = 38
+    tube['stations'][1].update(s_mm=500,height_mm=68)
+    geometry.update(bb_drop=drop,bb_od=28,tube_overrides={'seat_tube':tube})
+    angle = math.radians(geometry['seat_angle'])
+    axis = (-math.cos(angle),math.sin(angle))
+    rearward = (-math.sin(angle),-math.cos(angle))
+    wheel = (-math.sqrt(geometry['chainstay']**2-drop**2),drop)
+    # At 60°, the rearward disc support is 22.5 - height/4 and the
+    # tip support is height/4. At 120° the rearward disc always governs.
+    if roll == 120:
+        slope,offset = .015,17.
+    elif tip_limits:
+        slope,offset = .015,9.5
+    else:
+        slope,offset = -.015,13.
+    start = tuple(offset*v for v in rearward)
+    direction = tuple(a+slope*n for a,n in zip(axis,rearward,strict=True))
+    station = sum((p-q)*d for p,q,d in zip(wheel,start,direction,strict=True))/sum(d*d for d in direction)
+    assert 0 < station < geometry['seat_length']
+    if roll == 60:
+        assert (38+.06*station > 45) == tip_limits
+    witness = tuple(p+station*d for p,d in zip(start,direction,strict=True))
+    expected = math.dist(wheel,witness) - (geometry['rear_bsd']/2+geometry['rear_tire_height'])
+    detail = preview(document)['controls']['rear_wheel_gap_detail']
+    assert 'outline_error_bound_mm' not in detail
+    assert detail['witness']['body_mm'] == pytest.approx(witness,abs=1e-8)
+    assert detail['rear_wheel_gap_mm'] == pytest.approx(expected,abs=1e-8)

@@ -250,7 +250,9 @@ Verifiche locali: **533 test Python passati, 28 saltati e una vecchia aspettativ
 
 P44 estende la distanza laterale ai piantoni ovali e rettangolari e alle sezioni rastremate, anche sulle pieghe. La proiezione usa la rotazione della sezione e la porzione realmente tagliata del grezzo. Le prove includono un ovale curvo confrontato con un campionamento indipendente, e la combinazione con le altezze P41 e P42. Studio espone il limite di 0,01 mm quando il contorno richiede approssimazione. Il registro diretto resta **1/90**. [Contratto e limiti](rear-wheel-gap.md)
 
-BC-012 resta **parziale e aperta** per i profili aero, le geometrie fuori dal ramo posteriore e i vincoli associativi generali. Nel caso a drop fissato il client MCP reinvia il target per mantenerlo in altre transazioni.
+P44 include la sezione aero a goccia con proiezioni diverse sui due lati. La transizione fra dorso e punta è verificata con testimoni analitici e il profilo curvo con un campionamento indipendente. Il registro diretto resta **1/90**. [Contratto](rear-wheel-gap.md)
+
+BC-012 resta **parziale e aperta** per le geometrie fuori dal ramo posteriore e i vincoli associativi generali. Nel caso a drop fissato il client MCP reinvia il target per mantenerlo in altre transazioni.
 
 ## Incremento BC-012/016 · Posizione sella pilotante
 

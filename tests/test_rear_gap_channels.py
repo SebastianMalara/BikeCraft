@@ -87,11 +87,12 @@ async def test_mcp_gap_discovery_locked_failure_recovery_and_assembly(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_coupled_gap_and_pedal_height_via_cli_and_mcp(tmp_path):
+@pytest.mark.parametrize('kind,roll', [('oval',30),('aero',60)])
+async def test_coupled_gap_and_pedal_height_via_cli_and_mcp(tmp_path, kind, roll):
     from bikecraft.native_runtime import run, preview
     frame = run('project.new', {'preset':'gravel'})['document']
-    frame['geometry']['tube_overrides'] = {'seat_tube':{'source':'Rolled oval test','stock_length_mm':700,
-        'roll_deg':30,'stations':[{'s_mm':s,'kind':'oval','width_mm':30,'height_mm':h,'wall_mm':1}
+    frame['geometry']['tube_overrides'] = {'seat_tube':{'source':'Rolled seat tube test','stock_length_mm':700,
+        'roll_deg':roll,'stations':[{'s_mm':s,'kind':kind,'width_mm':30,'height_mm':h,'wall_mm':1}
             for s,h in ((0,36),(700,45))]}}
     document = run('assembly.drivetrain', {'document':frame})['document']
     source = tmp_path/'assembly.json'

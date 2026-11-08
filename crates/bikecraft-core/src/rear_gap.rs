@@ -4,6 +4,8 @@ use serde_json::{json, Value};
 use std::f64::consts::{PI, TAU};
 
 type P = [f64; 2];
+// For each side, the support is the norm of a two-component vector.
+type Supports = [P; 2];
 const OUTLINE_TOLERANCE_MM: f64 = 0.01;
 const MAX_OUTLINE_EDGES: usize = 1024;
 fn add(a: P, b: P) -> P {
@@ -242,7 +244,7 @@ fn build(spec: &FrameSpec) -> Result<Outline, &'static str> {
         if knots.iter().all(|(_, width)| *width == first) {
             return Ok(Outline::new(
                 spec,
-                constant_edges(segments, norm(first))?,
+                constant_edges(segments, first.map(norm))?,
                 0.,
             ));
         }
@@ -286,15 +288,21 @@ fn build(spec: &FrameSpec) -> Result<Outline, &'static str> {
             )
         }
     };
-    Ok(Outline::new(spec, constant_edges(&segments, radius)?, 0.))
+    Ok(Outline::new(
+        spec,
+        constant_edges(&segments, [radius; 2])?,
+        0.,
+    ))
 }
 
-fn projected_knots(resolved: &Value, roll_deg: f64) -> Result<Vec<(f64, P)>, &'static str> {
+fn projected_knots(resolved: &Value, roll_deg: f64) -> Result<Vec<(f64, Supports)>, &'static str> {
     let (sin, cos) = roll_deg.to_radians().sin_cos();
+    let stations = resolved["stations"].as_array().unwrap();
+    if stations[0]["section"]["kind"] == "aero" {
+        return Ok(aero_knots(stations, cos));
+    }
     let (sin, cos) = (sin.abs(), cos.abs());
-    resolved["stations"]
-        .as_array()
-        .unwrap()
+    stations
         .iter()
         .map(|station| {
             let section = &station["section"];
@@ -307,18 +315,51 @@ fn projected_knots(resolved: &Value, roll_deg: f64) -> Result<Vec<(f64, P)>, &'s
                     let radius = section["corner_radius_mm"].as_f64().unwrap();
                     [(a - radius) * sin + (b - radius) * cos + radius, 0.]
                 }
-                _ => return Err("Rear wheel gap supports round, oval and rectangular seat tubes"),
+                _ => return Err("Seat tube path cannot be resolved"),
             };
-            Ok((station["s_mm"].as_f64().unwrap(), width))
+            Ok((station["s_mm"].as_f64().unwrap(), [width; 2]))
         })
         .collect()
 }
 
+fn aero_knots(stations: &[Value], cos_roll: f64) -> Vec<(f64, Supports)> {
+    // The teardrop is the convex hull of a disc and a tip. Both projected
+    // extrema are maxima of affine functions between stock stations.
+    let disc_and_tip = |station: &Value| {
+        let section = &station["section"];
+        let outer = &section["analytic_profile"]["outer"];
+        let radius = section["width_mm"].as_f64().unwrap() / 2.;
+        let center = outer["center"][1].as_f64().unwrap() * cos_roll;
+        let tip = outer["tip"][1].as_f64().unwrap() * cos_roll;
+        let side = |sign: f64| [radius + sign * center, sign * tip];
+        (station["s_mm"].as_f64().unwrap(), [side(-1.), side(1.)])
+    };
+    let candidates: Vec<_> = stations.iter().map(disc_and_tip).collect();
+    let supports = |sides: Supports| sides.map(|[disc, tip]| [disc.max(tip), 0.]);
+    let mut knots = vec![(candidates[0].0, supports(candidates[0].1))];
+    let tip_side = usize::from(cos_roll >= 0.);
+    for pair in candidates.windows(2) {
+        let [(a, first), (b, last)] = [pair[0], pair[1]];
+        let delta = |sides: Supports| sides[tip_side][1] - sides[tip_side][0];
+        let [lo, hi] = [delta(first), delta(last)];
+        if (lo < 0. && hi > 0.) || (hi < 0. && lo > 0.) {
+            let t = lo / (lo - hi);
+            let s = a + (b - a) * t;
+            if a < s && s < b {
+                let branches = std::array::from_fn(|side| lerp(first[side], last[side], t));
+                knots.push((s, supports(branches)));
+            }
+        }
+        knots.push((b, supports(last)));
+    }
+    knots
+}
+
 // For a rolled ellipse the projected radius is the norm of two linearly
-// interpolated semi-axes. Round and rectangular supports are linear scalars.
+// interpolated semi-axes. The other profiles have piecewise linear supports.
 fn variable_edges(
     segments: &[Value],
-    knots: &[(f64, P)],
+    knots: &[(f64, Supports)],
 ) -> Result<(Vec<Edge>, bool), &'static str> {
     let mut edges = Vec::new();
     let mut first = None;
@@ -336,10 +377,11 @@ fn variable_edges(
                 continue;
             }
             let f = [lo, hi].map(|s| (s - s0) / (s1 - s0));
-            let [qa, qb] = [lo, hi].map(|s| lerp(wa, wb, (s - a) / (b - a)));
+            let [qa, qb]: [Supports; 2] = [lo, hi]
+                .map(|s| std::array::from_fn(|side| lerp(wa[side], wb[side], (s - a) / (b - a))));
             let endpoints = [
-                offset_pair(&centerline, f[0], norm(qa)),
-                offset_pair(&centerline, f[1], norm(qb)),
+                offset_pair(&centerline, f[0], qa.map(norm)),
+                offset_pair(&centerline, f[1], qb.map(norm)),
             ];
             first.get_or_insert(endpoints[0]);
             last = Some(endpoints[1]);
@@ -351,10 +393,10 @@ fn variable_edges(
             } = centerline
             {
                 if qa == qb {
-                    for sign in [-1., 1.] {
+                    for (side, sign) in [-1., 1.].into_iter().enumerate() {
                         edges.push(Edge::Arc {
                             center,
-                            r: r - sweep.signum() * sign * norm(qa),
+                            r: r - sweep.signum() * sign * norm(qa[side]),
                             start: start + sweep * f[0],
                             sweep: sweep * (f[1] - f[0]),
                         });
@@ -362,19 +404,23 @@ fn variable_edges(
                     continue;
                 }
             }
-            let count = subdivision_count(&centerline, f, qa, qb);
+            let count = (0..2)
+                .map(|side| subdivision_count(&centerline, f, qa[side], qb[side]))
+                .max()
+                .unwrap();
             // A valid cut ordinarily needs far fewer pieces. Reject an extreme
             // transition instead of reducing the declared accuracy or stalling Studio.
             if count > MAX_OUTLINE_EDGES.saturating_sub(edges.len()) / 2 {
                 return Err("Seat tube outline exceeds the rear gap resolution limit");
             }
-            approximated |=
-                count > 1 || matches!(centerline, Edge::Arc { .. }) || cross(qa, qb) != 0.;
+            approximated |= count > 1
+                || matches!(centerline, Edge::Arc { .. })
+                || (0..2).any(|side| cross(qa[side], qb[side]) != 0.);
             let mut previous = endpoints[0];
             for i in 1..=count {
                 let t = i as f64 / count as f64;
-                let current =
-                    offset_pair(&centerline, f[0] + t * (f[1] - f[0]), norm(lerp(qa, qb, t)));
+                let widths = std::array::from_fn(|side| norm(lerp(qa[side], qb[side], t)));
+                let current = offset_pair(&centerline, f[0] + t * (f[1] - f[0]), widths);
                 for side in 0..2 {
                     edges.push(Edge::Line(previous[side], current[side]));
                 }
@@ -392,13 +438,13 @@ fn cross(a: P, b: P) -> f64 {
     a[0] * b[1] - a[1] * b[0]
 }
 
-fn offset_pair(path: &Edge, t: f64, width: f64) -> [P; 2] {
+fn offset_pair(path: &Edge, t: f64, widths: P) -> [P; 2] {
     match *path {
         Edge::Line(a, b) => {
             let d = sub(b, a);
-            let n = mul([-d[1], d[0]], width / norm(d));
+            let n = mul([-d[1], d[0]], 1. / norm(d));
             let p = add(a, mul(d, t));
-            [sub(p, n), add(p, n)]
+            [sub(p, mul(n, widths[0])), add(p, mul(n, widths[1]))]
         }
         Edge::Arc {
             center,
@@ -407,7 +453,9 @@ fn offset_pair(path: &Edge, t: f64, width: f64) -> [P; 2] {
             sweep,
         } => {
             let (sin, cos) = (start + sweep * t).sin_cos();
-            [-1., 1.].map(|side| add(center, mul([cos, sin], r - side * sweep.signum() * width)))
+            let sign = sweep.signum();
+            [r + sign * widths[0], r - sign * widths[1]]
+                .map(|rho| add(center, mul([cos, sin], rho)))
         }
     }
 }
@@ -445,14 +493,14 @@ fn path_edge(segment: &Value) -> Edge {
     }
 }
 
-fn constant_edges(segments: &[Value], radius: f64) -> Result<Vec<Edge>, &'static str> {
+fn constant_edges(segments: &[Value], widths: P) -> Result<Vec<Edge>, &'static str> {
     let mut edges = Vec::new();
     let mut first = None;
     let mut last = None;
     for seg in segments {
         let centerline = path_edge(seg);
-        let a = offset_pair(&centerline, 0., radius);
-        let b = offset_pair(&centerline, 1., radius);
+        let a = offset_pair(&centerline, 0., widths);
+        let b = offset_pair(&centerline, 1., widths);
         match centerline {
             Edge::Line(_, _) => {
                 edges.extend((0..2).map(|side| Edge::Line(a[side], b[side])));
@@ -463,10 +511,13 @@ fn constant_edges(segments: &[Value], radius: f64) -> Result<Vec<Edge>, &'static
                 start,
                 sweep,
             } => {
-                if r <= radius + 1e-8 {
+                if r <= widths[0].max(widths[1]) + 1e-8 {
                     return Err("Seat tube bend radius must exceed its radius");
                 }
-                for r in [r - radius, r + radius] {
+                let sign = sweep.signum();
+                let mut radii = [r + sign * widths[0], r - sign * widths[1]];
+                radii.sort_by(f64::total_cmp);
+                for r in radii {
                     edges.push(Edge::Arc {
                         center,
                         r,
@@ -632,12 +683,12 @@ mod tests {
             let start = i as f64 / count as f64;
             let end = (i + 1) as f64 / count as f64;
             let chord = Edge::Line(
-                offset_pair(&path, start, norm(lerp(a, b, start)))[0],
-                offset_pair(&path, end, norm(lerp(a, b, end)))[0],
+                offset_pair(&path, start, [norm(lerp(a, b, start)); 2])[0],
+                offset_pair(&path, end, [norm(lerp(a, b, end)); 2])[0],
             );
             for j in 1..10 {
                 let t = start + (end - start) * j as f64 / 10.;
-                let p = offset_pair(&path, t, norm(lerp(a, b, t)))[0];
+                let p = offset_pair(&path, t, [norm(lerp(a, b, t)); 2])[0];
                 assert!(norm(sub(p, chord.nearest(p))) <= OUTLINE_TOLERANCE_MM);
             }
         }
