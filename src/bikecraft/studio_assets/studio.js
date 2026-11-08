@@ -750,6 +750,14 @@ for (const control of [miterJoint, miterHeadOverride]) {
   });
 }
 for (const field of miterHeadDiameters) field.addEventListener("input", clearMiter);
+const miterErrors = [
+  ["Miter development requires", "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."],
+  ["round seat target", "Per questa dima serve un piantone circolare a diametro esterno costante."],
+  ["straight mating stay segment", "Il tratto del fodero non è risolto. Controlla la posizione dell’attacco."],
+  ["curved mating stay segment end", "Il taglio può raggiungere il bordo della curva. Sposta il ponticello verso il centro della curva del fodero."],
+  ["may reach a mating stay segment end", "Il taglio può raggiungere il bordo del tratto diritto. Sposta il ponticello più lontano dalla curva o dal capo del fodero."],
+  ["cannot prove one continuous cut", "Il taglio continuo non è verificabile. Controlla la sezione, il raggio e la posizione del ponticello."],
+];
 $("#miter-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   clearMiter();
@@ -805,7 +813,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
     miterPreview.hidden = curvedBridge;
     if (curvedBridge) {
       const radius = mm.format(result.source.bend_radius_mm);
-      $("#miter-measurements").textContent = `Raggio ${radius} mm · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
+      const host = result.target.path_kind === "arc" ? ` · fodero curvo R ${mm.format(result.target.radius_mm)} mm` : "";
+      $("#miter-measurements").textContent = `Raggio ${radius} mm${host} · profondità esterna ${low}–${high} mm lungo l’asse curvo dal capo selezionato.`;
       miterResult.hidden = false;
       syncMiterExport();
       resultTitle.focus();
@@ -820,8 +829,9 @@ $("#miter-form").addEventListener("submit", async (event) => {
       : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
     const diameters = result.target.outside_diameters_mm;
     const taperLabel = payload.head_diameters_mm ? "Sterzo di studio" : "Sterzo del progetto";
-    const target = payload.head_diameters_mm || diameters[0] !== diameters[1]
-      ? `${taperLabel} ${diameters.map(mm.format).join(" / ")} mm · ` : "";
+    const target = result.target.path_kind === "arc" ? `Fodero curvo R ${mm.format(result.target.radius_mm)} mm · `
+      : payload.head_diameters_mm || diameters[0] !== diameters[1]
+        ? `${taperLabel} ${diameters.map(mm.format).join(" / ")} mm · ` : "";
     const development = conicalSource ? `Settore conico ${mm.format(section.sector_angle_deg)}°`
       : `Sviluppo ${mm.format(result.wrap_mm)} mm`;
     $("#miter-measurements").textContent = `${source}${target}${development} · profondità esterna ${low}–${high} mm dal centro della giunzione.`;
@@ -843,13 +853,7 @@ $("#miter-form").addEventListener("submit", async (event) => {
   } catch (error) {
     if (!miterDialog.open || requestId !== miterRevision) return;
     if (error instanceof CoreUnavailableError) coreFailed(error);
-    miterStatus.textContent = error.message.includes("Miter development requires")
-      ? "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."
-      : error.message.includes("round seat target")
-        ? "Per questa dima serve un piantone circolare a diametro esterno costante."
-        : error.message.includes("straight mating stay segment")
-          ? "L’attacco del ponticello è su una curva. Spostalo su un tratto diritto del fodero."
-        : error.message;
+    miterStatus.textContent = miterErrors.find(([match]) => error.message.includes(match))?.[1] ?? error.message;
   } finally {
     if (requestId === miterRevision) {
       miterButton.disabled = false;

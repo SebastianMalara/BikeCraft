@@ -742,6 +742,31 @@ pub(crate) fn study_resolved(
         }
     }
     let stay = &frame["rear_triangle"][if bridge { "bridges" } else { "stays" }][role];
+    if bridge && !stay.is_null() {
+        let (family, _) = role.split_once('_').unwrap();
+        let side = if reverse { "left" } else { "drive" };
+        let host = format!("{family}_{side}");
+        let origin = decode_point(&stay[if reverse { "end_mm" } else { "start_mm" }]);
+        let arc = curved_bridge::arc_at(frame, &host, origin);
+        if arc.is_some() || stay["segments"][0]["kind"] == "arc" {
+            let joint = curved_bridge::Joint {
+                name: joint,
+                label,
+                role,
+                host: &host,
+                at_end: reverse,
+            };
+            return curved_bridge::study(
+                frame,
+                stay,
+                joint,
+                arc,
+                measure_volume,
+                export,
+                render_svg,
+            );
+        }
+    }
     let rear_tube;
     let tube = if rear {
         if stay.is_null() {
@@ -761,9 +786,6 @@ pub(crate) fn study_resolved(
             &segments[0]
         };
         if segment["kind"] != "line" {
-            if bridge {
-                return curved_bridge::study(frame, stay, role, joint, reverse, measure_volume);
-            }
             return Err(CoreError::geometry(
                 "Stay miters require a straight terminal segment",
             ));

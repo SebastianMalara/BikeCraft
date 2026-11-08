@@ -72,6 +72,19 @@ def straight_seatstay_volume(stay, topology):
             'geometry_tolerance_mm': tolerance}
 
 
+def arc_path_commands(name, segment):
+    origin = segment['center_mm']
+    x = unit(sub(segment['start_mm'], origin))
+    y = cross(segment['normal'], x)
+    return [
+        _command('sketch.create', name=name, plane={'origin':origin, 'x_dir':x, 'y_dir':y}),
+        _command('sketch.arc.center_point', center=[0, 0], start=[segment['radius_mm'], 0],
+                 sweep=math.degrees(segment['angle_rad']), connect=False),
+        _command('sketch.constraint.fix', entities=['a1'], fixed=True),
+        _command('sketch.finish'),
+    ]
+
+
 def stay_commands(role, stay):
     name = 'rear_' + role
     if 'normal_diameter_mm' in stay and stay['normal_diameter_mm'] != stay['diameter_mm']:
@@ -87,18 +100,13 @@ def stay_commands(role, stay):
             geometry = _command('sketch.line', points=[[0, 0], [norm(sub(segment['end_mm'], origin)), 0]],
                                 ids=['path'], infer=False)
             entities = ['path']
+            commands += [_command('sketch.create', name=sketch,
+                                 plane={'origin': origin, 'x_dir': x, 'y_dir': y}),
+                         geometry, _command('sketch.constraint.fix', entities=entities, fixed=True),
+                         _command('sketch.finish')]
         else:
-            origin = segment['center_mm']
-            x = unit(sub(segment['start_mm'], origin))
-            y = cross(segment['normal'], x)
-            geometry = _command('sketch.arc.center_point', center=[0, 0],
-                                start=[segment['radius_mm'], 0],
-                                sweep=math.degrees(segment['angle_rad']), connect=False)
             entities = ['a1']
-        commands += [_command('sketch.create', name=sketch,
-                             plane={'origin': origin, 'x_dir': x, 'y_dir': y}),
-                     geometry, _command('sketch.constraint.fix', entities=entities, fixed=True),
-                     _command('sketch.finish')]
+            commands.extend(arc_path_commands(sketch, segment))
         options = {'body_name': name} if index == 0 else {'targets': [name]}
         commands.append(_command('solid.pipe', name=f'{name}_pipe_{index}', path_sketch=sketch,
                                  path=entities, diameter=stay['diameter_mm'], wall=stay['wall_mm'],
@@ -326,18 +334,36 @@ def clear_beyond_terminal_segment(stay, target, *, at_end=False):
 
 
 def clear_outside_span(stay, target, lo, hi):
-    """Prove all remaining segments stay clear of a finite cylindrical envelope."""
+    """Prove remaining segments clear of a straight or swept circular envelope."""
     start, end = target['start_mm'], target['end_mm']
-    length = norm(sub(end, start))
-    axis = unit(sub(end, start))
     cutter_radius = target['outside_diameters_mm'][0] / 2
     radius = stay['diameter_mm'] / 2
 
-    def distance(section):
-        relative = sub(section['origin_mm'], start)
-        axial = dot(relative, axis)
-        radial = norm(sub(relative, scale(axis, axial)))
-        return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
+    if target.get('kind') == 'arc':
+        center, normal = target['center_mm'], target['normal']
+        bend = target['radius_mm']
+        start_tangent = cross(normal, sub(start, center))
+        end_tangent = cross(normal, sub(end, center))
+
+        def distance(section):
+            point = section['origin_mm']
+            if dot(sub(point, start), start_tangent) >= 0 and dot(sub(point, end), end_tangent) <= 0:
+                q = sub(point, center)
+                axial = dot(q, normal)
+                radial = norm(sub(q, scale(normal, axial)))
+                centerline = math.hypot(radial-bend, axial)
+            else:
+                centerline = min(math.dist(point, start), math.dist(point, end))
+            return max(0., centerline-cutter_radius)
+    else:
+        length = norm(sub(end, start))
+        axis = unit(sub(end, start))
+
+        def distance(section):
+            relative = sub(section['origin_mm'], start)
+            axial = dot(relative, axis)
+            radial = norm(sub(relative, scale(axis, axial)))
+            return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
 
     # Distance to a solid is 1-Lipschitz. Every point of the path is within
     # half a station interval of one of its two end samples.

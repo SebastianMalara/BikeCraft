@@ -1,13 +1,16 @@
-//! Finite cylindrical cope of a bridge swept along a circular arc.
-use super::{bridge_target, decode_point, Point, Target, EPS, STEPS};
+//! Cope between a rear bridge and a curved stay, or between a curved bridge and a cylinder.
+use super::{bridge_target, decode_point, Export, Point, Section, Target, Template, EPS, STEPS};
+
+mod arc_target;
 use crate::{
-    geometry::{add, cross, dot, scale, sub, unit},
+    geometry::{add, cross, dot, norm, scale, sub, unit},
     CoreError, CoreResult,
 };
+use arc_target::ArcTarget;
 use serde_json::{json, Value};
 use std::f64::consts::TAU;
 
-struct ArcStock {
+struct BridgeStock {
     origin: Point,
     radial: Point,
     tangent: Point,
@@ -18,8 +21,14 @@ struct ArcStock {
     wall: f64,
 }
 
-impl ArcStock {
+impl BridgeStock {
     fn offset(&self, station: f64, u: f64, v: f64) -> Point {
+        if self.radius.is_infinite() {
+            return add(
+                add(scale(self.radial, u), scale(self.normal, v)),
+                scale(self.tangent, station),
+            );
+        }
         let angle = station / self.radius;
         let radius = self.radius + u;
         // cos(angle) - 1 loses the radial change on a very shallow bend.
@@ -30,6 +39,14 @@ impl ArcStock {
                 scale(self.tangent, radius * angle.sin()),
             ),
             scale(self.normal, v),
+        )
+    }
+
+    fn velocity(&self, station: f64, u: f64) -> Point {
+        let (sin, cos) = (station / self.radius).sin_cos();
+        scale(
+            add(scale(self.radial, -sin), scale(self.tangent, cos)),
+            1. + u / self.radius,
         )
     }
 
@@ -93,7 +110,7 @@ impl ArcStock {
         })
     }
 
-    fn volume(&self, target: &Target, limit: f64, angles: u32, layers: u32) -> f64 {
+    fn volume(&self, cut: &impl Fn(f64, f64) -> f64, angles: u32, layers: u32) -> f64 {
         let step = TAU / f64::from(angles);
         let mut volume = 0.;
         for i in 0..angles {
@@ -110,10 +127,7 @@ impl ArcStock {
                     j if j % 2 == 1 => 4.,
                     _ => 2.,
                 };
-                volume += weight
-                    * jacobian
-                    * (1. + u / self.radius)
-                    * self.cut_station(target, limit, u, v);
+                volume += weight * jacobian * (1. + u / self.radius) * cut(u, v);
             }
         }
         volume * step * self.wall / (3. * f64::from(layers))
@@ -137,79 +151,214 @@ fn bisect_exit(mut hi: f64, outside: impl Fn(f64) -> bool) -> f64 {
     hi
 }
 
+pub(super) fn arc_at(frame: &Value, role: &str, origin: Point) -> Option<ArcTarget> {
+    let stay = &frame["rear_triangle"]["stays"][role];
+    for (index, segment) in stay["segments"].as_array()?.iter().enumerate() {
+        if segment["kind"] != "arc" {
+            continue;
+        }
+        let start = decode_point(&segment["start_mm"]);
+        let center = decode_point(&segment["center_mm"]);
+        let normal = decode_point(&segment["normal"]);
+        let radius = segment["radius_mm"].as_f64()?;
+        let angle = segment["angle_rad"].as_f64()?;
+        let rel = sub(origin, center);
+        if dot(rel, normal).abs() > 1e-6 || (norm(rel) - radius).abs() > 1e-6 {
+            continue;
+        }
+        let radial = scale(sub(start, center), 1. / radius);
+        let phase = dot(rel, cross(normal, radial)).atan2(dot(rel, radial));
+        if (-EPS..=angle + EPS).contains(&phase) {
+            return Some(ArcTarget {
+                center,
+                normal,
+                start,
+                end: decode_point(&segment["end_mm"]),
+                bend_radius: radius,
+                angle,
+                tube_radius: stay["diameter_mm"].as_f64()? / 2.,
+                segment_index: index,
+            });
+        }
+    }
+    None
+}
+
+pub(super) struct Joint<'a> {
+    pub name: &'a str,
+    pub label: &'a str,
+    pub role: &'a str,
+    pub host: &'a str,
+    pub at_end: bool,
+}
+
+enum Mating {
+    Line(Target),
+    Arc(ArcTarget),
+}
+
 pub(super) fn study(
     frame: &Value,
     bridge: &Value,
-    role: &str,
-    joint: &str,
-    at_end: bool,
+    joint: Joint<'_>,
+    arc_target: Option<ArcTarget>,
     measure_volume: bool,
+    export: Option<Export>,
+    render_svg: bool,
 ) -> CoreResult<Value> {
+    let Joint {
+        name,
+        label,
+        role,
+        host,
+        at_end,
+    } = joint;
     let segment = &bridge["segments"][0];
-    let origin = decode_point(&bridge[if at_end { "end_mm" } else { "start_mm" }]);
-    let center = decode_point(&segment["center_mm"]);
-    let radial = unit(sub(origin, center))?;
-    let normal = decode_point(&segment["normal"]);
-    let tangent = scale(cross(normal, radial), if at_end { -1. } else { 1. });
+    let [a, b] = ["start_mm", "end_mm"].map(|key| decode_point(&bridge[key]));
+    let [origin, far] = if at_end { [b, a] } else { [a, b] };
     let diameter = bridge["diameter_mm"].as_f64().unwrap();
     let normal_diameter = bridge["normal_diameter_mm"].as_f64().unwrap_or(diameter);
-    let stock = ArcStock {
+    let oval = diameter != normal_diameter;
+    let radius = segment["radius_mm"].as_f64().unwrap_or(f64::INFINITY);
+    let curved = radius.is_finite();
+    let tangent_line = unit(sub(far, origin))?;
+    let up = unit(sub([0., 0., 1.], scale(tangent_line, tangent_line[2])))?;
+    let side = cross(unit(sub(b, a))?, up);
+    let (radial, tangent, normal) = if curved {
+        let radial = unit(sub(origin, decode_point(&segment["center_mm"])))?;
+        let normal = decode_point(&segment["normal"]);
+        (
+            radial,
+            scale(cross(normal, radial), if at_end { -1. } else { 1. }),
+            normal,
+        )
+    } else if oval {
+        let first = &bridge["sections"][0];
+        (
+            decode_point(&first["axis_u"]),
+            tangent_line,
+            decode_point(&first["axis_v"]),
+        )
+    } else {
+        (up, tangent_line, side)
+    };
+    let stock = BridgeStock {
         origin,
         radial,
         tangent,
         normal,
-        radius: segment["radius_mm"].as_f64().unwrap(),
+        radius,
         length: bridge["length_mm"].as_f64().unwrap(),
         semiaxes: [diameter / 2., normal_diameter / 2.],
         wall: bridge["wall_mm"].as_f64().unwrap(),
     };
-    let (family, _) = role.split_once('_').unwrap();
-    let side = if at_end { "left" } else { "drive" };
-    let host = format!("{family}_{side}");
-    let (start, end, diameters, index) = bridge_target(frame, &host, origin)?;
-    let target = Target::new(start, end, diameters)?;
-    let limit = stock.contact_limit(&target)?;
+    let (target, target_report, limit) = if let Some(arc) = arc_target {
+        let limit = arc.contact_limit(&stock)?;
+        let report = json!({
+            "start_mm":arc.start, "end_mm":arc.end, "outside_diameters_mm":[2.*arc.tube_radius, 2.*arc.tube_radius],
+            "diameter_basis":"project", "mating_stay_role":host, "mating_segment_index":arc.segment_index,
+            "path_kind":"arc", "center_mm":arc.center, "normal":arc.normal,
+            "radius_mm":arc.bend_radius, "angle_rad":arc.angle
+        });
+        (Mating::Arc(arc), report, limit)
+    } else {
+        let (start, end, diameters, index) = bridge_target(frame, host, origin)?;
+        let target = Target::new(start, end, diameters)?;
+        let limit = stock.contact_limit(&target)?;
+        let report = json!({
+            "start_mm":start, "end_mm":end, "outside_diameters_mm":diameters,
+            "diameter_basis":"project", "mating_stay_role":host, "mating_segment_index":index
+        });
+        (Mating::Line(target), report, limit)
+    };
+    let cut = |u, v| match &target {
+        Mating::Line(target) => stock.cut_station(target, limit, u, v),
+        Mating::Arc(target) => target.cut_station(&stock, limit, u, v),
+    };
+    let section = Section {
+        axes: [radial, normal],
+        radii: stock.semiaxes,
+        oval,
+    };
+    let stations = if curved {
+        (0..=STEPS)
+            .map(|i| (TAU * i as f64 / STEPS as f64, 0.))
+            .collect()
+    } else {
+        section.developed_generators(up, side)
+    };
+    let clock = std::array::from_fn(|i| stations[i * (STEPS / 4)].1);
     let mut ranges = [[f64::INFINITY, 0.0_f64]; 2];
+    let mut profiles = [Vec::new(), Vec::new()];
     let mut samples = Vec::with_capacity(STEPS + 1);
-    for i in 0..=STEPS {
-        let angle = TAU * i as f64 / STEPS as f64;
+    for (angle, wrap) in stations {
         let [outer, inner] = std::array::from_fn(|skin| {
             let (u, v) = stock.section_point(angle, skin as f64 * stock.wall);
-            let station = stock.cut_station(&target, limit, u, v);
+            let station = cut(u, v);
             ranges[skin][0] = ranges[skin][0].min(station);
             ranges[skin][1] = ranges[skin][1].max(station);
+            if !curved && (render_svg || export.is_some()) {
+                profiles[skin].push([wrap, station]);
+            }
             json!({
                 "axial_mm":station, "point_mm":add(origin, stock.offset(station, u, v)),
                 "on_target_end":false, "entry_mm":0.
             })
         });
-        samples
-            .push(json!({"section_parameter_deg":angle.to_degrees(),"outer":outer,"inner":inner}));
+        samples.push(if curved {
+            json!({"section_parameter_deg":angle.to_degrees(),"outer":outer,"inner":inner})
+        } else {
+            json!({"wrap_mm":wrap,"outer":outer,"inner":inner})
+        });
     }
-
+    let [outer, inner] = profiles;
+    let template = (!curved && (render_svg || export.is_some()))
+        .then(|| Template::new(label, false, clock, outer, inner));
     let mut result = json!({
-        "joint":joint, "status":"lateral_contact", "sample_step_deg":360. / STEPS as f64,
+        "joint":name, "status":"lateral_contact",
+        "sample_step_deg":(curved || !oval).then_some(360. / STEPS as f64),
         "source":{
             "role":role, "stock_code":"DECLARED", "stock_source":"declared rear bridge",
-            "origin_mm":origin, "inward_axis":tangent, "path_kind":"arc",
-            "bend_radius_mm":stock.radius, "developed_length_mm":stock.length,
+            "origin_mm":origin, "inward_axis":tangent,
+            "path_kind":if curved { "arc" } else { "line" },
+            "developed_length_mm":stock.length, "center_to_center_mm":norm(sub(b,a)),
             "study_scope":if at_end { "bridge_end" } else { "bridge_start" }
         },
-        "target":{
-            "start_mm":start, "end_mm":end, "outside_diameters_mm":diameters,
-            "diameter_basis":"project", "mating_stay_role":host, "mating_segment_index":index
-        },
+        "target":target_report,
         "outer_depth_range_mm":ranges[0], "inner_depth_range_mm":ranges[1],
-        "template_svg":null, "template_export":null, "samples":samples,
-        "limitations":[
-            "Depths are measured along the arc centerline from the selected end.",
-            "3D cut study only. A curved stock surface has no flat 1:1 development.",
-            "No weld allowances or structural assessment."
-        ]
+        "template_svg":template.as_ref().map(Template::svg), "samples":samples,
+        "limitations":["Sampled profiles. Verify against actual stock. No weld allowances or structural assessment."]
     });
+    if curved {
+        result["source"]["bend_radius_mm"] = json!(stock.radius);
+        result["limitations"].as_array_mut().unwrap().push(json!(
+            "Depths follow the arc centerline from the selected end. No flat 1:1 development for curved stock."
+        ));
+    } else {
+        result["source"]["straight_span_mm"] = json!(stock.length);
+        result["source"]["seam_direction"] = json!(up);
+        result["source"]["quarter_turn_direction"] = json!(side);
+        result["source"]["diameter_mm"] = json!((!oval).then_some(diameter));
+        result["wrap_mm"] = json!(clock[4]);
+        if oval {
+            result["source"]["outside_section"] = json!({
+                "kind":"oval","width_mm":diameter,"height_mm":normal_diameter,
+                "axis_u":radial,"axis_v":normal
+            });
+            result["clock_wrap_mm"] = json!(clock);
+        }
+    }
+    if curved || export.is_some() {
+        result["template_export"] = match (export, template) {
+            (Some(format), Some(template)) => {
+                template.export(format, name, "DECLARED", [diameter, normal_diameter])
+            }
+            _ => Value::Null,
+        };
+    }
     if measure_volume {
-        let coarse = stock.volume(&target, limit, 360, 4);
-        let volume = stock.volume(&target, limit, 1440, 8);
+        let coarse = stock.volume(&cut, 360, 4);
+        let volume = stock.volume(&cut, 1440, 8);
         let interval = if at_end {
             [stock.length - limit, stock.length]
         } else {

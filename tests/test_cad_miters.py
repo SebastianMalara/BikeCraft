@@ -1,7 +1,7 @@
 """Scope, identity and native/STEP integrity for optional CAD miters."""
 from copy import deepcopy
 import json
-from math import pi
+from math import hypot, pi
 import os
 from pathlib import Path
 import time
@@ -457,3 +457,67 @@ async def test_both_bridge_miters_preserve_the_through_hole_after_reopen(tmp_pat
             assert checks[body]['miter_topology_passed']
             assert checks[body]['shells'] == 1
         assert checks['rear_seat_bridge']['brake_hole_topology_passed']
+
+
+def bridge_on_stay_arc(rise):
+    raw = fixture('bridge_miters')
+    raw['geometry']['rear_triangle'] = fixture('stay_arc_miters_rear')
+    raw['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = rise
+    return raw
+
+
+@pytest.mark.parametrize('rise', [0, 6], ids=['straight', 'curved'])
+def test_bridge_miters_on_a_finite_stay_arc(rise):
+    raw = bridge_on_stay_arc(rise)
+    for side in ('drive', 'left'):
+        result = native_runtime.run('frame.miter', {
+            'document': raw, 'joint': 'seat_bridge_' + side,
+            'measure_volume': True, 'template_format': 'dxf',
+        })
+        assert result['status'] == 'lateral_contact'
+        assert bool(result['template_export']) == (rise == 0)
+        target = result['target']
+        assert target['path_kind'] == 'arc'
+        assert target['mating_stay_role'] == 'seat_' + side
+        center, normal = target['center_mm'], target['normal']
+        start, end = target['start_mm'], target['end_mm']
+        first = cross(normal, sub(start, center))
+        last = cross(normal, sub(end, center))
+        for sample in result['samples'][::45]:
+            for skin in ('outer', 'inner'):
+                point = sample[skin]['point_mm']
+                offset = sub(point, center)
+                assert dot(sub(point, start), first) > 0 > dot(sub(point, end), last)
+                assert hypot(norm(cross(offset, normal)) - target['radius_mm'],
+                             dot(offset, normal)) == pytest.approx(8, abs=1e-7)
+        assert result['solid_overlap']['refinement_delta_mm3'] < .01
+    document = load_document(raw)
+    joints = ['seat_bridge_drive', 'seat_bridge_left']
+    plan = compile_frame(document.geometry, document=document, miter_joints=joints)
+    first, last = plan['miter_cuts']['rear_seat_bridge']
+    assert first['source_axis_interval_mm'][1] < last['source_axis_interval_mm'][0]
+    for cut in (first, last):
+        command = next(step for step in plan['commands'] if step['params'].get('name') == cut['feature'])
+        assert command['command'] == 'solid.pipe'
+        assert command['params']['targets'] == ['rear_seat_bridge']
+        assert cut['cutter_arc']['radius_mm'] == 190
+
+    bridge = raw['geometry']['rear_triangle']['bridges']['seat_bridge']
+    bridge['from_dropout_mm'] += 18
+    with pytest.raises(native_runtime.NativeCoreError, match='curved mating stay segment end'):
+        native_runtime.run('frame.miter', {'document': raw, 'joint': 'seat_bridge_left'})
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+@pytest.mark.parametrize('rise', [0, 6], ids=['straight', 'curved'])
+async def test_arc_cuts_preserve_bridge_and_drill_after_step_reopen(tmp_path, rise):
+    document = load_document(bridge_on_stay_arc(rise))
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=['seat_bridge_drive', 'seat_bridge_left'])
+    proof = json.loads((Path(result['directory']) / 'validation.json').read_text())
+    for phase in ('native_roundtrip', 'step_roundtrip'):
+        bridge = next(row for row in proof[phase]['body_checks'] if row['body'] == 'rear_seat_bridge')
+        assert bridge['miter_topology_passed']
+        assert bridge['brake_hole_topology_passed']
+        assert bridge['shells'] == 1

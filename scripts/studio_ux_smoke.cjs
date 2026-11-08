@@ -3794,6 +3794,32 @@ async function exerciseRearMiters(page) {
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual(request.miter_joints, ['seat_bridge_drive','seat_bridge_left']);
   assert.equal(request.document.geometry.rear_triangle.bridges.seat_bridge.rise_mm,8);
+
+  const rearPath = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/stay_arc_miters_rear.json');
+  const rear = JSON.parse(await fs.readFile(rearPath,'utf8'));
+  const station = rear.bridges.seat_bridge.from_dropout_mm;
+  curved.geometry.rear_triangle = rear;
+  rear.bridges.seat_bridge.from_dropout_mm = station + 18;
+  await editAndReadPreview(page, loadCurved);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await joint.selectOption('seat_bridge_left');
+  await compute.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Il taglio può raggiungere il bordo della curva'}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Scarica SVG 1:1'}).isEnabled(),false);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+
+  rear.bridges.seat_bridge.from_dropout_mm = station;
+  await editAndReadPreview(page, loadCurved);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  await joint.selectOption('seat_bridge_left');
+  await compute.press('Enter');
+  await dialog.getByText(/Fodero curvo R 190 mm/).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Scarica SVG 1:1'}).isEnabled(),true);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-stay-arc-miter.png')});
 }
 
 async function exerciseDropoutMiter(page) {

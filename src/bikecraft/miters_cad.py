@@ -53,14 +53,7 @@ def apply_to_plan(plan, document, joints, command):
             host = rear_geometry['stays'][target['mating_stay_role']]
             span = host['segments'][target['mating_segment_index']]
             diameter = max(stay['diameter_mm'], stay.get('normal_diameter_mm', stay['diameter_mm']))
-            start, end = stay['start_mm'], stay['end_mm']
-            if source.get('path_kind') == 'arc':
-                sag = math.dist(stay['center_mm'], scale(add(start, end), .5))
-                padding = sag + diameter / 2
-                direction = unit(sub(end, start))
-                start, end = sub(start, scale(direction, padding)), add(end, scale(direction, padding))
-                diameter = 2 * padding
-            envelope = {'start_mm': start, 'end_mm': end, 'outside_diameters_mm': [diameter]*2}
+            envelope = {**stay['segments'][0], 'outside_diameters_mm': [diameter]*2}
             if not rear_triangle_cad.clear_outside_span(host, envelope, span['s0_mm'], span['s1_mm']):
                 raise ValueError(f'{joint}: il ponticello può toccare il fodero anche fuori dal tratto d’innesto.')
         elif rear:
@@ -120,6 +113,14 @@ def apply_to_plan(plan, document, joints, command):
 
 
 def append_cutter(plan, command, name, source, target):
+    if target.get('path_kind') == 'arc':
+        sketch = name + '_path'
+        plan['commands'].extend(rear_triangle_cad.arc_path_commands(sketch, target))
+        diameter = target['outside_diameters_mm'][0]
+        plan['commands'].append(command('solid.pipe', name=name, path_sketch=sketch,
+            path=['a1'], diameter=diameter, operation='cut', targets=[source['role']]))
+        arc = {key:target[key] for key in ('center_mm','start_mm','end_mm','normal','radius_mm')}
+        return {'feature':name, 'cutter_arc':arc, 'cutter_radius_mm':diameter/2}
     start, end = target['start_mm'], target['end_mm']
     axis = unit(sub(end, start))
     length = norm(sub(end, start))
@@ -169,15 +170,19 @@ def cutter_faces(cuts):
 async def topology_for_cuts(call, body, cuts, *, include_cylinders=False):
     cutters = cutter_faces(cuts)
     topology = {}
-    if include_cylinders or any('cutter_end_radius_mm' not in cut for cut in cutters):
+    if include_cylinders or any('cutter_end_radius_mm' not in cut and 'cutter_arc' not in cut for cut in cutters):
         topology.update(await call('body_topology', {'body':body, 'faces':'cylinders'}))
-    if any('cutter_end_radius_mm' in cut for cut in cutters):
+    if any('cutter_end_radius_mm' in cut or 'cutter_arc' in cut for cut in cutters):
         topology.update(await call('body_topology', {'body':body, 'faces':'all'}))
     return topology
 
 
 def has_cut_faces(cuts, topology):
     for cut in cutter_faces(cuts):
+        if 'cutter_arc' in cut:
+            if not has_arc_face(topology, cut['cutter_arc'], cut['cutter_radius_mm']):
+                return False
+            continue
         axis = cut['cutter_axis']
         length = cut['cutter_length_mm']
         origin = cut['cutter_origin_mm']
@@ -199,6 +204,28 @@ def has_cut_faces(cuts, topology):
         else:
             return False
     return True
+
+
+def has_arc_face(topology, arc, radius):
+    center, normal, major = arc['center_mm'], arc['normal'], arc['radius_mm']
+    start, end = arc['start_mm'], arc['end_mm']
+    tangent_start = unit(cross(normal, sub(start, center)))
+    tangent_end = unit(cross(normal, sub(end, center)))
+
+    def on_cutter(point):
+        q = sub(point, center)
+        z = dot(q, normal)
+        radial = norm(sub(q, scale(normal, z)))
+        return (abs(math.hypot(radial-major, z) - radius) <= .015
+                and dot(sub(point, start), tangent_start) > .02
+                and dot(sub(point, end), tangent_end) < -.02)
+
+    # The STEP kernel can report a swept surface as a spline. Check an
+    # interior face point plus a boundary edge on the same analytical torus.
+    return (any(face.get('point') and not face.get('plane_normal') and not face.get('cylinder')
+                and on_cutter(face['point']) for face in topology.get('faces', ()))
+            and any(edge['length'] > .05 and all(on_cutter(edge[key]) for key in ('start','mid','end'))
+                    for edge in topology.get('edges', ())))
 
 
 def has_cone_face(topology, origin, axis, length, start_radius, end_radius):

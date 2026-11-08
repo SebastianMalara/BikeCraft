@@ -1,0 +1,102 @@
+{
+  "dropouts": {
+    "mode": "fixed",
+    "left_reference_y_mm": 71.0,
+    "drive_reference_y_mm": -71.0,
+    "plate_length_mm": 45.0,
+    "plate_height_mm": 30.0,
+    "plate_thickness_mm": 8.0,
+    "axle_diameter_mm": 12.0,
+    "hub_seat_diameter_mm": null,
+    "slider_min_mm": 0.0,
+    "slider_max_mm": 0.0,
+    "slider_position_mm": 0.0
+  },
+  "stays": {
+    "chain_left": {
+      "diameter_mm": 19.0,
+      "wall_mm": 0.9,
+      "start_offset_mm": [
+        -15.0,
+        26.0,
+        0.0
+      ],
+      "end_offset_mm": [
+        18.0,
+        0.0,
+        0.0
+      ],
+      "bends": []
+    },
+    "chain_drive": {
+      "diameter_mm": 19.0,
+      "wall_mm": 0.9,
+      "start_offset_mm": [
+        -15.0,
+        -26.0,
+        0.0
+      ],
+      "end_offset_mm": [
+        18.0,
+        0.0,
+        0.0
+      ],
+      "bends": []
+    },
+    "seat_left": {
+      "diameter_mm": 16.0,
+      "wall_mm": 0.8,
+      "start_offset_mm": [
+        5.0,
+        14.3,
+        -20.0
+      ],
+      "end_offset_mm": [
+        18.0,
+        0.0,
+        0.0
+      ],
+      "bends": [
+        {
+          "fraction": 0.3,
+          "offset_y_mm": 12,
+          "offset_z_mm": -40,
+          "radius_mm": 190
+        }
+      ]
+    },
+    "seat_drive": {
+      "diameter_mm": 16.0,
+      "wall_mm": 0.8,
+      "start_offset_mm": [
+        5.0,
+        -14.3,
+        -20.0
+      ],
+      "end_offset_mm": [
+        18.0,
+        0.0,
+        0.0
+      ],
+      "bends": [
+        {
+          "fraction": 0.3,
+          "offset_y_mm": -12,
+          "offset_z_mm": -40,
+          "radius_mm": 190
+        }
+      ]
+    }
+  },
+  "bridges": {
+    "seat_bridge": {
+      "brake_hole_diameter_mm": 6.0,
+      "drive_offset_mm": 0.0,
+      "diameter_mm": 14.0,
+      "normal_diameter_mm": 10.0,
+      "wall_mm": 1.2,
+      "rise_mm": 0,
+      "from_dropout_mm": 289.2542411525628
+    }
+  }
+}

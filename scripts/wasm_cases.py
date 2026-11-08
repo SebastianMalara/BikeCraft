@@ -122,6 +122,13 @@ def main():
         'joint':'chain_bridge_drive','measure_volume':True})
     add('miter-curved-oval-bridge', 'frame.miter', {'document':curved_bridges,'joint':'seat_bridge_left'})
     add('workshop-curved-bridge-miters', 'frame.workshop', {'document':curved_bridges})
+    for rise in (0, 6):
+        on_arc = json.loads((FIXTURES/'bridge_miters.json').read_text())
+        rear = json.loads((FIXTURES/'stay_arc_miters_rear.json').read_text())
+        on_arc['geometry']['rear_triangle'] = rear
+        rear['bridges']['seat_bridge']['rise_mm'] = rise
+        add(f'miter-bridge-on-stay-arc-{rise}', 'frame.miter', {'document':on_arc,
+            'joint':'seat_bridge_left','template_format':'dxf','measure_volume':True})
     dropout_miters = json.loads((FIXTURES/'dropout_miters.json').read_text())
     add('miter-left-dropout', 'frame.miter', {'document':dropout_miters,'joint':'seat_left_dropout','template_format':'pdf'})
     add('miter-drive-dropout', 'frame.miter', {'document':dropout_miters,'joint':'chain_drive_dropout','template_format':'dxf'})
