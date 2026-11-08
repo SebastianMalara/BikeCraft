@@ -604,3 +604,10 @@ Il riepilogo **Linea catena in pianta** parte chiuso e compare con una trasmissi
 In **Progetto → Template riutilizzabili**, **Visibilità del disegno** è una scelta del dettaglio **Crea un template dal progetto**, inizialmente chiuso. Il riepilogo di import spiega che il template sostituisce i filtri della vista. Un profilo non valido porta il focus al messaggio di errore e conserva le impostazioni correnti. Il successo restituisce il focus al comando di apertura. Il ripristino si trova in **Parti visibili**. [Contratto](project-templates.md#visibilità-del-disegno)
 
 Verificati passaggio fra due assiemi, recupero da un profilo invalido, ripristino di filtri attivi e disattivati, JSON invariato ed export SVG filtrato. Le prove in Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+
+### Template del ciclista
+
+**Misure e posa del ciclista** è disponibile in **Progetto → Template riutilizzabili** per gli assiemi. Il riepilogo distingue una sostituzione delle impostazioni dalla loro rimozione. Il recupero da un template invalido restituisce il focus all’errore, conserva l’assieme e permette di scegliere un altro file. L’applicazione si può annullare e ripetere. [Contratto](project-templates.md#misure-e-posa-del-ciclista)
+
+Verificati trasferimento tra due assiemi, recupero da misure fuori intervallo, annullamento, ripetizione e riapertura. Le prove Chromium coprono tastiera, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

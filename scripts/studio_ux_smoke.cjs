@@ -1803,6 +1803,72 @@ async function exerciseProjectTemplates(page) {
   assert.equal(await page.locator('#field-name').inputValue(),road.effective_geometry.name);
 }
 
+async function exerciseRiderTemplate(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const read = async name => JSON.parse(await fs.readFile(path.join(root,`${name}.json`),'utf8'));
+  const openProject = (name, document) => editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
+  }));
+  const openTemplate = template => page.locator('#template-file').setInputFiles({
+    name:'rider.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(template)),
+  });
+  const entry = page.locator('#open-project-templates');
+  const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
+  const kind = dialog.getByLabel('Che cosa vuoi salvare?');
+  const apply = dialog.getByRole('button',{name:'Applica template'});
+  const openDialog = async () => {
+    if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    await entry.press('Enter');
+    await dialog.waitFor();
+  };
+  const source = await read('assembly_drop');
+  source.rider = {thigh_mm:475,torso_deg:46,
+    foot_motion:{phase_a_deg:60,pitch_a_deg:-8,phase_b_deg:250,pitch_b_deg:12}};
+  const original = await openProject('rider-source.json',source);
+  await openDialog();
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  await kind.selectOption('rider');
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica template'}).press('Enter')]);
+  const template = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.deepEqual(template,{template_version:1,kind:'rider',data:original.document.rider});
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rider-template.png')});
+  await page.keyboard.press('Escape');
+
+  const target = await openProject('rider-target.json',await read('assembly_flat'));
+  await openDialog();
+  await openTemplate({...template,data:{...template.data,thigh_mm:50}});
+  await apply.press('Enter');
+  const error = dialog.getByRole('alert').filter({hasText:'Controlla misure del manichino'});
+  await error.waitFor();
+  assert.equal(await error.evaluate(node=>node===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
+  await openTemplate(template);
+  await dialog.getByRole('status').filter({hasText:'Conserva telaio e componenti'}).waitFor();
+  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(mounted.document,{...target.document,rider:template.data});
+  assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
+  assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,target.document);
+  assert.deepEqual((await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'))).document,mounted.document);
+
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await openProject('rider-reopened.json',JSON.parse(await fs.readFile(await saved.path(),'utf8')));
+  assert.deepEqual(reopened.document,mounted.document);
+  await openDialog();
+  await openTemplate({...template,data:null});
+  await dialog.getByRole('status').filter({hasText:'Rimuove le impostazioni salvate del manichino'}).waitFor();
+  const cleared = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.deepEqual(cleared.document,target.document);
+  page.once('dialog', confirmation => confirmation.accept());
+  const frame = await openProject('rider-clear.json',await read('road'));
+  assert.equal(frame.document.assembly_version,undefined);
+  await openDialog();
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  assert.equal(await kind.locator('option[value="rider"]').evaluate(option=>option.disabled),true);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseVisibilityTemplate(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const openProject = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
@@ -5978,6 +6044,13 @@ async function run() {
     await waitUntilReady(templatesPage);
     await exerciseProjectTemplates(templatesPage);
     await templatesPage.close();
+    const riderTemplatePage = await browser.newPage({viewport:{width:390,height:844}});
+    riderTemplatePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(riderTemplatePage);
+    await riderTemplatePage.goto(studioUrl.href);
+    await waitUntilReady(riderTemplatePage);
+    await exerciseRiderTemplate(riderTemplatePage);
+    await riderTemplatePage.close();
     const visibilityPage = await browser.newPage({viewport:{width:390,height:844}});
     visibilityPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(visibilityPage);

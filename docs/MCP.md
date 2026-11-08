@@ -35,7 +35,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_save` | document | Archiviazione locale idempotente, con nome, tipo, data e identificatore della revisione. [Contratto](specs/project-archive.md) |
 | `project_archive_list` | query, limit, before facoltativi | Metadati filtrati per nome, dal più recente, con cursore per la pagina successiva. |
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
-| `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
+| `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note, livrea o impostazioni del ciclista. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
 | `project_rider` | document, configuration, phase_deg e include_frames opzionali | Calcola la postura sagittale e gli intervalli angolari campionati. Con `include_frames=true` restituisce anche le 72 pose ordinate del giro. [Studio](specs/rider-study.md) |
 | `assembly_rider` | document, configuration | Salva le impostazioni del manichino nel documento, oppure le rimuove con `null`. [Studio](specs/rider-study.md) |

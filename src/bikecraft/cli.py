@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 from typing import get_args
+from .templates import TEMPLATE_KINDS
 from .core_contract import MiterStudyJoint, MiterCncJoint
 from .specifications import SpecDocument, load_document
 from .catalog import search, export_sqlite
@@ -237,7 +238,7 @@ def _main():
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
     template_export.add_argument('spec', type=Path)
-    template_export.add_argument('kind', choices=['project', 'geometry', 'components', 'dimensions', 'notes', 'appearance'])
+    template_export.add_argument('kind', choices=TEMPLATE_KINDS)
     template_apply=template_commands.add_parser('apply', help='Apply a template to a project')
     template_apply.add_argument('spec', type=Path)
     template_apply.add_argument('template', type=Path)

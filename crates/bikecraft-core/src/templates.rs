@@ -15,6 +15,7 @@ enum Kind {
     Dimensions,
     Notes,
     Appearance,
+    Rider,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +77,15 @@ fn components(document: &Value) -> Map<String, Value> {
     result
 }
 
+fn require_rider_assembly(document: &Value) -> CoreResult<()> {
+    if document.get("assembly_version").is_none() {
+        return Err(CoreError::validation(
+            "Il template ciclista richiede un assieme.",
+        ));
+    }
+    Ok(())
+}
+
 pub fn extract(document: &Value, requested_kind: &Value) -> CoreResult<Value> {
     let kind = kind(requested_kind)?;
     let document = normalize(document)?;
@@ -99,6 +109,10 @@ pub fn extract(document: &Value, requested_kind: &Value) -> CoreResult<Value> {
             .get("appearance")
             .cloned()
             .unwrap_or_else(|| json!({})),
+        Kind::Rider => {
+            require_rider_assembly(&document)?;
+            document["rider"].clone()
+        }
     };
     Ok(json!({"template":{"template_version":1,"kind":kind,"data":data}}))
 }
@@ -203,6 +217,10 @@ pub fn apply(document: &Value, template: &Value, resources: &Resources) -> CoreR
             document = assembly::normalize(&Value::Object(candidate))?;
         }
         Kind::Appearance => return appearance::apply(&document, &template.data),
+        Kind::Rider => {
+            require_rider_assembly(&document)?;
+            return Ok(json!({"document":assembly::set_rider(&document, &template.data)?}));
+        }
         Kind::Dimensions | Kind::Notes => {
             let notes = matches!(template.kind, Kind::Notes);
             let rows = template

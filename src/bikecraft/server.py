@@ -4,6 +4,7 @@ from typing import Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from pydantic import StrictBool, StrictFloat
+from .templates import TemplateKind
 from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
@@ -268,7 +269,7 @@ def project_lean(document: dict, side: Literal["left", "right"] = "right",
 
 @mcp.tool()
 def project_template_extract(
-    document: dict, kind: Literal["project", "geometry", "components", "dimensions", "notes", "appearance"],
+    document: dict, kind: TemplateKind,
 ) -> dict:
     """Capture an independent, reusable BikeCraft template from a project."""
     return native_runtime.run("project.template.extract", {"document": document, "kind": kind})

@@ -6,6 +6,7 @@ const descriptions = {
   notes: "Sostituisce le note del disegno. Conserva geometria, componenti e quote.",
   appearance: "Sostituisce colori e decal. Conserva quote e componenti.",
   visibility: "Sostituisce i filtri di Parti visibili nelle tre proiezioni. Il progetto resta intatto.",
+  rider: "Sostituisce le impostazioni salvate del manichino in un assieme. Conserva telaio e componenti.",
 };
 
 export function bindProjectTemplates({entry, dialog, extract, apply, download, isAssembly}) {
@@ -45,8 +46,9 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
     get("export-details").open = false;
     get("summary").textContent = "";
     get("file").value = "";
-    const componentOption = kind.querySelector('option[value="components"]');
-    componentOption.disabled = !isAssembly();
+    for (const value of ["components", "rider"]) {
+      kind.querySelector('option[value="' + value + '"]').disabled = !isAssembly();
+    }
     if (kind.selectedOptions[0]?.disabled) kind.value = "project";
     get("description").textContent = descriptions[kind.value];
     error();
@@ -72,7 +74,10 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
           !Object.hasOwn(parsed, "data")) throw new Error("File template BikeCraft non valido.");
       const label = [...kind.options].find(option => option.value === parsed.kind).textContent;
       candidate = parsed;
-      get("summary").textContent = label + ". " + descriptions[parsed.kind];
+      const description = parsed.kind === "rider" && parsed.data === null
+        ? "Rimuove le impostazioni salvate del manichino. Conserva telaio e componenti."
+        : descriptions[parsed.kind];
+      get("summary").textContent = label + ". " + description;
     } catch (failure) {
       if (ticket !== importRevision || !dialog.open) return;
       event.target.value = "";

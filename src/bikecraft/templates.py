@@ -5,8 +5,9 @@ from .appearance import Appearance
 from .assembly import AssemblyDocument, load_project, resolve_assembly
 from .core_contract import ContractModel
 from .geometry import solve
+from .rider import RiderConfiguration
 
-TemplateKind = Literal['project', 'geometry', 'components', 'dimensions', 'notes', 'appearance']
+TemplateKind = Literal['project', 'geometry', 'components', 'dimensions', 'notes', 'appearance', 'rider']
 TEMPLATE_KINDS = get_args(TemplateKind)
 IDENTITY = {'name', 'source_id'}
 ASSEMBLY_CONTEXT = {'assembly_version', 'frame', 'mass_properties'}
@@ -36,6 +37,10 @@ def extract(document, kind):
         data = {key: value for key, value in document.items() if key not in ASSEMBLY_CONTEXT}
     elif kind == 'appearance':
         data = frame.get('appearance', {})
+    elif kind == 'rider':
+        if 'assembly_version' not in document:
+            raise ValueError('Rider templates require an assembly')
+        data = document.get('rider')
     else:
         data = drawing_group(frame, kind == 'notes')
     return {'template': {'template_version': 1, 'kind': kind, 'data': data}}
@@ -72,6 +77,13 @@ def apply(document, raw):
                     'mass_properties': document.get('mass_properties')}
     elif kind == 'appearance':
         frame['appearance'] = Appearance.model_validate(data).model_dump(mode='json')
+    elif kind == 'rider':
+        if 'assembly_version' not in document:
+            raise ValueError('Rider templates require an assembly')
+        if data is None:
+            document.pop('rider', None)
+        else:
+            document['rider'] = RiderConfiguration.model_validate(data).model_dump(mode='json')
     else:
         notes = kind == 'notes'
         if not isinstance(data, list) or any(

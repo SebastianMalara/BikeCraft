@@ -87,13 +87,17 @@ def main():
     template_source['frame']['drawing_annotations'] = [*annotation_rows, {
         'id':'note','kind':'note','label':'Controllo','anchors':[{'kind':'datum','datum':'bb'}],'offset_mm':0,
     }]
-    for kind in ('project','geometry','components','dimensions','notes','appearance'):
+    template_source['rider'] = {'thigh_mm':475,'torso_deg':46,
+        'foot_motion':{'phase_a_deg':60,'pitch_a_deg':-8,'phase_b_deg':250,'pitch_b_deg':12}}
+    for kind in ('project','geometry','components','dimensions','notes','appearance','rider'):
         payload = {'document':template_source,'kind':kind}
         add('template-extract-'+kind,'project.template.extract',payload)
         reference = execute({'contract_version':1,'operation':'project.template.extract','payload':payload})
         assert reference['ok'], reference
         add('template-apply-'+kind,'project.template.apply',
-            {'document':road,'template':reference['result']['template']})
+            {'document':assembly if kind == 'rider' else road,'template':reference['result']['template']})
+    add('template-clear-rider','project.template.apply',
+        {'document':template_source,'template':{'template_version':1,'kind':'rider','data':None}})
     machine = json.loads((ROOT / 'src/bikecraft/studio_assets/miter-cnc-example.json').read_text())
     for label, joint, overrides in [
         ('cnc-top','top_head',{}),

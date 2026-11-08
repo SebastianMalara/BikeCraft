@@ -10,9 +10,16 @@ In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica i
 | Quote del disegno | Quote associate ai riferimenti e coordinate di disegno, indipendenti dalle note e dalle quote pilotanti. |
 | Note del disegno | Note e relativi riferimenti, indipendenti dalle quote. |
 | Colori e decal | Livrea, eccezioni per parte, scritte e loghi. |
+| Misure e posa del ciclista | Configurazione salvata del manichino sagittale, compresi riferimenti del piede e variazione durante il giro. La posa viene calcolata sugli appoggi della bici di destinazione. |
 | Visibilità del disegno | Filtri di **Parti visibili**, dettagli delle ruote e profili separati di pianta carro e cockpit. Il documento della bici resta intatto. |
 
 L’applicazione sostituisce tutto il gruppo selezionato, anche se è vuoto. Due annotazioni con lo stesso ID nella combinazione finale causano un errore. Le annotazioni trasferite conservano i propri riferimenti. Se un riferimento manca, il disegno lo segnala come per una quota creata nel progetto.
+
+## Misure e posa del ciclista
+
+Il template `rider` trasferisce le impostazioni del manichino salvate nell’assieme. Dopo l’applicazione, **Postura e pedalata** usa sella, manubrio e pedali della bici di destinazione. Il template si applica anche a un assieme ancora privo di uno di questi componenti. Lo studio della postura segnala gli appoggi mancanti. **Applica template** lascia intatti telaio e componenti e si può annullare come un’unica modifica.
+
+Per estrarre e applicare un template `rider` serve un assieme. Un template estratto da un assieme privo di impostazioni salvate ha `data: null` e rimuove le eventuali impostazioni nel progetto di destinazione. Studio lo segnala prima di applicarlo.
 
 ## Visibilità del disegno
 
@@ -27,10 +34,12 @@ Il file usa `template_version: 1`, `kind: "visibility"` e `data` con il profilo 
 ```sh
 bikecraft template export bici-origine.json dimensions > quote.template.json
 bikecraft template apply bici-destinazione.json quote.template.json > bici-aggiornata.json
+bikecraft template export assieme-origine.json rider > ciclista.template.json
+bikecraft template apply assieme-destinazione.json ciclista.template.json > assieme-aggiornato.json
 ```
 
 Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e `project_template_apply(document, template)` restituiscono rispettivamente `template` e `document`. Il formato BikeCraft usa `template_version: 1`, `kind` e `data`. Il core normalizza e valida il risultato prima di restituirlo. Per applicare un progetto intero serve un documento BikeCraft versionato, che può essere ottenuto esportando da un progetto normalizzato.
 
 ## Copertura
 
-P86 è parziale. Restano template separati per misure del rider, fotografia calibrata e cartiglio. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
+P86 è parziale. Restano template separati per fotografia calibrata e cartiglio. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
