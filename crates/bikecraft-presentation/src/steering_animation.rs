@@ -144,6 +144,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Choose 2 to 48 frames.",
                 "Wähle 2 bis 48 Einzelbilder.",
                 "Elegir entre 2 y 48 fotogramas.",
+                "Choisir de 2 à 48 images.",
             ),
         ));
     }
@@ -158,6 +159,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                     Language::En => format!("Choose an angle from −{limit}° to +{limit}°."),
                     Language::De => format!("Wähle einen Winkel von −{limit}° bis +{limit}°."),
                     Language::Es => format!("Elegir un ángulo de −{limit}° a +{limit}°."),
+                    Language::Fr => format!("Choisir un angle de −{limit}° à +{limit}°."),
                 },
             ));
         }
@@ -170,6 +172,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Choose two distinct angles.",
                 "Wähle zwei unterschiedliche Winkel.",
                 "Elegir dos ángulos distintos.",
+                "Choisir deux angles distincts.",
             ),
         ));
     }
@@ -207,6 +210,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         Language::En => ("Steering plan view", "Steering"),
         Language::De => ("Lenkung in Draufsicht", "Lenkung"),
         Language::Es => ("Dirección en planta", "Dirección"),
+        Language::Fr => ("Direction en vue de dessus", "Direction"),
     };
     let frames: Vec<_> = stations.into_iter().map(|(angle,body)| {
         let angle_text = format!("{angle:.1}");

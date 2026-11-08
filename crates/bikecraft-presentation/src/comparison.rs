@@ -48,6 +48,7 @@ fn render(
                         "Current project",
                         "Aktuelles Projekt",
                         "Proyecto actual",
+                        "Projet actuel",
                     )
                 } else {
                     language.choose(
@@ -55,6 +56,7 @@ fn render(
                         "Reference project",
                         "Referenzprojekt",
                         "Proyecto de referencia",
+                        "Projet de référence",
                     )
                 },
                 error.message
@@ -98,17 +100,17 @@ pub(super) fn nested(layer: &Value, [dx, dz]: Point) -> String {
 
 fn deltas(current: &Value, reference: &Value, language: Language) -> Vec<Value> {
     [
-        ("reach", "Reach", "Reach", "Reach", "Reach", "mm", "/controls/reach"),
-        ("stack", "Stack", "Stack", "Stack", "Stack", "mm", "/controls/stack"),
-        ("bb_drop", "BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "mm", "/controls/bb_drop"),
-        ("chainstay", "Carro diretto", "Direct chainstay length", "Direkte Kettenstrebenlänge", "Longitud directa de la vaina", "mm", "/controls/chainstay"),
-        ("front_center", "Avancentro nel telaio", "Front centre in frame coordinates", "Vorderbaulänge in Rahmenkoordinaten", "Distancia delantera en coordenadas del cuadro", "mm", "/controls/front_center"),
-        ("wheelbase", "Interasse nel telaio", "Wheelbase in frame coordinates", "Radstand in Rahmenkoordinaten", "Distancia entre ejes en coordenadas del cuadro", "mm", "/metrics/wheelbase"),
-        ("head_angle", "Angolo sterzo nel telaio", "Frame head angle", "Lenkwinkel im Rahmen", "Ángulo de dirección en el cuadro", "°", "/effective_geometry/head_angle"),
-        ("head_length", "Lunghezza sterzo", "Head tube length", "Steuerrohrlänge", "Longitud del tubo de dirección", "mm", "/controls/head_length"),
-        ("trail", "Avancorsa a terra", "Ground trail", "Nachlauf am Boden", "Avance en el suelo", "mm", "/metrics/trail_mm"),
-    ].into_iter().filter_map(|(id,it,en,de,es,unit,path)| {
-        let label = language.choose(it, en, de, es);
+        ("reach", "Reach", "Reach", "Reach", "Reach", "Reach", "mm", "/controls/reach"),
+        ("stack", "Stack", "Stack", "Stack", "Stack", "Stack", "mm", "/controls/stack"),
+        ("bb_drop", "BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "mm", "/controls/bb_drop"),
+        ("chainstay", "Carro diretto", "Direct chainstay length", "Direkte Kettenstrebenlänge", "Longitud directa de la vaina", "Longueur directe de base", "mm", "/controls/chainstay"),
+        ("front_center", "Avancentro nel telaio", "Front centre in frame coordinates", "Vorderbaulänge in Rahmenkoordinaten", "Distancia delantera en coordenadas del cuadro", "Longueur avant dans le cadre", "mm", "/controls/front_center"),
+        ("wheelbase", "Interasse nel telaio", "Wheelbase in frame coordinates", "Radstand in Rahmenkoordinaten", "Distancia entre ejes en coordenadas del cuadro", "Empattement dans le cadre", "mm", "/metrics/wheelbase"),
+        ("head_angle", "Angolo sterzo nel telaio", "Frame head angle", "Lenkwinkel im Rahmen", "Ángulo de dirección en el cuadro", "Angle de direction dans le cadre", "°", "/effective_geometry/head_angle"),
+        ("head_length", "Lunghezza sterzo", "Head tube length", "Steuerrohrlänge", "Longitud del tubo de dirección", "Longueur de la douille de direction", "mm", "/controls/head_length"),
+        ("trail", "Avancorsa a terra", "Ground trail", "Nachlauf am Boden", "Avance en el suelo", "Chasse au sol", "mm", "/metrics/trail_mm"),
+    ].into_iter().filter_map(|(id,it,en,de,es,fr,unit,path)| {
+        let label = language.choose(it, en, de, es, fr);
         let value = current.pointer(path)?.as_f64()?;
         let baseline = reference.pointer(path)?.as_f64()?;
         Some(json!({"id":id,"label":label,"unit":unit,"current":value,"reference":baseline,"delta":value-baseline}))
@@ -166,6 +168,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "Choose the current project.",
                 "Wähle das aktuelle Projekt.",
                 "Elegir el proyecto actual.",
+                "Choisir le projet actuel.",
             ),
         )
     })?;
@@ -176,7 +179,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .ok_or_else(|| {
             invalid(
                 "/payload/anchor",
-                language.choose("Scegli movimento, asse ruota o sommità sterzo.", "Choose the bottom bracket, a wheel axle or the top of the head tube.", "Wähle Tretlager, eine Laufradachse oder die Steuerrohroberkante.", "Elegir el pedalier, un eje de rueda o la parte superior del tubo de dirección."),
+                language.choose("Scegli movimento, asse ruota o sommità sterzo.", "Choose the bottom bracket, a wheel axle or the top of the head tube.", "Wähle Tretlager, eine Laufradachse oder die Steuerrohroberkante.", "Elegir el pedalier, un eje de rueda o la parte superior del tubo de dirección.", "Choisir le pédalier, un axe de roue ou le sommet de la douille de direction."),
             )
         })?;
     let current_rendered = render(current_document, "current", resources, language)?;
@@ -196,6 +199,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
                     "The alignment point must exist in both projects.",
                     "Der Ausrichtungspunkt muss in beiden Projekten vorhanden sein.",
                     "El punto de alineación debe existir en ambos proyectos.",
+                    "Le point d’alignement doit exister dans les deux projets.",
                 ),
             )
         })
@@ -214,6 +218,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         "Geometry comparison",
         "Geometrievergleich",
         "Comparación geométrica",
+        "Comparaison géométrique",
     );
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" role="img" aria-label="{label}"><defs><filter id="reference-color" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 .38 0 0 0 0 .23 0 0 0 0 .60 0 0 0 1 0"/></filter></defs><g data-comparison-layer="reference" filter="url(#reference-color)" opacity=".55">{reference_svg}</g><g data-comparison-layer="current">{current_svg}</g></svg>"##
@@ -240,7 +245,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
     let requested_language = drawing_language(payload.get("language"))?;
     let Calibration { image_size_px: [width, height], source_points_px: [p,q], target_points_mm: [a,b], language } =
         serde_json::from_value(payload.clone())
-            .map_err(|_| invalid("/payload", requested_language.choose("Indica dimensioni dell’immagine, due punti in pixel e due coordinate X/Z in millimetri.", "Enter the image size, two pixel points and two X/Z coordinates in millimetres.", "Gib Bildgröße, zwei Pixelpunkte und zwei X/Z-Koordinaten in Millimetern ein.", "Introducir el tamaño de imagen, dos puntos en píxeles y dos coordenadas X/Z en milímetros.")))?;
+            .map_err(|_| invalid("/payload", requested_language.choose("Indica dimensioni dell’immagine, due punti in pixel e due coordinate X/Z in millimetri.", "Enter the image size, two pixel points and two X/Z coordinates in millimetres.", "Gib Bildgröße, zwei Pixelpunkte und zwei X/Z-Koordinaten in Millimetern ein.", "Introducir el tamaño de imagen, dos puntos en píxeles y dos coordenadas X/Z en milímetros.", "Saisir les dimensions de l’image, deux points en pixels et deux coordonnées X/Z en millimètres.")))?;
     if width == 0
         || height == 0
         || width > 16000
@@ -254,6 +259,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
                 "The image exceeds 16,000 pixels on one side or 40 megapixels.",
                 "Das Bild überschreitet 16.000 Pixel pro Seite oder 40 Megapixel.",
                 "La imagen supera 16.000 píxeles por lado o 40 megapíxeles.",
+                "L’image dépasse 16 000 pixels par côté ou 40 mégapixels.",
             ),
         ));
     }
@@ -266,6 +272,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
                     "Both points must be inside the image.",
                     "Beide Punkte müssen im Bild liegen.",
                     "Ambos puntos deben estar dentro de la imagen.",
+                    "Les deux points doivent être dans l’image.",
                 ),
             ));
         }
@@ -281,6 +288,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
                 "Coordinates must be within ±100,000 mm.",
                 "Koordinaten müssen innerhalb von ±100.000 mm liegen.",
                 "Las coordenadas deben estar dentro de ±100.000 mm.",
+                "Les coordonnées doivent être comprises dans ±100 000 mm.",
             ),
         ));
     }
@@ -295,6 +303,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
                 "Choose two points at least one pixel apart.",
                 "Wähle zwei Punkte mit mindestens einem Pixel Abstand.",
                 "Elegir dos puntos separados al menos un píxel.",
+                "Choisir deux points distants d’au moins un pixel.",
             ),
         ));
     }
@@ -306,6 +315,7 @@ pub fn calibration(payload: &Value, _: &Resources) -> CoreResult<Value> {
                 "Choose two different coordinates.",
                 "Wähle zwei unterschiedliche Koordinaten.",
                 "Elegir dos coordenadas distintas.",
+                "Choisir deux coordonnées distinctes.",
             ),
         ));
     }

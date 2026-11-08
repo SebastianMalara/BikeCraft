@@ -247,6 +247,7 @@ pub fn build(
                 "Dimensions and notes",
                 "Maße und Notizen",
                 "Cotas y notas",
+                "Cotes et notes",
             ],
             "aria",
         );
