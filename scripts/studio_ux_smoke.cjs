@@ -2290,16 +2290,16 @@ async function exerciseStudioTranslated(page, language) {
   const copy = {
     de: {open:'JSON öffnen', date:/06\.11\.26/, one:/^1 Revision wird/, many:/^2 Revisionen werden/,
       export:'Zeichnung exportieren', svg:'SVG herunterladen', badJson:'Die Datei enthält kein gültiges JSON.',
-      side:/Seitenansicht/, miter:'Ausklinkschablone berechnen', print:'Druckkontrolle · 100 mm'},
+      side:/Seitenansicht/, comparison:"Geometrievergleich", miter:'Ausklinkschablone berechnen', print:'Druckkontrolle · 100 mm'},
     es: {open:'Abrir JSON', date:/0?6\/11\/26/, one:/^Se muestra 1 revisión/, many:/^Se muestran 2 revisiones/,
       export:'Exportar dibujo', svg:'Descargar SVG', badJson:'El archivo no es un JSON válido.',
-      side:/Vista lateral/, miter:'Calcular plantilla', print:'Control de impresión · 100 mm'},
+      side:/Vista lateral/, comparison:"Comparación geométrica", miter:'Calcular plantilla', print:'Control de impresión · 100 mm'},
     fr: {open:'Ouvrir un JSON', date:/06\/11\/(?:20)?26/, one:/^1 révision affichée/, many:/^2 révisions affichées/,
       export:'Exporter le dessin', svg:'Télécharger le SVG', badJson:'Le fichier n’est pas un JSON valide.',
-      side:/Vue latérale/, miter:'Calculer le gabarit', print:'Contrôle d’impression · 100 mm'},
+      side:/Vue latérale/, comparison:"Comparaison géométrique", miter:'Calculer le gabarit', print:'Contrôle d’impression · 100 mm'},
     pt: {open:'Abrir JSON', date:/06\/11\/(?:20)?26/, one:/^1 revisão apresentada/, many:/^2 revisões apresentadas/,
       export:'Exportar desenho', svg:'Descarregar SVG', badJson:'O ficheiro não é um JSON válido.',
-      side:/Vista lateral/, miter:'Calcular molde', print:'Controlo de impressão · 100 mm'},
+      side:/Vista lateral/, comparison:"Comparação geométrica", miter:'Calcular molde', print:'Controlo de impressão · 100 mm'},
   }[language];
   const localeTag = language === 'pt' ? 'pt-PT' : language;
   const project = await page.evaluate(() => window.__lastPreview.document);
@@ -2341,6 +2341,16 @@ async function exerciseStudioTranslated(page, language) {
     assert.match(content,new RegExp('xml:lang="' + localeTag + '"'));
     assert.doesNotMatch(content,/data-drawing-(?:aria|text)-/);
     await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    await page.locator('#open-comparison').press('Enter');
+    const comparison = page.locator('#comparison-dialog');
+    const preview = comparison.locator('#comparison-preview');
+    await preview.locator('svg').first().waitFor();
+    await comparison.locator('#comparison-capture').press('Enter');
+    await preview.getByRole('img', {name:copy.comparison,exact:true})
+      .locator('[data-comparison-layer=reference]').waitFor();
+    await page.keyboard.press('Escape');
+    await comparison.waitFor({state:'hidden'});
   } finally {
     await page.context().setOffline(false);
   }

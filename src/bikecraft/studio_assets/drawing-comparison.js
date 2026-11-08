@@ -104,7 +104,7 @@ function photoDigest(photo) {
   return photo.sha256;
 }
 
-export function bindDrawingComparison({entry, dialog, current, request, download, onCoreError}) {
+export function bindDrawingComparison({entry, dialog, current, language, request, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const mode = $("#comparison-mode");
   const revisionPanel = $("#comparison-revision");
@@ -143,7 +143,6 @@ export function bindDrawingComparison({entry, dialog, current, request, download
   let opening = 0;
 
   const isPhoto = () => mode.value === "photo";
-  const language = () => document.documentElement.lang;
   const controls = [mode, anchor, jsonFile, imageFile, capture, pickPoint,
     ...points.flatMap(({x,y,target,mx,mz}) => [x,y,target,mx,mz]),
     ...morphForm.querySelectorAll("input, select, button")];
