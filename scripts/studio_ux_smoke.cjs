@@ -2260,13 +2260,13 @@ async function exercisePreferences(page) {
   assert.doesNotMatch(await fs.readFile(await drawing.path(),'utf8'),/bike-grid/);
   await page.locator('#drawing-export-close').press('Enter');
   const parts = page.locator('#drawing-parts');
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   const grid = parts.getByRole('checkbox',{name:'Griglia'});
   assert.equal(await grid.isChecked(),false);
   await grid.press('Space');
   assert.equal(await page.locator('#drawing rect[fill="url(#bike-grid)"]').getAttribute('display'),null);
   await grid.press('Space');
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   await page.locator('#open-sheet').press('Enter');
   assert.equal(await sheet.locator('#sheet-paper').inputValue(),'letter');
   assert.equal(await sheet.locator('#sheet-orientation').inputValue(),'portrait');
@@ -2975,7 +2975,7 @@ async function exerciseVisibilityTemplate(page) {
   });
 
   await openProject('assembly_drop.json');
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   await topTube.press('Space');
   await frontMode.press('s');
   await selectView('top');
@@ -3075,14 +3075,14 @@ async function exerciseAppearance(page) {
   assert.match(painted.svg,/Studio &amp; prova/);
   assert.equal(await page.locator('#drawing [data-artwork]').count(),2);
   const parts = page.locator('#drawing-parts');
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   const oblique = parts.getByRole('checkbox',{name:'Tubo obliquo'});
   const decal = page.locator('#drawing [data-artwork-tube="down_tube"]');
   await oblique.press('Space');
   assert.equal(await decal.getAttribute('display'),'none');
   await oblique.press('Space');
   assert.equal(await decal.getAttribute('display'),null);
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   if (page.viewportSize()?.width >= 1366) {
     await page.evaluate(() => window.scrollTo(0,0));
     await page.screenshot({path:path.join(artifacts,'frame-appearance-desktop.png')});
@@ -4982,7 +4982,7 @@ async function exerciseDrawingParts(page) {
   await open('road.json');
   const original = await save();
   assert.equal(await parts.evaluate(el=>el.open),false);
-  await parts.locator('summary').press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   const framing = await svg.getAttribute('viewBox');
   const frontDetail = parts.getByLabel('Dettaglio anteriore');
   const frontSegment = role => frontWheel.locator(`[data-wheel-part="${role}"]`);

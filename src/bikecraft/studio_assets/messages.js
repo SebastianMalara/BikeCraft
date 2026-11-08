@@ -1432,7 +1432,7 @@ export const messages = {
   "preferences.scope": {"it": "Si applicano a questo browser. Il file della bici rimane uguale.", "en": "These settings apply in this browser. The bike file stays the same."},
   "preferences.startView": {"it": "Vista all’avvio", "en": "Starting view"},
   "preferences.uiLanguage": {"it": "Lingua dell’interfaccia", "en": "Interface language"},
-  "preferences.languageHelp": {"it": "La traduzione inglese è in corso. Alcuni strumenti e disegni sono ancora in italiano.", "en": "English translation is in progress. Some tools and drawings still use Italian."},
+  "preferences.languageHelp": {"it": "Scegli la lingua di Studio. Il cartiglio ha un’impostazione separata.", "en": "Choose the Studio language. The title block has a separate setting."},
   "preferences.canvasGrid": {"it": "Griglia nel disegno di lavoro", "en": "Grid on the drawing canvas"},
   "preferences.largeText": {"it": "Testo dell’editor più grande", "en": "Larger editor text"},
   "preferences.sheets": {"it": "Impostazioni iniziali delle tavole", "en": "Drawing sheet defaults"},
