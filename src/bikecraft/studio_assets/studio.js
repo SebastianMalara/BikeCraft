@@ -561,21 +561,21 @@ const accessories = bindAccessories({
   panel: accessoryPanel,
   dialog: $("#accessory-dialog"),
   apply: (mounts, onSuccess, onError) => commitProjectEdit(
-    "assembly.accessories", {mounts}, "Attacchi aggiornati.", onSuccess, onError),
+    "assembly.accessories", {mounts}, {id:"attachment.updated"}, onSuccess, onError),
 });
 
 const fenders = bindFenders({
   panel: accessoryPanel,
   dialog: $("#fender-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
-    "assembly.fenders", {changes}, "Parafanghi aggiornati.", onSuccess, onError),
+    "assembly.fenders", {changes}, {id:"fender.updated"}, onSuccess, onError),
 });
 
 const pump = bindPump({
   panel: accessoryPanel,
   dialog: $("#pump-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
-    "assembly.pump", {changes}, "Pompa aggiornata.", onSuccess, onError),
+    "assembly.pump", {changes}, {id:"pump.updated"}, onSuccess, onError),
 });
 
 const cargo = bindCargo({
@@ -597,7 +597,7 @@ const rack = bindRack({
   panel: accessoryPanel,
   dialog: $("#rack-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
-    "assembly.rack", {changes}, "Portapacchi aggiornato.", onSuccess, onError),
+    "assembly.rack", {changes}, {id:"rack.updated"}, onSuccess, onError),
 });
 
 const frontEndPanel = $("#front-end-panel");

@@ -1230,6 +1230,80 @@ async function exerciseFenders(page) {
   assert.deepEqual(reopened.document.fenders, both.document.fenders);
 }
 
+async function exerciseAccessoriesEnglish(page) {
+  const changeLanguage = async value => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await changeLanguage('en');
+  await openPanel(page,'panel-tubes','Enter');
+  const section = page.locator('#accessories-panel');
+  await section.getByText('Mounts and accessories',{exact:true}).press('Enter');
+  await section.getByRole('button',{name:'Add mount',exact:true}).press('Enter');
+  const mount = page.getByRole('dialog',{name:'Add tube mount'});
+  const position = mount.getByLabel('Distance to first boss (mm)');
+  const saveMount = mount.getByRole('button',{name:'Save mount'});
+  await position.fill('2000');
+  await saveMount.press('Enter');
+  await mount.getByRole('alert').filter({hasText:'The mount exceeds the usable tube length.'}).waitFor();
+  assert.equal(await position.inputValue(),'2000');
+  await position.fill('130');
+  const mounted = await editAndReadPreview(page,()=>saveMount.press('Enter'));
+  await mount.waitFor({state:'hidden'});
+  assert.equal(mounted.document.accessories[0].id,'attacco-1');
+  const mountRow = section.getByRole('button',{name:'attacco-1 · Down tube'});
+  assert.equal(await mountRow.evaluate(el=>el===document.activeElement),true);
+  await section.getByText('Holes align with the study cage.',{exact:true}).waitFor();
+
+  await section.getByRole('button',{name:'Rear mudguard',exact:true}).press('Enter');
+  const fender = page.getByRole('dialog',{name:'Rear mudguard'});
+  await editAndReadPreview(page,()=>fender.getByRole('button',{name:'Save mudguard'}).press('Enter'));
+  await fender.waitFor({state:'hidden'});
+  await section.getByText(/Rear mudguard · Minimum tyre clearance/).waitFor();
+
+  await section.getByRole('button',{name:'Configure pump'}).press('Enter');
+  const pump = page.getByRole('dialog',{name:'Frame pump'});
+  const compression = pump.getByLabel('Installed compression (mm)');
+  const savePump = pump.getByRole('button',{name:'Save pump'});
+  await compression.fill('40');
+  await savePump.press('Enter');
+  await pump.getByRole('alert').filter({hasText:'Compression must be within the stroke.'}).waitFor();
+  assert.equal(await compression.evaluate(el=>el===document.activeElement),true);
+  await compression.fill('10.5');
+  const pumped = await editAndReadPreview(page,()=>savePump.press('Enter'));
+  assert.equal(pumped.document.pump.compression_mm,10.5);
+  await pump.waitFor({state:'hidden'});
+  await section.getByText('Installed length 379.5 mm.',{exact:true}).waitFor();
+
+  await section.getByRole('button',{name:'Configure rack'}).press('Enter');
+  const rack = page.getByRole('dialog',{name:'Rear rack'});
+  const details = rack.getByText('Mounts, stays and tilt',{exact:true});
+  const saveRack = rack.getByRole('button',{name:'Save rack'});
+  await details.press('Enter');
+  const rods = rack.getByLabel('Stay diameter (mm)');
+  await rods.fill('4');
+  await details.press('Enter');
+  await saveRack.press('Enter');
+  assert.equal(await rods.isVisible(),true);
+  await rods.fill('10');
+  await assertNoHorizontalOverflow(page);
+  const fitted = await editAndReadPreview(page,()=>saveRack.press('Enter'));
+  await rack.waitFor({state:'hidden'});
+  await section.getByText(/Mudguard · At least/).waitFor();
+
+  await changeLanguage('it');
+  await section.getByRole('button',{name:'attacco-1 · Tubo obliquo'}).waitFor();
+  await section.getByText('Lunghezza montata 379,5 mm.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),fitted.document);
+  const [json] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name:json.suggestedFilename(),mimeType:'application/json',buffer:await fs.readFile(await json.path()),
+  }));
+  assert.deepEqual(reopened.document,fitted.document);
+}
+
 async function exerciseAccessories(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
@@ -7836,6 +7910,13 @@ async function run() {
     await accessoriesPage.goto(studioUrl.href);
     await waitUntilReady(accessoriesPage);
     await exerciseAccessories(accessoriesPage);
+    const accessoriesEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    accessoriesEnglishPage.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(accessoriesEnglishPage);
+    await accessoriesEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(accessoriesEnglishPage);
+    await exerciseAccessoriesEnglish(accessoriesEnglishPage);
+    await accessoriesEnglishPage.close();
 
     const leanPage = await browser.newPage({viewport: {width: 390, height: 844}});
     leanPage.on('pageerror', (error) => pageErrors.push(error.message));

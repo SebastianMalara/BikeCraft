@@ -1,16 +1,10 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const defaults = {
   deck_height_mm: 380, deck_offset_mm: -55, deck_length_mm: 300, deck_width_mm: 125,
   lower_reference: "dropout", lower_radius_mm: 16, lower_angle_deg: 135, lower_outboard_mm: 4,
   upper_fraction: .32, upper_outboard_mm: 5, rod_diameter_mm: 10, deck_thickness_mm: 6, deck_pitch_deg: 0,
 };
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const targets = {tire: "Pneumatico", fender: "Parafango"};
-const mountLabels = {
-  outside_outline: "Attacchi inferiori fuori dalla sagoma della piastra.",
-  inside_axle_opening: "Attacchi inferiori nell’apertura dell’asse.",
-  inside_outline: "Centri degli attacchi inferiori sulla piastra, fuori dall’apertura dell’asse.",
-};
-
 export function bindRack({panel, dialog, apply}) {
   const form = dialog.querySelector("form");
   const details = dialog.querySelector("details");
@@ -29,9 +23,10 @@ export function bindRack({panel, dialog, apply}) {
 
   function showError(error) {
     const message = error?.message ?? "";
-    get("error").textContent = message.includes("nonzero length")
-      ? "Un’asta ha lunghezza nulla. Sposta la piattaforma o l’attacco."
-      : message.includes("Rack cargo requires") ? "Rimuovi prima il carico o le borse laterali dal portapacchi." : message;
+    const key = message.includes("nonzero length") ? "rack.zeroLength"
+      : message.includes("Rack cargo requires") ? "rack.needsUnload" : null;
+    bindMessage(get("error"), key);
+    if (!key) get("error").textContent = message;
     get("error").hidden = !message;
     if (message) field("deck_height_mm").focus();
   }
@@ -90,18 +85,18 @@ export function bindRack({panel, dialog, apply}) {
     },
     sync(project, report) {
       saved = project.rack;
-      entry.textContent = saved ? "Modifica portapacchi" : "Configura portapacchi";
+      bindMessage(entry, saved ? "rack.edit" : "rack.configure");
       summary.hidden = !report;
       if (!report) return;
       const mounts = document.createElement("p");
-      mounts.textContent = report.lower_plate_site ? mountLabels[report.lower_plate_site.status]
-        : "Attacchi inferiori riferiti all’asse, con occhielli nominali.";
+      bindMessage(mounts, report.lower_plate_site ? "rack.mount." + report.lower_plate_site.status : "rack.axleNominal");
       const rows = document.createElement("ul");
       for (const [key, value] of Object.entries(report.clearance)) {
         const row = document.createElement("li");
-        const text = {separated: `Almeno ${format.format(Math.floor(value.lower_mm * 100) / 100)} mm di luce.`,
-          overlap: "Sovrapposizione.", indeterminate: "Luce indeterminata."}[value.status];
-        row.textContent = `${targets[key]} · ${text}`;
+        bindMessage(row, "attachment.row", () => ({
+          label:text("rack.target." + key),
+          result:text("attachment.clearance." + value.status, {mm:number(Math.floor(value.lower_mm * 100) / 100)}),
+        }));
         rows.append(row);
       }
       summary.replaceChildren(mounts, rows);

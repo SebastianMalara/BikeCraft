@@ -761,3 +761,7 @@ L’editor delle annotazioni e il selettore sul disegno localizzano tipi, riferi
 ## Lingua della libreria parti
 
 La libreria localizza famiglie, destinazioni, parametri e unità di presentazione, evidenze, anteprima di applicazione, stati ed errori noti. Nomi, riferimenti, identificativi, revisioni e dati dei preset restano quelli della fonte o della libreria personale. L’utente può verificare una parte prima di applicarla e recuperare da un file non valido senza perdere la raccolta.
+
+## Lingua di attacchi e accessori
+
+Il pannello localizza l’editor dei boss, la configurazione di parafanghi, pompa e portapacchi, i limiti dei controlli e i messaggi di recupero. Il cambio lingua aggiorna le quote e i risultati del pannello, senza modificare identificativi o valori salvati. I flussi di guide cavo e bagagli hanno editor separati.

@@ -586,164 +586,164 @@
     </section>
   </main>
   <dialog id="rack-dialog" aria-labelledby="rack-title" aria-describedby="rack-help">
-    <h2 id="rack-title">Portapacchi posteriore</h2>
-    <p id="rack-help">L’altezza e la posizione della piattaforma si misurano dall’asse ruota, nel riferimento del suolo.</p>
+    <h2 id="rack-title" data-l10n="rack.title">Portapacchi posteriore</h2>
+    <p id="rack-help" data-l10n="rack.help">L’altezza e la posizione della piattaforma si misurano dall’asse ruota, nel riferimento del suolo.</p>
     <form id="rack-form">
       <div class="input-grid">
-        <label>Altezza dall’asse (mm)<input name="deck_height_mm" type="number" min="90" max="650" step="any" required autofocus></label>
-        <label>Posizione avanti dall’asse (mm)<input name="deck_offset_mm" type="number" min="-300" max="200" step="any" required></label>
-        <label>Lunghezza piattaforma (mm)<input name="deck_length_mm" type="number" min="120" max="500" step="any" required></label>
-        <label>Larghezza piattaforma (mm)<input name="deck_width_mm" type="number" min="70" max="250" step="any" required></label>
+        <label data-l10n="rack.height">Altezza dall’asse (mm)<input name="deck_height_mm" type="number" min="90" max="650" step="any" required autofocus></label>
+        <label data-l10n="rack.offset">Posizione avanti dall’asse (mm)<input name="deck_offset_mm" type="number" min="-300" max="200" step="any" required></label>
+        <label data-l10n="rack.length">Lunghezza piattaforma (mm)<input name="deck_length_mm" type="number" min="120" max="500" step="any" required></label>
+        <label data-l10n="rack.width">Larghezza piattaforma (mm)<input name="deck_width_mm" type="number" min="70" max="250" step="any" required></label>
       </div>
       <details>
-        <summary>Attacchi, aste e inclinazione</summary>
+        <summary data-l10n="rack.details">Attacchi, aste e inclinazione</summary>
         <div class="input-grid">
-          <label>Riferimento attacchi inferiori
-            <select name="lower_reference"><option value="dropout">Porta-forcellino, se modellato</option><option value="axle">Asse ruota</option></select>
+          <label data-l10n="rack.lowerReference">Riferimento attacchi inferiori
+            <select name="lower_reference"><option value="dropout" data-l10n="rack.dropout">Porta-forcellino, se modellato</option><option value="axle" data-l10n="rack.axle">Asse ruota</option></select>
           </label>
-          <label>Raggio attacco inferiore (mm)<input name="lower_radius_mm" type="number" min="0" max="70" step="any" required></label>
-          <label>Angolo attacco inferiore (°)<input name="lower_angle_deg" type="number" min="-180" max="180" step="any" required></label>
-          <label>Offset esterno inferiore (mm)<input name="lower_outboard_mm" type="number" min="0" max="35" step="any" required></label>
-          <label>Posizione attacchi sui foderi (%)<input name="upper_fraction" type="number" min="5" max="95" step="any" required></label>
-          <label>Offset esterno superiore (mm)<input name="upper_outboard_mm" type="number" min="0" max="35" step="any" required></label>
-          <label>Diametro aste (mm)<input name="rod_diameter_mm" type="number" min="5" max="18" step="any" required></label>
-          <label>Spessore piattaforma (mm)<input name="deck_thickness_mm" type="number" min="2" max="25" step="any" required></label>
-          <label>Inclinazione dal suolo (°)<input name="deck_pitch_deg" type="number" min="-30" max="30" step="any" required></label>
+          <label data-l10n="rack.lowerRadius">Raggio attacco inferiore (mm)<input name="lower_radius_mm" type="number" min="0" max="70" step="any" required></label>
+          <label data-l10n="rack.lowerAngle">Angolo attacco inferiore (°)<input name="lower_angle_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label data-l10n="rack.lowerOffset">Offset esterno inferiore (mm)<input name="lower_outboard_mm" type="number" min="0" max="35" step="any" required></label>
+          <label data-l10n="rack.upperPosition">Posizione attacchi sui foderi (%)<input name="upper_fraction" type="number" min="5" max="95" step="any" required></label>
+          <label data-l10n="rack.upperOffset">Offset esterno superiore (mm)<input name="upper_outboard_mm" type="number" min="0" max="35" step="any" required></label>
+          <label data-l10n="rack.rod">Diametro aste (mm)<input name="rod_diameter_mm" type="number" min="5" max="18" step="any" required></label>
+          <label data-l10n="rack.deckThickness">Spessore piattaforma (mm)<input name="deck_thickness_mm" type="number" min="2" max="25" step="any" required></label>
+          <label data-l10n="rack.tilt">Inclinazione dal suolo (°)<input name="deck_pitch_deg" type="number" min="-30" max="30" step="any" required></label>
         </div>
-        <p>Per gli attacchi inferiori, 0° punta avanti e 90° verso l’alto. Sui foderi, la misura parte dalla giunzione sella.</p>
+        <p data-l10n="rack.referenceHelp">Per gli attacchi inferiori, 0° punta avanti e 90° verso l’alto. Sui foderi, la misura parte dalla giunzione sella.</p>
       </details>
       <p id="rack-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="rack-remove" type="button">Rimuovi portapacchi</button>
-        <button id="rack-close" type="button">Annulla</button>
-        <button id="rack-save" type="submit" class="primary">Salva portapacchi</button>
+        <button id="rack-remove" type="button" data-l10n="rack.remove">Rimuovi portapacchi</button>
+        <button id="rack-close" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="rack-save" type="submit" class="primary" data-l10n="rack.save">Salva portapacchi</button>
       </div>
     </form>
   </dialog>
   <dialog id="pump-dialog" aria-labelledby="pump-title" aria-describedby="pump-help">
-    <h2 id="pump-title">Pompa da telaio</h2>
-    <p id="pump-help">La pompa parte da un punto sul tubo. La verifica riguarda il tubo selezionato e l’intera corsa della pompa.</p>
+    <h2 id="pump-title" data-l10n="pump.title">Pompa da telaio</h2>
+    <p id="pump-help" data-l10n="pump.help">La pompa parte da un punto sul tubo. La verifica riguarda il tubo selezionato e l’intera corsa della pompa.</p>
     <form id="pump-form">
       <div class="input-grid">
-        <label>Tubo
-          <select name="tube" autofocus><option value="top_tube">Orizzontale</option><option value="down_tube">Obliquo</option><option value="seat_tube">Piantone</option></select>
+        <label data-l10n="attachment.tube">Tubo
+          <select name="tube" autofocus><option value="top_tube" data-l10n="pump.topTube">Orizzontale</option><option value="down_tube" data-l10n="pump.downTube">Obliquo</option><option value="seat_tube" data-l10n="attachment.tube.seat_tube">Piantone</option></select>
         </label>
-        <label>Misura da
-          <select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select>
+        <label data-l10n="attachment.reference">Misura da
+          <select name="reference"><option value="start" data-l10n="attachment.start">Inizio tubo</option><option value="end" data-l10n="attachment.end">Fine tubo</option></select>
         </label>
-        <label>Distanza dall’estremità (mm)<input name="distance_mm" type="number" min="0" max="1000" step="any" required></label>
-        <label>Offset dalla superficie (mm)<input name="offset_mm" type="number" min="-20" max="80" step="any" required></label>
-        <label>Lunghezza estesa (mm)<input name="extended_length_mm" type="number" min="100" max="650" step="any" required></label>
-        <label>Compressione montata (mm)<input name="compression_mm" type="number" min="0" max="80" step="any" required></label>
+        <label data-l10n="pump.distance">Distanza dall’estremità (mm)<input name="distance_mm" type="number" min="0" max="1000" step="any" required></label>
+        <label data-l10n="pump.offset">Offset dalla superficie (mm)<input name="offset_mm" type="number" min="-20" max="80" step="any" required></label>
+        <label data-l10n="pump.length">Lunghezza estesa (mm)<input name="extended_length_mm" type="number" min="100" max="650" step="any" required></label>
+        <label data-l10n="pump.compression">Compressione montata (mm)<input name="compression_mm" type="number" min="0" max="80" step="any" required></label>
       </div>
       <p id="pump-datum"></p>
       <details>
-        <summary>Corsa, diametro e orientamento</summary>
+        <summary data-l10n="pump.details">Corsa, diametro e orientamento</summary>
         <div class="input-grid">
-          <label>Corsa disponibile (mm)<input name="travel_mm" type="number" min="0" max="80" step="any" required></label>
-          <label>Diametro corpo (mm)<input name="barrel_diameter_mm" type="number" min="16" max="48" step="any" required></label>
-          <label>Rotazione attorno al tubo (°)<input name="clock_deg" type="number" min="-180" max="180" step="any" required></label>
-          <label>Inclinazione rispetto al tubo (°)<input name="tilt_deg" type="number" min="-30" max="30" step="any" required></label>
-          <label>Rotazione della testa (°)<input name="head_roll_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label data-l10n="pump.travel">Corsa disponibile (mm)<input name="travel_mm" type="number" min="0" max="80" step="any" required></label>
+          <label data-l10n="pump.diameter">Diametro corpo (mm)<input name="barrel_diameter_mm" type="number" min="16" max="48" step="any" required></label>
+          <label data-l10n="pump.clock">Rotazione attorno al tubo (°)<input name="clock_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label data-l10n="pump.tilt">Inclinazione rispetto al tubo (°)<input name="tilt_deg" type="number" min="-30" max="30" step="any" required></label>
+          <label data-l10n="pump.headRoll">Rotazione della testa (°)<input name="head_roll_deg" type="number" min="-180" max="180" step="any" required></label>
         </div>
-        <label><input name="head_at_anchor" type="checkbox"> Testa all’estremità di riferimento</label>
+        <label data-l10n="pump.headAtAnchor"><input name="head_at_anchor" type="checkbox"> Testa all’estremità di riferimento</label>
       </details>
       <p id="pump-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="pump-remove" type="button">Rimuovi pompa</button>
-        <button id="pump-close" type="button">Annulla</button>
-        <button id="pump-save" type="submit" class="primary">Salva pompa</button>
+        <button id="pump-remove" type="button" data-l10n="pump.remove">Rimuovi pompa</button>
+        <button id="pump-close" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="pump-save" type="submit" class="primary" data-l10n="pump.save">Salva pompa</button>
       </div>
     </form>
   </dialog>
   <dialog id="fender-dialog" aria-labelledby="fender-title" aria-describedby="fender-help">
-    <h2 id="fender-title">Parafango</h2>
-    <p id="fender-help">Le quote seguono la ruota. Nel disegno laterale 0° punta in avanti e 90° verso l’alto.</p>
+    <h2 id="fender-title" data-l10n="fender.title">Parafango</h2>
+    <p id="fender-help" data-l10n="fender.help">Le quote seguono la ruota. Nel disegno laterale 0° punta in avanti e 90° verso l’alto.</p>
     <form id="fender-form">
       <div class="input-grid">
-        <label>Luce sopra il battistrada (mm)<input name="gap_mm" type="number" min="-12" max="75" step="any" required autofocus></label>
-        <label>Larghezza interna (mm)<input name="inner_width_mm" type="number" min="20" max="180" step="any" required></label>
-        <label>Inizio arco (°)<input name="start_deg" type="number" min="-180" max="180" step="any" required></label>
-        <label>Ampiezza arco (°)<input name="sweep_deg" type="number" min="20" max="270" step="any" required></label>
+        <label data-l10n="fender.gap">Luce sopra il battistrada (mm)<input name="gap_mm" type="number" min="-12" max="75" step="any" required autofocus></label>
+        <label data-l10n="fender.width">Larghezza interna (mm)<input name="inner_width_mm" type="number" min="20" max="180" step="any" required></label>
+        <label data-l10n="fender.start">Inizio arco (°)<input name="start_deg" type="number" min="-180" max="180" step="any" required></label>
+        <label data-l10n="fender.sweep">Ampiezza arco (°)<input name="sweep_deg" type="number" min="20" max="270" step="any" required></label>
       </div>
-      <p id="fender-fixed-note" hidden>Il raggio fisso sostituisce la luce pilotante. Puoi modificarlo in Profilo e aste.</p>
+      <p id="fender-fixed-note" hidden data-l10n="fender.fixedNote">Il raggio fisso sostituisce la luce pilotante. Puoi modificarlo in Profilo e aste.</p>
       <details>
-        <summary>Profilo e aste</summary>
+        <summary data-l10n="fender.details">Profilo e aste</summary>
         <div class="input-grid">
-          <label>Profondità bordi (mm)<input name="lip_depth_mm" type="number" min="0" max="45" step="any" required></label>
-          <label>Raggio interno fisso (mm, facoltativo)<input name="fixed_inner_radius_mm" type="number" min="50" max="800" step="any"></label>
-          <label>Spessore (mm)<input name="thickness_mm" type="number" min=".5" max="5" step="any" required></label>
+          <label data-l10n="fender.edgeDepth">Profondità bordi (mm)<input name="lip_depth_mm" type="number" min="0" max="45" step="any" required></label>
+          <label data-l10n="fender.radius">Raggio interno fisso (mm, facoltativo)<input name="fixed_inner_radius_mm" type="number" min="50" max="800" step="any"></label>
+          <label data-l10n="fender.thickness">Spessore (mm)<input name="thickness_mm" type="number" min=".5" max="5" step="any" required></label>
         </div>
-        <label><input name="with_stays" type="checkbox"> Aggiungi due aste di studio</label>
+        <label data-l10n="fender.withStays"><input name="with_stays" type="checkbox"> Aggiungi due aste di studio</label>
         <fieldset id="fender-stay-fields" class="input-grid" hidden disabled>
-          <legend>Aste e occhielli</legend>
-          <label>Angolo di contatto (°)<input name="angle_deg" type="number" min="-180" max="180" step="any" required></label>
-          <label>Diametro asta (mm)<input name="diameter_mm" type="number" min="2" max="8" step="any" required></label>
-          <label>Occhiello avanti dall’asse (mm)<input name="eyelet_x_mm" type="number" min="-40" max="40" step="any" required></label>
-          <label>Occhiello sopra l’asse (mm)<input name="eyelet_z_mm" type="number" min="-40" max="40" step="any" required></label>
-          <label>Occhiello oltre il mozzo (mm)<input name="eyelet_outboard_mm" type="number" min="0" max="30" step="any" required></label>
+          <legend data-l10n="fender.eyelets">Aste e occhielli</legend>
+          <label data-l10n="fender.contact">Angolo di contatto (°)<input name="angle_deg" type="number" min="-180" max="180" step="any" required></label>
+          <label data-l10n="fender.rod">Diametro asta (mm)<input name="diameter_mm" type="number" min="2" max="8" step="any" required></label>
+          <label data-l10n="fender.eyeletX">Occhiello avanti dall’asse (mm)<input name="eyelet_x_mm" type="number" min="-40" max="40" step="any" required></label>
+          <label data-l10n="fender.eyeletZ">Occhiello sopra l’asse (mm)<input name="eyelet_z_mm" type="number" min="-40" max="40" step="any" required></label>
+          <label data-l10n="fender.eyeletY">Occhiello oltre il mozzo (mm)<input name="eyelet_outboard_mm" type="number" min="0" max="30" step="any" required></label>
         </fieldset>
       </details>
       <p id="fender-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="fender-remove" type="button">Rimuovi parafango</button>
-        <button id="fender-close" type="button">Annulla</button>
-        <button id="fender-save" type="submit" class="primary">Salva parafango</button>
+        <button id="fender-remove" type="button" data-l10n="fender.remove">Rimuovi parafango</button>
+        <button id="fender-close" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="fender-save" type="submit" class="primary" data-l10n="fender.save">Salva parafango</button>
       </div>
     </form>
   </dialog>
   <dialog id="accessory-dialog" aria-labelledby="accessory-title" aria-describedby="accessory-help">
-    <h2 id="accessory-title">Attacco sul tubo</h2>
-    <p id="accessory-help">Posiziona fino a tre boss M5 sulla superficie del tubo. Il controllo della gabbia riguarda l’allineamento dei fori.</p>
+    <h2 id="accessory-title" data-l10n="attachment.title">Attacco sul tubo</h2>
+    <p id="accessory-help" data-l10n="attachment.help">Posiziona fino a tre boss M5 sulla superficie del tubo. Il controllo della gabbia riguarda l’allineamento dei fori.</p>
     <form id="accessory-form">
       <div class="input-grid">
-        <label>Tubo
+        <label data-l10n="attachment.tube">Tubo
           <select name="tube" autofocus>
-            <option value="down_tube">Tubo obliquo</option>
-            <option value="seat_tube">Piantone</option>
-            <option value="top_tube">Tubo orizzontale</option>
-            <option value="head_tube">Tubo sterzo</option>
-            <option value="fork_left">Fodero forcella sinistro</option>
-            <option value="fork_right">Fodero forcella destro</option>
+            <option value="down_tube" data-l10n="attachment.tube.down_tube">Tubo obliquo</option>
+            <option value="seat_tube" data-l10n="attachment.tube.seat_tube">Piantone</option>
+            <option value="top_tube" data-l10n="attachment.tube.top_tube">Tubo orizzontale</option>
+            <option value="head_tube" data-l10n="attachment.tube.head_tube">Tubo sterzo</option>
+            <option value="fork_left" data-l10n="attachment.tube.fork_left">Fodero forcella sinistro</option>
+            <option value="fork_right" data-l10n="attachment.tube.fork_right">Fodero forcella destro</option>
           </select>
         </label>
-        <label>Equipaggiamento
+        <label data-l10n="attachment.equipment">Equipaggiamento
           <select name="equipment">
-            <option value="bosses">Solo boss</option>
-            <option value="cage">Gabbia</option>
-            <option value="bottle">Gabbia e borraccia</option>
+            <option value="bosses" data-l10n="attachment.bosses">Solo boss</option>
+            <option value="cage" data-l10n="attachment.cage">Gabbia</option>
+            <option value="bottle" data-l10n="attachment.bottle">Gabbia e borraccia</option>
           </select>
         </label>
-        <label>Boss
-          <select name="count"><option value="1">Uno</option><option value="2">Due</option><option value="3">Tre</option></select>
+        <label data-l10n="attachment.bossCount">Boss
+          <select name="count"><option value="1" data-l10n="attachment.one">Uno</option><option value="2" data-l10n="attachment.two">Due</option><option value="3" data-l10n="attachment.three">Tre</option></select>
         </label>
-        <label>Misura da
-          <select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select>
+        <label data-l10n="attachment.reference">Misura da
+          <select name="reference"><option value="start" data-l10n="attachment.start">Inizio tubo</option><option value="end" data-l10n="attachment.end">Fine tubo</option></select>
         </label>
-        <label>Distanza al primo boss (mm)
+        <label data-l10n="attachment.distance">Distanza al primo boss (mm)
           <input name="distance_mm" type="number" min="0" max="2000" step="any" required>
         </label>
-        <label>Rotazione sul tubo (°)
+        <label data-l10n="attachment.clock">Rotazione sul tubo (°)
           <input name="clock_deg" type="number" min="-180" max="180" step="any" required>
         </label>
       </div>
       <p id="accessory-datum"></p>
       <details>
-        <summary>Interasse, boss e dimensioni della gabbia</summary>
+        <summary data-l10n="attachment.details">Interasse, boss e dimensioni della gabbia</summary>
         <div class="input-grid">
-          <label>Interasse fra boss (mm)<input name="spacing_mm" type="number" min="20" max="160" step="any" required></label>
-          <label>Diametro esterno boss (mm)<input name="boss_diameter_mm" type="number" min="7" max="20" step="any" required></label>
-          <label>Altezza boss (mm)<input name="boss_height_mm" type="number" min="1" max="30" step="any" required></label>
-          <label>Diametro borraccia (mm)<input name="bottle_diameter_mm" type="number" min="35" max="150" step="any" required></label>
-          <label>Altezza borraccia (mm)<input name="bottle_height_mm" type="number" min="60" max="400" step="any" required></label>
-          <label>Base dal primo boss (mm)<input name="bottle_offset_mm" type="number" min="-120" max="120" step="any" required></label>
+          <label data-l10n="attachment.spacing">Interasse fra boss (mm)<input name="spacing_mm" type="number" min="20" max="160" step="any" required></label>
+          <label data-l10n="attachment.bossDiameter">Diametro esterno boss (mm)<input name="boss_diameter_mm" type="number" min="7" max="20" step="any" required></label>
+          <label data-l10n="attachment.bossHeight">Altezza boss (mm)<input name="boss_height_mm" type="number" min="1" max="30" step="any" required></label>
+          <label data-l10n="attachment.bottleDiameter">Diametro borraccia (mm)<input name="bottle_diameter_mm" type="number" min="35" max="150" step="any" required></label>
+          <label data-l10n="attachment.bottleHeight">Altezza borraccia (mm)<input name="bottle_height_mm" type="number" min="60" max="400" step="any" required></label>
+          <label data-l10n="attachment.bottleBase">Base dal primo boss (mm)<input name="bottle_offset_mm" type="number" min="-120" max="120" step="any" required></label>
         </div>
       </details>
       <p id="accessory-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="accessory-remove" type="button">Rimuovi attacco</button>
-        <button id="accessory-close" type="button">Annulla</button>
-        <button id="accessory-save" type="submit" class="primary">Salva attacco</button>
+        <button id="accessory-remove" type="button" data-l10n="attachment.remove">Rimuovi attacco</button>
+        <button id="accessory-close" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="accessory-save" type="submit" class="primary" data-l10n="attachment.save">Salva attacco</button>
       </div>
     </form>
   </dialog>
@@ -883,9 +883,9 @@
     </dialog>
   </template>
   <details id="accessories-panel" class="advanced-controls">
-    <summary>Attacchi e accessori</summary>
-    <p>Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
-    <button id="accessory-new" type="button" disabled>Aggiungi attacco</button>
+    <summary data-l10n="attachment.heading">Attacchi e accessori</summary>
+    <p data-l10n="attachment.panelHelp">Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
+    <button id="accessory-new" type="button" disabled data-l10n="attachment.entry">Aggiungi attacco</button>
     <ul id="accessory-list"></ul>
     <details id="cable-panel">
       <summary>Guide e percorsi cavi</summary>
@@ -895,17 +895,17 @@
       </div>
       <ul id="cable-list"></ul>
     </details>
-    <h3>Parafanghi</h3>
+    <h3 data-l10n="fender.group">Parafanghi</h3>
     <div class="actions">
-      <button id="fender-front" type="button" disabled>Parafango anteriore</button>
-      <button id="fender-rear" type="button" disabled>Parafango posteriore</button>
+      <button id="fender-front" type="button" disabled data-l10n="fender.front">Parafango anteriore</button>
+      <button id="fender-rear" type="button" disabled data-l10n="fender.rear">Parafango posteriore</button>
     </div>
     <ul id="fender-summary"></ul>
-    <h3>Pompa da telaio</h3>
-    <button id="pump-open" type="button" disabled>Configura pompa</button>
+    <h3 data-l10n="pump.title">Pompa da telaio</h3>
+    <button id="pump-open" type="button" disabled data-l10n="pump.configure">Configura pompa</button>
     <div id="pump-summary" hidden></div>
-    <h3>Portapacchi posteriore</h3>
-    <button id="rack-open" type="button" disabled>Configura portapacchi</button>
+    <h3 data-l10n="rack.title">Portapacchi posteriore</h3>
+    <button id="rack-open" type="button" disabled data-l10n="rack.configure">Configura portapacchi</button>
     <div id="rack-summary" hidden></div>
     <details id="cargo-panel">
       <summary>Borse e carichi</summary>

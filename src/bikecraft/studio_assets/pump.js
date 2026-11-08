@@ -1,15 +1,11 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const defaults = {
   tube: "top_tube", reference: "start", distance_mm: 40, offset_mm: 6,
   extended_length_mm: 390, compression_mm: 10, travel_mm: 30,
   barrel_diameter_mm: 26, clock_deg: -90, tilt_deg: 0, head_roll_deg: 0, head_at_anchor: true,
 };
-const datum = {
-  top_tube: "Dall’attacco al piantone verso lo sterzo.",
-  down_tube: "Dal movimento centrale verso lo sterzo.",
-  seat_tube: "Dal movimento centrale verso la sommità del piantone.",
-};
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
-const clearanceLabels = {installed: "Montata", extended: "Estesa", travel: "Intera corsa"};
+const stages = ["installed", "extended", "travel"];
 
 export function bindPump({panel, dialog, apply}) {
   const form = dialog.querySelector("form");
@@ -25,16 +21,18 @@ export function bindPump({panel, dialog, apply}) {
   function updateFields() {
     get("save").disabled = busy || !ready;
     get("remove").disabled = busy || !ready;
-    get("datum").textContent = `${datum[field("tube").value]} A 0° la pompa è sul lato sinistro.`;
+    bindMessage(get("datum"), "pump.datum", () => ({
+      datum:text("pump.datum." + field("tube").value), orientation:text("pump.orientation"),
+    }));
   }
 
   function showError(error) {
     const message = error?.message ?? "";
     const stroke = message.includes("Pump compression must fit");
     const anchor = message.includes("Pump anchor lies beyond");
-    get("error").textContent = stroke
-      ? "La compressione deve rientrare nella corsa. Alla massima compressione devono restare almeno 80 mm."
-      : anchor ? "L’ancoraggio supera l’estremità del tubo. Riduci la distanza." : message;
+    const key = stroke ? "pump.strokeError" : anchor ? "pump.anchorError" : null;
+    bindMessage(get("error"), key);
+    if (!key) get("error").textContent = message;
     get("error").hidden = !message;
     if (stroke) {
       details.open = true;
@@ -103,18 +101,20 @@ export function bindPump({panel, dialog, apply}) {
     },
     sync(project, report) {
       saved = project.pump;
-      entry.textContent = saved ? "Modifica pompa" : "Configura pompa";
+      bindMessage(entry, saved ? "pump.edit" : "pump.configure");
       summary.hidden = !report;
       if (!report) return;
       const lengths = document.createElement("p");
-      lengths.textContent = `Lunghezza montata ${format.format(report.installed_length_mm)} mm.`;
+      bindMessage(lengths, "pump.installedLength", () => ({mm:number(report.installed_length_mm)}));
       const rows = document.createElement("ul");
-      for (const [key, label] of Object.entries(clearanceLabels)) {
+      for (const key of stages) {
         const value = report.clearance[key];
         const row = document.createElement("li");
-        const text = {separated: `Almeno ${format.format(Math.floor(value.lower_mm * 100) / 100)} mm di luce.`,
-          overlap: "Sovrapposizione con il tubo.", indeterminate: "Luce indeterminata."}[value.status];
-        row.textContent = `${label} · ${text}`;
+        bindMessage(row, "attachment.row", () => ({
+          label:text("pump.stage." + key),
+          result:text(value.status === "overlap" ? "pump.overlap" : "attachment.clearance." + value.status,
+            {mm:number(Math.floor(value.lower_mm * 100) / 100)}),
+        }));
         rows.append(row);
       }
       summary.replaceChildren(lengths, rows);

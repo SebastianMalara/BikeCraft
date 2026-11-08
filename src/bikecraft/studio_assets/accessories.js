@@ -1,18 +1,11 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const defaults = {
   tube: "down_tube", equipment: "bottle", count: 2, reference: "start",
   distance_mm: 130, clock_deg: 90, spacing_mm: 64, boss_diameter_mm: 10,
   boss_height_mm: 6, bottle_diameter_mm: 74, bottle_height_mm: 190, bottle_offset_mm: -20,
 };
-const datum = {
-  down_tube: "Dal movimento centrale allo sterzo.",
-  seat_tube: "Dal movimento centrale alla sommità del piantone.",
-  top_tube: "Dal piantone allo sterzo.",
-  head_tube: "Dall’estremità inferiore a quella superiore dello sterzo.",
-  fork_left: "Dalla corona al perno ruota.",
-  fork_right: "Dalla corona al perno ruota.",
-};
 const orientation = {down_tube: 90, seat_tube: -90, top_tube: -90, head_tube: 0, fork_left: 0, fork_right: 180};
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 export function bindAccessories({panel, dialog, apply}) {
   const form = dialog.querySelector("form");
@@ -34,23 +27,25 @@ export function bindAccessories({panel, dialog, apply}) {
 
   function syncFields() {
     const isFork = tube.value.startsWith("fork_");
-    get("datum").textContent = datum[tube.value] + " A 0° il boss punta a sinistra. A 180° punta a destra.";
+    const needsFork = isFork && tube.selectedOptions[0].disabled;
+    bindMessage(get("datum"), "attachment.datumSummary", () => ({
+      datum:text("attachment.datum." + (isFork ? "fork" : tube.value)),
+      orientation:text("attachment.orientation"),
+      extra:needsFork ? " " + text("attachment.needsFork") : "",
+    }));
     field("spacing_mm").disabled = count.value === "1";
     for (const name of ["bottle_diameter_mm", "bottle_height_mm", "bottle_offset_mm"]) {
       field(name).disabled = equipment.value === "bosses";
     }
-    if (isFork && tube.selectedOptions[0].disabled) {
-      get("datum").textContent += " Aggiungi prima la forcella nel pannello Forcella e cockpit.";
-    }
-    save.disabled = busy || !ready || (isFork && tube.selectedOptions[0].disabled);
+    save.disabled = busy || !ready || needsFork;
     remove.disabled = busy || !ready;
   }
 
   function showError(error) {
     const message = error?.message ?? "";
-    get("error").textContent = message.includes("exceeds the usable tube length")
-      ? "Il gruppo supera la lunghezza utile del tubo. Riduci la distanza, il numero di boss o l’interasse."
-      : message;
+    const key = message.includes("exceeds the usable tube length") ? "attachment.lengthError" : null;
+    bindMessage(get("error"), key);
+    if (!key) get("error").textContent = message;
     get("error").hidden = !message;
   }
 
@@ -62,7 +57,7 @@ export function bindAccessories({panel, dialog, apply}) {
     if (!ready || dialog.open) return;
     editing = id;
     const mount = mounts.find((value) => value.id === id);
-    editorTitle.textContent = mount ? `Modifica attacco · ${mount.id}` : "Aggiungi attacco sul tubo";
+    bindMessage(editorTitle, mount ? "attachment.edit" : "attachment.new", {id:mount?.id});
     for (const [name, fallback] of Object.entries(defaults)) field(name).value = mount?.[name] ?? fallback;
     previousTube = tube.value;
     remove.hidden = !mount;
@@ -141,19 +136,20 @@ export function bindAccessories({panel, dialog, apply}) {
       list.replaceChildren(...mounts.map((mount) => {
         const row = document.createElement("li");
         const button = document.createElement("button");
-        const name = Array.from(tube.options).find((option) => option.value === mount.tube).textContent;
         button.type = "button";
-        button.textContent = `${mount.id} · ${name}`;
+        bindMessage(button, "attachment.row", () => ({label:mount.id, result:text("attachment.tube." + mount.tube)}));
         button.dataset.mount = mount.id;
         button.addEventListener("click", () => open(mount.id));
         row.append(button);
         const result = report?.mounts.find((item) => item.id === mount.id);
         if (result) {
           const hint = document.createElement("p");
-          hint.textContent = result.equipment_status === "incompatible"
-            ? mount.count < 2 ? "Per montare una gabbia servono almeno due boss."
-              : `Gabbia non posata. Scarto massimo di ${format.format(result.max_center_error_mm)} mm e ${format.format(result.max_axis_error_deg)}°.`
-            : result.equipment_status === "aligned" ? "Fori allineati alla gabbia di studio." : "Solo boss M5.";
+          const key = result.equipment_status === "incompatible"
+            ? mount.count < 2 ? "needsBosses" : "misaligned"
+            : result.equipment_status === "aligned" ? "aligned" : "m5";
+          bindMessage(hint, "attachment." + key, () => ({
+            mm:number(result.max_center_error_mm), degrees:number(result.max_axis_error_deg),
+          }));
           row.append(hint);
         }
         return row;
