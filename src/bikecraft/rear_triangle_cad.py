@@ -125,7 +125,7 @@ def flange_commands(role, flange):
 
 def compile_rear(rear):
     commands = []
-    for role, stay in rear['stays'].items():
+    for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         commands.extend(stay_commands(role, stay))
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:
@@ -212,7 +212,7 @@ def miter_bounds(stay, cuts):
 
 def expected_bodies(rear):
     result = {}
-    for role, stay in rear['stays'].items():
+    for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         radius, wall = stay['diameter_mm']/2, stay['wall_mm']
         result['rear_'+role] = {'volume_mm3': math.pi*(radius**2-(radius-wall)**2)*stay['length_mm'],
                                 'bbox': stay_bounds(stay)}

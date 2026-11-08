@@ -92,6 +92,7 @@ def test_reference_planes_are_independent_of_old(engine):
 def test_locked_slider_keeps_carrier_and_stays_fixed_but_moves_axle(engine):
     frame_doc=call(engine,'project.rear_triangle',{'document':frame()})['document']
     config=copy.deepcopy(frame_doc['geometry']['rear_triangle']);config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5)
+    config['bridges'] = {'seat_bridge': {'from_dropout_mm': 350, 'diameter_mm': 14, 'wall_mm': 1, 'rise_mm': 10}}
     frame_doc=call(engine,'project.geometry',{'document':frame_doc,'changes':{'rear_triangle':config}})['document']
     doc=call(engine,'assembly.drivetrain',{'document':frame_doc})['document']
     before=call(engine,'assembly.solve',{'document':doc})
@@ -107,6 +108,10 @@ def test_locked_slider_keeps_carrier_and_stays_fixed_but_moves_axle(engine):
     assert after['geometry']['rear_triangle']['dropouts']['carrier_origin_mm']==pytest.approx(before['geometry']['rear_triangle']['dropouts']['carrier_origin_mm'])
     for role in ('chain_left','chain_drive','seat_left','seat_drive'):
         assert after['geometry']['rear_triangle']['stays'][role]['end_mm']==pytest.approx(before['geometry']['rear_triangle']['stays'][role]['end_mm'])
+    original_bridge = before['geometry']['rear_triangle']['bridges']['seat_bridge']
+    moved_bridge = after['geometry']['rear_triangle']['bridges']['seat_bridge']
+    assert moved_bridge['center_mm'] == pytest.approx(original_bridge['center_mm'])
+    assert moved_bridge['axle_to_center_xz_mm'] != pytest.approx(original_bridge['axle_to_center_xz_mm'])
     before_cog=next(p for p in before['drivetrain']['primitives'] if p['id']=='cog_0')
     after_cog=next(p for p in after['drivetrain']['primitives'] if p['id']=='cog_0')
     assert after_cog['center_mm'][0]==pytest.approx(before_cog['center_mm'][0]-5)
@@ -114,6 +119,39 @@ def test_locked_slider_keeps_carrier_and_stays_fixed_but_moves_axle(engine):
     call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config}},ok=False)
     doc['frame']['constraints']['locked_fields']=[]
     call(engine,'project.geometry',{'document':doc,'changes':{'rear_triangle':config,'chainstay':430}},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_bridge_uses_developed_arc_station_and_physical_sagitta(engine):
+    original = call(engine, 'project.rear_triangle', {'document': frame()})['document']
+    configuration = copy.deepcopy(original['geometry']['rear_triangle'])
+    configuration['stays']['chain_left']['bends'] = [
+        {'fraction': .5, 'offset_y_mm': 18, 'offset_z_mm': -4, 'radius_mm': 65}]
+    bent = call(engine, 'project.rear_triangle', {'document': original, 'configuration': configuration})['document']
+    stay = call(engine, 'frame.solve', {'document': bent})['rear_triangle']['stays']['chain_left']
+    arc = next(segment for segment in stay['segments'] if segment['kind'] == 'arc')
+    station = stay['length_mm'] - (arc['s0_mm'] + arc['s1_mm']) / 2
+    configuration['bridges'] = {
+        'chain_bridge': {'from_dropout_mm': station, 'diameter_mm': 12, 'wall_mm': .9, 'rise_mm': 10},
+        'seat_bridge': {'from_dropout_mm': 350, 'drive_offset_mm': 3, 'diameter_mm': 14, 'wall_mm': 1},
+    }
+    doc = call(engine, 'project.rear_triangle', {'document': bent, 'configuration': configuration})['document']
+    mounted = call(engine, 'assembly.front_end', {'document': doc})['document']
+    rear = call(engine, 'assembly.solve', {'document': mounted})['geometry']['rear_triangle']
+    curved, straight = (rear['bridges'][role] for role in ('chain_bridge', 'seat_bridge'))
+    chord = math.dist(curved['start_mm'], curved['end_mm'])
+    chord_center = [(a + b) / 2 for a, b in zip(curved['start_mm'], curved['end_mm'])]
+    assert math.dist(curved['center_mm'], chord_center) == pytest.approx(10)
+    assert curved['segments'][0]['radius_mm'] == pytest.approx(chord**2 / 80 + 5)
+    assert curved['length_mm'] > chord
+    assert straight['length_mm'] == pytest.approx(math.dist(straight['start_mm'], straight['end_mm']))
+    mid_vector = [(a + b) / 2 - c for a, b, c in zip(arc['start_mm'], arc['end_mm'], arc['center_mm'])]
+    expected = [c + v * arc['radius_mm'] / math.hypot(*mid_vector) for c, v in zip(arc['center_mm'], mid_vector)]
+    assert curved['end_mm'] == pytest.approx(expected)
+    assert [row['target_id'] for row in rear['clearance']['rows'] if row['stay_id'] == 'seat_bridge'] == ['rear_tire']
+    configuration['bridges']['chain_bridge']['from_dropout_mm'] = 1000
+    errors = call(engine, 'project.rear_triangle', {'document': doc, 'configuration': configuration}, ok=False)
+    assert 'Bridge attachment lies outside the stay' in errors[0]['message']
 
 
 @pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])

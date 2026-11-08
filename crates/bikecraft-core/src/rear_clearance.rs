@@ -74,7 +74,7 @@ fn distance(point: [f64; 3], target: &Value) -> f64 {
     }
 }
 fn row(
-    stays: &Value,
+    stay: &Value,
     name: &str,
     id: &str,
     kind: &str,
@@ -85,18 +85,16 @@ fn row(
     let Some(target) = target else {
         return json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":"unknown","lower_mm":null,"upper_mm":null,"witness_center_mm":null,"sample_max_interval_mm":null});
     };
-    let stay = &stays[name];
     let sections = stay["sections"].as_array().unwrap();
     let radius = stay["diameter_mm"].as_f64().unwrap() / 2.;
-    let mut best = f64::INFINITY;
-    let mut index = 0;
-    for (i, section) in sections.iter().enumerate() {
-        let value = distance(vec3(&section["origin_mm"]), target) - radius;
-        if value < best {
-            best = value;
-            index = i;
-        }
-    }
+    let distances: Vec<_> = sections
+        .iter()
+        .map(|section| distance(vec3(&section["origin_mm"]), target) - radius)
+        .collect();
+    let best = distances.iter().copied().fold(f64::INFINITY, f64::min);
+    // Keep the first tied witness on symmetric parts without changing the lower bound.
+    let index = distances.iter().position(|&d| d <= best + 1e-8).unwrap();
+    let upper = distances[index];
     let gap = sections
         .windows(2)
         .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())
@@ -104,12 +102,12 @@ fn row(
     let lower = best - gap / 2.;
     let status = if lower > 1e-9 {
         "clear"
-    } else if best < -1e-9 {
+    } else if upper < -1e-9 {
         "overlap"
     } else {
         "inconclusive"
     };
-    json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":best,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
+    json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
 }
 pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
     let stays = &rear["stays"];
@@ -118,7 +116,7 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
     let mut rows = Vec::new();
     for name in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
         rows.push(row(
-            stays,
+            &stays[name],
             name,
             "rear_tire",
             "tire",
@@ -126,6 +124,19 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
             "Tire revolved study profile; not a measured or dynamic envelope.",
             "current rear wheel pose",
         ));
+    }
+    if let Some(bridges) = rear["bridges"].as_object() {
+        for (name, bridge) in bridges {
+            rows.push(row(
+                bridge,
+                name,
+                "rear_tire",
+                "tire",
+                tire.as_ref(),
+                "Tire revolved study profile; not a measured or dynamic envelope.",
+                "current rear wheel pose",
+            ));
+        }
     }
     let primitives = drive.and_then(|d| d["primitives"].as_array());
     let rings: Vec<&Value> = primitives
@@ -149,7 +160,7 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
     for name in ["chain_left", "chain_drive"] {
         if rings.is_empty() {
             rows.push(row(
-                stays,
+                &stays[name],
                 name,
                 "chainrings",
                 "chainring_pitch_proxy",
@@ -160,7 +171,7 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
         }
         for target in &rings {
             rows.push(row(
-                stays,
+                &stays[name],
                 name,
                 target["id"].as_str().unwrap(),
                 "chainring_pitch_proxy",
@@ -171,7 +182,7 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
         }
         if cranks.is_empty() {
             rows.push(row(
-                stays,
+                &stays[name],
                 name,
                 "cranks",
                 "crank_proxy",
@@ -182,7 +193,7 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
         }
         for target in &cranks {
             rows.push(row(
-                stays,
+                &stays[name],
                 name,
                 target["id"].as_str().unwrap(),
                 "crank_proxy",

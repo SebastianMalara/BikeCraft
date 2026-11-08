@@ -64,7 +64,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
 | `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici. `changes.suspension` accetta corsa e compressione in mm. [Convenzioni](specs/parametric-components.md#forcella-sospesa) |
 | `project_fork_travel` | document, max_step_mm e tolerance_mm facoltativi | Campioni e intervalli lungo tutta la corsa, a ruota dritta, per gomma–obliquo e gomma–corona. [Contratto](specs/steering-study.md#corsa-completa-della-forcella) |
-| `project_rear_triangle` | document, configuration completa opzionale | Proposta carro generico, senza salvataggio; OLD e riferimenti distinti |
+| `project_rear_triangle` | document, configuration completa opzionale | Carro generico, OLD e riferimenti distinti, [ponticelli opzionali](specs/rear-triangle.md#ponticelli-dei-foderi) |
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
 | `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |

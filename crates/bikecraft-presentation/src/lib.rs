@@ -261,19 +261,24 @@ fn rear_projection(
     look: &Appearance,
 ) -> Vec<(f64, f64)> {
     let mut extents = Vec::new();
-    for (role, color) in [
-        ("seat_left", "#829789"),
-        ("seat_drive", "#698571"),
-        ("chain_left", "#66836d"),
-        ("chain_drive", "#496956"),
+    for (role, bucket, color) in [
+        ("seat_left", "stays", "#829789"),
+        ("seat_drive", "stays", "#698571"),
+        ("chain_left", "stays", "#66836d"),
+        ("chain_drive", "stays", "#496956"),
+        ("seat_bridge", "bridges", "#496956"),
+        ("chain_bridge", "bridges", "#496956"),
     ] {
+        let stay = &rear[bucket][role];
+        if stay.is_null() {
+            continue;
+        }
         let target = if role.starts_with("seat_") {
             "seat_stays"
         } else {
             "chain_stays"
         };
         let color = look.color(target, color);
-        let stay = &rear["stays"][role];
         let radius = n(&stay["diameter_mm"]) / 2.;
         let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
             .as_array()
@@ -286,14 +291,21 @@ fn rear_projection(
                 (0..32)
                     .map(|index| {
                         let angle = std::f64::consts::TAU * f64::from(index) / 32.;
-                        project(
+                        let (x, y) = project(
                             [0, 1, 2].map(|i| {
                                 origin[i]
                                     + radius * angle.cos() * u[i]
                                     + radius * angle.sin() * v[i]
                             }),
                             side,
-                        )
+                        );
+                        // Sort coincident projected bridge coordinates at SVG precision.
+                        if bucket == "bridges" {
+                            let snap = |mm: f64| (mm * 1000. + 0.5).floor() / 1000.;
+                            (snap(x), snap(y))
+                        } else {
+                            (x, y)
+                        }
                     })
                     .collect()
             })

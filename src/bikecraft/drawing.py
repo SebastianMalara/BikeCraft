@@ -142,9 +142,12 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
 
     def rear_projection():
         extents = []
-        for role, color in (("seat_left", "#829789"), ("seat_drive", "#698571"),
-                            ("chain_left", "#66836d"), ("chain_drive", "#496956")):
-            stay = rear_triangle["stays"][role]
+        for role, bucket, color in (("seat_left", "stays", "#829789"), ("seat_drive", "stays", "#698571"),
+                                    ("chain_left", "stays", "#66836d"), ("chain_drive", "stays", "#496956"),
+                                    ("seat_bridge", "bridges", "#496956"), ("chain_bridge", "bridges", "#496956")):
+            stay = rear_triangle.get(bucket, {}).get(role)
+            if stay is None:
+                continue
             radius = stay["diameter_mm"]/2
             rings = []
             for sample in stay["sections"]:
@@ -154,6 +157,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     angle = math.tau*index/32
                     ring_points.append(project([origin[i] + radius*math.cos(angle)*u[i] +
                                                 radius*math.sin(angle)*v[i] for i in range(3)]))
+                if bucket == 'bridges':
+                    ring_points = [(math.floor(x*1000 + .5)/1000, math.floor(y*1000 + .5)/1000)
+                                   for x, y in ring_points]
                 rings.append(ring_points)
             shape = _swept_outline(rings)
             markup.append(f'<g data-rear-part="{role}"><path d="{shape}" fill="{color}"/></g>')

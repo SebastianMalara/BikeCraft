@@ -4628,6 +4628,26 @@ async function exerciseRearTriangle(page) {
 
   const base = configured.rear_triangle.dropouts;
   await openEditor();
+  await openDetails('rear-bridge-details');
+  const upper = dialog.locator('#rear-editor-seat_bridge');
+  const lower = dialog.locator('#rear-editor-chain_bridge');
+  await lower.getByLabel('Ponticello foderi bassi', {exact: true}).press('Space');
+  await upper.getByLabel('Ponticello foderi alti', {exact: true}).press('Space');
+  await upper.getByText('Curvatura e asimmetria', {exact: true}).press('Enter');
+  const rise = upper.getByLabel('Freccia al centro (mm)');
+  await rise.fill('100');
+  await apply.press('Enter');
+  await error.filter({hasText: /ponticello foderi alti.*metà della distanza/i}).waitFor();
+  assert.equal(await rise.inputValue(), '100');
+  await rise.fill('8');
+  const bridged = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(bridged.rear_triangle.bridges.chain_bridge.segments[0].kind, 'line');
+  assert.equal(bridged.rear_triangle.bridges.seat_bridge.segments[0].kind, 'arc');
+  assert.equal(await page.locator('#drawing [data-rear-part$="_bridge"]').count(), 2);
+  await member.selectOption('seat_bridge');
+  assert.match(await page.locator('#rear-member-summary').textContent(), /Asse–centro in laterale/);
+  await page.locator('#rear-triangle-panel').screenshot({path: path.join(artifacts, 'bikecraft-ux-rear-bridges.png')});
+  await openEditor();
   await position.fill('5');
   const unlocked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(unlocked.rear_triangle.dropouts.rear_axle_mm, base.rear_axle_mm);
@@ -4645,6 +4665,7 @@ async function exerciseRearTriangle(page) {
   await position.fill('9');
   const locked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(locked.rear_triangle.dropouts.carrier_origin_mm, unlocked.rear_triangle.dropouts.carrier_origin_mm);
+  assert.deepEqual(locked.rear_triangle.bridges.seat_bridge.center_mm, unlocked.rear_triangle.bridges.seat_bridge.center_mm);
   assert.ok(Math.abs(locked.rear_triangle.dropouts.rear_axle_mm[0] - (base.rear_axle_mm[0] - 4)) < 1e-7);
   assert.ok(Math.abs(locked.metrics.wheelbase - (unlocked.metrics.wheelbase + 4)) < 1e-7);
   await assertNoHorizontalOverflow(page);

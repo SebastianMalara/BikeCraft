@@ -260,13 +260,49 @@ impl Stay {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Bridge {
+    from_dropout_mm: f64,
+    #[serde(default)]
+    drive_offset_mm: f64,
+    diameter_mm: f64,
+    wall_mm: f64,
+    #[serde(default)]
+    rise_mm: f64,
+}
+
+impl Bridge {
+    fn validate(&self) -> CoreResult<()> {
+        let valid = 0. < self.from_dropout_mm
+            && self.from_dropout_mm <= 1000.
+            && (-500. ..=500.).contains(&self.drive_offset_mm)
+            && (4. ..=60.).contains(&self.diameter_mm)
+            && 0. < self.wall_mm
+            && self.wall_mm < self.diameter_mm / 2.
+            && (self.rise_mm == 0. || (0.01..=100.).contains(&self.rise_mm.abs()));
+        if !valid {
+            return invalid("Invalid bridge dimensions");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RearTriangle {
     pub dropouts: Dropouts,
     pub stays: BTreeMap<String, Stay>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bridges: BTreeMap<String, Bridge>,
 }
 impl RearTriangle {
     pub fn validate(&self) -> CoreResult<()> {
         self.dropouts.validate()?;
+        for (role, bridge) in &self.bridges {
+            if !["chain_bridge", "seat_bridge"].contains(&role.as_str()) {
+                return invalid("Unknown bridge position");
+            }
+            bridge.validate()?;
+        }
         if self.stays.len() != 4
             || ["chain_left", "chain_drive", "seat_left", "seat_drive"]
                 .iter()
@@ -359,7 +395,11 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
             },
         );
     }
-    RearTriangle { dropouts: d, stays }
+    RearTriangle {
+        dropouts: d,
+        stays,
+        bridges: BTreeMap::new(),
+    }
 }
 
 #[derive(Clone)]
@@ -373,6 +413,23 @@ struct Segment {
     radius: f64,
     angle: f64,
 }
+
+impl Segment {
+    fn radial(&self, center: P, angle: f64) -> P {
+        let radial = sub(self.start, center);
+        add(
+            mul(radial, angle.cos()),
+            mul(cross(self.normal, radial), angle.sin()),
+        )
+    }
+
+    fn point(&self, fraction: f64) -> P {
+        match self.center {
+            Some(center) => add(center, self.radial(center, self.angle * fraction)),
+            None => add(self.start, mul(sub(self.end, self.start), fraction)),
+        }
+    }
+}
 fn section(point: P, tangent: P, s: f64) -> CoreResult<Value> {
     let reference = if tangent[1].abs() < 0.9 {
         [0., 1., 0.]
@@ -383,7 +440,7 @@ fn section(point: P, tangent: P, s: f64) -> CoreResult<Value> {
     let v = cross(tangent, u);
     Ok(json!({"s_mm":s,"origin_mm":point,"tangent":tangent,"axis_u":u,"axis_v":v}))
 }
-fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<Value> {
+fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment>)> {
     let chord = sub(end, start);
     let mut points = vec![start];
     for b in &spec.bends {
@@ -468,22 +525,28 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<Value> {
         radius: 0.,
         angle: 0.,
     });
-    s += l;
+    let mut resolved = circular_path(&segments, spec.diameter_mm, spec.wall_mm)?;
+    resolved["points"] = json!(points);
+    resolved["self_intersection_status"] = json!("not_certified");
+    Ok((resolved, segments))
+}
+
+fn circular_path(segments: &[Segment], diameter: f64, wall: f64) -> CoreResult<Value> {
     let mut sections: Vec<Value> = vec![];
-    for seg in &segments {
+    for seg in segments {
         let length = seg.s1 - seg.s0;
         let count = ((length / 2.).ceil() as usize).max(1);
         if sections.is_empty() {
-            sections.push(section(seg.start, unit(sub(seg.end, seg.start))?, seg.s0)?);
+            let tangent = match seg.center {
+                Some(center) => cross(seg.normal, sub(seg.start, center)),
+                None => sub(seg.end, seg.start),
+            };
+            sections.push(section(seg.start, unit(tangent)?, seg.s0)?);
         }
         if let Some(center) = seg.center {
-            let radial = sub(seg.start, center);
             for i in 1..=count {
                 let a = seg.angle * i as f64 / count as f64;
-                let r = add(
-                    mul(radial, a.cos()),
-                    mul(cross(seg.normal, radial), a.sin()),
-                );
+                let r = seg.radial(center, a);
                 sections.push(section(
                     add(center, r),
                     unit(cross(seg.normal, r))?,
@@ -514,8 +577,69 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<Value> {
     let samples: Vec<Value> = sections.iter().map(|x| x["origin_mm"].clone()).collect();
     let segs:Vec<Value>=segments.iter().map(|v|if let Some(c)=v.center{json!({"kind":"arc","start_mm":v.start,"end_mm":v.end,"center_mm":c,"normal":v.normal,"radius_mm":v.radius,"angle_rad":v.angle,"s0_mm":v.s0,"s1_mm":v.s1})}else{json!({"kind":"line","start_mm":v.start,"end_mm":v.end,"s0_mm":v.s0,"s1_mm":v.s1})}).collect();
     Ok(
-        json!({"start_mm":start,"end_mm":end,"points":points,"diameter_mm":spec.diameter_mm,"wall_mm":spec.wall_mm,"segments":segs,"samples":samples,"sections":sections,"length_mm":s,"sample_max_interval_mm":interval,"self_intersection_status":"not_certified"}),
+        json!({"start_mm":segments[0].start,"end_mm":segments.last().unwrap().end,"diameter_mm":diameter,"wall_mm":wall,
+            "segments":segs,"samples":samples,"sections":sections,"length_mm":segments.last().unwrap().s1,"sample_max_interval_mm":interval}),
     )
+}
+
+fn point_from_dropout(segments: &[Segment], distance: f64) -> CoreResult<P> {
+    let station = segments.last().unwrap().s1 - distance;
+    if distance <= 0. || station <= 0. {
+        return geometry("Bridge attachment lies outside the stay");
+    }
+    let segment = segments
+        .iter()
+        .find(|segment| station <= segment.s1)
+        .unwrap();
+    Ok(segment.point((station - segment.s0) / (segment.s1 - segment.s0)))
+}
+
+fn resolve_bridge(
+    spec: &Bridge,
+    left: &[Segment],
+    drive: &[Segment],
+    carrier: P,
+    rear: P,
+) -> CoreResult<Value> {
+    let start = point_from_dropout(drive, spec.from_dropout_mm + spec.drive_offset_mm)?;
+    let end = point_from_dropout(left, spec.from_dropout_mm)?;
+    let chord = sub(end, start);
+    let length = norm(chord);
+    if chord[1] <= 0. || length <= spec.diameter_mm {
+        return geometry("Bridge needs separated left and drive attachment points");
+    }
+    let mut segment = Segment {
+        start,
+        end,
+        s0: 0.,
+        s1: length,
+        center: None,
+        normal: [0.; 3],
+        radius: 0.,
+        angle: 0.,
+    };
+    let rise = spec.rise_mm.abs();
+    if rise > 0. {
+        if rise >= length / 2. {
+            return geometry("Bridge rise must be less than half its span");
+        }
+        let midpoint = add(start, mul(chord, 0.5));
+        let axis = mul(chord, 1. / length);
+        let radial = [midpoint[0] - carrier[0], 0., midpoint[2] - carrier[2]];
+        let direction = unit(sub(radial, mul(axis, dot(radial, axis))))?;
+        let direction = mul(direction, spec.rise_mm.signum());
+        let radius = length * length / (8. * rise) + rise / 2.;
+        segment.center = Some(add(midpoint, mul(direction, rise - radius)));
+        segment.normal = unit(cross(direction, axis))?;
+        segment.radius = radius;
+        segment.angle = 4. * (2. * rise / length).atan();
+        segment.s1 = radius * segment.angle;
+    }
+    let middle = segment.point(0.5);
+    let mut bridge = circular_path(&[segment], spec.diameter_mm, spec.wall_mm)?;
+    bridge["center_mm"] = json!(middle);
+    bridge["axle_to_center_xz_mm"] = json!((middle[0] - rear[0]).hypot(middle[2] - rear[2]));
+    Ok(bridge)
 }
 pub fn interface_check(hole: f64, wheel_axle: Option<f64>) -> Value {
     json!({"axle_hole_diameter_mm":hole,"wheel_axle_diameter_mm":wheel_axle,
@@ -534,6 +658,7 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
         return geometry("Hub seat recess exceeds dropout thickness");
     }
     let mut stays = serde_json::Map::new();
+    let mut paths = BTreeMap::new();
     for (role, stay) in &spec.stays {
         let is_left = role.ends_with("_left");
         if let Some(diameter) = d.hub_seat_diameter_mm {
@@ -561,7 +686,7 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
             seat_top
         };
         let reference = [carrier[0], ref_y, carrier[2]];
-        let mut resolved = resolve_stay(
+        let (mut resolved, segments) = resolve_stay(
             stay,
             add(base, stay.start_offset_mm),
             add(reference, stay.end_offset_mm),
@@ -570,6 +695,9 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
             e.message = format!("{role}: {}", e.message);
             e
         })?;
+        if !spec.bridges.is_empty() {
+            paths.insert(role.as_str(), segments);
+        }
         if let Some(flange) = &stay.dropout_flange {
             let mut envelope =
                 flange
@@ -586,6 +714,29 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
     }
     let mut result = json!({"dropouts":{"carrier_origin_mm":carrier,"rear_axle_mm":rear,"old_mm":old,"left_reference_y_mm":d.left_reference_y_mm,"drive_reference_y_mm":d.drive_reference_y_mm,"reference_spacing_mm":d.left_reference_y_mm-d.drive_reference_y_mm,"slider_position_mm":d.slider_position_mm,"slider_min_mm":d.slider_min_mm,"slider_max_mm":d.slider_max_mm,"mode":d.mode,"plate_length_mm":d.plate_length_mm,"plate_height_mm":d.plate_height_mm,"plate_thickness_mm":d.plate_thickness_mm,"axle_diameter_mm":d.axle_diameter_mm,"hub_seat_diameter_mm":d.hub_seat_diameter_mm,"hub_seat_status":if d.hub_seat_diameter_mm.is_none(){"unknown"}else{"declared_not_certified"},"hub_seat_recess_depth_mm":{"left":d.hub_seat_diameter_mm.map(|_|left.max(0.)),"drive":d.hub_seat_diameter_mm.map(|_|drive.max(0.))},"hub_seat_plane_gap_mm":{"left":(-left).max(0.),"drive":(-drive).max(0.)}},"stays":stays,"warnings":["Generic initial face positions are assumptions, not a dropout-standard inference.","Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.","Dropout reference planes and OLD are separately declared; no hub compatibility is certified.","Stay self-intersection and complete component clearance are not certified."]});
     result["dropouts"]["interface_check"] = interface_check(d.axle_diameter_mm, None);
+    if !spec.bridges.is_empty() {
+        let bridges = spec
+            .bridges
+            .iter()
+            .map(|(role, bridge)| {
+                let (left, drive) = if role == "chain_bridge" {
+                    ("chain_left", "chain_drive")
+                } else {
+                    ("seat_left", "seat_drive")
+                };
+                let resolved = resolve_bridge(bridge, &paths[left], &paths[drive], carrier, rear)
+                    .map_err(|mut error| {
+                    error.message = format!("{role}: {}", error.message);
+                    error
+                })?;
+                Ok((role.clone(), resolved))
+            })
+            .collect::<CoreResult<serde_json::Map<_, _>>>()?;
+        result["bridges"] = json!(bridges);
+        result["warnings"].as_array_mut().unwrap().push(json!(
+            "Bridge tubes are uncoped stock envelopes between stay centerlines. Their ends and joint overlap require trimming."
+        ));
+    }
     if !d.hoods.is_empty() {
         let hoods: BTreeMap<_, _> = d
             .hoods

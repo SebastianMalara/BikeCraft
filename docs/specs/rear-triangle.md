@@ -20,6 +20,25 @@ Nella guida BikeCAD la regolazione di un forcellino track o scorrevole ha due co
 
 Un dimple della guida BikeCAD ha lato, posizione, larghezza o diametro e profondità; la misura longitudinale usa riferimenti diversi secondo la superficie interna o esterna. Non equivale a una sagoma produttiva o a parete residua verificata. [Cutout e dimples](https://www.bikecad.ca/chainstay_dimples)
 
+## Ponticelli dei foderi
+
+In Studio apri **Tubi e costruzione → Configura carro → Ponticelli del carro** e attiva il ponticello dei foderi bassi, alti o entrambi. Indica distanza, diametro e parete. In **Curvatura e asimmetria** puoi impostare una freccia e spostare l’attacco lato trasmissione. Entrambe le viste del telaio mostrano il risultato. Selezionando il ponticello puoi leggere lunghezza sviluppata, distanza laterale asse–centro e, con ruota montata, l’intervallo di luce dell’ingombro rispetto allo pneumatico.
+
+La distanza è sviluppata dall’estremità al forcellino lungo il fodero sinistro. Il lato trasmissione usa la stessa distanza più l’eventuale correzione. Gli attacchi sono risolti sui segmenti e sugli archi effettivi dei foderi. Zero dà un tubo diritto. La freccia curva misura lo scostamento a metà corda, in direzione radiale dal carrier proiettata sul piano perpendicolare alla corda. Una freccia positiva allontana il centro dal carrier. Con lo slider e il telaio bloccato il ponticello resta solidale ai foderi, mentre cambia la distanza dal vero asse della ruota. [Ponticelli curvi in BikeCAD](https://www.bikecad.ca/curved_bridge)
+
+In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` con una configurazione completa. In MCP usa `project_rear_triangle` con lo stesso oggetto `configuration`. Esempio del campo opzionale da aggiungere a `geometry.rear_triangle`:
+
+```json
+{
+  "bridges": {
+    "chain_bridge": {"from_dropout_mm": 340, "diameter_mm": 14, "wall_mm": 1},
+    "seat_bridge": {"from_dropout_mm": 350, "diameter_mm": 15, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
+  }
+}
+```
+
+Il CAD esporta i tubi cavi diritti e curvi come corpi separati. Le estremità del grezzo arrivano agli assi dei foderi e richiedono lavorazione. La distanza asse–centro è una misura risultante. Restano da implementare il posizionamento pilotato direttamente dall’asse, i profili ovali, le sgolature, i fori e gli attacchi freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+
 ## Standard e compatibilità
 
 La presenza del cambio e quella di una piastrina non sono sinonimi: BikeCAD distingue il cambio montato all'asse dalla presenza di un hanger. SRAM distingue la piastrina UDH dal montaggio Full Mount sulla specifica interfaccia del telaio attorno all'asse. Un foro generico non dimostra conformità UDH, T-Type o di un prodotto; occorrono dati applicabili, versione della specifica, geometria e verifiche pertinenti. I modelli senza tali dati devono riportare compatibilità `unknown` o `not_evaluated`. [BikeCAD: cambio](https://www.bikecad.ca/derailleur_mounting) · [SRAM: UDH e Full Mount](https://www.sram.com/en/learn/understanding-udh-and-full-mount) · [SRAM: frame fit](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf)

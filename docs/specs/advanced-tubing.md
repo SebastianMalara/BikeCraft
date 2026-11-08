@@ -20,7 +20,7 @@ Gli override dei tubi superiore, obliquo e piantone dichiarano sezione, dimensio
 
 Le curve del modello sono raccordi circolari tra segmenti: le stazioni materiali seguono la lunghezza dei tratti rettilinei e degli archi, e le sezioni mantengono un orientamento coerente lungo il percorso. Il controllo del solo raggio locale non dimostra l'assenza di auto-intersezioni fra tratti distanti: validare separatamente tale caso oppure riportarlo come non verificato. Rifiutare profili interni non validi, pareti nulle o negative e raccordi che non entrano nei tratti disponibili senza pubblicare una revisione non valida. Le sezioni e la traiettoria usate per disegni, CAD e STEP devono riferirsi agli stessi dati del documento.
 
-I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Restano da realizzare sleeve, offset dedicati e ponticelli, la generalizzazione agli altri tubi e verifiche continue delle auto-intersezioni. Sgolature e dime rimangono prove di officina distinte.
+I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Il carro parametrico include [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). Restano da realizzare sleeve, offset dedicati, la generalizzazione dei profili agli altri tubi e verifiche continue delle auto-intersezioni. Sgolature e dime rimangono prove di officina distinte.
 
 ## Testimoni indipendenti e prove ancora aperte
 

@@ -614,6 +614,18 @@ def main():
     documents['assembly_rear_custom'] = rear_assembly
     add('rear-frame', 'frame.solve', {'document':rear_frame})
     add('rear-assembly', 'assembly.solve', {'document':rear_assembly})
+    with_bridges = copy.deepcopy(rear_config)
+    with_bridges['bridges'] = {
+        'chain_bridge': {'from_dropout_mm': 330, 'drive_offset_mm': 5, 'diameter_mm': 13, 'wall_mm': 1},
+        'seat_bridge': {'from_dropout_mm': 350, 'diameter_mm': 15, 'wall_mm': 1.2, 'rise_mm': 8},
+    }
+    bridged = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': with_bridges})
+    documents['assembly_rear_bridges'] = bridged
+    add('rear-bridges', 'assembly.solve', {'document': bridged})
+    with_bad_bridge = copy.deepcopy(with_bridges)
+    with_bad_bridge['bridges']['chain_bridge']['rise_mm'] = 100
+    add('rear-bridge-invalid-rise', 'project.rear_triangle',
+        {'document': bridged, 'configuration': with_bad_bridge})
     moved_rear = copy.deepcopy(rear_config)
     moved_rear['dropouts']['slider_position_mm'] = 4
     unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}

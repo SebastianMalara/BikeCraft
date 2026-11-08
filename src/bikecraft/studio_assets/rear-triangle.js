@@ -4,7 +4,9 @@ const stayNames = {
   chain_left: "Fodero basso sinistro", chain_drive: "Fodero basso lato trasmissione",
   seat_left: "Fodero alto sinistro", seat_drive: "Fodero alto lato trasmissione",
 };
-const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione"};
+const bridgeNames = {chain_bridge: "Ponticello foderi bassi", seat_bridge: "Ponticello foderi alti"};
+const partNames = {...stayNames, dropout_left: "Forcellino sinistro", dropout_drive: "Forcellino lato trasmissione", ...bridgeNames};
+const bridgeDefaults = {from_dropout_mm: 340, diameter_mm: 14, wall_mm: 1, drive_offset_mm: 0, rise_mm: 0};
 const dropoutFields = [
   ["left_reference_y_mm", "Riferimento sinistro Y (mm)", 0, 200],
   ["drive_reference_y_mm", "Riferimento trasmissione Y (mm)", -200, 0],
@@ -42,6 +44,10 @@ const errors = new Map([
   ["Stay bend has no definable angle", "Imposta uno scostamento Y o Z per creare la piega."],
   ["Stay bends must be ordered", "Ordina le pieghe dalla partenza verso il forcellino."],
   ["Stay wall must be below its radius", "Lo spessore della parete deve essere minore del raggio del fodero."],
+  ["Invalid bridge dimensions", "Controlla distanza, diametro e parete. Per un ponticello curvo, la freccia minima è 0,01 mm."],
+  ["Bridge attachment lies outside the stay", "La distanza dall’attacco al forcellino deve collocare entrambe le estremità all’interno dei foderi."],
+  ["Bridge needs separated left and drive attachment points", "Scegli due posizioni con spazio sufficiente tra i foderi."],
+  ["Bridge rise must be less than half its span", "Riduci la freccia a meno di metà della distanza tra gli attacchi."],
 ]);
 
 const mm = (value) => value.toLocaleString("it-IT", {maximumFractionDigits: 2}) + " mm";
@@ -68,6 +74,47 @@ function fieldsFor(scope, definitions) {
     scope.append(label);
   }
   return fields;
+}
+
+function bridgeEditor(container, role, title) {
+  const fieldset = document.createElement("fieldset");
+  fieldset.id = "rear-editor-" + role;
+  fieldset.className = "tube-row";
+  const label = document.createElement("label");
+  label.className = "rear-bridge-toggle";
+  const enabled = document.createElement("input");
+  enabled.type = "checkbox";
+  enabled.id = "rear-" + role;
+  label.append(enabled, title);
+  const grid = document.createElement("div");
+  grid.className = "input-grid rear-grid";
+  const fields = fieldsFor(grid, [
+    ["from_dropout_mm", "Distanza lungo il fodero sinistro (mm)", .01, 1000],
+    ["diameter_mm", "Diametro del ponticello (mm)", 4, 60],
+    ["wall_mm", "Parete del ponticello (mm)", .01, 30],
+  ]);
+  const options = document.createElement("details");
+  options.className = "advanced-controls";
+  const summary = document.createElement("summary");
+  summary.textContent = "Curvatura e asimmetria";
+  const help = document.createElement("p");
+  help.textContent = "Una freccia positiva allontana il centro dal riferimento dei forcellini. Una correzione positiva sposta l’attacco lato trasmissione più avanti sul fodero.";
+  const advanced = document.createElement("div");
+  advanced.className = "input-grid rear-grid";
+  const other = fieldsFor(advanced, [
+    ["rise_mm", "Freccia al centro (mm)", -100, 100],
+    ["drive_offset_mm", "Correzione lato trasmissione (mm)", -500, 500],
+  ]);
+  options.append(summary, help, advanced);
+  const inputs = new Map([...fields, ...other]);
+  const sync = () => {
+    grid.hidden = options.hidden = !enabled.checked;
+    for (const input of inputs.values()) input.disabled = !enabled.checked;
+  };
+  enabled.addEventListener("change", sync);
+  fieldset.append(label, grid, options);
+  container.append(fieldset);
+  return {enabled, inputs, sync};
 }
 
 function targetName(row) {
@@ -98,6 +145,8 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const cancelButton = byId("rear-cancel");
   const dropouts = fieldsFor(byId("rear-dropout-dimensions"), dropoutFields);
   const limits = fieldsFor(byId("rear-slider-limits"), limitFields);
+  const bridgeFields = byId("rear-bridge-fields");
+  const bridges = Object.entries(bridgeNames).map(([role, name]) => [role, bridgeEditor(bridgeFields, role, name)]);
   const hoods = ["left", "drive"].map(side => [side, fieldsFor(byId("rear-hood-" + side), hoodFields)]);
   const flange = fieldsFor(byId("rear-flange-fields"), [...hoodFields,
     ["center_angle_deg", "Angolo centrale (°)", -180, 180],
@@ -171,21 +220,23 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   function showError(text = "") {
     const element = byId("rear-editor-error");
     element.hidden = !text;
-    const match = /^(chain_left|chain_drive|seat_left|seat_drive): (.+)$/.exec(text);
-    element.textContent = match ? stayNames[match[1]] + " · " + (errors.get(match[2]) ?? match[2]) : errors.get(text) ?? text;
+    const match = /^(chain_left|chain_drive|seat_left|seat_drive|chain_bridge|seat_bridge): (.+)$/.exec(text);
+    element.textContent = match ? partNames[match[1]] + " · " + (errors.get(match[2]) ?? match[2]) : errors.get(text) ?? text;
   }
 
   function syncSelection() {
     const rear = currentResolved();
     const role = member.value;
-    const stay = rear?.stays[role];
+    const bridge = rear?.bridges?.[role];
+    const stay = rear?.stays[role] ?? bridge;
     const spacing = rear?.dropouts;
     const showSelection = Boolean(rear && active() && byId("panel-tubes").open);
     for (const element of drawing.querySelectorAll("[data-rear-part]")) {
       element.classList.toggle("selected-rear", showSelection && role === element.dataset.rearPart);
     }
     byId("rear-member-summary").textContent = stay
-      ? ["Sviluppo " + mm(stay.length_mm), "Diametro " + mm(stay.diameter_mm), "Parete " + mm(stay.wall_mm)].join(" · ")
+      ? ["Sviluppo " + mm(stay.length_mm), "Diametro " + mm(stay.diameter_mm), "Parete " + mm(stay.wall_mm),
+          ...(bridge ? ["Asse–centro in laterale " + mm(bridge.axle_to_center_xz_mm)] : [])].join(" · ")
       : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
     const report = rear?.clearance ?? result?.rear_clearance;
     const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
@@ -225,6 +276,10 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       overlays.checked = false;
     }
     const rear = currentResolved();
+    for (const option of member.options) {
+      if (bridgeNames[option.value]) option.hidden = !rear?.bridges?.[option.value];
+    }
+    if (bridgeNames[member.value] && !rear?.bridges?.[member.value]) member.value = "chain_drive";
     const hubWarning = byId("rear-hub-warning");
     hubWarning.hidden = true;
     byId("rear-triangle-selection").hidden = !rear;
@@ -348,6 +403,11 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       draft.dropouts.hoods = Object.fromEntries(enabledHoods.map(([side, fields]) =>
         [side, Object.fromEntries([...fields].map(([key, input]) => [key, input.valueAsNumber]))]));
     } else delete draft.dropouts.hoods;
+    const configuredBridges = Object.fromEntries(bridges.filter(([, editor]) => editor.enabled.checked)
+      .map(([role, editor]) => [role, Object.fromEntries([...editor.inputs]
+        .map(([key, input]) => [key, input.valueAsNumber]))]));
+    if (Object.keys(configuredBridges).length) draft.bridges = configuredBridges;
+    else delete draft.bridges;
     stashStay();
   }
 
@@ -388,13 +448,21 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         for (const [key, input] of fields) input.value = draft.dropouts.hoods?.[side]?.[key] ?? "";
         syncEnvelopeInputs(fields);
       }
+      for (const [role, editor] of bridges) {
+        const prior = draft.bridges?.[role];
+        editor.enabled.checked = Boolean(prior);
+        for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? bridgeDefaults[key];
+        editor.sync();
+      }
       byId("rear-mode-row").hidden = positionOnly;
       byId("rear-construction-fields").hidden = positionOnly;
       updateMode();
       setStay(stayNames[member.value] ? member.value : "chain_drive");
       for (const details of dialog.querySelectorAll("details")) details.open = false;
       if (existing && !positionOnly) {
-        byId(stayNames[member.value] ? "rear-stay-details" : "rear-dropout-details").open = true;
+        const group = bridgeNames[member.value] ? "rear-bridge-details"
+          : stayNames[member.value] ? "rear-stay-details" : "rear-dropout-details";
+        byId(group).open = true;
       }
       message();
     } catch (failure) {
@@ -482,7 +550,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         if (!dialog.open) dialog.showModal();
         const affectedStay = Object.keys(stayNames).find((role) => failure.message.includes(role));
         if (affectedStay) setStay(affectedStay);
-        if (/bend|stay.*radius/i.test(failure.message)) {
+        if (/bridge/i.test(failure.message)) {
+          byId("rear-bridge-details").open = true;
+        } else if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
           byId("rear-stay-bends").open = true;
         } else if (/flange/i.test(failure.message) || (affectedStay && draft.stays[affectedStay].dropout_flange && /hood/i.test(failure.message))) {

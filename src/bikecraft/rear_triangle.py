@@ -107,9 +107,24 @@ class Stay(StrictModel):
         if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
         return self
 
+class Bridge(StrictModel):
+    from_dropout_mm: float = Field(gt=0, le=1000)
+    drive_offset_mm: float = Field(default=0, ge=-500, le=500)
+    diameter_mm: float = Field(ge=4, le=60)
+    wall_mm: float = Field(gt=0)
+    rise_mm: float = Field(default=0, ge=-100, le=100)
+
+    @model_validator(mode='after')
+    def dimensions(self):
+        if self.wall_mm >= self.diameter_mm / 2 or 0 < abs(self.rise_mm) < .01:
+            raise ValueError('Invalid bridge dimensions')
+        return self
+
+
 class RearTriangle(StrictModel):
     dropouts: Dropouts
     stays: dict[Literal['chain_left','chain_drive','seat_left','seat_drive'],Stay]
+    bridges: dict[Literal['chain_bridge', 'seat_bridge'], Bridge] = Field(default_factory=dict, exclude_if=lambda value: not value)
     @model_validator(mode='after')
     def valid(self):
         if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')
@@ -173,6 +188,22 @@ def resolve_stay(spec,start,end):
         length=_norm(_sub(entry,current));segments.append({'kind':'line','start_mm':current,'end_mm':entry,'s0_mm':s,'s1_mm':s+length});s+=length
         length=spec.bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':spec.bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
     length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
+    resolved = _circular_path(segments, spec.diameter_mm, spec.wall_mm)
+    return {**resolved, 'points': points, 'self_intersection_status': 'not_certified'}
+
+
+def _arc_radial(segment, angle):
+    radial = _sub(segment['start_mm'], segment['center_mm'])
+    return _add(_mul(radial, math.cos(angle)), _mul(_cross(segment['normal'], radial), math.sin(angle)))
+
+
+def _path_point(segment, fraction):
+    if segment['kind'] == 'arc':
+        return _add(segment['center_mm'], _arc_radial(segment, segment['angle_rad'] * fraction))
+    return _add(segment['start_mm'], _mul(_sub(segment['end_mm'], segment['start_mm']), fraction))
+
+
+def _circular_path(segments, diameter, wall):
     sections=[]
     def append(point,tangent,s_mm):
         reference=[0,1,0] if abs(tangent[1])<.9 else [0,0,1]
@@ -185,16 +216,51 @@ def resolve_stay(spec,start,end):
             length=segment['s1_mm']-segment['s0_mm'];count=max(1,math.ceil(length/2))
             for i in range(1,count+1): append(_add(segment['start_mm'],_mul(_sub(segment['end_mm'],segment['start_mm']),i/count)),t,segment['s0_mm']+length*i/count)
         else:
-            radial=_sub(segment['start_mm'],segment['center_mm']);normal=segment['normal'];length=segment['s1_mm']-segment['s0_mm'];count=max(1,math.ceil(length/2))
+            normal=segment['normal'];length=segment['s1_mm']-segment['s0_mm'];count=max(1,math.ceil(length/2))
+            if not sections:
+                append(segment['start_mm'], _unit(_cross(normal, _sub(segment['start_mm'], segment['center_mm']))), segment['s0_mm'])
             for i in range(1,count+1):
-                angle=segment['angle_rad']*i/count
-                r=_add(_mul(radial,math.cos(angle)),_mul(_cross(normal,radial),math.sin(angle)))
+                r=_arc_radial(segment, segment['angle_rad']*i/count)
                 append(_add(segment['center_mm'],r),_unit(_cross(normal,r)),segment['s0_mm']+length*i/count)
     if len(sections)>5000: raise ValueError('Stay needs too many section planes')
-    return {'start_mm':start,'end_mm':end,'points':points,'diameter_mm':spec.diameter_mm,'wall_mm':spec.wall_mm,
-            'segments':segments,'samples':[v['origin_mm'] for v in sections],'sections':sections,'length_mm':s,
-            'sample_max_interval_mm':max(b['s_mm']-a['s_mm'] for a,b in zip(sections,sections[1:])),
-            'self_intersection_status':'not_certified'}
+    return {'start_mm':segments[0]['start_mm'],'end_mm':segments[-1]['end_mm'],'diameter_mm':diameter,'wall_mm':wall,
+            'segments':segments,'samples':[v['origin_mm'] for v in sections],'sections':sections,
+            'length_mm':segments[-1]['s1_mm'],
+            'sample_max_interval_mm':max(b['s_mm']-a['s_mm'] for a,b in zip(sections,sections[1:]))}
+
+
+def _from_dropout(stay, distance):
+    station = stay['length_mm'] - distance
+    if distance <= 0 or station <= 0:
+        raise ValueError('Bridge attachment lies outside the stay')
+    segment = next(segment for segment in stay['segments'] if station <= segment['s1_mm'])
+    return _path_point(segment, (station - segment['s0_mm']) / (segment['s1_mm'] - segment['s0_mm']))
+
+
+def _resolve_bridge(spec, left, drive, carrier, axle):
+    start = _from_dropout(drive, spec.from_dropout_mm + spec.drive_offset_mm)
+    end = _from_dropout(left, spec.from_dropout_mm)
+    chord = _sub(end, start)
+    length = _norm(chord)
+    if chord[1] <= 0 or length <= spec.diameter_mm:
+        raise ValueError('Bridge needs separated left and drive attachment points')
+    segment = {'kind': 'line', 'start_mm': start, 'end_mm': end, 's0_mm': 0, 's1_mm': length}
+    rise = abs(spec.rise_mm)
+    if rise:
+        if rise >= length / 2:
+            raise ValueError('Bridge rise must be less than half its span')
+        midpoint = _add(start, _mul(chord, .5))
+        axis = _mul(chord, 1 / length)
+        radial = [midpoint[0] - carrier[0], 0, midpoint[2] - carrier[2]]
+        direction = _mul(_unit(_sub(radial, _mul(axis, _dot(radial, axis)))), math.copysign(1, spec.rise_mm))
+        radius = length * length / (8 * rise) + rise / 2
+        angle = 4 * math.atan(2 * rise / length)
+        segment.update(kind='arc', center_mm=_add(midpoint, _mul(direction, rise - radius)),
+                       normal=_unit(_cross(direction, axis)), radius_mm=radius, angle_rad=angle,
+                       s1_mm=radius * angle)
+    center = _path_point(segment, .5)
+    return {**_circular_path([segment], spec.diameter_mm, spec.wall_mm), 'center_mm': center,
+            'axle_to_center_xz_mm': math.hypot(center[0] - axle[0], center[2] - axle[2])}
 
 
 def interface_check(hole,wheel_axle):
@@ -245,7 +311,7 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
             if flange.wall_mm is not None:
                 stays[role]['dropout_flange']['wall_mm']=flange.wall_mm
     flanges=[stay.dropout_flange for stay in spec.stays.values() if stay.dropout_flange]
-    return {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
+    result = {'dropouts':dropouts,'stays':stays,'warnings':['Generic initial face positions are assumptions, not a dropout-standard inference.',
       'Generic rear triangle and dropouts are study geometry; no manufacturer interface, brake or strength qualification.',
       'Dropout reference planes and OLD are separately declared; no hub compatibility is certified.',
       'Stay self-intersection and complete component clearance are not certified.',
@@ -253,3 +319,13 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
         if d.hoods or any(flange.wall_mm is None for flange in flanges) else []),
       *(['Declared flange walls are separate CAD solids. Clearance checks exclude the flanges.']
         if any(flange.wall_mm is not None for flange in flanges) else [])]}
+    if spec.bridges:
+        result['bridges'] = {}
+        for role, bridge in sorted(spec.bridges.items()):
+            prefix = role.split('_', 1)[0]
+            try:
+                result['bridges'][role] = _resolve_bridge(bridge, stays[prefix + '_left'], stays[prefix + '_drive'], carrier, rear_axle)
+            except ValueError as exc:
+                raise ValueError(f'{role}: {exc}') from exc
+        result['warnings'].insert(4, 'Bridge tubes are uncoped stock envelopes between stay centerlines. Their ends and joint overlap require trimming.')
+    return result

@@ -33,6 +33,7 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             tools={tool.name:tool for tool in (await session.list_tools()).tools}
             assert 'project_rear_triangle' in tools
             assert tools['project_rear_triangle'].inputSchema['required']==['document']
+            assert 'configuration.bridges' in tools['project_rear_triangle'].description
             async def call(name,args):
                 result=await session.call_tool(name,args)
                 assert not result.isError,result
@@ -43,7 +44,9 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             config=copy.deepcopy(mounted['frame']['geometry']['rear_triangle'])
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
                                      left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=20)
-            changed=(await call('project_geometry',{'document':mounted,'changes':{'rear_triangle':config}}))['document']
+            config['bridges'] = {'seat_bridge': {'from_dropout_mm':350, 'diameter_mm':14, 'wall_mm':1, 'rise_mm':8}}
+            changed=(await call('project_rear_triangle',{'document':mounted,'configuration':config}))['document']
+            config = copy.deepcopy(changed['frame']['geometry']['rear_triangle'])
             before=await call('assembly_solve',{'document':changed})
             locked=(await call('project_geometry',{'document':changed,'constraints':{'frame_locked':True}}))['document']
             config['dropouts']['slider_position_mm']=3
@@ -57,6 +60,9 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert len(rear['clearance']['rows'])>=8
             drawing=await call('assembly_draw',{'document':moved,'view':'top'})
             assert '135' in drawing['svg'] and '142' in drawing['svg']
+            assert 'data-rear-part="seat_bridge"' in drawing['svg']
+            assert rear['bridges']['seat_bridge']['center_mm'] == pytest.approx(
+                before['geometry']['rear_triangle']['bridges']['seat_bridge']['center_mm'])
             # Contract errors are structured and do not replace the caller's last good document.
             bad=copy.deepcopy(config);bad['dropouts']['slider_position_mm']=50
             rejected=await call('core_execute',{'request':{'contract_version':1,'request_id':'bad-rear',

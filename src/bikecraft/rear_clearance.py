@@ -39,7 +39,8 @@ def _distance(point, target):
 
 
 def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_resolved_or_none):
-    stays = rear_triangle_resolved['stays']
+    bridges = rear_triangle_resolved.get('bridges', {})
+    stays = {**rear_triangle_resolved['stays'], **bridges}
     rows = []
     def row(stay_id, target_id, kind, target, basis, pose):
         base = {'stay_id':stay_id, 'target_id':target_id, 'target_kind':kind,
@@ -51,10 +52,11 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
         stay = stays[stay_id]
         samples = stay['sections']
         distances = [_distance(s['origin_mm'], target)-stay['diameter_mm']/2 for s in samples]
-        index = min(range(len(distances)), key=distances.__getitem__)
+        best = min(distances)
+        index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
         interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
         upper = distances[index]
-        lower = upper-interval/2
+        lower = best-interval/2
         status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
         rows.append({**base,'status':status,'lower_mm':lower,'upper_mm':upper,
                      'witness_center_mm':samples[index]['origin_mm'], 'sample_max_interval_mm':interval})
@@ -62,7 +64,7 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
     tire = None if wheel is None else {'kind':'tire','center_mm':wheel['center_mm'],
                                         'profile':[list(v) for v in wheel['profiles']['tire']]}
     tire_basis = 'Tire revolved study profile; not a measured or dynamic envelope.'
-    for name in ('chain_left','chain_drive','seat_left','seat_drive'):
+    for name in ('chain_left','chain_drive','seat_left','seat_drive',*sorted(bridges)):
         row(name,'rear_tire','tire',tire,tire_basis,'current rear wheel pose')
     drive = drivetrain_resolved_or_none
     rings = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='annulus' and p['id'].startswith('chainring_')]
