@@ -172,6 +172,8 @@ BC-008 resta **parziale e aperta**: yoke mono/bilaterali, dimples, altre variant
 
 Per P20, BikeCraft verifica l'auto-intersezione dell'inviluppo analitico dei singoli foderi tondi, anche con pieghe su piani diversi. Il caso con distanza insufficiente a dimostrare la separazione restituisce due intervalli da ispezionare. Studio, CLI e MCP condividono l'esito. Restano le altre sezioni, la verifica dei loft campionati e il confronto diretto con Pro. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#controllo-continuo-del-singolo-fodero) · [Guida BikeCAD](https://www.bikecad.ca/problem_curves)
 
+Per BC-008 e BC-014, il report degli ingombri aggiunge il giro completo della pedivella parametrica contro ciascun fodero basso. Una prova distingue una posa libera da una sovrapposizione dell'inviluppo durante la rotazione. BikeCAD documenta forme e quote aggiuntive di guarnitura dalla versione 21. Restano la verifica con profili misurati, bulloni, denti e il confronto diretto. Il registro resta **1/90**. [Contratto e prove](rear-triangle.md#distanze-di-studio) · [Guida BikeCAD](https://www.bikecad.ca/chainring_bolts)
+
 ## Incremento BC-020 · Sterzo remoto cargo
 
 P82 passa a parziale nel report di implementazione. Il modello risolve separatamente asse manubrio e asse forcella, chiusura del tirante, posa della ruota e appoggio neutro delle due gomme. Studio espone pianta, laterale e configurazione scaricabile. CLI e MCP restituiscono lo stesso risultato del core. Restano telaio cargo completo in 3D, cinematica con finecorsa e collisioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](bakfiets-study.md) · [Guida BikeCAD](https://www.bikecad.ca/bakfiets)

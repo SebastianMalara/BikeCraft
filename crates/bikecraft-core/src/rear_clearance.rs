@@ -55,6 +55,11 @@ fn distance(point: [f64; 3], target: &Value) -> f64 {
                 &[(-h, inner), (-h, outer), (h, outer), (h, inner)],
             )
         }
+        "crank_cylinder" => {
+            let radial = d[0].hypot(d[2]) - target["radius_mm"].as_f64().unwrap();
+            let lateral = d[1].abs() - target["thickness_mm"].as_f64().unwrap() / 2.;
+            radial.max(0.).hypot(lateral.max(0.)) + radial.max(lateral).min(0.)
+        }
         _ => {
             let axes = [
                 vec3(&target["x_axis"]),
@@ -114,6 +119,14 @@ fn row(
     };
     json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
 }
+fn crank_sweep(target: &Value) -> Value {
+    let center = vec3(&target["center_mm"]);
+    let [length, thickness, width] = vec3(&target["dimensions_mm"]);
+    // The generic arm starts at the BB axis and extends one arm length.
+    // Its farthest corner is half an arm width beyond the centerline.
+    json!({"kind":"crank_cylinder","center_mm":[0.,center[1],0.],
+        "thickness_mm":thickness,"radius_mm":length.hypot(width/2.)})
+}
 pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Value {
     let stays = &rear["stays"];
     let tire = wheel
@@ -162,6 +175,16 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
                 && ["crank_left", "crank_right"].contains(&p["id"].as_str().unwrap_or(""))
         })
         .collect();
+    let sweeps: Vec<_> = cranks
+        .iter()
+        .map(|target| {
+            (
+                format!("{}_sweep", target["id"].as_str().unwrap()),
+                crank_sweep(target),
+            )
+        })
+        .collect();
+    let sweep_basis = "Complete rotation of the generic crank box about the bottom bracket.";
     for name in ["chain_left", "chain_drive"] {
         if rings.is_empty() {
             rows.push(row(
@@ -207,8 +230,30 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
                 "current crank phase only",
             ));
         }
+        if sweeps.is_empty() {
+            rows.push(row(
+                &stays[name],
+                name,
+                "cranks_sweep",
+                "crank_sweep",
+                None,
+                sweep_basis,
+                "full crank revolution",
+            ));
+        }
+        for (id, target) in &sweeps {
+            rows.push(row(
+                &stays[name],
+                name,
+                id,
+                "crank_sweep",
+                Some(target),
+                sweep_basis,
+                "full crank revolution",
+            ));
+        }
     }
-    json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Tooth shape and motion are not evaluated.","rows":rows})
+    json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.","rows":rows})
 }
 
 #[cfg(test)]

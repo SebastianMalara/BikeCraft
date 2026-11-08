@@ -59,6 +59,8 @@ Le misure lato forcellino sono un dettaglio secondario di **Modifica carro → F
 
 In **Carro e forcellini**, il selettore **Parte del carro** mostra l'esito del controllo continuo per il fodero selezionato. Un esito inconcludente indica le due zone del percorso da ispezionare. La selezione di un altro fodero aggiorna l'esito e i relativi intervalli. Il messaggio riguarda il singolo fodero. [Contratto](rear-triangle.md#controllo-continuo-del-singolo-fodero)
 
+Scegliendo un fodero basso, **Ingombri di studio** mostra **Posizione attuale** e **Giro completo** per ogni pedivella. Il dettaglio resta chiuso all'apertura del pannello. Le righe mantengono intervalli e stati distinti per le due analisi. [Contratto](rear-triangle.md#distanze-di-studio)
+
 In **Foderi e percorso**, il dettaglio **Flangia al forcellino** parte chiuso e riguarda solo il fodero selezionato. L’angolo si legge con 0° in avanti e +90° in alto. Il diametro vuoto usa l’eventuale cilindro comune. Un errore riapre il dettaglio sul fodero interessato. Nel dialogo di studio il profilo fuori settore mantiene visibile la causa e sospende il download. La distinta espone il motivo nel dettaglio del fodero. [Contratto](miter-templates.md#dime-lato-forcellino)
 
 Il dialogo distingue il superamento dell’angolo dal contatto con un limite laterale. Nel secondo caso indica i limiti Y e l’attacco del fodero da ricontrollare. Il download si riattiva dopo un nuovo calcolo valido. [Contratto](miter-templates.md#dime-lato-forcellino)

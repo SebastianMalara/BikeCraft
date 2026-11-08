@@ -1,7 +1,7 @@
 """Conservative sampled stay-centerline clearance to explicit study solids.
 
 Bounds apply to the modeled solids and a capsule around each stay centerline;
-they do not certify manufactured parts, tooth envelopes or dynamic motion.
+they do not certify manufactured parts, tooth envelopes or loaded motion.
 """
 import math
 
@@ -32,10 +32,22 @@ def _distance(point, target):
         inner, outer = target['inner_radius_mm'], target['outer_radius_mm']
         return _polygon_distance((delta[1], math.hypot(delta[0], delta[2])),
                                  [(-h,inner),(-h,outer),(h,outer),(h,inner)])
+    if target['kind'] == 'crank_cylinder':
+        radial = math.hypot(delta[0], delta[2])-target['radius_mm']
+        lateral = abs(delta[1])-target['thickness_mm']/2
+        return math.hypot(max(radial, 0), max(lateral, 0)) + min(max(radial, lateral), 0)
     axes = [target['x_axis'], target['y_axis'], target['z_axis']]
     q = [abs(sum(x*y for x,y in zip(delta, axis)))-size/2
          for axis,size in zip(axes,target['dimensions_mm'])]
     return math.sqrt(sum(max(x,0)**2 for x in q)) + min(max(q),0)
+
+
+def _crank_sweep(box):
+    # The generic crank starts at the BB axis and extends one arm length.
+    # The farthest corner is half an arm width beyond the centerline.
+    length, thickness, width = box['dimensions_mm']
+    return {'kind':'crank_cylinder', 'center_mm':[0,box['center_mm'][1],0],
+            'thickness_mm':thickness, 'radius_mm':math.hypot(length, width/2)}
 
 
 def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_resolved_or_none):
@@ -72,6 +84,8 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
     drive = drivetrain_resolved_or_none
     rings = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='annulus' and p['id'].startswith('chainring_')]
     cranks = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='oriented_box' and p['id'] in ('crank_left','crank_right')]
+    sweeps = [(target['id']+'_sweep', _crank_sweep(target)) for target in cranks]
+    sweep_basis = 'Complete rotation of the generic crank box about the bottom bracket.'
     for name in ('chain_left','chain_drive'):
         if not rings:
             row(name,'chainrings','chainring_pitch_proxy',None,'Pitch-circle proxy; actual tooth envelope unknown.','current drivetrain pose')
@@ -81,7 +95,11 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
             row(name,'cranks','crank_proxy',None,'Generic box, not a certified crank profile.','current crank phase only')
         for target in cranks:
             row(name,target['id'],'crank_proxy',target,'Generic box, not a certified crank profile.','current crank phase only')
+        if not sweeps:
+            row(name,'cranks_sweep','crank_sweep',None,sweep_basis,'full crank revolution')
+        for target_id, target in sweeps:
+            row(name,target_id,'crank_sweep',target,sweep_basis,'full crank revolution')
     return {'metric':'stay_centerline_to_modeled_solid_minus_stay_radius',
             'method':'Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.',
-            'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Tooth shape and motion are not evaluated.',
+            'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.',
             'rows':rows}

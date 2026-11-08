@@ -849,7 +849,11 @@ def frame_draw(spec: FrameSpec, view: str = 'side') -> dict:
 
 @mcp.tool()
 def assembly_solve(document: AssemblyDocument) -> dict:
-    """Resolve wheel profiles, axle references and ground contacts for a saved assembly."""
+    """Resolve a saved assembly's wheels, axle references, ground contacts and component fit studies.
+
+    With a declared rear triangle, see geometry.rear_triangle.clearance.rows.
+    crank_sweep rows check the full rotation of each generic crank arm.
+    """
     return native_runtime.run("assembly.solve", {"document": document.model_dump(mode="json")})
 
 @mcp.tool()

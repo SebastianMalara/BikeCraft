@@ -5281,6 +5281,25 @@ async function exerciseRearEnvelope(page) {
   await page.locator('#rear-triangle-selection').screenshot({path:path.join(artifacts,'bikecraft-ux-rear-envelope.png')});
   await member.selectOption('chain_drive');
   assert.match(await status.textContent(),/Modello analitico senza auto-intersezioni/);
+
+  const driven = JSON.parse(execFileSync(python,
+    ['-m','bikecraft.cli','drivetrain',path.join(root,'road.json')]));
+  driven.frame.geometry.rear_triangle = document.geometry.rear_triangle;
+  const assembly = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'carro-trasmissione.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(driven)),
+  }));
+  assert.equal(assembly.rear_triangle.clearance.rows.filter(row => row.target_kind === 'crank_sweep').length, 4);
+  if (await page.locator('#panel-tubes').getAttribute('open') === null) {
+    await openPanel(page,'panel-tubes','Enter');
+  }
+  await member.selectOption('chain_drive');
+  const clearance = page.locator('#rear-clearance-details');
+  if (await clearance.getAttribute('open') === null) await clearance.locator('summary').press('Enter');
+  const rows = clearance.locator('dt');
+  assert.equal(await rows.filter({hasText:/posizione attuale/}).count(), 2);
+  assert.equal(await rows.filter({hasText:/giro completo/}).count(), 2);
+  await assertNoHorizontalOverflow(page);
+  await clearance.screenshot({path:path.join(artifacts,'bikecraft-ux-crank-revolution.png')});
 }
 
 async function exerciseRearTriangle(page) {

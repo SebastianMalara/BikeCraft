@@ -65,7 +65,7 @@ def test_lipschitz_bounds_contain_independent_dense_minimum():
 def test_missing_components_remain_unknown_and_side_mapping_is_explicit():
     r = rear([(0,[50,0,0]),(2,[52,0,0])])
     report = analyze(r,None,None)
-    assert len(report['rows']) == 8
+    assert len(report['rows']) == 10
     assert all(x['status']=='unknown' and x['lower_mm'] is None and x['upper_mm'] is None for x in report['rows'])
     drive={'primitives':[box(center=(50,0,0), name='crank_right'), ring()]}
     rows=analyze(r,None,drive)['rows']
@@ -147,6 +147,27 @@ def test_real_assembly_report_matches_reference_and_tracks_phase():
     prior = [r['upper_mm'] for r in report['rows'] if r['target_kind']=='crank_proxy']
     after = [r['upper_mm'] for r in changed_report['rows'] if r['target_kind']=='crank_proxy']
     assert prior != pytest.approx(after, abs=1e-6)
+    sweeps = [r for r in report['rows'] if r['target_kind']=='crank_sweep']
+    assert len(sweeps) == 4
+    assert sweeps == [r for r in changed_report['rows'] if r['target_kind']=='crank_sweep']
+
+
+def test_full_crank_revolution_finds_overlap_behind_a_forward_crank():
+    r = rear([(0,[-3,0,0]),(.2,[-3,0,.2])])
+    r['stays']['chain_drive'] = stay([(0,[-3,5,0]),(.2,[-3,5,.2])])
+    report = analyze(r,None,{'primitives':[box(center=(2,0,0))]})
+    rows = {(row['stay_id'], row['target_id']): row for row in report['rows']}
+    assert rows['chain_left','crank_left']['status'] == 'clear'
+    sweep = rows['chain_left','crank_left_sweep']
+    assert sweep['pose'] == 'full crank revolution'
+    assert sweep['status'] == 'overlap'
+    # The rotated corners reach sqrt(4² + 2²) and the box spans Y = ±2.
+    assert sweep['upper_mm'] == pytest.approx(3 - math.sqrt(20) - 1)
+    assert sweep['lower_mm'] == pytest.approx(sweep['upper_mm'] - .1)
+    assert sweep['witness_center_mm'] == [-3,0,0]
+    opposite = rows['chain_drive','crank_left_sweep']
+    assert opposite['status'] == 'clear'
+    assert opposite['upper_mm'] == pytest.approx(5 - 2 - 1)
 
 
 def test_rear_wheel_center_changes_tire_clearance_not_chainring_pose():

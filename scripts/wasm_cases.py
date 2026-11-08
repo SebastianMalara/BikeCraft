@@ -644,6 +644,9 @@ def main():
     documents['assembly_rear_custom'] = rear_assembly
     add('rear-frame', 'frame.solve', {'document':rear_frame})
     add('rear-assembly', 'assembly.solve', {'document':rear_assembly})
+    phase_rear = copy.deepcopy(rear_assembly)
+    phase_rear['drivetrain']['crank_phase_deg'] = 137
+    add('rear-assembly-crank-revolution','assembly.solve',{'document':phase_rear})
     with_bridges = copy.deepcopy(rear_config)
     with_bridges['bridges'] = {
         'chain_bridge': {'from_dropout_mm': 330, 'drive_offset_mm': 5, 'diameter_mm': 13, 'wall_mm': 1},

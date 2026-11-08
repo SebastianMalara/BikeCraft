@@ -77,7 +77,10 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert rear['dropouts']['reference_spacing_mm']==135
             assert rear['dropouts']['old_mm']==142
             assert rear['dropouts']['interface_check']['hub_seat_fit']=='unknown'
-            assert len(rear['clearance']['rows'])>=8
+            revolutions = [row for row in rear['clearance']['rows'] if row['target_kind']=='crank_sweep']
+            assert len(revolutions) == 4
+            assert all(row['pose']=='full crank revolution' and row['lower_mm'] is not None
+                       for row in revolutions)
             drawing=await call('assembly_draw',{'document':moved,'view':'top'})
             assert '135' in drawing['svg'] and '142' in drawing['svg']
             assert 'data-rear-part="seat_bridge"' in drawing['svg']

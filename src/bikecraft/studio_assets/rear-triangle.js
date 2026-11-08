@@ -218,9 +218,11 @@ function targetName(row) {
     const index = /_(\d+)$/.exec(row.target_id)?.[1];
     return index === undefined ? "Corone · circonferenza primitiva" : "Corona " + (Number(index) + 1) + " · circonferenza primitiva";
   }
-  if (row.target_kind === "crank_proxy") {
-    if (row.target_id === "cranks") return "Pedivelle · ingombri";
-    return row.target_id?.endsWith("_left") ? "Pedivella sinistra · ingombro" : "Pedivella lato trasmissione · ingombro";
+  if (row.target_kind === "crank_proxy" || row.target_kind === "crank_sweep") {
+    const scope = row.target_kind === "crank_sweep" ? "giro completo" : "posizione attuale";
+    const name = row.target_id.startsWith("cranks") ? "Pedivelle"
+      : row.target_id.startsWith("crank_left") ? "Pedivella sinistra" : "Pedivella lato trasmissione";
+    return name + " · " + scope;
   }
   return row.target_id;
 }
