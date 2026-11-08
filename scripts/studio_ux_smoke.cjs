@@ -4811,17 +4811,37 @@ async function exerciseRearWheelGap(page) {
   assert.equal(coupledReopened.constraints.rear_mode,gapKey);
   assert.equal(coupledReopened.constraints.bb_mode,'bb_height');
 
-  const tapered = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/advanced-tubing.json'), 'utf8'));
-  const end = tapered.geometry.tube_overrides.seat_tube.stations.at(-1);
-  end.width_mm = end.height_mm = 32;
-  tapered.constraints.rear_mode = gapKey;
-  const unsupported = await edit(() => page.locator('#file').setInputFiles({
-    name: 'piantone-variabile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tapered)),
+  const shaped = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/advanced-tubing.json'), 'utf8'));
+  const seatTube = shaped.geometry.tube_overrides.seat_tube;
+  seatTube.roll_deg = 30;
+  for (const [index, station] of seatTube.stations.entries()) {
+    Object.assign(station,{kind:'oval',width_mm:30 + index * 6,height_mm:46 - index * 5});
+  }
+  Object.assign(shaped.constraints,{rear_mode:gapKey,bb_mode:'bb_height'});
+  const loadShaped = name => edit(() => page.locator('#file').setInputFiles({
+    name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shaped)),
   }));
+  const oval = await loadShaped('piantone-ovale.json');
+  assert.equal(oval.controls.rear_wheel_gap_detail.outline_error_bound_mm,.01);
+  assert.match(await hint.textContent(), /Approssimazione del contorno entro 0,01 mm/);
+  assert.equal(await input.isEditable(),true);
+  const ovalGap = Math.round(oval.controls[gapKey] + 4);
+  const ovalEdited = await edit(() => input.fill(String(ovalGap)));
+  assert.ok(Math.abs(ovalEdited.controls[gapKey] - ovalGap) < 1e-6);
+  assert.ok(Math.abs(ovalEdited.controls.bb_height - oval.controls.bb_height) < 1e-6);
+  await assertNoHorizontalOverflow(page);
+  await input.locator('xpath=ancestor::section[1]').screenshot({
+    path:path.join(artifacts,'bikecraft-ux-shaped-gap-mobile.png'),
+  });
+  await edit(() => page.locator('#undo-edit').press('Enter'));
+  for (const station of seatTube.stations) {
+    Object.assign(station,{kind:'aero',width_mm:30,height_mm:45});
+  }
+  const unsupported = await loadShaped('piantone-aero.json');
   assert.equal(unsupported.controls[gapKey], null);
   assert.equal(unsupported.constraints.rear_mode, gapKey);
   assert.equal(await input.isVisible(), false);
-  assert.match(await hint.textContent(), /diametro costante.*scegli Carro diretto/);
+  assert.match(await hint.textContent(), /tondo, ovale o rettangolare.*scegli Carro diretto/);
   if (await details.getAttribute('open') === null) await details.locator('summary').press('Enter');
   const fallback = await edit(() => mode.selectOption('chainstay'));
   assert.deepEqual(fallback.document.geometry, unsupported.document.geometry);

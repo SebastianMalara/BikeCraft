@@ -1,9 +1,11 @@
-//! Exact planar clearance for constant-round nominal seat-tube outlines.
+//! Planar clearance for nominal seat-tube outlines.
 use crate::{models::FrameSpec, tubing};
 use serde_json::{json, Value};
 use std::f64::consts::{PI, TAU};
 
 type P = [f64; 2];
+const OUTLINE_TOLERANCE_MM: f64 = 0.01;
+const MAX_OUTLINE_EDGES: usize = 1024;
 fn add(a: P, b: P) -> P {
     [a[0] + b[0], a[1] + b[1]]
 }
@@ -12,6 +14,9 @@ fn sub(a: P, b: P) -> P {
 }
 fn mul(a: P, k: f64) -> P {
     [a[0] * k, a[1] * k]
+}
+fn lerp(a: P, b: P, t: f64) -> P {
+    add(mul(a, 1. - t), mul(b, t))
 }
 fn dot(a: P, b: P) -> f64 {
     a[0] * b[0] + a[1] * b[1]
@@ -64,7 +69,11 @@ impl Edge {
         match *self {
             Self::Line(a, b) => {
                 let d = sub(b, a);
-                add(a, mul(d, (dot(sub(p, a), d) / dot(d, d)).clamp(0., 1.)))
+                let squared = dot(d, d);
+                if squared == 0. {
+                    return a;
+                }
+                add(a, mul(d, (dot(sub(p, a), d) / squared).clamp(0., 1.)))
             }
             Self::Arc {
                 center,
@@ -146,7 +155,11 @@ impl AxleLine {
         match *edge {
             Edge::Line(_, _) => {
                 let [x, z] = sub(b, a);
-                let normal = mul([-z, x], 1. / x.hypot(z));
+                let length = x.hypot(z);
+                if length == 0. {
+                    return;
+                }
+                let normal = mul([-z, x], 1. / length);
                 let level = dot(a, normal);
                 self.intersect_line(normal, level - distance);
                 self.intersect_line(normal, level + distance);
@@ -165,9 +178,22 @@ struct Outline {
     left: f64,
     bb: f64,
     tire: f64,
+    error_bound: f64,
 }
 impl Outline {
-    fn measure(&self, p: P) -> Result<Value, &'static str> {
+    fn new(spec: &FrameSpec, edges: Vec<Edge>, error_bound: f64) -> Self {
+        let bb = spec.bb_od / 2.;
+        let seat_left = edges.iter().map(Edge::min_x).fold(f64::INFINITY, f64::min);
+        Self {
+            edges,
+            left: (seat_left - error_bound).min(-bb),
+            bb,
+            tire: spec.rear_bsd / 2. + spec.rear_tire_height,
+            error_bound,
+        }
+    }
+
+    fn nearest(&self, p: P) -> Result<(f64, &'static str, P), &'static str> {
         if p[0] >= self.left - 1e-9 {
             return Err("Rear axle must remain behind the complete seat tube and BB");
         }
@@ -190,38 +216,45 @@ impl Outline {
         } else {
             "seat_tube"
         };
+        Ok((dist, body, point))
+    }
+
+    fn measure(&self, p: P) -> Result<Value, &'static str> {
+        let (dist, body, point) = self.nearest(p)?;
         let tire = add(p, mul(sub(point, p), self.tire / dist));
-        Ok(
-            json!({"status":"available","reason":null,"rear_wheel_gap_mm":dist-self.tire,"limiting_body":body,"witness":{"tire_mm":tire,"body_mm":point}}),
-        )
+        let mut result = json!({"status":"available","reason":null,"rear_wheel_gap_mm":dist-self.tire,
+            "limiting_body":body,"witness":{"tire_mm":tire,"body_mm":point}});
+        if self.error_bound > 0. {
+            result["outline_error_bound_mm"] = json!(self.error_bound);
+        }
+        Ok(result)
     }
 }
 fn build(spec: &FrameSpec) -> Result<Outline, &'static str> {
     let sa = spec.seat_angle.to_radians();
     let end = [-spec.seat_length * sa.cos(), spec.seat_length * sa.sin()];
-    let (segments, radius) = if let Some(stock) = spec.tube_overrides.get("seat_tube") {
+    if let Some(stock) = spec.tube_overrides.get("seat_tube") {
         let resolved = tubing::resolve(stock, [0., 0., 0.], [end[0], 0., end[1]])
             .map_err(|_| "Seat tube path cannot be resolved")?;
-        let stations = resolved["stations"]
-            .as_array()
-            .ok_or("Seat tube path cannot be resolved")?;
-        let radius = stations[0]["section"]["width_mm"].as_f64().unwrap() / 2.;
-        let (min_width, max_width) =
-            stations
-                .iter()
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| {
-                    let width = s["section"]["width_mm"].as_f64().unwrap();
-                    (lo.min(width), hi.max(width))
-                });
-        if stations.iter().any(|s| s["section"]["kind"] != "round") || max_width - min_width > 1e-9
-        {
-            return Err("Seat tube profile must be circular and constant diameter");
+        let segments = resolved["path"]["segments"].as_array().unwrap();
+        let knots = projected_knots(&resolved, stock.roll_deg)?;
+        let first = knots[0].1;
+        if knots.iter().all(|(_, width)| *width == first) {
+            return Ok(Outline::new(
+                spec,
+                constant_edges(segments, norm(first))?,
+                0.,
+            ));
         }
-        (
-            resolved["path"]["segments"].as_array().unwrap().clone(),
-            radius,
-        )
-    } else {
+        let (edges, approximated) = variable_edges(segments, &knots)?;
+        let bound = if approximated {
+            OUTLINE_TOLERANCE_MM
+        } else {
+            0.
+        };
+        return Ok(Outline::new(spec, edges, bound));
+    }
+    let (segments, radius) = {
         let bend = [
             -spec.seat_bend_height / sa.tan() + spec.seat_bend_offset,
             spec.seat_bend_height,
@@ -253,70 +286,204 @@ fn build(spec: &FrameSpec) -> Result<Outline, &'static str> {
             )
         }
     };
+    Ok(Outline::new(spec, constant_edges(&segments, radius)?, 0.))
+}
+
+fn projected_knots(resolved: &Value, roll_deg: f64) -> Result<Vec<(f64, P)>, &'static str> {
+    let (sin, cos) = roll_deg.to_radians().sin_cos();
+    let (sin, cos) = (sin.abs(), cos.abs());
+    resolved["stations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|station| {
+            let section = &station["section"];
+            let a = section["width_mm"].as_f64().unwrap() / 2.;
+            let b = section["height_mm"].as_f64().unwrap() / 2.;
+            let width = match section["kind"].as_str().unwrap() {
+                "round" => [a, 0.],
+                "oval" => [a * sin, b * cos],
+                "rectangular" => {
+                    let radius = section["corner_radius_mm"].as_f64().unwrap();
+                    [(a - radius) * sin + (b - radius) * cos + radius, 0.]
+                }
+                _ => return Err("Rear wheel gap supports round, oval and rectangular seat tubes"),
+            };
+            Ok((station["s_mm"].as_f64().unwrap(), width))
+        })
+        .collect()
+}
+
+// For a rolled ellipse the projected radius is the norm of two linearly
+// interpolated semi-axes. Round and rectangular supports are linear scalars.
+fn variable_edges(
+    segments: &[Value],
+    knots: &[(f64, P)],
+) -> Result<(Vec<Edge>, bool), &'static str> {
     let mut edges = Vec::new();
     let mut first = None;
     let mut last = None;
-    for seg in &segments {
-        let a = pt(&seg["start_mm"]);
-        let b = pt(&seg["end_mm"]);
-        if seg["kind"] == "line" {
-            let d = sub(b, a);
-            let n = mul([-d[1], d[0]], radius / norm(d));
-            let aa = [add(a, n), sub(a, n)];
-            let bb = [add(b, n), sub(b, n)];
-            for i in [1, 0] {
-                edges.push(Edge::Line(aa[i], bb[i]));
+    let mut approximated = false;
+    for seg in segments {
+        let centerline = path_edge(seg);
+        let s0 = seg["s0_mm"].as_f64().unwrap();
+        let s1 = seg["s1_mm"].as_f64().unwrap();
+        for pair in knots.windows(2) {
+            let [(a, wa), (b, wb)] = [pair[0], pair[1]];
+            let lo = s0.max(a);
+            let hi = s1.min(b);
+            if lo >= hi {
+                continue;
             }
-            if first.is_none() {
-                first = Some(aa)
-            }
-            last = Some(bb);
-        } else {
-            let c = pt(&seg["center_mm"]);
-            let r = seg["radius_mm"].as_f64().unwrap();
-            if r <= radius + 1e-8 {
-                return Err("Seat tube bend radius must exceed its radius");
-            };
-            let start = angle(sub(a, c));
-            let sweep =
-                -seg["normal"][1].as_f64().unwrap().signum() * seg["angle_rad"].as_f64().unwrap();
-            let sign = sweep.signum();
-            let rr = [r - sign * radius, r + sign * radius];
-            let aa = [
-                add(c, [rr[0] * start.cos(), rr[0] * start.sin()]),
-                add(c, [rr[1] * start.cos(), rr[1] * start.sin()]),
+            let f = [lo, hi].map(|s| (s - s0) / (s1 - s0));
+            let [qa, qb] = [lo, hi].map(|s| lerp(wa, wb, (s - a) / (b - a)));
+            let endpoints = [
+                offset_pair(&centerline, f[0], norm(qa)),
+                offset_pair(&centerline, f[1], norm(qb)),
             ];
-            let z = start + sweep;
-            let bb = [
-                add(c, [rr[0] * z.cos(), rr[0] * z.sin()]),
-                add(c, [rr[1] * z.cos(), rr[1] * z.sin()]),
-            ];
-            for i in if sign > 0. { [0, 1] } else { [1, 0] } {
-                edges.push(Edge::Arc {
-                    center: c,
-                    r: rr[i],
-                    start,
-                    sweep,
-                });
+            first.get_or_insert(endpoints[0]);
+            last = Some(endpoints[1]);
+            if let Edge::Arc {
+                center,
+                r,
+                start,
+                sweep,
+            } = centerline
+            {
+                if qa == qb {
+                    for sign in [-1., 1.] {
+                        edges.push(Edge::Arc {
+                            center,
+                            r: r - sweep.signum() * sign * norm(qa),
+                            start: start + sweep * f[0],
+                            sweep: sweep * (f[1] - f[0]),
+                        });
+                    }
+                    continue;
+                }
             }
-            if first.is_none() {
-                first = Some(aa)
+            let count = subdivision_count(&centerline, f, qa, qb);
+            // A valid cut ordinarily needs far fewer pieces. Reject an extreme
+            // transition instead of reducing the declared accuracy or stalling Studio.
+            if count > MAX_OUTLINE_EDGES.saturating_sub(edges.len()) / 2 {
+                return Err("Seat tube outline exceeds the rear gap resolution limit");
             }
-            last = Some(bb);
+            approximated |=
+                count > 1 || matches!(centerline, Edge::Arc { .. }) || cross(qa, qb) != 0.;
+            let mut previous = endpoints[0];
+            for i in 1..=count {
+                let t = i as f64 / count as f64;
+                let current =
+                    offset_pair(&centerline, f[0] + t * (f[1] - f[0]), norm(lerp(qa, qb, t)));
+                for side in 0..2 {
+                    edges.push(Edge::Line(previous[side], current[side]));
+                }
+                previous = current;
+            }
         }
     }
-    let a = first.ok_or("Seat tube path cannot be resolved")?;
-    let b = last.unwrap();
-    edges.push(Edge::Line(a[0], a[1]));
-    edges.push(Edge::Line(b[0], b[1]));
-    let bb = spec.bb_od / 2.;
-    let left = edges.iter().map(Edge::min_x).fold(-bb, f64::min);
-    Ok(Outline {
-        edges,
-        left,
-        bb,
-        tire: spec.rear_bsd / 2. + spec.rear_tire_height,
-    })
+    for [a, b] in [first, last].into_iter().flatten() {
+        edges.push(Edge::Line(a, b));
+    }
+    Ok((edges, approximated))
+}
+
+fn cross(a: P, b: P) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+fn offset_pair(path: &Edge, t: f64, width: f64) -> [P; 2] {
+    match *path {
+        Edge::Line(a, b) => {
+            let d = sub(b, a);
+            let n = mul([-d[1], d[0]], width / norm(d));
+            let p = add(a, mul(d, t));
+            [sub(p, n), add(p, n)]
+        }
+        Edge::Arc {
+            center,
+            r,
+            start,
+            sweep,
+        } => {
+            let (sin, cos) = (start + sweep * t).sin_cos();
+            [-1., 1.].map(|side| add(center, mul([cos, sin], r - side * sweep.signum() * width)))
+        }
+    }
+}
+
+fn subdivision_count(path: &Edge, fraction: [f64; 2], a: P, b: P) -> usize {
+    // The chord error is at most max |p''| / (8 n²) on a unit interval.
+    let area = cross(a, b);
+    let delta = sub(b, a);
+    let mut second = if area == 0. {
+        0.
+    } else {
+        let closest = lerp(a, b, (-dot(a, delta) / dot(delta, delta)).clamp(0., 1.));
+        let min_width = closest[0].hypot(closest[1]);
+        (area / min_width).powi(2) / min_width
+    };
+    if let Edge::Arc { r, sweep, .. } = *path {
+        let angle = sweep.abs() * (fraction[1] - fraction[0]);
+        second += 2. * norm(delta) * angle + (r + norm(a).max(norm(b))) * angle * angle;
+    }
+    (second / (8. * OUTLINE_TOLERANCE_MM)).sqrt().ceil().max(1.) as usize
+}
+
+fn path_edge(segment: &Value) -> Edge {
+    let a = pt(&segment["start_mm"]);
+    if segment["kind"] == "line" {
+        return Edge::Line(a, pt(&segment["end_mm"]));
+    }
+    let center = pt(&segment["center_mm"]);
+    Edge::Arc {
+        center,
+        r: segment["radius_mm"].as_f64().unwrap(),
+        start: angle(sub(a, center)),
+        sweep: -segment["normal"][1].as_f64().unwrap().signum()
+            * segment["angle_rad"].as_f64().unwrap(),
+    }
+}
+
+fn constant_edges(segments: &[Value], radius: f64) -> Result<Vec<Edge>, &'static str> {
+    let mut edges = Vec::new();
+    let mut first = None;
+    let mut last = None;
+    for seg in segments {
+        let centerline = path_edge(seg);
+        let a = offset_pair(&centerline, 0., radius);
+        let b = offset_pair(&centerline, 1., radius);
+        match centerline {
+            Edge::Line(_, _) => {
+                edges.extend((0..2).map(|side| Edge::Line(a[side], b[side])));
+            }
+            Edge::Arc {
+                center,
+                r,
+                start,
+                sweep,
+            } => {
+                if r <= radius + 1e-8 {
+                    return Err("Seat tube bend radius must exceed its radius");
+                }
+                for r in [r - radius, r + radius] {
+                    edges.push(Edge::Arc {
+                        center,
+                        r,
+                        start,
+                        sweep,
+                    });
+                }
+            }
+        }
+        first.get_or_insert(a);
+        last = Some(b);
+    }
+    let [a, b] = first.ok_or("Seat tube path cannot be resolved")?;
+    edges.push(Edge::Line(a, b));
+    let [a, b] = last.unwrap();
+    edges.push(Edge::Line(a, b));
+    Ok(edges)
 }
 pub fn measure(spec: &FrameSpec) -> Value {
     let outcome = build(spec).and_then(|o| {
@@ -343,11 +510,7 @@ pub fn inverse(spec: &FrameSpec, target: f64) -> Result<f64, &'static str> {
     if lo >= hi {
         return Err("Rear wheel gap has no solution on the supported branch");
     }
-    let gap = |h: f64| -> f64 {
-        o.measure([-h, drop]).unwrap()["rear_wheel_gap_mm"]
-            .as_f64()
-            .unwrap()
-    };
+    let gap = |h: f64| -> f64 { o.nearest([-h, drop]).unwrap().0 - o.tire };
     if target < gap(lo) - 1e-8 || target > gap(hi) + 1e-8 {
         return Err("Rear wheel gap has no solution on the supported branch");
     }
@@ -420,11 +583,9 @@ pub(crate) fn inverse_on_axle_line(
             // Reject extraneous roots outside the chainstay range before measuring.
             norm(p) > 200.
                 && norm(p) < 700.
-                && outline.measure(p).is_ok_and(|value| {
-                    value["rear_wheel_gap_mm"]
-                        .as_f64()
-                        .is_some_and(|gap| (gap - target).abs() <= 1e-7)
-                })
+                && outline
+                    .nearest(p)
+                    .is_ok_and(|(dist, _, _)| (dist - distance).abs() <= 1e-7)
         })
         .collect())
 }
@@ -461,39 +622,24 @@ mod tests {
         assert_eq!(measure(&spec)["status"], "unsupported");
     }
     #[test]
-    fn cut_diameter_range_uses_full_span() {
-        use crate::tubing::{Station, TubeOverride};
-        let station = |s_mm, width_mm| Station {
-            s_mm,
-            kind: "round".into(),
-            width_mm,
-            height_mm: width_mm,
-            wall_mm: 1.,
-            corner_radius_mm: 0.,
-        };
-        let mut spec = FrameSpec::default();
-        spec.tube_overrides.insert(
-            "seat_tube".into(),
-            TubeOverride {
-                stock_length_mm: 600.,
-                trim_start_mm: 0.,
-                reverse: false,
-                roll_deg: 0.,
-                source: "test".into(),
-                bends: vec![],
-                stations: vec![
-                    station(0., 30.),
-                    station(100., 30. + 0.75e-9),
-                    station(300., 30. - 0.75e-9),
-                    station(600., 30.),
-                ],
-            },
-        );
-        let result = measure(&spec);
-        assert_eq!(result["status"], "unsupported");
-        assert_eq!(
-            result["reason"],
-            "Seat tube profile must be circular and constant diameter"
-        );
+    fn nonlinear_projected_width_respects_its_chord_bound() {
+        let path = Edge::Line([0., 0.], [0., 400.]);
+        let a = [15., 35.];
+        let b = [40., 10.];
+        let count = subdivision_count(&path, [0., 1.], a, b);
+        assert!(count > 1);
+        for i in 0..count {
+            let start = i as f64 / count as f64;
+            let end = (i + 1) as f64 / count as f64;
+            let chord = Edge::Line(
+                offset_pair(&path, start, norm(lerp(a, b, start)))[0],
+                offset_pair(&path, end, norm(lerp(a, b, end)))[0],
+            );
+            for j in 1..10 {
+                let t = start + (end - start) * j as f64 / 10.;
+                let p = offset_pair(&path, t, norm(lerp(a, b, t)))[0];
+                assert!(norm(sub(p, chord.nearest(p))) <= OUTLINE_TOLERANCE_MM);
+            }
+        }
     }
 }

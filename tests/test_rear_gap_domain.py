@@ -266,3 +266,111 @@ def test_native_coupled_targets_reject_two_distinct_rear_axles():
     with pytest.raises(NativeCoreError, match='no unique valid solution'):
         run('project.geometry', {'document':document,'mode':'reach_stack','values':{
             'reach':geometry['reach'],'stack':geometry['stack'],'bb_height':310,'rear_wheel_gap':gap}})
+
+
+@pytest.mark.parametrize('kind', ['round', 'oval', 'rectangular'])
+def test_native_projected_seat_outline_matches_straight_edge(kind):
+    from bikecraft.native_runtime import run, preview
+    document = run('project.new', {'preset':'gravel'})['document']
+    tube = stock(kind, widths=(30,48) if kind == 'round' else (30,30))
+    tube.update(reverse=True, roll_deg=35)
+    if kind == 'rectangular':
+        for station in tube['stations']:
+            station['corner_radius_mm'] = 4
+    geometry = document['geometry']
+    geometry['tube_overrides'] = {'seat_tube':tube}
+    angle = math.radians(geometry['seat_angle'])
+    roll = math.radians(35)
+    length = geometry['seat_length']
+    rearward = (-math.sin(angle),-math.cos(angle))
+    axis = (-math.cos(angle),math.sin(angle))
+
+    def half_width(s):
+        if kind == 'round':
+            original = 1200 - (40+s)
+            return (30 + (48-30)*original/1200)/2
+        if kind == 'oval':
+            return math.hypot(15*math.sin(roll),20*math.cos(roll))
+        return 11*math.sin(roll) + 16*math.cos(roll) + 4
+
+    start = tuple(v*half_width(0) for v in rearward)
+    end = tuple(axis[i]*length + rearward[i]*half_width(length) for i in range(2))
+    drop = geometry['bb_drop']
+    axle = (-math.sqrt(geometry['chainstay']**2-drop**2),drop)
+    delta = tuple(end[i]-start[i] for i in range(2))
+    factor = sum((axle[i]-start[i])*delta[i] for i in range(2))/sum(d*d for d in delta)
+    assert 0 < factor < 1
+    contact = tuple(start[i]+factor*delta[i] for i in range(2))
+    wheel_radius = geometry['rear_bsd']/2+geometry['rear_tire_height']
+    expected = math.dist(axle,contact)-wheel_radius
+
+    result = preview(document)['controls']['rear_wheel_gap_detail']
+    assert result['limiting_body'] == 'seat_tube'
+    assert result['rear_wheel_gap_mm'] == pytest.approx(expected,abs=1e-8)
+    assert result['witness']['body_mm'] == pytest.approx(contact,abs=1e-8)
+    assert 'outline_error_bound_mm' not in result
+    values = {'reach':geometry['reach'],'stack':geometry['stack'],'rear_wheel_gap':expected+8}
+    solved = run('project.geometry',{'document':document,'mode':'reach_stack','values':values})['document']
+    assert preview(solved)['controls']['rear_wheel_gap'] == pytest.approx(expected+8,abs=1e-8)
+
+
+def test_native_curved_oval_taper_agrees_with_independent_dense_outline():
+    from bikecraft.native_runtime import run, preview
+    from bikecraft.tubing import resolve_tube
+    bend = {'fraction':.27748613540120515,'offset_mm':-130.04547129612303,'radius_mm':98.27047246246272}
+    tube = stock('oval',widths=(28,52),bends=[bend])
+    tube.update(reverse=True, roll_deg=37)
+    tube['stations'][0]['height_mm'] = 62
+    tube['stations'][1]['height_mm'] = 31
+    document = run('project.new',{'preset':'gravel'})['document']
+    geometry = document['geometry']
+    geometry.update(seat_length=480, seat_angle=66.60934651264816,bb_drop=-74.20849144232105,
+                    chainstay=402.3838794703792,tube_overrides={'seat_tube':tube})
+    spec = FrameSpec.model_validate(geometry)
+    angle = math.radians(spec.seat_angle)
+    roll = math.radians(37)
+    end = [-spec.seat_length*math.cos(angle),0,spec.seat_length*math.sin(angle)]
+    resolved = resolve_tube(spec.tube_overrides['seat_tube'],[0,0,0],end)
+    axle = (-math.sqrt(spec.chainstay**2-spec.bb_drop**2),spec.bb_drop)
+    closest = (math.inf,None,None)
+    for segment in resolved['path']['segments']:
+        x0,_,z0 = segment['start_mm']
+        x1,_,z1 = segment['end_mm']
+        dx,dz = x1-x0,z1-z0
+        start,finish = segment['s0_mm'],segment['s1_mm']
+        arc = segment['kind'] == 'arc'
+        if arc:
+            cx,_,cz = segment['center_mm']
+            phase = math.atan2(z0-cz,x0-cx)
+            radius = segment['radius_mm']
+            sweep = -segment['normal'][1]*segment['angle_rad']
+        else:
+            nx,nz = -dz/math.hypot(dx,dz),dx/math.hypot(dx,dz)
+        count = math.ceil((finish-start)/.02)
+        for i in range(count+1):
+            t = i/count
+            material = (1200-40-start-(finish-start)*t)/1200
+            width = math.hypot((28+24*material)*math.sin(roll),(62-31*material)*math.cos(roll))/2
+            if arc:
+                theta = phase+sweep*t
+                nx,nz = -math.copysign(1,sweep)*math.cos(theta),-math.copysign(1,sweep)*math.sin(theta)
+                center = (cx+radius*math.cos(theta),cz+radius*math.sin(theta))
+            else:
+                center = (x0+dx*t,z0+dz*t)
+            for side in (-1,1):
+                point = (center[0]+side*width*nx,center[1]+side*width*nz)
+                dist = math.dist(axle,point)
+                if dist < closest[0]:
+                    closest = (dist,segment['kind'],t)
+    assert closest[1] == 'arc' and .05 < closest[2] < .95
+    result = preview(document)['controls']['rear_wheel_gap_detail']
+    expected = closest[0] - (spec.rear_bsd/2+spec.rear_tire_height)
+    assert result['outline_error_bound_mm'] == .01
+    assert result['rear_wheel_gap_mm'] == pytest.approx(expected,abs=.01)
+
+    values = {'reach':spec.reach,'stack':spec.stack,'rear_wheel_gap':5,'bb_height':300}
+    solved = run('project.geometry',{'document':document,'mode':'reach_stack','values':values})['document']
+    controls = preview(solved)['controls']
+    assert controls['rear_wheel_gap'] == pytest.approx(5,abs=1e-7)
+    assert controls['bb_height'] == pytest.approx(300,abs=1e-7)
+    assert run('document.normalize',{'document':solved})['document'] == solved

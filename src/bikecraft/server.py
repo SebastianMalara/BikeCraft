@@ -527,7 +527,8 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     latter to null to use the lower diameter throughout. The bore is constant.
     For rear tire clearance, use mode="reach_stack" and values containing reach,
     stack and rear_wheel_gap (mm). This solves chainstay from the side-view gap
-    to a supported round seat tube and BB shell. Combine rear_wheel_gap with
+    to the BB shell and a round, oval or rectangular seat tube, including
+    variable sections and rotation. Combine rear_wheel_gap with
     bb_height, or with pedal_axle_height for an assembly with a drivetrain.
     In either combination later edits retain both targets from the latest
     document unless you supply new values. With bb_drop supply the gap again

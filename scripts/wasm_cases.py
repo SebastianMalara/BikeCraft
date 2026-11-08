@@ -703,9 +703,14 @@ def main():
         add('rear-gap-' + label, 'project.geometry', {'document':document, 'mode':'reach_stack',
             'values':{**gap_values, 'reach':document['geometry']['reach'], 'stack':document['geometry']['stack']}})
     oval_gap = copy.deepcopy(straight_gap)
-    oval_gap['geometry']['tube_overrides'] = {'seat_tube':tubing_stock('oval', [(0,30,34,1,0),(1000,30,34,1,0)])}
-    documents['rear_gap_unsupported'] = oval_gap
-    add('rear-gap-nonround', 'project.geometry', {'document':oval_gap, 'mode':'reach_stack', 'values':gap_values})
+    oval_gap['geometry']['tube_overrides'] = {
+        'seat_tube':tubing_stock('oval', [(0,30,46,1,0),(1000,44,36,1,0)], roll_deg=31,
+            bends=[{'fraction':.3,'offset_mm':17,'radius_mm':45}])}
+    aero_gap = copy.deepcopy(straight_gap)
+    aero_gap['geometry']['tube_overrides'] = {'seat_tube':tubing_stock('aero', [(0,30,46,1,0),(1000,30,46,1,0)])}
+    add('rear-gap-oval-coupled', 'project.geometry', {'document':oval_gap,'mode':'reach_stack',
+        'values':{**gap_values,'bb_height':300}})
+    add('rear-gap-aero-unsupported', 'project.geometry', {'document':aero_gap,'mode':'reach_stack','values':gap_values})
     add('rear-gap-overlap', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack', 'values':{**gap_values, 'rear_wheel_gap':-1}})
     for label, extra in [('unreachable', {'rear_wheel_gap':-10000}),
                          ('boolean', {'rear_wheel_gap':True}), ('overconstrained', {'chainstay':430})]:
@@ -715,8 +720,9 @@ def main():
     add('rear-gap-locked', 'project.geometry', {'document':gap_locked, 'mode':'reach_stack', 'values':gap_values})
     add('rear-gap-mounted', 'project.geometry', {'document':assembly, 'mode':'reach_stack', 'values':gap_values,
         'wheel_changes':{'rear':{'tire_height_mm':60}}})
-    coupled_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
-                     'rear-gap-coupled-unreachable': False}
+    native_gap_cases = {'rear-gap-coupled-height': True, 'rear-gap-coupled-pedal': True,
+                        'rear-gap-coupled-unreachable': False, 'rear-gap-oval-coupled': True,
+                        'rear-gap-aero-unsupported': False}
     add('rear-gap-coupled-height', 'project.geometry', {'document':straight_gap, 'mode':'reach_stack',
         'values':{**gap_values, 'bb_height':300}, 'changes':{'rear_tire_height':53}})
     add('rear-gap-coupled-pedal', 'project.geometry', {'document':driven, 'mode':'reach_stack',
@@ -729,9 +735,9 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['label'] in coupled_cases:
-            if response['ok'] != coupled_cases[case['label']]:
-                raise RuntimeError('Unexpected native coupled rear gap result: ' + case['label'])
+        if case['label'] in native_gap_cases:
+            if response['ok'] != native_gap_cases[case['label']]:
+                raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider'):
             case['python'] = execute(case['request'])
         case['native'] = response
@@ -755,7 +761,7 @@ def main():
     for label in ('straight', 'legacy', 'curved', 'overlap', 'mounted'):
         if not by_label['rear-gap-' + label]['ok']:
             raise RuntimeError('A supported rear gap fixture failed: ' + label)
-    for label in ('nonround', 'unreachable', 'boolean', 'overconstrained', 'locked'):
+    for label in ('unreachable', 'boolean', 'overconstrained', 'locked'):
         if by_label['rear-gap-' + label]['ok']:
             raise RuntimeError('An unsupported rear gap request was accepted: ' + label)
     for label, status in [('library-inspect','matching'), ('library-inspect-modified','modified'),
@@ -852,6 +858,8 @@ def main():
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
     from bikecraft.native_runtime import execute as native_execute, preview as native_preview
+    previews.append({'label':'rear-gap-oval-side','document':oval_gap,'view':'side',
+                     'python':native_preview(oval_gap,'side')})
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'python':native_preview(annotated,'side')})

@@ -1921,7 +1921,8 @@ rearGapHint.className = "dimension-hint";
 const rearGapStudy = "Distanza minima in vista laterale tra la gomma circolare di studio e il piantone o la scatola del movimento centrale.";
 const rearGapBodies = new Map([["seat_tube", "piantone"], ["bb_shell", "scatola del movimento centrale"]]);
 const rearGapReasons = new Map([
-  ["Seat tube profile must be circular and constant diameter", "La misura richiede un piantone circolare di diametro costante."],
+  ["Rear wheel gap supports round, oval and rectangular seat tubes", "La misura richiede un piantone tondo, ovale o rettangolare."],
+  ["Seat tube outline exceeds the rear gap resolution limit", "La variazione di sezione è troppo rapida per calcolare la distanza con la precisione prevista."],
   ["Seat tube bend radius must exceed its radius", "Il raggio di piega del piantone deve superare il raggio della sua sezione."],
   ["Rear axle must remain behind the complete seat tube and BB", "L’asse posteriore deve trovarsi dietro l’intero profilo del piantone e del movimento centrale."],
   ["Rear axle is inside modeled seat tube or BB", "L’asse posteriore si trova all’interno del profilo di studio del piantone o del movimento centrale."],
@@ -2662,6 +2663,7 @@ function syncGeometry(spec, wheels) {
   rearGapHint.textContent = [
     rearGapStudy,
     gapAvailable && gapBody ? "Profilo più vicino: " + gapBody + "." : null,
+    gapDetail?.outline_error_bound_mm > 0 ? "Approssimazione del contorno entro 0,01 mm." : null,
     gapAvailable && geometryControls[rearGapKey] < 0 ? "Il valore negativo indica sovrapposizione nel modello." : null,
     !gapAvailable ? gapReason : null,
     gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? "Distanza e altezza pilotano insieme carro e BB drop." : null,
