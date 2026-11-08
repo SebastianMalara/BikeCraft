@@ -220,6 +220,21 @@ def main():
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
         add('library-apply-' + preset['id'], 'component.apply', {'document':road, 'slot':slot, 'preset':preset})
+    disc_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-disc-brake-160')
+    brake_result = execute({'contract_version':1, 'operation':'assembly.brakes',
+                            'payload':{'document':road, 'changes':{'rear':{
+                                'mount_family':'post_mount', 'caliper_angle_deg':32,
+                                'mount_inset_mm':9, 'rotor_inset_mm':15, 'adapter':True}}}})
+    if not brake_result['ok']:
+        raise RuntimeError('Disc brake witness could not be created')
+    add('library-disc-brake-rear-installation', 'component.apply',
+        {'document':brake_result['result']['document'], 'slot':'brake_rear', 'preset':disc_preset})
+    rim_result = execute({'contract_version':1, 'operation':'assembly.brakes',
+                          'payload':{'document':road, 'changes':{'rear':{'kind':'rim'}}}})
+    if not rim_result['ok']:
+        raise RuntimeError('Rim brake witness could not be created')
+    add('library-disc-brake-rim-refused', 'component.apply',
+        {'document':rim_result['result']['document'], 'slot':'brake_rear', 'preset':disc_preset})
     wheel_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-wheel')
     library_source = {'contract_version':1, 'operation':'component.apply',
                       'payload':{'document':road, 'slot':'wheel_front', 'preset':wheel_preset}}

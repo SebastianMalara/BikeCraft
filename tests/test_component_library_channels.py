@@ -30,15 +30,15 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 10
+    assert len(families) == 11
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
         checked = execute({'contract_version': 1, 'operation': 'component.validate',
                            'payload': {'preset': preset}})
         assert checked['ok'] and checked['result']['preset'] == preset
-        slot = ('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front') \
-            if preset['family'] == 'wheel' else preset['family']
+        slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
+                if preset['family'] == 'wheel' else 'brake_front' if preset['family'] == 'disc_brake' else preset['family'])
         project = server.project_new('gravel')['document']
         mounted = server.component_preset_apply(project, slot, preset)['document']
         extracted = server.component_preset_extract(mounted, slot, 'roundtrip', 'Round trip')['preset']
@@ -149,3 +149,13 @@ async def test_reused_part_reaches_cad_and_preserves_revision_identity(tmp_path)
     validation = json.loads((after_folder/'validation.json').read_text())
     assert all(check['passed'] for check in validation['front_end_checks'])
     assert all(check['passed'] for check in validation['step_roundtrip']['body_checks'])
+
+
+def test_disc_preset_flows_into_existing_3d_brake_plan():
+    from bikecraft.solidcraft import compile_assembly
+    item = next(p for p in server.component_library()['presets'] if p['family'] == 'disc_brake')
+    doc = server.component_preset_apply(server.project_new('road')['document'], 'brake_rear', item)['document']
+    plan = compile_assembly(AssemblyDocument.model_validate(doc))
+    assert plan['assembly']['brakes']['sides']['rear']['fit'] == 'not_evaluated'
+    assert any(part['id'] == 'rear_rotor' for part in plan['assembly']['brakes']['primitives'])
+    assert 'brakes_rear_rotor' in json.dumps(plan['commands'])

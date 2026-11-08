@@ -8,6 +8,7 @@ from .models import FrameSpec
 from .frontend import FrontEndSpec
 from .seating import SeatingSpec
 from .drivetrain import DrivetrainSpec
+from .brakes import DiscBrake, RimBrake
 from .project_edits import apply_project_changes
 
 REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').read_text())
@@ -82,6 +83,8 @@ def validate_preset(value, *, allow_unsupported=False):
         if family=='handlebar': front['stem_bar_clamp_diameter_mm']=front['handlebar_clamp_diameter_mm']
         FrontEndSpec.model_validate(front)
         FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
+    elif family=='disc_brake':
+        DiscBrake.model_validate(params)
     elif family in ('seatpost','saddle'):
         seat=SeatingSpec().model_dump(mode='json');seat.update(params)
         if family=='seatpost': seat['insertion_mm']=max(120,seat['minimum_insertion_mm']);seat['exposed_length_mm']=max(220,seat['dropper_travel_mm']+10)
@@ -108,6 +111,10 @@ def parameters(document,slot):
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=SLOTS[slot]
     if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    elif family=='disc_brake':
+        brake=getattr(document.brakes,slot.removeprefix('brake_')) if document.brakes else None
+        if brake is None or isinstance(brake,RimBrake): raise ValueError('Component slot is not a disc brake')
+        data=brake.model_dump(mode='json')
     else:
         group=getattr(document,GROUPS[family])
         if group is None: raise ValueError('Component slot is not present')
@@ -181,6 +188,10 @@ def apply(document,slot,preset):
                 if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
     if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
     family=preset['family'];group=GROUPS.get(family)
+    if family=='disc_brake' and doc.brakes and isinstance(getattr(doc.brakes,slot.removeprefix('brake_')), RimBrake):
+        raise ValueError('Remove the existing rim brake before applying a disc brake preset.')
+    if family=='disc_brake' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('brake_')) is None):
+        warnings.append('Added generic brake installation assumptions; mounting dimensions require review.')
     if family in ('crankset','cassette') and doc.drivetrain is not None and doc.drivetrain.chain_pitch_mm != preset['parameters']['chain_pitch_mm']:
         raise ValueError('Component chain pitch differs from the existing drivetrain.')
     if group and getattr(doc,group) is None:
@@ -190,6 +201,7 @@ def apply(document,slot,preset):
     group_changes={k:v for k,v in preset['parameters'].items() if k not in FRAME_FIELDS}
     kwargs={}
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
+    elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     data=doc.model_dump(mode='json')
@@ -203,6 +215,7 @@ def apply(document,slot,preset):
         if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')
     def diff(a,b,path=''):

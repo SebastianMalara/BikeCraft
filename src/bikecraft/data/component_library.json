@@ -158,6 +158,20 @@
         "pedal_thickness_mm"
       ],
       "generator_version": "drivetrain-0.1.0"
+    },
+    {
+      "family": "disc_brake",
+      "label": "Freno a disco · rotore",
+      "slots": [
+        "brake_front",
+        "brake_rear"
+      ],
+      "parameter_fields": [
+        "rotor_diameter_mm",
+        "rotor_thickness_mm",
+        "track_width_mm"
+      ],
+      "generator_version": "brakes-0.1.0"
     }
   ],
   "presets": [
@@ -953,6 +967,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-disc-brake-160",
+      "revision": 1,
+      "name": "Freno a disco generico · rotore 160 mm",
+      "family": "disc_brake",
+      "generator_version": "brakes-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.8,
+        "track_width_mm": 14.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/track_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
         }
       }
     }

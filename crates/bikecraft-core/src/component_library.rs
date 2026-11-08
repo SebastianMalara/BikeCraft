@@ -258,6 +258,11 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             }
             model_error(models::frame_spec(&Value::Object(frame)))?;
         }
+        "disc_brake" => {
+            let brakes: crate::brakes::Brakes =
+                parse(json!({"front":value["parameters"], "rear":null}))?;
+            model_error(brakes.validate())?;
+        }
         "seatpost" | "saddle" => {
             let mut seat = combined(json!(Seating::default()), &value["parameters"], false);
             if name == "seatpost" {
@@ -353,6 +358,13 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
     let name = row["family"].as_str().unwrap();
     let data = if name == "wheel" {
         &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else if name == "disc_brake" {
+        let side = slot.strip_prefix("brake_").unwrap();
+        let brake = &document["brakes"][side];
+        if brake.is_null() || brake["kind"] == "rim" {
+            return error("Component slot is not a disc brake");
+        }
+        brake
     } else {
         &document[group(name).unwrap()]
     };
@@ -543,6 +555,17 @@ pub fn apply(
     }
     let family = preset["family"].as_str().unwrap();
     let g = group(family);
+    if family == "disc_brake" {
+        let side = slot.strip_prefix("brake_").unwrap();
+        if doc["brakes"][side]["kind"] == "rim" {
+            return error("Remove the existing rim brake before applying a disc brake preset.");
+        }
+        if doc["brakes"][side].is_null() {
+            warnings.push(
+                "Added generic brake installation assumptions; mounting dimensions require review.",
+            );
+        }
+    }
     if (family == "crankset" || family == "cassette")
         && !doc["drivetrain"].is_null()
         && !equal(
@@ -580,6 +603,9 @@ pub fn apply(
         let side = slot.strip_prefix("wheel_").unwrap();
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
+    } else if family == "disc_brake" {
+        let side = slot.strip_prefix("brake_").unwrap();
+        edits["brake_changes"] = json!({(side): component.clone()});
     } else {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
@@ -604,6 +630,9 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "disc_brake" {
+        warnings.push("Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.");
     }
     if family == "crankset" || family == "cassette" {
         warnings.push("Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.");

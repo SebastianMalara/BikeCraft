@@ -4,7 +4,7 @@ import {localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear"]);
+const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -17,12 +17,15 @@ const fields = new Set([
   "crank_arm_width_mm", "crank_arm_thickness_mm", "spindle_diameter_mm", "chain_pitch_mm", "chainrings", "cassette", "teeth",
   "chainline_mm", "thickness_mm", "outer_diameter_mm", "bolt_heads", "bolt_circle_mm", "head_diameter_mm", "inward_projection_mm",
   "phase_offset_deg", "pedal_length_mm", "pedal_width_mm", "pedal_thickness_mm", "front_bsd", "rear_bsd", "front_tire_height",
-  "rear_tire_height", "rear_tire_width", "reach", "stack", "head_angle", "head_length", "seat_angle",
+  "rear_tire_height", "rear_tire_width", "brakes", "rotor_diameter_mm", "rotor_thickness_mm", "track_width_mm",
+  "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Added generic brake installation assumptions; mounting dimensions require review.", "library.warning.discBrakeDefaults"],
+  ["Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.", "library.warning.discBrake"],
   ["Promoted frame to assembly with generic wheel assumptions.", "library.warning.0"],
   ["Added generic front_end assumptions.", "library.warning.1"],
   ["Added generic seating assumptions.", "library.warning.2"],
@@ -33,6 +36,8 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Remove the existing rim brake before applying a disc brake preset.", "library.error.discBrakeRim"],
+  ["Component slot is not a disc brake", "library.error.discBrakeSlot"],
   ["Component slot is not present", "library.error.0"],
   ["Component id cannot change family across revisions", "library.error.1"],
   ["Measured tire dimensions require matching measured evidence and reference", "library.error.2"],

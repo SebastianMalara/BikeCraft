@@ -6754,6 +6754,45 @@ async function exerciseComponentLibraryEnglish(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseDiscBrakeLibrary(page) {
+  const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const brakeChanges = {rear:{rotor_diameter_mm:180, mount_family:'post_mount', caliper_angle_deg:32, rotor_inset_mm:15, adapter:true}};
+  const project = execFileSync(python, ['-m','bikecraft.cli','brakes',road,'--changes',JSON.stringify(brakeChanges)]);
+  const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'brake-study.json',mimeType:'application/json',buffer:project}));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await openPanel(page, 'panel-project', 'Enter');
+  const entry = page.getByRole('button', {name:'Parts library', exact:true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Parts library'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.getByLabel('Family', {exact:true}).selectOption('disc_brake');
+  await dialog.getByLabel('Destination', {exact:true}).selectOption('brake_rear');
+  await dialog.getByRole('button', {name:'Review changes'}).press('Enter');
+  await dialog.getByRole('heading', {name:'Preview changes'}).waitFor();
+  assert.match(await dialog.locator('#library-review-target').textContent(), /Rear brake/);
+  assert.match(await dialog.locator('#library-warnings').textContent(), /compatibility are not verified/);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+  await assertNoHorizontalOverflow(page);
+  const mounted = await editAndReadPreview(page, () => dialog.getByRole('button', {name:'Apply to project'}).press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(mounted.document.brakes.rear.rotor_diameter_mm,160);
+  assert.equal(mounted.document.brakes.rear.mount_family,'post_mount');
+  assert.equal(mounted.document.brakes.rear.caliper_angle_deg,32);
+  assert.equal(mounted.document.brakes.rear.rotor_inset_mm,15);
+  assert.equal(mounted.document.brakes.rear.adapter,true);
+  assert.equal(mounted.document.component_presets.brake_rear.family,'disc_brake');
+  assert.equal(mounted.brakes.sides.rear.fit,'not_evaluated');
+  assert.ok(mounted.brakes.primitives.some(p => p.id === 'rear_rotor'));
+  await entry.press('Enter');
+  await dialog.locator('#library-binding').filter({hasText:'Matches the applied revision'}).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+}
+
 async function exerciseComponentLibrary(page) {
   const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
   const open = page.locator('#open-component-library');
@@ -8364,6 +8403,21 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const discLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    discLibraryPage.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(discLibraryPage);
+    await discLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(discLibraryPage);
+    await exerciseDiscBrakeLibrary(discLibraryPage);
+    await discLibraryPage.close();
+    // Reflow proxy for a 1440×1000 window at 200% zoom; not a real browser zoom test.
+    const discLibraryReflow = await browser.newPage({viewport:{width:720,height:500}, deviceScaleFactor:2});
+    discLibraryReflow.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(discLibraryReflow);
+    await discLibraryReflow.goto(studioUrl.href);
+    await waitUntilReady(discLibraryReflow);
+    await exerciseDiscBrakeLibrary(discLibraryReflow);
+    await discLibraryReflow.close();
     const rearPage = await browser.newPage({viewport: {width: 390, height: 844}});
     rearPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(rearPage);

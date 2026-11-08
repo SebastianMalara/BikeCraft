@@ -206,3 +206,52 @@ def test_extract_fork_keeps_referenced_frame_measurement(engine):
     item=call(engine,'component.extract',{'document':doc,'slot':'fork','id':'fork','name':'Fork'})['preset']
     assert item['evidence']['/parameters/fork_length']=={'basis':'measured','reference':'fork drawing','note':'axle to crown'}
     assert item['evidence']['/parameters/fork_offset']['basis']=='assumed'
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('side',['front','rear'])
+def test_disc_brake_preset_preserves_installation_and_provenance(engine, side):
+    installation={'caliper_angle_deg':39, 'mount_family':'post_mount', 'mount_radius_mm':72,
+                  'mount_inset_mm':9, 'rotor_inset_mm':15, 'adapter':True,
+                  'rotor_diameter_mm':180, 'rotor_thickness_mm':2, 'track_width_mm':15}
+    source=call(engine,'assembly.brakes',{'document':frame(),'changes':{side:installation}})['document']
+    original=copy.deepcopy(source); item=preset('disc_brake')
+    item['evidence']['/parameters/rotor_diameter_mm']={'basis':'measured','reference':'rotor drawing','note':'measured'}
+    result=call(engine,'component.apply',{'document':source,'slot':'brake_'+side,'preset':item})
+    assert source == original
+    doc=result['document']; brake=doc['brakes'][side]
+    assert [brake[k] for k in ('rotor_diameter_mm','rotor_thickness_mm','track_width_mm')] == [160,1.8,14]
+    for key in ('caliper_angle_deg','mount_family','mount_radius_mm','mount_inset_mm','rotor_inset_mm','adapter'):
+        assert brake[key] == installation[key]
+    assert any('compatibility are not verified' in warning for warning in result['warnings'])
+    found=call(engine,'component.extract',{'document':doc,'slot':'brake_'+side,'id':'copy','name':'Copy'})['preset']
+    assert found['evidence']['/parameters/rotor_diameter_mm']['reference']=='rotor drawing'
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    changed=call(engine,'assembly.brakes',{'document':doc,'changes':{side:{'rotor_diameter_mm':180}}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    changed_preset=call(engine,'component.extract',{'document':changed,'slot':'brake_'+side,'id':'changed','name':'Changed'})['preset']
+    assert changed_preset['evidence']['/parameters/rotor_diameter_mm']['basis']=='assumed'
+    assert changed_preset['evidence']['/parameters/rotor_diameter_mm']['reference'] is None
+    resolved=call(engine,'assembly.solve',{'document':doc})
+    rotor=next(p for p in resolved['brakes']['primitives'] if p['id']==side+'_rotor')
+    assert rotor['outer_radius_mm']==80 and rotor['thickness_mm']==pytest.approx(1.8)
+    assert call(engine,'document.normalize',{'document':doc})['document']['component_presets']['brake_'+side]==item
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_disc_brake_preset_creation_invalid_inputs_and_rim_rejection(engine):
+    item=preset('disc_brake'); original=frame()
+    added=call(engine,'component.apply',{'document':original,'slot':'brake_front','preset':item})
+    assert any('installation assumptions' in warning for warning in added['warnings'])
+    doc=added['document']
+    assert doc['brakes']['front']['caliper_angle_deg']==125 and doc['brakes']['front']['adapter'] is True
+    assert doc['brakes']['rear'] is None
+    rear=call(engine,'component.apply',{'document':doc,'slot':'brake_rear','preset':item})['document']
+    assert rear['brakes']['front']==doc['brakes']['front'] and rear['brakes']['rear']['caliper_angle_deg']==55
+    invalid=copy.deepcopy(item);invalid['parameters']['rotor_diameter_mm']=50
+    call(engine,'component.validate',{'preset':invalid},ok=False)
+    rim=call(engine,'assembly.brakes',{'document':original,'changes':{'rear':{'kind':'rim'}}})['document']
+    before=copy.deepcopy(rim)
+    errors=call(engine,'component.apply',{'document':rim,'slot':'brake_rear','preset':item},ok=False)
+    assert 'Remove the existing rim brake' in errors[0]['message'] and rim==before
+    call(engine,'component.extract',{'document':rim,'slot':'brake_rear','id':'rim','name':'Rim'},ok=False)
