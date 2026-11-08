@@ -4860,7 +4860,24 @@ async function exerciseRearTriangle(page) {
   await apply.press('Enter');
   await error.filter({hasText: /Riduci il diametro del foro/}).waitFor();
   await drillDiameter.fill('6');
+  await bridgeWall.fill('1.5');
+  const nutSeat = upper.getByText('Sede per il dado', {exact:true});
+  const nutPanel = nutSeat.locator('xpath=..');
+  assert.equal(await nutPanel.evaluate(node => node.open),false);
+  await nutSeat.press('Enter');
+  await upper.getByLabel('Aggiungi sede per il dado').press('Space');
+  await upper.getByLabel('Diametro sede (mm)').fill('8');
+  const nutDepth = upper.getByLabel('Profondità sede (mm)');
+  await nutDepth.fill('1.6');
+  await upper.getByLabel('Faccia della sede').selectOption('positive');
+  await nutSeat.press('Enter');
+  await apply.press('Enter');
+  await error.filter({hasText:/anello completo senza sfondare la parete/i}).waitFor();
+  assert.equal(await nutPanel.evaluate(node => node.open),true);
+  assert.equal(await nutDepth.inputValue(),'1.6');
+  await nutDepth.fill('1.2');
   await assertNoHorizontalOverflow(page);
+  await nutPanel.screenshot({path:path.join(artifacts,'bikecraft-ux-bridge-nut-seat.png')});
   const bridged = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(bridged.rear_triangle.bridges.chain_bridge.segments[0].kind, 'line');
   assert.equal(bridged.rear_triangle.bridges.seat_bridge.segments[0].kind, 'arc');
@@ -4869,6 +4886,9 @@ async function exerciseRearTriangle(page) {
   assert.equal(bridged.document.geometry.rear_triangle.bridges.seat_bridge.from_dropout_mm, undefined);
   assert.equal(await page.locator('#drawing [data-rear-part$="_bridge"]').count(), 2);
   assert.equal(await page.locator('#drawing [data-rear-bridge-hole]').count(), 1);
+  assert.equal(await page.locator('#drawing [data-rear-bridge-nut-recess]').count(), 1);
+  assert.deepEqual(bridged.document.geometry.rear_triangle.bridges.seat_bridge.brake_nut_recess,
+    {diameter_mm:8, depth_mm:1.2, side:'positive'});
   await member.selectOption('seat_bridge');
   assert.match(await page.locator('#rear-member-summary').textContent(), /Asse–centro in laterale/);
   assert.match(await page.locator('#rear-member-summary').textContent(), /Ovale 14 mm × 10 mm/);

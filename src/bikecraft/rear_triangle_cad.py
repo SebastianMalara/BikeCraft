@@ -9,6 +9,10 @@ def _command(command_id, **params):
     return {'command': command_id, 'params': params}
 
 
+def circular_edge_span(a, middle, b):
+    return math.atan2(norm(cross(a, middle)), dot(a, middle)) + math.atan2(norm(cross(middle, b)), dot(middle, b))
+
+
 def straight_seatstay_volume(stay, topology):
     """Certify the volume of a reopened, uncut annulus from exact STEP faces and rims."""
     tolerance = .001  # mm, for analytic surface and edge witnesses
@@ -55,8 +59,7 @@ def straight_seatstay_volume(stay, topology):
         if rim is not None:
             # Edge length is sampled by the kernel too. The three points on
             # each analytic circle give its angular span without that estimate.
-            u, v, w = (point[1] for point in points)
-            rims[rim] += math.atan2(norm(cross(u, v)), dot(u, v)) + math.atan2(norm(cross(v, w)), dot(v, w))
+            rims[rim] += circular_edge_span(*(point[1] for point in points))
             continue
         # A periodic cylindrical face can expose a straight seam from cap to cap.
         (a, u), (middle, v), (b, w) = points
@@ -241,12 +244,21 @@ def compile_rear(rear):
                 axis=axis, diameter=hole['diameter_mm'],
                 height=math.dist(hole['start_face_mm'], hole['end_face_mm']) + 2,
                 operation='cut', targets=['rear_'+role], name='rear_'+role+'_brake_hole'))
+            if recess := hole.get('nut_recess'):
+                commands.append(_command('solid.cylinder', base=recess['floor_center_mm'],
+                    axis=recess['axis'], diameter=recess['diameter_mm'], height=recess['depth_mm']+1,
+                    operation='cut', targets=['rear_'+role], name='rear_'+role+'_brake_nut_recess'))
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:
             commands.extend(flange_commands(role, flange))
     for side in ('left', 'drive'):
         commands.extend(dropout_commands(side, rear['dropouts']))
     return commands
+
+
+def bridge_drill_radial(bend, u, t):
+    # Difference of radii, rationalized to retain precision for shallow bends.
+    return (2*bend*u + u*u + t*t)/(math.hypot(bend+u, t) + bend) if bend else u
 
 
 def bridge_hole_volume(bridge):
@@ -258,8 +270,7 @@ def bridge_hole_volume(bridge):
     bend = bridge['segments'][0].get('radius_mm')
 
     def half_walls(u, t):
-        # Difference of radii, rationalized to retain precision for shallow bends.
-        radial = (2*bend*u + u*u + t*t)/(math.hypot(bend+u, t) + bend) if bend else u
+        radial = bridge_drill_radial(bend, u, t)
         return b*math.sqrt(1-(radial/a)**2) - (b-wall)*math.sqrt(1-(radial/(a-wall))**2)
 
     # u = r*sin(angle) removes the disk boundary singularity. t is symmetric.
@@ -274,11 +285,29 @@ def bridge_hole_volume(bridge):
     return 4*math.pi*total/(9*count**2)
 
 
-def bridge_hole_matches(hole, topology):
-    """Recognize the coaxial cylindrical cuts at both walls."""
-    center, axis = hole['center_mm'], hole['axis']
-    radius = hole['diameter_mm']/2
-    half = math.dist(center, hole['end_face_mm'])
+def bridge_nut_recess_volume(bridge, recess):
+    """Extra material between the through-hole and the recess diameters."""
+    a = bridge['diameter_mm']/2
+    b = bridge.get('normal_diameter_mm', bridge['diameter_mm'])/2
+    floor = b - recess['depth_mm']
+    bend = bridge['segments'][0].get('radius_mm')
+    inner, outer = bridge['brake_hole']['diameter_mm']/2, recess['diameter_mm']/2
+    count = 96
+    weights = [1] + [4 if i % 2 else 2 for i in range(1, count)] + [1]
+    step = (outer-inner)/count
+    total = 0.
+    for i, weight in enumerate(weights):
+        angle = math.pi*i/count
+        cos, sin = math.cos(angle), math.sin(angle)
+        for j, radial_weight in enumerate(weights):
+            rho = inner + step*j
+            u = bridge_drill_radial(bend, rho*cos, rho*sin)
+            height = b*math.sqrt(1-(u/a)**2) - floor
+            total += weight*radial_weight*rho*height
+    return total * 2*math.pi/count * step/9
+
+
+def cylinder_extents(topology, center, axis, radius):
     extents = []
     for cylinder in topology.get('cylinders', []):
         relative = sub(cylinder['origin'], center)
@@ -287,10 +316,52 @@ def bridge_hole_matches(hole, topology):
         if (abs(cylinder['radius']-radius) <= .01 and abs(alignment) >= 1-1e-6
                 and norm(sub(relative, scale(axis, along))) <= .01):
             extents.extend(along + t*alignment for t in cylinder['extent'])
-    # Trimmed cylinder extents may be sampled. Any outer rim point lies
-    # between the minimum skin depth over the drill disk and its midplane depth.
+    return extents
+
+
+def bridge_hole_matches(hole, topology):
+    """Recognize the coaxial cylindrical cuts at both walls."""
+    center, axis = hole['center_mm'], hole['axis']
+    extents = cylinder_extents(topology, center, axis, hole['diameter_mm']/2)
+    if not extents:
+        return False
+    half = math.dist(center, hole['end_face_mm'])
     low = hole['minimum_outer_extent_mm'] - .05
-    return bool(extents) and low <= -min(extents) <= half + .05 and low <= max(extents) <= half + .05
+    bounds = {'positive':(low, half+.05), 'negative':(low, half+.05)}
+    if recess := hole.get('nut_recess'):
+        floor = half - recess['depth_mm']
+        bounds[recess['side']] = (floor-.03, floor+.03)
+    positive, negative = bounds['positive'], bounds['negative']
+    return positive[0] <= max(extents) <= positive[1] and negative[0] <= -min(extents) <= negative[1]
+
+
+def bridge_nut_recess_matches(hole, topology):
+    recess = hole['nut_recess']
+    floor, axis = recess['floor_center_mm'], recess['axis']
+    radius = recess['diameter_mm']/2
+    extents = cylinder_extents(topology, floor, axis, radius)
+    if (not extents or abs(min(extents)) > .03
+            or not recess['minimum_outer_extent_mm']-.05 <= max(extents) <= recess['depth_mm']+.05):
+        return False
+    plane_found = any(face.get('plane_normal') and face.get('point')
+                      and abs(dot(face['plane_normal'], axis)) >= 1-1e-6
+                      and abs(dot(sub(face['point'], floor), axis)) <= .02
+                      and norm(sub(face['point'], floor)) <= radius+.02
+                      for face in topology.get('faces', []))
+    if not plane_found:
+        return False
+
+    # Use the circular rims rather than the kernel's approximate face area.
+    rims = {hole['diameter_mm']/2:0., radius:0.}
+    for edge in topology.get('edges', []):
+        points = [sub(edge[key], floor) for key in ('start','mid','end')]
+        if any(abs(dot(point, axis)) > .02 for point in points):
+            continue
+        for r in rims:
+            if all(abs(norm(point)-r) <= .02 for point in points):
+                rims[r] += circular_edge_span(*points)
+                break
+    return all(abs(sweep-math.tau)*r <= .02 for r,sweep in rims.items())
 
 
 def bridge_end_bounds(bridge):
@@ -428,9 +499,16 @@ def expected_bodies(rear):
         if hole := stay.get('brake_hole'):
             removed = bridge_hole_volume(stay)
             edge = normal * math.sqrt(1 - (hole['diameter_mm'] / (2*radius))**2)
+            drill = {**hole, 'minimum_outer_extent_mm':edge}
+            if recess := hole.get('nut_recess'):
+                floor = normal - recess['depth_mm']
+                opening = normal * math.sqrt(1 - (recess['diameter_mm'] / (2*radius))**2)
+                recess_volume = bridge_nut_recess_volume(stay, recess)
+                drill['nut_recess'] = {**recess, 'minimum_outer_extent_mm':opening-floor,
+                                       'removed_volume_mm3':recess_volume}
+                removed += recess_volume
             expected['volume_mm3'] -= removed
-            expected.update(brake_hole={**hole, 'minimum_outer_extent_mm':edge},
-                            removed_volume_mm3=removed, intact_end_bbox=bridge_end_bounds(stay))
+            expected.update(brake_hole=drill, removed_volume_mm3=removed, intact_end_bbox=bridge_end_bounds(stay))
         result['rear_'+role] = expected
         flange = stay.get('dropout_flange')
         if flange and 'wall_mm' in flange:

@@ -74,7 +74,7 @@ def apply_to_plan(plan, document, joints, command):
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
         if bridge and (hole := stay.get('brake_hole')):
             center = stay['length_mm'] / 2
-            half_span = hole['diameter_mm'] / 2
+            half_span = hole.get('nut_recess', hole)['diameter_mm'] / 2
             if bend := stay['segments'][0].get('radius_mm'):
                 # At the innermost radius, the drill disk spans the largest angle.
                 half_span = bend * math.asin(half_span / (bend - stay['diameter_mm']/2))

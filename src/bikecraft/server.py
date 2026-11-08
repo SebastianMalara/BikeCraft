@@ -370,8 +370,10 @@ def project_rear_triangle(document: dict, configuration: dict | None = None) -> 
     from_dropout_mm (developed along the left stay from the dropout) or
     axle_to_center_xz_mm (rear axle to bridge center in side view), or
     axle_to_hole_face_xz_mm with brake_hole_diameter_mm (rear axle to
-    the center of the positive outer opening in side view). The transverse
-    through-hole can also be used with the other position references. Locked
+    the positive outer surface before machining in side view). The transverse
+    through-hole can also use other position references. Optionally add
+    brake_nut_recess with diameter_mm, depth_mm and side (positive or negative).
+    Its flat annular floor must remain within one wall. Locked
     slider edits hold the bridge on the stays until the frame is unlocked.
     Positive rise arches away from the carrier; zero is straight. Set
     normal_diameter_mm for an oval section. diameter_mm is then radial and

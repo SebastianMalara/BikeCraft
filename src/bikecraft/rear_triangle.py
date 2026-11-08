@@ -107,11 +107,18 @@ class Stay(StrictModel):
         if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
         return self
 
+class BridgeNutRecess(StrictModel):
+    diameter_mm: float = Field(gt=0, le=60)
+    depth_mm: float = Field(gt=0, le=30)
+    side: Literal['positive', 'negative']
+
+
 class Bridge(StrictModel):
     from_dropout_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
     axle_to_center_xz_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
     axle_to_hole_face_xz_mm: float | None = Field(default=None, gt=0, le=1000, exclude_if=lambda v: v is None)
     brake_hole_diameter_mm: float | None = Field(default=None, ge=1, le=30, exclude_if=lambda v: v is None)
+    brake_nut_recess: BridgeNutRecess | None = Field(default=None, exclude_if=lambda v: v is None)
     locked_slider_reference_mm: float | None = Field(default=None, ge=-100, le=100, exclude_if=lambda v: v is None)
     drive_offset_mm: float = Field(default=0, ge=-500, le=500)
     diameter_mm: float = Field(ge=4, le=60)
@@ -131,6 +138,15 @@ class Bridge(StrictModel):
         if (self.brake_hole_diameter_mm is not None
                 and self.brake_hole_diameter_mm/2 + .05 >= self.diameter_mm/2 - self.wall_mm):
             raise ValueError('Bridge brake hole is too large for the radial bore')
+        if recess := self.brake_nut_recess:
+            if self.brake_hole_diameter_mm is None:
+                raise ValueError('Bridge nut recess requires a through hole')
+            if not self.brake_hole_diameter_mm + .1 < recess.diameter_mm < self.diameter_mm:
+                raise ValueError('Bridge nut recess diameter must exceed the hole and fit the bridge')
+            ratio = recess.diameter_mm / self.diameter_mm
+            sag = (self.normal_diameter_mm or self.diameter_mm)/2 * (1 - math.sqrt(1 - ratio**2))
+            if not sag + .02 < recess.depth_mm < self.wall_mm - .02:
+                raise ValueError('Bridge nut recess needs a complete seat within one wall')
         return self
 
 
@@ -353,6 +369,14 @@ def _resolve_bridge(spec, left, drive, carrier, axle):
         result['brake_hole'] = {'diameter_mm': spec.brake_hole_diameter_mm, 'center_mm': center, 'axis': axis,
                                 'start_face_mm': start, 'end_face_mm': end,
                                 'axle_to_face_xz_mm': math.hypot(end[0] - axle[0], end[2] - axle[2])}
+        if recess := spec.brake_nut_recess:
+            outward = axis if recess.side == 'positive' else _mul(axis, -1)
+            floor = _add(center, _mul(outward, half - recess.depth_mm))
+            result['brake_hole']['nut_recess'] = {
+                **recess.model_dump(), 'axis':outward, 'floor_center_mm':floor,
+                'mouth_center_mm':_add(center, _mul(outward, half)),
+                'axle_to_floor_xz_mm':math.hypot(floor[0]-axle[0], floor[2]-axle[2]),
+            }
     return {**result, 'center_mm': center, 'from_dropout_mm': station,
             'axle_to_center_xz_mm': math.hypot(center[0] - axle[0], center[2] - axle[2])}
 

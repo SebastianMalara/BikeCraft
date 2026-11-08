@@ -51,6 +51,9 @@ const errors = new Map([
   ["Bridge rise must be less than half its span", "Riduci la freccia a meno di metà della distanza tra gli attacchi."],
   ["Bridge axle distance is unreachable on these stays", "La distanza dall’asse non è raggiungibile con questi foderi. Modifica la distanza, la freccia o l’asimmetria."],
   ["Bridge brake hole is too large for the radial bore", "Riduci il diametro del foro. Deve attraversare entrambe le pareti senza raggiungere i bordi del ponticello."],
+  ["Bridge nut recess requires a through hole", "Attiva il foro passante prima di aggiungere la sede per il dado."],
+  ["Bridge nut recess diameter must exceed the hole and fit the bridge", "Scegli un diametro della sede maggiore del foro e minore del diametro radiale del ponticello."],
+  ["Bridge nut recess needs a complete seat within one wall", "La profondità deve creare un anello completo senza sfondare la parete. Controlla diametro della sede e spessore."],
 ]);
 
 const mm = (value) => value.toLocaleString("it-IT", {maximumFractionDigits: 2}) + " mm";
@@ -134,7 +137,32 @@ function bridgeEditor(container, role, title) {
   const drillRow = document.createElement("div");
   drillRow.className = "input-grid rear-grid";
   const drillFields = fieldsFor(drillRow, [["brake_hole_diameter_mm", "Diametro del foro (mm)", 1, 30]]);
-  drilling.append(drillingSummary, drillLabel, drillRow);
+  const nutSeat = document.createElement("details");
+  nutSeat.className = "advanced-controls";
+  const nutSummary = document.createElement("summary");
+  nutSummary.textContent = "Sede per il dado";
+  const nutLabel = document.createElement("label");
+  nutLabel.className = "rear-bridge-toggle";
+  const nut = document.createElement("input");
+  nut.type = "checkbox";
+  nutLabel.append(nut, "Aggiungi sede per il dado");
+  const nutRow = document.createElement("div");
+  nutRow.className = "input-grid rear-grid";
+  const sideLabel = document.createElement("label");
+  sideLabel.textContent = "Faccia della sede";
+  const nutSide = document.createElement("select");
+  nutSide.add(new Option("Opposta al riferimento asse–foro", "negative"));
+  nutSide.add(new Option("Del riferimento asse–foro", "positive"));
+  sideLabel.append(nutSide);
+  nutRow.append(sideLabel);
+  const nutFields = fieldsFor(nutRow, [
+    ["diameter_mm", "Diametro sede (mm)", .01, 60],
+    ["depth_mm", "Profondità sede (mm)", .01, 30],
+  ]);
+  const nutHelp = document.createElement("p");
+  nutHelp.textContent = "La profondità parte dalla superficie del grezzo lungo l’asse del foro. Il fondo della sede deve rimanere nella parete.";
+  nutSeat.append(nutSummary, nutLabel, nutRow, nutHelp);
+  drilling.append(drillingSummary, drillLabel, drillRow, nutSeat);
   const options = document.createElement("details");
   options.className = "advanced-controls";
   const summary = document.createElement("summary");
@@ -160,6 +188,11 @@ function bridgeEditor(container, role, title) {
     faceReference.disabled = faceReference.hidden = !drill.checked;
     drillRow.hidden = !drill.checked;
     drillFields.get("brake_hole_diameter_mm").disabled ||= !drill.checked;
+    nutSeat.hidden = !drill.checked;
+    nut.disabled = !enabled.checked || !drill.checked;
+    nutRow.hidden = nutHelp.hidden = nut.disabled || !nut.checked;
+    nutSide.disabled = nutRow.hidden;
+    for (const input of nutFields.values()) input.disabled = nutRow.hidden;
     drillingSummary.textContent = drill.checked ? "Foro passante" : "Foro del ponticello";
     if (!drill.checked && reference.value === faceReference.value) reference.value = "axle_to_center_xz_mm";
     profileSummary.textContent = oval.checked ? "Sezione ovale" : "Sezione tonda";
@@ -172,10 +205,11 @@ function bridgeEditor(container, role, title) {
   enabled.addEventListener("change", sync);
   oval.addEventListener("change", sync);
   drill.addEventListener("change", sync);
+  nut.addEventListener("change", sync);
   reference.addEventListener("change", sync);
   fieldset.append(label, grid, profile, drilling, options);
   container.append(fieldset);
-  return {enabled, inputs, oval, drill, reference, sync};
+  return {enabled, inputs, oval, drill, drilling, nut, nutSeat, nutSide, nutFields, reference, sync};
 }
 
 function targetName(row) {
@@ -290,6 +324,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     const role = member.value;
     const bridge = rear?.bridges?.[role];
     const stay = rear?.stays[role] ?? bridge;
+    const nut = bridge?.brake_hole?.nut_recess;
     const spacing = rear?.dropouts;
     const showSelection = Boolean(rear && active() && byId("panel-tubes").open);
     for (const element of drawing.querySelectorAll("[data-rear-part]")) {
@@ -301,7 +336,8 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
           "Parete " + mm(stay.wall_mm),
           ...(bridge ? ["Asse–centro in laterale " + mm(bridge.axle_to_center_xz_mm)] : []),
           ...(bridge?.brake_hole ? ["Foro Ø " + mm(bridge.brake_hole.diameter_mm),
-            "Asse–faccia in laterale " + mm(bridge.brake_hole.axle_to_face_xz_mm)] : [])].join(" · ")
+            "Asse–faccia in laterale " + mm(bridge.brake_hole.axle_to_face_xz_mm)] : []),
+          ...(nut ? ["Sede dado Ø " + mm(nut.diameter_mm), "Profondità " + mm(nut.depth_mm)] : [])].join(" · ")
       : spacing ? "Piano di riferimento Y " + mm(role === "dropout_left" ? spacing.left_reference_y_mm : spacing.drive_reference_y_mm) : "";
     const report = rear?.clearance ?? result?.rear_clearance;
     const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
@@ -469,9 +505,15 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         [side, Object.fromEntries([...fields].map(([key, input]) => [key, input.valueAsNumber]))]));
     } else delete draft.dropouts.hoods;
     const configuredBridges = Object.fromEntries(bridges.filter(([, editor]) => editor.enabled.checked)
-      .map(([role, editor]) => [role, Object.fromEntries([...editor.inputs]
-        .filter(([, input]) => !input.disabled)
-        .map(([key, input]) => [key, input.valueAsNumber]))]));
+      .map(([role, editor]) => {
+        const values = Object.fromEntries([...editor.inputs].filter(([, input]) => !input.disabled)
+          .map(([key, input]) => [key, input.valueAsNumber]));
+        if (!editor.nut.disabled && editor.nut.checked) {
+          values.brake_nut_recess = {side:editor.nutSide.value, ...Object.fromEntries(
+            [...editor.nutFields].map(([key, input]) => [key, input.valueAsNumber]))};
+        }
+        return [role, values];
+      }));
     if (Object.keys(configuredBridges).length) draft.bridges = configuredBridges;
     else delete draft.bridges;
     stashStay();
@@ -520,6 +562,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         editor.enabled.checked = Boolean(prior);
         editor.oval.checked = prior?.normal_diameter_mm != null;
         editor.drill.checked = prior?.brake_hole_diameter_mm != null;
+        editor.nut.checked = prior?.brake_nut_recess != null;
+        editor.nutSide.value = prior?.brake_nut_recess?.side ?? "negative";
+        for (const [key, input] of editor.nutFields) input.value = prior?.brake_nut_recess?.[key] ?? "";
         editor.reference.value = prior?.axle_to_hole_face_xz_mm != null ? "axle_to_hole_face_xz_mm"
           : prior?.axle_to_center_xz_mm != null ? "axle_to_center_xz_mm" : "from_dropout_mm";
         for (const [key, input] of editor.inputs) input.value = prior?.[key] ?? resolved?.[key] ?? bridgeDefaults[key];
@@ -628,6 +673,14 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         if (affectedStay) setStay(affectedStay);
         if (bridgeError) {
           byId("rear-bridge-details").open = true;
+          if (/nut recess/i.test(failure.message)) {
+            for (const [role, editor] of bridges) {
+              if (!editor.nut.disabled && editor.nut.checked
+                  && (failure.message.includes(role) || !failure.message.includes("_bridge:"))) {
+                editor.drilling.open = editor.nutSeat.open = true;
+              }
+            }
+          }
         } else if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
           byId("rear-stay-bends").open = true;

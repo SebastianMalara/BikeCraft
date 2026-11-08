@@ -32,18 +32,21 @@ Con lo slider e il telaio libero la quota dall’asse resta pilotante. Con il te
 
 Apri **Foro del ponticello** e attiva **Aggiungi foro passante** per forare entrambe le pareti. Il foro parte a metà sviluppo del ponticello, con asse perpendicolare al piano dell’arco. Sul ponticello diritto usa il secondo asse della sezione. **Asse–faccia foro** misura in laterale fino al centro dell’apertura esterna sul verso positivo del secondo asse locale. Le viste mostrano il centro e l’asse del foro. Il diametro resta sotto la larghezza interna del tubo in direzione radiale. [Riferimento al foro in BikeCAD](https://bikecad.ca/bridges)
 
+Dentro **Foro passante**, apri **Sede per il dado** e scegli faccia, diametro e profondità. Il diametro della sede deve superare quello del foro. La profondità si misura dalla superficie esterna del grezzo lungo l’asse del foro. Il fondo deve formare un anello piano interamente nella parete. Se diametro, profilo e spessore non lo consentono, Studio riapre i campi della sede per correggerli. La quota **Asse–faccia del foro** conserva il riferimento alla faccia positiva del grezzo. Il risultato riporta separatamente il centro del fondo e la distanza asse–fondo.
+
 In CLI usa `bikecraft rear-triangle progetto.json --configuration carro.json` con una configurazione completa. In MCP usa `project_rear_triangle` con lo stesso oggetto `configuration`. Esempio del campo opzionale da aggiungere a `geometry.rear_triangle`:
 
 ```json
 {
   "bridges": {
     "chain_bridge": {"from_dropout_mm": 340, "diameter_mm": 14, "wall_mm": 1},
-    "seat_bridge": {"axle_to_hole_face_xz_mm": 330, "brake_hole_diameter_mm": 6, "diameter_mm": 15, "normal_diameter_mm": 10, "wall_mm": 1.2, "rise_mm": 8, "drive_offset_mm": 3}
+    "seat_bridge": {"axle_to_hole_face_xz_mm": 330, "brake_hole_diameter_mm": 6, "diameter_mm": 16, "normal_diameter_mm": 10, "wall_mm": 1.5, "rise_mm": 8, "drive_offset_mm": 3,
+                    "brake_nut_recess": {"diameter_mm": 8.2, "depth_mm": 1.15, "side": "negative"}}
   }
 }
 ```
 
-Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica del foro confronta volume asportato, diametro e asse cilindrico in nativo e STEP. Le estremità del grezzo arrivano agli assi dei foderi. Si possono applicare le sgolature ai due capi anche sui [ponticelli curvi](miter-templates.md#sgolature-3d-dei-ponticelli-curvi), se il taglio continuo è verificabile entro un tratto diritto, un arco o [un raccordo fra i due](miter-templates.md#innesti-su-una-curva-del-fodero). Restano gli innesti che attraversano più di un raccordo, le sedi per dado, le filettature e la compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
+Usa un solo riferimento per ponticello. Il CAD esporta tubi cavi diritti e curvi come corpi separati, anche con sezione ovale. La verifica confronta il volume asportato, i diametri e gli assi cilindrici in nativo e STEP. Per la sede controlla anche il piano del fondo e i due bordi circolari. Le estremità del grezzo arrivano agli assi dei foderi. Si possono applicare le sgolature ai due capi anche sui [ponticelli curvi](miter-templates.md#sgolature-3d-dei-ponticelli-curvi), se il taglio continuo è verificabile entro un tratto diritto, un arco o [un raccordo fra i due](miter-templates.md#innesti-su-una-curva-del-fodero). Restano gli innesti che attraversano più di un raccordo, le filettature e la compatibilità del freno. [Ponticelli con foro in BikeCAD](https://bikecad.ca/bridges)
 
 ## Standard e compatibilità
 

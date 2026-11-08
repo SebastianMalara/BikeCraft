@@ -324,6 +324,11 @@ fn rear_projection(
             let (x2, y2) = project(p(&hole["end_face_mm"]), side);
             let (x, y) = project(p(&hole["center_mm"]), side);
             write!(markup, r##"<g data-rear-bridge-hole="true"><title>Foro passante</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3}" cy="{y:.3}" r="1.3" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+            if let Some(recess) = hole.get("nut_recess") {
+                let (x1, y1) = project(p(&recess["mouth_center_mm"]), side);
+                let (x2, y2) = project(p(&recess["floor_center_mm"]), side);
+                write!(markup, r##"<g data-rear-bridge-nut-recess="true"><title>Sede per il dado</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d"/><circle cx="{x2:.3}" cy="{y2:.3}" r="1.1" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+            }
         }
         markup.push_str("</g>");
         extents.extend(rings.into_iter().flatten());

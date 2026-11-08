@@ -512,6 +512,18 @@ def validate_custom_tubes(geometry, measurements, *, excluded=()):
     return checks
 
 
+async def verify_bridge_drilling(call, body, hole, check):
+    topology = await call('body_topology', {'body':body, 'faces':'cylinders'})
+    if not rear_triangle_cad.bridge_hole_matches(hole, topology):
+        raise BuildValidationError(f'{body}: brake hole must pass through both walls')
+    check['brake_hole_topology_passed'] = True
+    if hole.get('nut_recess'):
+        topology.update(await call('body_topology', {'body':body, 'faces':'all'}))
+        if not rear_triangle_cad.bridge_nut_recess_matches(hole, topology):
+            raise BuildValidationError(f'{body}: brake nut recess diameter, floor or depth does not match')
+        check['brake_nut_recess_topology_passed'] = True
+
+
 def validate_rear_triangle(geometry, measurements, *, miter_cuts=None, miter_bounds=None):
     """Check material volumes and analytical bounds of the rear components."""
     rear = geometry.get('rear_triangle')
@@ -989,10 +1001,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     for check in rear_checks:
                         if hole := check.get('brake_hole'):
                             body = check['body']
-                            topology = await call('body_topology', {'body':body, 'faces':'cylinders'})
-                            if not rear_triangle_cad.bridge_hole_matches(hole, topology):
-                                raise BuildValidationError(f'{body}: brake hole must pass through both walls')
-                            check['brake_hole_topology_passed'] = True
+                            await verify_bridge_drilling(call, body, hole, check)
                             bridge_holes[body] = hole
                         if cuts := check.get('miter_cuts'):
                             topology = await miters_cad.topology_for_cuts(call, check['body'], cuts)
@@ -1045,10 +1054,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                                     raise BuildValidationError(f"{check['body']}: reopened miter topology does not match")
                                 check['miter_topology_passed'] = True
                             if hole := bridge_holes.get(check['body']):
-                                topology = await call('body_topology', {'body':check['step_body'], 'faces':'cylinders'})
-                                if not rear_triangle_cad.bridge_hole_matches(hole, topology):
-                                    raise BuildValidationError(f"{check['body']}: reopened brake hole does not match")
-                                check['brake_hole_topology_passed'] = True
+                                await verify_bridge_drilling(call, check['step_body'], hole, check)
                         return roundtrip
                     native_check = await verify_roundtrip(native_reopened)
                     after_map = await cad_updates.collect_map(call,plan,folder/'plan.json')

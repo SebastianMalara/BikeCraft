@@ -24,13 +24,17 @@ def test_cli_rear_configuration_preserves_versioned_document(tmp_path):
     assert document['evidence']['seat_bend_height']['basis']=='declared'
     configuration = document['geometry']['rear_triangle']
     configuration['bridges'] = {'chain_bridge': {'axle_to_center_xz_mm': 310, 'diameter_mm': 14,
-                                                  'normal_diameter_mm': 12, 'wall_mm': 1}}
+                                                  'normal_diameter_mm': 12, 'wall_mm': 1.8,
+                                                  'brake_hole_diameter_mm': 5,
+                                                  'brake_nut_recess': {'diameter_mm':7, 'depth_mm':1.3,
+                                                                       'side':'negative'}}}
     config_path = tmp_path/'carro.json'
     config_path.write_text(json.dumps(configuration))
     configured = subprocess.run([sys.executable,'-m','bikecraft.cli','rear-triangle',str(source),
                                  '--configuration',str(config_path)], env=env,check=True,capture_output=True,text=True)
     assert json.loads(configured.stdout)['geometry']['rear_triangle']['bridges']['chain_bridge']['axle_to_center_xz_mm'] == 310
     assert json.loads(configured.stdout)['geometry']['rear_triangle']['bridges']['chain_bridge']['normal_diameter_mm'] == 12
+    assert json.loads(configured.stdout)['geometry']['rear_triangle']['bridges']['chain_bridge']['brake_nut_recess']['side'] == 'negative'
 
 
 @pytest.mark.asyncio
@@ -44,6 +48,7 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert tools['project_rear_triangle'].inputSchema['required']==['document']
             assert 'configuration.bridges' in tools['project_rear_triangle'].description
             assert 'axle_to_hole_face_xz_mm' in tools['project_rear_triangle'].description
+            assert 'brake_nut_recess' in tools['project_rear_triangle'].description
             async def call(name,args):
                 result=await session.call_tool(name,args)
                 assert not result.isError,result
@@ -55,8 +60,9 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
                                      left_reference_y_mm=67.5,drive_reference_y_mm=-67.5,hub_seat_diameter_mm=20)
             config['bridges'] = {'seat_bridge': {'axle_to_hole_face_xz_mm':330, 'diameter_mm':14,
-                                                'normal_diameter_mm':10, 'wall_mm':1, 'rise_mm':8,
-                                                'brake_hole_diameter_mm':6}}
+                                                'normal_diameter_mm':10, 'wall_mm':1.5, 'rise_mm':8,
+                                                'brake_hole_diameter_mm':6,
+                                                'brake_nut_recess':{'diameter_mm':8,'depth_mm':1.2,'side':'positive'}}}
             changed=(await call('project_rear_triangle',{'document':mounted,'configuration':config}))['document']
             config = copy.deepcopy(changed['frame']['geometry']['rear_triangle'])
             before=await call('assembly_solve',{'document':changed})
@@ -76,6 +82,8 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             assert '135' in drawing['svg'] and '142' in drawing['svg']
             assert 'data-rear-part="seat_bridge"' in drawing['svg']
             assert 'data-rear-bridge-hole="true"' in drawing['svg']
+            assert 'data-rear-bridge-nut-recess="true"' in drawing['svg']
+            assert rear['bridges']['seat_bridge']['brake_hole']['nut_recess']['depth_mm'] == 1.2
             assert rear['bridges']['seat_bridge']['center_mm'] == pytest.approx(
                 before['geometry']['rear_triangle']['bridges']['seat_bridge']['center_mm'])
             # Contract errors are structured and do not replace the caller's last good document.

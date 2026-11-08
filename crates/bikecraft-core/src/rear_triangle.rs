@@ -258,6 +258,21 @@ impl Stay {
         Ok(())
     }
 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RecessSide {
+    Positive,
+    Negative,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BridgeNutRecess {
+    diameter_mm: f64,
+    depth_mm: f64,
+    side: RecessSide,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bridge {
@@ -269,6 +284,8 @@ pub struct Bridge {
     axle_to_hole_face_xz_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     brake_hole_diameter_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    brake_nut_recess: Option<BridgeNutRecess>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     locked_slider_reference_mm: Option<f64>,
     #[serde(default)]
@@ -309,6 +326,23 @@ impl Bridge {
             .is_some_and(|diameter| diameter / 2. + 0.05 >= self.diameter_mm / 2. - self.wall_mm)
         {
             return invalid("Bridge brake hole is too large for the radial bore");
+        }
+        if let Some(recess) = &self.brake_nut_recess {
+            let Some(hole) = self.brake_hole_diameter_mm else {
+                return invalid("Bridge nut recess requires a through hole");
+            };
+            if recess.diameter_mm <= hole + 0.1 || recess.diameter_mm >= self.diameter_mm {
+                return invalid(
+                    "Bridge nut recess diameter must exceed the hole and fit the bridge",
+                );
+            }
+            let ratio = recess.diameter_mm / self.diameter_mm;
+            // At the largest disk radius the outer skin is lowest. The
+            // inner skin is highest at the axis, at half height minus wall.
+            let sag = normal / 2. * (1. - (1. - ratio * ratio).sqrt());
+            if !(recess.depth_mm > sag + 0.02 && recess.depth_mm < self.wall_mm - 0.02) {
+                return invalid("Bridge nut recess needs a complete seat within one wall");
+            }
         }
         Ok(())
     }
@@ -821,6 +855,19 @@ fn resolve_bridge(
             "start_face_mm":sub(middle,mul(axis,half)), "end_face_mm":positive,
             "axle_to_face_xz_mm":x.hypot(z)
         });
+        if let Some(recess) = &spec.brake_nut_recess {
+            let outward = match recess.side {
+                RecessSide::Positive => axis,
+                RecessSide::Negative => mul(axis, -1.),
+            };
+            let floor = add(middle, mul(outward, half - recess.depth_mm));
+            let [x, _, z] = sub(floor, rear);
+            bridge["brake_hole"]["nut_recess"] = json!({
+                "diameter_mm":recess.diameter_mm,"depth_mm":recess.depth_mm,"side":recess.side,
+                "axis":outward,"floor_center_mm":floor,"mouth_center_mm":add(middle,mul(outward,half)),
+                "axle_to_floor_xz_mm":x.hypot(z)
+            });
+        }
     }
     Ok(bridge)
 }

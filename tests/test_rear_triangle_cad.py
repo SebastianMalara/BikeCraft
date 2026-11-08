@@ -108,6 +108,71 @@ async def test_brake_holes_cross_both_walls_after_step_reopen(tmp_path):
     assert 'rear_seat_bridge' in revision['update_summary']['preserved']
 
 
+def bridges_with_nut_seats():
+    config = defaults(FrameSpec()).model_dump(mode='json')
+    config['bridges'] = {
+        'chain_bridge': dict(from_dropout_mm=310, diameter_mm=18, wall_mm=2.4,
+                             brake_hole_diameter_mm=6,
+                             brake_nut_recess=dict(side='negative', diameter_mm=8.6, depth_mm=1.7)),
+        'seat_bridge': dict(axle_to_hole_face_xz_mm=330, diameter_mm=16, normal_diameter_mm=10,
+                            wall_mm=1.5, rise_mm=8, brake_hole_diameter_mm=6,
+                            brake_nut_recess=dict(side='positive', diameter_mm=8.2, depth_mm=1.15)),
+    }
+    return config
+
+
+def test_nut_seat_has_its_own_cutter_datum_and_material_budget():
+    spec = FrameSpec(rear_triangle=bridges_with_nut_seats())
+    plan = compile_frame(spec)
+    rear = plan['geometry']['rear_triangle']
+    expectations = rear_triangle_cad.expected_bodies(rear)
+    for role, bridge in rear['bridges'].items():
+        hole = bridge['brake_hole']
+        recess = hole['nut_recess']
+        assert math.dist(recess['mouth_center_mm'], recess['floor_center_mm']) == pytest.approx(recess['depth_mm'])
+        expected = expectations['rear_'+role]
+        removed = expected['brake_hole']['nut_recess']['removed_volume_mm3']
+        annulus = math.pi * (recess['diameter_mm']**2 - hole['diameter_mm']**2) / 4
+        assert 0 < removed < annulus * recess['depth_mm']
+        cutter = next(c for c in plan['commands'] if c['params'].get('name') == 'rear_'+role+'_brake_nut_recess')
+        assert cutter['params']['base'] == recess['floor_center_mm']
+        assert cutter['params']['axis'] == recess['axis']
+        assert cutter['params']['targets'] == ['rear_'+role]
+    assert rear['bridges']['seat_bridge']['brake_hole']['axle_to_face_xz_mm'] == pytest.approx(330)
+
+
+@pytest.mark.parametrize(('field','value'), [('depth_mm',.15), ('depth_mm',2), ('diameter_mm',6.05)])
+def test_nut_seat_rejects_an_incomplete_floor_or_equal_diameters(field, value):
+    config = bridges_with_nut_seats()
+    config['bridges']['seat_bridge']['brake_nut_recess'][field] = value
+    with pytest.raises(ValueError, match='Bridge nut recess'):
+        FrameSpec(rear_triangle=config)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1', reason='Requires SolidCraft')
+async def test_nut_seats_keep_their_floors_and_through_bores_after_reopening(tmp_path):
+    config = bridges_with_nut_seats()
+    spec = FrameSpec(rear_triangle=config)
+    joints = ['chain_bridge_drive','chain_bridge_left']
+    result = await build_frame(spec, root=tmp_path, miter_joints=joints)
+    folder = Path(result['directory'])
+    report = json.loads((folder/'validation.json').read_text())
+    for key in ('native_roundtrip', 'step_roundtrip'):
+        checked = {row['body'] for row in report[key]['body_checks']
+                   if row.get('brake_nut_recess_topology_passed') and row.get('brake_hole_topology_passed')}
+        assert checked == {'rear_chain_bridge','rear_seat_bridge'}
+        chain = next(row for row in report[key]['body_checks'] if row['body'] == 'rear_chain_bridge')
+        assert chain['miter_topology_passed']
+    config['bridges']['seat_bridge']['brake_nut_recess'].update(side='negative', depth_mm=1.25)
+    revised = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path, source_bundle=folder, miter_joints=joints)
+    validation = json.loads((Path(revised['directory'])/'validation.json').read_text())
+    seat = next(row for row in validation['rear_triangle_checks'] if row['body'] == 'rear_seat_bridge')
+    assert seat['brake_hole']['nut_recess']['side'] == 'negative'
+    assert seat['brake_hole']['nut_recess']['depth_mm'] == 1.25
+    assert seat['brake_nut_recess_topology_passed']
+
+
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
 async def test_measured_flange_bodies_survive_native_and_step_and_can_be_removed(tmp_path):

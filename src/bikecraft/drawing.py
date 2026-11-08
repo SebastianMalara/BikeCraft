@@ -169,6 +169,10 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 x2, y2 = project(hole["end_face_mm"])
                 x, y = project(hole["center_mm"])
                 markup.append(f'<g data-rear-bridge-hole="true"><title>Foro passante</title><path d="M {x1:.3f} {y1:.3f} L {x2:.3f} {y2:.3f}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3f}" cy="{y:.3f}" r="1.3" fill="white" stroke="#a75c2d"/></g>')
+                if recess := hole.get("nut_recess"):
+                    x1, y1 = project(recess["mouth_center_mm"])
+                    x2, y2 = project(recess["floor_center_mm"])
+                    markup.append(f'<g data-rear-bridge-nut-recess="true"><title>Sede per il dado</title><path d="M {x1:.3f} {y1:.3f} L {x2:.3f} {y2:.3f}" stroke="#a75c2d"/><circle cx="{x2:.3f}" cy="{y2:.3f}" r="1.1" fill="white" stroke="#a75c2d"/></g>')
             markup.append("</g>")
             extents.extend(itertools.chain.from_iterable(rings))
         d = rear_triangle["dropouts"]

@@ -674,6 +674,17 @@ def main():
     drilled_rear = rear_document('project.rear_triangle', {'document': rear_assembly, 'configuration': drilled_bridges})
     documents['assembly_rear_drilled_bridge'] = drilled_rear
     add('rear-drilled-bridge', 'assembly.solve', {'document': drilled_rear})
+    nut_bridges = copy.deepcopy(drilled_bridges)
+    nut_bridges['bridges']['seat_bridge'].update(wall_mm=1.5,
+        brake_nut_recess={'diameter_mm':8, 'depth_mm':1.2, 'side':'negative'})
+    nut_payload = {'document':rear_assembly, 'configuration':nut_bridges}
+    nut_rear = rear_document('project.rear_triangle', nut_payload)
+    documents['assembly_rear_bridge_nut_seat'] = nut_rear
+    add('rear-bridge-nut-seat-edit', 'project.rear_triangle', nut_payload)
+    add('rear-bridge-nut-seat', 'assembly.solve', {'document':nut_rear})
+    rejected_nut = copy.deepcopy(nut_payload)
+    rejected_nut['configuration']['bridges']['seat_bridge']['brake_nut_recess']['depth_mm'] = 2
+    add('rear-bridge-nut-seat-too-deep', 'project.rear_triangle', rejected_nut)
     moved_rear = copy.deepcopy(rear_config)
     moved_rear['dropouts']['slider_position_mm'] = 4
     unlocked_payload = {'document':rear_assembly, 'changes':{'rear_triangle':moved_rear}}
