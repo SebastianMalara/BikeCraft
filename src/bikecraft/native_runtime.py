@@ -39,8 +39,12 @@ def binary_path():
     configured = os.environ.get("BIKECRAFT_CORE_BINARY")
     if configured:
         return Path(configured).expanduser().resolve()
-    return Path(__file__).resolve().parents[2] / "target" / "release" / (
-        "bikecraft-core-cli.exe" if os.name == "nt" else "bikecraft-core-cli")
+    filename = "bikecraft-core-cli.exe" if os.name == "nt" else "bikecraft-core-cli"
+    package = Path(__file__).resolve().parent
+    bundled = package / "_native" / filename
+    if bundled.is_file():
+        return bundled
+    return package.parents[1] / "target" / "release" / filename
 
 
 def _verify(response, request, catalog_sha256):

@@ -14,6 +14,23 @@ REQUEST = {'contract_version': 1, 'operation': 'project.new',
            'payload': {'preset': 'road'}, 'request_id': 'revision-9'}
 
 
+def test_native_binary_discovery_prefers_explicit_override_then_bundle(monkeypatch, tmp_path):
+    package = tmp_path / 'src' / 'bikecraft'
+    monkeypatch.setattr(runtime, '__file__', str(package / 'native_runtime.py'))
+    monkeypatch.delenv('BIKECRAFT_CORE_BINARY', raising=False)
+    filename = 'bikecraft-core-cli.exe' if runtime.os.name == 'nt' else 'bikecraft-core-cli'
+    assert runtime.binary_path() == tmp_path / 'target' / 'release' / filename
+
+    bundled = package / '_native' / filename
+    bundled.parent.mkdir(parents=True)
+    bundled.touch()
+    assert runtime.binary_path() == bundled
+
+    override = tmp_path / 'explicit-host'
+    monkeypatch.setenv('BIKECRAFT_CORE_BINARY', str(override))
+    assert runtime.binary_path() == override
+
+
 def test_native_domain_error_preserves_code_and_request_identity():
     request = copy.deepcopy(REQUEST)
     request['payload']['preset'] = 'unsupported'

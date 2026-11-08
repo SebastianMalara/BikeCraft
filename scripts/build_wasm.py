@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.2.106"
 
 
-def main():
+def build_wasm(output):
     candidate = os.environ.get("BIKECRAFT_WASM_BINDGEN")
     if not candidate:
         local = ROOT / "build" / "tools" / "bin" / "wasm-bindgen"
@@ -21,7 +21,6 @@ def main():
         raise SystemExit(f"Expected wasm-bindgen {VERSION}, got {version}")
     subprocess.run(["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown",
                     "-p", "bikecraft-wasm", "-p", "bikecraft-sheet-pdf"], cwd=ROOT, check=True)
-    output = ROOT / "src" / "bikecraft" / "studio_assets" / "wasm"
     output.mkdir(parents=True, exist_ok=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     if not target.is_absolute():
@@ -33,4 +32,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    build_wasm(ROOT / "src" / "bikecraft" / "studio_assets" / "wasm")

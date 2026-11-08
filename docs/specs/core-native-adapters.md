@@ -10,9 +10,24 @@ Oltre alla preparazione degli [asset WASM](core-wasm-studio.md), occorre compila
 cargo build --release --locked -p bikecraft-core-cli
 ```
 
-Il runtime cerca `target/release/bikecraft-core-cli` oppure il percorso impostato in `BIKECRAFT_CORE_BINARY`. Verifica versione del contratto, identità del motore, versioni dei generatori e impronta del catalogo. Ogni invocazione è isolata e con tempo limitato. Se il binario è assente, non risponde o è incompatibile, il comando restituisce un errore esplicito: non passa automaticamente al solver Python. CORE-05 dovrà ancora risolvere distribuzione e installazione del binario.
+Il runtime cerca prima il percorso impostato in `BIKECRAFT_CORE_BINARY`, poi il binario incluso nel pacchetto, infine `target/release/bikecraft-core-cli` nel checkout. Verifica versione del contratto, identità del motore, versioni dei generatori e impronta del catalogo. Ogni invocazione è isolata e con tempo limitato. Se il binario è assente, non risponde o è incompatibile, il comando restituisce un errore esplicito: non passa automaticamente al solver Python.
 
 `bikecraft core-run request.json` usa il motore nativo. Per riprodurre esplicitamente il riferimento Python usa `bikecraft core-run request.json --reference`; l'envelope indica l'identità effettiva del motore. `import.csv` è un'operazione host: usa il comando `bikecraft import-csv` o il riferimento esplicito, non il dispatcher nativo. Lo strumento MCP `core_execute` restituisce l’envelope completo con errori strutturati, versioni e ID richiesta; gli strumenti precedenti mantengono la forma delle risposte. `studio.preview` è un’estensione di presentazione dell’host nativo, dichiarata in `--capabilities`, separata dalle 11 operazioni di dominio. Documenti e convenzioni v1 restano gli stessi; i testi diagnostici possono differire. Gli strumenti CLI e MCP di solve, trasformazione, confronto e disegno chiamano il core nativo. Lo Studio conserva l'interazione precedente; la variazione delle icone è soltanto grafica.
+
+## Wheel locale per macOS arm64
+
+Su macOS arm64, con Python 3.11 o successivo, Hatchling, gli strumenti Xcode da riga di comando, Rust 1.93 con i target `aarch64-apple-darwin` e `wasm32-unknown-unknown`, e `wasm-bindgen` 0.2.106:
+
+```sh
+python scripts/build_macos_wheel.py
+python -m venv .venv-wheel
+.venv-wheel/bin/python -m pip install dist/bikecraft-*-py3-none-macosx_11_0_arm64.whl
+.venv-wheel/bin/bikecraft studio
+```
+
+Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modalità release con `Cargo.lock`. Controlla architettura e versione minima dichiarata dal binario prima di creare la wheel. La wheel include anche il catalogo e gli asset Studio. Conservare la stessa revisione e le versioni degli strumenti di build per riprodurre l'artefatto. L'installazione usa le normali dipendenze Python, reperibili anche da una cache locale.
+
+Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questo percorso copre la distribuzione locale su macOS arm64. Restano da verificare macOS Intel, Linux, Windows e la pubblicazione automatica.
 
 ## CAD e verifiche
 

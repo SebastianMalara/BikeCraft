@@ -19,6 +19,9 @@ bikecraft-mcp = "bikecraft.server:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/bikecraft"]
 
+[tool.hatch.build.targets.wheel.hooks.custom]
+enable-by-default = false
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 asyncio_mode = "auto"

@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Build the local macOS arm64 wheel with matching release native and web cores."""
+import argparse
+from importlib.util import find_spec
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from build_wasm import ROOT, build_wasm
+
+NATIVE_TARGET = "aarch64-apple-darwin"
+DEPLOYMENT_TARGET = "11.0"
+
+
+def check_native(binary):
+    architecture = subprocess.check_output(["lipo", "-archs", binary], text=True).strip()
+    if architecture != "arm64":
+        raise SystemExit(f"Expected arm64 native core, got {architecture}")
+    load_commands = subprocess.check_output(["otool", "-l", binary], text=True)
+    for block in load_commands.split("Load command "):
+        fields = [line.strip().split() for line in block.splitlines()[1:] if line.strip()]
+        if ["cmd", "LC_BUILD_VERSION"] in fields:
+            if ["platform", "1"] in fields and ["minos", DEPLOYMENT_TARGET] in fields:
+                return
+            break
+    raise SystemExit(f"Expected a macOS {DEPLOYMENT_TARGET} native deployment target")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        parser.error("this build requires a native macOS arm64 host")
+    if find_spec("hatchling") is None:
+        parser.error("install hatchling in the Python environment running this script")
+
+    subprocess.run(["cargo", "build", "--locked", "--release", "--target", NATIVE_TARGET,
+                    "-p", "bikecraft-core-cli"], cwd=ROOT, check=True,
+                   env={**os.environ, "MACOSX_DEPLOYMENT_TARGET": DEPLOYMENT_TARGET})
+    target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+    binary = ROOT / target / NATIVE_TARGET / "release" / "bikecraft-core-cli"
+    check_native(binary)
+    with tempfile.TemporaryDirectory(prefix="bikecraft-wheel-") as directory:
+        staging = Path(directory)
+        build_wasm(staging)
+        shutil.copy2(binary, staging)
+        subprocess.run([sys.executable, "-m", "hatchling", "build", "-t", "wheel",
+                        "-d", str(args.out_dir.resolve())], cwd=ROOT, check=True,
+                       env={**os.environ, "HATCH_BUILD_HOOK_ENABLE_CUSTOM": "true",
+                            "BIKECRAFT_WHEEL_RUNTIME": directory})
+
+
+if __name__ == "__main__":
+    main()
