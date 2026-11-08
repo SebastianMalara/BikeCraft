@@ -99,6 +99,8 @@ pub(crate) struct Settings {
     grid: bool,
     font: Font,
     language: Language,
+    #[serde(skip)]
+    feedback_language: Language,
 }
 
 #[derive(Deserialize)]
@@ -109,12 +111,24 @@ struct SheetTemplate {
     data: Value,
 }
 
-fn read_settings(value: &Value) -> CoreResult<Settings> {
-    let message = "Impostazioni della tavola non valide.";
+fn read_settings(value: &Value, language: Language) -> CoreResult<Settings> {
+    let message = language.choose(
+        "Impostazioni della tavola non valide.",
+        "Invalid drawing sheet settings.",
+    );
+    let bad_template = || {
+        invalid(
+            "/payload/settings",
+            language.choose(
+                "Template di tavola non valido.",
+                "Invalid drawing sheet template.",
+            ),
+        )
+    };
     let template;
     let settings = if value.get("template_version").is_some() {
-        template = serde_json::from_value::<SheetTemplate>(value.clone())
-            .map_err(|_| invalid("/payload/settings", "Template di tavola non valido."))?;
+        template =
+            serde_json::from_value::<SheetTemplate>(value.clone()).map_err(|_| bad_template())?;
         if template.template_version != 1
             || template.kind != "sheet"
             || template
@@ -122,10 +136,7 @@ fn read_settings(value: &Value) -> CoreResult<Settings> {
                 .as_object()
                 .is_none_or(|data| data.len() != V1_TEMPLATE_FIELDS)
         {
-            return Err(invalid(
-                "/payload/settings",
-                "Template di tavola non valido.",
-            ));
+            return Err(bad_template());
         }
         &template.data
     } else {
@@ -210,7 +221,7 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .ok_or_else(|| invalid("/payload", "Expected object"))?;
     if let Some(key) = p
         .keys()
-        .find(|key| !["document", "view", "settings"].contains(&key.as_str()))
+        .find(|key| !["document", "view", "settings", "ui_language"].contains(&key.as_str()))
     {
         return Err(invalid(
             &format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
@@ -224,16 +235,23 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .get("view")
         .map_or(Some("side"), Value::as_str)
         .ok_or_else(|| invalid("/payload/view", "Expected string"))?;
-    let settings = p
-        .get("settings")
-        .map_or_else(|| Ok(Settings::default()), read_settings)?;
+    let feedback = super::drawing_language(p.get("ui_language"))
+        .map_err(|error| invalid("/payload/ui_language", error.message))?;
+    let mut settings = p.get("settings").map_or_else(
+        || Ok(Settings::default()),
+        |value| read_settings(value, feedback),
+    )?;
+    settings.feedback_language = feedback;
     if settings
         .scale
         .is_some_and(|scale| !(1..=200).contains(&scale))
     {
         return Err(invalid(
             "/payload/settings/scale",
-            "Scegli una scala intera tra 1:1 e 1:200.",
+            feedback.choose(
+                "Scegli una scala intera tra 1:1 e 1:200.",
+                "Choose a whole-number scale from 1:1 to 1:200.",
+            ),
         ));
     }
     if [&settings.title, &settings.subtitle]
@@ -242,7 +260,10 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     {
         return Err(invalid(
             "/payload/settings",
-            "Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.",
+            feedback.choose(
+                "Titolo e sottotitolo devono stare su una riga di massimo 72 caratteri.",
+                "The title and subtitle must each fit on one line of up to 72 characters.",
+            ),
         ));
     }
     super::preview_inner(doc, view, resources, Some(&settings), Style::default())
@@ -308,10 +329,16 @@ pub(crate) fn compose(
         }
         last_size = [w, h];
     }
-    let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| CoreError::new(
-        "sheet_does_not_fit", "/payload/settings/scale",
-        format!("Il disegno richiede {:.1} × {:.1} mm. Il foglio offre {available_w:.1} × {available_h:.1} mm. Scegli un foglio più grande o riduci la scala.", last_size[0], last_size[1]),
-    ))?;
+    let (drawing, style, annotations, drawn_w, drawn_h) = selected.ok_or_else(|| {
+        let [required_w, required_h] = last_size;
+        let required = format!("{required_w:.1} × {required_h:.1} mm");
+        let available = format!("{available_w:.1} × {available_h:.1} mm");
+        let message = match settings.feedback_language {
+            Language::It => format!("Il disegno richiede {required}. Il foglio offre {available}. Scegli un foglio più grande o riduci la scala."),
+            Language::En => format!("The drawing needs {required}. The sheet offers {available}. Choose a larger sheet or reduce the scale."),
+        };
+        CoreError::new("sheet_does_not_fit", "/payload/settings/scale", message)
+    })?;
     let scale = style.scale.expect("sheet scale");
     let revision = document_revision(doc);
     let title: String = if settings.title.trim().is_empty() {

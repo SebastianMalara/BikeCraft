@@ -87,7 +87,7 @@ const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
   current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
   render: (document, view, settings) => core.request(++revision, {
-    operation: "studio.sheet", view, payload: {document, settings},
+    operation: "studio.sheet", view, payload: {document, settings, ui_language:preferences.current().ui_language},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
   makeBatch: (entries, format) => core.request(++revision, {operation: "studio.batch", payload: {entries, format}}),

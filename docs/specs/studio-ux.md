@@ -779,3 +779,7 @@ Anche l’editor delle tolleranze degli appoggi e i relativi esiti seguono la li
 ## Lingua di borse e carichi
 
 Borsa nel triangolo, carico sul portapacchi e borse laterali localizzano quote, avvisi, percentuali e controlli di interferenza. La prova riapre i campi avanzati dopo un errore, conserva le coordinate salvate e riapre il JSON con gli stessi ingombri.
+
+## Lingua dei filtri di disegno e della tavola
+
+I filtri delle parti, i dettagli delle ruote e i preset di visibilità aggiornano le etichette senza cambiare l’inquadratura o le parti selezionate. Il messaggio di errore della scala segue la lingua di Studio. Cartiglio e quote stampate continuano a seguire la lingua scelta per la tavola. La prova verifica il recupero da una scala che eccede il foglio e l’export con cartiglio italiano mentre Studio è in inglese.

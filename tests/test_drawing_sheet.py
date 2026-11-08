@@ -52,9 +52,14 @@ def test_auto_fit_rejects_a_fixed_scale_without_silently_resizing():
     with pytest.raises(native_runtime.NativeCoreError, match='foglio offre') as exc:
         native_runtime.drawing_sheet(fixture(), scale=5)
     assert exc.value.errors[0]['code'] == 'sheet_does_not_fit'
+    with pytest.raises(native_runtime.NativeCoreError, match='Choose a larger sheet') as localized:
+        native_runtime.run('studio.sheet', {'document':fixture(), 'settings':{'scale':5}, 'ui_language':'en'})
+    assert localized.value.errors[0]['code'] == 'sheet_does_not_fit'
+    assert localized.value.errors[0]['path'] == exc.value.errors[0]['path']
     automatic = native_runtime.drawing_sheet(fixture())
     assert automatic['sheet']['scale'] == 8
     assert automatic == native_runtime.drawing_sheet(fixture(), scale=8)
+    assert automatic == native_runtime.run('studio.sheet', {'document':fixture(), 'settings':{'scale':8}, 'ui_language':'en'})
 
 
 def test_units_escaped_title_and_physical_font_keep_the_same_revision():

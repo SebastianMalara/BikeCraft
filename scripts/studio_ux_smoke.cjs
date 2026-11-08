@@ -4698,6 +4698,58 @@ async function exerciseDrawingView(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseDrawingToolsEnglish(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  const initial = await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(fixture));
+  const parts = page.locator('#drawing-parts');
+  await parts.getByText('Parti visibili',{exact:true}).press('Enter');
+  await parts.getByRole('checkbox',{name:'Tubo sterzo',exact:true}).press('Space');
+  await parts.getByLabel('Dettaglio anteriore',{exact:true}).selectOption('tire');
+  const svg = page.locator('#drawing > svg');
+  const framing = await svg.getAttribute('viewBox');
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  assert.equal(await parts.evaluate(el=>el.open),true);
+  assert.equal(await parts.getByRole('checkbox',{name:'Head tube',exact:true}).isChecked(),false);
+  const detail = parts.getByLabel('Front wheel detail',{exact:true});
+  assert.equal(await detail.inputValue(),'tire');
+  assert.equal(await detail.locator('option:checked').textContent(),'Tyre only');
+  assert.equal(await svg.locator('[data-view-part="head_tube"]').getAttribute('display'),'none');
+  assert.equal(await svg.getAttribute('viewBox'),framing);
+  await parts.getByRole('button',{name:'Frame and fork',exact:true}).press('Enter');
+  await parts.getByRole('status').filter({hasText:'Frame and fork preset applied.'}).waitFor();
+  await parts.getByRole('button',{name:'Reset visibility',exact:true}).press('Enter');
+  await parts.getByRole('status').filter({hasText:'Default visibility restored in all views.'}).waitFor();
+  assert.equal(await detail.inputValue(),'complete');
+  assert.equal(await parts.getByRole('checkbox',{name:'Head tube',exact:true}).isChecked(),true);
+  await assertNoHorizontalOverflow(page);
+
+  const entry = page.locator('#open-sheet');
+  await entry.press('Enter');
+  const sheet = page.locator('#sheet-dialog');
+  const scale = sheet.locator('#sheet-scale');
+  const prepare = sheet.locator('#sheet-calculate');
+  await scale.fill('1');
+  await prepare.press('Enter');
+  const status = sheet.locator('#sheet-status');
+  await status.filter({hasText:'Choose a larger sheet or reduce the scale.'}).waitFor();
+  assert.equal(await scale.inputValue(),'1');
+  await scale.fill('10');
+  await prepare.press('Enter');
+  await sheet.locator('#sheet-result-title').waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),sheet.locator('#sheet-download').press('Enter')]);
+  const output = await fs.readFile(await file.path(),'utf8');
+  assert.match(output,/Vista laterale/);
+  assert.equal(await sheet.locator('#sheet-language').inputValue(),'it');
+  await assertNoHorizontalOverflow(page);
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),initial.document);
+}
+
 async function exerciseDrawingParts(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const open = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
@@ -8085,6 +8137,13 @@ async function run() {
     await waitUntilReady(cameraPage);
     await exerciseDrawingView(cameraPage);
     await exerciseDrawingParts(cameraPage);
+    const toolsEnglish = await browser.newPage({viewport:{width:390,height:844}});
+    toolsEnglish.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(toolsEnglish);
+    await toolsEnglish.goto(studioUrl.href);
+    await waitUntilReady(toolsEnglish);
+    await exerciseDrawingToolsEnglish(toolsEnglish);
+    await toolsEnglish.close();
     await exerciseRearAuxiliary(cameraPage);
     await cameraPage.close();
     const imagePage = await browser.newPage({viewport:{width:390,height:844}});
