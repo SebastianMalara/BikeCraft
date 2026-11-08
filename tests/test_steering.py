@@ -369,3 +369,56 @@ def test_mounted_head_tube_native_reference_parity():
     assert a['status'] == b['status']
     assert a['lower_mm'] == pytest.approx(b['lower_mm'], abs=1e-6)
     assert a['upper_mm'] == pytest.approx(b['upper_mm'], abs=1e-6)
+
+
+def test_mounted_frame_bag_bounds_and_sweep(core):
+    doc = core('assembly.front_end', {'document': frame(core), 'changes': {
+        'handlebar_width_mm': 220}})['document']
+    hand = core('assembly.solve', {'document': doc})['front_end']['datums']['hand_left']
+    x, _, z = hand
+    outline = [[x-50, z-50], [x+50, z-50], [x+50, z+50], [x-50, z+50]]
+    def bag(width):
+        return core('assembly.cargo', {'document': doc, 'changes': {
+            'frame_bag': {'outline_mm': outline, 'width_mm': width}}})['document']
+    request = {'analysis': 'mounted', 'step_deg': 35,
+               'mounted_clearance': {'include_frame_bag': True, 'left': {'hand_radius_mm': 70,
+                   'lever': {'start_offset_mm': [-20, 0, 0], 'end_offset_mm': [20, 0, 0],
+                             'radius_mm': 8}}}}
+    key = 'hand_left:frame_bag'
+    baseline = core('project.steering', {'document': doc, **request})
+    assert key not in baseline['mounted_clearances']
+    wide = bag(220)
+    old_request = {**request, 'mounted_clearance': {'left': {'hand_radius_mm': 70}}}
+    assert key not in core('project.steering', {'document': wide, **old_request})['mounted_clearances']
+    report = core('project.steering', {'document': wide, **request})
+    row = report['mounted_clearances'][key]
+    # The datum lies on the prism's lateral face, 50 mm from its side edges.
+    assert row['lower_mm'] <= -70 <= row['upper_mm']
+    assert row['status'] == 'overlap' and row['fixed_basis'] == 'extruded_outline'
+    lever = report['mounted_clearances']['lever_left:frame_bag']
+    assert lever['lower_mm'] <= -8 <= lever['upper_mm']
+    assert lever['status'] == 'overlap'
+    assert report['sweep']['mounted_clearances'][key]['status'] == 'overlap'
+    off_grid = core('project.steering', {'document': wide, **request, 'angle_deg': 17, 'step_deg': None})
+    assert report['sweep']['mounted_clearances'][key]['lower_mm'] <= off_grid['mounted_clearances'][key]['upper_mm']
+    tangent = core('project.steering', {'document': bag(80), **request})['mounted_clearances'][key]
+    assert tangent['lower_mm'] <= 0 <= tangent['upper_mm']
+    assert tangent['status'] == 'indeterminate'
+    narrow = core('project.steering', {'document': bag(20), **request})['mounted_clearances'][key]
+    assert narrow['status'] == 'separated' and narrow['lower_mm'] > 0
+    assert core('document.normalize', {'document': wide})['document'] == wide
+
+
+def test_frame_bag_clearance_cli(tmp_path):
+    import subprocess
+    import sys
+
+    doc = reference_run('assembly.front_end', {'document': frame(reference_run)})['document']
+    doc = reference_run('assembly.cargo', {'document': doc, 'changes': {'frame_bag': {}}})['document']
+    project, controls = tmp_path / 'project.json', tmp_path / 'controls.json'
+    project.write_text(json.dumps(doc))
+    controls.write_text(json.dumps({'include_frame_bag': True, 'left': {'hand_radius_mm': 30}}))
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'steering', str(project),
+                             '--analysis', 'mounted', '--mounted-clearance', str(controls)],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout)['mounted_clearances']['hand_left:frame_bag']['fixed_basis'] == 'extruded_outline'

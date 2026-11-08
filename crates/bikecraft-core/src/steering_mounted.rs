@@ -2,9 +2,10 @@
 use super::{
     dot,
     front_clearance::{cylinder_distance, FixedTube},
-    rotation, sample_sweep, status, sub, EPSILON,
+    rotation, sample_sweep, status, sub, Prism, EPSILON,
 };
 use crate::{
+    cargo::shape_distance,
     interfaces::{add, cross, distance, scale, vector, Vector},
     CoreError, CoreResult,
 };
@@ -33,6 +34,8 @@ struct Configuration {
     right: Option<Side>,
     #[serde(default)]
     include_frame_tubes: bool,
+    #[serde(default)]
+    include_frame_bag: bool,
 }
 
 struct Capsule {
@@ -167,8 +170,15 @@ pub(crate) fn analyze(
             FixedTube::head(&solved["geometry"], head_diameters[0], head_diameters[1])?,
         ));
     }
+    let include_frame_bag = config.include_frame_bag;
     let shapes = capsules(solved, config)?;
     let bottles = bottles(solved, document)?;
+    let bag_value = &solved["cargo"]["frame_bag"]["primitives"][0];
+    let bag = if include_frame_bag && bag_value.is_object() {
+        Some(Prism::parse(bag_value)?)
+    } else {
+        None
+    };
     let at = |deg: f64| {
         let rotate = rotation(origin, axis, deg);
         let mut pairs = Map::new();
@@ -196,6 +206,25 @@ pub(crate) fn analyze(
                 row["fixed_id"] = json!(id);
                 row["fixed_basis"] = json!(tube.basis());
                 pairs.insert(format!("{}:{id}", shape.id), row);
+            }
+            if let Some(bag) = &bag {
+                let mut witness = start;
+                let mut best = f64::INFINITY;
+                for i in 0..=segments {
+                    let point = add(start, scale(delta, f64::from(i) / f64::from(segments)));
+                    let clearance = shape_distance(point, bag) - shape.radius;
+                    if clearance < best {
+                        best = clearance;
+                        witness = point;
+                    }
+                }
+                let lower = best - length / (2. * f64::from(segments)) - EPSILON;
+                let upper = best + EPSILON;
+                pairs.insert(format!("{}:frame_bag", shape.id), json!({
+                    "moving_id":shape.id, "fixed_id":"frame_bag", "fixed_basis":"extruded_outline",
+                    "lower_mm":lower, "upper_mm":upper, "status":status(lower, upper),
+                    "witness_center_mm":witness, "witness_radius_mm":shape.radius,
+                }));
             }
             for bottle in &bottles {
                 let mut witness = start;
@@ -237,6 +266,7 @@ pub(crate) fn analyze(
                     .iter()
                     .map(|bottle| bottle.id)
                     .chain(tubes.iter().map(|(id, _)| *id))
+                    .chain(bag.iter().map(|_| "frame_bag"))
                     .map(move |id| (format!("{}:{id}", shape.id), radius))
             })
             .collect();

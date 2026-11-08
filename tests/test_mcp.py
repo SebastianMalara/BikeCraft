@@ -238,6 +238,12 @@ async def test_real_stdio_domain_tools(tmp_path):
             assert cargo['cargo']['rack_load']['support'] == 'contained'
             assert cargo['cargo']['frame_bag']['outline_basis'] == 'generated'
             assert cargo['document']['cables'] == cables['document']['cables']
+            bag_cockpit = decode_result(await s.call_tool('assembly_front_end', {
+                'document': cargo['document']}))
+            bag_steering = decode_result(await s.call_tool('project_steering', {
+                'document': bag_cockpit['document'], 'analysis': 'mounted',
+                'mounted_clearance': {'include_frame_bag': True, 'left': {'hand_radius_mm': 30}}}))
+            assert bag_steering['mounted_clearances']['hand_left:frame_bag']['fixed_basis'] == 'extruded_outline'
             pannier = decode_result(await s.call_tool('assembly_cargo', {
                 'document': cargo['document'], 'changes': {'pannier_left': {}}}))
             assert pannier['cargo']['pannier_left']['shoe_sweep']['status'] == 'not_evaluated'

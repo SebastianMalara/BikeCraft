@@ -358,7 +358,9 @@ def project_steering(document: dict, angle_deg: float = 0, step_deg: float | Non
     angle-invariant crown-to-tire distance. Negative witness values
     indicate overlap of the study envelopes. A bound that includes zero
     is indeterminate. "mounted" covers -70 to +70 and compares declared hand
-    spheres and lever capsules in mounted_clearance with frame-mounted bottles.
+    spheres and lever capsules in mounted_clearance with frame-mounted bottles
+    and, with include_frame_bag=True, the modeled frame-bag prism when present.
+    Bag straps and deformation are not modeled.
     Set mounted_clearance.include_frame_tubes to add the fixed top and down tubes.
     Configure left and/or right. Each side accepts hand_radius_mm (5–100)
     and/or lever with start_offset_mm, end_offset_mm and radius_mm (1–50).

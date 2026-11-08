@@ -3,6 +3,7 @@ import math
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .cargo import shape_distance
 from .front_clearance import FixedTube, cylinder_distance
 from .geometry import add, cross, norm, scale, sub
 from .steering import EPSILON, classify, dot, rotation, sample_sweep
@@ -30,6 +31,7 @@ class MountedClearance(BaseModel):
     left: Side | None = None
     right: Side | None = None
     include_frame_tubes: bool = False
+    include_frame_bag: bool = False
 
 
 def analyze(solved, document, angle, step, tolerance, config, head_diameters):
@@ -75,7 +77,9 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
              if solved['geometry']['tubes'].get(tube) is not None}
     if config.include_frame_tubes:
         tubes['head_tube'] = FixedTube.head(solved['geometry'], *head_diameters)
-    fixed_ids = (*tubes, *(bottle[0] for bottle in bottles))
+    bag = (solved.get('cargo') or {}).get('frame_bag') if config.include_frame_bag else None
+    bag = bag['primitives'][0] if bag else None
+    fixed_ids = (*tubes, *(bottle[0] for bottle in bottles), *(['frame_bag'] if bag else []))
 
     def at(deg):
         rotate = rotation(origin, axis, deg)
@@ -98,6 +102,15 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
                     'moving_id': shape, 'fixed_id': tube_id, 'fixed_basis': tube.basis,
                 }
             points = [add(start, scale(delta, i / segments)) for i in range(segments + 1)]
+            if bag is not None:
+                best, witness = min(((shape_distance(point, bag) - radius, point) for point in points),
+                                    key=lambda row: row[0])
+                lower, upper = best - length / (2 * segments) - EPSILON, best + EPSILON
+                rows[f'{shape}:frame_bag'] = {
+                    'moving_id': shape, 'fixed_id': 'frame_bag', 'lower_mm': lower, 'upper_mm': upper,
+                    'status': classify(lower, upper), 'witness_center_mm': witness, 'witness_radius_mm': radius,
+                    'fixed_basis': 'extruded_outline',
+                }
             for bottle, base, direction, height, bottle_radius in bottles:
                 def clearance(point):
                     return cylinder_distance(point, base, direction, height, bottle_radius) - radius
