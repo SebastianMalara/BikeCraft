@@ -25,6 +25,7 @@ import {bindMiterCnc} from "./miter-cnc.js";
 import {bindWorkshop} from "./workshop.js";
 import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
+import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -165,6 +166,16 @@ let reuseLoadedProjectSource = true;
 let restoredBuilds = false;
 const buildStorageKey = "bikecraft:studio-builds:v1";
 const buildOptions = $("#build-options");
+const cadPreviewEntry = $("#open-cad-preview");
+bindCadPreview({
+  entry: cadPreviewEntry, dialog: $("#cad-preview-dialog"),
+  current: () => completedBuild && {
+    mesh: completedBuild.record.download.mesh,
+    name: completedBuild.name,
+    revision: completedBuild.record.input_sha256?.slice(0, 12),
+    stale: buildIsStale(completedBuild),
+  },
+});
 let previewState = "loading";
 let coreState = "loading";
 const retryCore = $("#retry-core");
@@ -4282,6 +4293,7 @@ function updateArtifactLink(id, href) {
 }
 
 function showBuildArtifacts(job, record) {
+  cadPreviewEntry.hidden = !record.download.mesh;
   const origin = $("#build-source-artifacts");
   if (record.job_id !== completedBuild?.id) origin.open = false;
   origin.hidden = !record.download.source_native;

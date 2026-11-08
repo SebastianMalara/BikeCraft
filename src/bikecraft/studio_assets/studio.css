@@ -184,6 +184,12 @@ dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; ba
 dialog::backdrop { background: rgb(16 29 44 / 55%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
+#cad-preview-dialog { width: min(920px, calc(100% - 24px)); }
+#cad-preview-canvas:not([hidden]) { display: block; width: 100%; height: clamp(220px, 52vh, 560px); border: 1px solid var(--line); border-radius: 10px; cursor: grab; touch-action: none; }
+#cad-preview-canvas:active { cursor: grabbing; }
+#cad-preview-stale:empty { display: none; }
+#cad-preview-controls:not([hidden]) { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
+#cad-preview-controls button { min-width: 40px; }
 #appearance-dialog { width: min(610px, calc(100% - 24px)); }
 #appearance-controls, .template-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
 #appearance-colors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 10px; }

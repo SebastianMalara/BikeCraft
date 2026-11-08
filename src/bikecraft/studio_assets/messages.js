@@ -2951,4 +2951,13 @@ export const messages = {
   "geometry.clearance.drag": {it:"Per trascinare l’asse posteriore, scegli Carro diretto.", en:"To drag the rear axle, select Direct chainstay."},
   "geometry.clearance.edit": {it:"Per modificare il carro, scegli Carro diretto o Carro orizzontale.", en:"To edit the rear center, select Direct chainstay or Horizontal chainstay."},
   "geometry.clearance.hint": {it:"{content}", en:"{content}"},
+  "cadPreview.open": {"it": "Esplora il modello 3D", "en": "Explore 3D model"},
+  "cadPreview.title": {"it": "Anteprima CAD", "en": "CAD preview"},
+  "cadPreview.canvas": {"it": "Modello CAD navigabile", "en": "Interactive CAD model"},
+  "cadPreview.help": {"it": "Trascina il modello o usa le frecce. Premi + e − per lo zoom e 0 per ripristinare la vista.", "en": "Drag the model or use the arrow keys. Press + and − to zoom and 0 to reset the view."},
+  "cadPreview.controls": {"it": "Controlli anteprima CAD", "en": "CAD preview controls"},
+  "cadPreview.reset": {"it": "Ripristina vista", "en": "Reset view"},
+  "cadPreview.loading": {"it": "Caricamento del modello verificato…", "en": "Loading the verified model…"},
+  "cadPreview.ready": {"it": "Anteprima della revisione generata.", "en": "Preview of the generated revision."},
+  "cadPreview.failed": {"it": "Anteprima non disponibile. Riprova o scarica il file CAD.", "en": "Preview unavailable. Try again or download the CAD file."},
 };

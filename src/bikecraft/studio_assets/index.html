@@ -574,6 +574,7 @@
       <p id="build-update-source" hidden></p>
       <p id="build-update-summary" hidden></p>
       <div class="actions">
+        <button id="open-cad-preview" type="button" hidden data-l10n="cadPreview.open">Esplora il modello 3D</button>
         <a id="native" class="button-link" data-l10n="build.native">File SolidCraft</a>
         <a id="step" class="button-link" data-l10n="build.step">File STEP</a>
         <a id="build-report" class="button-link" hidden data-l10n="build.report.validation">Rapporto di verifica</a>
@@ -1225,6 +1226,23 @@
       <button id="steering-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>
       <button id="steering-close" type="button" data-l10n="common.close">Chiudi</button>
       <button id="steering-sweep" type="button" class="primary" data-l10n="steering.sweep">Analizza intervallo</button>
+    </div>
+  </dialog>
+  <dialog id="cad-preview-dialog" aria-labelledby="cad-preview-title">
+    <h2 id="cad-preview-title" data-l10n="cadPreview.title">Anteprima CAD</h2>
+    <p id="cad-preview-revision"></p>
+    <p id="cad-preview-stale"></p>
+    <p id="cad-preview-help" data-l10n="cadPreview.help">Trascina il modello o usa le frecce. Premi + e − per lo zoom e 0 per ripristinare la vista.</p>
+    <canvas id="cad-preview-canvas" role="img" tabindex="0" aria-label="Modello CAD navigabile" aria-describedby="cad-preview-help" data-l10n-aria-label="cadPreview.canvas" hidden></canvas>
+    <p id="cad-preview-status" role="status"></p>
+    <div class="actions cad-preview-actions">
+      <div id="cad-preview-controls" role="group" aria-label="Controlli anteprima CAD" data-l10n-aria-label="cadPreview.controls" hidden>
+        <button id="cad-preview-out" type="button" aria-label="Riduci zoom" data-l10n-aria-label="drawing.zoomOut">−</button>
+        <button id="cad-preview-in" type="button" aria-label="Aumenta zoom" data-l10n-aria-label="drawing.zoomIn">+</button>
+        <button id="cad-preview-reset" type="button" data-l10n="cadPreview.reset">Ripristina vista</button>
+      </div>
+      <button id="cad-preview-retry" type="button" hidden data-l10n="common.retry">Riprova</button>
+      <button id="cad-preview-close" type="button" autofocus data-l10n="common.close">Chiudi</button>
     </div>
   </dialog>
   <dialog id="build-options" aria-labelledby="build-options-title" aria-describedby="build-source-description build-options-help">

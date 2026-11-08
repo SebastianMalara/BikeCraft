@@ -2951,4 +2951,13 @@ export const german = {
   "geometry.clearance.drag": "Wählen Sie „Direkte Kettenstrebenlänge“, um die Hinterradachse zu ziehen.",
   "geometry.clearance.edit": "Wählen Sie „Direkte Kettenstrebenlänge“ oder „Horizontale Hinterbaulänge“, um die Hinterbaulänge zu bearbeiten.",
   "geometry.clearance.hint": "{content}",
+  "cadPreview.open": "3D-Modell erkunden",
+  "cadPreview.title": "CAD-Vorschau",
+  "cadPreview.canvas": "Interaktives CAD-Modell",
+  "cadPreview.help": "Ziehen Sie das Modell oder verwenden Sie die Pfeiltasten. Mit + und − zoomen, mit 0 die Ansicht zurücksetzen.",
+  "cadPreview.controls": "Steuerung der CAD-Vorschau",
+  "cadPreview.reset": "Ansicht zurücksetzen",
+  "cadPreview.loading": "Geprüftes Modell wird geladen…",
+  "cadPreview.ready": "Vorschau der erzeugten Revision.",
+  "cadPreview.failed": "Vorschau nicht verfügbar. Versuchen Sie es erneut oder laden Sie die CAD-Datei herunter.",
 };
