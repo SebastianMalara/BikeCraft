@@ -94,6 +94,24 @@ def prism_clearance(shoe, distance, tolerance):
             'witness_mm': witness, 'within_tolerance': upper-lower <= tolerance+2*EPSILON}
 
 
+def sample_sweep(limit, step, key, radii, at):
+    n = math.ceil(limit/step)
+    spacing = limit/n
+    angles = [limit*i/n for i in range(-n, n+1)]
+    rows = [{'angle_deg': a, key: at(a)} for a in angles] if radii else []
+    metrics = {}
+    for side, radius in radii.items():
+        worst = min(rows, key=lambda r: round(r[key][side]['upper_mm'], 8))
+        upper = worst[key][side]['upper_mm']
+        samples = [row[key][side]['lower_mm'] for row in rows]
+        drift = radius * math.radians(spacing)
+        lower = min(max(a-drift, b-drift, (a+b-drift)/2)
+                    for a, b in zip(samples, samples[1:]))
+        metrics[side] = {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
+                         'worst_sample_deg': worst['angle_deg']}
+    return {'step_deg': spacing, 'samples': rows, key: metrics}
+
+
 def analyze(solved, angle, step, tolerance, analysis="toe"):
     geometry = solved['geometry']
     origin, axis = geometry['points']['head_top'], geometry['steering_axis']
@@ -128,23 +146,8 @@ def analyze(solved, angle, step, tolerance, analysis="toe"):
     tire = [rotate(add(center, [r*math.cos(i*math.tau/32), y, r*math.sin(i*math.tau/32)]))
             for y, r in profile for i in range(32)]
     selected = at(angle)
-    sweep = None
-    if step is not None:
-        n = math.ceil(limit/step)
-        spacing = limit/n
-        angles = [limit*i/n for i in range(-n, n+1)]
-        rows = [{'angle_deg': a, key: selected if a == angle else at(a)} for a in angles] if radii else []
-        metrics = {}
-        for side, radius in radii.items():
-            worst = min(rows, key=lambda r: round(r[key][side]['upper_mm'], 8))
-            upper = worst[key][side]['upper_mm']
-            samples = [row[key][side]['lower_mm'] for row in rows]
-            drift = radius * math.radians(spacing)
-            lower = min(max(a-drift, b-drift, (a+b-drift)/2)
-                        for a, b in zip(samples, samples[1:]))
-            metrics[side] = {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
-                             'worst_sample_deg': worst['angle_deg']}
-        sweep = {'step_deg': spacing, 'samples': rows, key: metrics}
+    sweep = None if step is None else sample_sweep(
+        limit, step, key, radii, lambda a: selected if a == angle else at(a))
 
     extra = {}
     if front:

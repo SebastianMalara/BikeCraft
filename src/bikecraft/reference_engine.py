@@ -7,7 +7,7 @@ import hashlib
 from importlib.resources import files
 from typing import Any, Literal
 
-from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator
+from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator, model_validator
 
 from . import __version__
 from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
@@ -20,6 +20,7 @@ from .projects import create_project, list_project_presets
 from .annotations import AnnotationList
 from . import templates
 from .specifications import compare_documents, load_document, normalize_document
+from .steering_mounted import MountedClearance
 
 
 class ProjectNew(ContractModel):
@@ -125,10 +126,17 @@ class BakfietsPayload(DocumentPayload):
 
 
 class SteeringPayload(DocumentPayload):
-    analysis: Literal["toe", "front"] = "toe"
+    analysis: Literal["toe", "front", "mounted"] = "toe"
+    mounted_clearance: MountedClearance | None = None
     angle_deg: float = Field(default=0, strict=True)
     step_deg: float | None = Field(default=None, ge=1, le=35, strict=True)
     tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
+
+    @model_validator(mode="after")
+    def mounted_mode(self):
+        if self.analysis != "mounted" and "mounted_clearance" in self.model_fields_set:
+            raise ValueError("Mounted clearance inputs require mounted analysis")
+        return self
 
     @field_validator("angle_deg")
     @classmethod
@@ -337,6 +345,10 @@ def _dispatch(operation, payload):
     if operation == 'project.steering':
         from .steering import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
+        if payload.analysis == 'mounted':
+            from .steering_mounted import analyze as mounted_clearance
+            return mounted_clearance(solved, payload.document, payload.angle_deg, payload.step_deg,
+                                     payload.tolerance_mm, payload.mounted_clearance)
         return analyze(solved, payload.angle_deg, payload.step_deg, payload.tolerance_mm, payload.analysis)
     if operation == 'project.rear_triangle':
         from .rear_triangle import RearTriangle, defaults

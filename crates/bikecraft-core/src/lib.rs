@@ -246,6 +246,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "step_deg",
             "tolerance_mm",
             "analysis",
+            "mounted_clearance",
         ],
         "project.fork_travel" => &["document", "max_step_mm", "tolerance_mm"],
         "assembly.accessories" => &["document", "mounts"],
@@ -557,15 +558,16 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )
         }
         "project.steering" => {
+            let mounted = p.get("analysis").is_some_and(|v| v == "mounted");
             let front = match p.get("analysis") {
                 None => false,
-                Some(v) if v == "toe" => false,
+                Some(v) if v == "toe" || v == "mounted" => false,
                 Some(v) if v == "front" => true,
                 _ => {
                     return Err(CoreError::new(
                         "validation_error",
                         "/payload/analysis",
-                        "Analysis must be toe or front",
+                        "Analysis must be toe, front or mounted",
                     ))
                 }
             };
@@ -597,13 +599,27 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 Some(number("step_deg", 1., 35.)?)
             };
-            steering::analyze(
-                &solve_steering_document(object_member(p, "document")?, resources)?,
-                angle,
-                step,
-                tolerance,
-                front,
-            )
+            if !mounted && p.get("mounted_clearance").is_some() {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/mounted_clearance",
+                    "Mounted clearance inputs require mounted analysis",
+                ));
+            }
+            let document = object_member(p, "document")?;
+            let solved = solve_steering_document(document, resources)?;
+            if mounted {
+                steering::mounted::analyze(
+                    &solved,
+                    document,
+                    angle,
+                    step,
+                    tolerance,
+                    &p["mounted_clearance"],
+                )
+            } else {
+                steering::analyze(&solved, angle, step, tolerance, front)
+            }
         }
 
         "project.rear_triangle" => {

@@ -259,7 +259,8 @@ def _main():
     p.add_argument('--angle-deg', type=float, default=0)
     p=sub.add_parser('steering', help='Study rigid steering and clearance around the front wheel')
     p.add_argument('spec', type=Path)
-    p.add_argument('--analysis', choices=['toe', 'front'], default='toe')
+    p.add_argument('--analysis', choices=['toe', 'front', 'mounted'], default='toe')
+    p.add_argument('--mounted-clearance', type=Path, help='JSON with hand and lever envelopes')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--step-deg', type=float)
     p.add_argument('--tolerance-mm', type=float, default=1)
@@ -612,8 +613,11 @@ def _main():
             payload['configuration'] = json.loads(args.configuration.read_text())
         result = native_runtime.run('project.bakfiets',payload)
     elif args.command=='steering':
-        result=native_runtime.run('project.steering', {'document':json.loads(args.spec.read_text()),
-            'angle_deg':args.angle_deg, 'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis})
+        payload = {'document':json.loads(args.spec.read_text()), 'angle_deg':args.angle_deg,
+                   'step_deg':args.step_deg, 'tolerance_mm':args.tolerance_mm, 'analysis':args.analysis}
+        if args.mounted_clearance is not None:
+            payload['mounted_clearance'] = json.loads(args.mounted_clearance.read_text())
+        result = native_runtime.run('project.steering', payload)
     elif args.command=='fork-travel':
         result=native_runtime.run('project.fork_travel', {'document':json.loads(args.spec.read_text()),
             'max_step_mm':args.max_step_mm, 'tolerance_mm':args.tolerance_mm})

@@ -329,7 +329,8 @@ def project_bakfiets(document: dict, handlebar_deg: float = 0,
 
 @mcp.tool()
 def project_steering(document: dict, angle_deg: float = 0, step_deg: float | None = None,
-                     tolerance_mm: float = 1, analysis: Literal["toe", "front"] = "toe") -> dict:
+                     tolerance_mm: float = 1, analysis: Literal["toe", "front", "mounted"] = "toe",
+                     mounted_clearance: dict | None = None) -> dict:
     """Study rigid steering around the head axis without editing the project.
 
     Angle is in degrees, positive by the right-hand rule about the upward
@@ -340,10 +341,19 @@ def project_steering(document: dict, angle_deg: float = 0, step_deg: float | Non
     with the tire and the optional crown. A mounted crown also yields an
     angle-invariant crown-to-tire distance. Negative witness values
     indicate overlap of the study envelopes. A bound that includes zero
-    is indeterminate. The model uses rigid, generic geometry.
+    is indeterminate. "mounted" covers -70 to +70 and compares declared hand
+    spheres and lever capsules in mounted_clearance with frame-mounted bottles.
+    Configure left and/or right. Each side accepts hand_radius_mm (5–100)
+    and/or lever with start_offset_mm, end_offset_mm and radius_mm (1–50).
+    Offsets are three numbers in forward, left, up order relative to that
+    hand's neutral cockpit point, before steering rotation. The model uses
+    rigid, generic geometry.
     """
-    return native_runtime.run("project.steering", {"document": document, "angle_deg": angle_deg,
-        "step_deg": step_deg, "tolerance_mm": tolerance_mm, "analysis": analysis})
+    payload = {"document": document, "angle_deg": angle_deg, "step_deg": step_deg,
+               "tolerance_mm": tolerance_mm, "analysis": analysis}
+    if mounted_clearance is not None:
+        payload["mounted_clearance"] = mounted_clearance
+    return native_runtime.run("project.steering", payload)
 
 
 @mcp.tool()

@@ -489,6 +489,23 @@ def main():
     add('steering-front-clearance', 'project.steering', {
         'document': mounted_steering, 'analysis': 'front', 'angle_deg': 97, 'step_deg': 22})
     add('steering-out-of-range', 'project.steering', {'document': shoes, 'step_deg': 0})
+    narrow_cockpit = seat_control_step('steering-narrow-cockpit', 'assembly.front_end', {
+        'document': road, 'changes': {'handlebar_width_mm': 220}})
+    cockpit_with_bottle = seat_control_step('steering-fixed-bottle', 'assembly.accessories', {
+        'document': narrow_cockpit, 'mounts': [
+            {'id': 'water', 'tube': 'head_tube', 'distance_mm': 10, 'clock_deg': 0,
+             'bottle_diameter_mm': 140, 'bottle_offset_mm': -80},
+            {'id': 'fork', 'tube': 'fork_left'},
+        ]})
+    add('steering-mounted-clearance', 'project.steering', {
+        'document': cockpit_with_bottle, 'analysis': 'mounted', 'step_deg': 35,
+        'mounted_clearance': {'left': {'hand_radius_mm': 70, 'lever': {
+            'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8}}},
+    })
+    add('steering-mounted-invalid', 'project.steering', {
+        'document': cockpit_with_bottle, 'analysis': 'mounted',
+        'mounted_clearance': {'left': {'hand_radius_mm': True}},
+    })
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

@@ -177,3 +177,67 @@ def test_down_tube_basis(core, widths, basis):
     assert result['down_tube_basis'] == basis
     row = result['front_clearances']['tire_to_down_tube']
     assert row['lower_mm'] <= row['upper_mm']
+
+
+def test_mounted_steering_distinguishes_overlap_from_angular_uncertainty(core):
+    doc = core('assembly.front_end', {'document': frame(core), 'changes': {
+        'handlebar_width_mm': 220}})['document']
+    doc = core('assembly.accessories', {'document': doc, 'mounts': [
+        {'id': 'water', 'tube': 'head_tube', 'distance_mm': 10, 'clock_deg': 0,
+         'bottle_diameter_mm': 140, 'bottle_offset_mm': -80},
+        {'id': 'fork', 'tube': 'fork_left'},
+    ]})['document']
+    request = {'document': doc, 'analysis': 'mounted', 'step_deg': 35, 'mounted_clearance': {
+        'left': {'hand_radius_mm': 70, 'lever': {
+            'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8,
+        }},
+    }}
+    report = core('project.steering', request)
+    hand = 'hand_left:water_bottle'
+    lever = 'lever_left:water_bottle'
+    assert set(report['mounted_clearances']) == {hand, lever}
+    overlap = report['mounted_clearances'][lever]
+    assert overlap['status'] == 'overlap'
+    assert overlap['lower_mm'] <= overlap['upper_mm'] < -8
+    assert overlap['witness_radius_mm'] == 8
+
+    sweep = report['sweep']
+    assert [sample['angle_deg'] for sample in sweep['samples']] == [-70, -35, 0, 35, 70]
+    assert all(sample['mounted_clearances'][hand]['status'] == 'separated' for sample in sweep['samples'])
+    assert sweep['mounted_clearances'][hand]['status'] == 'indeterminate'
+    assert sweep['mounted_clearances'][hand]['worst_sample_deg'] == 0
+    assert sweep['mounted_clearances'][lever]['status'] == 'overlap'
+
+    turned = core('project.steering', {**request, 'angle_deg': 15, 'step_deg': None})
+    zero_hand, zero_lever = report['moving_shapes']
+    turned_hand, turned_lever = turned['moving_shapes']
+    assert turned['sweep'] is None
+    assert turned_hand['start_mm'] != pytest.approx(zero_hand['start_mm'])
+    assert math.dist(turned_lever['start_mm'], turned_lever['end_mm']) == pytest.approx(
+        math.dist(zero_lever['start_mm'], zero_lever['end_mm']))
+    for pair in (hand, lever):
+        assert sweep['mounted_clearances'][pair]['lower_mm'] <= turned['mounted_clearances'][pair]['upper_mm']
+    assert core('document.normalize', {'document': doc})['document'] == doc
+
+
+def test_mounted_steering_requires_explicit_geometry_and_cockpit(core):
+    doc = frame(core)
+    hand = {'left': {'hand_radius_mm': 30}}
+    with pytest.raises(ValueError, match='fitted cockpit'):
+        core('project.steering', {'document': doc, 'analysis': 'mounted', 'mounted_clearance': hand})
+    with pytest.raises(ValueError, match='require mounted analysis'):
+        core('project.steering', {'document': doc, 'mounted_clearance': hand})
+
+    doc = core('assembly.front_end', {'document': doc})['document']
+    for invalid in ({}, {'left': {}}, {'left': {'hand_radius_mm': True}}, {'left': {'lever': {
+            'start_offset_mm': [0, 0, 0], 'end_offset_mm': [0, 0, 0], 'radius_mm': 3}}}):
+        with pytest.raises(ValueError):
+            core('project.steering', {'document': doc, 'analysis': 'mounted', 'mounted_clearance': invalid})
+
+    report = core('project.steering', {'document': doc, 'analysis': 'mounted',
+                                      'mounted_clearance': hand, 'step_deg': 10})
+    assert report['mounted_clearances'] == report['sweep']['mounted_clearances'] == {}
+    assert report['sweep']['samples'] == []
+    default = core('project.steering', {'document': doc})
+    assert default == core('project.steering', {'document': doc, 'analysis': 'toe'})
+    assert 'mounted_clearances' not in default

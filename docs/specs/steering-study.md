@@ -34,6 +34,27 @@ Per l’avantreno usare `bikecraft steering progetto.json --analysis front --ang
 
 [Prove geometriche e dei limiti](../../tests/test_steering.py)
 
+## Mani, leve e borracce sul telaio
+
+La modalità `mounted` confronta gli ingombri solidali al cockpit con i cilindri delle borracce risolte su obliquo, orizzontale, piantone o tubo sterzo. Serve un cockpit montato. Ogni mano è una sfera facoltativa centrata sul datum di contatto selezionato. Ogni leva è una capsula facoltativa con le estremità della linea centrale dichiarate rispetto allo stesso datum. Gli offset usano gli assi del telaio a sterzo zero (+X avanti, +Y a sinistra, +Z in alto). Sfera e capsula ruotano rigidamente con il cockpit.
+
+Passa `analysis="mounted"` e `mounted_clearance` a `project_steering`, oppure salva l'oggetto seguente in `ingombri.json` e usa `bikecraft steering progetto.json --analysis mounted --mounted-clearance ingombri.json --step-deg 5`.
+
+```json
+{
+  "left": {
+    "hand_radius_mm": 30,
+    "lever": {"start_offset_mm": [0, 0, -15], "end_offset_mm": [25, 0, -65], "radius_mm": 8}
+  }
+}
+```
+
+Si può configurare anche `right`. Il raggio mano va da 5 a 100 mm e il raggio leva da 1 a 50 mm. Gli offset devono stare entro ±250 mm e la lunghezza della linea centrale della leva fra 1 e 250 mm. Specifica almeno una forma. Le quote valgono per la richiesta corrente. Le leve sono ingombri di studio dichiarati dall'utente.
+
+Ogni coppia in `mounted_clearances` usa la distanza con segno dal centro del testimone alla superficie del cilindro, meno il raggio della sfera. Un limite superiore negativo identifica una sfera testimone che interseca il cilindro. Il valore negativo esprime la metrica del modello. Per la capsula, i punti testati lungo la linea centrale danno un limite superiore. Il limite inferiore sottrae metà della spaziatura fra i punti, sfruttando il limite di variazione della distanza. La griglia lungo la capsula usa la tolleranza richiesta fino a un massimo di 64 intervalli. Le due quote includono un margine numerico.
+
+La scansione da −70° a +70° restituisce separatamente le pose campionate e l'intervallo per coppia, con il limite angolare descritto sopra applicato alla linea centrale in rotazione. Campioni tutti separati possono lasciare un esito indeterminato. Se nessuna borraccia fissa è risolta, le coppie sono vuote. Restano fuori borracce sulla forcella, gabbie, altri accessori, telaio contro mano o leva, dita, azionamento delle leve e forme commerciali. La modalità è disponibile in CLI e MCP.
+
 ## Corsa completa della forcella
 
 In **Forcella e cockpit → Forcella → Tipo e sospensione → Analizza tutta la corsa**, Studio parte dalla compressione salvata. Il cursore, la riproduzione con pausa e i pulsanti dei campioni critici spostano la posa di studio, con inquadratura fissa. Il progetto conserva la compressione impostata. La vista laterale proietta gli ingombri, mentre le distanze usano il modello 3D.

@@ -11,6 +11,8 @@ use std::{
 
 #[path = "front_clearance.rs"]
 pub(crate) mod front_clearance;
+#[path = "steering_mounted.rs"]
+pub(crate) mod mounted;
 
 const NODE_LIMIT: usize = 1600;
 const EPSILON: f64 = 1e-7;
@@ -221,6 +223,50 @@ pub(crate) fn prism_clearance(
         "within_tolerance":upper-lower <= tolerance+2.*EPSILON})
 }
 
+fn sample_sweep(
+    limit: f64,
+    step: f64,
+    key: &str,
+    radii: &BTreeMap<String, f64>,
+    at: impl Fn(f64) -> Map<String, Value>,
+) -> Value {
+    let n = (limit / step).ceil() as i32;
+    let spacing = limit / f64::from(n);
+    let mut rows = Vec::new();
+    if !radii.is_empty() {
+        for i in -n..=n {
+            let a = limit * f64::from(i) / f64::from(n);
+            let metrics = at(a);
+            rows.push(json!({"angle_deg":a,(key):metrics}));
+        }
+    }
+    let metrics: Map<_, _> = radii
+        .iter()
+        .map(|(name, &radius)| {
+            let number = |row: &Value, field: &str| row[key][name][field].as_f64().unwrap();
+            let worst = rows
+                .iter()
+                .min_by_key(|row| (number(row, "upper_mm") * 1e8).round() as i64)
+                .unwrap();
+            let upper = number(worst, "upper_mm");
+            let drift = radius * spacing.to_radians();
+            let lower = rows
+                .windows(2)
+                .map(|pair| {
+                    let (a, b) = (number(&pair[0], "lower_mm"), number(&pair[1], "lower_mm"));
+                    motion_lower(a, b, drift)
+                })
+                .fold(f64::INFINITY, f64::min);
+            (
+                name.clone(),
+                json!({"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),
+                "worst_sample_deg":worst["angle_deg"]}),
+            )
+        })
+        .collect();
+    json!({"step_deg":spacing,"samples":rows,(key):metrics})
+}
+
 pub(crate) fn analyze(
     solved: &Value,
     angle: f64,
@@ -302,41 +348,13 @@ pub(crate) fn analyze(
         .collect();
     let selected = at(angle);
     let sweep = step.map(|step| {
-        let n = (limit / step).ceil() as i32;
-        let spacing = limit / f64::from(n);
-        let mut rows = Vec::new();
-        if !radii.is_empty() {
-            for i in -n..=n {
-                let a = limit * f64::from(i) / f64::from(n);
-                let metrics = if a == angle { selected.clone() } else { at(a) };
-                rows.push(json!({"angle_deg":a,(key):metrics}));
+        sample_sweep(limit, step, key, &radii, |sample| {
+            if sample == angle {
+                selected.clone()
+            } else {
+                at(sample)
             }
-        }
-        let metrics: Map<_, _> = radii
-            .iter()
-            .map(|(name, &radius)| {
-                let number = |row: &Value, field: &str| row[key][name][field].as_f64().unwrap();
-                let worst = rows
-                    .iter()
-                    .min_by_key(|row| (number(row, "upper_mm") * 1e8).round() as i64)
-                    .unwrap();
-                let upper = number(worst, "upper_mm");
-                let drift = radius * spacing.to_radians();
-                let lower = rows
-                    .windows(2)
-                    .map(|pair| {
-                        let (a, b) = (number(&pair[0], "lower_mm"), number(&pair[1], "lower_mm"));
-                        motion_lower(a, b, drift)
-                    })
-                    .fold(f64::INFINITY, f64::min);
-                (
-                    name.clone(),
-                    json!({"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),
-                "worst_sample_deg":worst["angle_deg"]}),
-                )
-            })
-            .collect();
-        json!({"step_deg":spacing,"samples":rows,(key):metrics})
+        })
     });
     let datums = solved["front_end"]["datums"]
         .as_object()

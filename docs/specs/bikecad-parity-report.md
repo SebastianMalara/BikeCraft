@@ -341,6 +341,8 @@ P29 passa da assente a parziale nell’implementazione BikeCraft. Lo studio calc
 
 P30 ha ora una capacità di studio. BikeCraft risolve il piano tangente a entrambe le gomme, anche con profili diversi, e trova il primo contatto delle pedivelle o dei pedali fino a 80°. Le prove verificano la tangenza con pneumatici diversi, la simmetria e il cambio di segno della distanza al contatto. La fase può essere quella del progetto o quella con pedivella interna in basso. L’implementazione usa ingombri generici e il confronto numerico diretto con Pro è ancora da eseguire. **Il registro resta a 1/90.** [Contratto e prove](lean-study.md) · [Guida BikeCAD](https://www.bikecad.ca/lean_angle).
 
+Lo studio della sterzata in CLI e MCP include anche sfere delle mani e capsule delle leve dichiarate, a confronto con le borracce montate su parti fisse del telaio. I risultati separano le pose campionate dai limiti sull'intervallo. La verifica riguarda l'implementazione BikeCraft e lascia invariati P27–P30 e il registro diretto. [Contratto e prove](steering-study.md#mani-leve-e-borracce-sul-telaio)
+
 ## Incremento BC-011 · Boss, gabbie e borracce
 
 P31 passa da assente a parziale nella copertura BikeCraft. Gli attacchi da una a tre viti si quotano da entrambe le estremità e seguono la sezione locale del tubo. Una gabbia generica richiede allineamento della serie di boss. Le prove coprono stazioni sui tubi curvi e rastremati, compatibilità geometrica di studio, persistenza e SolidCraft/STEP. I componenti commerciali, gli altri supporti e il confronto diretto con Pro restano aperti. **Il registro resta a 1/90.** [Contratto](accessory-mounts.md) · [Guida BikeCAD](https://bikecad.ca/waterbottles).

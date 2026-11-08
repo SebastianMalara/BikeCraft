@@ -1,0 +1,216 @@
+//! Cockpit-attached study shapes against fixed frame bottles.
+use super::{front_clearance::cylinder_distance, rotation, sample_sweep, status, sub, EPSILON};
+use crate::{
+    interfaces::{add, cross, distance, scale, vector, Vector},
+    CoreError, CoreResult,
+};
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lever {
+    start_offset_mm: Vector,
+    end_offset_mm: Vector,
+    radius_mm: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Side {
+    hand_radius_mm: Option<f64>,
+    lever: Option<Lever>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Configuration {
+    left: Option<Side>,
+    right: Option<Side>,
+}
+
+struct Capsule {
+    id: String,
+    start: Vector,
+    end: Vector,
+    radius: f64,
+}
+
+struct Bottle<'a> {
+    id: &'a str,
+    start: Vector,
+    axis: Vector,
+    length: f64,
+    radius: f64,
+}
+
+fn invalid(message: &str) -> CoreError {
+    CoreError::new("validation_error", "/payload/mounted_clearance", message)
+}
+
+fn capsules(solved: &Value, input: &Value) -> CoreResult<Vec<Capsule>> {
+    let config: Configuration = serde_json::from_value(input.clone()).map_err(|_| {
+        invalid("Expected left or right hand radius or lever capsule with numeric dimensions")
+    })?;
+    let mut shapes = Vec::new();
+    for (side, model) in [("left", config.left), ("right", config.right)] {
+        let Some(model) = model else { continue };
+        if model.hand_radius_mm.is_none() && model.lever.is_none() {
+            return Err(invalid(
+                "Each configured side requires a hand radius or lever capsule",
+            ));
+        }
+        let datum = vector(&solved["front_end"]["datums"][format!("hand_{side}")])
+            .map_err(|_| invalid("Mounted clearance requires a fitted cockpit"))?;
+        if let Some(radius) = model.hand_radius_mm {
+            if !(5. ..=100.).contains(&radius) {
+                return Err(invalid("Hand radius must be between 5 and 100 mm"));
+            }
+            shapes.push(Capsule {
+                id: format!("hand_{side}"),
+                start: datum,
+                end: datum,
+                radius,
+            });
+        }
+        if let Some(lever) = model.lever {
+            if !(1. ..=50.).contains(&lever.radius_mm)
+                || [lever.start_offset_mm, lever.end_offset_mm]
+                    .into_iter()
+                    .flatten()
+                    .any(|v| !(-250. ..=250.).contains(&v))
+                || !(1. ..=250.).contains(&distance(lever.start_offset_mm, lever.end_offset_mm))
+            {
+                return Err(invalid("Lever radius must be 1–50 mm, offsets within ±250 mm and centerline length 1–250 mm"));
+            }
+            shapes.push(Capsule {
+                id: format!("lever_{side}"),
+                start: add(datum, lever.start_offset_mm),
+                end: add(datum, lever.end_offset_mm),
+                radius: lever.radius_mm,
+            });
+        }
+    }
+    if shapes.is_empty() {
+        return Err(invalid("Configure at least one hand or lever capsule"));
+    }
+    Ok(shapes)
+}
+
+fn bottles<'a>(solved: &'a Value, document: &Value) -> CoreResult<Vec<Bottle<'a>>> {
+    let fixed_ids: Vec<_> = document["accessories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            matches!(
+                m["tube"].as_str().unwrap_or("down_tube"),
+                "down_tube" | "top_tube" | "seat_tube" | "head_tube"
+            )
+        })
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    solved["accessories"]["primitives"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| {
+            p["kind"] == "cylinder"
+                && p["mount_id"]
+                    .as_str()
+                    .is_some_and(|id| fixed_ids.contains(&id))
+        })
+        .map(|p| {
+            let start = vector(&p["start_mm"])?;
+            let delta = sub(vector(&p["end_mm"])?, start);
+            let length = distance(delta, [0.; 3]);
+            Ok(Bottle {
+                id: p["id"].as_str().unwrap(),
+                start,
+                axis: scale(delta, 1. / length),
+                length,
+                radius: p["diameter_mm"].as_f64().unwrap() / 2.,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn analyze(
+    solved: &Value,
+    document: &Value,
+    angle: f64,
+    step: Option<f64>,
+    tolerance: f64,
+    input: &Value,
+) -> CoreResult<Value> {
+    let origin = vector(&solved["geometry"]["points"]["head_top"])?;
+    let axis = vector(&solved["geometry"]["steering_axis"])?;
+    let shapes = capsules(solved, input)?;
+    let bottles = bottles(solved, document)?;
+    let at = |deg: f64| {
+        let rotate = rotation(origin, axis, deg);
+        let mut pairs = Map::new();
+        for shape in &shapes {
+            let start = rotate(shape.start);
+            let end = rotate(shape.end);
+            let delta = sub(end, start);
+            let length = distance(shape.start, shape.end);
+            let segments = (length / (2. * tolerance)).ceil().clamp(1., 64.) as u32;
+            for bottle in &bottles {
+                let mut witness = start;
+                let mut best = f64::INFINITY;
+                for i in 0..=segments {
+                    let point = add(start, scale(delta, f64::from(i) / f64::from(segments)));
+                    let clearance = cylinder_distance(
+                        point,
+                        bottle.start,
+                        bottle.axis,
+                        bottle.length,
+                        bottle.radius,
+                    ) - shape.radius;
+                    if clearance < best {
+                        best = clearance;
+                        witness = point;
+                    }
+                }
+                let lower = best - length / (2. * f64::from(segments)) - EPSILON;
+                let upper = best + EPSILON;
+                pairs.insert(format!("{}:{}", shape.id, bottle.id), json!({
+                    "moving_id":shape.id, "fixed_id":bottle.id, "lower_mm":lower, "upper_mm":upper,
+                    "status":status(lower, upper), "witness_center_mm":witness, "witness_radius_mm":shape.radius,
+                }));
+            }
+        }
+        pairs
+    };
+    let selected = at(angle);
+    let sweep = step.map(|step| {
+        let radii = shapes
+            .iter()
+            .flat_map(|shape| {
+                let radius = [shape.start, shape.end]
+                    .into_iter()
+                    .map(|p| distance(cross(sub(p, origin), axis), [0.; 3]))
+                    .fold(0., f64::max);
+                bottles
+                    .iter()
+                    .map(move |bottle| (format!("{}:{}", shape.id, bottle.id), radius))
+            })
+            .collect();
+        sample_sweep(70., step, "mounted_clearances", &radii, |sample| {
+            if sample == angle {
+                selected.clone()
+            } else {
+                at(sample)
+            }
+        })
+    });
+    let rotate = rotation(origin, axis, angle);
+    let shapes: Vec<_> = shapes.iter().map(|shape| json!({
+        "id":shape.id,"start_mm":rotate(shape.start),"end_mm":rotate(shape.end),"radius_mm":shape.radius,
+    })).collect();
+    Ok(
+        json!({"analysis":"mounted","angle_deg":angle,"axis_origin_mm":origin,"axis":axis,
+        "tolerance_mm":tolerance,"moving_shapes":shapes,"mounted_clearances":selected,"sweep":sweep}),
+    )
+}
