@@ -1371,6 +1371,51 @@ async function exerciseMiterCnc(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-miter-cnc');
 }
 
+async function exercisePairedCnc(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#open-miter-cnc').press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Simulazione CNC della sgolatura'});
+  const joint = dialog.getByLabel('Giunzione');
+  const pair = dialog.locator('#cnc-pair');
+  const calculate = dialog.getByRole('button',{name:'Calcola percorso'});
+  const gcode = dialog.getByRole('button',{name:'Scarica G-code di simulazione'});
+  const status = dialog.getByRole('status').filter({hasText:'pronto per il backplot'});
+  await joint.selectOption('chain_left_bb');
+  assert.equal(await pair.evaluate(node => node.open),false);
+  await pair.locator('summary').press('Enter');
+  await pair.getByLabel('Seconda estremità').selectOption('chain_left_dropout');
+  const profile = JSON.parse(await fs.readFile(
+    path.resolve(__dirname,'../src/bikecraft/studio_assets/miter-cnc-example.json'),'utf8'));
+  const upload = data => dialog.locator('#cnc-profile').setInputFiles({
+    name:'macchina.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  await upload(profile);
+  await calculate.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'corsa dichiarata'}).waitFor();
+  assert.equal(await gcode.isDisabled(),true);
+  await upload({...profile,x_range_mm:[-30,500]});
+  await calculate.press('Enter');
+  await status.waitFor();
+  await dialog.getByText(/Zero X\/A comune/).waitFor();
+  const view = dialog.getByLabel('Estremità visualizzata');
+  for (const [index,name] of ['chain_left_bb','chain_left_dropout'].entries()) {
+    await view.selectOption(String(index));
+    const [file] = await Promise.all([page.waitForEvent('download'),gcode.press('Enter')]);
+    assert.equal(file.suggestedFilename(),`bikecraft-${name}-sim.ngc`);
+  }
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-cnc-pair-mobile.png')});
+  await joint.selectOption('seat_left_dropout');
+  assert.equal(await pair.isVisible(),false);
+  assert.equal(await gcode.isDisabled(),true);
+  await calculate.press('Enter');
+  await status.waitFor();
+  await dialog.getByText(/Allinea a X il tratto diritto lato forcellino/).waitFor();
+  assert.equal(await view.isVisible(),false);
+}
+
 async function exerciseUci(page) {
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
@@ -5022,6 +5067,13 @@ async function run() {
     await waitUntilReady(cncPage);
     await exerciseMiterCnc(cncPage);
     await cncPage.close();
+    const pairCncPage = await browser.newPage({viewport:{width:390,height:844}});
+    pairCncPage.on('pageerror',error => pageErrors.push(error.message));
+    await observePreview(pairCncPage);
+    await pairCncPage.goto(studioUrl.href);
+    await waitUntilReady(pairCncPage);
+    await exercisePairedCnc(pairCncPage);
+    await pairCncPage.close();
     const uciPage = await browser.newPage({viewport:{width:390,height:844}});
     uciPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(uciPage);

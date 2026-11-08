@@ -1,5 +1,10 @@
 const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2});
 const namespace = "http://www.w3.org/2000/svg";
+const mainPairs = {
+  top_head: ["top_seat"], top_seat: ["top_head"],
+  down_head: ["down_bb", "down_bb_seat"], down_bb: ["down_head"], down_bb_seat: ["down_head"],
+};
+const stayRole = joint => joint.replace(/_(bb|seat|dropout)$/, "");
 
 function svgElement(tag, attributes) {
   const element = document.createElementNS(namespace, tag);
@@ -7,7 +12,7 @@ function svgElement(tag, attributes) {
   return element;
 }
 
-export function bindMiterCnc({entry, dialog, current, request, download}) {
+export function bindMiterCnc({entry, dialog, current, rearTriangle, request, download}) {
   const get = id => dialog.querySelector("#cnc-" + id);
   const form = dialog.querySelector("form");
   let ready = false;
@@ -15,6 +20,37 @@ export function bindMiterCnc({entry, dialog, current, request, download}) {
   let machine;
   let report;
   let generation = 0;
+  const rearJoints = [...get("rear-joints").querySelectorAll("option")];
+  const jointLabel = id => [...get("joint").options].find(option => option.value === id).text;
+  const selectedProgram = () => report?.programs ? report.programs[Number(get("program").value)] : report;
+
+  function syncPairOptions() {
+    const id = get("joint").value;
+    const stay = rearTriangle()?.stays[stayRole(id)];
+    const allowed = mainPairs[id] ?? (stay?.segments.length === 1 ? rearJoints
+      .filter(option => !option.disabled && option.value !== id && stayRole(option.value) === stayRole(id))
+      .map(option => option.value) : []);
+    const end = get("end-joint");
+    const previous = end.value;
+    end.replaceChildren(new Option("Una sola estremità", ""),
+      ...allowed.map(joint => new Option(jointLabel(joint), joint)));
+    end.value = allowed.includes(previous) ? previous : "";
+    get("pair").hidden = !allowed.length;
+  }
+
+  function syncJoints() {
+    const rear = rearTriangle();
+    get("rear-joints").disabled = get("rear-joints").hidden = !rear;
+    for (const option of rearJoints) {
+      const role = stayRole(option.value);
+      const dropout = role.endsWith("_left") ? "left" : "drive";
+      const eligible = rear?.stays[role] && (!option.value.endsWith("_dropout") ||
+        rear.stays[role].dropout_flange || rear.dropouts.hood_envelopes?.[dropout]);
+      option.hidden = option.disabled = !eligible;
+    }
+    if (get("joint").selectedOptions[0]?.disabled) get("joint").value = "top_head";
+    syncPairOptions();
+  }
 
   function sync() {
     entry.disabled = !ready;
@@ -55,6 +91,12 @@ export function bindMiterCnc({entry, dialog, current, request, download}) {
     const a0 = number.format(result.points[0].a_deg);
     const a1 = number.format(result.points.at(-1).a_deg);
     get("summary").textContent = `X ${min}…${max} mm · A ${a0}° → ${a1}° · ${number.format(result.contour_feed_minutes)} min di contorno`;
+    const setup = get("setup");
+    const scope = result.source.study_scope;
+    setup.textContent = report.programs
+      ? `Zero X/A comune · ${number.format(report.datum_span_mm)} mm tra i riferimenti delle due estremità.`
+      : scope ? `Allinea a X il tratto diritto lato ${scope === "end_segment" ? "forcellino" : "telaio"} (${number.format(result.source.straight_span_mm)} mm).` : "";
+    setup.hidden = !setup.textContent;
     get("result").hidden = false;
   }
 
@@ -79,7 +121,9 @@ export function bindMiterCnc({entry, dialog, current, request, download}) {
       if (ticket === generation) sync();
     }
   });
-  get("joint").addEventListener("change", invalidate);
+  get("joint").addEventListener("change", () => { syncPairOptions(); invalidate(); });
+  get("end-joint").addEventListener("change", invalidate);
+  get("program").addEventListener("change", () => show(selectedProgram()));
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!ready || pending || !machine) return;
@@ -88,8 +132,12 @@ export function bindMiterCnc({entry, dialog, current, request, download}) {
     get("status").textContent = "Verifica del profilo e delle corse…";
     sync();
     try {
-      report = await request({document:current(), joint:get("joint").value, machine});
-      show(report);
+      const end = get("end-joint").value;
+      report = await request({document:current(), joint:get("joint").value, machine, ...(end && {end_joint:end})});
+      get("program-row").hidden = !report.programs;
+      get("program").replaceChildren(...(report.programs ?? []).map((program,index) =>
+        new Option(jointLabel(program.joint), index)));
+      show(selectedProgram());
       get("status").textContent = "Percorso pronto per il backplot.";
       get("result-title").focus();
     } catch (failure) {
@@ -101,12 +149,16 @@ export function bindMiterCnc({entry, dialog, current, request, download}) {
     }
   });
   get("gcode").addEventListener("click", () => {
-    if (report) download(report.gcode, "text/plain", report.filename);
+    const program = selectedProgram();
+    if (program) download(program.gcode, "text/plain", program.filename);
   });
   get("report").addEventListener("click", () => {
     if (report) download(JSON.stringify(report,null,2) + "\n", "application/json", "bikecraft-cnc-simulation.json");
   });
   entry.addEventListener("click", () => {
+    get("pair").open = false;
+    get("end-joint").value = "";
+    syncJoints();
     get("profile").value = "";
     machine = undefined;
     invalidate();

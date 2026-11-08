@@ -5,10 +5,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator, model_validator
 
 
-MiterCncJoint = Literal['top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb_seat']
-MiterCadJoint = Literal[MiterCncJoint, 'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb',
+MiterCadJoint = Literal['top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb_seat',
+                        'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb',
                         'seat_left_dropout', 'seat_drive_dropout', 'chain_left_dropout', 'chain_drive_dropout']
 MiterStudyJoint = MiterCadJoint
+MiterCncJoint = MiterStudyJoint
 
 
 class ContractModel(BaseModel):

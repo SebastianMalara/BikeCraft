@@ -108,3 +108,77 @@ def test_cnc_explicitly_rejects_an_elliptical_development():
         native_runtime.run('frame.miter_cnc',{
             'document':document, 'joint':'top_head', 'machine':load(PROFILE),
         })
+
+
+@pytest.mark.parametrize('joint', ['seat_left_seat','seat_drive_seat','chain_left_bb','chain_drive_bb',
+                                  'seat_left_dropout','seat_drive_dropout','chain_left_dropout','chain_drive_dropout'])
+def test_stay_cnc_uses_the_local_terminal_datum(joint):
+    document = load(ROAD.with_name('dropout_miters.json'))
+    machine = {**load(PROFILE),'tool_diameter_mm':0,'leave_stock_mm':0}
+    request = {'document':document,'joint':joint}
+    source = native_runtime.run('frame.miter',request)
+    result = native_runtime.run('frame.miter_cnc',{**request,'machine':machine})
+    assert result['source'] == source['source']
+    assert result['source']['study_scope'] == ('end_segment' if joint.endswith('_dropout') else 'start_segment')
+    assert f'Joint {joint}' in result['gcode']
+    if joint.startswith('seat'):
+        assert result['source']['straight_span_mm'] < result['source']['declared_stay_length_mm']
+    for sample, point in zip(source['samples'],result['points'],strict=True):
+        assert point['cut_axial_mm'] == pytest.approx(max(sample[trace]['axial_mm'] for trace in ('outer','inner')),abs=1e-8)
+
+
+def test_paired_cnc_maps_opposite_ends_into_one_x_and_a_datum():
+    document = load(ROAD.with_name('dropout_miters.json'))
+    machine = {**load(PROFILE),'x_origin_mm':450,'x_direction':-1,'x_range_mm':[-30,500],
+               'a_seam_deg':12,'a_direction':-1,'tool_diameter_mm':0,'leave_stock_mm':0}
+    request = {'document':document,'joint':'chain_left_bb','end_joint':'chain_left_dropout','machine':machine}
+    pair = native_runtime.run('frame.miter_cnc',request)
+    first, end = pair['programs']
+    span = math.dist(first['source']['origin_mm'],end['source']['origin_mm'])
+    assert pair['datum_span_mm'] == pytest.approx(span)
+    assert end['machine']['x_origin_mm'] == pytest.approx(450-span)
+    assert end['machine']['x_direction'] == 1
+    for a,b in zip(first['points'],end['points'],strict=True):
+        assert a['a_deg'] == b['a_deg']
+        assert a['x_mm'] == pytest.approx(450-a['cut_axial_mm'],abs=1e-6)
+        assert b['x_mm'] == pytest.approx(450-span+b['cut_axial_mm'],abs=1e-6)
+        assert a['x_mm'] > b['x_mm']
+    assert all(p['gcode'].endswith('G94\nM2\n') for p in (first,end))
+    for override,message in [
+        ({'end_joint':'chain_drive_dropout'},'stesso tubo'),
+        ({'joint':'seat_left_seat','end_joint':'seat_left_dropout'},'fodero curvo'),
+        ({'machine':{**machine,'x_range_mm':[400,500]}},'corsa dichiarata'),
+    ]:
+        with pytest.raises(native_runtime.NativeCoreError,match=message):
+            native_runtime.run('frame.miter_cnc',{**request,**override})
+
+
+def test_main_triangle_pair_accepts_head_override_at_either_end():
+    document = load(ROAD)
+    document['geometry'].update(seat_joint_inset=25,tube_overrides={
+        'top_tube':{'source':'Round CNC witness','stock_length_mm':700,'stations':[
+            {'s_mm':s,'kind':'round','width_mm':28,'height_mm':28,'wall_mm':.8} for s in (0,700)]}})
+    machine = {**load(PROFILE),'x_range_mm':[-30,650]}
+    for ids in [('top_seat','top_head'),('top_head','top_seat')]:
+        result = native_runtime.run('frame.miter_cnc',{'document':document,
+            'joint':ids[0],'end_joint':ids[1],'machine':machine,'head_diameters_mm':[55,50]})
+        assert [p['joint'] for p in result['programs']] == list(ids)
+        assert result['datum_span_mm'] == pytest.approx(532.6168427)
+
+
+@pytest.mark.asyncio
+async def test_paired_cli_and_mcp_export_each_program_independently(tmp_path):
+    document = ROAD.with_name('dropout_miters.json')
+    machine = {**load(PROFILE),'x_range_mm':[-30,500]}
+    machine_file = tmp_path/'machine.json'
+    machine_file.write_text(json.dumps(machine))
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli = [sys.executable,'-m','bikecraft.cli','miter-cnc',str(document),'chain_left_bb',
+           '--end-joint','chain_left_dropout','--machine',str(machine_file)]
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = decode_result(await session.call_tool('frame_miter_cnc',{
+            'document':load(document),'joint':'chain_left_bb','end_joint':'chain_left_dropout','machine':machine}))
+        for mode, program in zip(('gcode','end-gcode'),response['programs'],strict=True):
+            assert subprocess.check_output([*cli,'--format',mode],env=env,text=True)==program['gcode']

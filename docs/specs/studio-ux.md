@@ -542,6 +542,8 @@ Verificati tastiera, errore e recupero, limite della larghezza manubrio, downloa
 
 **Tubi e costruzione → Sgolature → Simula percorso CNC** apre un dialogo separato. La giunzione e il profilo macchina sono in primo piano, con un esempio scaricabile. Il calcolo porta il focus al grafico e mostra contorno, centro utensile, corse e tempo di avanzamento stimato. I download compaiono disponibili dopo un calcolo riuscito e si disabilitano al cambio di giunzione o profilo. Un errore di corsa permette di ricaricare il profilo nello stesso dialogo. Chiudi riporta il focus al comando.
 
+**Entrambe le estremità** parte chiuso e propone solo il capo opposto compatibile con un tubo diritto. Per i foderi curvi resta la simulazione locale del capo selezionato. Dopo un calcolo in coppia, **Estremità visualizzata** cambia grafico e programma da scaricare. Il rapporto JSON conserva entrambi. Il percorso è verificato da tastiera, con corsa insufficiente e recupero, su desktop, a 390 px e al 200% di zoom reale. [Contratto](miter-cnc.md)
+
 Verificati tastiera, errore e recupero, download, invalidazione dell’anteprima, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](miter-cnc.md) · [Dialogo a 390 px](../images/miter-cnc-mobile.png)
 
 ### Fit assistito

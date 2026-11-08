@@ -6,7 +6,7 @@ In Studio aprire **Tubi e costruzione → Sgolature → Simula percorso CNC**. S
 bikecraft miter-cnc progetto.json top_head --machine macchina.json --format gcode
 ```
 
-Il comando senza `--format gcode` restituisce il rapporto JSON. Il tool MCP `frame_miter_cnc` accetta `document`, `joint`, `machine` e l’override facoltativo `head_diameters_mm`. I tre canali usano lo stesso motore Rust.
+Il comando senza `--format gcode` restituisce il rapporto JSON. Il tool MCP `frame_miter_cnc` accetta `document`, `joint`, `machine`, l’override facoltativo `head_diameters_mm` e la seconda giunzione facoltativa `end_joint`. I tre canali usano lo stesso motore Rust.
 
 ## Profilo macchina
 
@@ -24,8 +24,20 @@ Usare il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-exampl
 
 ## Calcolo e perimetro
 
-Il percorso copre una singola estremità di un tubo tondo rettilineo con 720 segmenti su un giro. La traccia prende la profondità maggiore tra il contorno interno e quello esterno a ogni campione. La compensazione modella l’utensile come un disco sullo sviluppo della superficie esterna. Il margine del rapporto tutela l’interpolazione lineare rispetto al contorno campionato. I profili incompleti, il contatto sul bordo del bersaglio e le corse insufficienti bloccano l’export.
+Ogni programma copre un giro di 720 segmenti su un’estremità tonda. Per i foderi lo zero locale parte dall’attacco selezionato, con X lungo il tratto terminale diritto verso l’interno del fodero. Il rapporto conserva gli assi e la cucitura della dima. Una curva fuori dal tratto terminale può essere simulata con questa posa locale, con l’ingombro dell’intero tubo in rotazione da verificare. Le estremità lato forcellino usano l’inviluppo o il settore dichiarato nel progetto.
+
+La traccia prende la profondità maggiore tra il contorno interno e quello esterno a ogni campione. La compensazione modella l’utensile come un disco sullo sviluppo della superficie esterna. Il margine del rapporto tutela l’interpolazione lineare rispetto al contorno campionato. I profili incompleti, il contatto sul bordo del bersaglio e le corse insufficienti bloccano l’export.
 
 Il programma imposta unità metriche, modo assoluto, G54 e traiettoria esatta G61. Dopo una pausa M0, un rapido X/A raggiunge il primo punto. Ogni segmento G1 usa l’avanzamento a tempo inverso G93, limitato da sviluppo, X e A. La stima riguarda i soli tratti G1, senza accelerazioni, rapido o attese. [Riferimento LinuxCNC](https://linuxcnc.org/docs/stable/html/gcode/g-code.html#sec:G93-G94-G95-Mode)
 
-Il file non imposta gli offset reali, la quota Z, il mandrino o il cambio utensile. Restano l’allineamento di entrambe le estremità, i cicli di ingresso e uscita, le forature, gli altri dialetti macchina e le prove sul controller con attrezzaggio reale. Il confronto con BikeCAD Pro si basa sulla guida pubblica. [Guida CNC di BikeCAD](https://www.bikecad.ca/cnc)
+### Entrambe le estremità
+
+In Studio aprire **Entrambe le estremità** e scegliere il giunto opposto dello stesso tubo diritto. Il primo giunto stabilisce zero X, cucitura e versi dal profilo macchina. Il secondo zero X è spostato della distanza fra le origini delle dime, con il verso di profondità opposto. La fase A segue la stessa cucitura fisica. BikeCraft rifiuta profili sovrapposti, assi disallineati e corse insufficienti su una delle due estremità. Per l’esempio del fodero sinistro serve una corsa X che raggiunga anche il capo a circa 392 mm.
+
+```sh
+bikecraft miter-cnc progetto.json chain_left_bb --end-joint chain_left_dropout --machine macchina.json
+```
+
+Il rapporto contiene due elementi in `programs` e la distanza tra le origini in `datum_span_mm`. Selezionare **Estremità visualizzata** per scaricare il programma corrispondente. In CLI usare `--format gcode` per il primo capo e `--format end-gcode` per il secondo. Ogni file termina con M2 e ha una pausa iniziale. Per un fodero curvo calcolare separatamente i due capi, con riferimenti locali.
+
+La simulazione lascia all’attrezzaggio reale offset, quota Z, mandrino, cambio utensile e riposizionamento. Restano i cicli di ingresso e uscita, le forature, gli altri dialetti macchina e le prove sul controller. Il confronto con BikeCAD Pro si basa sulla guida pubblica. [Guida CNC di BikeCAD](https://www.bikecad.ca/cnc)

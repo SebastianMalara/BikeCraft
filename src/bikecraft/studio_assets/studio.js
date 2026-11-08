@@ -570,6 +570,7 @@ const workshop = bindWorkshop({
 });
 const miterCnc = bindMiterCnc({
   entry: $("#open-miter-cnc"), dialog: $("#miter-cnc-dialog"), current: () => documentState, download,
+  rearTriangle: () => lastResult?.rear_triangle,
   request: async payload => {
     try {
       return await core.request(++revision, {operation:"frame.miter_cnc", payload, resultOnly:true});

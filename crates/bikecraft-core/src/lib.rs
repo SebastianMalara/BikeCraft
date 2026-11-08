@@ -260,7 +260,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         "frame.workshop" => &["document", "setup"],
-        "frame.miter_cnc" => &["document", "joint", "head_diameters_mm", "machine"],
+        "frame.miter_cnc" => &[
+            "document",
+            "joint",
+            "end_joint",
+            "head_diameters_mm",
+            "machine",
+        ],
         "frame.miter" => &[
             "document",
             "joint",
@@ -391,6 +397,33 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 .transpose()?;
             if operation == "frame.miter_cnc" {
                 let machine = object_member(p, "machine")?;
+                if let Some(value) = p.get("end_joint") {
+                    let end = value.as_str().ok_or_else(|| {
+                        CoreError::validation("Expected a second joint identifier")
+                    })?;
+                    if diameters.is_some() && ![joint, end].iter().any(|id| id.ends_with("_head")) {
+                        return Err(CoreError::validation(
+                            "Head diameters apply only to head joints",
+                        ));
+                    }
+                    let frame = geometry::solve(&spec, resources)?;
+                    let study = |id: &str| {
+                        miters::study_resolved(
+                            &spec,
+                            &frame,
+                            id,
+                            if id.ends_with("_head") {
+                                diameters
+                            } else {
+                                None
+                            },
+                            false,
+                            None,
+                            false,
+                        )
+                    };
+                    return miter_cnc::postprocess_pair(&study(joint)?, &study(end)?, machine);
+                }
                 let study = miters::study(&spec, resources, joint, diameters, false, None)?;
                 return miter_cnc::postprocess(&study, machine);
             }

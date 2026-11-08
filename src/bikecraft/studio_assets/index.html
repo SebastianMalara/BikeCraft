@@ -1638,7 +1638,7 @@
 
   <dialog id="miter-cnc-dialog" aria-labelledby="cnc-heading">
     <h2 id="cnc-heading">Simulazione CNC della sgolatura</h2>
-    <p>Backplot LinuxCNC su X e A per una singola estremità tonda. Verifica con la macchina e l’attrezzaggio prima di produrre.</p>
+    <p>Backplot LinuxCNC su X e A per estremità tonde. Verifica con la macchina e l’attrezzaggio prima di produrre.</p>
     <form>
       <fieldset id="cnc-controls">
         <label>Giunzione<select id="cnc-joint">
@@ -1647,7 +1647,22 @@
           <option value="down_head">Obliquo → sterzo</option>
           <option value="down_bb">Obliquo → movimento</option>
           <option value="down_bb_seat">Obliquo → movimento e piantone</option>
+          <optgroup id="cnc-rear-joints" label="Foderi" disabled hidden>
+            <option value="seat_left_seat">Fodero alto sinistro → piantone</option>
+            <option value="seat_drive_seat">Fodero alto destro → piantone</option>
+            <option value="chain_left_bb">Fodero basso sinistro → movimento</option>
+            <option value="chain_drive_bb">Fodero basso destro → movimento</option>
+            <option value="seat_left_dropout">Fodero alto sinistro → forcellino</option>
+            <option value="seat_drive_dropout">Fodero alto destro → forcellino</option>
+            <option value="chain_left_dropout">Fodero basso sinistro → forcellino</option>
+            <option value="chain_drive_dropout">Fodero basso destro → forcellino</option>
+          </optgroup>
         </select></label>
+        <details id="cnc-pair" class="advanced-controls">
+          <summary>Entrambe le estremità</summary>
+          <label>Seconda estremità<select id="cnc-end-joint"></select></label>
+          <p>Usa lo stesso zero X/A. Il profilo macchina deve coprire entrambe le posizioni sul tubo diritto.</p>
+        </details>
         <label>Profilo macchina JSON<input id="cnc-profile" type="file" accept=".json,application/json"></label>
         <p><a href="/miter-cnc-example.json" download>Scarica un profilo di esempio</a></p>
         <button id="cnc-calculate" class="primary" type="submit" disabled>Calcola percorso</button>
@@ -1657,9 +1672,11 @@
     <p id="cnc-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
     <section id="cnc-result" aria-labelledby="cnc-result-title" hidden>
       <h3 id="cnc-result-title" tabindex="-1">Sviluppo del contorno</h3>
+      <label id="cnc-program-row" hidden>Estremità visualizzata<select id="cnc-program"></select></label>
       <svg id="cnc-plot" viewBox="0 0 500 165" role="img" aria-label="Contorno nominale e traiettoria del centro utensile"></svg>
       <p><span class="cnc-key-cut">Contorno</span> · <span class="cnc-key-center">Centro utensile</span></p>
       <p id="cnc-summary"></p>
+      <p id="cnc-setup" hidden></p>
     </section>
     <div class="actions">
       <button id="cnc-close" type="button">Chiudi</button>

@@ -114,6 +114,9 @@ def main():
     add('miter-left-dropout', 'frame.miter', {'document':dropout_miters,'joint':'seat_left_dropout','template_format':'pdf'})
     add('miter-drive-dropout', 'frame.miter', {'document':dropout_miters,'joint':'chain_drive_dropout','template_format':'dxf'})
     add('workshop-dropout-miters', 'frame.workshop', {'document':dropout_miters})
+    add('cnc-bent-stay-terminal', 'frame.miter_cnc', {'document':dropout_miters,'joint':'seat_left_dropout','machine':machine})
+    add('cnc-paired-chainstay', 'frame.miter_cnc', {'document':dropout_miters,'joint':'chain_left_bb',
+        'end_joint':'chain_left_dropout','machine':{**machine,'x_range_mm':[-30,500]}})
     flange_miters = copy.deepcopy(dropout_miters)
     rear = flange_miters['geometry']['rear_triangle']
     cylinder = rear['dropouts']['hoods'].pop('left')

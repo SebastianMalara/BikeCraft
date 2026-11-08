@@ -1,5 +1,9 @@
 //! Postprocess a sampled round-tube miter into a LinuxCNC X/A backplot.
-use crate::{CoreError, CoreResult};
+use crate::{
+    geometry::{dot, norm, scale, sub},
+    interfaces::vector,
+    CoreError, CoreResult,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fmt::Write;
@@ -100,11 +104,6 @@ struct Point {
 }
 
 pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
-    if study["source"]["study_scope"].is_string() {
-        return Err(CoreError::geometry(
-            "Il postprocessore X/A non gestisce i foderi del carro.",
-        ));
-    }
     let machine = Machine::read(profile)?;
     let diameter = study["source"]["diameter_mm"].as_f64().ok_or_else(|| {
         CoreError::geometry(
@@ -179,9 +178,18 @@ pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
     }
     let mut program = String::from(
         "(BIKECRAFT X/A SIMULATION ONLY - VERIFY FIXTURE AND OFFSETS)\n\
-         (No Z motion, spindle start, tool selection or work offset setup)\n\
-         G21 G90 G54 G40 G49 G80 G61 G94\nM0\n",
+         (No Z motion, spindle start, tool selection or work offset setup)\n",
     );
+    let joint = study["joint"].as_str().expect("resolved joint");
+    let scope = study["source"]["study_scope"].as_str();
+    if scope.is_some() {
+        writeln!(
+            program,
+            "(Joint {joint} - align the straight terminal segment with X)"
+        )
+        .unwrap();
+    }
+    program.push_str("G21 G90 G54 G40 G49 G80 G61 G94\nM0\n");
     let first = &points[0];
     writeln!(program, "G0 X{:.6} A{:.6}\nG93", first.x_mm, first.a_deg).unwrap();
     let mut minutes = 0.;
@@ -203,17 +211,98 @@ pub(crate) fn postprocess(study: &Value, profile: &Value) -> CoreResult<Value> {
         writeln!(program, "G1 X{:.6} A{:.6} F{feed:.6}", to.x_mm, to.a_deg).unwrap();
     }
     program.push_str("G94\nM2\n");
-    let joint = study["joint"].as_str().expect("resolved joint");
     Ok(json!({
         "joint":joint,"scope":"simulation_only","machine":machine,
         "source":study["source"],"diameter_mm":diameter,"wrap_mm":wrap,
         "interpolation_margin_mm":interpolation_margin,"contour_feed_minutes":minutes,
         "points":points,"gcode":program,"filename":format!("bikecraft-{joint}-sim.ngc"),
         "limitations":[
-            "Una sola estremità di un tubo tondo rettilineo.",
+            if scope.is_some() {"Riferimento locale sul tratto rettilineo terminale. La simulazione non verifica l’ingombro in rotazione del resto del fodero."}
+            else {"Una sola estremità di un tubo tondo rettilineo."},
             "Compensazione nel piano sviluppato su un contorno campionato.",
             "Serve una simulazione con attrezzaggio, utensile, macchina e offset reali prima di produrre."
         ]
+    }))
+}
+
+pub(crate) fn postprocess_pair(
+    first: &Value,
+    second: &Value,
+    profile: &Value,
+) -> CoreResult<Value> {
+    let a = &first["source"];
+    let b = &second["source"];
+    if a["role"] != b["role"] || first["joint"] == second["joint"] {
+        return Err(CoreError::geometry(
+            "Scegli due estremità opposte dello stesso tubo.",
+        ));
+    }
+    for source in [a, b] {
+        if let (Some(segment), Some(length)) = (
+            source["straight_span_mm"].as_f64(),
+            source["declared_stay_length_mm"].as_f64(),
+        ) {
+            if segment < length - 1e-6 {
+                return Err(CoreError::geometry(
+                    "Per un fodero curvo simula le due estremità separatamente, con riferimenti locali.",
+                ));
+            }
+        }
+    }
+    let axis = vector(&a["inward_axis"])?;
+    let delta = sub(vector(&b["origin_mm"])?, vector(&a["origin_mm"])?);
+    let span = dot(delta, axis);
+    let same_seam = dot(vector(&a["seam_direction"])?, vector(&b["seam_direction"])?);
+    let clock = dot(
+        vector(&a["quarter_turn_direction"])?,
+        vector(&b["quarter_turn_direction"])?,
+    );
+    if span <= 0.
+        || norm(sub(delta, scale(axis, span))) > 1e-6
+        || dot(axis, vector(&b["inward_axis"])?) > -1. + 1e-8
+        || same_seam < 1. - 1e-8
+        || clock.abs() < 1. - 1e-8
+    {
+        return Err(CoreError::geometry(
+            "Le due estremità non condividono asse e cucitura di un tubo diritto.",
+        ));
+    }
+    let start = postprocess(first, profile)?;
+    let machine = Machine::read(profile)?;
+    let mut end_profile = profile.clone();
+    end_profile["x_origin_mm"] = json!(machine.x_origin_mm + f64::from(machine.x_direction) * span);
+    end_profile["x_direction"] = json!(-machine.x_direction);
+    if clock < 0. {
+        end_profile["a_direction"] = json!(-machine.a_direction);
+    }
+    let end = postprocess(second, &end_profile)?;
+    if (start["diameter_mm"].as_f64().unwrap() - end["diameter_mm"].as_f64().unwrap()).abs() > 1e-8
+    {
+        return Err(CoreError::geometry(
+            "Le due estremità devono avere lo stesso diametro esterno.",
+        ));
+    }
+    let first_points = start["points"].as_array().unwrap();
+    let last_points = end["points"].as_array().unwrap();
+    for (index, point) in first_points.iter().enumerate() {
+        let other = &last_points[if clock < 0. {
+            last_points.len() - 1 - index
+        } else {
+            index
+        }];
+        if point["cut_axial_mm"].as_f64().unwrap() + other["cut_axial_mm"].as_f64().unwrap()
+            >= span - 1e-6
+        {
+            return Err(CoreError::geometry(
+                "I due profili si sovrappongono sul tubo.",
+            ));
+        }
+    }
+    Ok(json!({
+        "scope":"simulation_only", "joint":first["joint"], "end_joint":second["joint"],
+        "datum_span_mm":span, "programs":[start,end],
+        "limitations":["Due programmi separati con riferimenti X/A comuni.",
+            "Verificare serraggio, rotazione, corsa e riposizionamento sull’attrezzaggio reale."]
     }))
 }
 

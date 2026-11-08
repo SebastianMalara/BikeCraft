@@ -161,6 +161,7 @@ class FrameMiter(DocumentPayload):
 class FrameMiterCnc(DocumentPayload):
     joint: MiterCncJoint
     machine: dict
+    end_joint: MiterCncJoint | None = None
     head_diameters_mm: tuple[float, float] | None = None
 
 
