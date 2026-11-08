@@ -15,6 +15,7 @@ pub(crate) enum Language {
     De,
     Es,
     Fr,
+    Pt,
 }
 impl Language {
     pub(crate) fn parse(value: Option<&Value>) -> CoreResult<Self> {
@@ -25,8 +26,9 @@ impl Language {
             Some(v) if v == "de" => Ok(Self::De),
             Some(v) if v == "es" => Ok(Self::Es),
             Some(v) if v == "fr" => Ok(Self::Fr),
+            Some(v) if v == "pt" => Ok(Self::Pt),
             _ => Err(CoreError::validation(
-                "Template language must be it, en, de, es or fr",
+                "Template language must be it, en, de, es, fr or pt",
             )),
         }
     }
@@ -37,6 +39,7 @@ impl Language {
         de: &'a str,
         es: &'a str,
         fr: &'a str,
+        pt: &'a str,
     ) -> &'a str {
         match self {
             Self::It => it,
@@ -44,11 +47,12 @@ impl Language {
             Self::De => de,
             Self::Es => es,
             Self::Fr => fr,
+            Self::Pt => pt,
         }
     }
     fn number(self, value: f64, digits: usize) -> String {
         let text = format!("{value:.digits$}");
-        if matches!(self, Self::De | Self::Es | Self::Fr) {
+        if matches!(self, Self::De | Self::Es | Self::Fr | Self::Pt) {
             text.replace('.', ",")
         } else {
             text
@@ -66,6 +70,7 @@ impl Language {
                 "Oberrohr → Steuerrohr",
                 "Tubo superior → tubo de dirección",
                 "Tube supérieur → douille de direction",
+                "Tubo superior → tubo de direção",
             ),
             "top_seat" => self.choose(
                 original,
@@ -73,6 +78,7 @@ impl Language {
                 "Oberrohr → Sitzrohr",
                 "Tubo superior → tubo del sillín",
                 "Tube supérieur → tube de selle",
+                "Tubo superior → tubo do selim",
             ),
             "down_head" => self.choose(
                 original,
@@ -80,6 +86,7 @@ impl Language {
                 "Unterrohr → Steuerrohr",
                 "Tubo diagonal → tubo de dirección",
                 "Tube diagonal → douille de direction",
+                "Tubo diagonal → tubo de direção",
             ),
             "down_bb" => self.choose(
                 original,
@@ -87,6 +94,7 @@ impl Language {
                 "Unterrohr → Tretlagergehäuse",
                 "Tubo diagonal → caja del pedalier",
                 "Tube diagonal → boîtier de pédalier",
+                "Tubo diagonal → caixa do movimento pedaleiro",
             ),
             "down_bb_seat" => self.choose(
                 original,
@@ -94,6 +102,7 @@ impl Language {
                 "Unterrohr → Tretlagergehäuse und Sitzrohr",
                 "Tubo diagonal → caja del pedalier y tubo del sillín",
                 "Tube diagonal → boîtier et tube de selle",
+                "Tubo diagonal → caixa do movimento pedaleiro e tubo do selim",
             ),
             "seat_left_seat" => self.choose(
                 original,
@@ -101,6 +110,7 @@ impl Language {
                 "Linke Sitzstrebe → Sitzrohr",
                 "Tirante izquierdo → tubo del sillín",
                 "Hauban gauche → tube de selle",
+                "Escora superior esquerda → tubo do selim",
             ),
             "seat_drive_seat" => self.choose(
                 original,
@@ -108,6 +118,7 @@ impl Language {
                 "Rechte Sitzstrebe → Sitzrohr",
                 "Tirante derecho → tubo del sillín",
                 "Hauban droit → tube de selle",
+                "Escora superior direita → tubo do selim",
             ),
             "chain_left_bb" => self.choose(
                 original,
@@ -115,6 +126,7 @@ impl Language {
                 "Linke Kettenstrebe → Tretlagergehäuse",
                 "Vaina izquierda → caja del pedalier",
                 "Base gauche → boîtier de pédalier",
+                "Escora inferior esquerda → caixa do movimento pedaleiro",
             ),
             "chain_drive_bb" => self.choose(
                 original,
@@ -122,6 +134,7 @@ impl Language {
                 "Rechte Kettenstrebe → Tretlagergehäuse",
                 "Vaina derecha → caja del pedalier",
                 "Base droite → boîtier de pédalier",
+                "Escora inferior direita → caixa do movimento pedaleiro",
             ),
             "seat_left_dropout" => self.choose(
                 original,
@@ -129,6 +142,7 @@ impl Language {
                 "Linke Sitzstrebe → Ausfallende",
                 "Tirante izquierdo → puntera",
                 "Hauban gauche → patte",
+                "Escora superior esquerda → punteira",
             ),
             "seat_drive_dropout" => self.choose(
                 original,
@@ -136,6 +150,7 @@ impl Language {
                 "Rechte Sitzstrebe → Ausfallende",
                 "Tirante derecho → puntera",
                 "Hauban droit → patte",
+                "Escora superior direita → punteira",
             ),
             "chain_left_dropout" => self.choose(
                 original,
@@ -143,6 +158,7 @@ impl Language {
                 "Linke Kettenstrebe → Ausfallende",
                 "Vaina izquierda → puntera",
                 "Base gauche → patte",
+                "Escora inferior esquerda → punteira",
             ),
             "chain_drive_dropout" => self.choose(
                 original,
@@ -150,6 +166,7 @@ impl Language {
                 "Rechte Kettenstrebe → Ausfallende",
                 "Vaina derecha → puntera",
                 "Base droite → patte",
+                "Escora inferior direita → punteira",
             ),
             "chain_bridge_drive" => self.choose(
                 original,
@@ -157,6 +174,7 @@ impl Language {
                 "Kettenstrebenbrücke → rechte Strebe",
                 "Puente de vainas → vaina del lado de la transmisión",
                 "Pontet de bases → base côté transmission",
+                "Ponte inferior → escora do lado da transmissão",
             ),
             "chain_bridge_left" => self.choose(
                 original,
@@ -164,6 +182,7 @@ impl Language {
                 "Kettenstrebenbrücke → linke Strebe",
                 "Puente de vainas → vaina izquierda",
                 "Pontet de bases → base gauche",
+                "Ponte inferior → escora esquerda",
             ),
             "seat_bridge_drive" => self.choose(
                 original,
@@ -171,6 +190,7 @@ impl Language {
                 "Sitzstrebenbrücke → rechte Strebe",
                 "Puente de tirantes → tirante del lado de la transmisión",
                 "Pontet de haubans → hauban côté transmission",
+                "Ponte superior → escora do lado da transmissão",
             ),
             "seat_bridge_left" => self.choose(
                 original,
@@ -178,6 +198,7 @@ impl Language {
                 "Sitzstrebenbrücke → linke Strebe",
                 "Puente de tirantes → tirante izquierdo",
                 "Pontet de haubans → hauban gauche",
+                "Ponte superior → escora esquerda",
             ),
             _ => original,
         }
@@ -369,7 +390,7 @@ impl<'a> Template<'a> {
                     format!(
                         "{} {} / {} mm",
                         self.language
-                            .choose("Cono", "Cone", "Konus", "Cono", "Cône"),
+                            .choose("Cono", "Cone", "Konus", "Cono", "Cône", "Cone"),
                         self.language.number(a, 2),
                         self.language.number(b, 2)
                     )
@@ -381,7 +402,8 @@ impl<'a> Template<'a> {
                             "Diameter",
                             "Durchmesser",
                             "Diámetro",
-                            "Diamètre"
+                            "Diamètre",
+                            "Diâmetro"
                         ),
                         self.language.number(width, 2)
                     )
@@ -393,7 +415,8 @@ impl<'a> Template<'a> {
                             "Section",
                             "Querschnitt",
                             "Sección",
-                            "Section"
+                            "Section",
+                            "Secção"
                         ),
                         self.language.number(width, 2),
                         self.language.number(height, 2)
@@ -429,6 +452,7 @@ impl<'a> Template<'a> {
             "Ausklinkschablone",
             "Plantilla de entallado",
             "Gabarit de grugeage",
+            "Molde de recorte",
         );
         let legend = language.choose(
             "Esterno continuo · interno tratteggiato · stampa al 100%",
@@ -436,6 +460,7 @@ impl<'a> Template<'a> {
             "Außen durchgezogen · innen gestrichelt · bei 100 % drucken",
             "Exterior continuo · interior discontinuo · imprimir al 100 %",
             "Ext. plein · int. pointillé · imprimer à 100 %",
+            "Ext. contínuo · int. tracejado · imprimir a 100 %",
         );
         let edge = language.choose(
             "Il profilo raggiunge un bordo del tubo bersaglio.",
@@ -443,15 +468,17 @@ impl<'a> Template<'a> {
             "Das Profil erreicht eine Kante des Anschlussrohrs.",
             "El perfil alcanza un borde del tubo de unión.",
             "Le profil atteint un bord du tube à assembler.",
+            "O perfil atinge um bordo do tubo a unir.",
         );
-        let top = language.choose("Alto", "Top", "Oben", "Arriba", "Haut");
-        let bottom_label = language.choose("Basso", "Bottom", "Unten", "Abajo", "Bas");
+        let top = language.choose("Alto", "Top", "Oben", "Arriba", "Haut", "Topo");
+        let bottom_label = language.choose("Basso", "Bottom", "Unten", "Abajo", "Bas", "Fundo");
         let ruler_label = language.choose(
             "Controllo stampa · 100 mm",
             "Print check · 100 mm",
             "Druckkontrolle · 100 mm",
             "Control de impresión · 100 mm",
             "Contrôle d’impression · 100 mm",
+            "Controlo de impressão · 100 mm",
         );
         let paper_width = width.max(115.) + 20.;
         let paper_height = depth + 66.;
@@ -518,7 +545,8 @@ impl<'a> Template<'a> {
                     "Conical sector · Extent",
                     "Konusabwicklung · Breite",
                     "Sector cónico · Anchura",
-                    "Secteur conique · Largeur"
+                    "Secteur conique · Largeur",
+                    "Setor cónico · Largura"
                 ),
                 self.language.number(self.width, 3)
             )
@@ -530,7 +558,8 @@ impl<'a> Template<'a> {
                     "Outer development ·",
                     "Außenabwicklung ·",
                     "Desarrollo exterior ·",
-                    "Développé extérieur ·"
+                    "Développé extérieur ·",
+                    "Desenvolvimento exterior ·"
                 ),
                 self.language.number(self.width, 3)
             )
@@ -590,7 +619,10 @@ impl<'a> Template<'a> {
         pdf.document_info(info).title(TextStr(self.label));
         let mut font_definition = pdf.type1_font(font);
         font_definition.base_font(Name(b"Helvetica"));
-        if matches!(self.language, Language::De | Language::Es | Language::Fr) {
+        if matches!(
+            self.language,
+            Language::De | Language::Es | Language::Fr | Language::Pt
+        ) {
             font_definition.encoding_predefined(Name(b"WinAnsiEncoding"));
         }
         font_definition.finish();
@@ -636,8 +668,14 @@ impl<'a> Template<'a> {
             &format!(
                 "{}  |  {} {}  |  {}  |  {}",
                 tiles.paper.id().to_ascii_uppercase(),
-                self.language
-                    .choose("Grezzo", "Stock", "Rohling", "Tubo en bruto", "Tube brut"),
+                self.language.choose(
+                    "Grezzo",
+                    "Stock",
+                    "Rohling",
+                    "Tubo en bruto",
+                    "Tube brut",
+                    "Tubo em bruto"
+                ),
                 stock,
                 section,
                 if self.cone_diameters.is_some() {
@@ -648,7 +686,8 @@ impl<'a> Template<'a> {
                             "Conical sector - Extent",
                             "Konusabwicklung - Breite",
                             "Sector cónico - Anchura",
-                            "Secteur conique - Largeur"
+                            "Secteur conique - Largeur",
+                            "Setor cónico - Largura"
                         ),
                         self.language.number(self.width, 3)
                     )
@@ -660,7 +699,8 @@ impl<'a> Template<'a> {
                             "Development",
                             "Abwicklung",
                             "Desarrollo",
-                            "Développé"
+                            "Développé",
+                            "Desenvolvimento"
                         ),
                         self.language.number(self.width, 3)
                     )
@@ -678,6 +718,7 @@ impl<'a> Template<'a> {
                 "Außen durchgezogen / innen gestrichelt. Bei 100 % drucken.",
                 "Exterior continuo / interior discontinuo. Imprima al 100 %.",
                 "Extérieur en trait plein / intérieur en pointillés. Imprimez à 100 %.",
+                "Exterior contínuo / interior tracejado. Imprima a 100 %.",
             ),
         );
         if self.touches_edge {
@@ -692,6 +733,7 @@ impl<'a> Template<'a> {
                     "Das Profil erreicht eine Kante des Anschlussrohrs.",
                     "El perfil alcanza un borde del tubo de unión.",
                     "Le profil atteint un bord du tube à assembler.",
+                    "O perfil atinge um bordo do tubo a unir.",
                 ),
             );
         }
@@ -704,13 +746,13 @@ impl<'a> Template<'a> {
                 &format!(
                     "{} {}/{}   R{} C{}   {} X {} / Z {} mm",
                     self.language
-                        .choose("Foglio", "Sheet", "Blatt", "Hoja", "Feuille"),
+                        .choose("Foglio", "Sheet", "Blatt", "Hoja", "Feuille", "Folha"),
                     index + 1,
                     tiles.count(),
                     row + 1,
                     col + 1,
                     self.language
-                        .choose("Origine", "Origin", "Ursprung", "Origen", "Origine"),
+                        .choose("Origine", "Origin", "Ursprung", "Origen", "Origine", "Origem"),
                     self.language.number(x0, 2),
                     self.language.number(y0, 2),
                 ),
@@ -742,17 +784,17 @@ impl<'a> Template<'a> {
             (
                 0,
                 self.language
-                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT"),
+                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
             ),
             (
                 2,
                 self.language
-                    .choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS"),
+                    .choose("BASSO", "BOTTOM", "UNTEN", "ABAJO", "BAS", "FUNDO"),
             ),
             (
                 4,
                 self.language
-                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT"),
+                    .choose("ALTO", "TOP", "OBEN", "ARRIBA", "HAUT", "TOPO"),
             ),
         ] {
             let x = self.clock[index][0][0];
@@ -781,6 +823,7 @@ impl<'a> Template<'a> {
                     "Passkreuze benachbarter Blätter ausrichten. Überlappung 15 mm.",
                     "Alinee las cruces de hojas contiguas. Solape de 15 mm.",
                     "Alignez les croix des feuilles adjacentes. Recouvrement de 15 mm.",
+                    "Alinhe as cruzes das folhas adjacentes. Sobreposição de 15 mm.",
                 ),
             );
         }
@@ -800,6 +843,7 @@ impl<'a> Template<'a> {
                 "Druckkontrolle: 100 mm",
                 "Control de impresión: 100 mm",
                 "Contrôle d’impression : 100 mm",
+                "Controlo de impressão: 100 mm",
             ),
         );
         content.finish()
@@ -807,7 +851,10 @@ impl<'a> Template<'a> {
 
     fn pdf_text(&self, content: &mut Content, x: f64, y: f64, size: f32, text: &str) {
         let win_ansi;
-        let bytes = if matches!(self.language, Language::De | Language::Es | Language::Fr) {
+        let bytes = if matches!(
+            self.language,
+            Language::De | Language::Es | Language::Fr | Language::Pt
+        ) {
             win_ansi = text
                 .chars()
                 .map(|character| match character {
