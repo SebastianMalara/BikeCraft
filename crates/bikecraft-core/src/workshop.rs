@@ -561,6 +561,36 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
         };
         rows.push(row);
     }
+    for (role, start_joint, end_joint) in [
+        ("chain_bridge", "chain_bridge_drive", "chain_bridge_left"),
+        ("seat_bridge", "seat_bridge_drive", "seat_bridge_left"),
+    ] {
+        let bridge = &frame["rear_triangle"]["bridges"][role];
+        if bridge.is_null() {
+            continue;
+        }
+        let chord = norm(sub(
+            vector(&bridge["end_mm"])?,
+            vector(&bridge["start_mm"])?,
+        ));
+        let length = bridge["length_mm"].as_f64().unwrap();
+        let mut row = Member::new(role, "declared_path", chord, length);
+        let mut reports = Vec::new();
+        for joint in [start_joint, end_joint] {
+            match miters::study_resolved(spec, frame, joint, None, false, None, false) {
+                Ok(report) => {
+                    row.cuts.push(Cut::modeled(joint, &report)?);
+                    reports.push(report);
+                }
+                Err(e) if e.code == "geometry_error" => row.cuts.push(Cut::unsupported(joint)),
+                Err(e) => return Err(e),
+            }
+        }
+        if let [start, end] = reports.as_slice() {
+            row.finished = finished(length, &row.cuts, start, end);
+        }
+        rows.push(row);
+    }
     Ok(rows)
 }
 
@@ -671,6 +701,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             "chainstay_drive" => "chain_drive_dropout",
             "seatstay_left" => "seat_left_dropout",
             "seatstay_drive" => "seat_drive_dropout",
+            "chain_bridge" => "chain_bridge_left",
+            "seat_bridge" => "seat_bridge_left",
             _ => "",
         };
         let start = match m.id.as_str() {
@@ -680,6 +712,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             "chainstay_drive" => "chain_drive_bb",
             "seatstay_left" => "seat_left_seat",
             "seatstay_drive" => "seat_drive_seat",
+            "chain_bridge" => "chain_bridge_drive",
+            "seat_bridge" => "seat_bridge_drive",
             _ => "",
         };
         let fields = [

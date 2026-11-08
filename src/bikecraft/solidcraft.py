@@ -535,7 +535,7 @@ def validate_rear_triangle(geometry, measurements, *, miter_cuts=None, miter_bou
         error = miters_cad.stock_bound_error(body['bbox'], bound) if bound else max(
             abs(a-b) for edge in ('min', 'max') for a,b in zip(body['bbox'][edge], expected['bbox'][edge]))
         hole = expected.get('brake_hole')
-        if hole:
+        if hole and not cuts:
             end_bbox = expected['intact_end_bbox']
             actual = body['bbox']
             stock = expected['bbox']
@@ -926,7 +926,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     miter_bounds = {name:miters_cad.stock_bounds(
                         plan['geometry']['tubes'][name], cuts, plan['geometry'].get('tubing', {}).get(name),
                     ) for name,cuts in miter_cuts.items() if name in plan['geometry']['tubes']}
-                    rear_stays = plan['geometry'].get('rear_triangle', {}).get('stays', {})
+                    rear = plan['geometry'].get('rear_triangle') or {}
+                    rear_stays = {**rear.get('stays', {}), **rear.get('bridges', {})}
                     miter_bounds.update({
                         'rear_'+role:rear_triangle_cad.miter_bounds(stay, miter_cuts['rear_'+role])
                         for role,stay in rear_stays.items() if 'rear_'+role in miter_cuts

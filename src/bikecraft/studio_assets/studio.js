@@ -595,7 +595,9 @@ const miterJoint = $("#miter-joint");
 const miterButton = $("#compute-miter");
 const miterHeadOptions = $("#miter-head-options");
 const miterRearJoints = $("#miter-rear-joints");
-const isRearMiter = () => miterRearJoints.contains(miterJoint.selectedOptions[0]);
+const miterBridgeJoints = $("#miter-bridge-joints");
+const isBridgeMiter = () => miterBridgeJoints.contains(miterJoint.selectedOptions[0]);
+const isRearMiter = () => isBridgeMiter() || miterRearJoints.contains(miterJoint.selectedOptions[0]);
 const isDropoutMiter = () => miterJoint.value.endsWith("_dropout");
 const miterHeadOverride = $("#miter-head-override");
 const miterHeadDiameters = [$("#miter-head-lower"), $("#miter-head-upper")];
@@ -702,14 +704,19 @@ miterEntry.addEventListener("click", () => {
     option.toggleAttribute("data-flange", hasFlange);
     option.hidden = option.disabled = !(hasFlange || hoods?.[option.dataset.hoodSide]);
   }
+  const straightBridge = role => rear?.bridges?.[role]?.segments[0]?.kind === "line";
+  const bridgeOptions = [...miterBridgeJoints.querySelectorAll("[data-bridge]")];
+  for (const option of bridgeOptions) option.hidden = option.disabled = !straightBridge(option.dataset.bridge);
+  miterBridgeJoints.hidden = miterBridgeJoints.disabled = bridgeOptions.every(option => option.disabled);
   if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
   miterRearBuildChoices.hidden = !hasRear;
   for (const choice of miterRearBuildChoices.querySelectorAll("input")) {
     const atDropout = choice.value.endsWith("_dropout");
+    const bridge = choice.dataset.bridge;
     const role = choice.value.slice(0, -"_dropout".length);
-    choice.disabled = !hasRear || (atDropout && rear.stays[role]?.dropout_flange?.wall_mm == null);
-    if (atDropout) choice.closest("label").hidden = choice.disabled;
+    choice.disabled = !hasRear || (bridge ? !straightBridge(bridge) : atDropout && rear.stays[role]?.dropout_flange?.wall_mm == null);
+    if (atDropout || bridge) choice.closest("label").hidden = choice.disabled;
   }
   $("#miter-rear-hint").hidden = hasRear;
   const hoodHint = $("#miter-hood-hint");
@@ -760,6 +767,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
         ? "Il calcolo non riesce a delimitare l’impronta. Controlla il diametro della flangia e l’attacco del fodero."
         : isDropoutMiter()
         ? "La sgolatura è incompleta. Controlla il cilindro d’innesto e che il taglio rientri nel tratto rettilineo finale."
+        : isBridgeMiter()
+        ? "Il contorno non si chiude sul fodero. Controlla diametri e posizione del ponticello sul tratto diritto."
         : isRearMiter()
         ? "La sgolatura è incompleta. Controlla l’attacco del fodero e che il taglio rientri nel tratto rettilineo iniziale."
         : "Il contatto è discontinuo o incompleto. Verifica diametri e posizione della giunzione.";
@@ -782,7 +791,9 @@ $("#miter-form").addEventListener("submit", async (event) => {
     const [low, high] = result.outer_depth_range_mm.map(mm.format);
     const section = result.source.outside_section;
     const conicalSource = section?.kind === "round_taper";
-    const source = isRearMiter() ? `Tratto rettilineo dal giunto ${mm.format(result.source.straight_span_mm)} mm · ` : conicalSource
+    const source = isBridgeMiter() && section?.kind === "oval"
+      ? `Ponticello ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · `
+      : isRearMiter() ? `Tratto rettilineo dal giunto ${mm.format(result.source.straight_span_mm)} mm · ` : conicalSource
       ? `Tondo rastremato ${mm.format(section.joint_diameter_mm)} → ${mm.format(section.far_diameter_mm)} mm · `
       : section ? `Ovale ${mm.format(section.width_mm)} × ${mm.format(section.height_mm)} mm · ` : "";
     const diameters = result.target.outside_diameters_mm;
@@ -814,6 +825,8 @@ $("#miter-form").addEventListener("submit", async (event) => {
       ? "Per questa dima serve un tubo diritto a sezione esterna circolare o ovale costante, oppure un tondo a conicità lineare."
       : error.message.includes("round seat target")
         ? "Per questa dima serve un piantone circolare a diametro esterno costante."
+        : error.message.includes("straight mating stay segment")
+          ? "L’attacco del ponticello è su una curva. Spostalo su un tratto diritto del fodero."
         : error.message;
   } finally {
     if (requestId === miterRevision) {

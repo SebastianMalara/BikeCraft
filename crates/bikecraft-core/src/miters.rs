@@ -605,6 +605,41 @@ fn decode_point(v: &Value) -> Point {
     std::array::from_fn(|i| v[i].as_f64().expect("resolved geometry point"))
 }
 
+fn bridge_target(
+    frame: &Value,
+    host: &str,
+    attachment: Point,
+) -> CoreResult<(Point, Point, [f64; 2], usize)> {
+    let stay = &frame["rear_triangle"]["stays"][host];
+    let segments = stay["segments"]
+        .as_array()
+        .ok_or_else(|| CoreError::geometry("Missing bridge mating stay"))?;
+    for (index, segment) in segments
+        .iter()
+        .enumerate()
+        .filter(|(_, segment)| segment["kind"] == "line")
+    {
+        let start = decode_point(&segment["start_mm"]);
+        let end = decode_point(&segment["end_mm"]);
+        let delta = sub(end, start);
+        let relative = sub(attachment, start);
+        let fraction = dot(relative, delta) / dot(delta, delta);
+        if (-EPS..=1. + EPS).contains(&fraction)
+            && norm(sub(relative, scale(delta, fraction))) <= 1e-6
+        {
+            return Ok((
+                start,
+                end,
+                [stay["diameter_mm"].as_f64().unwrap(); 2],
+                index,
+            ));
+        }
+    }
+    Err(CoreError::geometry(
+        "Bridge miters require a straight mating stay segment at the attachment",
+    ))
+}
+
 fn seat_envelope(
     spec: &FrameSpec,
     frame: &Value,
@@ -674,11 +709,24 @@ pub(crate) fn study_resolved(
         "seat_drive_dropout" => ("seat_drive", "Fodero alto destro → forcellino", true),
         "chain_left_dropout" => ("chain_left", "Fodero basso sinistro → forcellino", true),
         "chain_drive_dropout" => ("chain_drive", "Fodero basso destro → forcellino", true),
+        "seat_bridge_drive" => (
+            "seat_bridge",
+            "Ponticello alto → fodero lato trasmissione",
+            true,
+        ),
+        "seat_bridge_left" => ("seat_bridge", "Ponticello alto → fodero sinistro", true),
+        "chain_bridge_drive" => (
+            "chain_bridge",
+            "Ponticello basso → fodero lato trasmissione",
+            true,
+        ),
+        "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
     let is_head = matches!(joint, "top_head" | "down_head");
     let dropout = joint.ends_with("_dropout");
-    let reverse = is_head || dropout;
+    let bridge = role.ends_with("_bridge");
+    let reverse = is_head || dropout || (bridge && joint.ends_with("_left"));
     if role == "top_tube" && !spec.has_top_tube() {
         return Err(CoreError::geometry(
             "The standard top tube is absent from this topology",
@@ -691,10 +739,15 @@ pub(crate) fn study_resolved(
             ));
         }
     }
-    let stay = &frame["rear_triangle"]["stays"][role];
+    let stay = &frame["rear_triangle"][if bridge { "bridges" } else { "stays" }][role];
     let rear_tube;
     let tube = if rear {
         if stay.is_null() {
+            if bridge {
+                return Err(CoreError::geometry(
+                    "Bridge miters require a declared bridge",
+                ));
+            }
             return Err(CoreError::geometry(
                 "Stay miters require a declared rear triangle",
             ));
@@ -706,6 +759,11 @@ pub(crate) fn study_resolved(
             &segments[0]
         };
         if segment["kind"] != "line" {
+            if bridge {
+                return Err(CoreError::geometry(
+                    "Bridge miter templates require a straight bridge",
+                ));
+            }
             return Err(CoreError::geometry(
                 "Stay miters require a straight terminal segment",
             ));
@@ -715,9 +773,14 @@ pub(crate) fn study_resolved(
             decode_point(&segment["start_mm"]),
         ));
         let wall = stay["wall_mm"].as_f64().expect("resolved stay wall");
+        let source_id = if bridge {
+            "declared rear bridge"
+        } else {
+            "declared rear stay"
+        };
         rear_tube = json!({"start":segment["start_mm"],"end":segment["end_mm"],
             "profile":[[0.,wall],[length,wall]],
-            "stock":{"code":"DECLARED", "source_id":"declared rear stay", "od":stay["diameter_mm"]}});
+            "stock":{"code":"DECLARED", "source_id":source_id, "od":stay["diameter_mm"]}});
         &rear_tube
     } else {
         &frame["tubes"][role]
@@ -728,7 +791,9 @@ pub(crate) fn study_resolved(
     let axis = unit(sub(far, origin))?;
     let length = norm(sub(far, origin));
     let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
-    let side = if rear {
+    let side = if bridge {
+        cross(if reverse { scale(axis, -1.) } else { axis }, up)
+    } else if rear {
         let quarter = cross(axis, up);
         if quarter[1] < 0. {
             scale(quarter, -1.)
@@ -739,6 +804,22 @@ pub(crate) fn study_resolved(
         [0., 1., 0.]
     };
     let mut section = Section::round(up, side, tube["stock"]["od"].as_f64().unwrap() / 2.);
+    if bridge {
+        if let Some(normal) = stay["normal_diameter_mm"].as_f64() {
+            let first = &stay["sections"][0];
+            let radial = stay["diameter_mm"].as_f64().unwrap();
+            if normal != radial {
+                section = Section {
+                    axes: [
+                        decode_point(&first["axis_u"]),
+                        decode_point(&first["axis_v"]),
+                    ],
+                    radii: [radial / 2., normal / 2.],
+                    oval: true,
+                };
+            }
+        }
+    }
     let mut taper = 0.;
     if let Some(stock) = spec.tube_overrides.get(role) {
         let stations = frame["tubing"][role]["stations"]
@@ -804,7 +885,15 @@ pub(crate) fn study_resolved(
     };
     let flange = &stay["dropout_flange"];
     let declared_flange = dropout && !flange.is_null();
-    let (start, end, diameters) = if is_head {
+    let mut bridge_contact = None;
+    let (start, end, diameters) = if bridge {
+        let (family, _) = role.split_once('_').unwrap();
+        let side = if reverse { "left" } else { "drive" };
+        let host = format!("{family}_{side}");
+        let (start, end, diameters, index) = bridge_target(frame, &host, origin)?;
+        bridge_contact = Some((host, index));
+        (start, end, diameters)
+    } else if is_head {
         (
             decode_point(&frame["points"]["head_bottom"]),
             decode_point(&frame["points"]["head_top"]),
@@ -884,7 +973,7 @@ pub(crate) fn study_resolved(
     } else {
         0
     };
-    let incomplete = missing > 0 || detached > 0;
+    let incomplete = missing > 0 || detached > 0 || (bridge && edge > 0);
     let sector_check =
         declared_flange.then(|| flange_check(&source, &targets[0], flange, incomplete, edge > 0));
     let status = if incomplete
@@ -959,12 +1048,22 @@ pub(crate) fn study_resolved(
         result["source"]["center_to_center_mm"] = json!(norm(sub(full_end, full_start)));
         result["source"]["straight_span_mm"] = json!(length);
         result["source"]["declared_stay_length_mm"] = stay["length_mm"].clone();
-        result["source"]["study_scope"] = json!(if dropout {
+        result["source"]["study_scope"] = json!(if bridge {
+            if reverse {
+                "bridge_end"
+            } else {
+                "bridge_start"
+            }
+        } else if dropout {
             "end_segment"
         } else {
             "start_segment"
         });
         result["detached_generators"] = json!(detached);
+    }
+    if let Some((role, index)) = bridge_contact {
+        result["target"]["mating_stay_role"] = json!(role);
+        result["target"]["mating_segment_index"] = json!(index);
     }
     if let Some(check) = sector_check {
         result["target"]["flange_sector"] = json!(check);
@@ -1018,7 +1117,7 @@ pub(crate) fn study_resolved(
             let max_radius = diameters[0].max(diameters[1]) / 2.;
             let padding = max_radius * radial_projection;
             let (mut lo, mut hi) = (lower.min(upper) - padding, lower.max(upper) + padding);
-            if targets.len() > 1 && radial_projection > EPS {
+            if (targets.len() > 1 || bridge) && radial_projection > EPS {
                 // A point on the source can reach the cylinder only while its
                 // centerline is within the sum of the two radii.
                 let perpendicular = |p| sub(p, scale(target.axis, dot(p, target.axis)));

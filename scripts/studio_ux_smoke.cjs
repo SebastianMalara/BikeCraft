@@ -3683,6 +3683,7 @@ async function exerciseRearMiters(page) {
   await entry.press('Enter');
   await dialog.getByText('Dichiara il carro per calcolare le dime dei foderi.').waitFor();
   assert.equal(await dialog.locator('#miter-rear-joints').evaluate(el => el.disabled),true);
+  assert.equal(await dialog.locator('#miter-bridge-joints').evaluate(el => el.disabled),true);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/rear_miters.json');
@@ -3734,6 +3735,38 @@ async function exerciseRearMiters(page) {
   await details.locator('#workshop-member').selectOption('seatstay_left');
   await details.getByText('Fodero alto sinistro → piantone',{exact:true}).waitFor();
   await details.getByText('Due profili utilizzabili non disponibili').waitFor();
+  await page.keyboard.press('Escape');
+  await workshop.waitFor({state:'hidden'});
+
+  const bridges = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/bridge_miters.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(bridges));
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  assert.equal(await dialog.locator('#miter-bridge-joints').evaluate(el => el.disabled),false);
+  for (const side of ['drive','left']) {
+    await joint.selectOption('seat_bridge_' + side);
+    await compute.press('Enter');
+    await dialog.getByText(/Ponticello ovale 14 × 10 mm/).waitFor();
+  }
+  assert.equal((await page.evaluate(() => window.__miterPayload)).joint,'seat_bridge_left');
+  if (!await buildOptions.evaluate(node => node.open)) await buildOptions.locator('summary').press('Enter');
+  for (const side of ['drive','left']) {
+    const choice = buildOptions.locator('input[value="seat_bridge_' + side + '"]');
+    if (!await choice.isChecked()) await choice.press('Space');
+    assert.equal(await choice.isChecked(),true);
+  }
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-bridge-miter.png')});
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+
+  await page.locator('#open-workshop').press('Enter');
+  await workshop.getByRole('button',{name:'Distinta di taglio'}).press('Enter');
+  if (!await details.evaluate(node => node.open)) await details.locator('summary').press('Enter');
+  await details.locator('#workshop-member').selectOption('seat_bridge');
+  await details.getByText('Ponticello alto → sinistra',{exact:true}).waitFor();
+  await details.getByText('Distanza locale fra i tagli',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
 }
 
 async function exerciseDropoutMiter(page) {

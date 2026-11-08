@@ -355,3 +355,68 @@ async def test_four_rear_stay_miters_and_revision_preserve_unaffected_bodies(tmp
     revised_map = json.loads((Path(revised['directory'])/'semantic-map.json').read_text())['bodies']
     for body in ('rear_seat_left','rear_chain_drive','rear_dropout_left','rear_dropout_drive'):
         assert original_map[body]['producer_id'] == revised_map[body]['producer_id']
+
+
+BRIDGE_JOINTS = {
+    'chain_bridge_drive': ('chain_bridge', 'chain_drive', 'bridge_start'),
+    'chain_bridge_left': ('chain_bridge', 'chain_left', 'bridge_end'),
+    'seat_bridge_drive': ('seat_bridge', 'seat_drive', 'bridge_start'),
+    'seat_bridge_left': ('seat_bridge', 'seat_left', 'bridge_end'),
+}
+
+
+def test_bridge_miters_follow_both_stays_and_share_a_workshop_reference():
+    raw = fixture('bridge_miters')
+    for joint, (bridge, stay, scope) in BRIDGE_JOINTS.items():
+        result = native_runtime.run('frame.miter', {
+            'document': raw, 'joint': joint, 'template_format': 'dxf',
+        })
+        assert result['status'] == 'lateral_contact'
+        assert result['source']['role'] == bridge
+        assert result['source']['study_scope'] == scope
+        assert result['target']['mating_stay_role'] == stay
+        assert result['template_export']
+        if bridge == 'seat_bridge':
+            section = result['source']['outside_section']
+            assert (section['kind'], section['width_mm'], section['height_mm']) == ('oval', 14, 10)
+    workshop = native_runtime.run('frame.workshop', {'document': raw})
+    rows = {row['id']: row for row in workshop['cutlist']['members']}
+    for bridge in ('chain_bridge', 'seat_bridge'):
+        low, high = rows[bridge]['finished']['pointwise_span_mm']
+        assert 0 < low < high < rows[bridge]['developed_length_mm']
+    document = load_document(raw)
+    cuts = compile_frame(document.geometry, document=document, miter_joints=list(BRIDGE_JOINTS))['miter_cuts']
+    for body, pair in cuts.items():
+        start, end = sorted(pair, key=lambda cut: cut['at_end'])
+        assert body in ('rear_chain_bridge', 'rear_seat_bridge')
+        assert start['source_axis_interval_mm'][1] < end['source_axis_interval_mm'][0]
+    assert set(cuts) == {'rear_chain_bridge', 'rear_seat_bridge'}
+
+    # A wide host yields a closed contour but its cutter reaches the existing hole.
+    conflict = deepcopy(raw)
+    conflict['geometry']['rear_triangle']['stays']['seat_drive']['diameter_mm'] = 45
+    assert native_runtime.run('frame.miter', {
+        'document': conflict, 'joint': 'seat_bridge_drive',
+    })['status'] == 'lateral_contact'
+    document = load_document(conflict)
+    with pytest.raises(ValueError, match='sovrapposizione'):
+        compile_frame(document.geometry, document=document, miter_joints=['seat_bridge_drive'])
+
+    raw['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = 8
+    with pytest.raises(native_runtime.NativeCoreError, match='require a straight bridge'):
+        native_runtime.run('frame.miter', {'document': raw, 'joint': 'seat_bridge_left'})
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires installed SolidCraft')
+async def test_both_bridge_miters_preserve_the_through_hole_after_reopen(tmp_path):
+    document = load_document(fixture('bridge_miters'))
+    result = await build_frame(document.geometry, root=tmp_path, document=document,
+                               miter_joints=list(BRIDGE_JOINTS))
+    proof = json.loads((Path(result['directory']) / 'validation.json').read_text())
+    for phase in ('native_roundtrip', 'step_roundtrip'):
+        checks = {row['body']: row for row in proof[phase]['body_checks']}
+        for body in ('rear_chain_bridge', 'rear_seat_bridge'):
+            assert checks[body]['miter_topology_passed']
+            assert checks[body]['shells'] == 1
+        assert checks['rear_seat_bridge']['brake_hole_topology_passed']

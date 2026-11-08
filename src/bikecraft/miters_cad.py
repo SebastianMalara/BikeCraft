@@ -41,10 +41,22 @@ def apply_to_plan(plan, document, joints, command):
         if report['status'] == 'incomplete':
             raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')
         source = report['source']
-        rear = source.get('study_scope') in ('start_segment','end_segment')
+        scope = source.get('study_scope')
+        bridge = scope in ('bridge_start', 'bridge_end')
+        rear = bridge or scope in ('start_segment','end_segment')
         role = 'rear_' + source['role'] if rear else source['role']
         station = 0.
-        if rear:
+        if bridge:
+            rear_geometry = plan['geometry']['rear_triangle']
+            stay = rear_geometry['bridges'][source['role']]
+            target = report['target']
+            host = rear_geometry['stays'][target['mating_stay_role']]
+            span = host['segments'][target['mating_segment_index']]
+            diameter = max(stay['diameter_mm'], stay.get('normal_diameter_mm', stay['diameter_mm']))
+            envelope = {'start_mm': stay['start_mm'], 'end_mm': stay['end_mm'], 'outside_diameters_mm': [diameter]*2}
+            if not rear_triangle_cad.clear_outside_span(host, envelope, span['s0_mm'], span['s1_mm']):
+                raise ValueError(f'{joint}: il ponticello può toccare il fodero anche fuori dal tratto d’innesto.')
+        elif rear:
             stay = plan['geometry']['rear_triangle']['stays'][source['role']]
             if not rear_triangle_cad.clear_beyond_terminal_segment(stay, report['target'], at_end=at_dropout):
                 terminal = 'finale' if at_dropout else 'iniziale'
@@ -57,6 +69,10 @@ def apply_to_plan(plan, document, joints, command):
             raise ValueError(f'{joint}: volume della sgolatura non risolto.')
         lo, hi = (station + offset for offset in overlap['source_axis_interval_mm'])
         previous = [c['source_axis_interval_mm'] for c in cuts.get(role, ())]
+        if bridge and (hole := stay.get('brake_hole')):
+            center = stay['length_mm'] / 2
+            radius = hole['diameter_mm'] / 2
+            previous.append([center - radius, center + radius])
         for port in plan.get('cable_port_cuts', {}).get(role, ()):
             tube_start = plan['geometry']['tubes'][role]['start']
             station = dot(sub(port['centerline_mm'], tube_start), port['tangent'])
@@ -76,6 +92,8 @@ def apply_to_plan(plan, document, joints, command):
             'removed_volume_mm3':removed, 'volume_refinement_delta_mm3':delta,
             'source_axis_interval_mm':[lo, hi],
         }
+        if bridge:
+            cut['at_end'] = scope == 'bridge_end'
         if len(cutters) == 1:
             cut.update(cutters[0])
         else:
@@ -107,7 +125,7 @@ def append_cutter(plan, command, name, source, target):
     sketch = name + '_profile'
     x_axis = radial_axis(axis)
     source_kind = source.get('outside_section', {}).get('kind')
-    if tapered or source_kind in ('oval', 'round_taper') or source.get('study_scope') == 'start_segment':
+    if tapered or source_kind in ('oval', 'round_taper') or source.get('study_scope') in ('start_segment', 'bridge_start', 'bridge_end'):
         # Put the cylinder seam away from the near-side contact. A seam
         # through that contact can degrade the boolean and STEP round-trip.
         inward = source['inward_axis']

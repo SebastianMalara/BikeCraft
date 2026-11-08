@@ -59,6 +59,12 @@ CLI e MCP usano `seat_left_seat`, `seat_drive_seat`, `chain_left_bb` e `chain_dr
 
 Dopo aver calcolato una dima del carro, aprire **Applica sgolature al modello 3D** e selezionare i foderi da tagliare. CLI e MCP accettano gli stessi identificativi nei comandi di build. Il cilindro viene sottratto solo al fodero selezionato. Il compilatore rifiuta un bersaglio che potrebbe raggiungere il percorso dopo il primo tratto rettilineo, anche se la dima locale è calcolabile. I controlli confrontano volume rimosso, superficie di taglio, inviluppo e porzioni intatte. Le prove riaprono nativo e STEP e verificano la revisione con una selezione diversa.
 
+### Sgolature dei ponticelli diritti
+
+In **Tubi e costruzione → Sgolature → Studia una giunzione**, il gruppo **Ponticelli diritti** mostra i capi disponibili. Seleziona il lato, calcola la dima e scaricala in SVG, PDF o DXF. La sezione può essere tonda o ovale. La dima usa la superficie del tratto rettilineo effettivo del fodero e si ferma ai suoi limiti. Entrambi i capi usano lo stesso riferimento di orientamento. **Quote d’officina → Distinta di taglio** riporta la lunghezza del ponticello e, quando entrambi i profili sono completi, la distanza fra i tagli lungo le generatrici.
+
+In CLI usa `bikecraft miter progetto.json seat_bridge_left --format dxf`. In MCP usa `frame_miter(joint="seat_bridge_left", output="dxf")`. Gli altri capi sono `seat_bridge_drive`, `chain_bridge_left` e `chain_bridge_drive`. Per esportare la lavorazione 3D, seleziona i capi in **Applica sgolature al modello 3D**, usa `--miter-joint` in CLI o passa `miter_joints` a `document_build` via MCP. Il piano 3D rifiuta i tagli se i loro intervalli possono sovrapporsi o raggiungere il foro passante. Rifiuta anche l’innesto se il ponticello può toccare il fodero oltre il tratto dichiarato. Per ponticelli curvi e innesti su un arco restano da sviluppare lavorazioni dedicate.
+
 ### Dime lato forcellino
 
 In **Modifica carro → Forcellini e riferimenti → Superfici d’innesto per le dime** dichiarare un cilindro misurato per ciascun lato interessato. In JSON e MCP, `rear_triangle.dropouts.hoods` accetta le chiavi indipendenti `left` e `drive`. Ogni cilindro richiede `diameter_mm`, `center_x_mm`, `center_z_mm`, `inward_limit_mm` e `outward_limit_mm`. X e Z partono dal portaforcellino, avanti e in alto. I limiti partono dal piano Y dello stesso lato e sono positivi verso l’esterno su entrambi i lati. Il cilindro segue il portaforcellino durante la regolazione dello slider.

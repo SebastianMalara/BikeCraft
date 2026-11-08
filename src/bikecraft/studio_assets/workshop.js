@@ -21,7 +21,8 @@ const memberLabels = {
   top_tube: "Orizzontale", down_tube: "Obliquo", seat_tube: "Piantone",
   head_tube: "Sterzo", bb_shell: "Scatola movimento", chainstay_left: "Fodero basso sinistro",
   chainstay_drive: "Fodero basso trasmissione", seatstay_left: "Fodero alto sinistro",
-  seatstay_drive: "Fodero alto trasmissione",
+  seatstay_drive: "Fodero alto trasmissione", chain_bridge: "Ponticello foderi bassi",
+  seat_bridge: "Ponticello foderi alti",
 };
 
 const basisLabels = {
@@ -34,7 +35,9 @@ const jointLabels = {top_head:"Orizzontale → sterzo", top_seat:"Orizzontale �
   seat_left_seat:"Fodero alto sinistro → piantone", seat_drive_seat:"Fodero alto destro → piantone",
   chain_left_bb:"Fodero basso sinistro → movimento", chain_drive_bb:"Fodero basso destro → movimento",
   seat_left_dropout:"Fodero alto sinistro → forcellino", seat_drive_dropout:"Fodero alto destro → forcellino",
-  chain_left_dropout:"Fodero basso sinistro → forcellino", chain_drive_dropout:"Fodero basso destro → forcellino"};
+  chain_left_dropout:"Fodero basso sinistro → forcellino", chain_drive_dropout:"Fodero basso destro → forcellino",
+  chain_bridge_drive:"Ponticello basso → lato trasmissione", chain_bridge_left:"Ponticello basso → sinistra",
+  seat_bridge_drive:"Ponticello alto → lato trasmissione", seat_bridge_left:"Ponticello alto → sinistra"};
 const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",
@@ -132,7 +135,9 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     } else {
       const curvedStay = row.basis === "declared_path" && row.developed_length_mm - row.center_to_center_mm > 1e-6;
       entries.push(["Lunghezza fra i tagli", curvedStay && row.cuts.length === 2
-        ? "Sui foderi curvi le due dime restano separate" : "Due profili utilizzabili non disponibili"]);
+        ? row.id.endsWith("_bridge") ? "Per il ponticello curvo serve una lavorazione 3D"
+          : "Sui foderi curvi le due dime restano separate"
+        : "Due profili utilizzabili non disponibili"]);
     }
     pairs(find("member-summary"), entries);
   }

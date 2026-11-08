@@ -321,13 +321,17 @@ def stay_bounds(stay):
 
 
 def clear_beyond_terminal_segment(stay, target, *, at_end=False):
-    """Prove all remaining segments stay clear of the finite cylindrical cutter."""
+    segment = stay['segments'][-1 if at_end else 0]
+    return clear_outside_span(stay, target, segment['s0_mm'], segment['s1_mm'])
+
+
+def clear_outside_span(stay, target, lo, hi):
+    """Prove all remaining segments stay clear of a finite cylindrical envelope."""
     start, end = target['start_mm'], target['end_mm']
     length = norm(sub(end, start))
     axis = unit(sub(end, start))
     cutter_radius = target['outside_diameters_mm'][0] / 2
     radius = stay['diameter_mm'] / 2
-    boundary = stay['segments'][-1]['s0_mm'] if at_end else stay['segments'][0]['s1_mm']
 
     def distance(section):
         relative = sub(section['origin_mm'], start)
@@ -335,12 +339,12 @@ def clear_beyond_terminal_segment(stay, target, *, at_end=False):
         radial = norm(sub(relative, scale(axis, axial)))
         return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
 
-    tail = [(section['s_mm'], distance(section)) for section in stay['sections']
-            if (section['s_mm'] <= boundary + 1e-8 if at_end else section['s_mm'] >= boundary - 1e-8)]
     # Distance to a solid is 1-Lipschitz. Every point of the path is within
     # half a station interval of one of its two end samples.
-    return all(min(d0, d1) > radius + (s1-s0)/2 + 1e-6
-               for (s0,d0),(s1,d1) in zip(tail, tail[1:]))
+    sections = stay['sections']
+    return all(min(distance(a), distance(b)) > radius + (b['s_mm']-a['s_mm'])/2 + 1e-6
+               for a,b in zip(sections, sections[1:])
+               if b['s_mm'] <= lo + 1e-8 or a['s_mm'] >= hi - 1e-8)
 
 
 def miter_bounds(stay, cuts):
@@ -348,7 +352,7 @@ def miter_bounds(stay, cuts):
     lo, hi = 0., stay['length_mm']
     for cut in cuts:
         start, end = cut['source_axis_interval_mm']
-        if cut['joint'].endswith('_dropout'):
+        if cut.get('at_end', cut['joint'].endswith('_dropout')):
             hi = min(hi, start)
         else:
             lo = max(lo, end)

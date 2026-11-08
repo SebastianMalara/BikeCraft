@@ -1782,6 +1782,12 @@
           <option value="chain_left_dropout" data-hood-side="left" hidden disabled>Fodero basso sinistro → forcellino</option>
           <option value="chain_drive_dropout" data-hood-side="drive" hidden disabled>Fodero basso destro → forcellino</option>
         </optgroup>
+        <optgroup id="miter-bridge-joints" label="Ponticelli diritti" hidden disabled>
+          <option value="chain_bridge_drive" data-bridge="chain_bridge">Ponticello basso → fodero lato trasmissione</option>
+          <option value="chain_bridge_left" data-bridge="chain_bridge">Ponticello basso → fodero sinistro</option>
+          <option value="seat_bridge_drive" data-bridge="seat_bridge">Ponticello alto → fodero lato trasmissione</option>
+          <option value="seat_bridge_left" data-bridge="seat_bridge">Ponticello alto → fodero sinistro</option>
+        </optgroup>
       </select>
       <p id="miter-rear-hint">Dichiara il carro per calcolare le dime dei foderi.</p>
       <p id="miter-hood-hint" hidden>Per le dime lato forcellino, indica le superfici d’innesto in Modifica carro.</p>
@@ -1846,6 +1852,10 @@
           <label hidden><input type="checkbox" value="seat_drive_dropout" disabled> Fodero alto destro → forcellino</label>
           <label hidden><input type="checkbox" value="chain_left_dropout" disabled> Fodero basso sinistro → forcellino</label>
           <label hidden><input type="checkbox" value="chain_drive_dropout" disabled> Fodero basso destro → forcellino</label>
+          <label hidden><input type="checkbox" value="chain_bridge_drive" data-bridge="chain_bridge" disabled> Ponticello basso → fodero lato trasmissione</label>
+          <label hidden><input type="checkbox" value="chain_bridge_left" data-bridge="chain_bridge" disabled> Ponticello basso → fodero sinistro</label>
+          <label hidden><input type="checkbox" value="seat_bridge_drive" data-bridge="seat_bridge" disabled> Ponticello alto → fodero lato trasmissione</label>
+          <label hidden><input type="checkbox" value="seat_bridge_left" data-bridge="seat_bridge" disabled> Ponticello alto → fodero sinistro</label>
         </div>
       </fieldset>
       <button id="start-miter-build" type="button" disabled>Genera 3D con sgolature</button>
