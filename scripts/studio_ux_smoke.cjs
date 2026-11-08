@@ -1803,6 +1803,101 @@ async function exerciseProjectTemplates(page) {
   assert.equal(await page.locator('#field-name').inputValue(),road.effective_geometry.name);
 }
 
+async function exerciseVisibilityTemplate(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const openProject = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
+  const selectView = view => editAndReadPreview(page, () => page.locator(`[data-view="${view}"]`).press('Enter'));
+  const parts = page.locator('#drawing-parts');
+  const topTube = parts.getByRole('checkbox',{name:'Tubo orizzontale'});
+  const rearMode = parts.getByLabel('Dettaglio posteriore');
+  const frontMode = parts.getByLabel('Dettaglio anteriore');
+  const rearSeparate = parts.getByRole('checkbox',{name:'Filtri separati per la pianta'});
+  const cockpitSeparate = parts.getByRole('checkbox',{name:'Filtri separati per il cockpit'});
+  const bar = parts.getByRole('checkbox',{name:'Manubrio',exact:true});
+  const entry = page.locator('#open-project-templates');
+  const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
+  const apply = dialog.getByRole('button',{name:'Applica template'});
+  const openTemplates = async () => {
+    if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    await entry.press('Enter');
+    await dialog.waitFor();
+  };
+  const importFile = data => dialog.locator('#template-file').setInputFiles({
+    name:'visibilita.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+
+  await openProject('assembly_drop.json');
+  await parts.locator('summary').press('Enter');
+  await topTube.press('Space');
+  await frontMode.press('s');
+  await selectView('top');
+  await rearSeparate.press('Space');
+  await rearMode.press('g');
+  await rearSeparate.press('Space');
+  assert.equal(await rearMode.inputValue(),'complete');
+  await selectView('cockpit');
+  await cockpitSeparate.press('Space');
+  await bar.press('Space');
+
+  await openTemplates();
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  await dialog.getByLabel('Che cosa vuoi salvare?').selectOption('visibility');
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica template'}).press('Enter')]);
+  const template = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.equal(template.template_version,1);
+  assert.equal(template.kind,'visibility');
+  assert.deepEqual(template.data.shared,{hidden:['top-tube'],wheels:{front:'tire'}});
+  assert.deepEqual(template.data.top,{hidden:['top-tube'],wheels:{front:'tire',rear:'rim'},enabled:false});
+  assert.deepEqual(template.data.cockpit,{hidden:['handlebar','top-tube'],wheels:{front:'tire'},enabled:true});
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-visibility-template.png')});
+  await page.keyboard.press('Escape');
+
+  const target = await openProject('assembly_flat.json');
+  await selectView('side');
+  assert.equal(await topTube.isChecked(),true);
+  assert.equal(await frontMode.inputValue(),'complete');
+  await openTemplates();
+  const invalid = structuredClone(template);
+  invalid.data.cockpit.wheels.rear = 'unknown';
+  await importFile(invalid);
+  await apply.press('Enter');
+  const error = dialog.getByRole('alert').filter({hasText:'profilo di visibilità non valido'});
+  await error.waitFor();
+  assert.equal(await error.evaluate(node=>node===document.activeElement),true);
+  assert.equal(await apply.isDisabled(),true);
+  assert.equal(await topTube.isChecked(),true);
+  assert.equal(await frontMode.inputValue(),'complete');
+
+  await importFile(template);
+  await dialog.getByRole('status').filter({hasText:'Il progetto resta intatto'}).waitFor();
+  await apply.press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
+  assert.equal(await page.locator('#undo-edit').isDisabled(),true);
+  assert.equal(await topTube.isChecked(),false);
+  assert.equal(await frontMode.inputValue(),'tire');
+  await selectView('top');
+  assert.equal(await rearSeparate.isChecked(),false);
+  await rearSeparate.press('Space');
+  assert.equal(await rearMode.inputValue(),'rim');
+  await selectView('cockpit');
+  assert.equal(await cockpitSeparate.isChecked(),true);
+  assert.equal(await bar.isChecked(),false);
+
+  await selectView('side');
+  const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await project.path(),'utf8')),target.document);
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const exportDialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  const [svg] = await Promise.all([page.waitForEvent('download'),
+    exportDialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
+  assert.match(await fs.readFile(await svg.path(),'utf8'),/data-tube="top_tube"[^>]* display="none"/);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseAppearance(page) {
   await openPanel(page,'panel-project','Enter');
   const entry = page.locator('#open-frame-appearance');
@@ -5883,6 +5978,13 @@ async function run() {
     await waitUntilReady(templatesPage);
     await exerciseProjectTemplates(templatesPage);
     await templatesPage.close();
+    const visibilityPage = await browser.newPage({viewport:{width:390,height:844}});
+    visibilityPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(visibilityPage);
+    await visibilityPage.goto(studioUrl.href);
+    await waitUntilReady(visibilityPage);
+    await exerciseVisibilityTemplate(visibilityPage);
+    await visibilityPage.close();
     const appearancePage = await browser.newPage({viewport:{width:390,height:844}});
     appearancePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(appearancePage);

@@ -134,7 +134,7 @@
         </details>
         <details id="drawing-parts" class="drawing-view-tools" hidden>
           <summary>Parti visibili</summary>
-          <p>Le scelte valgono in Studio e nell’export del disegno.</p>
+          <p>Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
           <p id="drawing-parts-overlay-hint" hidden>Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
           <label id="drawing-parts-separate-row" hidden>
             <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
@@ -2063,7 +2063,7 @@
   <dialog id="project-templates-dialog" aria-labelledby="template-title">
     <form>
       <h2 id="template-title">Template riutilizzabili</h2>
-      <p>Riusa una parte del progetto o crea un punto di partenza per un’altra bici.</p>
+      <p>Riusa i filtri del disegno, una parte del progetto o un’intera bici come punto di partenza.</p>
       <fieldset id="template-controls" class="template-controls">
         <label>Apri un template JSON<input type="file" id="template-file" accept=".json,application/json"></label>
         <p id="template-summary" role="status"></p>
@@ -2077,6 +2077,7 @@
               <option value="dimensions">Quote del disegno</option>
               <option value="notes">Note del disegno</option>
               <option value="appearance">Colori e decal</option>
+              <option value="visibility">Visibilità del disegno</option>
             </select>
           </label>
           <p id="template-description"></p>

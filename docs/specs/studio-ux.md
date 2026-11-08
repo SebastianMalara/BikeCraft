@@ -597,3 +597,10 @@ La prova browser copre preset e recupero, selezione da tastiera dei livelli ruot
 ### Linea catena in pianta
 
 Il riepilogo **Linea catena in pianta** parte chiuso e compare con una trasmissione montata. **Riferimento** parte dalla marcia attiva e permette di leggere le medie. **Mostra quote nel disegno** parte spento. La scelta e le quote restano disponibili quando si cambia proiezione o si chiude il dettaglio. Le impostazioni si azzerano all’apertura di un progetto. Le prove verificano tastiera, 390 px, reflow, zoom reale 200%, cambio di pignone, stabilità delle medie, rimozione delle quote dall’export e riapertura. Screen reader da verificare. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)
+
+
+### Template di visibilità
+
+In **Progetto → Template riutilizzabili**, **Visibilità del disegno** è una scelta del dettaglio **Crea un template dal progetto**, inizialmente chiuso. Il riepilogo di import spiega che il template sostituisce i filtri della vista. Un profilo non valido porta il focus al messaggio di errore e conserva le impostazioni correnti. Il successo restituisce il focus al comando di apertura. Il ripristino si trova in **Parti visibili**. [Contratto](project-templates.md#visibilità-del-disegno)
+
+Verificati passaggio fra due assiemi, recupero da un profilo invalido, ripristino di filtri attivi e disattivati, JSON invariato ed export SVG filtrato. Le prove in Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)

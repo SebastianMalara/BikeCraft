@@ -373,6 +373,9 @@ const projectTemplates = bindProjectTemplates({
   entry: $("#open-project-templates"), dialog: $("#project-templates-dialog"),
   isAssembly: () => Boolean(documentState?.assembly_version),
   extract: async (kind) => {
+    if (kind === "visibility") {
+      return {template: {template_version: 1, kind, data: drawingParts.snapshot()}};
+    }
     try {
       return await core.request(++revision, {operation: "project.template.extract",
         payload: {document: documentState, kind}, resultOnly: true});
@@ -381,8 +384,19 @@ const projectTemplates = bindProjectTemplates({
       throw error;
     }
   },
-  apply: (template, success, failure) => commitProjectEdit(
-    "project.template.apply", {template}, "Template applicato.", success, failure),
+  apply: (template, success, failure) => {
+    if (template.kind !== "visibility") {
+      return commitProjectEdit("project.template.apply", {template}, "Template applicato.", success, failure);
+    }
+    try {
+      drawingParts.restore(template.data);
+    } catch (error) {
+      failure(error);
+      return;
+    }
+    success();
+    status("Template di visibilità applicato.");
+  },
   download,
 });
 const frameAppearance = bindFrameAppearance({

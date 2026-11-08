@@ -188,7 +188,7 @@ P85 passa a parziale. Studio, CLI e MCP salvano il colore del telaio, le eccezio
 
 ## Incremento BC-021 · Template riutilizzabili
 
-P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Restano template di visibilità, misure rider, fotografia e cartiglio. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
+P86 passa a parziale. Studio, CLI e MCP estraggono e riapplicano progetto intero, geometria, componenti, quote del disegno, note o livrea. La geometria rispetta i blocchi e le quote del disegno conservano geometria, configurazione dei componenti e note. Studio aggiunge i template JSON per i filtri di visibilità, inclusi i dettagli delle ruote e i profili per proiezione. Restano template separati per misure rider, fotografia e cartiglio. Il registro diretto resta **1/90**. [Contratto](project-templates.md)
 
 ## Incremento BC-021 · Preferenze e tipografia
 
@@ -441,7 +441,7 @@ Per P76 e P77 le regressioni Studio coprono apertura, salvataggio JSON e riapert
 
 ## Incremento BC-018 · Visibilità delle parti
 
-P79 resta parziale nel report di implementazione. Studio filtra i componenti disegnati, quote, griglia e maniglie. Il preset Telaio e forcella agisce sul profilo attivo. Ogni ruota può essere nascosta o mostrata con tre livelli di dettaglio, compreso il solo pneumatico documentato in Pro 24. Pianta carro e cockpit possono conservare filtri indipendenti. La visibilità delle ruote è sincronizzata con l’ispettore. I filtri lasciano invariata la revisione, accompagnano l’export del disegno e si azzerano all’apertura di un progetto. Le tavole usano la geometria del progetto. Restano template personali persistenti, altri controlli granulari e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#parti-visibili) · [Guida BikeCAD](https://www.bikecad.ca/display_dialog_box) · [Note Pro 24](https://bikecad.ca/version_24)
+P79 resta parziale nel report di implementazione. Studio filtra i componenti disegnati, quote, griglia e maniglie. Il preset Telaio e forcella agisce sul profilo attivo. Ogni ruota può essere nascosta o mostrata con tre livelli di dettaglio, compreso il solo pneumatico documentato in Pro 24. Pianta carro e cockpit possono conservare filtri indipendenti. La visibilità delle ruote è sincronizzata con l’ispettore. I filtri lasciano invariata la revisione, accompagnano l’export del disegno e si azzerano all’apertura di un progetto. Le tavole usano la geometria del progetto. Un template JSON permette di riapplicare i filtri personali in Studio. Restano altri controlli granulari e il confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#parti-visibili) · [Guida BikeCAD](https://www.bikecad.ca/display_dialog_box) · [Note Pro 24](https://bikecad.ca/version_24)
 
 ## Incremento BC-018 · Vista ausiliaria del carro
 

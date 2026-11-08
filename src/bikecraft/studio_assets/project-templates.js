@@ -5,6 +5,7 @@ const descriptions = {
   dimensions: "Sostituisce le quote del disegno. Conserva geometria, componenti e note.",
   notes: "Sostituisce le note del disegno. Conserva geometria, componenti e quote.",
   appearance: "Sostituisce colori e decal. Conserva quote e componenti.",
+  visibility: "Sostituisce i filtri di Parti visibili nelle tre proiezioni. Il progetto resta intatto.",
 };
 
 export function bindProjectTemplates({entry, dialog, extract, apply, download, isAssembly}) {

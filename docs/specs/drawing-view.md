@@ -18,7 +18,7 @@ La spunta di ogni ruota la nasconde o la ripristina al livello scelto. **Dettagl
 
 Le scelte seguono il disegno mentre modifichi le quote. In pianta carro e pianta cockpit puoi attivare i filtri separati. Ogni proiezione parte dai filtri comuni al primo uso e conserva le proprie scelte quando cambi vista o torni temporaneamente ai filtri comuni. **Ripristina visibilità** riporta ai valori iniziali tutte le proiezioni, mantenendo le separazioni attive. Aprire un progetto riparte con la visibilità predefinita e i filtri comuni. Nascondere una parte conserva l’inquadratura e lascia intatti progetto e cronologia.
 
-**Esporta disegno** include i filtri della vista in SVG e negli export raster. **Tavola in scala**, rapporti, confronto e generazione 3D usano il progetto. Alcune famiglie, come cavi e attacchi, si gestiscono insieme. I filtri sono impostazioni di Studio per la sessione corrente. [Guida alla visibilità in BikeCAD](https://www.bikecad.ca/display_dialog_box) · [Modalità solo pneumatico in Pro 24](https://bikecad.ca/version_24)
+**Esporta disegno** include i filtri della vista in SVG e negli export raster. **Tavola in scala**, rapporti, confronto e generazione 3D usano il progetto. Alcune famiglie, come cavi e attacchi, si gestiscono insieme. I filtri sono impostazioni di Studio per la sessione corrente. Puoi trasferirli con un [template di visibilità](project-templates.md#visibilità-del-disegno). [Guida alla visibilità in BikeCAD](https://www.bikecad.ca/display_dialog_box) · [Modalità solo pneumatico in Pro 24](https://bikecad.ca/version_24)
 
 ## Vista ausiliaria del carro
 

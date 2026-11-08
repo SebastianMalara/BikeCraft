@@ -1,6 +1,6 @@
 # Template riutilizzabili
 
-In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica il gruppo che verrà sostituito. **Applica template** registra una singola modifica annullabile. In **Crea un template dal progetto** puoi scaricare una copia riutilizzabile del gruppo scelto. I file si possono conservare o condividere separatamente dal progetto.
+In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica il gruppo che verrà sostituito. Per i dati del progetto, **Applica template** registra una singola modifica annullabile. In **Crea un template dal progetto** puoi scaricare una copia riutilizzabile del gruppo scelto. I file si possono conservare o condividere separatamente dal progetto.
 
 | Tipo | Che cosa si trasferisce |
 |---|---|
@@ -10,8 +10,17 @@ In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica i
 | Quote del disegno | Quote associate ai riferimenti e coordinate di disegno, indipendenti dalle note e dalle quote pilotanti. |
 | Note del disegno | Note e relativi riferimenti, indipendenti dalle quote. |
 | Colori e decal | Livrea, eccezioni per parte, scritte e loghi. |
+| Visibilità del disegno | Filtri di **Parti visibili**, dettagli delle ruote e profili separati di pianta carro e cockpit. Il documento della bici resta intatto. |
 
 L’applicazione sostituisce tutto il gruppo selezionato, anche se è vuoto. Due annotazioni con lo stesso ID nella combinazione finale causano un errore. Le annotazioni trasferite conservano i propri riferimenti. Se un riferimento manca, il disegno lo segnala come per una quota creata nel progetto.
+
+## Visibilità del disegno
+
+Configura **Parti visibili**, poi scegli **Visibilità del disegno** in **Crea un template dal progetto**. Il JSON si può riapplicare dopo aver aperto un altro progetto. I filtri per componenti assenti si conservano e diventano visibili nell’ispettore quando quei componenti sono presenti. I profili separati conservano anche le impostazioni disattivate temporaneamente. Inquadratura, studi e quote di linea catena seguono i propri controlli.
+
+Il template di visibilità si applica in Studio. L’export del disegno segue i filtri applicati. **Ripristina visibilità** restituisce i valori iniziali in tutte le proiezioni. La cronologia di progetto riguarda le modifiche al documento.
+
+Il file usa `template_version: 1`, `kind: "visibility"` e `data` con il profilo `shared` obbligatorio e i profili `top` e `cockpit` facoltativi. Ogni profilo ha un elenco `hidden` di identificatori di parti e un oggetto `wheels` con i livelli impostati. I profili separati dichiarano inoltre `enabled`. Studio convalida tutti i profili prima di sostituire i filtri.
 
 ## CLI, MCP e formato
 
@@ -20,8 +29,8 @@ bikecraft template export bici-origine.json dimensions > quote.template.json
 bikecraft template apply bici-destinazione.json quote.template.json > bici-aggiornata.json
 ```
 
-I tool MCP `project_template_extract(document, kind)` e `project_template_apply(document, template)` restituiscono rispettivamente `template` e `document`. Il formato BikeCraft usa `template_version: 1`, `kind` e `data`. Il core normalizza e valida il risultato prima di restituirlo. Per applicare un progetto intero serve un documento BikeCraft versionato, che può essere ottenuto esportando da un progetto normalizzato.
+Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e `project_template_apply(document, template)` restituiscono rispettivamente `template` e `document`. Il formato BikeCraft usa `template_version: 1`, `kind` e `data`. Il core normalizza e valida il risultato prima di restituirlo. Per applicare un progetto intero serve un documento BikeCraft versionato, che può essere ottenuto esportando da un progetto normalizzato.
 
 ## Copertura
 
-P86 è parziale. Restano template separati per visibilità, misure del rider, fotografia calibrata e cartiglio. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
+P86 è parziale. Restano template separati per misure del rider, fotografia calibrata e cartiglio. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)

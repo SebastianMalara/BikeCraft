@@ -1,65 +1,95 @@
 const gridSelector = 'rect[fill="url(#bike-grid)"]';
 const partGroups = [
   ["Telaio", [
-    ["Tubo orizzontale", '[data-tube="top_tube"], [data-artwork-tube="top_tube"]'],
-    ["Tubo obliquo", '[data-tube="down_tube"], [data-artwork-tube="down_tube"]'],
-    ["Piantone", '[data-tube="seat_tube"], [data-artwork-tube="seat_tube"]'],
-    ["Tubo sterzo", '[data-view-part="head_tube"], [data-artwork-tube="head_tube"]'],
-    ["Scatola movimento", '[data-view-part="bb_shell"]'],
-    ["Foderi alti", '[data-view-part="seat_stays"]'],
-    ["Foderi bassi", '[data-view-part="chain_stays"]'],
-    ["Fodero alto sinistro", '[data-rear-part="seat_left"]'],
-    ["Fodero alto destro", '[data-rear-part="seat_drive"]'],
-    ["Fodero basso sinistro", '[data-rear-part="chain_left"]'],
-    ["Fodero basso destro", '[data-rear-part="chain_drive"]'],
-    ["Forcellino sinistro", '[data-rear-part="dropout_left"]'],
-    ["Forcellino destro", '[data-rear-part="dropout_drive"]'],
-    ["Ponticelli", '[data-rear-part="seat_bridge"], [data-rear-part="chain_bridge"]'],
-    ["Tubi aggiuntivi", "[data-extra-tube]"],
+    ["top-tube", "Tubo orizzontale", '[data-tube="top_tube"], [data-artwork-tube="top_tube"]'],
+    ["down-tube", "Tubo obliquo", '[data-tube="down_tube"], [data-artwork-tube="down_tube"]'],
+    ["seat-tube", "Piantone", '[data-tube="seat_tube"], [data-artwork-tube="seat_tube"]'],
+    ["head-tube", "Tubo sterzo", '[data-view-part="head_tube"], [data-artwork-tube="head_tube"]'],
+    ["bb-shell", "Scatola movimento", '[data-view-part="bb_shell"]'],
+    ["seat-stays", "Foderi alti", '[data-view-part="seat_stays"]'],
+    ["chain-stays", "Foderi bassi", '[data-view-part="chain_stays"]'],
+    ["seat-left", "Fodero alto sinistro", '[data-rear-part="seat_left"]'],
+    ["seat-drive", "Fodero alto destro", '[data-rear-part="seat_drive"]'],
+    ["chain-left", "Fodero basso sinistro", '[data-rear-part="chain_left"]'],
+    ["chain-drive", "Fodero basso destro", '[data-rear-part="chain_drive"]'],
+    ["dropout-left", "Forcellino sinistro", '[data-rear-part="dropout_left"]'],
+    ["dropout-drive", "Forcellino destro", '[data-rear-part="dropout_drive"]'],
+    ["bridges", "Ponticelli", '[data-rear-part="seat_bridge"], [data-rear-part="chain_bridge"]'],
+    ["extra-tubes", "Tubi aggiuntivi", "[data-extra-tube]"],
   ]],
   ["Ruote", [
-    ["Ruota anteriore", '[data-wheel="wheel.front"]', "front"],
-    ["Ruota posteriore", '[data-wheel="wheel.rear"]', "rear"],
+    ["front-wheel", "Ruota anteriore", '[data-wheel="wheel.front"]', "front"],
+    ["rear-wheel", "Ruota posteriore", '[data-wheel="wheel.rear"]', "rear"],
   ]],
   ["Avantreno e seduta", [
-    ["Forcella", '[data-component="fork"], [data-view-part="fork"]'],
-    ["Serie sterzo", '[data-component="headset"]'],
-    ["Attacco manubrio", '[data-component="stem"]'],
-    ["Manubrio", '[data-component="handlebar"]'],
-    ["Sella", '[data-seating="saddle"]'],
-    ["Reggisella", '[data-seating="post"]'],
+    ["fork", "Forcella", '[data-component="fork"], [data-view-part="fork"]'],
+    ["headset", "Serie sterzo", '[data-component="headset"]'],
+    ["stem", "Attacco manubrio", '[data-component="stem"]'],
+    ["handlebar", "Manubrio", '[data-component="handlebar"]'],
+    ["saddle", "Sella", '[data-seating="saddle"]'],
+    ["seatpost", "Reggisella", '[data-seating="post"]'],
   ]],
   ["Trasmissione e freni", [
-    ["Guarnitura", '[data-drivetrain="crankset"]'],
-    ["Cassetta", '[data-drivetrain="cassette"]'],
-    ["Deragliatore", '[data-drivetrain="front-derailleur"]'],
-    ["Cambio", '[data-drivetrain="rear-derailleur"]:not([data-drivetrain-part="chain_route"])'],
-    ["Catena", '[data-drivetrain-part="chain_route"]'],
-    ["Pedali", '[data-drivetrain="pedals"]'],
-    ["Freno anteriore", '[data-brake="front"]'],
-    ["Freno posteriore", '[data-brake="rear"]'],
+    ["crankset", "Guarnitura", '[data-drivetrain="crankset"]'],
+    ["cassette", "Cassetta", '[data-drivetrain="cassette"]'],
+    ["front-derailleur", "Deragliatore", '[data-drivetrain="front-derailleur"]'],
+    ["rear-derailleur", "Cambio", '[data-drivetrain="rear-derailleur"]:not([data-drivetrain-part="chain_route"])'],
+    ["chain", "Catena", '[data-drivetrain-part="chain_route"]'],
+    ["pedals", "Pedali", '[data-drivetrain="pedals"]'],
+    ["front-brake", "Freno anteriore", '[data-brake="front"]'],
+    ["rear-brake", "Freno posteriore", '[data-brake="rear"]'],
   ]],
   ["Accessori", [
-    ["Attacchi e accessori", "[data-accessory]"],
-    ["Parafango anteriore", '[data-fender="front"]'],
-    ["Parafango posteriore", '[data-fender="rear"]'],
-    ["Portapacchi", "[data-rack]"],
-    ["Pompa", "[data-pump]"],
-    ["Carico", "[data-cargo]"],
-    ["Cavi e guide", "[data-cable-guide], [data-cable-route]"],
+    ["accessories", "Attacchi e accessori", "[data-accessory]"],
+    ["front-fender", "Parafango anteriore", '[data-fender="front"]'],
+    ["rear-fender", "Parafango posteriore", '[data-fender="rear"]'],
+    ["rack", "Portapacchi", "[data-rack]"],
+    ["pump", "Pompa", "[data-pump]"],
+    ["cargo", "Carico", "[data-cargo]"],
+    ["cables", "Cavi e guide", "[data-cable-guide], [data-cable-route]"],
   ]],
   ["Riferimenti", [
-    ["Griglia", gridSelector],
-    ["Quote geometriche", '[data-view-part="dimensions"], [data-rear-measure]'],
-    ["Quote e note aggiunte", "[data-drawing-annotations]"],
-    ["Maniglie", "[data-drag]"],
+    ["grid", "Griglia", gridSelector],
+    ["dimensions", "Quote geometriche", '[data-view-part="dimensions"], [data-rear-measure]'],
+    ["annotations", "Quote e note aggiunte", "[data-drawing-annotations]"],
+    ["handles", "Maniglie", "[data-drag]"],
   ]],
 ];
+
+const wheelModes = [
+  ["complete", "Completa"],
+  ["rim", "Gomma e cerchio"],
+  ["tire", "Solo pneumatico"],
+];
+const partIds = new Set(partGroups.flatMap(([, entries]) => entries.map(([id]) => id)));
+const planViews = ["top", "cockpit"];
+
+function snapshotProfile(profile) {
+  return {hidden: [...profile.hidden].sort(), wheels: Object.fromEntries(profile.wheelDetails)};
+}
+
+function readProfile(data, separate = false) {
+  const allowed = separate ? ["hidden", "wheels", "enabled"] : ["hidden", "wheels"];
+  if (!hasOnlyKeys(data, allowed) ||
+      !Array.isArray(data.hidden) || data.hidden.some(id => !partIds.has(id)) ||
+      new Set(data.hidden).size !== data.hidden.length ||
+      !hasOnlyKeys(data.wheels, ["front", "rear"]) ||
+      Object.values(data.wheels).some(value => !wheelModes.some(([mode]) => mode === value)) ||
+      (separate && typeof data.enabled !== "boolean")) {
+    throw new Error("Il template contiene un profilo di visibilità non valido.");
+  }
+  return {hidden: new Set(data.hidden), wheelDetails: new Map(Object.entries(data.wheels))};
+}
+
+function hasOnlyKeys(value, keys) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).every(key => keys.includes(key));
+}
 
 export function bindDrawingParts(drawing, panel, applyWheels) {
   const parts = [];
   const wheels = new Map();
-  const shared = {hidden: new Set(), wheelDetails: new Map()};
+  let shared = {hidden: new Set(), wheelDetails: new Map()};
   const separateProfiles = new Map();
   const separatedViews = new Set();
   let view;
@@ -81,26 +111,22 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     fieldset.append(legend);
     groups.append(fieldset);
     fieldsets.push(fieldset);
-    for (const [name, selector, wheel] of entries) {
+    for (const [id, name, selector, wheel] of entries) {
       const label = document.createElement("label");
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = true;
       label.append(input, name);
       fieldset.append(label);
-      const part = {selector, wheel, input, label, nodes: [],
-        reference: groupName === "Riferimenti", keepForFrame: groupName === "Telaio" || name === "Forcella"};
+      const part = {id, selector, wheel, input, label, nodes: [],
+        reference: groupName === "Riferimenti", keepForFrame: groupName === "Telaio" || id === "fork"};
       parts.push(part);
       if (wheel) {
         const detailLabel = document.createElement("label");
         detailLabel.className = "wheel-drawing-detail";
         detailLabel.textContent = wheel === "front" ? "Dettaglio anteriore" : "Dettaglio posteriore";
         const detail = document.createElement("select");
-        for (const [value, text] of [
-          ["complete", "Completa"],
-          ["rim", "Gomma e cerchio"],
-          ["tire", "Solo pneumatico"],
-        ]) {
+        for (const [value, text] of wheelModes) {
           detail.add(new Option(text, value));
         }
         detailLabel.append(detail);
@@ -121,8 +147,8 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     return separatedViews.has(view) ? separateProfiles.get(view) : shared;
   }
 
-  function apply({selector, input, nodes}) {
-    input.checked = !activeProfile().hidden.has(selector);
+  function apply({id, input, nodes}) {
+    input.checked = !activeProfile().hidden.has(id);
     for (const node of nodes) {
       if (input.checked) node.removeAttribute("display");
       else node.setAttribute("display", "none");
@@ -144,7 +170,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   function syncVisibility() {
     const visibility = {};
     for (const [position, part] of wheels) {
-      part.input.checked = !activeProfile().hidden.has(part.selector);
+      part.input.checked = !activeProfile().hidden.has(part.id);
       visibility[position] = part.input.checked;
       applyWheelDetail(part);
     }
@@ -153,8 +179,8 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
 
   function setPartVisible(part, visible) {
     status.textContent = "";
-    if (visible) activeProfile().hidden.delete(part.selector);
-    else activeProfile().hidden.add(part.selector);
+    if (visible) activeProfile().hidden.delete(part.id);
+    else activeProfile().hidden.add(part.id);
     if (part.wheel) syncVisibility();
     else apply(part);
   }
@@ -196,8 +222,8 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
   }
 
   function applyDefaultGrid(filters) {
-    if (defaultGrid) filters.delete(gridSelector);
-    else filters.add(gridSelector);
+    if (defaultGrid) filters.delete("grid");
+    else filters.add("grid");
   }
 
   function render(nextView, resetInputs) {
@@ -234,10 +260,10 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
 
   bareFrame.addEventListener("click", () => {
     const {hidden} = activeProfile();
-    for (const {selector, reference, keepForFrame} of parts) {
+    for (const {id, reference, keepForFrame} of parts) {
       if (reference) continue;
-      if (keepForFrame) hidden.delete(selector);
-      else hidden.add(selector);
+      if (keepForFrame) hidden.delete(id);
+      else hidden.add(id);
     }
     applyAll();
     status.textContent = "Preset Telaio e forcella applicato.";
@@ -250,9 +276,37 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     status.textContent = "Visibilità predefinita ripristinata in tutte le viste.";
   });
 
+  function snapshot() {
+    const data = {shared: snapshotProfile(shared)};
+    for (const [name, profile] of separateProfiles) {
+      data[name] = {...snapshotProfile(profile), enabled: separatedViews.has(name)};
+    }
+    return data;
+  }
+
+  function restore(data) {
+    if (!hasOnlyKeys(data, ["shared", ...planViews])) {
+      throw new Error("Il template contiene una proiezione di visibilità non valida.");
+    }
+    const nextShared = readProfile(data.shared);
+    const nextSeparate = planViews.filter(name => Object.hasOwn(data, name))
+      .map(name => [name, readProfile(data[name], true)]);
+    shared = nextShared;
+    separateProfiles.clear();
+    separatedViews.clear();
+    for (const [name, profile] of nextSeparate) {
+      separateProfiles.set(name, profile);
+      if (data[name].enabled) separatedViews.add(name);
+    }
+    separate.checked = separatedViews.has(view);
+    applyAll();
+  }
+
   return {
     render,
     setReady,
+    snapshot,
+    restore,
     setDefaultGrid(visible) {
       if (defaultGrid === visible) return;
       defaultGrid = visible;
