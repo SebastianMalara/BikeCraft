@@ -68,6 +68,31 @@ class FixedTube:
             grid = [add(start, scale(sub(end,start), i/n)) for i in range(n+1)]
             self.spans.append((grid, norm(sub(end,start))/n, radius))
 
+    @classmethod
+    def head(cls, geometry, lower_od, upper_od):
+        tube = cls.__new__(cls)
+        start, end = geometry['points']['head_bottom'], geometry['points']['head_top']
+        delta = sub(end, start)
+        length = norm(delta)
+        axis = scale(delta, 1 / length)
+        u, v = [0, 1, 0], cross(axis, [0, 1, 0])
+        lower, upper = lower_od / 2, upper_od / 2
+        if lower == upper:
+            tube.set_prism(start, end, u, v, lower, lower)
+            return tube
+        tube.prism = None
+        tube.basis = 'bounded_profile_envelope'
+        n = max(1, math.ceil(length / 8))
+        centers = [add(start, scale(delta, i / n)) for i in range(n + 1)]
+        radii = [lower + i / n * (upper - lower) for i in range(n + 1)]
+        tube.vertices = [add(center, add(scale(u, radius * math.cos(i * math.tau / 24)),
+                                                scale(v, radius * math.sin(i * math.tau / 24))))
+                         for center, radius in zip(centers, radii) for i in range(24)]
+        tube.witnesses = tube.vertices + centers
+        tube.spans = [([centers[i-1], centers[i]], length / n, max(radii[i-1], radii[i]))
+                      for i in range(1, n + 1)]
+        return tube
+
     def set_prism(self, start, end, u, v, a, b):
         self.prism = elliptical_prism(start, end, u, v, a, b)
         self.radius = max(a,b)

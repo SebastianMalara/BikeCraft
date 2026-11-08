@@ -264,7 +264,7 @@ def test_mounted_frame_tubes_report_real_witness_and_conservative_profile(core):
     assert baseline['mounted_clearances'] == baseline['sweep']['mounted_clearances'] == {}
     report = request(doc, 0, include_frame_tubes=True)
     rows = report['mounted_clearances']
-    assert set(rows) == {'lever_left:top_tube', 'lever_left:down_tube'}
+    assert set(rows) == {'lever_left:top_tube', 'lever_left:down_tube', 'lever_left:head_tube'}
     top = rows['lever_left:top_tube']
     assert top['status'] == 'overlap'
     assert top['fixed_basis'] == 'straight_ellipse'
@@ -304,5 +304,68 @@ def test_mounted_steering_ignores_absent_top_tube(core):
     doc = core('assembly.front_end', {'document':step_through})['document']
     report = core('project.steering', {'document':doc, 'analysis':'mounted', 'step_deg':35,
         'mounted_clearance':{'include_frame_tubes':True, 'left':{'hand_radius_mm':40}}})
-    assert set(report['mounted_clearances']) == {'hand_left:down_tube'}
-    assert set(report['sweep']['mounted_clearances']) == {'hand_left:down_tube'}
+    assert set(report['mounted_clearances']) == {'hand_left:down_tube', 'hand_left:head_tube'}
+    assert set(report['sweep']['mounted_clearances']) == {'hand_left:down_tube', 'hand_left:head_tube'}
+
+
+@pytest.mark.parametrize('upper_od', [52, 46], ids=['cylinder', 'taper'])
+def test_mounted_head_tube_witness_and_bounds(core, upper_od):
+    doc = core('assembly.front_end', {'document': frame(core), 'changes': {
+        'handlebar_width_mm': 220}})['document']
+    doc['frame']['geometry']['head_od'] = 52
+    doc['frame']['geometry']['head_upper_od'] = upper_od
+    solved = core('assembly.solve', {'document': doc})
+    bottom = solved['geometry']['points']['head_bottom']
+    top = solved['geometry']['points']['head_top']
+    midpoint = [(a + b) / 2 for a, b in zip(bottom, top)]
+    hand = solved['front_end']['datums']['hand_left']
+    def report(y):
+        start = [midpoint[0], y, midpoint[2]]
+        end = [midpoint[0] + 10, y, midpoint[2]]
+        return core('project.steering', {'document':doc, 'analysis':'mounted', 'step_deg':35,
+            'mounted_clearance':{'include_frame_tubes':True, 'left':{'lever':{
+                'start_offset_mm':subtract(start, hand), 'end_offset_mm':subtract(end, hand), 'radius_mm':8}}}})
+    overlap = report(0)
+    row = overlap['mounted_clearances']['lever_left:head_tube']
+    assert row['status'] == 'overlap' and row['lower_mm'] <= row['upper_mm'] < 0
+    assert row['fixed_basis'] == ('straight_ellipse' if upper_od == 52 else 'bounded_profile_envelope')
+    axis = subtract(top, bottom)
+    offset = subtract(row['witness_mm'], bottom)
+    station = dot(offset, axis) / dot(axis, axis)
+    radial = math.dist(offset, [station * component for component in axis])
+    assert 0 <= station <= 1
+    assert radial <= (52 + station * (upper_od - 52)) / 2 + 1e-6
+    # Independently check that the reported upper bound is witnessed by the
+    # actual capsule at this point, not by the enclosing taper approximation.
+    witness = row['witness_mm']
+    capsule_start = [midpoint[0], 0, midpoint[2]]
+    capsule_end = [midpoint[0] + 10, 0, midpoint[2]]
+    capsule_axis = subtract(capsule_end, capsule_start)
+    projection = max(0, min(1, dot(subtract(witness, capsule_start), capsule_axis) / dot(capsule_axis, capsule_axis)))
+    closest = [a + projection * d for a, d in zip(capsule_start, capsule_axis)]
+    assert row['upper_mm'] == pytest.approx(math.dist(witness, closest) - 8, abs=1e-6)
+    sweep = overlap['sweep']['mounted_clearances']['lever_left:head_tube']
+    assert sweep['lower_mm'] <= row['upper_mm']
+    separated = report(100)['mounted_clearances']['lever_left:head_tube']
+    assert separated['status'] == 'separated' and separated['lower_mm'] > 0
+
+
+def test_mounted_head_tube_native_reference_parity():
+    doc = reference_run('assembly.front_end', {'document': frame(reference_run), 'changes': {
+        'handlebar_width_mm': 220}})['document']
+    doc['frame']['geometry'].update(head_od=52, head_upper_od=46)
+    payload = {'document':doc, 'analysis':'mounted', 'angle_deg':27, 'step_deg':35,
+               'mounted_clearance':{'include_frame_tubes':True, 'left':{'hand_radius_mm':70}}}
+    py = reference_run('project.steering', payload)
+    native = native_runtime.run('project.steering', payload)
+    for group in ('mounted_clearances',):
+        for key in py[group]:
+            a, b = py[group][key], native[group][key]
+            assert a['status'] == b['status']
+            assert a['lower_mm'] == pytest.approx(b['lower_mm'], abs=1e-6)
+            assert a['upper_mm'] == pytest.approx(b['upper_mm'], abs=1e-6)
+    a = py['sweep']['mounted_clearances']['hand_left:head_tube']
+    b = native['sweep']['mounted_clearances']['hand_left:head_tube']
+    assert a['status'] == b['status']
+    assert a['lower_mm'] == pytest.approx(b['lower_mm'], abs=1e-6)
+    assert a['upper_mm'] == pytest.approx(b['upper_mm'], abs=1e-6)

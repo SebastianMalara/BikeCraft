@@ -673,6 +673,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   await pose.getByText(english ? /Left hand · Bottle water · Separated/ : /Mano sinistra · Borraccia water · Separati/).waitFor();
   await pose.getByText(english ? /Left hand · Top tube/ : /Mano sinistra · Tubo orizzontale/).waitFor();
   await pose.getByText(english ? /Left hand · Down tube/ : /Mano sinistra · Tubo obliquo/).waitFor();
+  await pose.getByText(english ? /Left hand · Head tube/ : /Mano sinistra · Tubo sterzo/).waitFor();
   assert.equal(await pose.getByText(/fork/).count(), 0);
 
   await left.locator('[data-lever]').press('Space');
@@ -692,6 +693,7 @@ async function exerciseMountedSteering(page, {english = false, capture = ""} = {
   await results.getByText(english ? /Left hand · Bottle water · Inconclusive.*over the sweep/ : /Mano sinistra · Borraccia water · Indeterminato.*sull’intervallo/).waitFor();
   await results.getByText(english ? /Left lever · Bottle water · Overlap/ : /Leva sinistra · Borraccia water · Sovrapposizione/).waitFor();
   await results.getByText(english ? /Left lever · Top tube.*over the sweep/ : /Leva sinistra · Tubo orizzontale.*sull’intervallo/).waitFor();
+  await results.getByText(english ? /Left lever · Head tube.*over the sweep/ : /Leva sinistra · Tubo sterzo.*sull’intervallo/).waitFor();
   await results.getByRole('button', {name:english ? /Go to worst sampled pose.*Left lever.*Bottle water/ : /Vai alla posa peggiore.*Leva sinistra.*Borraccia water/}).press('Enter');
   await dialog.getByText(english ? 'Pose at 0°.' : 'Posa a 0°.', {exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);

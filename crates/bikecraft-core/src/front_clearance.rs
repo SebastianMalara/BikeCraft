@@ -120,6 +120,59 @@ pub(super) enum FixedTube {
 }
 
 impl FixedTube {
+    /// Filled head tube envelope. A taper uses conservative radius bounds per
+    /// short span and witnesses on the actual conical surface or axis.
+    pub(super) fn head(geometry: &Value, lower_od: f64, upper_od: f64) -> CoreResult<Self> {
+        let start = vector(&geometry["points"]["head_bottom"])?;
+        let end = vector(&geometry["points"]["head_top"])?;
+        let delta = sub(end, start);
+        let length = norm(delta);
+        let axis = scale(delta, 1. / length);
+        let u = [0., 1., 0.];
+        let v = cross(axis, u);
+        let (lower, upper) = (lower_od / 2., upper_od / 2.);
+        if lower == upper {
+            return Ok(Self::Straight(
+                elliptical_prism(start, end, u, v, lower, lower),
+                lower,
+            ));
+        }
+        let n = ((length / 8.).ceil() as u32).max(1);
+        let mut spans = Vec::new();
+        let mut vertices = Vec::new();
+        let mut centers = Vec::new();
+        for i in 0..=n {
+            let t = f64::from(i) / f64::from(n);
+            let center = add(start, scale(delta, t));
+            let radius = lower + t * (upper - lower);
+            centers.push(center);
+            for j in 0..24 {
+                let angle = f64::from(j) * std::f64::consts::TAU / 24.;
+                vertices.push(add(
+                    center,
+                    add(
+                        scale(u, radius * angle.cos()),
+                        scale(v, radius * angle.sin()),
+                    ),
+                ));
+            }
+            if i > 0 {
+                let previous = f64::from(i - 1) / f64::from(n);
+                let radius_bound = radius.max(lower + previous * (upper - lower));
+                spans.push(Span {
+                    grid: vec![centers[(i - 1) as usize], center],
+                    length: length / f64::from(n),
+                    radius: radius_bound,
+                });
+            }
+        }
+        Ok(Self::Envelope {
+            spans,
+            vertices,
+            centers,
+        })
+    }
+
     pub(super) fn parse(geometry: &Value, id: &str) -> CoreResult<Self> {
         let custom = &geometry["tubing"][id];
         let lateral = [0., 1., 0.];

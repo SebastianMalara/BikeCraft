@@ -349,8 +349,11 @@ def _dispatch(operation, payload):
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
         if payload.analysis == 'mounted':
             from .steering_mounted import analyze as mounted_clearance
+            from .assembly import effective_frame
+            spec = effective_frame(promote_assembly(load_project(payload.document)))
             return mounted_clearance(solved, payload.document, payload.angle_deg, payload.step_deg,
-                                     payload.tolerance_mm, payload.mounted_clearance)
+                                     payload.tolerance_mm, payload.mounted_clearance,
+                                     (spec.head_od, spec.head_upper_od or spec.head_od))
         return analyze(solved, payload.angle_deg, payload.step_deg, payload.tolerance_mm, payload.analysis)
     if operation == 'project.rear_triangle':
         from .rear_triangle import RearTriangle, defaults

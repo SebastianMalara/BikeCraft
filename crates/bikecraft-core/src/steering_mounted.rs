@@ -145,13 +145,14 @@ pub(crate) fn analyze(
     step: Option<f64>,
     tolerance: f64,
     input: &Value,
+    head_diameters: [f64; 2],
 ) -> CoreResult<Value> {
     let origin = vector(&solved["geometry"]["points"]["head_top"])?;
     let axis = vector(&solved["geometry"]["steering_axis"])?;
     let config: Configuration = serde_json::from_value(input.clone()).map_err(|_| {
         invalid("Expected left or right hand radius or lever capsule with numeric dimensions")
     })?;
-    let tubes = if config.include_frame_tubes {
+    let mut tubes = if config.include_frame_tubes {
         ["top_tube", "down_tube"]
             .into_iter()
             .filter(|id| solved["geometry"]["tubes"][id].is_object())
@@ -160,6 +161,12 @@ pub(crate) fn analyze(
     } else {
         Vec::new()
     };
+    if config.include_frame_tubes {
+        tubes.push((
+            "head_tube",
+            FixedTube::head(&solved["geometry"], head_diameters[0], head_diameters[1])?,
+        ));
+    }
     let shapes = capsules(solved, config)?;
     let bottles = bottles(solved, document)?;
     let at = |deg: f64| {

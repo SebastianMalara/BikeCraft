@@ -620,6 +620,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             let document = object_member(p, "document")?;
             let solved = solve_steering_document(document, resources)?;
             if mounted {
+                let frame = assembly::effective_geometry(&assembly::promote_document(document)?)?;
+                let lower = frame["head_od"]
+                    .as_f64()
+                    .ok_or_else(|| CoreError::geometry("Missing head tube diameter"))?;
+                let upper = frame["head_upper_od"].as_f64().unwrap_or(lower);
                 steering::mounted::analyze(
                     &solved,
                     document,
@@ -627,6 +632,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     step,
                     tolerance,
                     &p["mounted_clearance"],
+                    [lower, upper],
                 )
             } else {
                 steering::analyze(&solved, angle, step, tolerance, front)

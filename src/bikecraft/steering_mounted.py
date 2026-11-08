@@ -32,7 +32,7 @@ class MountedClearance(BaseModel):
     include_frame_tubes: bool = False
 
 
-def analyze(solved, document, angle, step, tolerance, config):
+def analyze(solved, document, angle, step, tolerance, config, head_diameters):
     if config is None:
         raise MountedClearanceError('Configure at least one hand or lever capsule')
     origin = solved['geometry']['points']['head_top']
@@ -73,6 +73,8 @@ def analyze(solved, document, angle, step, tolerance, config):
     tube_ids = ('top_tube', 'down_tube') if config.include_frame_tubes else ()
     tubes = {tube: FixedTube(solved['geometry'], tube) for tube in tube_ids
              if solved['geometry']['tubes'].get(tube) is not None}
+    if config.include_frame_tubes:
+        tubes['head_tube'] = FixedTube.head(solved['geometry'], *head_diameters)
     fixed_ids = (*tubes, *(bottle[0] for bottle in bottles))
 
     def at(deg):
