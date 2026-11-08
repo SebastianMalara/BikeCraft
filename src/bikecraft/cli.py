@@ -186,10 +186,10 @@ def _main():
     p.add_argument('--configuration',type=Path,help='Override the saved rider settings with JSON')
     p.add_argument('--phase-deg',type=float,help='First right crank phase')
     gif_options(p, frames=36, width=640, delay=140, allow_boomerang=False)
-    p=sub.add_parser('draw',help='Render the whole drawing as SVG or an image')
+    p=sub.add_parser('draw',help='Export the whole drawing as SVG, DXF or an image')
     p.add_argument('spec',type=Path); p.add_argument('--view',choices=['side','top','cockpit'],default='side')
     p.add_argument('--chainline', choices=['active', 'mean'], help='Include chainline dimensions in a top SVG')
-    p.add_argument('--format',choices=['svg','png','jpg','bmp'],default='svg')
+    p.add_argument('--format',choices=['svg','dxf','png','jpg','bmp'],default='svg')
     p.add_argument('--width-px',type=int,help='Raster image width (default 1600)')
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
@@ -456,13 +456,15 @@ def _main():
         return
     if args.command=='draw':
         document=json.loads(args.spec.read_text())
+        if args.format in ('svg', 'dxf') and args.width_px is not None:
+            raise ValueError('--width-px requires --format png, jpg or bmp.')
+        if args.format != 'svg' and args.chainline is not None:
+            raise ValueError('--chainline requires --format svg.')
         if args.format == 'svg':
-            if args.width_px is not None:
-                raise ValueError('--width-px requires --format png, jpg or bmp.')
             print(native_runtime.preview(document,args.view,chainline=args.chainline)['svg'])
+        elif args.format == 'dxf':
+            sys.stdout.write(native_runtime.drawing_dxf(document,args.view)['dxf'])
         else:
-            if args.chainline is not None:
-                raise ValueError('--chainline requires --format svg.')
             _write_binary(native_runtime.drawing_image(document,args.view,args.format,width_px=args.width_px))
         return
     if args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):

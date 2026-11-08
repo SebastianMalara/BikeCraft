@@ -1100,6 +1100,12 @@ def main():
                   for case in pdf_cases],
         'base64':pdf_result['result']['content_base64'],
     }
+    dxf = []
+    for document, view in [(annotated, 'side'), (assembly, 'top')]:
+        payload = {'document':document,'view':view}
+        native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
+        assert native['ok'], native
+        dxf.append({'payload':payload,'native':native['result']})
     images = []
     for document, format, width in [
         (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
@@ -1166,6 +1172,6 @@ def main():
     assert rider_gif['ok'] and rider_sequence['ok']
     rider_animation = {'payload':rider_payload,'settings':rider_settings,'native':rider_sequence,
                        'base64':rider_gif['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

@@ -48,6 +48,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `frame_miter` | document, joint, head_diameters_mm, output e paper opzionali | Riepilogo per sorgente diritta circolare o ovale a sezione costante. `top_seat` studia il giunto dell’orizzontale sul piantone e usa `seat_joint_inset` dal progetto. `down_bb_seat` combina movimento e tratto inferiore del piantone. `svg`, `pdf` o `dxf` per la dima 1:1. `profile` per i punti campionati. [Convenzioni](specs/miter-templates.md) |
 | `project_annotations` | document, annotations | Sostituisce quote e note della vista laterale. [Contratto](specs/drawing-annotations.md) |
 | `drawing_sheet` | document e impostazioni facoltative | Tavola SVG fisica con scala, revisione, carattere e lingua del cartiglio. Accetta anche un template di tavola da Studio. [Contratto](specs/drawing-sheet.md) |
+| `drawing_dxf` | document, view opzionale | Vista DXF 1:1 in millimetri con revisione e livelli di linework |
 | `drawing_pdf` | pages (document, vista e impostazioni per pagina) | PDF vettoriale in Base64 e metadati ordinati per pagina. [Contratto](specs/drawing-sheet.md#pdf-vettoriale) |
 | `drawing_image` | documento, vista, formato e larghezza oppure impostazioni tavola e dpi | PNG, JPG o BMP in Base64 con dimensioni e revisione. [Contratto](specs/drawing-sheet.md#png-jpg-e-bmp) |
 | `drawing_batch` | pages e formato SVG o PDF | Archivio ZIP con una tavola per elemento e indice con revisioni. [Contratto](specs/drawing-sheet.md#esportazione-in-blocco) |

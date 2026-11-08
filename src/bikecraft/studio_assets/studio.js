@@ -60,6 +60,7 @@ const makeRaster = (svg, settings) => drawingRequest("studio.raster", {svg, sett
 const drawingExport = bindDrawingExport({
   entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
   download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
+  makeDxf: (document, view) => drawingRequest("studio.dxf", {document, view}),
 });
 bindConstructionExport({
   dialog: $("#drawing-export-dialog"), current: () => documentState, download,
@@ -3969,7 +3970,7 @@ function currentDrawingExport() {
   const viewportSvg = svg.outerHTML;
   const box = drawingView.baseBox();
   svg.setAttribute("viewBox", drawingView.baseAttribute());
-  return {svg:svg.outerHTML, viewportSvg, view:renderedView, ratio:box[3] / box[2],
+  return {svg:svg.outerHTML, viewportSvg, document:documentState, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
 const buildMessages = {

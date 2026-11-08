@@ -763,6 +763,12 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
 
 
 @mcp.tool()
+def drawing_dxf(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
+    """Export the resolved view as metric 1:1 DXF linework with its project revision."""
+    return native_runtime.drawing_dxf(document, view)
+
+
+@mcp.tool()
 def drawing_pdf(pages: list[dict]) -> dict:
     """Export 1–20 ordered vector PDF pages. Each page has document, optional view, and optional drawing_sheet settings."""
     return native_runtime.drawing_pdf(pages)

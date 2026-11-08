@@ -18,6 +18,18 @@ In **Raccolta di tavole** puoi aggiungere file JSON o scegliere una cartella loc
 
 La selezione della cartella è disponibile nei browser che supportano il relativo selettore. Il limite è di 20 tavole per raccolta. L’esportazione produce un archivio locale da estrarre e un errore identifica la tavola interessata.
 
+## DXF 1:1 per CAD
+
+Apri **Esporta disegno → DXF per CAD** e scarica la vista laterale, la pianta carro o la pianta cockpit. L’esportazione usa la vista completa del progetto in millimetri, a scala 1:1, con origine e assi del disegno e impronta della revisione. Il DXF contiene polilinee nei livelli `CONTOURS`, `STROKES` e `LABELS`. Sono rispettivamente contorni, tratti centrali e testi convertiti in contorni. Le curve normalizzate sono suddivise con una tolleranza di approssimazione alla corda di 0,025 mm. Il DXF rappresenta il disegno risolto. Colori, riempimenti, filtri del canvas, griglia e maniglie rimangono propri delle viste Studio.
+
+CLI e MCP esportano lo stesso modello. In Studio il modulo di esportazione è caricato al primo uso e può essere riusato offline nella stessa scheda.
+
+```sh
+bikecraft draw progetto.json --view side --format dxf > telaio.dxf
+```
+
+`drawing_dxf` accetta documento e vista e restituisce il testo DXF, il nome, l’unità, la scala e la revisione. [Prove di scala, geometria e canali](../../tests/test_drawing_dxf.py) · [Specifiche dei gruppi DXF](https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-748FC305-F3F2-4F74-825A-61F04D757A50.htm)
+
 ## PNG, JPG e BMP
 
 In **Esporta disegno** puoi scaricare l’SVG o aprire **Immagine PNG, JPG o BMP**. **Disegno intero** usa la proporzione del disegno. **Come in Studio** mantiene l’inquadratura dell’area di disegno, inclusi i margini, e propone la larghezza corrente. Puoi modificarla per ingrandire o ridurre l’immagine. L’export include griglia e quote visibili e rimuove le maniglie di modifica. Gli effetti di selezione dell’editor possono differire.

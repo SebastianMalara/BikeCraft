@@ -1,6 +1,7 @@
 //! File encoders for drawings produced by the BikeCraft renderer.
 pub mod animation;
 pub mod batch;
+pub mod dxf;
 
 pub mod raster;
 use krilla::{geom::Size, page::PageSettings, Document};

@@ -31,7 +31,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-014 — Trasmissione, freni e interfacce funzionali](https://github.com/SebastianMalara/BikeCraft/issues/14) | P2 | BC-002, BC-008, BC-009 | Parziale: trasmissione generica e rapporti; freni/clearance aperti |
 | [BC-015 — Distinta, massa e baricentro con incertezza](https://github.com/SebastianMalara/BikeCraft/issues/15) | P2 | BC-003, BC-006, BC-008 | Inventario, masse/COM e report implementati; limiti geometrici completi aperti |
 | [BC-016 — Posizione rider e fit assistito](https://github.com/SebastianMalara/BikeCraft/issues/16) | P2 | BC-007, BC-012 | Parziale: sella/reggisella (#45); manichino e fit aperti |
-| [BC-017 — Tavole, confronti ed export di progetto](https://github.com/SebastianMalara/BikeCraft/issues/17) | P2 | BC-005, BC-012, BC-013 | Pianificata |
+| [BC-017 — Tavole, confronti ed export di progetto](https://github.com/SebastianMalara/BikeCraft/issues/17) | P2 | BC-005, BC-012, BC-013 | Verificata: tavole, confronti, foto calibrata, animazioni ed export |
 | [BC-018 — Interfaccia moderna per configurazione e revisione](https://github.com/SebastianMalara/BikeCraft/issues/18) | P2 | BC-005, BC-010 | Parziale: Studio, cronologia e job; viste 3D/sezioni aperte |
 | [BC-019 — Harness agenti: proposta, verifica e curatela](https://github.com/SebastianMalara/BikeCraft/issues/19) | P1 | BC-001, BC-002, BC-004, BC-005 | Pianificata |
 | [BC-020 — Telai speciali, cargo, tandem ed elettriche](https://github.com/SebastianMalara/BikeCraft/issues/20) | P3 | BC-012, BC-014 | Pianificata |

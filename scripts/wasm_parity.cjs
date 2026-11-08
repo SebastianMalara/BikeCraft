@@ -110,6 +110,13 @@ async function main() {
       });
       const pdfModule = await import('/wasm/bikecraft_sheet_pdf.js');
       await pdfModule.default();
+      for (const fixture of cases.dxf) {
+        const source = JSON.parse(engine.dxf_source(JSON.stringify(fixture.payload)));
+        if (!source.ok) throw Error(JSON.stringify(source.errors));
+        const {svg,view,revision} = source.result;
+        const dxf = new TextDecoder().decode(pdfModule.encode_dxf(svg,view,revision));
+        if (dxf !== fixture.native.dxf) throw Error('Native/WASM DXF bytes differ for ' + view);
+      }
       const pdf = pdfModule.encode_pdf(JSON.stringify(cases.pdf.sheets));
       const referencePdf = Uint8Array.from(atob(cases.pdf.base64), c => c.charCodeAt(0));
       if (pdf.length !== referencePdf.length || !pdf.every((byte,i) => byte === referencePdf[i])) {

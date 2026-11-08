@@ -422,6 +422,8 @@ P70 passa a parziale nel report di implementazione. Studio, CLI e MCP esportano 
 
 P71 passa a parziale nel report di implementazione. Studio offre disegno intero o inquadratura corrente, anche ridimensionata. Studio, CLI e MCP esportano PNG, JPG e BMP del disegno o di una tavola con scala, cartiglio e densità da 72 a 300 dpi. Un lettore indipendente ha aperto tutti e tre i file A3 di prova e verificato 4.961 × 3.508 px a 300 dpi. Il caso di regressione per ogni formato coincide tra nativo e WASM. La verifica diretta con BikeCAD Pro e la stampa fisica restano aperte. Il registro diretto resta a **1/90**. [Contratto](drawing-sheet.md#png-jpg-e-bmp) · [Guida BikeCAD](https://bikecad.ca/saving_bitmaps)
 
+BC-017 include anche il DXF metrico della vista completa in Studio, CLI e MCP. Le prove controllano geometria e scala dai gruppi del file, con riscontro in SolidCraft. Il DXF descrive i contorni del disegno e conserva la revisione. I confronti con BikeCAD Pro rimangono nel registro separato. [Contratto e prove](drawing-sheet.md#dxf-11-per-cad)
+
 ## Incremento BC-017 · Esportazione in blocco di tavole separate
 
 P72 passa a parziale nel report di implementazione. Studio e CLI leggono una cartella locale di progetti. Studio, CLI e MCP producono un archivio con una tavola SVG o PDF per elemento, nomi distinti e indice delle revisioni. La selezione è limitata a 20 tavole. BikeCAD Pro documenta la scrittura di file separati nella cartella sorgente. BikeCraft consegna un archivio da estrarre. La prova diretta resta aperta e il registro resta a **1/90**. [Contratto](drawing-sheet.md#esportazione-in-blocco) · [Guida BikeCAD](https://www.bikecad.ca/bulk_export)

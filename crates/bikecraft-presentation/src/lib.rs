@@ -1603,6 +1603,33 @@ pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResul
     preview_inner(document, view, resources, None, Style::default())
 }
 
+pub fn dxf_source(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    if payload.as_object().is_none_or(|fields| {
+        fields
+            .keys()
+            .any(|key| !["document", "view"].contains(&key.as_str()))
+    }) {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected document and view",
+        ));
+    }
+    let document = payload
+        .get("document")
+        .ok_or_else(|| CoreError::new("validation_error", "/payload/document", "Field required"))?;
+    let view = payload
+        .get("view")
+        .map_or(Some("side"), Value::as_str)
+        .ok_or_else(|| CoreError::new("validation_error", "/payload/view", "Expected string"))?;
+    let mut style = Style::default();
+    style.scale = Some(1);
+    let mut source = preview_inner(document, view, resources, None, style)?;
+    Ok(
+        json!({"svg":source["svg"].take(),"view":view,"revision":sheet::document_revision(&source["document"])}),
+    )
+}
+
 pub fn preview_with_chainline(
     document: &Value,
     view: &str,

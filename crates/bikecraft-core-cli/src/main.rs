@@ -46,6 +46,19 @@ fn preview_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
     bikecraft_presentation::preview_with_chainline(document, view, resources, chainline)
 }
 
+fn dxf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let source = bikecraft_presentation::dxf_source(payload, resources)?;
+    let svg = source["svg"].as_str().expect("generated SVG");
+    let view = source["view"].as_str().expect("validated view");
+    let revision = source["revision"].as_str().expect("revision hash");
+    let dxf = bikecraft_sheet_pdf::dxf::encode(svg, view, revision)
+        .map_err(|message| CoreError::new("dxf_export_error", "/payload", message))?;
+    Ok(
+        json!({"content_type":"application/dxf","filename":format!("bikecraft-{view}.dxf"),
+        "dxf":dxf,"view":view,"revision":revision,"units":"mm","scale":1}),
+    )
+}
+
 fn pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use bikecraft_sheet_pdf::{Sheet, MAX_PAGES};
@@ -322,6 +335,7 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
             "studio.preview"
                 | "studio.sheet"
                 | "studio.pdf"
+                | "studio.dxf"
                 | "studio.raster"
                 | "studio.batch"
                 | "studio.construction"
@@ -341,6 +355,7 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     }
     let render = match request["operation"].as_str() {
         Some("studio.pdf") => pdf_payload,
+        Some("studio.dxf") => dxf_payload,
         Some("studio.raster") => raster_payload,
         Some("studio.batch") => batch_payload,
         Some("studio.construction") => bikecraft_presentation::construction::from_payload,
@@ -387,7 +402,7 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--capabilities" => {
                 let mut capabilities = bikecraft_core::capabilities();
-                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","steering_animation_operation":"studio.steering_animation","steering_gif_operation":"studio.steering_gif","rider_animation_operation":"studio.rider_animation","rider_gif_operation":"studio.rider_gif","version":1,"views":["side","top","cockpit"]});
+                capabilities["presentation"] = json!({"operation":"studio.preview","sheet_operation":"studio.sheet","pdf_operation":"studio.pdf","dxf_operation":"studio.dxf","raster_operation":"studio.raster","batch_operation":"studio.batch","construction_operation":"studio.construction","construction_fields_operation":"studio.construction_fields","compare_operation":"studio.compare","calibrate_photo_operation":"studio.calibrate_photo","morph_operation":"studio.morph","morph_gif_operation":"studio.morph_gif","steering_animation_operation":"studio.steering_animation","steering_gif_operation":"studio.steering_gif","rider_animation_operation":"studio.rider_animation","rider_gif_operation":"studio.rider_gif","version":1,"views":["side","top","cockpit"]});
                 println!("{capabilities}");
                 return Ok(());
             }

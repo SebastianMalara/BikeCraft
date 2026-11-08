@@ -1,6 +1,6 @@
 export const imageTypes = {png:"image/png", jpg:"image/jpeg", bmp:"image/bmp"};
 
-export function bindDrawingExport({entry, dialog, current, makeRaster, download, onCoreError}) {
+export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const advanced = $("#drawing-export-raster");
   const form = $("#drawing-export-form");
@@ -10,6 +10,9 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
   const dimensions = $("#drawing-export-size");
   const status = $("#drawing-export-status");
   const save = $("#drawing-export-save");
+  const dxf = $("#drawing-export-dxf");
+  const saveDxf = $("#export-dxf");
+  const dxfStatus = $("#drawing-export-dxf-status");
   let source;
   let opening = 0;
   let pending = false;
@@ -26,11 +29,14 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
     const fits = width.validity.valid && h >= 1 && h <= 6000 && w * h <= 20_000_000;
     dimensions.textContent = fits ? w + " × " + h + " px" : "Scegli una dimensione entro 6.000 px per lato e 20 megapixel.";
     save.disabled = pending || !fits;
+    saveDxf.disabled = pending;
   }
 
   entry.addEventListener("click", () => {
     source = current();
     advanced.open = false;
+    dxf.open = false;
+    dxfStatus.textContent = "";
     scope.value = "whole";
     width.value = "1600";
     status.textContent = "";
@@ -46,6 +52,27 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
   });
   $("#export-svg").addEventListener("click", () => {
     download(source.svg, "image/svg+xml", "bikecraft-" + source.view + ".svg");
+  });
+  saveDxf.addEventListener("click", async () => {
+    if (pending) return;
+    const ticket = opening;
+    pending = true;
+    syncSize();
+    dxfStatus.textContent = "Preparazione del DXF…";
+    try {
+      const bytes = await makeDxf(source.document, source.view);
+      if (dialog.open && ticket === opening) {
+        download(bytes, "application/dxf", "bikecraft-" + source.view + ".dxf");
+        dxfStatus.textContent = "DXF pronto.";
+      }
+    } catch (error) {
+      if (dialog.open && ticket === opening) dxfStatus.textContent = error.message;
+      onCoreError(error);
+    } finally {
+      pending = false;
+      syncSize();
+      if (dialog.open && ticket === opening && document.activeElement === document.body) saveDxf.focus();
+    }
   });
   form.addEventListener("input", () => {
     status.textContent = "";
@@ -65,7 +92,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, download,
     const type = format.value;
     pending = true;
     form.setAttribute("aria-busy", "true");
-    for (const control of [scope, format, width, save]) control.disabled = true;
+    for (const control of [scope, format, width, save, saveDxf]) control.disabled = true;
     status.textContent = "Preparazione dell’immagine…";
     try {
       const bytes = await makeRaster(size.kind === "viewport" ? source.viewportSvg : source.svg, {format:type, size});

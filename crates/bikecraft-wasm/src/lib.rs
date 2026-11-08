@@ -34,6 +34,12 @@ impl Engine {
             .and_then(|document| bikecraft_presentation::preview(&document, view, &self.resources));
         presentation_response(outcome)
     }
+    pub fn dxf_source(&self, payload_json: &str) -> String {
+        let outcome = serde_json::from_str(payload_json)
+            .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))
+            .and_then(|payload| bikecraft_presentation::dxf_source(&payload, &self.resources));
+        presentation_response(outcome)
+    }
     pub fn sheet(&self, payload_json: &str) -> String {
         let outcome = serde_json::from_str(payload_json)
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))

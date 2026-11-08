@@ -432,6 +432,8 @@ Verificati a 390 px nome e focus, recupero da riferimenti duplicati, scelta da e
 
 ### Contratto BC-017 · Tavola in scala
 
+In **Esporta disegno**, **DXF per CAD** parte chiuso e distingue la vista completa 1:1 dalla stampa su foglio. Il download annuncia lo stato e resta ripetibile in caso di errore. [Contratto](drawing-sheet.md#dxf-11-per-cad)
+
 **Tavola in scala** prepara la vista corrente. Formato, orientamento, scala e unità sono in primo piano. Titolo, sottotitolo e griglia stanno in **Cartiglio e griglia**, chiuso all’apertura. La scala vuota usa l’adattamento automatico, la scala esplicita resta quella scelta. Se la tavola supera il foglio, lo stato mostra i due ingombri e disattiva il download. Una modifica delle impostazioni richiede una nuova anteprima. Il file di progetto conserva la stessa revisione. [Contratto](drawing-sheet.md)
 
 Verificati a 390 px focus, scala fuori formato e recupero, cartiglio conservato dopo la chiusura del dettaglio, nuovo calcolo e SVG fisico. In Chromium al 200% reale, ingresso, modifica, anteprima e download offline da tastiera, senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Tavola a 390 px](../images/drawing-sheet-mobile.png) · [Tavola al 200%](../images/drawing-sheet-zoom200.png)

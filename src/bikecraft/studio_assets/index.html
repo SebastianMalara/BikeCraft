@@ -1530,6 +1530,12 @@
     <h2 id="drawing-export-title">Esporta disegno</h2>
     <p id="drawing-export-help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
     <button id="export-svg" type="button" autofocus>Scarica SVG</button>
+    <details id="drawing-export-dxf" class="advanced-controls">
+      <summary>DXF per CAD</summary>
+      <p>Vista completa a scala 1:1 in millimetri. Contorni, tratti e testi sono su livelli separati.</p>
+      <button id="export-dxf" type="button">Scarica DXF</button>
+      <p id="drawing-export-dxf-status" role="status"></p>
+    </details>
     <details id="drawing-export-raster" class="advanced-controls">
       <summary>Immagine PNG, JPG o BMP</summary>
       <form id="drawing-export-form">

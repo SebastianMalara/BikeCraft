@@ -132,6 +132,10 @@ def drawing_sheet(document, view="side", **settings):
     return run("studio.sheet", {"document":document, "view":view, "settings":settings})
 
 
+def drawing_dxf(document, view="side"):
+    return run("studio.dxf", {"document": document, "view": view})
+
+
 def drawing_pdf(pages):
     return run("studio.pdf", {"pages":pages})
 
