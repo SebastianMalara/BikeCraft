@@ -38,6 +38,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "down_tube",
     "tube_overrides",
     "seat_sleeve",
+    "seat_sleeve_lower",
     "rear_triangle",
     "topology",
     "source_id",
@@ -254,6 +255,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         if [
             "tube_overrides",
             "seat_sleeve",
+            "seat_sleeve_lower",
             "rear_triangle",
             "seat_joint_inset",
             "head_upper_od",

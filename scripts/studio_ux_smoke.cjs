@@ -4198,7 +4198,14 @@ async function exerciseFrameTopology(page) {
 }
 
 async function exerciseSeatSleeve(page, capture = false) {
+  await editAndReadPreview(page, async () => {
+    await page.locator('#new').press('Enter');
+    await page.locator('#new-preset').selectOption('gravel');
+    await page.locator('#create-project').press('Enter');
+  });
   await openPanel(page, 'panel-tubes', 'Enter');
+  const bent = await editAndReadPreview(page, () => page.locator('#field-seat_bend_offset').fill('15'));
+  assert.equal(bent.document.geometry.seat_bend_offset, 15);
   const role = page.locator('#tube-member');
   const entry = page.locator('#seat-sleeve-entry');
   assert.equal(await entry.isHidden(), true);
@@ -4206,7 +4213,8 @@ async function exerciseSeatSleeve(page, capture = false) {
   await entry.locator('summary').press('Enter');
   const edit = page.locator('#seat-sleeve-edit');
   await edit.press('Enter');
-  const dialog = page.getByRole('dialog', {name: 'Manicotto del piantone'});
+  const dialog = page.locator('#seat-sleeve-dialog');
+  assert.match(await dialog.locator('h2').innerText(), /superiore/);
   const length = dialog.getByLabel('Lunghezza del manicotto (mm)');
   const apply = dialog.getByRole('button', {name: 'Applica manicotto'});
   await dialog.getByText('Posizione e gioco', {exact: true}).press('Enter');
@@ -4222,9 +4230,28 @@ async function exerciseSeatSleeve(page, capture = false) {
   assert.equal(saved.seat_sleeve.length_mm, 65);
   assert.equal(saved.document.geometry.seat_sleeve.setback_mm, 8);
   await dialog.waitFor({state: 'hidden'});
-  assert.equal(await edit.evaluate(node => document.activeElement === node), true);
+  await page.waitForFunction(() => document.activeElement?.id === 'seat-sleeve-edit');
   assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 1);
   assert.match(await entry.innerText(), /Margine gomma in laterale/);
+  const lower = page.getByRole('button', {name: 'Aggiungi manicotto inferiore'});
+  await lower.press('Enter');
+  assert.match(await dialog.locator('h2').innerText(), /inferiore/);
+  assert.equal(await dialog.getByText('Posizione e gioco', {exact: true}).evaluate(el => el.parentElement.open), false);
+  await dialog.getByText('Posizione e gioco', {exact: true}).press('Enter');
+  const lowerSetback = dialog.getByLabel('Distanza dal centro del movimento centrale (mm)');
+  await lowerSetback.fill('15');
+  await length.fill('300');
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText: /restare sotto la piega/}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await length.fill('50');
+  if (capture) await page.screenshot({path: path.join(artifacts, 'bikecraft-ux-seat-sleeve-lower.png')});
+  const paired = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.waitFor({state: 'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'seat-sleeve-edit-lower');
+  assert.equal(paired.document.geometry.seat_sleeve_lower.setback_mm, 15);
+  assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 2);
+  assert.equal(await page.locator('#drawing [data-seat-sleeve="seat_sleeve_lower"]').count(), 1);
   await assertNoHorizontalOverflow(page);
   if (capture) await page.screenshot({path: path.join(artifacts, 'bikecraft-ux-seat-sleeve.png')});
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
@@ -4232,12 +4259,19 @@ async function exerciseSeatSleeve(page, capture = false) {
     name: download.suggestedFilename(), mimeType: 'application/json', buffer: await fs.readFile(await download.path()),
   }));
   assert.deepEqual(reopened.seat_sleeve, saved.seat_sleeve);
+  assert.deepEqual(reopened.seat_sleeve_lower, paired.seat_sleeve_lower);
   await openPanel(page, 'panel-tubes', 'Enter');
   await role.selectOption('seat_tube');
   await entry.locator('summary').press('Enter');
   await edit.press('Enter');
   const cleared = await editAndReadPreview(page, () => dialog.getByRole('button', {name: 'Rimuovi manicotto'}).press('Enter'));
   assert.equal(cleared.document.geometry.seat_sleeve, undefined);
+  assert.deepEqual(cleared.document.geometry.seat_sleeve_lower, paired.document.geometry.seat_sleeve_lower);
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 1);
+  await page.getByRole('button', {name: 'Modifica manicotto inferiore'}).press('Enter');
+  const clearedLower = await editAndReadPreview(page, () => dialog.getByRole('button', {name: 'Rimuovi manicotto'}).press('Enter'));
+  assert.equal(clearedLower.document.geometry.seat_sleeve_lower, undefined);
   await dialog.waitFor({state: 'hidden'});
   assert.equal(await page.locator('#drawing [data-seat-sleeve]').count(), 0);
 }

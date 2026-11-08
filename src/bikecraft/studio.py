@@ -118,7 +118,7 @@ def reference_preview(document, view="side"):
         "cargo": resolved.get("cargo") if resolved else None,
         "tubing": geometry.get("tubing"),
         "rear_triangle": geometry.get("rear_triangle"),
-        **({"seat_sleeve": geometry["seat_sleeve"]} if "seat_sleeve" in geometry else {}),
+        **{key: geometry[key] for key in ("seat_sleeve", "seat_sleeve_lower") if key in geometry},
         "mass_properties": resolved.get("mass_properties") if resolved else None,
         "metrics": {
             **geometry["ground_metrics"],

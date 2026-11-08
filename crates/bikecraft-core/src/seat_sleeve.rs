@@ -1,4 +1,4 @@
-//! Coaxial external reinforcement on the final straight seat-tube segment.
+//! Coaxial external reinforcement on the straight ends of the seat tube.
 use crate::{
     geometry::{add, norm, scale, sub, unit},
     interfaces::{vector, Vector},
@@ -35,23 +35,28 @@ impl SeatSleeve {
 
     pub(crate) fn resolve(
         &self,
-        top: Vector,
         seat: &Value,
         custom: Option<&Value>,
         standard_od: f64,
-        rear: Vector,
-        rear_radius: f64,
+        (rear, rear_radius): (Vector, f64),
+        lower: bool,
     ) -> CoreResult<Value> {
-        let (terminal_start, stations) = if let Some(tube) = custom {
+        let (line_start, line_end, stations) = if let Some(tube) = custom {
             let stations = tube["stations"].as_array().unwrap();
             if stations[0]["section"]["kind"] != "round" {
                 return Err(CoreError::geometry(
                     "Seat sleeve requires a circular seat tube section",
                 ));
             }
-            let segment = tube["path"]["segments"].as_array().unwrap().last().unwrap();
+            let segments = tube["path"]["segments"].as_array().unwrap();
+            let segment = if lower {
+                &segments[0]
+            } else {
+                segments.last().unwrap()
+            };
             (
                 vector(&segment["start_mm"])?,
+                vector(&segment["end_mm"])?,
                 stations
                     .iter()
                     .map(|s| {
@@ -64,29 +69,44 @@ impl SeatSleeve {
             )
         } else {
             let samples = seat["samples"].as_array().unwrap();
-            let start = if seat["radius"].is_null() {
-                0
+            let (first, last) = if seat["radius"].is_null() {
+                (0, samples.len() - 1)
+            } else if lower {
+                (0, 1)
             } else {
-                samples.len() - 2
+                (samples.len() - 2, samples.len() - 1)
             };
-            let terminal = vector(&samples[start])?;
+            let start = vector(&samples[first])?;
+            let end = vector(&samples[last])?;
             (
-                terminal,
-                vec![[0., standard_od], [norm(sub(top, terminal)), standard_od]],
+                start,
+                end,
+                vec![[0., standard_od], [norm(sub(end, start)), standard_od]],
             )
         };
-        let travel = sub(top, terminal_start);
+        let travel = sub(line_end, line_start);
         if self.setback_mm + self.length_mm > norm(travel) + 1e-8 {
-            return Err(CoreError::geometry(
-                "Seat sleeve must stay on the upper straight segment",
-            ));
+            let segment = if lower { "lower" } else { "upper" };
+            return Err(CoreError::geometry(format!(
+                "Seat sleeve must stay on the {segment} straight segment"
+            )));
         }
         let axis = unit(travel)?;
         let radial = [axis[2], 0., -axis[0]];
-        let end = sub(top, scale(axis, self.setback_mm));
-        let start = sub(end, scale(axis, self.length_mm));
-        let last = stations.last().unwrap()[0] - self.setback_mm;
-        let first = (last - self.length_mm).max(0.);
+        let (start, first) = if lower {
+            (
+                add(line_start, scale(axis, self.setback_mm)),
+                self.setback_mm,
+            )
+        } else {
+            let offset = self.setback_mm + self.length_mm;
+            (
+                sub(line_end, scale(axis, offset)),
+                (stations.last().unwrap()[0] - offset).max(0.),
+            )
+        };
+        let end = add(start, scale(axis, self.length_mm));
+        let last = first + self.length_mm;
         let diameter_at = |s: f64| {
             let pair = stations
                 .windows(2)

@@ -692,16 +692,19 @@ def main():
     add('tubing-solve', 'frame.solve', {'document':tubing_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
-    sleeved = rear_document('project.geometry', {'document':tubing_document, 'changes':{'seat_sleeve':sleeve}})
+    sleeved = rear_document('project.geometry', {'document':tubing_document,
+        'changes':{'seat_sleeve':sleeve, 'seat_sleeve_lower':{**sleeve, 'length_mm':40}}})
     documents['seat_sleeve'] = sleeved
     add('seat-sleeve-solve', 'frame.solve', {'document':sleeved})
     add('seat-sleeve-remove', 'project.geometry', {'document':sleeved, 'changes':{'seat_sleeve':None}})
+    add('seat-sleeve-lower-remove', 'project.geometry', {'document':sleeved, 'changes':{'seat_sleeve_lower':None}})
     add('seat-sleeve-crosses-bend', 'project.geometry', {
         'document':sleeved, 'changes':{'seat_sleeve':{**sleeve, 'length_mm':300}}})
     round_taper = tubing_stock('round', [(0,28,28,.9,0), (150,33,33,.9,0),
         (260,37,37,.9,0), (600,31,31,.9,0)], stock_length=600, trim_start_mm=40, reverse=True)
     taper_changes = {'seat_length':450, 'seat_bend_offset':0, 'tube_overrides':{'seat_tube':round_taper},
-        'seat_sleeve':{'length_mm':100,'setback_mm':25,'wall_mm':1,'radial_gap_mm':.15}}
+        'seat_sleeve':{'length_mm':100,'setback_mm':25,'wall_mm':1,'radial_gap_mm':.15},
+        'seat_sleeve_lower':{'length_mm':100,'setback_mm':25,'wall_mm':1,'radial_gap_mm':.15}}
     tapered_sleeve = rear_document('project.geometry', {'document':road, 'changes':taper_changes})
     documents['seat_sleeve_taper'] = tapered_sleeve
     add('seat-sleeve-tapered', 'frame.solve', {'document':tapered_sleeve})

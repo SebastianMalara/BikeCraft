@@ -166,9 +166,16 @@ def solve(spec: FrameSpec):
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
-    if spec.seat_sleeve:
-        from .seat_sleeve import resolve
-        result['seat_sleeve'] = resolve(spec.seat_sleeve, st, seat, tubing.get('seat_tube'), spec.seat_od, rear, rr)
+    custom_seat = tubing.get('seat_tube')
+    for key, lower in [('seat_sleeve', False), ('seat_sleeve_lower', True)]:
+        if sleeve := getattr(spec, key):
+            from .seat_sleeve import resolve
+            result[key] = resolve(sleeve, seat, custom_seat, spec.seat_od, rear, rr, lower=lower)
+    if spec.seat_sleeve and spec.seat_sleeve_lower:
+        straight = len(custom_seat['path']['segments']) == 1 if custom_seat else seat['radius'] is None
+        extent = sum(s.length_mm + s.setback_mm for s in (spec.seat_sleeve, spec.seat_sleeve_lower))
+        if straight and extent > math.dist(st, points['bb']) + 1e-8:
+            raise ValueError('Seat sleeves overlap on the straight seat tube')
     if tubing: result['tubing']=tubing
     if not spec.has_top_tube:
         points['top_seat_joint'] = top_seat

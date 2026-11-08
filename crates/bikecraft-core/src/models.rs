@@ -96,6 +96,8 @@ pub struct FrameSpec {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seat_sleeve: Option<crate::seat_sleeve::SeatSleeve>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub seat_sleeve_lower: Option<crate::seat_sleeve::SeatSleeve>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rear_triangle: Option<crate::rear_triangle::RearTriangle>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub topology: Option<crate::topology::FrameTopology>,
@@ -148,6 +150,7 @@ impl Default for FrameSpec {
             },
             tube_overrides: Default::default(),
             seat_sleeve: None,
+            seat_sleeve_lower: None,
             rear_triangle: None,
             topology: None,
             source_id: "nordest-albarda3".into(),
@@ -167,7 +170,10 @@ impl FrameSpec {
     }
 
     pub fn validate(&self) -> CoreResult<()> {
-        if let Some(sleeve) = &self.seat_sleeve {
+        for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
+            .into_iter()
+            .flatten()
+        {
             sleeve.validate()?;
         }
         if let Some(topology) = &self.topology {

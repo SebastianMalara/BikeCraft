@@ -555,6 +555,9 @@ def project_geometry(document: SpecDocument | AssemblyDocument, mode: str | None
     latter to null to use the lower diameter throughout. The bore is constant.
     To add an external seat-tube sleeve, set changes.seat_sleeve to
     {"length_mm": 60, "wall_mm": 1.5, "setback_mm": 8, "radial_gap_mm": 0.2}.
+    This locates the upper sleeve from the seat-tube top. Use
+    changes.seat_sleeve_lower with the same fields to locate a separate sleeve
+    along the lower straight segment, measured from the BB center.
     The last two fields default to zero. Set the sleeve to null to remove it.
     For rear tire clearance, use mode="reach_stack" and values containing reach,
     stack and rear_wheel_gap (mm). This solves chainstay from the side-view gap

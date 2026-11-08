@@ -445,8 +445,8 @@ const rearTriangle = bindRearTriangle({
   formatError: geometryErrorMessage,
 });
 const seatSleeve = bindSeatSleeve({
-  commit: (sleeve, success, error) => commitProjectEdit("project.geometry",
-    {changes: {seat_sleeve: sleeve}}, "Manicotto del piantone aggiornato.", success, error),
+  commit: (key, sleeve, success, error) => commitProjectEdit("project.geometry",
+    {changes: {[key]: sleeve}}, "Manicotto del piantone aggiornato.", success, error),
 });
 tubesPanel.append($("#rear-triangle-panel"));
 inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", rearTriangle.syncSelection);
@@ -2289,7 +2289,7 @@ function syncTubeInspector(reset = false) {
   top.disabled = Boolean(lastResult?.effective_geometry.topology?.omit_top_tube);
   if (top.disabled && tubeMember.value === "top_tube") tubeMember.value = "down_tube";
   const role = tubeMember.value;
-  seatSleeve.sync(role === "seat_tube", lastResult?.effective_geometry.seat_sleeve, lastResult?.seat_sleeve, reset);
+  seatSleeve.sync(role === "seat_tube", lastResult, reset);
   const override = tubeOverride(role);
   const resolved = selectedTube();
   const samples = resolved?.stations ?? [];
@@ -2647,7 +2647,7 @@ function syncControls() {
   projectTemplates.setReady(ready);
   projectArchive.setReady(ready);
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
-  seatSleeve.setReady(ready && !frameFieldLocked("seat_sleeve"));
+  seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);

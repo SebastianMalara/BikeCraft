@@ -288,15 +288,33 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
         "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
     let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]});
-    if let Some(sleeve) = &spec.seat_sleeve {
-        result["seat_sleeve"] = sleeve.resolve(
-            st,
-            &result["seat_curve"],
-            tubing.get("seat_tube"),
-            spec.seat_od,
-            rear,
-            rr,
-        )?;
+    let custom_seat = tubing.get("seat_tube");
+    for (key, sleeve, lower) in [
+        ("seat_sleeve", &spec.seat_sleeve, false),
+        ("seat_sleeve_lower", &spec.seat_sleeve_lower, true),
+    ] {
+        if let Some(sleeve) = sleeve {
+            result[key] = sleeve.resolve(
+                &result["seat_curve"],
+                custom_seat,
+                spec.seat_od,
+                (rear, rr),
+                lower,
+            )?;
+        }
+    }
+    if let (Some(upper), Some(lower)) = (&spec.seat_sleeve, &spec.seat_sleeve_lower) {
+        let straight = custom_seat.map_or(result["seat_curve"]["radius"].is_null(), |tube| {
+            tube["path"]["segments"].as_array().unwrap().len() == 1
+        });
+        if straight
+            && upper.setback_mm + upper.length_mm + lower.setback_mm + lower.length_mm
+                > norm(sub(st, bb)) + 1e-8
+        {
+            return Err(CoreError::geometry(
+                "Seat sleeves overlap on the straight seat tube",
+            ));
+        }
     }
     if !tubing.is_empty() {
         result["tubing"] = Value::Object(tubing);
