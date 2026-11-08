@@ -304,3 +304,47 @@ def test_saved_taper_drives_miters_and_can_be_cleared():
     })['document']
     assert 'head_upper_od' not in cleared['geometry']
     assert solve(cleared, 'top_head')['target']['outside_diameters_mm'] == [lower, lower]
+
+
+@pytest.mark.parametrize('diameters', ([52,52], [55,48], [48,55]))
+def test_head_setup_reports_local_diameters_and_side_plane_angle(diameters):
+    result = solve(fixture('oval_miter'), 'top_head', head_diameters_mm=diameters)
+    setup, target = result['head_setup'], result['target']
+    start, end = target['start_mm'], target['end_mm']
+    length = dist(start,end)
+    axis = [(b-a)/length for a,b in zip(start,end)]
+    inward = result['source']['inward_axis']
+
+    def station(cut):
+        return sum((p-a)*v for p,a,v in zip(cut['point_mm'],start,axis))
+
+    slope = (diameters[1]-diameters[0])/length
+    for index, key in ((0, 'outer_top'), (360, 'outer_bottom')):
+        cut = result['samples'][index]['outer']
+        at = station(cut)
+        assert cut['point_mm'][1] == pytest.approx(0,abs=1e-8)
+        assert setup[key] == pytest.approx({
+            'target_station_mm':at, 'target_diameter_mm':diameters[0]+slope*at,
+            'on_target_end':False,
+        })
+
+    target_angle = atan2(axis[2],axis[0])
+    source_angle = atan2(inward[2],inward[0])
+    # On this fixture the near-side cone normal points to the rear. The cone
+    # generator rotates from the steering axis by the half taper angle.
+    generator_angle = target_angle + atan2(slope/2,1)
+    angle = abs((generator_angle - source_angle + pi/2) % pi - pi/2) * 180/pi
+    assert setup['precut_reference']['angle_to_source_axis_deg'] == pytest.approx(angle,abs=1e-9)
+    profile = [diameters[0]+slope*station(sample[trace]) for sample in result['samples']
+               for trace in ('outer','inner')]
+    assert setup['precut_reference']['sampled_target_diameter_range_mm'] == pytest.approx([min(profile),max(profile)])
+
+
+def test_head_setup_omits_precut_when_the_trace_reaches_a_terminal_face():
+    result = solve(fixture('road'), 'down_head', head_diameters_mm=[52,48])
+    assert result['status'] == 'target_end_contact'
+    assert result['template_svg']
+    assert result['head_setup']['precut_reference'] is None
+    assert 'head_setup' not in solve(fixture('road'), 'down_bb')
+    incomplete = solve(fixture('road'), 'top_head', head_diameters_mm=[30,30])
+    assert incomplete['status'] == 'incomplete' and 'head_setup' not in incomplete

@@ -632,7 +632,12 @@ def frame_miter(document: dict, joint: Literal['top_head', 'top_seat', 'down_hea
                 head_diameters_mm: tuple[float, float] | None = None,
                 output: Literal['summary', 'svg', 'pdf', 'dxf', 'profile'] = 'summary',
                 paper: Literal['a4', 'a3', 'letter'] | None = None) -> dict:
-    """Study a straight round or elliptical source joint. Request a template or sampled profile. PDF defaults to A4. Head diameters are lower then upper."""
+    """Study a straight round or elliptical source joint.
+
+    Request a template or sampled profile. PDF defaults to A4. Head diameters
+    are lower then upper. Complete head joints include local edge diameters
+    and a geometric precut reference when all contact is lateral.
+    """
     payload = {'document': document, 'joint': joint}
     if head_diameters_mm is not None:
         payload['head_diameters_mm'] = list(head_diameters_mm)

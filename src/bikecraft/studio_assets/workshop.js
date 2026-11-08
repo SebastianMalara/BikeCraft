@@ -118,6 +118,8 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
     if (row.finished) {
       entries.push(["Distanza locale fra i tagli", range(row.finished.pointwise_span_mm)]);
       entries.push(["Ingombro assiale campionato", length(row.finished.axial_envelope_mm)]);
+      entries.push(["Distanza sul bordo esterno alto", length(row.finished.outer_top_span_mm)]);
+      entries.push(["Distanza sul bordo esterno basso", length(row.finished.outer_bottom_span_mm)]);
     } else {
       entries.push(["Lunghezza fra i tagli", "Due profili utilizzabili non disponibili"]);
     }

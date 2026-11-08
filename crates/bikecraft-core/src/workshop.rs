@@ -225,6 +225,8 @@ impl Cut {
 struct Finished {
     pointwise_span_mm: [f64; 2],
     axial_envelope_mm: f64,
+    outer_top_span_mm: f64,
+    outer_bottom_span_mm: f64,
     sample_step_deg: Option<f64>,
 }
 
@@ -252,6 +254,9 @@ fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Fin
     if left.len() != right.len() || left.is_empty() {
         return None;
     }
+    let span = |a: &Value, b: &Value, key| {
+        Some(length - a[key]["axial_mm"].as_f64()? - b[key]["axial_mm"].as_f64()?)
+    };
     let mut min = f64::INFINITY;
     let mut max: f64 = 0.;
     for (a, b) in left.iter().zip(right) {
@@ -259,7 +264,7 @@ fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Fin
             return None;
         }
         for key in ["outer", "inner"] {
-            let span = length - a[key]["axial_mm"].as_f64()? - b[key]["axial_mm"].as_f64()?;
+            let span = span(a, b, key)?;
             if span <= EPS {
                 return None;
             }
@@ -271,6 +276,8 @@ fn finished(length: f64, cuts: &[Cut], start: &Value, end: &Value) -> Option<Fin
     Some(Finished {
         pointwise_span_mm: [min, max],
         axial_envelope_mm: length - shallowest(a)? - shallowest(b)?,
+        outer_top_span_mm: span(&left[0], &right[0], "outer")?,
+        outer_bottom_span_mm: span(&left[left.len() / 2], &right[right.len() / 2], "outer")?,
         sample_step_deg: start["sample_step_deg"].as_f64(),
     })
 }
@@ -572,7 +579,7 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         "trim_start_mm,trim_end_mm,reversed,",
         "cut_start_status,cut_start_outer_min_mm,cut_start_outer_max_mm,cut_start_inner_min_mm,cut_start_inner_max_mm,",
         "cut_end_status,cut_end_outer_min_mm,cut_end_outer_max_mm,cut_end_inner_min_mm,cut_end_inner_max_mm,",
-        "span_min_mm,span_max_mm,axial_envelope_mm\r\n"
+        "span_min_mm,span_max_mm,axial_envelope_mm,outer_top_span_mm,outer_bottom_span_mm\r\n"
     ).to_owned();
     for m in members {
         let cut = |id: &str| {
@@ -618,6 +625,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[0])),
             maybe(m.finished.as_ref().map(|f| f.pointwise_span_mm[1])),
             maybe(m.finished.as_ref().map(|f| f.axial_envelope_mm)),
+            maybe(m.finished.as_ref().map(|f| f.outer_top_span_mm)),
+            maybe(m.finished.as_ref().map(|f| f.outer_bottom_span_mm)),
         ];
         write_csv_row(
             &mut out,

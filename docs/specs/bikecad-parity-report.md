@@ -204,6 +204,10 @@ P50 e P51 avanzano con sorgenti diritte a sezione ellittica costante e parete va
 
 Studio, JSON e MCP conservano il diametro esterno in sommità. Vista laterale, dime, distinta e modello SolidCraft seguono il profilo salvato. Le prove verificano compatibilità con i progetti cilindrici precedenti, modifica e cancellazione della quota, corrispondenza fra dima di prova e dima da progetto e riapertura dei tagli conici su tubo tondo e ovale. Il foro è cilindrico, le sedi della serie sterzo restano fuori dal modello di studio. P50–P52 restano parziali e il registro diretto resta **1/90**. [Contratto](miter-templates.md#sterzo-conico-nel-progetto) · [Dime per sterzi conici in BikeCAD](https://bikecad.ca/mitering_to_tapered_ht)
 
+## Incremento BC-013 · Riferimenti di pretaglio e misure sui bordi
+
+Le dime allo sterzo indicano il diametro nominale al bordo alto e basso. Su contatto laterale continuo espongono l’angolo acuto fra asse e generatrice e il minimo campionato sulle due tracce. La distinta restituisce le distanze fra tagli sui bordi esterni alto e basso. Sono verificate le geometrie cilindrica, conica nei due versi, ovale ruotata e con contatto alla faccia terminale. P50–P52 restano parziali. Il registro di confronto diretto resta **1/90**. [Contratto](miter-templates.md#riferimenti-per-il-pretaglio-allo-sterzo) · [Funzioni BikeCAD documentate](https://bikecad.ca/mitering_to_tapered_ht)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)

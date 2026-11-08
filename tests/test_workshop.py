@@ -122,12 +122,18 @@ def test_workshop_pairs_oval_cuts_and_escapes_csv_project():
              for left,right in zip(cuts[0]['samples'],cuts[1]['samples'],strict=True)
              for side in ('outer','inner')]
     assert down['finished']['pointwise_span_mm'] == pytest.approx([min(spans),max(spans)])
+    for index, key in ((0, 'outer_top_span_mm'), (360, 'outer_bottom_span_mm')):
+        edge = math.dist(*(cut['samples'][index]['outer']['point_mm'] for cut in cuts))
+        assert down['finished'][key] == pytest.approx(edge)
     assert down['finished']['axial_envelope_mm'] >= max(spans)
     csv_rows = list(csv.DictReader(io.StringIO(result['cutlist_csv'])))
     assert csv_rows[0]['project'] == "'=SUM(1,2)"
     down_csv = next(row for row in csv_rows if row['member'] == 'down_tube')
     assert down_csv['cut_start_status'] == 'lateral_contact'
     assert float(down_csv['axial_envelope_mm']) == pytest.approx(down['finished']['axial_envelope_mm'])
+    for key in ('outer_top_span_mm', 'outer_bottom_span_mm'):
+        assert float(down_csv[key]) == pytest.approx(down['finished'][key], abs=1e-6)
+        assert next(row for row in csv_rows if row['member']=='top_tube')[key] == ''
     fixture_csv = list(csv.DictReader(io.StringIO(result['fixture_csv'])))
     assert fixture_csv[0]['project'] == "'=SUM(1,2)"
     assert fixture_csv[0]['x_mm'] == '0.000000'

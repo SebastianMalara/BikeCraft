@@ -2715,6 +2715,8 @@ async function exerciseWorkshop(page) {
   const details = dialog.locator('#workshop-member-details');
   await details.locator('summary').press('Enter');
   await dialog.getByText('Ingombro assiale campionato',{exact:true}).waitFor();
+  await dialog.getByText('Distanza sul bordo esterno alto',{exact:true}).waitFor();
+  await dialog.getByText('Distanza sul bordo esterno basso',{exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);
   await details.screenshot({path:path.join(artifacts,'bikecraft-ux-workshop-cutlist-mobile.png')});
   await fixture.press('Enter');
@@ -3455,6 +3457,16 @@ async function exerciseSavedHeadTaper(page) {
   await dialog.getByLabel('Giunzione').selectOption('top_head');
   await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
   await dialog.getByText(/Sterzo del progetto 52 \/ 48 mm/).waitFor();
+  const setup = dialog.locator('#miter-head-setup');
+  assert.equal(await setup.evaluate(node => node.open), false);
+  await setup.locator('summary').press('Space');
+  await setup.getByText(/fra asse del tubo e generatrice dello sterzo/).waitFor();
+  assert.match(await setup.locator('#miter-head-edges').textContent(), /Ø sterzo al bordo esterno alto .* basso/);
+  await assertNoHorizontalOverflow(page);
+  await setup.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-precut-mobile.png')});
+  await dialog.getByLabel('Giunzione').selectOption('down_head');
+  await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
+  await setup.getByText(/Riferimento di pretaglio non disponibile/).waitFor();
   assert.equal(await dialog.locator('#miter-build-options').isVisible(),true);
   assert.equal((await page.evaluate(() => window.__miterPayload)).head_diameters_mm,undefined);
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');

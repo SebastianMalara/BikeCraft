@@ -380,6 +380,51 @@ struct Sample {
     inner: Option<Cut>,
 }
 
+fn head_setup(source: &Source, target: &Target, samples: &[Sample], cap_contact: bool) -> Value {
+    let top = samples[0].outer.as_ref().unwrap();
+    let bottom = samples[STEPS / 2].outer.as_ref().unwrap();
+    let local = |cut: &Cut| {
+        let relative = sub(cut.point_mm, target.origin);
+        let station = dot(relative, target.axis).clamp(0., target.length);
+        let diameter = 2. * (target.radius + target.taper * station);
+        (station, diameter)
+    };
+    let edge = |cut: &Cut| {
+        let (station, diameter) = local(cut);
+        json!({"target_station_mm":station, "target_diameter_mm":diameter,
+            "on_target_end":cut.on_target_end})
+    };
+    // The opposite clock generators lie in the frame's side plane. The
+    // chord between their cut points follows the cone's near-side generator
+    // only when both exit on the same lateral side.
+    let radial = |cut: &Cut| {
+        let p = sub(cut.point_mm, target.origin);
+        sub(p, scale(target.axis, dot(p, target.axis)))
+    };
+    let cuts = samples
+        .iter()
+        .flat_map(|s| [s.outer.as_ref().unwrap(), s.inner.as_ref().unwrap()]);
+    let guide = if cap_contact
+        || dot(radial(top), radial(bottom)) <= 0.
+        || cuts.clone().any(|cut| cut.entry_mm > EPS)
+    {
+        Value::Null
+    } else if let Ok(generator) = unit(sub(top.point_mm, bottom.point_mm)) {
+        let [min, max] = cuts
+            .map(|cut| local(cut).1)
+            .fold([f64::INFINITY, 0_f64], |[lo, hi], d| [lo.min(d), hi.max(d)]);
+        let angle = dot(generator, source.axis)
+            .abs()
+            .min(1.)
+            .acos()
+            .to_degrees();
+        json!({"angle_to_source_axis_deg":angle, "sampled_target_diameter_range_mm":[min,max]})
+    } else {
+        Value::Null
+    };
+    json!({"outer_top":edge(top), "outer_bottom":edge(bottom), "precut_reference":guide})
+}
+
 pub(crate) fn study(
     spec: &FrameSpec,
     resources: &Resources,
@@ -638,6 +683,9 @@ pub(crate) fn study_resolved(
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
             "No weld allowance, structural assessment or change to the STEP model."]
     });
+    if is_head && missing == 0 {
+        result["head_setup"] = head_setup(&source, &targets[0], &samples, edge > 0);
+    }
     if oval {
         result["source"]["outside_section"] = json!({
             "kind":"oval", "width_mm":width, "height_mm":height,

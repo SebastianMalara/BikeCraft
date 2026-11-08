@@ -12,6 +12,14 @@ In Studio aprire **Tubi e costruzione → Sterzo e giunzioni → Conicità dello
 
 La vista laterale, le dime, la distinta e il 3D usano il profilo salvato. Il comando MCP `project_geometry` accetta `changes={"head_upper_od":48}`; `null` ripristina il cilindro. I diametri di prova rimangono locali alla dima. L’analisi di contatto per gli attacchi sullo sterzo usa il raggio alla stazione dell’attacco. La sagoma di studio per la borsa usa il raggio massimo dello sterzo come ingombro conservativo.
 
+## Riferimenti per il pretaglio allo sterzo
+
+Dopo il calcolo di una dima allo sterzo, aprire **Quote per il pretaglio allo sterzo**. Le due quote sono i diametri nominali dello sterzo alla posizione in cui il bordo esterno alto e quello basso del tubo incontrano il profilo nel piano laterale del telaio. I riferimenti sono quelli di alto e basso della dima. Per un ovale ruotato possono differire dagli estremi della sagoma proiettata. La faccia terminale è indicata quando uno di questi due punti la raggiunge.
+
+Per un contatto laterale continuo sullo stesso lato, il rapporto indica l’angolo acuto fra l’asse del tubo da sgolare e la generatrice dello sterzo che passa per i due punti. Il diametro minimo è il minore campionato lungo le tracce interna ed esterna e può cadere fuori dai due bordi laterali. Il riferimento non comprende posizione della sega, zero della macchina o margine di finitura. Controllare la dima sul pezzo. Un contatto con la faccia terminale o un taglio che inizia all’interno del tubo lascia il riferimento vuoto.
+
+La CLI e MCP restituiscono gli stessi dati in `head_setup`, con stazioni misurate dalla base dello sterzo, diametri locali e `precut_reference`. I profili incompleti e le giunzioni ad altri bersagli non hanno questo blocco. [Documentazione BikeCAD](https://bikecad.ca/mitering_to_tapered_ht)
+
 ## Risalto del piantone
 
 In **Tubi e costruzione → Sterzo e giunzioni**, il **Risalto del piantone** è la distanza dalla sommità al centro del giunto con l’orizzontale, misurata lungo il tratto rettilineo superiore. Il campo `seat_joint_inset` è in mm, da zero incluso a 100 escluso, e il giunto deve rimanere sul tratto rettilineo. Nei progetti precedenti vale zero. La sommità, l’asse del reggisella e il riferimento dell’orizzontale effettivo conservano le rispettive definizioni. L’inclinazione e la lunghezza dell’orizzontale seguono i due centri di giunzione. Il risalto visibile sul bordo del tubo dipende anche dai diametri e dall’angolo di incontro.
