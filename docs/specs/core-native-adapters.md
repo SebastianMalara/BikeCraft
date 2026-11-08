@@ -29,6 +29,16 @@ Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modal
 
 Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questo percorso copre la distribuzione locale su macOS arm64. Restano da verificare macOS Intel, Linux, Windows e la pubblicazione automatica.
 
+Nella wheel installata, BikeCraft confronta il binario incluso e i quattro
+file del runtime WebAssembly con le impronte SHA-256 del `RECORD` della
+distribuzione. Un binario mancante o sostituito viene rifiutato prima
+dell’esecuzione. Un asset alterato produce l’errore di caricamento di Studio e
+può essere ricaricato con **Riprova** dopo il ripristino della wheel. Il controllo
+non aggiunge richieste dal browser. Il checkout e un binario selezionato
+esplicitamente con `BIKECRAFT_CORE_BINARY` conservano il comportamento esistente.
+Le impronte rilevano sostituzioni rispetto alla wheel installata. La provenienza
+comune dei file al momento della creazione dipende dalla build della wheel.
+
 ### Verifica di Studio, CLI e MCP dalla wheel installata
 
 Usa l’interprete dell’ambiente in cui hai installato la wheel. Da una cartella

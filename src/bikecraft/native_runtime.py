@@ -10,6 +10,7 @@ from importlib.resources import as_file, files
 from pathlib import Path
 import subprocess
 
+from . import wheel_integrity
 from .core_contract import validate_json
 
 CONTRACT_VERSION = 1
@@ -42,7 +43,7 @@ def binary_path():
     filename = "bikecraft-core-cli.exe" if os.name == "nt" else "bikecraft-core-cli"
     package = Path(__file__).resolve().parent
     bundled = package / "_native" / filename
-    if bundled.is_file():
+    if bundled.is_file() or wheel_integrity.installed_record() is not None:
         return bundled
     return package.parents[1] / "target" / "release" / filename
 
@@ -90,6 +91,8 @@ def execute(request):
     operation = request.get("operation") if isinstance(request, dict) else None
     timeout = {"studio.construction": 30, "studio.morph_gif": 60, "studio.steering_gif": 60, "studio.rider_gif": 60}.get(operation, TIMEOUT_SECONDS) if isinstance(operation, str) else TIMEOUT_SECONDS
     try:
+        if not os.environ.get("BIKECRAFT_CORE_BINARY") and binary.parent == wheel_integrity.PACKAGE / "_native":
+            wheel_integrity.verify(f"_native/{binary.name}")
         with as_file(files("bikecraft").joinpath("data/catalog.json")) as catalog:
             catalog_sha256 = hashlib.sha256(catalog.read_bytes()).hexdigest()
             completed = subprocess.run(
@@ -97,6 +100,10 @@ def execute(request):
                 encoding="utf-8", capture_output=True, check=False,
                 timeout=timeout,
             )
+    except wheel_integrity.WheelIntegrityError as exc:
+        raise NativeCoreUnavailable(
+            "Motore locale non corrispondente al pacchetto. Reinstalla la wheel di BikeCraft."
+        ) from exc
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NativeCoreUnavailable(
             "Motore locale non disponibile. Compila bikecraft-core-cli con "

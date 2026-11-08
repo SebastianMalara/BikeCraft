@@ -23,7 +23,7 @@ from .presets import CSVImportPreset, import_with_preset
 from .solidcraft import build_assembly, build_frame
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
-from . import native_runtime
+from . import native_runtime, wheel_integrity
 from .build_jobs import BuildJobs, JobConflict, JobNotFound, SourceUnavailable
 from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
@@ -262,10 +262,14 @@ def make_server(document, port):
             elif path in ASSETS:
                 name, media = ASSETS[path]
                 asset = files("bikecraft").joinpath("studio_assets", name)
-                if not asset.is_file():
+                try:
+                    data = asset.read_bytes()
+                    if name.startswith("wasm/"):
+                        wheel_integrity.verify(f"studio_assets/{name}", data=data)
+                except (OSError, wheel_integrity.WheelIntegrityError):
                     self.reply(503, {"error": "Risorsa dell’editor non disponibile."})
                 else:
-                    self.send_data(200, asset.read_bytes(), media)
+                    self.send_data(200, data, media)
             elif self.path == "/api/project":
                 try:
                     self.reply(200, {"token": token, "tubes": catalog["tubes"],

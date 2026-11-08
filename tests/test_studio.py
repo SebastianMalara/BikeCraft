@@ -335,6 +335,32 @@ def test_worker_assets_are_same_origin_and_missing_build_is_recoverable(studio, 
     assert request(studio, 'GET', '/wasm/../../data/catalog.json')[0] == 404
 
 
+@pytest.mark.parametrize('name', [
+    'bikecraft_wasm.js', 'bikecraft_wasm_bg.wasm',
+    'bikecraft_sheet_pdf.js', 'bikecraft_sheet_pdf_bg.wasm',
+])
+def test_wheel_assets_reject_substitution_and_allow_retry(studio, monkeypatch, tmp_path, name):
+    import base64
+    from types import SimpleNamespace
+    from bikecraft import wheel_integrity
+
+    monkeypatch.setattr('bikecraft.studio.files', lambda _: tmp_path)
+    assets = tmp_path / 'studio_assets' / 'wasm'
+    assets.mkdir(parents=True)
+    expected = b'original'
+    digest = base64.urlsafe_b64encode(hashlib.sha256(expected).digest()).rstrip(b'=').decode('ascii')
+    monkeypatch.setattr(wheel_integrity, 'installed_record', lambda: {
+        f'bikecraft/studio_assets/wasm/{name}': SimpleNamespace(mode='sha256', value=digest),
+    })
+
+    asset = assets / name
+    asset.write_bytes(b'mismatched')
+    assert request(studio, 'GET', f'/wasm/{name}')[0] == 503
+    asset.write_bytes(expected)
+    status, _, body = request(studio, 'GET', f'/wasm/{name}', raw_response=True)
+    assert status == 200 and body == expected
+
+
 def test_build_requires_matching_engine_and_does_not_accept_cad_commands(studio, monkeypatch):
     import copy
     _, bootstrap = request(studio, 'GET', '/api/project')
