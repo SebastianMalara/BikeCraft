@@ -1,7 +1,7 @@
 //! Additional straight circular members attached to resolved frame centerlines.
-use crate::{CoreError, CoreResult, accessories::Host, geometry, models::FrameSpec};
+use crate::{accessories::Host, geometry, models::FrameSpec, CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 const STANDARD_HOSTS: [&str; 4] = ["seat_tube", "head_tube", "top_tube", "down_tube"];
@@ -158,13 +158,11 @@ mod tests {
         topology.extra_tubes[1].start.tube = "rinforzo".into();
         assert!(topology.validate().unwrap_err().message.contains("cycle"));
         topology.extra_tubes[1].start.tube = "missing".into();
-        assert!(
-            topology
-                .validate()
-                .unwrap_err()
-                .message
-                .contains("missing host")
-        );
+        assert!(topology
+            .validate()
+            .unwrap_err()
+            .message
+            .contains("missing host"));
         topology.extra_tubes[1].id = "head_tube".into();
         assert!(topology.validate().is_err());
     }
