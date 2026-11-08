@@ -141,6 +141,7 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   let photo;
   let result;
   let pending = false;
+  let queued;
   let opening = 0;
   let returnToArchive;
 
@@ -228,7 +229,10 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   }
 
   async function perform(work, trigger) {
-    if (pending) return;
+    if (pending) {
+      queued = {work, trigger, ticket:opening};
+      return;
+    }
     const ticket = opening;
     const active = () => dialog.open && opening === ticket;
     pending = true;
@@ -237,13 +241,20 @@ export function bindDrawingComparison({entry, dialog, current, language, request
     try {
       await work(active);
     } catch (error) {
-      if (active()) status.textContent = error.message;
-      onCoreError(error);
+      if (active()) {
+        status.textContent = error.message;
+        onCoreError(error);
+      }
     } finally {
       pending = false;
-      sync();
-      if (active() && trigger && (document.activeElement === document.body || document.activeElement === dialog)) trigger.focus();
-      if (!active() && dialog.open) refresh();
+      const next = queued;
+      queued = undefined;
+      if (next && dialog.open && next.ticket === opening) {
+        perform(next.work, next.trigger);
+      } else if (opening === ticket) {
+        sync();
+        if (active() && trigger && (document.activeElement === document.body || document.activeElement === dialog)) trigger.focus();
+      }
     }
   }
 
@@ -265,6 +276,8 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   }
 
   function open(candidate = reference, archivedRevision = null, returnFocus = null) {
+    opening++;
+    queued = undefined;
     result = undefined;
     returnToArchive = returnFocus;
     if (archivedRevision) mode.value = "revision";
@@ -280,7 +293,9 @@ export function bindDrawingComparison({entry, dialog, current, language, request
   entry.addEventListener("click", () => open());
   $("#comparison-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     opening++;
+    queued = undefined;
     const restore = returnToArchive;
     returnToArchive = null;
     if (restore) restore();

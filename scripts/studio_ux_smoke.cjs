@@ -2183,8 +2183,16 @@ async function exerciseProjectArchive(page) {
   await compare.press('Enter');
   await archive.getByRole('alert').filter({hasText:'Archivio non disponibile'}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),updated.document);
+  await page.evaluate(() => { window.__holdCore = true; });
   await compare.press('Enter');
   const comparison = page.getByRole('dialog',{name:'Confronta'});
+  await comparison.getByRole('status').filter({hasText:'Preparazione'}).waitFor();
+  await comparison.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await archive.waitFor({state:'visible'});
+  assert.equal(await compare.evaluate(el => el === document.activeElement),true);
+  await compare.press('Enter');
+  await comparison.waitFor({state:'visible'});
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
   await comparison.getByRole('status').filter({hasText:'Revisione archiviata · ' + reference}).waitFor();
   await comparison.locator('#comparison-legend').filter({hasText:'Revisione archiviata · ' + reference}).waitFor();
   assert.equal(await comparison.evaluate(el => el.scrollWidth <= el.clientWidth),true);
