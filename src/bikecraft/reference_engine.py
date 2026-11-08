@@ -195,6 +195,7 @@ class TubeCut(ContractModel):
 class ProjectRider(DocumentPayload):
     configuration: dict[str, Any] | None = None
     phase_deg: float | None = Field(default=None, strict=True)
+    include_frames: StrictBool = False
 
 
 class AssemblyRider(DocumentPayload):

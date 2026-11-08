@@ -308,7 +308,7 @@ fn cycle(foot: &Foot, offset: f64, crank: f64, hip: Point, config: &Configuratio
         "unreachable_samples":unreachable})
 }
 
-fn bicycle(solved: &Value) -> CoreResult<Value> {
+fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
     let geometry = &solved["geometry"];
     let points = &geometry["points"];
     let path = |names: &[&str]| {
@@ -321,10 +321,7 @@ fn bicycle(solved: &Value) -> CoreResult<Value> {
         path(&["head_top", "head_bottom", "bb", "rear_axle", "seat_top"])?,
         path(&["head_bottom", "fork_crown", "front_axle"])?,
     ];
-    if !geometry["topology"]["omit_top_tube"]
-        .as_bool()
-        .unwrap_or(false)
-    {
+    if !omit_top_tube {
         paths.push(path(&["top_head_joint", "seat_top"])?);
     }
     let seat = geometry["seat_curve"]["samples"]
@@ -345,6 +342,7 @@ pub(crate) fn study(
     document: &Value,
     config: Option<&Value>,
     phase: Option<&Value>,
+    include_frames: bool,
     resources: &Resources,
 ) -> CoreResult<Value> {
     let doc = assembly::promote_document(document)?;
@@ -396,16 +394,30 @@ pub(crate) fn study(
     );
     let left = Foot::read(drive, "left", &config)?;
     let right = Foot::read(drive, "right", &config)?;
-    Ok(
-        json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
+    let step = 360. / f64::from(CYCLE_SAMPLES);
+    let omit_top_tube = doc["frame"]["geometry"]["topology"]["omit_top_tube"]
+        .as_bool()
+        .unwrap_or(false);
+    let mut report = json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
         "phase_deg":phase,"contacts":{"saddle_xz_mm":saddle,"hand_xz_mm":hand},
         "pose":{"hip_xz_mm":hip,"shoulder_xz_mm":shoulder,"arm":arm,
             "left":left.leg(phase + 180., crank, hip, &config),
             "right":right.leg(phase, crank, hip, &config)},
-        "cycle":{"samples_per_leg":CYCLE_SAMPLES,"step_deg":360. / f64::from(CYCLE_SAMPLES),
+        "cycle":{"samples_per_leg":CYCLE_SAMPLES,"step_deg":step,
             "left":cycle(&left,180.,crank,hip,&config),"right":cycle(&right,0.,crank,hip,&config)},
-        "bicycle":bicycle(&solved)?}),
-    )
+        "bicycle":bicycle(&solved, omit_top_tube)?});
+    if include_frames {
+        let frames: Vec<_> = (0..CYCLE_SAMPLES)
+            .map(|index| {
+                let phase = (phase - step * f64::from(index)).rem_euclid(360.);
+                json!({"phase_deg":phase,"left":left.leg(phase + 180.,crank,hip,&config),
+                "right":right.leg(phase,crank,hip,&config)})
+            })
+            .collect();
+        report["cycle"]["direction"] = json!("decreasing_phase");
+        report["cycle"]["frames"] = json!(frames);
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

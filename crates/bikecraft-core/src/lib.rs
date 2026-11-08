@@ -227,7 +227,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "mass_properties_changes",
         ],
         "project.rear_triangle" => &["document", "configuration"],
-        "project.rider" => &["document", "configuration", "phase_deg"],
+        "project.rider" => &["document", "configuration", "phase_deg", "include_frames"],
         "assembly.rider" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
         "project.fit" => &["document", "scheme", "measurements"],
@@ -415,12 +415,28 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             p.get("measurements"),
             resources,
         ),
-        "project.rider" => rider::study(
-            object_member(p, "document")?,
-            p.get("configuration"),
-            p.get("phase_deg"),
-            resources,
-        ),
+        "project.rider" => {
+            let include_frames = p
+                .get("include_frames")
+                .map(|value| {
+                    value.as_bool().ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            "/payload/include_frames",
+                            "Indica se includere le pose del giro.",
+                        )
+                    })
+                })
+                .transpose()?
+                .unwrap_or(false);
+            rider::study(
+                object_member(p, "document")?,
+                p.get("configuration"),
+                p.get("phase_deg"),
+                include_frames,
+                resources,
+            )
+        }
         "assembly.rider" => {
             let configuration = p.get("configuration").ok_or_else(|| {
                 CoreError::new(

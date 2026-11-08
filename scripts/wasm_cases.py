@@ -436,6 +436,8 @@ def main():
     add('rider-missing', 'project.rider', {'document':road})
     add('rider-pose', 'project.rider', {'document':rider_bike})
     add('rider-variable-pitch', 'project.rider', {'document':rider_bike,'phase_deg':360,'configuration':rider_config})
+    add('rider-playback', 'project.rider', {'document':rider_bike,'configuration':rider_config,
+        'phase_deg':17.3,'include_frames':True})
     add('rider-invalid-phase', 'project.rider', {'document':rider_bike,'phase_deg':361})
     add('rider-save', 'assembly.rider', {'document':rider_bike,'configuration':rider_config})
     anatomy = {'document':rider_bike,'scheme':'rider-direct',
@@ -682,7 +684,7 @@ def main():
     rider_results = {case['label']:case['native'] for case in requests
                      if case['request']['operation'] in ('project.rider', 'assembly.rider')}
     for label, expected in [('rider-missing', True), ('rider-pose', True), ('rider-variable-pitch', True),
-                            ('rider-invalid-phase', False), ('rider-save', True)]:
+                            ('rider-invalid-phase', False), ('rider-save', True), ('rider-playback', True)]:
         if rider_results[label]['ok'] != expected:
             raise RuntimeError('Unexpected native rider result: ' + label)
     fit_results = {case['label']:case['native'] for case in requests

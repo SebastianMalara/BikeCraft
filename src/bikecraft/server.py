@@ -3,7 +3,7 @@ import tempfile
 from typing import Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
-from pydantic import StrictFloat
+from pydantic import StrictBool, StrictFloat
 from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .assembly import AssemblyDocument
@@ -184,13 +184,14 @@ def assembly_accessories(document: dict, mounts: list[dict]) -> dict:
 
 @mcp.tool()
 def project_rider(document: dict, configuration: dict | None = None,
-                  phase_deg: StrictFloat | None = None) -> dict:
+                  phase_deg: StrictFloat | None = None, include_frames: StrictBool = False) -> dict:
     """Study both legs, the sagittal arm and bike contacts without editing the project.
 
     Omit configuration to use saved rider settings or the default study dimensions.
     Phase is the right crank angle from the forward horizontal, positive upwards.
+    Set include_frames for one forward revolution of 72 poses starting at that phase.
     """
-    payload = {"document": document}
+    payload = {"document": document, "include_frames": include_frames}
     if configuration is not None:
         payload["configuration"] = configuration
     if phase_deg is not None:

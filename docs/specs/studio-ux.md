@@ -535,3 +535,9 @@ Verificati tastiera, ritorno del focus, componenti mancanti e recupero, profilo 
 **Fit assistito → Schema e formule personalizzate → Usa rilievo del ciclista** apre le misure anatomiche. Gli schemi personalizzati possono usare misure stimate e mostrare risultati parziali. **Origine delle quote del manichino** raccoglie le formule e la provenienza dei dati in una sezione richiudibile. L’azione di salvataggio richiede un risultato completo e valido. I valori applicati si ritrovano in **Studia la postura**.
 
 Verificati tastiera, misura mancante, schema personalizzato con stima, visualizzazione dell’origine, applicazione, lettura in Postura, annullamento, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](fit-advisor.md#misure-del-manichino) · [Dialogo a 390 px](../images/fit-anatomy-mobile.png)
+
+### Riproduzione della pedalata
+
+Sopra il grafico di **Postura e pedalata**, **Riproduci un giro** avvia una singola rotazione dalla fase corrente. Il comando diventa **Pausa**, mantiene il focus e lascia la posa leggibile. Il cursore e le misure interrompono la riproduzione quando vengono modificati. L’annuncio di stato cambia all’avvio e alla pausa. Il grafico mantiene la stessa inquadratura durante tutto il giro. **Scarica giro JSON** riusa la sequenza già calcolata, oppure la prepara senza avviare la riproduzione.
+
+Verificati tastiera, pausa e ripresa, fine del giro, modifica durante la riproduzione, chiusura, export, riuso di una singola richiesta, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](rider-study.md#riprodurre-un-giro) · [Dialogo a 390 px](../images/rider-playback-mobile.png)

@@ -483,3 +483,4 @@ input[aria-invalid="true"] { border-color: #9a2c17; }
 .rider-legend { display: flex; gap: 4px 16px; flex-wrap: wrap; }
 #rider-metrics { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 #rider-metrics dd { margin: 0; }
+.rider-playback { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

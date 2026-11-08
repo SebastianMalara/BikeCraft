@@ -157,12 +157,12 @@
       "id": "project.rider",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
-      "optional_payload_fields": ["configuration", "phase_deg"],
-      "result": "sagittal rider contacts and linkage, with reachable knee range over sampled crank phases",
+      "optional_payload_fields": ["configuration", "phase_deg", "include_frames"],
+      "result": "sagittal rider contacts and linkage, sampled knee range, and optional ordered full-cycle poses",
       "fixtures": ["road.json"],
       "independent_proof": "Resolved shoe/pedal contact, closure of limb lengths and angle at fixed phase, cyclic pitch and unreachable poses.",
       "proof_suite": "tests/test_rider.py",
-      "tests": ["test_rider_contacts_and_linkage_close_against_resolved_bicycle", "test_pedal_cycle_seam_and_out_of_reach"],
+      "tests": ["test_rider_contacts_and_linkage_close_against_resolved_bicycle", "test_pedal_cycle_seam_and_out_of_reach", "test_ordered_playback_matches_individual_poses_at_fractional_phase"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {

@@ -194,6 +194,7 @@ def _main():
     settings.add_argument('--configuration', type=Path, help='Rider configuration JSON')
     settings.add_argument('--remove', action='store_true', help='Remove saved rider settings')
     p.add_argument('--phase-deg', type=float, help='Override right crank phase for a study')
+    p.add_argument('--cycle-frames', action='store_true', help='Include all 72 poses of one pedal revolution')
     p.add_argument('--save-configuration', action='store_true', help='Return a project with the specified configuration')
     p=sub.add_parser('fit', help='Compare or apply fit targets from measured dimensions')
     p.add_argument('spec', type=Path)
@@ -449,8 +450,8 @@ def _main():
         if args.configuration is not None:
             payload['configuration'] = json.loads(args.configuration.read_text())
         if args.save_configuration or args.remove:
-            if args.phase_deg is not None:
-                raise ValueError('A phase override is only available for a rider study')
+            if args.phase_deg is not None or args.cycle_frames:
+                raise ValueError('A phase override and cycle frames are only available for a rider study')
             if args.remove:
                 payload['configuration'] = None
             else:
@@ -459,6 +460,8 @@ def _main():
         else:
             if args.phase_deg is not None:
                 payload['phase_deg'] = args.phase_deg
+            if args.cycle_frames:
+                payload['include_frames'] = True
             result = native_runtime.run('project.rider', payload)
     elif args.command=='fit':
         payload = {'document': json.loads(args.spec.read_text())}

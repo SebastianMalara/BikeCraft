@@ -194,7 +194,7 @@ Studio, CLI e MCP possono anche compilare le misure del manichino da uno schema 
 
 ## Incremento BC-016 · Postura e pedalata
 
-P64 passa a parziale. Studio, CLI e MCP risolvono il manichino sagittale sugli appoggi del progetto. La fase e la variazione dell’inclinazione del piede seguono entrambe le pedivelle. Il giro campionato riporta intervalli di angolo e pose fuori portata. I test verificano appoggi contro l’assieme, lunghezze dei segmenti, fase, profilo ciclico e riapertura. Restano anatomia completa, asimmetrie, animazione automatica, interferenze e confronto diretto con BikeCAD Pro. Il registro diretto resta **1/90**. [Contratto](rider-study.md) · [Anatomia BikeCAD](https://www.bikecad.ca/rider_anatomy) · [Pedalata](https://www.bikecad.ca/pedal_stroke)
+P64 passa a parziale. Studio, CLI e MCP risolvono il manichino sagittale sugli appoggi del progetto. La fase e la variazione dell’inclinazione del piede seguono entrambe le pedivelle. Il giro campionato riporta intervalli di angolo e pose fuori portata. I test verificano appoggi contro l’assieme, lunghezze dei segmenti, fase, profilo ciclico e riapertura. Studio riproduce un giro con pausa e inquadratura fissa. Studio, CLI e MCP restituiscono anche le 72 pose ordinate. Restano anatomia completa, asimmetrie, interferenze e confronto diretto con BikeCAD Pro. Il registro diretto resta **1/90**. [Contratto](rider-study.md) · [Anatomia BikeCAD](https://www.bikecad.ca/rider_anatomy) · [Pedalata](https://www.bikecad.ca/pedal_stroke)
 
 ## Incremento BC-022 · Controlli geometrici UCI
 
@@ -375,7 +375,7 @@ P75 passa a parziale nel report di implementazione. Studio, CLI e MCP esportano 
 
 ## Incremento BC-017 · GIF delle pose di sterzo
 
-Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revisione del progetto. I campioni usano gli stessi assi e limiti di clearance dello studio della sterzata. Verificati entrambi i canali del motore, file animato, angoli distinti, recupero e interfaccia. P75 resta parziale per animazione rider e confronto diretto. Il registro BikeCAD Pro resta **1/90**. [Contratto](drawing-morph.md#gif-dello-sterzo)
+Studio, CLI e MCP esportano le pose sterzate in pianta, con camera comune e revisione del progetto. I campioni usano gli stessi assi e limiti di clearance dello studio della sterzata. Verificati entrambi i canali del motore, file animato, angoli distinti, recupero e interfaccia. P75 resta parziale. La pedalata è riproducibile in Studio ed esportabile come sequenza JSON. Restano il GIF del rider e il confronto diretto. Il registro BikeCAD Pro resta **1/90**. [Contratto](drawing-morph.md#gif-dello-sterzo)
 
 ## Incremento BC-018 · Inquadratura e scala della vista
 

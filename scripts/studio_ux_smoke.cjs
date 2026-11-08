@@ -19,6 +19,7 @@ const serverCalculations = [];
 async function observePreview(page) {
     await page.addInitScript(() => {
       window.__previewSequence = 0;
+      window.__riderCalls = 0;
       document.addEventListener('bikecraft:preview', ({detail}) => {
         window.__lastPreview = detail;
         window.__previewSequence++;
@@ -27,6 +28,10 @@ async function observePreview(page) {
       const held = [];
       window.__releaseCore = () => held.splice(0).forEach((deliver) => deliver());
       window.Worker = class extends NativeWorker {
+        postMessage(packet, ...options) {
+          if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
+          super.postMessage(packet, ...options);
+        }
         addEventListener(type, listener, options) {
           if (type !== 'message') return super.addEventListener(type, listener, options);
           super.addEventListener(type, (event) => {
@@ -1014,6 +1019,66 @@ async function exerciseAccessories(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.document.accessories, restored.document.accessories);
+}
+
+async function exerciseRiderPlayback(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  await openPanel(page,'panel-drivetrain','Enter');
+  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await openPanel(page,'panel-seating','Enter');
+  const entry = page.getByRole('button',{name:'Studia la postura'});
+  const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
+  const play = dialog.getByRole('button',{name:'Riproduci un giro'});
+  const pause = dialog.getByRole('button',{name:'Pausa',exact:true});
+  const slider = dialog.getByRole('slider',{name:'Fase pedivella destra'});
+  const plot = dialog.locator('#rider-plot');
+  const exportCycle = dialog.getByRole('button',{name:'Scarica giro JSON'});
+  await entry.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
+  const calls = await page.evaluate(() => window.__riderCalls);
+  await play.press('Enter');
+  await pause.waitFor();
+  await page.waitForFunction(() => Number(document.querySelector('#rider-phase').value) !== 0);
+  const camera = await plot.getAttribute('viewBox');
+  const movingPhase = await slider.inputValue();
+  await page.waitForFunction(before => document.querySelector('#rider-phase').value !== before, movingPhase);
+  assert.equal(await plot.getAttribute('viewBox'),camera);
+  assert.equal(await page.evaluate(() => window.__riderCalls),calls+1);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rider-playback-mobile.png')});
+  await pause.press('Enter');
+  await play.waitFor();
+  const frozen = await slider.inputValue();
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve,180)));
+  assert.equal(await slider.inputValue(),frozen);
+  assert.equal(await plot.getAttribute('viewBox'),camera);
+
+  const [cycle] = await Promise.all([page.waitForEvent('download'),exportCycle.press('Enter')]);
+  const data = JSON.parse(await fs.readFile(await cycle.path(),'utf8'));
+  assert.equal(cycle.suggestedFilename(),'giro-pedalata.json');
+  assert.equal(data.cycle.frames.length,72);
+  assert.equal(data.cycle.frames[0].phase_deg,0);
+  assert.equal(data.cycle.frames[1].phase_deg,355);
+  assert.equal(await page.evaluate(() => window.__riderCalls),calls+1);
+
+  await play.press('Enter');
+  await pause.waitFor();
+  await play.waitFor({timeout:6500});
+  assert.equal(await slider.inputValue(),'0');
+  assert.equal(await page.evaluate(() => window.__riderCalls),calls+1);
+
+  await play.press('Enter');
+  await pause.waitFor();
+  await slider.press('ArrowRight');
+  await play.waitFor();
+  await dialog.getByRole('status').filter({hasText:'Posa di studio. Destra a'}).waitFor();
+  assert.equal(await page.evaluate(() => window.__riderCalls),calls+2);
+  await play.press('Enter');
+  await pause.waitFor();
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),bike.document);
 }
 
 async function exerciseRider(page) {
@@ -4485,6 +4550,13 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+    const riderPlaybackPage = await browser.newPage({viewport:{width:390,height:844}});
+    riderPlaybackPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(riderPlaybackPage);
+    await riderPlaybackPage.goto(studioUrl.href);
+    await waitUntilReady(riderPlaybackPage);
+    await exerciseRiderPlayback(riderPlaybackPage);
+    await riderPlaybackPage.close();
     const riderPage = await browser.newPage({viewport:{width:390,height:844}});
     riderPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(riderPage);

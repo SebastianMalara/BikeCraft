@@ -1720,7 +1720,7 @@
       <fieldset id="rider-controls">
         <div class="input-grid">
           <div>
-            <label for="rider-phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase"></output>
+            <label for="rider-phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase" aria-live="off"></output>
             <input id="rider-phase" type="range" min="0" max="360" step="any" value="0">
           </div>
           <div>
@@ -1741,6 +1741,10 @@
         </details>
       </fieldset>
       <section id="rider-result" aria-label="Risultato della posa" hidden>
+        <div class="rider-playback">
+          <button id="rider-play" type="button">Riproduci un giro</button>
+          <button id="rider-cycle-export" type="button">Scarica giro JSON</button>
+        </div>
         <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale"></svg>
         <p class="rider-legend"><span>Destra · linea continua</span><span>Sinistra · tratteggio</span></p>
         <dl id="rider-metrics"></dl>

@@ -106,17 +106,57 @@ async def test_rider_cli_and_real_mcp(tmp_path):
     path = tmp_path / 'rider.json'
     path.write_text(json.dumps(document))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
-    cli = [sys.executable, '-m', 'bikecraft.cli', 'rider', str(path), '--phase-deg', '60']
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'rider', str(path), '--phase-deg', '60', '--cycle-frames']
     expected = json.loads(subprocess.check_output(cli, env=env))
     parameters = StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'], env=env)
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             actual = decode_result(await session.call_tool('project_rider', {
-                'document':document,'phase_deg':60,
+                'document':document,'phase_deg':60,'include_frames':True,
             }))
             updated = decode_result(await session.call_tool('assembly_rider', {
                 'document':document,'configuration':{'torso_deg':51},
             }))
     assert actual == expected
     assert updated['document']['rider']['torso_deg'] == 51
+
+
+def test_ordered_playback_matches_individual_poses_at_fractional_phase():
+    document = mounted(crank_phase_deg=17.3, pedal_fit={'left': {'pitch_deg':5,'yaw_deg':8}})
+    config = {'foot_motion':MOTION}
+    study = run('project.rider', document, configuration=config)
+    assert 'frames' not in study['cycle']
+    result = run('project.rider', document, configuration=config, include_frames=True)
+    cycle = result['cycle']
+    assert cycle['direction'] == 'decreasing_phase'
+    frames = cycle['frames']
+    assert len(frames) == 72
+    assert [frame['phase_deg'] for frame in frames] == pytest.approx([
+        (17.3 - 5 * index) % 360 for index in range(72)
+    ])
+    assert len({frame['phase_deg'] for frame in frames}) == 72
+    assert frames[0]['right'] == study['pose']['right']
+    for index in (1, 14, 36, 71):
+        frame = frames[index]
+        single = run('project.rider', document, configuration=config, phase_deg=frame['phase_deg'])
+        for side in ('left', 'right'):
+            assert frame[side]['ankle_xz_mm'] == pytest.approx(single['pose'][side]['ankle_xz_mm'])
+            assert frame[side]['knee']['status'] == single['pose'][side]['knee']['status']
+        assert frame['left']['pedal_axis_xz_mm'] == pytest.approx([
+            -coordinate for coordinate in frame['right']['pedal_axis_xz_mm']
+        ], abs=1e-8)
+    assert all(cycle[key] == study['cycle'][key] for key in study['cycle'])
+    with pytest.raises(native_runtime.NativeCoreError, match='includere'):
+        run('project.rider', document, include_frames='true')
+
+
+def test_playback_context_uses_the_actual_frame_topology():
+    document = mounted()
+    ordinary = run('project.rider', document, include_frames=True)
+    revised = run('project.geometry', document, changes={
+        'topology': {'omit_top_tube':True, 'extra_tubes':[]},
+    })['document']
+    step_through = run('project.rider', revised, include_frames=True)
+    assert len(step_through['bicycle']['paths_xz_mm']) == len(ordinary['bicycle']['paths_xz_mm']) - 1
+    assert len(step_through['cycle']['frames']) == 72

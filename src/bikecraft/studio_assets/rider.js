@@ -1,4 +1,5 @@
 const ns = "http://www.w3.org/2000/svg";
+const revolutionMs = 5000;
 const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits:1});
 const degrees = value => number.format(value) + "°";
 const bodyFields = [
@@ -32,39 +33,54 @@ function element(tag, attributes) {
   return node;
 }
 
-function draw(svg, {pose, contacts, bicycle}) {
-  const parts = [];
-  const bounds = [];
-  const line = (name, points) => {
-    bounds.push(...points);
-    parts.push(element("polyline", {class:name, points:points.map(([x,z]) => x + "," + -z).join(" ")}));
-  };
-  const dot = (name, [x,z], radius) => {
-    bounds.push([x - radius, z - radius], [x + radius, z + radius]);
-    parts.push(element("circle", {class:name, cx:x, cy:-z, r:radius}));
-  };
-  for (const wheel of bicycle.wheels) dot("rider-bike", wheel.center_xz_mm, wheel.radius_mm);
-  for (const path of bicycle.paths_xz_mm) line("rider-bike", path);
-  const hip = pose.hip_xz_mm;
-  const shoulder = pose.shoulder_xz_mm;
-  line("rider-bike", [[0,0], pose.left.pedal_axis_xz_mm]);
-  line("rider-bike", [[0,0], pose.right.pedal_axis_xz_mm]);
+const line = (style, points) => ({style, points});
+const dot = (style, center, radius) => ({style, center, radius});
+
+function staticShapes({pose, contacts, bicycle}) {
+  const {hip_xz_mm:hip, shoulder_xz_mm:shoulder, arm} = pose;
+  return [
+    ...bicycle.wheels.map(wheel => dot("rider-bike", wheel.center_xz_mm, wheel.radius_mm)),
+    ...bicycle.paths_xz_mm.map(path => line("rider-bike", path)),
+    line("rider-body", [hip, shoulder]),
+    ...(arm.joint_xz_mm ? [line("rider-body", [shoulder, arm.joint_xz_mm, contacts.hand_xz_mm])] : []),
+    ...[hip, shoulder, contacts.saddle_xz_mm, contacts.hand_xz_mm]
+      .map(point => dot("rider-datum", point, 9)),
+  ];
+}
+
+function legShapes(hip, pose) {
+  const shapes = [];
   for (const side of ["left", "right"]) {
     const leg = pose[side];
     const style = "rider-" + side;
-    if (leg.knee.joint_xz_mm) line(style, [hip, leg.knee.joint_xz_mm, leg.ankle_xz_mm]);
-    line(style, [leg.heel_xz_mm, leg.toe_xz_mm]);
-    dot("rider-datum", leg.pedal_contact_xz_mm, 9);
+    shapes.push(line("rider-bike", [[0,0], leg.pedal_axis_xz_mm]));
+    if (leg.knee.joint_xz_mm) {
+      shapes.push(line(style, [hip, leg.knee.joint_xz_mm, leg.ankle_xz_mm]));
+    }
+    shapes.push(line(style, [leg.heel_xz_mm, leg.toe_xz_mm]),
+      dot("rider-datum", leg.pedal_contact_xz_mm, 9));
   }
-  line("rider-body", [hip, shoulder]);
-  if (pose.arm.joint_xz_mm) line("rider-body", [shoulder, pose.arm.joint_xz_mm, contacts.hand_xz_mm]);
-  for (const point of [hip, shoulder, contacts.saddle_xz_mm, contacts.hand_xz_mm]) dot("rider-datum", point, 9);
-  const xs = bounds.map(([x]) => x);
-  const ys = bounds.map(([,z]) => -z);
+  return shapes;
+}
+
+function viewBox(shapes) {
+  const points = shapes.flatMap(({points, center, radius}) => points ?? [
+    [center[0] - radius, center[1] - radius],
+    [center[0] + radius, center[1] + radius],
+  ]);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([,z]) => -z);
   const minX = Math.min(...xs) - 35;
   const minY = Math.min(...ys) - 35;
-  svg.setAttribute("viewBox", [minX,minY,Math.max(...xs) - minX + 35,Math.max(...ys) - minY + 35].join(" "));
-  svg.replaceChildren(...parts);
+  return [minX, minY, Math.max(...xs) - minX + 35, Math.max(...ys) - minY + 35].join(" ");
+}
+
+function draw(svg, data, fixedViewBox) {
+  const shapes = [...staticShapes(data), ...legShapes(data.pose.hip_xz_mm, data.pose)];
+  svg.setAttribute("viewBox", fixedViewBox ?? viewBox(shapes));
+  svg.replaceChildren(...shapes.map(({style, points, center, radius}) => points
+    ? element("polyline", {class:style, points:points.map(([x,z]) => x + "," + -z).join(" ")})
+    : element("circle", {class:style, cx:center[0], cy:-center[1], r:radius})));
 }
 
 function fieldGroup(container, definitions) {
@@ -96,6 +112,8 @@ export function bindRider({entry, dialog, current, request, save, download}) {
   let saved = false;
   let initialized = false;
   let report;
+  let playback;
+  let cycleLoading = false;
   let ticket = 0;
   let timer;
 
@@ -103,10 +121,15 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     entry.disabled = !ready;
     get("controls").disabled = saving;
     get("close").disabled = saving;
-    get("save").disabled = saving || loading || !ready || report?.status !== "ready";
+    const usable = ready && report?.status === "ready" && !saving && !loading;
+    const playing = playback?.running ?? false;
+    get("save").disabled = !usable || playing || cycleLoading;
     get("remove").hidden = !saved;
-    get("remove").disabled = saving || !ready;
-    get("download").disabled = saving || loading || report?.status !== "ready";
+    get("remove").disabled = saving || !ready || playing || cycleLoading;
+    get("download").disabled = !usable || playing;
+    get("play").disabled = !usable || cycleLoading;
+    get("play").textContent = playing ? "Pausa" : "Riproduci un giro";
+    get("cycle-export").disabled = !usable || cycleLoading;
   }
 
   function message(text = "", focus = false) {
@@ -141,19 +164,28 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     return [term, value];
   }
 
-  function show(data) {
-    get("study").hidden = data.status !== "ready";
-    if (data.status !== "ready") {
-      get("status").textContent = "Aggiungi nel progetto: " + data.missing.map(id => componentNames[id]).join(", ") + ".";
-      return;
-    }
-    draw(get("plot"), data);
+  function showPose(data, fixedViewBox) {
+    draw(get("plot"), data, fixedViewBox);
     const {arm, left, right} = data.pose;
     get("metrics").replaceChildren(...[
       measure("Ginocchio destro", right.knee),
       measure("Ginocchio sinistro", left.knee),
       measure("Gomito", arm),
     ].flat());
+  }
+
+  function showPhaseStatus(data) {
+    get("status").textContent = (saved ? "Impostazioni presenti nel progetto. " : "Posa di studio. ")
+      + "Destra a " + degrees(data.phase_deg) + ".";
+  }
+
+  function show(data) {
+    get("study").hidden = data.status !== "ready";
+    if (data.status !== "ready") {
+      get("status").textContent = "Aggiungi nel progetto: " + data.missing.map(id => componentNames[id]).join(", ") + ".";
+      return;
+    }
+    showPose(data);
     const summarize = side => {
       const {knee_range_deg:range, unreachable_samples:missed} = data.cycle[side];
       return (range ? range.map(degrees).join("–") : "nessuna posa raggiungibile")
@@ -161,10 +193,85 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     };
     get("cycle").textContent = "Giro campionato ogni " + degrees(data.cycle.step_deg) + ". Destra "
       + summarize("right") + ". Sinistra " + summarize("left") + "."
-      + ([left,right].some(leg => leg.foot_basis === "nominal_foot") ? " Piede nominale dove manca la scarpa." : "");
+      + ([data.pose.left,data.pose.right].some(leg => leg.foot_basis === "nominal_foot") ? " Piede nominale dove manca la scarpa." : "");
     get("result").hidden = false;
-    get("status").textContent = (saved ? "Impostazioni presenti nel progetto. " : "Posa di studio. ")
-      + "Destra a " + degrees(data.phase_deg) + ".";
+    showPhaseStatus(data);
+  }
+
+  function pausePlayback() {
+    if (!playback?.running) return;
+    cancelAnimationFrame(playback.request);
+    playback.running = false;
+    if (dialog.open) showPhaseStatus(report);
+    sync();
+  }
+
+  function clearPlayback() {
+    pausePlayback();
+    playback = undefined;
+    cycleLoading = false;
+  }
+
+  async function preparePlayback() {
+    if (playback) return playback;
+    if (cycleLoading || report?.status !== "ready") return;
+    const revision = ++ticket;
+    cycleLoading = true;
+    message();
+    get("status").textContent = "Preparazione del giro…";
+    sync();
+    try {
+      const data = await request({document:current(), configuration:report.configuration,
+        phase_deg:report.phase_deg, include_frames:true});
+      if (revision !== ticket || !dialog.open) return;
+      const frames = data.cycle.frames;
+      const box = viewBox([...staticShapes(data),
+        ...frames.flatMap(frame => legShapes(data.pose.hip_xz_mm, frame))]);
+      playback = {data, frames, box, index:0, running:false};
+      showPhaseStatus(report);
+      return playback;
+    } catch (error) {
+      if (revision === ticket && dialog.open) {
+        showPhaseStatus(report);
+        message(error.message, true);
+      }
+    } finally {
+      if (revision === ticket) {
+        cycleLoading = false;
+        sync();
+      }
+    }
+  }
+
+  function showFrame(active, index) {
+    active.index = index;
+    const frame = active.frames[index];
+    phase.value = frame.phase_deg;
+    get("phase-value").textContent = degrees(frame.phase_deg);
+    report = {...report, phase_deg:frame.phase_deg,
+      pose:{...report.pose, left:frame.left, right:frame.right}};
+    showPose(report, active.box);
+  }
+
+  function play(active) {
+    active.running = true;
+    showFrame(active, active.index);
+    const delay = revolutionMs / active.frames.length;
+    const start = performance.now() - active.index * delay;
+    get("status").textContent = "Riproduzione della pedalata. Un giro in cinque secondi.";
+    function tick(now) {
+      if (playback !== active || !active.running || !dialog.open) return;
+      const index = Math.max(0, Math.floor((now - start) / delay));
+      if (index >= active.frames.length) {
+        showFrame(active, 0);
+        pausePlayback();
+        return;
+      }
+      if (index !== active.index) showFrame(active, index);
+      active.request = requestAnimationFrame(tick);
+    }
+    active.request = requestAnimationFrame(tick);
+    sync();
   }
 
   async function calculate(payload, revision) {
@@ -196,6 +303,7 @@ export function bindRider({entry, dialog, current, request, save, download}) {
 
   function schedule() {
     if (!initialized || saving) return;
+    clearPlayback();
     const revision = ++ticket;
     clearTimeout(timer);
     labels();
@@ -235,6 +343,25 @@ export function bindRider({entry, dialog, current, request, save, download}) {
     void calculate({}, ++ticket);
   });
   get("controls").addEventListener("input", schedule);
+  get("play").addEventListener("click", async () => {
+    if (playback?.running) {
+      pausePlayback();
+      return;
+    }
+    const active = await preparePlayback();
+    if (active && active === playback && dialog.open && !document.hidden) {
+      play(active);
+      if (document.activeElement === document.body) get("play").focus();
+    }
+  });
+  get("cycle-export").addEventListener("click", async () => {
+    const active = await preparePlayback();
+    if (active && active === playback && dialog.open) {
+      download(JSON.stringify({...active.data,saved},null,2) + "\n", "application/json", "giro-pedalata.json");
+      if (document.activeElement === document.body) get("cycle-export").focus();
+    }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pausePlayback(); });
   get("download").addEventListener("click", () => {
     if (report?.status === "ready") download(JSON.stringify(report,null,2) + "\n", "application/json", "studio-postura.json");
   });
@@ -262,6 +389,7 @@ export function bindRider({entry, dialog, current, request, save, download}) {
   dialog.addEventListener("close", () => {
     ticket++;
     clearTimeout(timer);
+    clearPlayback();
     if (!entry.disabled) entry.focus();
   });
   return {dialog, setReady(value) { ready = value; sync(); }};

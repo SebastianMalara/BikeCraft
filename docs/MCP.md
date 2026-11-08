@@ -37,7 +37,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note o livrea. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
-| `project_rider` | document, configuration e phase_deg opzionali | Calcola la postura sagittale sugli appoggi montati e gli intervalli angolari campionati lungo il giro. [Studio](specs/rider-study.md) |
+| `project_rider` | document, configuration, phase_deg e include_frames opzionali | Calcola la postura sagittale e gli intervalli angolari campionati. Con `include_frames=true` restituisce anche le 72 pose ordinate del giro. [Studio](specs/rider-study.md) |
 | `assembly_rider` | document, configuration | Salva le impostazioni del manichino nel documento, oppure le rimuove con `null`. [Studio](specs/rider-study.md) |
 | `project_fit` | document, scheme e measurements opzionali | Confronta quote di sella, cockpit, pedivella e manichino, con misure mancanti o stimate, scarti e applicabilità. `scheme="rider-direct"` seleziona il rilievo del ciclista. [Fit](specs/fit-advisor.md) |
 | `project_fit_apply` | document, target, scheme e measurements opzionali | Applica un obiettivo con i vincoli del progetto. `rider_anatomy` aggiorna le sole misure indicate nello schema. [Fit](specs/fit-advisor.md) |

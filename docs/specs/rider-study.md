@@ -6,6 +6,12 @@ Apri **Sella → Studia la postura** con sella, cockpit e trasmissione già mont
 
 Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa [Fit assistito](fit-advisor.md#misure-del-manichino). Le misure salvate dal fit compaiono negli stessi campi del manichino.
 
+## Riprodurre un giro
+
+**Riproduci un giro** mostra un giro in cinque secondi dalla fase selezionata, nella direzione della pedalata in avanti. La bici resta nella stessa inquadratura. **Pausa** ferma la posa mostrata. Riprendere completa il giro e torna alla fase iniziale. Muovere il cursore o modificare le misure interrompe la riproduzione e ricalcola la posa. Il giro parte solo su comando e si ferma passando a un’altra scheda o chiudendo il dialogo.
+
+**Scarica giro JSON** salva 72 pose a passi di 5°, ordinate a fase decrescente della pedivella destra. Include anche i riferimenti comuni della bici, le impostazioni e l’analisi campionata del giro. Il primo fotogramma corrisponde alla fase scelta prima di preparare il giro. Il comando **Scarica studio** resta disponibile per una posa singola.
+
 ## Convenzioni del modello
 
 - **Coordinate**. Origine al BB, X verso l’anteriore e Z in alto nel riferimento del telaio. Gli angoli della pedivella partono dalla posizione orizzontale in avanti e crescono verso l’alto. Le due pedivelle hanno 180° di differenza.
@@ -21,10 +27,11 @@ La vista mostra un manichino sagittale schematico. Restano anatomia completa, as
 
 ```sh
 bikecraft rider progetto.json --phase-deg 90
+bikecraft rider progetto.json --phase-deg 17.3 --cycle-frames
 bikecraft rider progetto.json --configuration misure.json --save-configuration > progetto-con-rider.json
 bikecraft rider progetto-con-rider.json --remove > progetto-senza-rider.json
 ```
 
-`project_rider(document, configuration, phase_deg)` restituisce lo studio. La configurazione è facoltativa e i campi omessi usano i valori di esempio. Omettere l’intero oggetto per usare la configurazione già salvata nel progetto. `assembly_rider(document, configuration)` salva il modello di studio e restituisce il documento aggiornato. Passare `null` per rimuoverlo.
+`project_rider(document, configuration, phase_deg, include_frames)` restituisce lo studio. Con `include_frames=true`, `cycle.frames` include il giro e `cycle.direction` indica l’ordine. La configurazione è facoltativa e i campi omessi usano i valori di esempio. Omettere l’intero oggetto per usare la configurazione già salvata nel progetto. `assembly_rider(document, configuration)` salva il modello di studio e restituisce il documento aggiornato. Passare `null` per rimuoverlo.
 
 Le lunghezze sono in mm, gli angoli in gradi. Il rapporto indica i campi della configurazione con i valori effettivi e distingue `mounted_shoe` da `nominal_foot`. [Prove indipendenti](../../tests/test_rider.py)
