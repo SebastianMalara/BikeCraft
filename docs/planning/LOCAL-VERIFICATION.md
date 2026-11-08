@@ -1,5 +1,7 @@
 # Verifica locale prima del merge
 
+Il controllo per integrare in `main` si esegue in locale. Push e pull request non avviano GitHub Actions. Il workflow `Tests` rimane disponibile per una verifica Linux da avviare manualmente.
+
 Prepara in un worktree pulito il commit che vuoi integrare. Per più PR dipendenti, verifica il risultato del merge dei rami insieme. I risultati appartengono al commit e all’albero stampati all’inizio della verifica.
 
 Installa Rust 1.93.0 con Clippy, rustfmt e il target `wasm32-unknown-unknown`. Usa Node 22, Playwright 1.62.1 con Chromium e wasm-bindgen 0.2.106. Prepara due ambienti Python, 3.11 e 3.12, con `pip install -e '.[dev]'` oppure l’equivalente di uv. Usa `NODE_PATH` se Playwright risiede fuori dal checkout e `BIKECRAFT_WASM_BINDGEN` se il binario non è nel PATH o in `build/tools/bin`.
