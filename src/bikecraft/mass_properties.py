@@ -86,9 +86,33 @@ class Load(StrictModel):
         return self
 
 
+class GroundUncertainty(StrictModel):
+    front_axle_xz_mm: tuple[float, float]
+    rear_axle_xz_mm: tuple[float, float]
+    front_radius_mm: float = Field(ge=0, le=500)
+    rear_radius_mm: float = Field(ge=0, le=500)
+    source: str = Field(min_length=1, max_length=500)
+
+    @field_validator('front_axle_xz_mm', 'rear_axle_xz_mm', 'front_radius_mm', 'rear_radius_mm', mode='before')
+    @classmethod
+    def no_bool(cls, value):
+        items = value if isinstance(value, (list, tuple)) else (value,)
+        if any(isinstance(item, bool) for item in items):
+            raise ValueError('Numeric value cannot be boolean')
+        return value
+
+    @model_validator(mode='after')
+    def valid(self):
+        if not self.source.strip() or any(not 0 <= value <= 500 for value in
+                                          (*self.front_axle_xz_mm, *self.rear_axle_xz_mm)):
+            raise ValueError('Invalid ground support uncertainty or source')
+        return self
+
+
 class MassProperties(StrictModel):
     components: dict[str,MassRecord] = Field(default_factory=dict)
     loads: list[Load] = Field(default_factory=list,max_length=100)
+    ground_uncertainty: GroundUncertainty | None = Field(default=None, exclude_if=lambda value: value is None)
     @model_validator(mode='after')
     def valid(self):
         if len(self.components)>100: raise ValueError('Too many component records')
@@ -169,7 +193,7 @@ def snapshot(document, identifier):
 
 
 def apply_changes(document, changes):
-    if not isinstance(changes,dict) or set(changes)-{'components','loads','reconfirm_components'}: raise ValueError('Invalid mass properties changes')
+    if not isinstance(changes,dict) or set(changes)-{'components','loads','reconfirm_components','ground_uncertainty'}: raise ValueError('Invalid mass properties changes')
     data=(document.mass_properties or MassProperties()).model_dump(mode='json')
     patch=changes.get('components',{})
     if not isinstance(patch,dict): raise ValueError('Components must be an object')
@@ -188,6 +212,7 @@ def apply_changes(document, changes):
         else: parsed['component_snapshot']=previous['component_snapshot']
         data['components'][identifier]=parsed
     if 'loads' in changes: data['loads']=changes['loads']
+    if 'ground_uncertainty' in changes: data['ground_uncertainty']=changes['ground_uncertainty']
     reconfirm=changes.get('reconfirm_components',[])
     if not isinstance(reconfirm,list) or any(not isinstance(x,str) for x in reconfirm) or len(reconfirm)!=len(set(reconfirm)):
         raise ValueError('Invalid reconfirm list')
@@ -226,6 +251,58 @@ def _row(identifier,label,category,record,status):
 def _product(a,b):
     values=[x*y for x in a for y in b]
     return [min(values),max(values)]
+
+
+def _add(a, b):
+    return [a[0]+b[0], a[1]+b[1]]
+
+
+def _subtract(a, b):
+    return [a[0]-b[1], a[1]-b[0]]
+
+
+def _square(interval):
+    lo, hi = interval
+    ends = [lo*lo, hi*hi]
+    return [0 if lo <= 0 <= hi else min(ends), max(ends)]
+
+
+def _reciprocal(interval):
+    lo, hi = interval
+    return [1/hi, 1/lo]
+
+
+def _support_bounds(geometry, wheels, uncertainty):
+    def around(value, tolerance):
+        return [value-tolerance, value+tolerance]
+
+    def axle(side):
+        x, _, z = geometry['points'][side+'_axle']
+        ux, uz = getattr(uncertainty, side+'_axle_xz_mm')
+        return [around(x,ux), around(z,uz)]
+
+    def radius(side):
+        wheel = getattr(wheels, side)
+        return around(wheel.tire_bsd_mm/2+wheel.tire_height_mm, getattr(uncertainty, side+'_radius_mm'))
+
+    front, rear = axle('front'), axle('rear')
+    rf, rr = radius('front'), radius('rear')
+    if rf[0] <= 0 or rr[0] <= 0:
+        return None, 'possible_nonpositive_radius'
+    dx, dz = _subtract(front[0], rear[0]), _subtract(front[1], rear[1])
+    if dx[0] <= 0:
+        return None, 'possible_reversed_axles'
+    delta = _subtract(rf, rr)
+    distance_squared = _add(_square(dx), _square(dz))
+    tangent_squared = _subtract(distance_squared, _square(delta))
+    if tangent_squared[0] <= 1e-12:
+        return None, 'possible_invalid_tangent'
+    base = [math.sqrt(v) for v in tangent_squared]
+    inverse_distance = _reciprocal(distance_squared)
+    cs = _product(_add(_product(base,dx),_product(delta,dz)),inverse_distance)
+    sn = _product(_subtract(_product(delta,dx),_product(base,dz)),inverse_distance)
+    cs, sn = ([max(-1,v[0]), min(1,v[1])] for v in (cs,sn))
+    return (rear, base, cs, sn), None
 
 
 def _group(rows):
@@ -275,6 +352,8 @@ def resolve_mass_properties(document, geometry):
     rider=[row for row in loads if row['category']=='rider']; cargo=[row for row in loads if row['category']=='cargo']
     groups={'bike':_group(bike),'rider':_group(rider),'cargo':_group(cargo),'combined':_group(bike+rider+cargo)}
     total=groups['combined']; ground=None
+    uncertainty = properties.ground_uncertainty
+    support, support_reason = _support_bounds(geometry,document.wheels,uncertainty) if uncertainty else (None,None)
     if total['mass_g'] is not None and total['mass_g']>0 and total['center_of_mass_mm'] is not None:
         theta=math.radians(geometry['ground_pitch_deg']); sn,cs=math.sin(theta),math.cos(theta)
         x,_,z=total['center_of_mass_mm']; x_ground=x*cs-z*sn
@@ -283,18 +362,29 @@ def resolve_mass_properties(document, geometry):
             fraction=(x_ground-rear)/wheelbase
             front_g=total['mass_g']*fraction; rear_g=total['mass_g']-front_g
             fi=ri=None
-            if total['mass_interval_g'] is not None and total['center_of_mass_interval_mm'] is not None:
-                bounds=total['center_of_mass_interval_mm']
-                xb=_product(bounds[0],[cs,cs]); zb=_product(bounds[2],[-sn,-sn]); xbounds=[xb[0]+zb[0],xb[1]+zb[1]]
-                fractions=[(xbounds[0]-rear)/wheelbase,(xbounds[1]-rear)/wheelbase]
+            if (total['mass_interval_g'] is not None and total['center_of_mass_interval_mm'] is not None
+                and support_reason is None):
+                bounds = total['center_of_mass_interval_mm']
+                if support:
+                    rear_bounds, base, cos_bounds, sin_bounds = support
+                    xb = _product(_subtract(bounds[0],rear_bounds[0]),cos_bounds)
+                    zb = _product(_subtract(bounds[2],rear_bounds[1]),sin_bounds)
+                    fractions = _product(_subtract(xb,zb),_reciprocal(base))
+                else:
+                    xb=_product(bounds[0],[cs,cs]); zb=_product(bounds[2],[-sn,-sn])
+                    fractions=[(xb[0]+zb[0]-rear)/wheelbase,(xb[1]+zb[1]-rear)/wheelbase]
                 fi=[v*9.80665/1000 for v in _product(total['mass_interval_g'],fractions)]
                 ri=[v*9.80665/1000 for v in _product(total['mass_interval_g'],[1-fractions[1],1-fractions[0]])]
             ground={'front_load_N':front_g*9.80665/1000,'rear_load_N':rear_g*9.80665/1000,
                     'front_mass_equivalent_g':front_g,'rear_mass_equivalent_g':rear_g,
                     'front_load_interval_N':fi,'rear_load_interval_N':ri,'outside_support':not rear<=x_ground<=front}
     return {'inventory':inventory,'orphan_components':orphans,'loads':loads,'groups':groups,'ground_loads':ground,
+            **({'ground_support':{'status':'bounded' if support else 'indeterminate',
+                                  'reason':support_reason, 'wheelbase_interval_mm':support[1] if support else None,
+                                  'uncertainty':uncertainty.model_dump(mode='json')}} if uncertainty else {}),
             'warnings':['Totals cover only the listed inventory and loads; unlisted parts are not certified complete.',
                         'Qualified physical volume is an external assertion; study CAD proxy volumes are not accepted.',
                         'Intervals are conservative bounds, not statistical confidence intervals.',
                         'Assumed centers are estimates and are not verified measurements.',
-                        'Frame geometry, wheel radii and ground contacts are held fixed; their uncertainties are not propagated.']}
+                        'Ground-load intervals include the declared axle and tire-radius bounds. Other geometry is held fixed.'
+                        if uncertainty else 'Frame geometry, wheel radii and ground contacts are held fixed; their uncertainties are not propagated.']}

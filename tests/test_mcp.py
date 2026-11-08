@@ -476,6 +476,13 @@ async def test_mass_properties_roundtrip_over_real_stdio():
             assert mounted['mass_properties']['groups']['bike']['assumed_center_count']==1
             resolved=decode_result(await session.call_tool('assembly_solve',{'document':mounted['document']}))
             assert resolved['mass_properties']==mounted['mass_properties']
+            uncertainty={'front_axle_xz_mm':[2,3],'rear_axle_xz_mm':[1,2],
+                         'front_radius_mm':4,'rear_radius_mm':5,'source':'Bench tolerances'}
+            bounded=decode_result(await session.call_tool('assembly_mass_properties',
+                {'document':mounted['document'],'changes':{'ground_uncertainty':uncertainty}}))
+            assert bounded['document']['mass_properties']['ground_uncertainty']==uncertainty
+            assert bounded['mass_properties']['ground_support']['status']=='bounded'
+            assert bounded['mass_properties']['ground_loads'] is None
 
 
 @pytest.mark.asyncio

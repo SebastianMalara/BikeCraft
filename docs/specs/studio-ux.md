@@ -651,3 +651,7 @@ Verificati recupero da riferimento invalido e download da tastiera su desktop, 3
 In **Profili e curve**, l’ispettore distingue un inviluppo analitico verificato da un esito inconcludente. Il limite inferiore della parete compare nel dettaglio **Sezione del tubo** e si riferisce all’intero taglio. Il messaggio non modifica il progetto. [Contratto](advanced-tubing.md#controlli-continui-sul-profilo)
 
 Verificati profilo rastremato, sezione e messaggio nel pannello, mantenimento del disegno dopo input invalido e riapertura. Il percorso browser copre tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+## Tolleranze degli appoggi
+
+In **Distinta e masse → Baricentro e reazioni a terra**, le tolleranze si aprono in un dialogo. Le quote nominali restano visibili nel rapporto. Il dialogo distingue asse e raggio anteriore e posteriore, richiede la fonte e consente di rimuovere le tolleranze in un’unica azione. Se la geometria è indeterminata, il rapporto spiega quale condizione impedisce di calcolare i limiti. [Contratto](mass-bom.md)

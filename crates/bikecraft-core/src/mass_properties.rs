@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "mass_support.rs"]
+mod support;
+
 const IDS: [(&str, &str); 18] = [
     ("frame", "Frame"),
     ("front_wheel", "Front wheel"),
@@ -69,6 +72,8 @@ struct Load {
 pub(crate) struct MassProperties {
     components: BTreeMap<String, Record>,
     loads: Vec<Load>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ground_uncertainty: Option<support::Uncertainty>,
 }
 fn number(v: &mut Value) -> CoreResult<()> {
     if v.is_boolean() {
@@ -119,6 +124,9 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
         for record in components.values_mut() {
             coerce_record(record)?;
         }
+    }
+    if let Some(value) = map.get_mut("ground_uncertainty") {
+        support::coerce(value)?;
     }
     if let Some(Value::Array(loads)) = map.get_mut("loads") {
         for load in loads {
@@ -253,6 +261,9 @@ impl Record {
 }
 impl MassProperties {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(uncertainty) = &self.ground_uncertainty {
+            uncertainty.validate()?;
+        }
         if self.components.len() > 100 || self.loads.len() > 100 {
             return Err(CoreError::validation("Too many mass records"));
         }
@@ -437,10 +448,15 @@ pub(crate) fn apply_changes(doc: &Value, changes: &Value) -> CoreResult<MassProp
     let map = changes
         .as_object()
         .ok_or_else(|| CoreError::geometry("Invalid mass properties changes"))?;
-    if map
-        .keys()
-        .any(|k| !["components", "loads", "reconfirm_components"].contains(&k.as_str()))
-    {
+    if map.keys().any(|k| {
+        ![
+            "components",
+            "loads",
+            "reconfirm_components",
+            "ground_uncertainty",
+        ]
+        .contains(&k.as_str())
+    }) {
         return Err(CoreError::geometry("Invalid mass properties changes"));
     }
     let mut data: MassProperties = if doc["mass_properties"].is_null() {
@@ -494,6 +510,11 @@ pub(crate) fn apply_changes(doc: &Value, changes: &Value) -> CoreResult<MassProp
         let mut v = json!({"loads":loads});
         coerce_numbers(&mut v)?;
         data.loads = parse(v["loads"].clone())?;
+    }
+    if let Some(uncertainty) = map.get("ground_uncertainty") {
+        let mut value = uncertainty.clone();
+        support::coerce(&mut value)?;
+        data.ground_uncertainty = parse(value)?;
     }
     if let Some(reconfirm) = map.get("reconfirm_components") {
         let values = reconfirm
@@ -669,7 +690,7 @@ fn group(rows: &[Row]) -> Group {
             .count(),
     }
 }
-pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
+pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreResult<Value> {
     let properties: MassProperties = if doc["mass_properties"].is_null() {
         MassProperties::default()
     } else {
@@ -738,6 +759,10 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
     all.extend(rider);
     all.extend(cargo);
     let total = group(&all);
+    let support = properties
+        .ground_uncertainty
+        .as_ref()
+        .map(|u| u.resolve(geometry, radii));
     let mut ground = Value::Null;
     if let (Some(mass), Some(center)) = (total.mass_g, total.center_of_mass_mm) {
         if mass > 0. {
@@ -763,26 +788,47 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value) -> CoreResult<Value> {
                 if let (Some(mass_bounds), Some(bounds)) =
                     (total.mass_interval_g, total.center_of_mass_interval_mm)
                 {
-                    let xb = product(bounds[0], [cs, cs]);
-                    let zb = product(bounds[2], [-sn, -sn]);
-                    let xbounds = [xb[0] + zb[0], xb[1] + zb[1]];
-                    let fractions = [
-                        (xbounds[0] - rear) / wheelbase,
-                        (xbounds[1] - rear) / wheelbase,
-                    ];
-                    let f = product(mass_bounds, fractions);
-                    let r = product(mass_bounds, [1. - fractions[1], 1. - fractions[0]]);
-                    fi = Some([f[0] * 9.80665 / 1000., f[1] * 9.80665 / 1000.]);
-                    ri = Some([r[0] * 9.80665 / 1000., r[1] * 9.80665 / 1000.]);
+                    let fractions = match &support {
+                        Some(Ok(support)) => Some(support.fraction(bounds)),
+                        Some(Err(_)) => None,
+                        None => {
+                            let xb = product(bounds[0], [cs, cs]);
+                            let zb = product(bounds[2], [-sn, -sn]);
+                            Some([
+                                (xb[0] + zb[0] - rear) / wheelbase,
+                                (xb[1] + zb[1] - rear) / wheelbase,
+                            ])
+                        }
+                    };
+                    if let Some([lo, hi]) = fractions {
+                        fi = Some(product(mass_bounds, [lo, hi]).map(|v| v * 9.80665 / 1000.));
+                        ri = Some(
+                            product(mass_bounds, [1. - hi, 1. - lo]).map(|v| v * 9.80665 / 1000.),
+                        );
+                    }
                 }
                 ground = json!({"front_load_N":front_g*9.80665/1000.,"rear_load_N":rear_g*9.80665/1000.,"front_mass_equivalent_g":front_g,"rear_mass_equivalent_g":rear_g,"front_load_interval_N":fi,"rear_load_interval_N":ri,"outside_support":!(rear<=x&&x<=front)});
             }
         }
     }
-    Ok(
-        json!({"inventory":inventory,"orphan_components":orphans,"loads":loads,"groups":{"bike":bike_group,"rider":rider_group,"cargo":cargo_group,"combined":total},"ground_loads":ground,
-        "warnings":["Totals cover only the listed inventory and loads; unlisted parts are not certified complete.","Qualified physical volume is an external assertion; study CAD proxy volumes are not accepted.","Intervals are conservative bounds, not statistical confidence intervals.","Assumed centers are estimates and are not verified measurements.","Frame geometry, wheel radii and ground contacts are held fixed; their uncertainties are not propagated."]}),
-    )
+    let mut result = json!({"inventory":inventory,"orphan_components":orphans,"loads":loads,"groups":{"bike":bike_group,"rider":rider_group,"cargo":cargo_group,"combined":total},"ground_loads":ground,
+        "warnings":["Totals cover only the listed inventory and loads; unlisted parts are not certified complete.","Qualified physical volume is an external assertion; study CAD proxy volumes are not accepted.","Intervals are conservative bounds, not statistical confidence intervals.","Assumed centers are estimates and are not verified measurements."]});
+    let support_note = if let Some(support) = support {
+        let (status, reason, wheelbase) = match support {
+            Ok(bounds) => ("bounded", None, Some(bounds.wheelbase)),
+            Err(reason) => ("indeterminate", Some(reason), None),
+        };
+        result["ground_support"] = json!({"status":status,"reason":reason,"wheelbase_interval_mm":wheelbase,
+            "uncertainty":properties.ground_uncertainty});
+        "Ground-load intervals include the declared axle and tire-radius bounds. Other geometry is held fixed."
+    } else {
+        "Frame geometry, wheel radii and ground contacts are held fixed; their uncertainties are not propagated."
+    };
+    result["warnings"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(support_note));
+    Ok(result)
 }
 
 #[cfg(test)]

@@ -107,8 +107,8 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .mass-summary dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 #mass-item-status[data-status="stale"], #mass-item-status[data-status="orphan"] { color: #674719; }
 #mass-item-status, #mass-editor-title { overflow-wrap: anywhere; }
-#mass-editor { width: min(500px, calc(100% - 24px)); }
-#mass-editor h2 { margin-bottom: 12px; }
+#mass-editor, #mass-support-editor { width: min(500px, calc(100% - 24px)); }
+#mass-editor h2, #mass-support-editor h2 { margin-bottom: 12px; }
 #mass-editor .input-grid { margin-top: 8px; }
 .mass-checkbox { display: block; margin: 8px 0; }
 .mass-checkbox input { width: auto; }

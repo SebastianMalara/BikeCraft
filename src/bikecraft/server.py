@@ -548,6 +548,8 @@ def assembly_mass_properties(document: dict, changes: dict | None = None) -> dic
     """Add or edit explicit mass evidence and return the resulting analysis.
 
     Mass and centers must be sourced; generic CAD proxies are not physical mass.
+    Optional ground_uncertainty contains front_axle_xz_mm, rear_axle_xz_mm,
+    front_radius_mm, rear_radius_mm and source. Null clears the declared bounds.
     The report covers only its listed inventory, not an automatically complete bike.
     """
     result = native_runtime.run("assembly.mass_properties", {"document": document, "changes": changes or {}})

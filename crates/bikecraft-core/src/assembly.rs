@@ -585,7 +585,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         "front_end": front_end,
         "seating": resolved_seating,
         "drivetrain": drivetrain,
-        "mass_properties": mass_properties::resolve(&json!(assembly), &geometry)?,
+        "mass_properties": mass_properties::resolve(&json!(assembly), &geometry, [assembly.wheels.front.radius(), assembly.wheels.rear.radius()])?,
         "geometry": geometry,
         "wheels": wheels,
         "ground": ground,

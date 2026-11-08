@@ -61,7 +61,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `steering_gif` | documento, angoli e opzioni facoltative | GIF in pianta con revisione, camera e pose campionate. [Contratto](specs/drawing-morph.md#gif-dello-sterzo) |
 | `project_drawing` | document, view e chainline opzionali | SVG con annotazioni laterali o quote di linea catena in pianta (`active` o `mean`) |
 | `frame_draw` | spec, view: `side` o `top` | Disegno SVG generato dalla stessa geometria del CAD |
-| `assembly_mass_properties` | document, changes opzionale | Inventario con masse, fonti, posizioni e incertezza; [convenzioni](specs/mass-bom.md) |
+| `assembly_mass_properties` | document, changes opzionale | Inventario e baricentro con incertezze di massa, posizione e appoggi. [Convenzioni](specs/mass-bom.md) |
 | `assembly_drivetrain` | document, changes opzionale | Trasmissione generica, riferimenti e rapporti; [convenzioni](specs/drivetrain-assembly.md) |
 | `assembly_front_end` | document telaio/assieme, changes opzionale | Aggiunta o modifica di forcella e cockpit generici. `changes.suspension` accetta corsa e compressione in mm. [Convenzioni](specs/parametric-components.md#forcella-sospesa) |
 | `project_fork_travel` | document, max_step_mm e tolerance_mm facoltativi | Campioni e intervalli lungo tutta la corsa, a ruota dritta, per gomma–obliquo e gomma–corona. [Contratto](specs/steering-study.md#corsa-completa-della-forcella) |
@@ -199,3 +199,19 @@ Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topol
 `project_tandem` risolve due postazioni e i circuiti di sincronizzazione e trasmissione finale. Accetta il progetto di riferimento e una configurazione facoltativa separata. [Parametri, CLI e limiti](specs/tandem-study.md#cli-e-mcp)
 
 `project_power_unit` calcola ingombri, riferimenti e scostamenti dei punti dichiarati. `power_unit_build` genera il modello di studio in SolidCraft e STEP. Entrambi accettano il progetto e una configurazione facoltativa. [Parametri ed esempio](specs/power-unit-study.md#cli-mcp-e-cad)
+
+### Tolleranze degli appoggi
+
+In `assembly_mass_properties` passa `ground_uncertainty` dentro `changes`. Le coppie degli assi sono scostamenti simmetrici X/Z in millimetri nel riferimento del telaio. Usa zero per fissare una quota. `ground_uncertainty: null` rimuove le tolleranze.
+
+```json
+{
+  "ground_uncertainty": {
+    "front_axle_xz_mm": [1, 1],
+    "rear_axle_xz_mm": [1, 1],
+    "front_radius_mm": 2,
+    "rear_radius_mm": 2,
+    "source": "Tolleranze di montaggio e misure gomme"
+  }
+}
+```

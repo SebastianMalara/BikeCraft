@@ -80,3 +80,77 @@ def test_outside_support_is_reported_without_clamping_reactions():
     loads=resolve_assembly(edited)['mass_properties']['ground_loads']
     assert loads['outside_support'] and loads['rear_load_N']<0
     assert loads['front_load_N']+loads['rear_load_N']==pytest.approx(49.03325)
+
+
+SUPPORT_UNCERTAINTY = {
+    'front_axle_xz_mm':[3,8], 'rear_axle_xz_mm':[2,5],
+    'front_radius_mm':12, 'rear_radius_mm':7, 'source':'Synthetic tolerance witness',
+}
+
+
+def test_uncertain_tangent_and_reactions_bound_independent_samples():
+    document, records = fixture(front_height=60)
+    baseline = resolve_assembly(document)['mass_properties']['ground_loads']
+    edited = apply_project_changes(document, {}, {}, mass_properties_changes={
+        'ground_uncertainty':SUPPORT_UNCERTAINTY,
+    })
+    solved = resolve_assembly(edited)
+    report = solved['mass_properties']
+    support = report['ground_support']
+    assert support['status'] == 'bounded' and support['reason'] is None
+    loads = report['ground_loads']
+    for side in ('front','rear'):
+        assert loads[f'{side}_load_N'] == baseline[f'{side}_load_N']
+        assert loads[f'{side}_load_interval_N'][0] < baseline[f'{side}_load_interval_N'][0]
+        assert loads[f'{side}_load_interval_N'][1] > baseline[f'{side}_load_interval_N'][1]
+
+    rng = random.Random(1516)
+    geometry = solved['geometry']
+    for _ in range(200):
+        def sample_axle(side):
+            x, _, z = geometry['points'][side+'_axle']
+            ux, uz = SUPPORT_UNCERTAINTY[side+'_axle_xz_mm']
+            return x+rng.uniform(-ux,ux), z+rng.uniform(-uz,uz)
+
+        def sample_radius(side):
+            wheel = getattr(edited.wheels,side)
+            u = SUPPORT_UNCERTAINTY[side+'_radius_mm']
+            return wheel.tire_bsd_mm/2+wheel.tire_height_mm+rng.uniform(-u,u)
+
+        rear_x, rear_z = sample_axle('rear')
+        front_x, front_z = sample_axle('front')
+        dx, dz = front_x-rear_x, front_z-rear_z
+        theta = math.asin((sample_radius('front')-sample_radius('rear'))/math.hypot(dx,dz))-math.atan2(dz,dx)
+        cs, sn = math.cos(theta), math.sin(theta)
+        wheelbase = dx*cs-dz*sn
+        lo, hi = support['wheelbase_interval_mm']
+        assert lo <= wheelbase <= hi
+        total_g = front_n = 0
+        for row in records.values():
+            u = row['mass_uncertainty_g']
+            mass_g = row['mass_g']+rng.uniform(-u,u)
+            x, _, z = [value+rng.uniform(-delta,delta) for value,delta in zip(
+                row['center_mm'],row['center_uncertainty_mm'])]
+            front_n += mass_g*.00980665*((x-rear_x)*cs-(z-rear_z)*sn)/wheelbase
+            total_g += mass_g
+        for side, value in (('front',front_n),('rear',total_g*.00980665-front_n)):
+            lo, hi = loads[f'{side}_load_interval_N']
+            assert lo <= value <= hi
+
+
+def test_invalid_ground_range_keeps_nominal_and_can_be_removed():
+    document, _ = fixture()
+    baseline = resolve_assembly(document)['mass_properties']
+    changed = apply_project_changes(document, {}, {}, mass_properties_changes={
+        'ground_uncertainty':{**SUPPORT_UNCERTAINTY,'front_radius_mm':500},
+    })
+    report = resolve_assembly(changed)['mass_properties']
+    assert report['ground_support']['reason'] == 'possible_nonpositive_radius'
+    assert report['ground_support']['status'] == 'indeterminate'
+    assert report['ground_support']['wheelbase_interval_mm'] is None
+    assert report['ground_loads']['front_load_N'] == baseline['ground_loads']['front_load_N']
+    assert report['ground_loads']['front_load_interval_N'] is None
+    assert report['ground_loads']['rear_load_interval_N'] is None
+    restored = apply_project_changes(changed, {}, {}, mass_properties_changes={'ground_uncertainty':None})
+    assert 'ground_uncertainty' not in restored.model_dump(mode='json')['mass_properties']
+    assert resolve_assembly(restored)['mass_properties'] == baseline

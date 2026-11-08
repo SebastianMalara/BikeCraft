@@ -2776,6 +2776,58 @@ async function exerciseHandlebarPosition(page) {
   assert.ok(Math.abs(restoredHands.controls.bb_to_hands_angle - newAngle) < 1e-8);
 }
 
+async function exerciseMassSupport(page) {
+  const python = process.env.BIKECRAFT_PYTHON || 'python3';
+  const source = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  const components = Object.fromEntries([
+    ['frame',2000,[40,0,350]], ['front_wheel',1200,[580,0,80]], ['rear_wheel',1800,[-400,0,80]],
+  ].map(([id,mass,center]) => [id,{
+    basis:'declared',source:'Valori sintetici',mass_g:mass,mass_uncertainty_g:100,
+    center_mm:center,center_uncertainty_mm:[10,0,15],center_basis:'assumed',center_source:'Coordinate sintetiche',
+  }]));
+  const projectBytes = execFileSync(python,
+    ['-m','bikecraft.cli','mass-properties',source,'--changes',JSON.stringify({components})]);
+  const initial = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'carichi.json',mimeType:'application/json',buffer:projectBytes,
+  }));
+  assert.equal(initial.mass_properties.ground_support,undefined);
+  await openPanel(page,'panel-mass','Enter');
+  const analysis = page.locator('#mass-load-analysis');
+  assert.equal(await analysis.getAttribute('open'),null);
+  await analysis.locator('summary').press('Enter');
+  const entry = analysis.getByRole('button',{name:'Tolleranze degli appoggi'});
+  const dialog = page.getByRole('dialog',{name:'Tolleranze degli appoggi'});
+  await entry.press('Enter');
+  assert.equal(await dialog.locator('[name=front_x]').evaluate(node => node === document.activeElement),true);
+  const save = dialog.getByRole('button',{name:'Applica tolleranze'});
+  await save.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:/Inserisci una fonte/}).waitFor();
+  for (const [name,value] of Object.entries({front_x:3,front_z:8,rear_x:2,rear_z:5,front_radius:12,rear_radius:7})) {
+    await dialog.locator(`[name=${name}]`).fill(String(value));
+  }
+  await dialog.getByLabel('Fonte delle tolleranze').fill('Quote del banco di prova');
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-mass-support.png')});
+  const bounded = await editAndReadPreview(page, () => save.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement),true);
+  assert.equal(bounded.mass_properties.ground_support.status,'bounded');
+  assert.equal(bounded.mass_properties.ground_loads.front_load_N,initial.mass_properties.ground_loads.front_load_N);
+  assert.match(await analysis.getByRole('status').textContent(),/Interasse a terra da .*Quote del banco/);
+
+  await entry.press('Enter');
+  await dialog.locator('[name=front_radius]').fill('500');
+  const invalid = await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(invalid.mass_properties.ground_loads.front_load_interval_N,null);
+  assert.equal(invalid.mass_properties.ground_support.status,'indeterminate');
+  assert.match(await analysis.getByRole('status').textContent(),/raggio a zero/);
+  await entry.press('Enter');
+  const cleared = await editAndReadPreview(page,
+    () => dialog.getByRole('button',{name:'Rimuovi tolleranze'}).press('Enter'));
+  assert.deepEqual(cleared.mass_properties,initial.mass_properties);
+}
+
 async function exerciseMass(page) {
   const item = page.getByLabel('Elemento della distinta');
   const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
@@ -6541,6 +6593,14 @@ async function run() {
     await pannierPage.goto(studioUrl.href);
     await waitUntilReady(pannierPage);
     await exercisePanniers(pannierPage);
+
+    const massSupportPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    massSupportPage.on('pageerror', (error) => pageErrors.push(error.message));
+    await observePreview(massSupportPage);
+    await massSupportPage.goto(studioUrl.href);
+    await waitUntilReady(massSupportPage);
+    await exerciseMassSupport(massSupportPage);
+    await massSupportPage.close();
 
     const cargoPage = await browser.newPage({viewport: {width: 390, height: 844}});
     cargoPage.on('pageerror', (error) => pageErrors.push(error.message));

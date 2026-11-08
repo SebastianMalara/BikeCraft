@@ -591,6 +591,18 @@ def main():
     documents['assembly_mass'] = mass_raw
     add('mass-add', 'assembly.mass_properties', {'document':road})
     add('mass-complete', 'assembly.solve', {'document':mass_raw})
+    support_uncertainty = {'front_axle_xz_mm':[3,8], 'rear_axle_xz_mm':[2,5],
+        'front_radius_mm':12, 'rear_radius_mm':7, 'source':'Synthetic ground tolerance'}
+    bounded_mass = apply_project_changes(mass_doc,{}, {},
+        mass_properties_changes={'ground_uncertainty':support_uncertainty})
+    add('mass-ground-bounds', 'assembly.solve', {'document':bounded_mass.model_dump(mode='json')})
+    invalid_support = apply_project_changes(bounded_mass,{}, {},
+        mass_properties_changes={'ground_uncertainty':{**support_uncertainty,'front_radius_mm':500}})
+    add('mass-ground-bounds-indeterminate','assembly.solve',{'document':invalid_support.model_dump(mode='json')})
+    add('mass-ground-uncertainty-remove','assembly.mass_properties',
+        {'document':bounded_mass.model_dump(mode='json'),'changes':{'ground_uncertainty':None}})
+    add('mass-ground-uncertainty-reject-boolean','assembly.mass_properties',
+        {'document':mass_raw,'changes':{'ground_uncertainty':{**support_uncertainty,'front_radius_mm':True}}})
     no_spacers = apply_project_changes(mass_doc,{}, {},front_end_changes={'spacer_stack_mm':0})
     no_spacers_ids = [row['id'] for row in resolve_assembly(no_spacers)['mass_properties']['inventory']]
     no_spacers = apply_project_changes(no_spacers,{}, {},mass_properties_changes={'reconfirm_components':no_spacers_ids})

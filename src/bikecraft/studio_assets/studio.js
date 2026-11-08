@@ -36,6 +36,7 @@ import {bindProjectArchive} from "./project-archive.js";
 import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -571,6 +572,12 @@ let selectedDrivetrain = "crankset";
 const massPanel = $("#mass-panel");
 massInspector.append(massPanel);
 const massEditor = $("#mass-editor");
+const massSupport = bindMassSupport({
+  entry: $("#open-mass-support"), status: $("#mass-support-status"), dialog: $("#mass-support-editor"),
+  apply: (ground_uncertainty, success, failure) => commitMassChanges({ground_uncertainty},
+    ground_uncertainty ? "Tolleranze degli appoggi applicate." : "Tolleranze degli appoggi rimosse.",
+    success, failure),
+});
 const tubeEditor = $("#tube-editor");
 const tubeEditorForm = $("#tube-editor-form");
 const tubeMember = $("#tube-member");
@@ -1913,10 +1920,18 @@ function syncMassReport(report, resetInputs) {
     ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + value.toFixed(1)).join(" · ") + " mm"
     : "Dati insufficienti";
   const loads = report.ground_loads;
+  massSupport.sync(report.ground_support);
+  const reaction = (side) => {
+    if (!loads) return "Dati insufficienti";
+    const nominal = loads[side + "_load_N"].toFixed(1) + " N";
+    const interval = loads[side + "_load_interval_N"];
+    return interval ? nominal + " · da " + interval[0].toFixed(1) + " a " + interval[1].toFixed(1) + " N"
+      : nominal + " · intervallo non disponibile";
+  };
   massDefinitionList($("#mass-load-results"), [
     ...Object.entries(massGroups).map(([key, label]) => [label, hasEntries(key) ? center(report.groups[key]) : "Nessuna voce"]),
-    ["Reazione anteriore", loads ? loads.front_load_N.toFixed(1) + " N" : "Dati insufficienti"],
-    ["Reazione posteriore", loads ? loads.rear_load_N.toFixed(1) + " N" : "Dati insufficienti"],
+    ["Reazione anteriore", reaction("front")],
+    ["Reazione posteriore", reaction("rear")],
   ]);
   const warning = $("#mass-load-warning");
   warning.hidden = !loads?.outside_support;
@@ -1928,6 +1943,7 @@ function syncMassReport(report, resetInputs) {
 function syncMassControls(ready) {
   const item = massRows.get(massItem.value);
   attachMass.disabled = !ready;
+  massSupport.setReady(ready && Boolean(massReport));
   massItem.disabled = !massReport;
   $("#edit-mass").disabled = !ready || !item || item.type === "orphan";
   $("#reconfirm-mass").disabled = !ready;
@@ -2933,7 +2949,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -3306,7 +3322,7 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, "Ultima modifica annullata.", undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, "Modifica ripetuta.", redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || buildOptions.open || rearTriangle.dialog.open ||
+  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || massSupport.dialog.open || buildOptions.open || rearTriangle.dialog.open ||
       event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
