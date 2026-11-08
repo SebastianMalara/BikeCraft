@@ -769,3 +769,7 @@ Il pannello localizza l’editor dei boss, la configurazione di parafanghi, pomp
 ## Lingua dell’officina e del carro
 
 Distinta e riferimenti di officina, studio CNC ed editor del carro localizzano controlli, quote visualizzate e messaggi di recupero. Il CSV conserva le intestazioni del contratto e la simulazione conserva i programmi macchina canonici. L’editor del carro mantiene il componente selezionato, le quote e il documento mentre aggiorna le etichette. La prova usa una configurazione non valida, la correzione da tastiera e il salvataggio e la riapertura.
+
+## Lingua della distinta e delle masse
+
+Distinta, editor delle masse, baricentri e reazioni a terra localizzano controlli, stati, riepiloghi numerici e correzioni. Il cambio lingua mantiene la voce selezionata e conserva fonti, identificativi e valori nel progetto. I rapporti JSON e CSV conservano il contratto del motore.

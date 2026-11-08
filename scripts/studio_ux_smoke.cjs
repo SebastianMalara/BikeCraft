@@ -3726,6 +3726,57 @@ async function exerciseMassSupport(page) {
   assert.deepEqual(cleared.mass_properties,initial.mass_properties);
 }
 
+async function exerciseMassEnglish(page) {
+  const changeLanguage = async value => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await changeLanguage('en');
+  await openPanel(page,'panel-mass','Enter');
+  await editAndReadPreview(page,()=>page.getByRole('button',{name:'Enable mass analysis'}).press('Enter'));
+  await page.getByLabel('Parts list item').waitFor();
+  const item = page.locator('#mass-item');
+  await item.selectOption('inventory:frame');
+  const edit = page.getByRole('button',{name:'Edit data',exact:true});
+  await edit.press('Enter');
+  const editor = page.getByRole('dialog',{name:'Mass data · Frame'});
+  const apply = editor.getByRole('button',{name:'Apply data'});
+  await editor.locator('#mass-basis').selectOption('measured');
+  await editor.getByLabel('Unit mass (g)',{exact:true}).fill('2200.5');
+  await apply.press('Enter');
+  await editor.getByRole('alert').filter({hasText:'Enter a valid value in the highlighted field.'}).waitFor();
+  const source = editor.getByLabel('Mass source',{exact:true});
+  assert.equal(await source.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await editor.getByLabel('Unit mass (g)',{exact:true}).inputValue(),'2200.5');
+  await source.fill('Bilancia officina');
+  const edited = await editAndReadPreview(page,()=>apply.press('Enter'));
+  await editor.waitFor({state:'hidden'});
+  assert.equal(await item.evaluate(el=>el===document.activeElement),true);
+  const status = page.locator('#mass-item-status');
+  await status.filter({hasText:'Recorded · Measured · 2200.5 g per unit · Source Bilancia officina'}).waitFor();
+  assert.equal(edited.document.mass_properties.components.frame.mass_g,2200.5);
+  assert.equal(await item.inputValue(),'inventory:frame');
+  await page.getByText('Centre of mass and ground reactions',{exact:true}).press('Enter');
+  await page.getByText('Front reaction',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await page.getByText('Parts list reports',{exact:true}).press('Enter');
+  const [report] = await Promise.all([page.waitForEvent('download'),
+    page.getByRole('button',{name:'Download JSON report',exact:true}).press('Enter')]);
+  const data = JSON.parse(await fs.readFile(await report.path(),'utf8'));
+  assert.deepEqual(data.document,edited.document);
+  await changeLanguage('it');
+  await status.filter({hasText:'Registrata · Misurata · 2200,5 g per unità · Fonte Bilancia officina'}).waitFor();
+  assert.equal(await item.inputValue(),'inventory:frame');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),edited.document);
+  const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page,async()=>page.locator('#file').setInputFiles({
+    name:project.suggestedFilename(),mimeType:'application/json',buffer:await fs.readFile(await project.path()),
+  }));
+  assert.deepEqual(reopened.document,edited.document);
+}
+
 async function exerciseMass(page) {
   const item = page.getByLabel('Elemento della distinta');
   const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
@@ -7536,6 +7587,13 @@ async function run() {
     await exerciseSeating(page);
     await exerciseDrivetrain(page);
     await exerciseMass(page);
+    const massEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    massEnglishPage.on('pageerror', error=>pageErrors.push(error.message));
+    await observePreview(massEnglishPage);
+    await massEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(massEnglishPage);
+    await exerciseMassEnglish(massEnglishPage);
+    await massEnglishPage.close();
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#save').click();

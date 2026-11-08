@@ -53,6 +53,7 @@ const preferences = bindPreferences({
     if (lastResult) {
       syncBoardMetrics(lastResult);
       syncDerivedDeltas(undefined, false);
+      if (lastResult.mass_properties) renderMassReport(lastResult.mass_properties);
     }
   },
 });
@@ -1891,20 +1892,16 @@ function drivetrainChanges() {
   return changes;
 }
 
-const massStates = {current: "Registrata", missing: "Sconosciuta", stale: "Da rivedere", orphan: "Elemento assente"};
-const massGroups = {bike: "Bici", rider: "Ciclista", cargo: "Carico", combined: "Insieme"};
-const massLabels = {
-  frame: "Telaio", front_wheel: "Ruota anteriore", rear_wheel: "Ruota posteriore",
-  accessory_mounts: "Attacchi e accessori", fender_set: "Parafanghi e aste", frame_pump: "Pompa da telaio", rear_rack: "Portapacchi posteriore",
-  front_brake: "Freno anteriore", rear_brake: "Freno posteriore", rear_derailleur: "Deragliatore posteriore",
-  fork: "Forcella", headset: "Serie sterzo", spacers: "Distanziali", stem: "Attacco", handlebar: "Manubrio",
-  seatpost: "Reggisella", saddle: "Sella", crankset: "Guarnitura", cassette: "Cassetta",
-  front_derailleur: "Deragliatore anteriore e attacco",
-  pedal_left: "Pedale sinistro", pedal_right: "Pedale destro",
-};
+const massGroups = ["bike", "rider", "cargo", "combined"];
+const massParts = new Set([
+  "frame", "front_wheel", "rear_wheel", "accessory_mounts", "fender_set", "frame_pump", "rear_rack",
+  "front_brake", "rear_brake", "rear_derailleur", "fork", "headset", "spacers", "stem",
+  "handlebar", "seatpost", "saddle", "crankset", "cassette", "front_derailleur", "pedal_left",
+  "pedal_right",
+]);
 
 function massRowLabel(row) {
-  return row.type === "load" ? row.label : massLabels[row.id] ?? row.label;
+  return row.type !== "load" && massParts.has(row.id) ? text("mass.part." + row.id) : row.label;
 }
 
 function massDisplayStatus(row) {
@@ -1912,7 +1909,7 @@ function massDisplayStatus(row) {
 }
 
 function kg(grams) {
-  return (grams / 1000).toFixed(3) + " kg";
+  return decimal(grams / 1000, 3) + " kg";
 }
 
 function massDefinitionList(container, rows) {
@@ -1937,13 +1934,15 @@ function selectMassItem(key = massItem.value) {
   const row = massRows.get(massItem.value);
   const selected = $("#mass-item-status");
   selected.dataset.status = row ? massDisplayStatus(row) : "";
-  const basis = {measured: "Misurata", declared: "Dichiarata", calculated: "Calcolata"}[row?.record?.basis];
+  const basis = row?.record?.basis;
   const grams = row?.unit_mass_g ?? row?.record?.mass_g;
   selected.textContent = row ? [
-    massStates[massDisplayStatus(row)], basis, Number.isFinite(grams) ? grams.toFixed(1) + " g per unità" : null,
-    row.quantity > 1 ? "Quantità " + row.quantity : null, row.variant,
-    row.record?.source ? "Fonte " + row.record.source : null,
-  ].filter(Boolean).join(" · ") : "Distinta vuota.";
+    text("mass.state." + massDisplayStatus(row)),
+    basis ? text("mass.basis." + basis) : null,
+    Number.isFinite(grams) ? text("mass.perUnit", {grams:decimal(grams, 1)}) : null,
+    row.quantity > 1 ? text("mass.quantitySummary", {quantity:number(row.quantity, 0)}) : null, row.variant,
+    row.record?.source ? text("mass.sourceSummary", {source:row.record.source}) : null,
+  ].filter(Boolean).join(" · ") : text("mass.empty");
   $("#reconfirm-mass").hidden = row?.status !== "stale" || row.type !== "inventory";
   $("#remove-mass-item").hidden = row?.type !== "load";
 }
@@ -1958,59 +1957,62 @@ function syncMassReport(report, resetInputs) {
     massItem.replaceChildren();
     for (const details of massPanel.querySelectorAll("details")) details.open = false;
   }
-  if (!report) return;
+  if (report) renderMassReport(report);
+}
+
+function renderMassReport(report) {
   const previous = massItem.value;
   massRows = new Map();
   massItem.replaceChildren();
   for (const [type, title, rows] of [
-    ["inventory", "Componenti modellati", report.inventory],
-    ["orphan", "Componenti assenti", report.orphan_components],
-    ["load", "Componenti extra, ciclista e carico", report.loads],
+    ["inventory", "mass.inventory", report.inventory],
+    ["orphan", "mass.orphans", report.orphan_components],
+    ["load", "mass.loads", report.loads],
   ]) {
     if (!rows.length) continue;
     const group = document.createElement("optgroup");
-    group.label = title;
+    group.label = text(title);
     for (const row of rows) {
       const key = type + ":" + row.id;
       const item = {...row, type};
       massRows.set(key, item);
-      group.append(new Option(massRowLabel(item) + " · " + massStates[massDisplayStatus(row)], key));
+      group.append(new Option(massRowLabel(item) + " · " + text("mass.state." + massDisplayStatus(row)), key));
     }
     massItem.append(group);
   }
   selectMassItem(previous);
   const hasEntries = (key) => key === "bike" || key === "combined" || report.loads.some((row) => row.category === key);
-  massDefinitionList($("#mass-summary"), Object.entries(massGroups).map(([key, label]) => {
-    if (!hasEntries(key)) return [label, "Nessuna voce"];
+  massDefinitionList($("#mass-summary"), massGroups.map(key => {
+    const label = text("mass.group." + key);
+    if (!hasEntries(key)) return [label, text("mass.noEntries")];
     const group = report.groups[key];
     if (group.mass_g !== null) return [label, kg(group.mass_g)];
     const missingCount = group.missing_count - group.stale_count;
-    const missing = missingCount ? missingCount + " mancanti" : "";
-    const stale = group.stale_count ? group.stale_count + " da rivedere" : "";
-    return [label, [kg(group.known_mass_g) + " noti", "totale sconosciuto", missing, stale].filter(Boolean).join(" · ")];
+    const missing = missingCount ? text("mass.missingCount", {count:number(missingCount, 0)}) : "";
+    const stale = group.stale_count ? text("mass.staleCount", {count:number(group.stale_count, 0)}) : "";
+    return [label, [text("mass.known", {mass:kg(group.known_mass_g)}), text("mass.unknownTotal"), missing, stale]
+      .filter(Boolean).join(" · ")];
   }));
   const center = (group) => group.center_of_mass_mm
-    ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + value.toFixed(1)).join(" · ") + " mm"
-    : "Dati insufficienti";
+    ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + decimal(value, 1)).join(" · ") + " mm"
+    : text("mass.insufficient");
   const loads = report.ground_loads;
   massSupport.sync(report.ground_support);
   const reaction = (side) => {
-    if (!loads) return "Dati insufficienti";
-    const nominal = loads[side + "_load_N"].toFixed(1) + " N";
+    if (!loads) return text("mass.insufficient");
+    const nominal = decimal(loads[side + "_load_N"], 1) + " N";
     const interval = loads[side + "_load_interval_N"];
-    return interval ? nominal + " · da " + interval[0].toFixed(1) + " a " + interval[1].toFixed(1) + " N"
-      : nominal + " · intervallo non disponibile";
+    return interval ? text("mass.interval", {nominal, min:decimal(interval[0], 1), max:decimal(interval[1], 1)})
+      : text("mass.noInterval", {nominal});
   };
   massDefinitionList($("#mass-load-results"), [
-    ...Object.entries(massGroups).map(([key, label]) => [label, hasEntries(key) ? center(report.groups[key]) : "Nessuna voce"]),
-    ["Reazione anteriore", reaction("front")],
-    ["Reazione posteriore", reaction("rear")],
+    ...massGroups.map(key => [text("mass.group." + key), hasEntries(key) ? center(report.groups[key]) : text("mass.noEntries")]),
+    [text("mass.frontReaction"), reaction("front")],
+    [text("mass.rearReaction"), reaction("rear")],
   ]);
   const warning = $("#mass-load-warning");
   warning.hidden = !loads?.outside_support;
-  warning.textContent = loads?.outside_support
-    ? "Baricentro fuori dal tratto tra i contatti. Una reazione negativa indica perdita dell’equilibrio a due appoggi."
-    : "";
+  warning.textContent = loads?.outside_support ? text("mass.outside") : "";
 }
 
 function syncMassControls(ready) {
@@ -2037,7 +2039,9 @@ function openMassEditor(row = null) {
   massEdit = {key: massItem.value, row};
   const record = row?.record;
   const load = !row || row.type === "load";
-  $("#mass-editor-title").textContent = row ? "Dati di massa · " + massRowLabel(row) : "Aggiungi elemento";
+  bindMessage($("#mass-editor-title"), row ? "mass.editTitle" : "mass.add", () => ({
+    item:row ? massRowLabel(row) : "",
+  }));
   $("#mass-extra-fields").hidden = !load;
   $("#mass-quantity-field").hidden = !load;
   for (const [id, value] of Object.entries({
@@ -2068,7 +2072,7 @@ function massValue(id, required = false) {
   if (!input.validity.valid || (required && !raw)) {
     input.setAttribute("aria-invalid", "true");
     revealControl(input, true);
-    throw new Error("Compila il campo evidenziato con un valore valido.");
+    throw new Error(text("mass.invalid"));
   }
   if (!raw) return null;
   return input.type === "number" ? input.valueAsNumber : raw;
@@ -2098,7 +2102,7 @@ function massRecordFromEditor() {
     if (!qualified.checked) {
       qualified.setAttribute("aria-invalid", "true");
       revealControl(qualified, true);
-      throw new Error("Conferma che il volume è un dato fisico qualificato.");
+      throw new Error(text("mass.volumeRequired"));
     }
     record.volume_basis = "qualified_physical";
     record.volume_mm3 = massValue("volume", true);
@@ -3580,7 +3584,7 @@ attachDrivetrain.addEventListener("click", () => {
   });
 });
 attachMass.addEventListener("click", () => {
-  commitMassChanges({}, "Distinta delle masse attivata.", () => {
+  commitMassChanges({}, {id:"mass.enabled"}, () => {
     openInspector("panel-mass");
     massItem.focus();
   });
@@ -3594,12 +3598,12 @@ $("#edit-mass").addEventListener("click", () => openMassEditor(massRows.get(mass
 $("#add-mass-item").addEventListener("click", () => openMassEditor());
 $("#reconfirm-mass").addEventListener("click", () => {
   const row = massRows.get(massItem.value);
-  commitMassChanges({reconfirm_components: [row.id]}, "Dati di massa riconfermati per questa revisione.", () => massItem.focus());
+  commitMassChanges({reconfirm_components: [row.id]}, {id:"mass.reconfirmed"}, () => massItem.focus());
 });
 $("#remove-mass-item").addEventListener("click", () => {
   const row = massRows.get(massItem.value);
   const loads = documentState.mass_properties.loads.filter(({id}) => id !== row.id);
-  commitMassChanges({loads}, "Elemento rimosso dalla distinta.", () => massItem.focus());
+  commitMassChanges({loads}, {id:"mass.removed"}, () => massItem.focus());
 });
 $("#mass-basis").addEventListener("change", () => {
   syncMassEditorFields();
@@ -3638,7 +3642,7 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
     return;
   }
   setMassError("", true);
-  commitMassChanges(changes, row ? "Dati di massa applicati." : "Elemento aggiunto alla distinta.", () => {
+  commitMassChanges(changes, {id:row ? "mass.applied" : "mass.added"}, () => {
     if (massEditor.open) massEditor.close();
     selectMassItem(selection);
     syncControls();

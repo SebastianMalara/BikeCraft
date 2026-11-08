@@ -518,38 +518,38 @@
               </div>
               <p id="drivetrain-error" class="dialog-error" hidden></p>
             </section>
-            <section class="group mass-panel" id="mass-panel" aria-label="Distinta, masse e carichi">
-              <button id="attach-mass" type="button" disabled>Attiva analisi masse</button>
+            <section class="group mass-panel" id="mass-panel" aria-label="Distinta, masse e carichi" data-l10n-aria-label="mass.panel">
+              <button id="attach-mass" type="button" disabled data-l10n="mass.enable">Attiva analisi masse</button>
               <div id="mass-details" hidden>
-                <p>Masse unitarie in grammi e quantità dichiarate. Le voci mancanti restano visibili nella distinta.</p>
+                <p data-l10n="mass.intro">Masse unitarie in grammi e quantità dichiarate. Le voci mancanti restano visibili nella distinta.</p>
                 <dl id="mass-summary" class="mass-summary"></dl>
-                <label class="editor-label" for="mass-item">Elemento della distinta</label>
+                <label class="editor-label" for="mass-item" data-l10n="mass.item">Elemento della distinta</label>
                 <select id="mass-item" aria-describedby="mass-item-status"></select>
                 <p id="mass-item-status"></p>
                 <div class="actions">
-                  <button id="edit-mass" type="button">Modifica dati</button>
-                  <button id="reconfirm-mass" type="button" hidden>Riconferma per questa revisione</button>
-                  <button id="remove-mass-item" type="button" hidden>Rimuovi elemento</button>
+                  <button id="edit-mass" type="button" data-l10n="mass.edit">Modifica dati</button>
+                  <button id="reconfirm-mass" type="button" hidden data-l10n="mass.reconfirm">Riconferma per questa revisione</button>
+                  <button id="remove-mass-item" type="button" hidden data-l10n="mass.remove">Rimuovi elemento</button>
                 </div>
                 <details id="mass-load-analysis" class="advanced-controls">
-                  <summary>Baricentro e reazioni a terra</summary>
-                  <p>Baricentri nelle coordinate del telaio, con origine al centro del movimento centrale. Le reazioni verticali assumono bicicletta ferma su un piano orizzontale.</p>
+                  <summary data-l10n="mass.ground">Baricentro e reazioni a terra</summary>
+                  <p data-l10n="mass.groundHelp">Baricentri nelle coordinate del telaio, con origine al centro del movimento centrale. Le reazioni verticali assumono bicicletta ferma su un piano orizzontale.</p>
                   <dl id="mass-load-results" class="mass-summary"></dl>
                   <p id="mass-load-warning" class="dialog-error" hidden></p>
                   <p id="mass-support-status" role="status"></p>
                   <button id="open-mass-support" type="button">Tolleranze degli appoggi</button>
                 </details>
                 <details id="mass-extra" class="advanced-controls">
-                  <summary>Componenti extra, ciclista e carichi</summary>
-                  <p>Aggiungi una voce alla distinta e completa i dati quando li hai rilevati.</p>
-                  <button id="add-mass-item" type="button">Aggiungi elemento</button>
+                  <summary data-l10n="mass.extra">Componenti extra, ciclista e carichi</summary>
+                  <p data-l10n="mass.extraHelp">Aggiungi una voce alla distinta e completa i dati quando li hai rilevati.</p>
+                  <button id="add-mass-item" type="button" data-l10n="mass.add">Aggiungi elemento</button>
                 </details>
                 <details id="mass-reports" class="advanced-controls">
-                  <summary>Rapporti della distinta</summary>
-                  <p>Il rapporto JSON include il progetto, la versione del motore e le fonti della revisione analizzata.</p>
+                  <summary data-l10n="mass.reports">Rapporti della distinta</summary>
+                  <p data-l10n="mass.reportHelp">Il rapporto JSON include il progetto, la versione del motore e le fonti della revisione analizzata.</p>
                   <div class="actions">
-                    <button id="mass-report-csv" type="button">Scarica CSV</button>
-                    <button id="mass-report-json" type="button">Scarica rapporto JSON</button>
+                    <button id="mass-report-csv" type="button" data-l10n="mass.downloadCsv">Scarica CSV</button>
+                    <button id="mass-report-json" type="button" data-l10n="mass.downloadJson">Scarica rapporto JSON</button>
                   </div>
                 </details>
               </div>
@@ -2297,86 +2297,86 @@
   </dialog>
   <dialog id="mass-editor" aria-labelledby="mass-editor-title">
     <form id="mass-editor-form" novalidate>
-      <h2 id="mass-editor-title">Dati di massa</h2>
+      <h2 id="mass-editor-title" data-l10n="mass.data">Dati di massa</h2>
       <fieldset id="mass-edit-controls">
         <div id="mass-extra-fields" hidden>
-          <label class="editor-label" for="mass-label">Nome elemento</label>
+          <label class="editor-label" for="mass-label" data-l10n="mass.itemName">Nome elemento</label>
           <input id="mass-label" type="text">
-          <label class="editor-label" for="mass-category">Categoria</label>
+          <label class="editor-label" for="mass-category" data-l10n="mass.category">Categoria</label>
           <select id="mass-category">
-            <option value="extra_component">Componente extra</option>
-            <option value="rider">Ciclista</option>
-            <option value="cargo">Carico</option>
+            <option value="extra_component" data-l10n="mass.extraComponent">Componente extra</option>
+            <option value="rider" data-l10n="mass.group.rider">Ciclista</option>
+            <option value="cargo" data-l10n="mass.group.cargo">Carico</option>
           </select>
         </div>
         <div class="input-grid">
-          <label>Base della massa
+          <label data-l10n="mass.basis">Base della massa
             <select id="mass-basis">
-              <option value="measured">Misurata</option>
-              <option value="declared" selected>Dichiarata</option>
-              <option value="calculated">Calcolata</option>
+              <option value="measured" data-l10n="mass.basis.measured">Misurata</option>
+              <option value="declared" selected data-l10n="mass.basis.declared">Dichiarata</option>
+              <option value="calculated" data-l10n="mass.basis.calculated">Calcolata</option>
             </select>
           </label>
-          <label id="mass-measured-field">Massa unitaria (g)
+          <label id="mass-measured-field" data-l10n="mass.mass">Massa unitaria (g)
             <input id="mass-value" type="number" min="0" step="any">
           </label>
-          <label class="wide">Fonte della massa
+          <label class="wide" data-l10n="mass.source">Fonte della massa
             <input id="mass-source" type="text" aria-describedby="mass-source-help">
           </label>
         </div>
-        <p id="mass-source-help">Indica il riferimento della pesata, dichiarazione o stima. Per una massa sconosciuta lascia vuota la quota.</p>
+        <p id="mass-source-help" data-l10n="mass.sourceHelp">Indica il riferimento della pesata, dichiarazione o stima. Per una massa sconosciuta lascia vuota la quota.</p>
         <details id="mass-quantity-details" class="advanced-controls">
-          <summary>Quantità, variante e incertezza</summary>
+          <summary data-l10n="mass.details">Quantità, variante e incertezza</summary>
           <div class="input-grid">
-            <label id="mass-quantity-field">Quantità <input id="mass-quantity" type="number" min="1" step="1" value="1" required></label>
-            <label>Variante <input id="mass-variant" type="text"></label>
-            <label id="mass-uncertainty-field" class="wide">Incertezza della massa unitaria (g)
+            <label id="mass-quantity-field" data-l10n="mass.quantity">Quantità <input id="mass-quantity" type="number" min="1" step="1" value="1" required></label>
+            <label data-l10n="mass.variant">Variante <input id="mass-variant" type="text"></label>
+            <label id="mass-uncertainty-field" class="wide" data-l10n="mass.massUncertainty">Incertezza della massa unitaria (g)
               <input id="mass-uncertainty" type="number" min="0" step="any">
             </label>
           </div>
         </details>
         <details id="mass-center-details" class="advanced-controls">
-          <summary>Baricentro dell’elemento</summary>
+          <summary data-l10n="mass.center">Baricentro dell’elemento</summary>
           <div class="input-grid">
-            <label class="wide">Base del baricentro
+            <label class="wide" data-l10n="mass.centerBasis">Base del baricentro
               <select id="mass-center-basis">
-                <option value="">Sconosciuta</option>
-                <option value="measured">Misurata</option>
-                <option value="declared">Dichiarata</option>
-                <option value="assumed">Assunta</option>
+                <option value="" data-l10n="mass.state.missing">Sconosciuta</option>
+                <option value="measured" data-l10n="mass.basis.measured">Misurata</option>
+                <option value="declared" data-l10n="mass.basis.declared">Dichiarata</option>
+                <option value="assumed" data-l10n="mass.basis.assumed">Assunta</option>
               </select>
             </label>
           </div>
           <div id="mass-center-fields" class="input-grid" hidden>
-            <label>X baricentro (mm) <input id="mass-center-x" type="number" step="any"></label>
-            <label>Y baricentro (mm) <input id="mass-center-y" type="number" step="any"></label>
-            <label>Z baricentro (mm) <input id="mass-center-z" type="number" step="any"></label>
-            <label>Incertezza X (mm) <input id="mass-center-uncertainty-x" type="number" min="0" step="any"></label>
-            <label>Incertezza Y (mm) <input id="mass-center-uncertainty-y" type="number" min="0" step="any"></label>
-            <label>Incertezza Z (mm) <input id="mass-center-uncertainty-z" type="number" min="0" step="any"></label>
-            <label class="wide">Fonte del baricentro <input id="mass-center-source" type="text"></label>
+            <label data-l10n="mass.centerX">X baricentro (mm) <input id="mass-center-x" type="number" step="any"></label>
+            <label data-l10n="mass.centerY">Y baricentro (mm) <input id="mass-center-y" type="number" step="any"></label>
+            <label data-l10n="mass.centerZ">Z baricentro (mm) <input id="mass-center-z" type="number" step="any"></label>
+            <label data-l10n="mass.uncertaintyX">Incertezza X (mm) <input id="mass-center-uncertainty-x" type="number" min="0" step="any"></label>
+            <label data-l10n="mass.uncertaintyY">Incertezza Y (mm) <input id="mass-center-uncertainty-y" type="number" min="0" step="any"></label>
+            <label data-l10n="mass.uncertaintyZ">Incertezza Z (mm) <input id="mass-center-uncertainty-z" type="number" min="0" step="any"></label>
+            <label class="wide" data-l10n="mass.centerSource">Fonte del baricentro <input id="mass-center-source" type="text"></label>
           </div>
-          <p>Coordinate dal centro del movimento centrale. X verso l’anteriore, Y a sinistra, Z verso l’alto.</p>
+          <p data-l10n="mass.centerHelp">Coordinate dal centro del movimento centrale. X verso l’anteriore, Y a sinistra, Z verso l’alto.</p>
         </details>
         <details id="mass-calculated-details" class="advanced-controls" hidden>
-          <summary>Materiale e volume fisico</summary>
-          <p>Usa un volume fisico qualificato e tracciabile. Gli inviluppi CAD di studio sono dati di ingombro.</p>
+          <summary data-l10n="mass.materialDetails">Materiale e volume fisico</summary>
+          <p data-l10n="mass.materialHelp">Usa un volume fisico qualificato e tracciabile. Gli inviluppi CAD di studio sono dati di ingombro.</p>
           <div id="mass-calculated-fields" class="input-grid">
-            <label>Materiale <input id="mass-material" type="text"></label>
-            <label>Densità (g/cm³) <input id="mass-density" type="number" min="0" step="any"></label>
-            <label>Incertezza densità (g/cm³) <input id="mass-density-uncertainty" type="number" min="0" step="any"></label>
-            <label>Fonte della densità <input id="mass-material-source" type="text"></label>
-            <label>Volume fisico (mm³) <input id="mass-volume" type="number" min="0" step="any"></label>
-            <label>Incertezza volume (mm³) <input id="mass-volume-uncertainty" type="number" min="0" step="any"></label>
-            <label class="wide">Fonte del volume fisico <input id="mass-volume-source" type="text"></label>
+            <label data-l10n="mass.material">Materiale <input id="mass-material" type="text"></label>
+            <label data-l10n="mass.density">Densità (g/cm³) <input id="mass-density" type="number" min="0" step="any"></label>
+            <label data-l10n="mass.densityUncertainty">Incertezza densità (g/cm³) <input id="mass-density-uncertainty" type="number" min="0" step="any"></label>
+            <label data-l10n="mass.densitySource">Fonte della densità <input id="mass-material-source" type="text"></label>
+            <label data-l10n="mass.volume">Volume fisico (mm³) <input id="mass-volume" type="number" min="0" step="any"></label>
+            <label data-l10n="mass.volumeUncertainty">Incertezza volume (mm³) <input id="mass-volume-uncertainty" type="number" min="0" step="any"></label>
+            <label class="wide" data-l10n="mass.volumeSource">Fonte del volume fisico <input id="mass-volume-source" type="text"></label>
           </div>
-          <label class="mass-checkbox"><input id="mass-physical-volume" type="checkbox"> Il volume è un dato fisico qualificato</label>
+          <label class="mass-checkbox" data-l10n="mass.qualify"><input id="mass-physical-volume" type="checkbox"> Il volume è un dato fisico qualificato</label>
         </details>
       </fieldset>
       <p id="mass-editor-error" class="dialog-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="cancel-mass-edit" type="button">Annulla</button>
-        <button id="apply-mass-edit" class="primary" type="submit">Applica dati</button>
+        <button id="cancel-mass-edit" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="apply-mass-edit" class="primary" type="submit" data-l10n="mass.apply">Applica dati</button>
       </div>
     </form>
   </dialog>
