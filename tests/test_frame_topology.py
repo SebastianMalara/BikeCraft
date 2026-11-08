@@ -3,6 +3,8 @@ import copy
 import json
 import math
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 
@@ -164,3 +166,59 @@ async def test_extra_member_cad_body_and_revision(tmp_path):
     revised = await build_frame(spec.model_copy(update={'topology': None}), root=tmp_path, source_bundle=folder)
     assert 'top_tube' in revised['update_summary']['added']
     assert 'extra_tube_traverso_basso' in revised['update_summary']['removed']
+
+
+BRACED_DIAMOND = FIXTURE.with_name('braced-diamond-study.json')
+
+
+@pytest.mark.parametrize('engine', ['python', 'native'])
+def test_braced_diamond_retains_main_tubes_and_resolves_brace(engine):
+    document = json.loads(BRACED_DIAMOND.read_text())
+    frame = (solve(FrameSpec.model_validate(document)) if engine == 'python'
+             else native_runtime.run('frame.solve', {'document': document}))
+    assert {'top_tube', 'down_tube'} <= frame['tubes'].keys()
+    member, = frame['extra_tubes']
+    assert member['id'] == 'traverso-diamante'
+    for endpoint, host, fraction in [('start', 'top_tube', .45), ('end', 'down_tube', .55)]:
+        tube = frame['tubes'][host]
+        assert member[endpoint] == pytest.approx([
+            a + fraction * (b - a) for a, b in zip(tube['start'], tube['end'])])
+    assert member['length_mm'] == pytest.approx(math.dist(member['start'], member['end']))
+    assert member['volume_mm3'] == pytest.approx(math.pi * (11**2 - 10.1**2) * member['length_mm'])
+
+
+def test_braced_diamond_drawing_workshop_and_cad_plan():
+    document = json.loads(BRACED_DIAMOND.read_text())
+    spec = FrameSpec.model_validate(document)
+    for view in ('side', 'top'):
+        svg = draw_frame(spec, view)
+        assert 'data-extra-tube="traverso-diamante"' in svg
+        if view == 'side':
+            assert 'data-tube="top_tube"' in svg
+    plan = compile_frame(spec)
+    names = {cmd['params'].get('body_name') for cmd in plan['commands']}
+    assert {'top_tube', 'down_tube', 'extra_tube_traverso_diamante'} <= names
+    report = native_runtime.run('frame.workshop', {'document': document})
+    row, = [r for r in report['cutlist']['members'] if r['id'] == 'extra_tube_traverso-diamante']
+    assert row['developed_length_mm'] == pytest.approx(plan['geometry']['extra_tubes'][0]['length_mm'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_braced_diamond_real_cad_roundtrip(tmp_path):
+    spec = FrameSpec.model_validate_json(BRACED_DIAMOND.read_text())
+    study = await build_frame(spec, root=tmp_path)
+    folder = Path(study['directory'])
+    bodies = json.loads((folder / 'semantic-map.json').read_text())['bodies']
+    assert {'top_tube', 'down_tube', 'extra_tube_traverso_diamante'} <= bodies.keys()
+    measurement = json.loads((folder / 'extra_tube_traverso_diamante-measure.json').read_text())
+    assert measurement['total']['volume_mm3'] == pytest.approx(solve(spec)['extra_tubes'][0]['volume_mm3'], rel=.001)
+    checks = json.loads((folder / 'validation.json').read_text())['step_roundtrip']['body_checks']
+    assert checks and all(check['closed'] and check['passed'] for check in checks)
+    cli = shutil.which('solidcraft-cli')
+    if cli:
+        mesh = tmp_path / 'reopened.obj'
+        subprocess.run([cli, 'run', '--in', str(folder / 'frame.solidcraft'),
+                        '--out', str(mesh), '--quiet'], check=True, timeout=60)
+        objects = {line[2:].strip() for line in mesh.read_text().splitlines() if line.startswith('o ')}
+        assert {'top_tube', 'down_tube', 'extra_tube_traverso_diamante'} <= objects

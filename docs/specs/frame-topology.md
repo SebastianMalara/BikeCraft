@@ -6,6 +6,17 @@ Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per
 
 Il documento step-through di esempio ha l’orizzontale rimosso e un traverso tra piantone e obliquo. La stessa geometria alimenta disegno laterale, pianta, distinta d’officina e modello cavo SolidCraft. I corpi sono annulari a estremità piane e si intersecano in corrispondenza dei giunti. Restano aperte sgolature del traverso, saldature e verifiche strutturali. [Progetto di esempio](../../examples/step-through-study.json)
 
+Il [diamante con traverso di studio](../../examples/braced-diamond-study.json) conserva orizzontale e obliquo e collega le loro assi rispettivamente al 45% e al 55%. È un esempio sintetico piano: il traverso è un tubo rettilineo cavo a estremità piane, non una verifica di saldatura, resistenza o idoneità alla costruzione. Non rappresenta una mixte né un telaio beam. Dopo l’installazione descritta nel README, dal checkout:
+
+```sh
+.venv/bin/bikecraft solve examples/braced-diamond-study.json
+.venv/bin/bikecraft draw examples/braced-diamond-study.json --view side > build/diamante.svg
+.venv/bin/bikecraft workshop examples/braced-diamond-study.json
+.venv/bin/bikecraft build examples/braced-diamond-study.json
+```
+
+L’ultimo comando richiede SolidCraft e indica la cartella del risultato, dove `frame.solidcraft` si può riaprire. La verifica opzionale `BIKECRAFT_INTEGRATION=1 .venv/bin/pytest tests/test_frame_topology.py -k braced` costruisce il modello, controlla i corpi conservati e il volume del traverso, verifica la riapertura STEP e, se disponibile `solidcraft-cli`, riapre anche il file nativo. [Test dei riferimenti e della distinta](../../tests/test_frame_topology.py)
+
 L’assenza dell’orizzontale lascia disponibili le quote e i riferimenti teorici usati per risolvere il telaio. Il valore di scavalco a metà dell’orizzontale è assente in quel caso. I componenti fissati a un ospite rimosso devono essere riposizionati. Un telaio aperto può avere una borsa a contorno dichiarato e la verifica considera anche i tubi aggiunti.
 
 ## Automazione e salvataggio

@@ -1,0 +1,21 @@
+{
+  "name": "Diamante con traverso di studio",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": false,
+    "extra_tubes": [
+      {
+        "id": "traverso-diamante",
+        "start": {"tube": "top_tube", "fraction": 0.45},
+        "end": {"tube": "down_tube", "fraction": 0.55},
+        "diameter_mm": 22,
+        "wall_mm": 0.9
+      }
+    ]
+  }
+}
