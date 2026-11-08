@@ -339,144 +339,144 @@
               </div>
               <p id="seating-error" class="dialog-error" hidden></p>
             </section>
-            <section class="group drivetrain-panel" id="drivetrain-panel" aria-label="Componenti e rapporti della trasmissione">
-              <button id="attach-drivetrain" type="button" disabled>Aggiungi trasmissione</button>
+            <section class="group drivetrain-panel" id="drivetrain-panel" aria-label="Componenti e rapporti della trasmissione" data-l10n-aria-label="drive.region">
+              <button id="attach-drivetrain" type="button" disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
               <div id="drivetrain-details" hidden>
-                <p>Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
-                <div class="actions" role="group" aria-label="Componenti della trasmissione">
-                  <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings">Guarnitura</button>
-                  <button type="button" data-select-drivetrain="pedals" aria-controls="drivetrain-pedals">Pedali</button>
-                  <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette">Cassetta</button>
-                  <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur">Cambio posteriore</button>
-                  <button type="button" data-select-drivetrain="front-derailleur" aria-controls="drivetrain-front-derailleur">Cambio anteriore</button>
+                <p data-l10n="drive.intro">Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
+                <div class="actions" role="group" aria-label="Componenti della trasmissione" data-l10n-aria-label="drive.components">
+                  <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings" data-l10n="drive.crankset">Guarnitura</button>
+                  <button type="button" data-select-drivetrain="pedals" aria-controls="drivetrain-pedals" data-l10n="drive.pedals">Pedali</button>
+                  <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette" data-l10n="drive.cassette">Cassetta</button>
+                  <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur" data-l10n="drive.rearDerailleur">Cambio posteriore</button>
+                  <button type="button" data-select-drivetrain="front-derailleur" aria-controls="drivetrain-front-derailleur" data-l10n="drive.frontDerailleur">Cambio anteriore</button>
                 </div>
                 <div class="input-grid" id="drivetrain-primary"></div>
                 <dl class="drivetrain-metrics">
-                  <dt>Rapporto</dt><dd id="drivetrain-ratio">—</dd>
-                  <dt>Sviluppo per giro</dt><dd id="drivetrain-rollout">—</dd>
+                  <dt data-l10n="drive.ratio">Rapporto</dt><dd id="drivetrain-ratio">—</dd>
+                  <dt data-l10n="drive.rollout">Sviluppo per giro</dt><dd id="drivetrain-rollout">—</dd>
                   <dt>Gear inches</dt><dd id="drivetrain-gear-inches">—</dd>
                   <dt>Gain ratio</dt><dd id="drivetrain-gain">—</dd>
-                  <dt id="drivetrain-speed-label">Velocità</dt><dd id="drivetrain-speed">—</dd>
+                  <dt id="drivetrain-speed-label" data-l10n="drive.speed">Velocità</dt><dd id="drivetrain-speed">—</dd>
                 </dl>
                 <p id="drivetrain-chainline"></p>
                 <details id="drivetrain-chainrings" class="advanced-controls" name="drivetrain-parts">
-                  <summary>Corone della guarnitura</summary>
+                  <summary data-l10n="drive.chainrings">Corone della guarnitura</summary>
                   <div class="drivetrain-rows"></div>
-                  <button type="button" data-add-drivetrain="chainrings">Aggiungi corona</button>
+                  <button type="button" data-add-drivetrain="chainrings" data-l10n="drive.addRing">Aggiungi corona</button>
                 </details>
                 <details id="drivetrain-cassette" class="advanced-controls" name="drivetrain-parts">
-                  <summary>Pignoni della cassetta</summary>
+                  <summary data-l10n="drive.sprockets">Pignoni della cassetta</summary>
                   <div class="drivetrain-rows"></div>
-                  <button type="button" data-add-drivetrain="cassette">Aggiungi pignone</button>
+                  <button type="button" data-add-drivetrain="cassette" data-l10n="drive.addSprocket">Aggiungi pignone</button>
                 </details>
                 <details id="drivetrain-rear-derailleur" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="rear-derailleur">
-                  <summary>Deragliatore posteriore</summary>
-                  <label for="rear-derailleur-type">Deragliatore nel progetto</label>
+                  <summary data-l10n="drive.rearDerailleurTitle">Deragliatore posteriore</summary>
+                  <label for="rear-derailleur-type" data-l10n="drive.rearMounted">Deragliatore nel progetto</label>
                   <select id="rear-derailleur-type">
-                    <option value="none">Assente</option>
-                    <option value="study">Modello di studio</option>
+                    <option value="none" data-l10n="common.absent">Assente</option>
+                    <option value="study" data-l10n="drive.study">Modello di studio</option>
                   </select>
                   <div id="rear-derailleur-editor" hidden>
                     <div class="input-grid" id="rear-derailleur-primary"></div>
-                    <p>L’angolo della gabbia parte dalla verticale verso il basso ed è positivo verso la guarnitura.</p>
+                    <p data-l10n="drive.cageAngle">L’angolo della gabbia parte dalla verticale verso il basso ed è positivo verso la guarnitura.</p>
                     <p id="rear-derailleur-metrics"></p>
                     <p id="rear-derailleur-route" role="status"></p>
                     <details class="advanced-controls">
-                      <summary>Posizione e denti delle pulegge</summary>
+                      <summary data-l10n="drive.pulleys">Posizione e denti delle pulegge</summary>
                       <div class="input-grid" id="rear-derailleur-advanced"></div>
-                      <p>L’angolo superiore parte dalla verticale verso il basso ed è positivo verso il retro.</p>
+                      <p data-l10n="drive.pulleyAngle">L’angolo superiore parte dalla verticale verso il basso ed è positivo verso il retro.</p>
                     </details>
-                    <p>Quote ai cerchi primitivi. La regolazione, il percorso reale e la lunghezza di montaggio dipendono dai componenti.</p>
+                    <p data-l10n="drive.rearCaveat">Quote ai cerchi primitivi. La regolazione, il percorso reale e la lunghezza di montaggio dipendono dai componenti.</p>
                   </div>
                 </details>
                 <details id="drivetrain-front-derailleur" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="front-derailleur">
-                  <summary>Deragliatore anteriore</summary>
-                  <label for="front-derailleur-family">Tipo di attacco anteriore</label>
+                  <summary data-l10n="drive.frontDerailleurTitle">Deragliatore anteriore</summary>
+                  <label for="front-derailleur-family" data-l10n="drive.frontMount">Tipo di attacco anteriore</label>
                   <select id="front-derailleur-family">
-                    <option value="none">Assente</option>
-                    <option value="braze_on">A saldare (braze-on)</option>
-                    <option value="clamp">A collarino</option>
-                    <option value="direct">Diretto</option>
+                    <option value="none" data-l10n="common.absent">Assente</option>
+                    <option value="braze_on" data-l10n="drive.brazeOn">A saldare (braze-on)</option>
+                    <option value="clamp" data-l10n="drive.clamp">A collarino</option>
+                    <option value="direct" data-l10n="drive.direct">Diretto</option>
                   </select>
                   <div id="front-derailleur-editor" hidden>
                     <div class="input-grid" id="front-derailleur-mount"></div>
                     <div class="input-grid" id="front-derailleur-direct" hidden></div>
                     <p id="front-derailleur-mount-status" role="status"></p>
-                    <label for="front-derailleur-cage">Gabbia anteriore</label>
+                    <label for="front-derailleur-cage" data-l10n="drive.frontCage">Gabbia anteriore</label>
                     <select id="front-derailleur-cage">
-                      <option value="show">Mostra gabbia</option>
-                      <option value="hide">Solo attacco</option>
+                      <option value="show" data-l10n="drive.showCage">Mostra gabbia</option>
+                      <option value="hide" data-l10n="drive.onlyMount">Solo attacco</option>
                     </select>
                     <p id="front-derailleur-cage-status" role="status"></p>
                     <div id="front-derailleur-cage-options">
                       <div class="input-grid" id="front-derailleur-primary"></div>
                       <details class="advanced-controls">
-                        <summary>Posa e dimensioni della gabbia</summary>
-                        <label for="front-derailleur-swing">Movimento fra corone</label>
+                        <summary data-l10n="drive.cageDimensions">Posa e dimensioni della gabbia</summary>
+                        <label for="front-derailleur-swing" data-l10n="drive.shiftMotion">Movimento fra corone</label>
                         <select id="front-derailleur-swing">
-                          <option value="radial_and_lateral">Radiale e laterale</option>
-                          <option value="lateral">Solo laterale</option>
+                          <option value="radial_and_lateral" data-l10n="drive.radialLateral">Radiale e laterale</option>
+                          <option value="lateral" data-l10n="drive.lateral">Solo laterale</option>
                         </select>
                         <div class="input-grid" id="front-derailleur-advanced"></div>
                       </details>
                     </div>
-                    <p>Ingombri di studio riferiti al piantone e alla corona attiva. Il montaggio richiede le quote del componente reale.</p>
+                    <p data-l10n="drive.frontCaveat">Ingombri di studio riferiti al piantone e alla corona attiva. Il montaggio richiede le quote del componente reale.</p>
                   </div>
                 </details>
                 <details id="drivetrain-pedals" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="pedals">
-                  <summary>Pedali, scarpe e tacchette</summary>
+                  <summary data-l10n="drive.pedalFit">Pedali, scarpe e tacchette</summary>
                   <details class="advanced-controls">
-                    <summary>Dimensioni dei pedali</summary>
+                    <summary data-l10n="drive.pedalDimensions">Dimensioni dei pedali</summary>
                     <div class="input-grid" id="drivetrain-pedal-dimensions"></div>
                   </details>
-                  <p>Configura le scarpe separatamente. Le distanze si misurano lungo la suola a partire dal riferimento dell’asse del pedale.</p>
+                  <p data-l10n="drive.shoeHelp">Configura le scarpe separatamente. Le distanze si misurano lungo la suola a partire dal riferimento dell’asse del pedale.</p>
                   <details class="advanced-controls" id="shoe-left" name="shoe-sides">
-                    <summary>Piede sinistro</summary>
-                    <label for="shoe-left-mounting">Contatto scarpa sinistra</label>
+                    <summary data-l10n="drive.leftFoot">Piede sinistro</summary>
+                    <label for="shoe-left-mounting" data-l10n="drive.leftShoe">Contatto scarpa sinistra</label>
                     <select id="shoe-left-mounting">
-                      <option value="none">Senza scarpa</option>
-                      <option value="platform">Su piattaforma</option>
-                      <option value="clipless">Con tacchetta</option>
+                      <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
+                      <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
+                      <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
                     </select>
                     <div id="shoe-left-editor" hidden>
                       <div class="input-grid" id="shoe-left-main"></div>
                       <div class="input-grid" id="shoe-left-position">
-                        <label><span id="shoe-left-reference-label">Riferimento misura</span>
+                        <label><span id="shoe-left-reference-label" data-l10n="drive.reference">Riferimento misura</span>
                           <select id="shoe-left-reference" aria-labelledby="shoe-left-reference-label">
-                            <option value="toe">Punta</option>
-                            <option value="heel">Tallone</option>
+                            <option value="toe" data-l10n="drive.toe">Punta</option>
+                            <option value="heel" data-l10n="drive.heel">Tallone</option>
                           </select>
                         </label>
                       </div>
                       <p id="shoe-left-result" role="status"></p>
                       <details class="advanced-controls">
-                        <summary>Posa e ingombro</summary>
+                        <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
                         <div class="input-grid" id="shoe-left-advanced"></div>
                         <div class="input-grid" id="shoe-left-cleat"></div>
                       </details>
                     </div>
                   </details>
                   <details class="advanced-controls" id="shoe-right" name="shoe-sides">
-                    <summary>Piede destro</summary>
-                    <label for="shoe-right-mounting">Contatto scarpa destra</label>
+                    <summary data-l10n="drive.rightFoot">Piede destro</summary>
+                    <label for="shoe-right-mounting" data-l10n="drive.rightShoe">Contatto scarpa destra</label>
                     <select id="shoe-right-mounting">
-                      <option value="none">Senza scarpa</option>
-                      <option value="platform">Su piattaforma</option>
-                      <option value="clipless">Con tacchetta</option>
+                      <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
+                      <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
+                      <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
                     </select>
                     <div id="shoe-right-editor" hidden>
                       <div class="input-grid" id="shoe-right-main"></div>
                       <div class="input-grid" id="shoe-right-position">
-                        <label><span id="shoe-right-reference-label">Riferimento misura</span>
+                        <label><span id="shoe-right-reference-label" data-l10n="drive.reference">Riferimento misura</span>
                           <select id="shoe-right-reference" aria-labelledby="shoe-right-reference-label">
-                            <option value="toe">Punta</option>
-                            <option value="heel">Tallone</option>
+                            <option value="toe" data-l10n="drive.toe">Punta</option>
+                            <option value="heel" data-l10n="drive.heel">Tallone</option>
                           </select>
                         </label>
                       </div>
                       <p id="shoe-right-result" role="status"></p>
                       <details class="advanced-controls">
-                        <summary>Posa e ingombro</summary>
+                        <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
                         <div class="input-grid" id="shoe-right-advanced"></div>
                         <div class="input-grid" id="shoe-right-cleat"></div>
                       </details>
@@ -484,18 +484,18 @@
                   </details>
                 </details>
                 <details id="drivetrain-advanced" class="advanced-controls">
-                  <summary>Dimensioni e linea catena</summary>
+                  <summary data-l10n="drive.advanced">Dimensioni e linea catena</summary>
                   <div class="input-grid" id="drivetrain-dimensions"></div>
-                  <p>Linea catena positiva verso il lato trasmissione, a destra del telaio. Lo scarto è la linea anteriore meno la posteriore.</p>
+                  <p data-l10n="drive.chainlineHelp">Linea catena positiva verso il lato trasmissione, a destra del telaio. Lo scarto è la linea anteriore meno la posteriore.</p>
                   <p id="drivetrain-chainline-mean"></p>
                   <p id="drivetrain-loop"></p>
-                  <p>L’anello ideale usa le circonferenze primitive complanari. La scelta della catena richiede la verifica del percorso reale.</p>
+                  <p data-l10n="drive.loopHelp">L’anello ideale usa le circonferenze primitive complanari. La scelta della catena richiede la verifica del percorso reale.</p>
                 </details>
                 <details id="drivetrain-gears" class="advanced-controls">
-                  <summary>Tabella rapporti e sviluppo</summary>
-                  <div class="drivetrain-table-scroll" tabindex="0" role="region" aria-label="Rapporti e sviluppo per combinazione">
+                  <summary data-l10n="drive.table">Tabella rapporti e sviluppo</summary>
+                  <div class="drivetrain-table-scroll" tabindex="0" role="region" aria-label="Rapporti e sviluppo per combinazione" data-l10n-aria-label="drive.tableRegion">
                     <table class="drivetrain-table">
-                      <caption>Rapporto e metri per giro di pedivella</caption>
+                      <caption data-l10n="drive.tableCaption">Rapporto e metri per giro di pedivella</caption>
                       <thead></thead>
                       <tbody></tbody>
                     </table>

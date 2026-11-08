@@ -1,4 +1,4 @@
-import {bindMessage, decimal, signedDecimal, text, translateDrawing} from "./i18n.js";
+import {bindAriaLabel, bindMessage, decimal, localizedOption, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -563,7 +563,7 @@ drivetrainInspector.append(drivetrainPanel);
 const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
-    changes === null ? "Freno rimosso." : Object.hasOwn(changes, "bridge_mount") ? "Montaggio del freno aggiornato." : "Freno aggiunto.",
+    {id:changes === null ? "brake.removed" : Object.hasOwn(changes, "bridge_mount") ? "brake.mountUpdated" : "brake.added"},
     undefined, (error) => brakes.setError(error.message));
 });
 const drivetrainDetails = $("#drivetrain-details");
@@ -940,12 +940,6 @@ const frontEndDetails = $("#front-end-details");
 const attachFrontEnd = $("#attach-front-end");
 const frontEndError = $("#front-end-error");
 const frontEndInputs = new Map();
-function localizedOption(copy, value) {
-  const option = new Option(text(copy), value);
-  bindMessage(option, copy);
-  return option;
-}
-
 const forkType = document.createElement("select");
 forkType.id = "front-end-fork-type";
 forkType.add(localizedOption("front.rigid", "rigid"));
@@ -1477,42 +1471,42 @@ function syncSeating(resolved, resetInputs) {
 }
 
 const drivetrainParts = {
-  chainrings: {component: "crankset", title: "Corona", selection: "selected_chainring", limit: 3, thickness: 3, rows: []},
-  cassette: {component: "cassette", title: "Pignone", selection: "selected_cog", limit: 14, thickness: 2, rows: []},
+  chainrings: {component: "crankset", title: "drive.ring", remove: "drive.removeRing", selection: "selected_chainring", limit: 3, thickness: 3, rows: []},
+  cassette: {component: "cassette", title: "drive.cog", remove: "drive.removeCog", selection: "selected_cog", limit: 14, thickness: 2, rows: []},
 };
 
-function drivetrainField(key, title, input) {
+function drivetrainField(key, copy, input) {
   const label = document.createElement("label");
   input.id = "drivetrain-" + key;
   input.required = true;
   if (input.type === "number") input.step = "any";
-  label.textContent = title;
+  bindMessage(label, copy);
   label.append(input);
   return label;
 }
 
 for (const [container, entries] of [
   ["primary", [
-    ["selected_chainring", "Corona attiva"], ["selected_cog", "Pignone attivo"],
-    ["crank_length_mm", "Lunghezza pedivella (mm)"], ["q_factor_mm", "Fattore Q (mm)"],
-    ["cadence_rpm", "Cadenza (giri/min)"],
+    "selected_chainring", "selected_cog",
+    "crank_length_mm", "q_factor_mm",
+    "cadence_rpm",
   ]],
   ["dimensions", [
-    ["crank_phase_deg", "Fase pedivella destra (°)"],
-    ["crank_arm_width_mm", "Larghezza braccio (mm)"], ["crank_arm_thickness_mm", "Spessore braccio (mm)"],
-    ["spindle_diameter_mm", "Ø perno (mm)"], ["chain_pitch_mm", "Passo catena (mm)"],
+    "crank_phase_deg",
+    "crank_arm_width_mm", "crank_arm_thickness_mm",
+    "spindle_diameter_mm", "chain_pitch_mm",
   ]],
   ["pedal-dimensions", [
-    ["pedal_length_mm", "Lunghezza pedale (mm)"], ["pedal_width_mm", "Larghezza pedale (mm)"],
-    ["pedal_thickness_mm", "Spessore pedale (mm)"],
+    "pedal_length_mm", "pedal_width_mm",
+    "pedal_thickness_mm",
   ]],
 ]) {
-  for (const [key, title] of entries) {
+  for (const key of entries) {
     const input = document.createElement(key.startsWith("selected_") ? "select" : "input");
     if (input.tagName === "INPUT") input.type = "number";
     input.disabled = true;
     drivetrainInputs.set(key, input);
-    $("#drivetrain-" + container).append(drivetrainField(key, title, input));
+    $("#drivetrain-" + container).append(drivetrainField(key, "drive." + key, input));
   }
 }
 
@@ -1564,7 +1558,7 @@ function adjustDrivetrainRows(key, removed) {
     const chainline = candidates.find((value) => value >= 0 && value < 150 && rows.every((row) =>
       Math.abs(row.chainline_mm - value) >= (row.thickness_mm + thickness) / 2));
     if (chainline === undefined) {
-      const message = "Serve spazio sulla linea catena per aggiungere un elemento. Regola posizione o spessore degli elementi esistenti.";
+      const message = text("drive.noSpace");
       setDrivetrainError(message);
       status(message, true);
       return;
@@ -1576,7 +1570,7 @@ function adjustDrivetrainRows(key, removed) {
   }
   const nextRow = removed === undefined ? rows.length - 1 : Math.min(removed, rows.length - 1);
   const change = {[key]: rows, [part.selection]: selected};
-  commitProjectEdit("project.geometry", {drivetrain_changes: change}, "Trasmissione aggiornata.", () => {
+  commitProjectEdit("project.geometry", {drivetrain_changes: change}, {id:"drive.updated"}, () => {
     selectDrivetrain(part.component, true);
     part.rows[nextRow].controls.teeth.focus();
   });
@@ -1596,26 +1590,28 @@ function chainringBoltFields(index) {
   panel.className = "advanced-controls";
   panel.dataset.chainringBolts = index;
   const summary = document.createElement("summary");
-  summary.textContent = "Teste dei bulloni";
+  bindMessage(summary, "drive.boltHeads");
   const toggle = document.createElement("label");
   const enabled = document.createElement("input");
   enabled.type = "checkbox";
-  toggle.append(enabled, " Modella teste lato telaio");
+  const toggleCopy = document.createElement("span");
+  bindMessage(toggleCopy, "drive.boltEnable");
+  toggle.append(enabled, " ", toggleCopy);
   const help = document.createElement("p");
-  help.textContent = "Le teste partono dalla faccia interna della corona. Sostituisci i valori di studio con le misure della tua guarnitura.";
+  bindMessage(help, "drive.boltHelp");
   const grid = document.createElement("div");
   grid.className = "input-grid";
   const defaults = {count: 4, bolt_circle_mm: 64, head_diameter_mm: 10, inward_projection_mm: 3, phase_offset_deg: 0};
   const inputs = Object.fromEntries([
-    ["count", "Numero di teste", 2, 8],
-    ["bolt_circle_mm", "Ø giro bulloni (mm)", .1, 200],
-    ["head_diameter_mm", "Ø testa (mm)", .1, 30],
-    ["inward_projection_mm", "Sporgenza verso il telaio (mm)", .1, 30],
-    ["phase_offset_deg", "Angolo dalla pedivella destra (°)", -360, 360],
-  ].map(([key, title, min, max]) => {
+    ["count", 2, 8],
+    ["bolt_circle_mm", .1, 200],
+    ["head_diameter_mm", .1, 30],
+    ["inward_projection_mm", .1, 30],
+    ["phase_offset_deg", -360, 360],
+  ].map(([key, min, max]) => {
     const input = document.createElement("input");
     input.type = "number";
-    grid.append(drivetrainField(`drivetrain-ring-${index}-bolt-${key}`, title, input));
+    grid.append(drivetrainField(`drivetrain-ring-${index}-bolt-${key}`, "drive." + key, input));
     input.min = min;
     input.max = max;
     if (key === "count") input.step = "1";
@@ -1657,14 +1653,14 @@ function syncDrivetrainRows(key, items) {
       const group = document.createElement("fieldset");
       group.className = "drivetrain-row";
       const legend = document.createElement("legend");
-      legend.textContent = part.title + " " + (index + 1);
+      bindMessage(legend, "drive.row", () => ({part:text(part.title), index:index + 1}));
       const grid = document.createElement("div");
       grid.className = "input-grid";
       const controls = {};
-      for (const [field, title] of [["teeth", "Denti"], ["chainline_mm", "Linea catena (mm)"], ["thickness_mm", "Spessore (mm)"]]) {
+      for (const field of ["teeth", "chainline_mm", "thickness_mm"]) {
         const input = document.createElement("input");
         input.type = "number";
-        grid.append(drivetrainField(key + "-" + index + "-" + field, title, input));
+        grid.append(drivetrainField(key + "-" + index + "-" + field, "drive." + field, input));
         if (field === "teeth") {
           input.min = "8";
           input.max = "100";
@@ -1675,21 +1671,21 @@ function syncDrivetrainRows(key, items) {
       const envelope = document.createElement("details");
       envelope.className = "advanced-controls";
       const summary = document.createElement("summary");
-      summary.textContent = "Ingombro esterno";
+      bindMessage(summary, "drive.envelope");
       const help = document.createElement("p");
-      help.textContent = "Per verificare la luce dal carro, inserisci il diametro massimo sui denti. Usa lo spessore massimo simmetrico rispetto alla linea catena.";
+      bindMessage(help, "drive.envelopeHelp");
       const diameter = document.createElement("input");
       diameter.type = "number";
-      const field = drivetrainField(key + "-" + index + "-outer_diameter_mm", "Diametro esterno (mm, se noto)", diameter);
+      const field = drivetrainField(key + "-" + index + "-outer_diameter_mm", "drive.outerDiameter", diameter);
       diameter.required = false;
       diameter.max = "1200";
       controls.outer_diameter_mm = diameter;
       envelope.append(summary, help, field);
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "Rimuovi";
+      bindMessage(remove, "sheet.remove");
       remove.dataset.removeDrivetrain = key;
-      remove.setAttribute("aria-label", "Rimuovi " + legend.textContent.toLowerCase());
+      bindAriaLabel(remove, part.remove, {index:index + 1});
       remove.addEventListener("click", () => adjustDrivetrainRows(key, index));
       const bolts = key === "chainrings" ? chainringBoltFields(index) : null;
       group.append(legend, grid, envelope);
@@ -1713,10 +1709,14 @@ function showDrivetrainGears(drivetrain, metrics) {
   const head = $("#drivetrain-gears thead");
   const body = $("#drivetrain-gears tbody");
   const labels = document.createElement("tr");
-  for (const text of ["Pignone", ...drivetrain.chainrings.map((ring) => ring.teeth + " d")]) {
+  const cogLabel = document.createElement("th");
+  cogLabel.scope = "col";
+  bindMessage(cogLabel, "drive.cog");
+  labels.append(cogLabel);
+  for (const ring of drivetrain.chainrings) {
     const label = document.createElement("th");
     label.scope = "col";
-    label.textContent = text;
+    bindMessage(label, "drive.gearTeeth", {count:ring.teeth});
     labels.append(label);
   }
   head.replaceChildren(labels);
@@ -1725,14 +1725,14 @@ function showDrivetrainGears(drivetrain, metrics) {
     const row = document.createElement("tr");
     const label = document.createElement("th");
     label.scope = "row";
-    label.textContent = cog.teeth + " d";
+    bindMessage(label, "drive.gearTeeth", {count:cog.teeth});
     row.append(label);
     for (const ringIndex of drivetrain.chainrings.keys()) {
       const gear = ratios.get(ringIndex + ":" + cogIndex);
       const cell = document.createElement("td");
-      cell.textContent = gear.ratio.toFixed(2);
+      bindMessage(cell, "equipment.decimal", () => ({value:decimal(gear.ratio, 2), unit:""}));
       const rollout = document.createElement("small");
-      rollout.textContent = (gear.rollout_mm / 1000).toFixed(2) + " m";
+      bindMessage(rollout, "equipment.decimal", () => ({value:decimal(gear.rollout_mm / 1000, 2), unit:" m"}));
       cell.append(rollout);
       if (ringIndex === drivetrain.selected_chainring && cogIndex === drivetrain.selected_cog) {
         cell.dataset.selected = "true";
@@ -1754,9 +1754,13 @@ function syncDrivetrain(resolved, resetInputs) {
   for (const [key, part] of Object.entries(drivetrainParts)) {
     const items = drivetrain?.[key] ?? [];
     const select = drivetrainInputs.get(part.selection);
-    const labels = items.map((item, index) => (index + 1) + " · " + item.teeth + " denti");
-    if (select.options.length !== labels.length || labels.some((label, index) => label !== select.options[index].text)) {
-      select.replaceChildren(...labels.map((label, index) => new Option(label, index)));
+    if (select.options.length !== items.length || items.some((item, index) =>
+      String(item.teeth) !== select.options[index].dataset.teeth)) {
+      select.replaceChildren(...items.map((item, index) => {
+        const option = localizedOption("drive.gearOption", index, {index:index + 1, count:item.teeth});
+        option.dataset.teeth = item.teeth;
+        return option;
+      }));
     }
     syncDrivetrainRows(key, items);
   }
@@ -1768,20 +1772,21 @@ function syncDrivetrain(resolved, resetInputs) {
   if (resolved) {
     const {metrics} = resolved;
     const gear = metrics.selected;
-    $("#drivetrain-ratio").textContent = gear.ratio.toFixed(2);
-    $("#drivetrain-rollout").textContent = (gear.rollout_mm / 1000).toFixed(2) + " m";
-    $("#drivetrain-gear-inches").textContent = gear.gear_inches.toFixed(1) + "″";
-    $("#drivetrain-gain").textContent = gear.gain_ratio.toFixed(2);
-    $("#drivetrain-speed-label").textContent = "Velocità a " + drivetrain.cadence_rpm + " giri/min";
-    $("#drivetrain-speed").textContent = gear.speed_kph.toFixed(1) + " km/h";
-    $("#drivetrain-chainline").textContent = "Linea catena selezionata · ant. " +
-      metrics.front_chainline_selected_mm.toFixed(1) + " · post. " + metrics.rear_chainline_selected_mm.toFixed(1) +
-      " · scarto " + metrics.chainline_offset_mm.toFixed(1) + " mm";
-    $("#drivetrain-chainline-mean").textContent = "Linea media · ant. " +
-      metrics.front_chainline_mean_mm.toFixed(1) + " · post. " + metrics.rear_chainline_mean_mm.toFixed(1) + " mm";
-    $("#drivetrain-loop").textContent = metrics.ideal_loop_length_mm === null
-      ? "Anello ideale disponibile con linee selezionate coincidenti."
-      : "Anello ideale · " + metrics.ideal_loop_length_mm.toFixed(1) + " mm";
+    for (const [id, value, digits, unit] of [
+      ["ratio", gear.ratio, 2, ""], ["rollout", gear.rollout_mm / 1000, 2, " m"],
+      ["gear-inches", gear.gear_inches, 1, "″"], ["gain", gear.gain_ratio, 2, ""],
+      ["speed", gear.speed_kph, 1, " km/h"],
+    ]) bindMessage($("#drivetrain-" + id), "equipment.decimal", () => ({value:decimal(value, digits), unit}));
+    bindMessage($("#drivetrain-speed-label"), "drive.speedAt", {cadence:drivetrain.cadence_rpm});
+    bindMessage($("#drivetrain-chainline"), "drive.selectedChainline", () => ({
+      front:decimal(metrics.front_chainline_selected_mm), rear:decimal(metrics.rear_chainline_selected_mm),
+      offset:decimal(metrics.chainline_offset_mm),
+    }));
+    bindMessage($("#drivetrain-chainline-mean"), "drive.meanChainline", () => ({
+      front:decimal(metrics.front_chainline_mean_mm), rear:decimal(metrics.rear_chainline_mean_mm),
+    }));
+    bindMessage($("#drivetrain-loop"), metrics.ideal_loop_length_mm === null ? "drive.loopUnavailable" : "drive.loop",
+      () => ({length:decimal(metrics.ideal_loop_length_mm)}));
     showDrivetrainGears(drivetrain, metrics);
   }
   setDrivetrainError();
@@ -3490,7 +3495,7 @@ attachSeating.addEventListener("click", () => {
 });
 attachDrivetrain.addEventListener("click", () => {
   setDrivetrainError();
-  commitProjectEdit("assembly.drivetrain", {}, "Trasmissione aggiunta al progetto.", () => {
+  commitProjectEdit("assembly.drivetrain", {}, {id:"drive.added"}, () => {
     openInspector("panel-drivetrain");
     selectDrivetrain("crankset");
     $("[data-select-drivetrain='crankset']").focus();

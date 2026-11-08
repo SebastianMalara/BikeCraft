@@ -389,7 +389,7 @@ async function exerciseDrivetrain(page) {
 
   const chosen = await editAndReadPreview(page, () => cog.selectOption('6'));
   assert.equal(chosen.drivetrain.metrics.selected.ratio, 40 / 24);
-  assert.equal(await page.locator('#drivetrain-ratio').innerText(), (40 / 24).toFixed(2));
+  assert.equal(await page.locator('#drivetrain-ratio').innerText(), (40 / 24).toFixed(2).replace('.', ','));
   const cadence = page.getByLabel('Cadenza (giri/min)');
   const faster = await editAndReadPreview(page, () => cadence.fill('100'));
   assert.ok(faster.drivetrain.metrics.selected.speed_kph > chosen.drivetrain.metrics.selected.speed_kph);
@@ -1930,6 +1930,50 @@ async function exerciseEquipmentEnglish(page) {
   assert.equal(await page.locator('#panel-seating').getAttribute('open'),'');
   await page.getByRole('spinbutton',{name:'Compressione (mm)',exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
+}
+
+async function exerciseDriveEnglish(page) {
+  const switchLanguage = async (value) => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await switchLanguage('en');
+  await openPanel(page,'panel-drivetrain','Enter');
+  await editAndReadPreview(page, () => page.getByRole('button',{name:'Add drivetrain',exact:true}).press('Enter'));
+  await page.getByRole('button',{name:'Crankset',exact:true}).press('Enter');
+  const rings = page.locator('#drivetrain-chainrings');
+  const added = await editAndReadPreview(page, () => rings.getByRole('button',{name:'Add chainring',exact:true}).press('Enter'));
+  assert.equal(added.document.drivetrain.chainrings.length,3);
+  await rings.getByRole('button',{name:'Remove chainring 3',exact:true}).waitFor();
+  const gear = await editAndReadPreview(page, () => page.getByRole('combobox',{name:/^Active sprocket/}).selectOption('6'));
+  assert.equal(await page.locator('#drivetrain-ratio').textContent(),gear.drivetrain.metrics.selected.ratio.toFixed(2));
+  await page.getByText('Gear ratio and rollout table',{exact:true}).press('Enter');
+  assert.equal(await page.locator('#drivetrain-gears [aria-current=true]').count(),1);
+  await page.getByRole('button',{name:'Rear derailleur',exact:true}).press('Enter');
+  await editAndReadPreview(page, () => page.locator('#rear-derailleur-type').selectOption('study'));
+  await page.getByText(/tooth sprocket · gap/).waitFor();
+  await page.getByText('Chain and belt',{exact:true}).press('Enter');
+  await page.getByText(/links · minimum/).waitFor();
+
+  const brakes = page.locator('#brake-panel');
+  await brakes.locator(':scope > summary').press('Enter');
+  await brakes.getByText('Front',{exact:true}).press('Enter');
+  await editAndReadPreview(page, () => brakes.getByRole('button',{name:'Add front brake',exact:true}).press('Enter'));
+  const front = brakes.locator('#brake-front');
+  const changed = await editAndReadPreview(page, () => front.getByRole('spinbutton',{name:'Rotor diameter (mm)'}).fill('180'));
+  assert.equal(changed.document.brakes.front.rotor_diameter_mm,180);
+  await front.getByText(/Nominal spacing .* check compatibility/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,'bikecraft-ux-drive-english.png')});
+
+  await switchLanguage('it');
+  await brakes.getByRole('button',{name:'Rimuovi freno anteriore',exact:true}).waitFor();
+  assert.equal(await front.getAttribute('open'),'');
+  assert.equal(await front.getByRole('spinbutton',{name:'Diametro disco (mm)'}).inputValue(),'180');
+  assert.equal(await page.locator('#drivetrain-ratio').textContent(),gear.drivetrain.metrics.selected.ratio.toFixed(2).replace('.',','));
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),changed.document);
 }
 
 async function exerciseProjectTemplates(page) {
@@ -6593,6 +6637,13 @@ async function run() {
     await waitUntilReady(equipmentPage);
     await exerciseEquipmentEnglish(equipmentPage);
     await equipmentPage.close();
+    const driveEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    driveEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(driveEnglishPage);
+    await driveEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(driveEnglishPage);
+    await exerciseDriveEnglish(driveEnglishPage);
+    await driveEnglishPage.close();
     const templatesPage = await browser.newPage({viewport:{width:390,height:844}});
     templatesPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(templatesPage);

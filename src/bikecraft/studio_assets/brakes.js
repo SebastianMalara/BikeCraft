@@ -1,92 +1,94 @@
+import {bindAriaLabel, bindMessage, localizedOption, number, text} from "./i18n.js";
+
 const options = [
   ["flat_mount", "Flat mount"], ["flat_thru", "Flat thru-bolt"],
   ["post_mount", "Post mount"], ["is_mount", "International Standard"],
 ];
 const primary = [
-  ["rotor_diameter_mm", "Diametro disco (mm)", 120, 240],
-  ["caliper_angle_deg", "Angolo pinza (°)", -180, 180],
+  ["rotor_diameter_mm", "brake.rotorDiameter", 120, 240],
+  ["caliper_angle_deg", "brake.caliperAngle", -180, 180],
 ];
 const advanced = [
-  ["rotor_thickness_mm", "Spessore disco (mm)", 1, 4],
-  ["track_width_mm", "Larghezza pista (mm)", 5, 30],
-  ["rotor_inset_mm", "Disco dal lato sinistro mozzo (mm)", 2, 40],
-  ["mount_inset_mm", "Attacco dal lato sinistro mozzo (mm)", 0, 40],
-  ["mount_radius_mm", "Distanza asse–attacco (mm)", 25, 180],
+  ["rotor_thickness_mm", "brake.rotorThickness", 1, 4],
+  ["track_width_mm", "brake.trackWidth", 5, 30],
+  ["rotor_inset_mm", "brake.rotorInset", 2, 40],
+  ["mount_inset_mm", "brake.mountInset", 0, 40],
+  ["mount_radius_mm", "brake.mountRadius", 25, 180],
 ];
 
 const rimPrimary = [
-  ["mount_radius_mm", "Distanza radiale asse–attacco (mm)", 120, 450],
-  ["pad_drop_mm", "Pattino sotto la sede tallone (mm)", 0, 35],
+  ["mount_radius_mm", "brake.rimRadius", 120, 450],
+  ["pad_drop_mm", "brake.padDrop", 0, 35],
 ];
 const rimAdvanced = [
-  ["angle_deg", "Angolo sul cerchio (°)", -180, 180],
-  ["mount_setback_mm", "Offset tangenziale attacco (mm)", -60, 60],
-  ["pad_gap_mm", "Distanza laterale pattino–cerchio (mm)", 0, 12],
-  ["pad_height_mm", "Altezza pattino (mm)", 3, 16],
-  ["pad_length_mm", "Lunghezza pattino (mm)", 20, 70],
+  ["angle_deg", "brake.rimAngle", -180, 180],
+  ["mount_setback_mm", "brake.rimSetback", -60, 60],
+  ["pad_gap_mm", "brake.padGap", 0, 12],
+  ["pad_height_mm", "brake.padHeight", 3, 16],
+  ["pad_length_mm", "brake.padLength", 20, 70],
 ];
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 function disclosure(title) {
   const details = document.createElement("details");
   details.className = "advanced-controls";
   const summary = document.createElement("summary");
-  summary.textContent = title;
+  bindMessage(summary, title);
   details.append(summary);
   return details;
 }
 
 const caliperDimensions = [
-  ["stud_diameter_mm", "Diametro perno (mm)", 30],
-  ["stud_length_mm", "Perno dalla faccia del freno (mm)", 100],
-  ["stud_threaded_length_mm", "Filetto dal capo del perno (mm)", 100],
-  ["nut_head_diameter_mm", "Diametro testa del dado (mm)", 60],
-  ["nut_barrel_diameter_mm", "Diametro corpo del dado (mm)", 60],
-  ["nut_barrel_length_mm", "Corpo del dado dal piano di appoggio (mm)", 100],
-  ["nut_thread_depth_mm", "Filetto utile dall’imbocco del dado (mm)", 100],
-  ["min_engagement_mm", "Presa minima richiesta (mm)", 100],
+  ["stud_diameter_mm", "brake.studDiameter", 30],
+  ["stud_length_mm", "brake.studLength", 100],
+  ["stud_threaded_length_mm", "brake.studThread", 100],
+  ["nut_head_diameter_mm", "brake.nutHead", 60],
+  ["nut_barrel_diameter_mm", "brake.nutBarrel", 60],
+  ["nut_barrel_length_mm", "brake.nutLength", 100],
+  ["nut_thread_depth_mm", "brake.nutThread", 100],
+  ["min_engagement_mm", "brake.minEngagement", 100],
 ];
 const attachmentLabels = {
-  missing_bridge: "Aggiungi il ponticello selezionato. L’anteprima usa ancora la posizione libera.",
-  missing_hole: "Aggiungi il foro passante al ponticello. L’anteprima usa ancora la posizione libera.",
-  undefined_orientation: "L’orientamento sul foro è indeterminato. L’anteprima usa la posizione libera.",
+  missing_bridge: "brake.noBridge",
+  missing_hole: "brake.noHole",
+  undefined_orientation: "brake.noOrientation",
 };
 const fitLabels = {
-  missing_nut_seat: "Dichiara la sede del dado per misurare l’accoppiamento.",
-  nut_seat_on_brake_face: "Il dado e il freno sono sulla stessa faccia. Cambia la faccia del freno o della sede.",
-  hardware_unknown: "Inserisci le quote misurate del perno e del dado per verificare i giochi.",
-  interference: "Le quote dichiarate indicano un’interferenza o una battuta.",
-  no_bearing_overlap: "La testa del dado non appoggia oltre il bordo del foro.",
-  no_radial_thread_overlap: "Il diametro interno dichiarato del dado è pari o superiore al diametro del perno.",
-  insufficient_engagement: "La presa calcolata è inferiore al minimo dichiarato.",
-  within_declared_dimensions: "Giochi e presa rientrano nelle quote dichiarate.",
+  missing_nut_seat: "brake.noNutSeat",
+  nut_seat_on_brake_face: "brake.sameFace",
+  hardware_unknown: "brake.hardwareUnknown",
+  interference: "brake.interference",
+  no_bearing_overlap: "brake.noOverlap",
+  no_radial_thread_overlap: "brake.noThreadOverlap",
+  insufficient_engagement: "brake.insufficient",
+  within_declared_dimensions: "brake.fit",
 };
 
 function bridgeEditor(parent, edit) {
-  const details = disclosure("Montaggio sul ponticello");
+  const details = disclosure("brake.bridge");
   const grid = document.createElement("div");
   grid.className = "input-grid";
   function label(container, title, input) {
     const element = document.createElement("label");
-    element.append(title, input);
-    if (input instanceof HTMLSelectElement) input.setAttribute("aria-label", title);
+    bindMessage(element, title);
+    element.append(input);
+    if (input instanceof HTMLSelectElement) bindAriaLabel(input, title);
     container.append(element);
     return element;
   }
   const bridge = document.createElement("select");
-  for (const [value, text] of [["", "Posizione libera"], ["seat_bridge", "Ponticello foderi alti"], ["chain_bridge", "Ponticello foderi bassi"]]) {
-    bridge.add(new Option(text, value));
+  for (const [value, text] of [["", "brake.free"], ["seat_bridge", "brake.seatBridge"], ["chain_bridge", "brake.chainBridge"]]) {
+    bridge.add(localizedOption(text, value));
   }
-  label(grid, "Riferimento del freno posteriore", bridge);
+  label(grid, "brake.rearReference", bridge);
   const side = document.createElement("select");
-  side.add(new Option("Positiva", "positive"));
-  side.add(new Option("Negativa", "negative"));
-  const sideField = label(grid, "Faccia del freno", side);
+  side.add(localizedOption("brake.positive", "positive"));
+  side.add(localizedOption("brake.negative", "negative"));
+  const sideField = label(grid, "brake.face", side);
   const faceHelp = document.createElement("p");
-  faceHelp.textContent = "La faccia positiva è il riferimento della quota asse–foro.";
+  bindMessage(faceHelp, "brake.faceHelp");
   const metric = document.createElement("p");
   metric.setAttribute("role", "status");
-  const hardware = disclosure("Quote misurate di perno e dado");
+  const hardware = disclosure("brake.hardware");
   const hardwareGrid = document.createElement("div");
   hardwareGrid.className = "input-grid";
   const inputs = new Map();
@@ -104,17 +106,17 @@ function bridgeEditor(parent, edit) {
   boreDepth.step = "any";
   boreDepth.min = .01;
   boreDepth.max = 100;
-  const boreDepthField = label(hardwareGrid, "Profondità fino al fondo cieco (mm, se noto)", boreDepth);
-  const shape = disclosure("Forma 3D del dado");
+  const boreDepthField = label(hardwareGrid, "brake.blindDepth", boreDepth);
+  const shape = disclosure("brake.nutShape");
   const shapeGrid = document.createElement("div");
   shapeGrid.className = "input-grid";
   const shapeKind = document.createElement("select");
-  for (const [value,text] of [["","Senza forma 3D"],["through","Passante"],["blind","Cieco"]]) {
-    shapeKind.add(new Option(text,value));
+  for (const [value,text] of [["","brake.noShape"],["through","brake.through"],["blind","brake.blind"]]) {
+    shapeKind.add(localizedOption(text,value));
   }
-  label(shapeGrid, "Tipo di foro nel dado", shapeKind);
+  label(shapeGrid, "brake.boreType", shapeKind);
   const shapeFields = new Map();
-  for (const [key,title] of [["head_height_mm","Altezza testa (mm)"],["bore_diameter_mm","Diametro interno del dado (mm)"]]) {
+  for (const [key,title] of [["head_height_mm","brake.headHeight"],["bore_diameter_mm","brake.boreDiameter"]]) {
     const input = document.createElement("input");
     input.type = "number";
     input.step = "any";
@@ -124,10 +126,10 @@ function bridgeEditor(parent, edit) {
     shapeFields.set(key,input);
   }
   const shapeHelp = document.createElement("p");
-  shapeHelp.textContent = "La forma 3D usa cilindri lisci per perno e dado. Nella zona filettata i due solidi possono sovrapporsi.";
+  bindMessage(shapeHelp, "brake.shapeHelp");
   shape.append(shapeGrid,shapeHelp);
   const help = document.createElement("p");
-  help.textContent = "Misura perno e dado reali. La presa minima va dichiarata per il componente scelto. Lo studio confronta gli ingombri e le lunghezze del filetto.";
+  bindMessage(help, "brake.hardwareHelp");
   const values = document.createElement("p");
   const error = document.createElement("p");
   error.className = "dialog-error";
@@ -137,10 +139,10 @@ function bridgeEditor(parent, edit) {
   actions.className = "actions";
   const apply = document.createElement("button");
   apply.type = "button";
-  apply.textContent = "Applica quote perno e dado";
+  bindMessage(apply, "brake.applyHardware");
   const clear = document.createElement("button");
   clear.type = "button";
-  clear.textContent = "Rimuovi quote";
+  bindMessage(clear, "brake.clearHardware");
   actions.append(apply, clear);
   hardware.append(help, hardwareGrid, shape, values, error, actions);
   details.append(grid, faceHelp, metric, hardware);
@@ -184,7 +186,7 @@ function bridgeEditor(parent, edit) {
     if (shapeKind.value) checked.push(...shapeFields.values());
     const invalid = checked.find(input => !Number.isFinite(input.valueAsNumber) || !input.validity.valid);
     if (invalid) {
-      error.textContent = "Completa tutte le quote con valori positivi.";
+      bindMessage(error, "brake.positiveValues");
       error.hidden = false;
       invalid.focus();
       return;
@@ -193,7 +195,7 @@ function bridgeEditor(parent, edit) {
     if (measured.stud_threaded_length_mm > measured.stud_length_mm
         || measured.nut_barrel_diameter_mm > measured.nut_head_diameter_mm
         || !boreDepth.disabled && boreDepth.valueAsNumber < measured.nut_thread_depth_mm) {
-      error.textContent = "Controlla che i filetti rientrino nelle lunghezze dichiarate e il corpo del dado nel diametro della testa.";
+      bindMessage(error, "brake.invalidThreads");
       error.hidden = false;
       return;
     }
@@ -206,7 +208,7 @@ function bridgeEditor(parent, edit) {
           || measured.nut_head_diameter_mm <= measured.nut_barrel_diameter_mm + .02
           || (shapeKind.value === "blind" ? measured.nut_bore_depth_mm >= length - .01
             : measured.nut_thread_depth_mm > length)) {
-        error.textContent = "Controlla che il foro stia nel corpo del dado e che la sua profondità rientri nella lunghezza totale.";
+        bindMessage(error, "brake.invalidBore");
         error.hidden = false;
         return;
       }
@@ -240,18 +242,21 @@ function bridgeEditor(parent, edit) {
         error.hidden = true;
       }
       const fit = report?.hardware_fit;
-      const mm = (value) => format.format(value) + " mm";
-      metric.textContent = report?.status === "attached"
-        ? [`Asse–faccia freno ${mm(report.axle_to_body_face_xz_mm)}.`,
-            fitLabels[fit?.status]].filter(Boolean).join(" ")
-        : attachmentLabels[report?.status] ?? "";
-      values.textContent = Number.isFinite(fit?.engagement_mm)
-        ? [`Presa ${mm(fit.engagement_mm)} su ${mm(fit.min_engagement_mm)} richiesti`,
-            `gioco radiale perno ${mm(fit.stud_radial_clearance_mm)}`,
-            `corpo dado ${mm(fit.nut_barrel_radial_clearance_mm)}`,
-            `testa dado ${mm(fit.nut_head_radial_clearance_mm)}`,
-            Number.isFinite(fit.blind_bottom_clearance_mm) ? `fondo ${mm(fit.blind_bottom_clearance_mm)}` : null].filter(Boolean).join(" · ")
-        : "";
+      if (report?.status === "attached") {
+        const fitCopy = fitLabels[fit?.status];
+        bindMessage(metric, fitCopy ? "brake.axleToFaceFit" : "brake.axleToFace", () => ({
+          distance:number(report.axle_to_body_face_xz_mm), fit:fitCopy ? text(fitCopy) : "",
+        }));
+      } else {
+        bindMessage(metric, attachmentLabels[report?.status]);
+      }
+      bindMessage(values, Number.isFinite(fit?.engagement_mm) && "brake.fitValues", () => ({
+        engagement:number(fit.engagement_mm), minimum:number(fit.min_engagement_mm),
+        stud:number(fit.stud_radial_clearance_mm), barrel:number(fit.nut_barrel_radial_clearance_mm),
+        head:number(fit.nut_head_radial_clearance_mm),
+        bottom:Number.isFinite(fit.blind_bottom_clearance_mm)
+          ? text("brake.bottom", {value:number(fit.blind_bottom_clearance_mm)}) : "",
+      }));
     },
     setReady(value) {
       ready = value;
@@ -261,13 +266,13 @@ function bridgeEditor(parent, edit) {
 }
 
 export function bindBrakes(parent, editSide) {
-  const panel = disclosure("Freni");
+  const panel = disclosure("brake.panel");
   panel.id = "brake-panel";
   const introduction = document.createElement("p");
-  introduction.textContent = "Scegli il tipo di freno per ogni ruota. Quote e ingombri sono di studio.";
+  bindMessage(introduction, "brake.intro");
   panel.append(introduction);
   const sides = {};
-  for (const [side, name] of [["front", "Anteriore"], ["rear", "Posteriore"]]) {
+  for (const [side, name] of [["front", "brake.front"], ["rear", "brake.rear"]]) {
     const details = disclosure(name);
     details.id = "brake-" + side;
     details.name = "brake-sides";
@@ -277,7 +282,7 @@ export function bindBrakes(parent, editSide) {
     const editor = document.createElement("div");
     const grid = document.createElement("div");
     grid.className = "input-grid";
-    const dimensions = disclosure("Quote disco e attacco");
+    const dimensions = disclosure("brake.discDimensions");
     const dimensionGrid = document.createElement("div");
     dimensionGrid.className = "input-grid";
     const inputs = new Map();
@@ -288,7 +293,7 @@ export function bindBrakes(parent, editSide) {
       label.htmlFor = input.id;
       const text = document.createElement("span");
       text.id = input.id + "-label";
-      text.textContent = title;
+      bindMessage(text, title);
       input.setAttribute("aria-labelledby", text.id);
       label.append(text, input);
       container.append(label);
@@ -311,39 +316,39 @@ export function bindBrakes(parent, editSide) {
     for (const [value, text] of options) {
       if (value !== "flat_thru" || side === "front") mount.add(new Option(text, value));
     }
-    field(grid, "mount_family", "Tipo attacco", mount);
+    field(grid, "mount_family", "brake.mountFamily", mount);
     const adapter = document.createElement("select");
-    adapter.add(new Option("Assente", "false"));
-    adapter.add(new Option("Ingombro generico", "true"));
-    field(grid, "adapter", "Adattatore", adapter);
+    adapter.add(localizedOption("common.absent", "false"));
+    adapter.add(localizedOption("brake.generic", "true"));
+    field(grid, "adapter", "brake.adapter", adapter);
 
     const metric = document.createElement("p");
     metric.id = "brake-metric-" + side;
     const help = document.createElement("p");
-    help.textContent = "Angolo verso l’alto a partire dall’anteriore. Le quote laterali crescono verso l’interno del mozzo.";
+    bindMessage(help, "brake.discHelp");
     dimensions.append(dimensionGrid, help);
     editor.append(grid, metric, dimensions);
     const kind = document.createElement("select");
-    kind.add(new Option("Disco", "disc"));
-    kind.add(new Option("Pattino", "rim"));
-    field(details, "kind", "Tipo freno", kind, null);
+    kind.add(localizedOption("brake.disc", "disc"));
+    kind.add(localizedOption("brake.rim", "rim"));
+    field(details, "kind", "brake.type", kind, null);
     const rimEditor = document.createElement("div");
     const rimGrid = document.createElement("div");
     rimGrid.className = "input-grid";
     const rimMount = document.createElement("select");
-    rimMount.add(new Option("Foro centrale", "central"));
-    rimMount.add(new Option("Due perni (cantilever)", "cantilever"));
-    field(rimGrid, "mount_family", "Fissaggio del freno a pattino", rimMount, rimInputs);
+    rimMount.add(localizedOption("brake.central", "central"));
+    rimMount.add(localizedOption("brake.cantilever", "cantilever"));
+    field(rimGrid, "mount_family", "brake.rimMount", rimMount, rimInputs);
     numbers(rimGrid, rimPrimary, rimInputs);
-    numbers(rimGrid, [["boss_spacing_mm", "Interasse perni (mm)", 40, 130]], rimInputs);
+    numbers(rimGrid, [["boss_spacing_mm", "brake.bossSpacing", 40, 130]], rimInputs);
     const rimMetric = document.createElement("p");
     rimMetric.setAttribute("role", "status");
-    const rimDimensions = disclosure("Quote pattini e orientamento");
+    const rimDimensions = disclosure("brake.padDimensions");
     const rimDimensionGrid = document.createElement("div");
     rimDimensionGrid.className = "input-grid";
     numbers(rimDimensionGrid, rimAdvanced, rimInputs);
     const rimHelp = document.createElement("p");
-    rimHelp.textContent = "Il cambio di fissaggio carica la sua distanza radiale iniziale. La posizione dei pattini segue il cerchio.";
+    bindMessage(rimHelp, "brake.rimHelp");
     rimDimensions.append(rimDimensionGrid);
     rimEditor.append(rimGrid, rimMetric, rimHelp, rimDimensions);
     const bridgeMount = side === "rear" ? bridgeEditor(rimEditor, changes => editSide(side,changes)) : null;
@@ -390,8 +395,9 @@ export function bindBrakes(parent, editSide) {
         const current = settings?.[side] ?? null;
         record.current = current;
         if (current || resetInputs) record.kind.value = current?.kind ?? "disc";
-        record.button.textContent = current ? "Rimuovi freno" : "Aggiungi freno";
-        record.button.setAttribute("aria-label", record.button.textContent + (side === "front" ? " anteriore" : " posteriore"));
+        const action = current ? "brake.remove" : "brake.add";
+        bindMessage(record.button, action);
+        bindAriaLabel(record.button, action + (side === "front" ? "Front" : "Rear"));
         if (resetInputs || !current || current.kind === "rim") record.dimensions.open = false;
         if (resetInputs || current?.kind !== "rim") record.rimDimensions.open = false;
         for (const [key, input] of [...record.inputs, ...record.rimInputs]) {
@@ -403,13 +409,12 @@ export function bindBrakes(parent, editSide) {
         record.bridgeMount?.sync(current?.bridge_mount, solved?.bridge_mount,
           current?.kind === "rim" && current.mount_family === "central", resetInputs);
         const pitch = solved?.bolt_spacing_mm;
-        record.metric.textContent = solved?.kind !== "rim" && Number.isFinite(pitch) ? `Interasse nominale ${pitch} mm · compatibilità da verificare` : "";
-        if (solved?.kind === "rim") {
-          const alignment = solved.pad_rim_alignment === "overhang" ? "I pattini sporgono dal profilo del cerchio." : "Pattini entro il profilo del cerchio.";
-          record.rimMetric.textContent = `Portata radiale ${format.format(solved.signed_radial_reach_mm)} mm. ${alignment}`;
-        } else {
-          record.rimMetric.textContent = "";
-        }
+        bindMessage(record.metric, solved?.kind !== "rim" && Number.isFinite(pitch) && "brake.pitch",
+          () => ({value:number(pitch)}));
+        bindMessage(record.rimMetric, solved?.kind === "rim" && "brake.radialReach", () => ({
+          value:number(solved.signed_radial_reach_mm),
+          alignment:text(solved.pad_rim_alignment === "overhang" ? "brake.overhang" : "brake.aligned"),
+        }));
       }
       if (resetInputs) panel.open = false;
     },

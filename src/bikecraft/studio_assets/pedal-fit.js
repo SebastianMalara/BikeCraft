@@ -1,16 +1,17 @@
+import {bindMessage, number, text} from "./i18n.js";
+
 const dimensions = [
-  ["length_mm", "Lunghezza scarpa (mm)", 270, 120, 400, "main"],
-  ["width_mm", "Larghezza scarpa (mm)", 100, 40, 170, "main"],
-  ["fore_aft_mm", "Distanza asse–punta (mm)", 95, 0, 400, "position"],
-  ["height_mm", "Altezza ingombro scarpa (mm)", 48, 15, 130, "advanced"],
-  ["lateral_offset_mm", "Offset verso l’esterno (mm)", 0, -30, 30, "advanced"],
-  ["pitch_deg", "Inclinazione punta verso l’alto (°)", 0, -45, 45, "advanced"],
-  ["yaw_deg", "Rotazione punta verso l’esterno (°)", 0, -30, 30, "advanced"],
-  ["cleat_length_mm", "Lunghezza tacchetta (mm)", 35, 15, 95, "cleat"],
-  ["cleat_width_mm", "Larghezza tacchetta (mm)", 35, 15, 90, "cleat"],
-  ["cleat_stack_mm", "Spessore tacchetta (mm)", 6, 1, 30, "cleat"],
+  ["length_mm", "shoe.length", 270, 120, 400, "main"],
+  ["width_mm", "shoe.width", 100, 40, 170, "main"],
+  ["fore_aft_mm", "shoe.toeDistance", 95, 0, 400, "position"],
+  ["height_mm", "shoe.height", 48, 15, 130, "advanced"],
+  ["lateral_offset_mm", "shoe.lateral", 0, -30, 30, "advanced"],
+  ["pitch_deg", "shoe.pitch", 0, -45, 45, "advanced"],
+  ["yaw_deg", "shoe.yaw", 0, -30, 30, "advanced"],
+  ["cleat_length_mm", "shoe.cleatLength", 35, 15, 95, "cleat"],
+  ["cleat_width_mm", "shoe.cleatWidth", 35, 15, 90, "cleat"],
+  ["cleat_stack_mm", "shoe.cleatStack", 6, 1, 30, "cleat"],
 ];
-const format = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 function bindFoot(panel, side) {
   const get = (name) => panel.querySelector(`#shoe-${side}-${name}`);
@@ -20,7 +21,7 @@ function bindFoot(panel, side) {
   for (const [key, title, initial, min, max, group] of dimensions) {
     const label = document.createElement("label");
     const caption = document.createElement("span");
-    caption.textContent = title;
+    bindMessage(caption, title);
     const input = document.createElement("input");
     input.id = `shoe-${side}-${key}`;
     input.type = "number";
@@ -42,9 +43,9 @@ function bindFoot(panel, side) {
     get("cleat").hidden = !clipless;
     reference.disabled = !active;
     for (const {input, group} of records.values()) input.disabled = !active || group === "cleat" && !clipless;
-    caption.textContent = reference.value === "toe" ? "Distanza asse–punta (mm)" : "Distanza asse–tallone (mm)";
+    bindMessage(caption, reference.value === "toe" ? "shoe.toeDistance" : "shoe.heelDistance");
     const valid = distance.disabled || distance.valueAsNumber > 0 && distance.valueAsNumber < length.valueAsNumber;
-    distance.setCustomValidity(valid ? "" : "La distanza deve essere maggiore di zero e minore della lunghezza della scarpa.");
+    distance.setCustomValidity(valid ? "" : text("shoe.invalidDistance"));
   }
   mounting.addEventListener("input", availability);
   length.addEventListener("input", availability);
@@ -61,9 +62,9 @@ function bindFoot(panel, side) {
       reference.value = shoe?.fore_aft_reference ?? "toe";
       for (const [key, {input, initial}] of records) input.value = shoe?.[key] ?? initial;
       availability();
-      get("result").textContent = result
-        ? `Asse–punta ${format.format(result.axle_to_toe_mm)} mm · asse–tallone ${format.format(result.axle_to_heel_mm)} mm`
-        : "";
+      bindMessage(get("result"), result && "shoe.metrics", () => ({
+        toe:number(result.axle_to_toe_mm), heel:number(result.axle_to_heel_mm),
+      }));
     },
     values(current) {
       if (mounting.value === "none") return null;

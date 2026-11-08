@@ -2,6 +2,7 @@ import {messages} from "./messages.js";
 
 let language = "it";
 const boundValues = new WeakMap();
+const boundAriaValues = new WeakMap();
 const formats = new Map();
 const attributes = [
   ["data-l10n-aria-label", "aria-label"],
@@ -24,7 +25,10 @@ function translateNode(node) {
     else if (!node.childNodes.length) node.textContent = label;
   }
   for (const [binding, attribute] of attributes) {
-    if (node.hasAttribute(binding)) node.setAttribute(attribute, text(node.getAttribute(binding)));
+    if (node.hasAttribute(binding)) {
+      const values = attribute === "aria-label" ? boundAriaValues.get(node) : undefined;
+      node.setAttribute(attribute, text(node.getAttribute(binding), values));
+    }
   }
 }
 
@@ -38,6 +42,18 @@ export function bindMessage(node, id, values) {
   boundValues.set(node, values);
   node.setAttribute("data-l10n", id);
   translateNode(node);
+}
+
+export function bindAriaLabel(node, id, values) {
+  boundAriaValues.set(node, values);
+  node.setAttribute("data-l10n-aria-label", id);
+  translateNode(node);
+}
+
+export function localizedOption(id, value, values) {
+  const option = new Option(text(id, values), value);
+  bindMessage(option, id, values);
+  return option;
 }
 
 export function setLanguage(next) {

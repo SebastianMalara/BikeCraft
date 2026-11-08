@@ -1,12 +1,13 @@
+import {bindMessage, localizedOption, number, text} from "./i18n.js";
+
 const defaults = {mode: "derailleur", extra_pairs: null, belt_pitch_mm: 11, belt_teeth: []};
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2});
 
 export function bindDriveSizing(parent, anchor) {
   const panel = document.createElement("details");
   panel.id = "drive-sizing";
   panel.className = "advanced-controls";
   const summary = document.createElement("summary");
-  summary.textContent = "Catena e cinghia";
+  bindMessage(summary, "sizing.title");
   const grid = document.createElement("div");
   grid.className = "input-grid";
   function field(key, labelText, input) {
@@ -14,30 +15,31 @@ export function bindDriveSizing(parent, anchor) {
     const label = document.createElement("label");
     const title = document.createElement("span");
     title.id = `${input.id}-label`;
-    title.textContent = labelText;
+    bindMessage(title, labelText);
     input.setAttribute("aria-labelledby", title.id);
     label.append(title, input);
     grid.append(label);
     return input;
   }
-  const mode = field("mode", "Tipo di trasmissione per il calcolo", document.createElement("select"));
+  const mode = field("mode", "sizing.mode", document.createElement("select"));
   mode.parentElement.className = "wide";
   for (const [value, label] of [
-    ["derailleur", "Catena con deragliatore"], ["single_speed", "Catena monomarcia"], ["belt", "Cinghia"],
-  ]) mode.add(new Option(label, value));
+    ["derailleur", "sizing.derailleur"], ["single_speed", "sizing.single"], ["belt", "sizing.belt"],
+  ]) mode.add(localizedOption(label, value));
 
-  const extra = field("extra", "Coppie di maglie aggiuntive", document.createElement("input"));
+  const extra = field("extra", "sizing.extra", document.createElement("input"));
   extra.type = "number";
   extra.min = "-10";
   extra.max = "10";
   extra.step = "1";
 
-  const pitch = field("pitch", "Passo cinghia (mm)", document.createElement("input"));
+  const pitch = field("pitch", "sizing.pitch", document.createElement("input"));
   pitch.type = "number";
   pitch.step = "any";
   pitch.required = true;
-  const counts = field("teeth", "Lunghezze disponibili (denti, separate da virgole)", document.createElement("input"));
-  counts.placeholder = "Lascia vuoto per la stima teorica";
+  const counts = field("teeth", "sizing.counts", document.createElement("input"));
+  counts.setAttribute("data-l10n-placeholder", "sizing.countsHint");
+  counts.placeholder = text("sizing.countsHint");
   counts.parentElement.className = "wide";
 
   const output = document.createElement("p");
@@ -47,7 +49,7 @@ export function bindDriveSizing(parent, anchor) {
   const fits = document.createElement("ul");
   fits.id = "drive-sizing-candidates";
   const help = document.createElement("p");
-  help.textContent = "Stima per due ruote dentate. Verifica il montaggio e la tensione con i componenti reali.";
+  bindMessage(help, "sizing.help");
   panel.append(summary, grid, output, travel, fits, help);
   parent.insertBefore(panel, anchor);
 
@@ -60,13 +62,13 @@ export function bindDriveSizing(parent, anchor) {
     const values = readCounts();
     const valid = values.length <= 30 && new Set(values).size === values.length
       && values.every((value) => value >= 8 && value <= 1000);
-    counts.setCustomValidity(valid ? "" : "Inserisci fino a 30 numeri interi distinti tra 8 e 1000.");
+    counts.setCustomValidity(valid ? "" : text("sizing.invalidCounts"));
   }
   counts.addEventListener("input", validateCounts);
   pitch.addEventListener("input", validatePitch);
   function validatePitch() {
     const value = pitch.valueAsNumber;
-    pitch.setCustomValidity(value > 5 && value < 30 ? "" : "Inserisci un passo maggiore di 5 e minore di 30 mm.");
+    pitch.setCustomValidity(value > 5 && value < 30 ? "" : text("sizing.invalidPitch"));
   }
 
   let mounted = false;
@@ -83,43 +85,52 @@ export function bindDriveSizing(parent, anchor) {
   mode.addEventListener("input", availability);
 
   function fitText(fit, travelKind) {
-    if (!Number.isFinite(fit.center_distance_mm)) return "interasse non risolvibile";
+    if (!Number.isFinite(fit.center_distance_mm)) return text("sizing.unresolved");
     const range = travelKind === "fixed"
-      ? fit.within_travel ? "coincide con l’interasse fisso" : "richiede un altro interasse"
-      : fit.within_travel ? "entro la corsa" : "fuori dalla corsa";
-    return `interasse ${mm.format(fit.center_distance_mm)} mm · ${range}`;
+      ? fit.within_travel ? "sizing.matchesFixed" : "sizing.requiresDifferent"
+      : fit.within_travel ? "sizing.withinTravel" : "sizing.outsideTravel";
+    return text("sizing.fit", {distance:number(fit.center_distance_mm), range:text(range)});
   }
 
   function render(result) {
     fits.replaceChildren();
-    if (!result) return;
-    const pair = `${result.front_teeth} × ${result.rear_teeth} denti`;
+    if (!result) {
+      bindMessage(output);
+      bindMessage(travel);
+      return;
+    }
+    const pair = () => text("sizing.pair", {front:result.front_teeth, rear:result.rear_teeth});
     if (result.status === "not_coplanar") {
-      output.textContent = `${pair} · Allinea le linee della corona e del pignone selezionati per calcolare la cinghia.`;
+      bindMessage(output, "sizing.notCoplanar", () => ({pair:pair()}));
     } else if (result.status === "overlapping_sprockets") {
-      output.textContent = `${pair} · Le circonferenze primitive si sovrappongono.`;
+      bindMessage(output, "sizing.overlap", () => ({pair:pair()}));
     } else if (result.mode === "belt") {
-      const basis = result.candidate_basis === "theoretical" ? "Denti teorici" : "Lunghezze inserite";
-      output.textContent = `${pair} · Stima ${mm.format(result.nominal_teeth)} denti · ${basis}`;
+      const basis = result.candidate_basis === "theoretical" ? "sizing.theoretical" : "sizing.entered";
+      bindMessage(output, "sizing.nominal", () => ({pair:pair(), value:number(result.nominal_teeth), basis:text(basis)}));
       for (const candidate of result.candidates) {
         const row = document.createElement("li");
-        row.textContent = `${candidate.teeth} denti · ${mm.format(candidate.length_mm)} mm · ${fitText(candidate, result.travel.kind)}`;
+        bindMessage(row, "sizing.candidate", () => ({
+          count:candidate.teeth, length:number(candidate.length_mm), fit:fitText(candidate, result.travel.kind),
+        }));
         fits.append(row);
       }
     } else {
-      const warning = result.status === "below_minimum" ? " · sotto il minimo stimato" : "";
-      output.textContent = `${pair} · ${result.links} maglie · minimo ${result.minimum_links}${warning}`;
+      bindMessage(output, "sizing.chain", () => ({
+        pair:pair(), count:result.links, minimum:result.minimum_links,
+        warning:result.status === "below_minimum" ? text("sizing.below") : "",
+      }));
       if (result.mode === "single_speed") {
         const row = document.createElement("li");
-        row.textContent = result.fixed_chain_fit ? fitText(result.fixed_chain_fit, result.travel.kind)
-          : "Allinea le linee per calcolare l’interasse monomarcia.";
+        const fit = result.fixed_chain_fit;
+        bindMessage(row, fit ? "sizing.singleFit" : "sizing.align",
+          () => ({fit:fit ? fitText(fit, result.travel.kind) : ""}));
         fits.append(row);
       }
     }
-    const center = result.travel.kind === "slider"
-      ? `Interasse attuale ${mm.format(result.center_distance_mm)} mm · slider da ${mm.format(result.travel.min_mm)} a ${mm.format(result.travel.max_mm)} mm`
-      : `Interasse fisso ${mm.format(result.center_distance_mm)} mm`;
-    travel.textContent = center + ` · scarto linea della coppia ${mm.format(result.chainline_offset_mm)} mm`;
+    bindMessage(travel, result.travel.kind === "slider" ? "sizing.slider" : "sizing.fixed", () => ({
+      current:number(result.center_distance_mm), min:number(result.travel.min_mm),
+      max:number(result.travel.max_mm), offset:number(result.chainline_offset_mm),
+    }));
   }
 
   return {

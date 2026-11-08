@@ -1,12 +1,13 @@
+import {bindMessage, number} from "./i18n.js";
+
 const parameters = [
-  ["pitch_gap_mm", "Distanza fra cerchi primitivi (mm)", 8, 0, 80],
-  ["cage_length_mm", "Interasse pulegge (mm)", 75, 25, 200],
-  ["cage_angle_deg", "Inclinazione gabbia (°)", 35, -75, 85],
-  ["guide_angle_deg", "Inclinazione puleggia superiore (°)", 20, -60, 80],
-  ["guide_teeth", "Denti puleggia superiore", 11, 8, 30, 1],
-  ["tension_teeth", "Denti puleggia inferiore", 11, 8, 30, 1],
+  ["pitch_gap_mm", "rearShift.pitchGap", 8, 0, 80],
+  ["cage_length_mm", "rearShift.pulleySpacing", 75, 25, 200],
+  ["cage_angle_deg", "rearShift.cageAngle", 35, -75, 85],
+  ["guide_angle_deg", "rearShift.upperAngle", 20, -60, 80],
+  ["guide_teeth", "rearShift.upperTeeth", 11, 8, 30, 1],
+  ["tension_teeth", "rearShift.lowerTeeth", 11, 8, 30, 1],
 ];
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 1});
 
 export function bindRearDerailleur(panel) {
   const type = panel.querySelector("#rear-derailleur-type");
@@ -20,7 +21,8 @@ export function bindRearDerailleur(panel) {
     input.max = max;
     input.step = step ?? "any";
     input.required = true;
-    label.append(title, input);
+    bindMessage(label, title);
+    label.append(input);
     panel.querySelector(index < 3 ? "#rear-derailleur-primary" : "#rear-derailleur-advanced").append(label);
     return {key, initial, input};
   });
@@ -41,18 +43,14 @@ export function bindRearDerailleur(panel) {
       type.value = pose ? "study" : "none";
       for (const {key, initial, input} of controls) input.value = pose?.[key] ?? initial;
       availability();
-      if (!result) {
-        metrics.textContent = "";
-        route.textContent = "";
-        return;
-      }
-      const teeth = drivetrain.cassette[drivetrain.selected_cog].teeth;
-      metrics.textContent = `Pignone ${teeth} denti · distanza ${number.format(result.pitch_gap_mm)} mm · interasse ${number.format(result.cage_length_mm)} mm.`;
-      route.textContent = {
-        resolved: `Percorso teorico ${number.format(result.route.length_mm)} mm · linea tratteggiata nel disegno.`,
-        overlapping_pitch_circles: "Percorso non mostrato: cerchi primitivi a contatto o sovrapposti.",
-        obstructed_projection: "Percorso non mostrato: un tratto attraversa un altro cerchio primitivo in vista laterale.",
-      }[result.route.status];
+      bindMessage(metrics, result && "rearShift.metrics", () => ({
+        count:drivetrain.cassette[drivetrain.selected_cog].teeth,
+        gap:number(result.pitch_gap_mm, 1), spacing:number(result.cage_length_mm, 1),
+      }));
+      bindMessage(route, {
+        resolved: "rearShift.route", overlapping_pitch_circles: "rearShift.overlap",
+        obstructed_projection: "rearShift.obstructed",
+      }[result?.route.status], () => ({length:number(result.route.length_mm, 1)}));
     },
     changes(current) {
       if (type.value === "none") return current ? null : undefined;
