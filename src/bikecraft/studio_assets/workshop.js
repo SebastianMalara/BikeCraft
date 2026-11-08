@@ -39,7 +39,11 @@ const statusLabels = {
   lateral_contact: "Contatto laterale", target_end_contact: "Contatto al bordo",
   incomplete: "Profilo incompleto", unsupported_profile: "Sezione o curva fuori perimetro",
 };
-const flangeLabels = {outside_sector:"Profilo oltre il settore della flangia", axial_edge:"Contatto al bordo laterale della flangia"};
+const flangeLabels = {
+  outside_sector:"Profilo oltre il settore della flangia",
+  axial_edge:"Impronta al limite laterale della flangia o oltre",
+  unresolved_footprint:"Limiti dell’impronta non risolti",
+};
 const display = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 2, useGrouping: false});
 const number = value => Number.isFinite(value) ? display.format(value) : "—";
 const length = value => value == null ? "—" : number(value) + " mm";

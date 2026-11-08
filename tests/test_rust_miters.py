@@ -450,6 +450,42 @@ def test_dropout_flange_checks_the_continuous_contact_beyond_sampled_generators(
         solve(document,'chain_left_dropout')
 
 
+@pytest.mark.parametrize('side,sign',[('left',1),('drive',-1)])
+def test_dropout_flange_rejects_axial_overrun_between_all_sampled_traces(side, sign):
+    document = fixture('dropout_miters')
+    role = 'chain_' + side
+    joint = role + '_dropout'
+    rear = document['geometry']['rear_triangle']
+    cylinder = rear['dropouts']['hoods']['left'].copy()
+    rear['stays'][role]['dropout_flange'] = dict(cylinder=cylinder,center_angle_deg=-26,sweep_deg=90)
+    baseline = solve(document,joint)
+    source, target = baseline['source'], baseline['target']
+    theta = sign * 272.866 * pi / 180
+    point = add(source['origin_mm'],scale(add(scale(source['seam_direction'],cos(theta)),
+                scale(source['quarter_turn_direction'],sin(theta))),source['diameter_mm']/2))
+    dx, _, dz = add(point,scale(target['start_mm'],-1))
+    ax, ay, az = source['inward_axis']
+    # Independently solve the intersection of this off-grid outer
+    # generator and the unbounded cylindrical surface.
+    a, b = ax*ax + az*az, dx*ax + dz*az
+    c = dx*dx + dz*dz - (target['outside_diameters_mm'][0]/2)**2
+    actual_y = point[1] + ay*(-b + (b*b-a*c)**.5)/a
+    actual_station = sign * (actual_y - target['start_mm'][1])
+    sampled_station = min(sign * (cut['point_mm'][1] - target['start_mm'][1])
+                          for row in baseline['samples'] for cut in (row['outer'],row['inner']))
+    assert actual_station < sampled_station - .00002
+    assert baseline['target']['flange_sector']['contact_station_range_mm'][0] \
+        == pytest.approx(actual_station,abs=.000002)
+
+    cylinder['inward_limit_mm'] += (actual_station + sampled_station)/2
+    blocked = solve(document,joint,template_format='pdf')
+    assert all(blocked[key]==0 for key in ('missing_generators','detached_generators','end_contact_generators'))
+    assert blocked['target']['flange_sector']['stock_start_station_range_mm'][0] > 0
+    assert blocked['target']['flange_sector']['contact_station_range_mm'][0] < 0
+    assert blocked['target']['flange_sector']['status'] == 'axial_edge'
+    assert blocked['status'] == 'incomplete' and blocked['template_export'] is None
+
+
 def test_rear_miters_mirror_as_separate_joints_and_withhold_a_cut_reaching_the_bend():
     document = fixture('rear_miters')
     left = solve(document,'seat_left_seat')

@@ -123,6 +123,8 @@ Per una dima lato forcellino, dichiarare il cilindro misurato in `configuration.
 
 Se la flangia occupa un settore, impostare `configuration.stays.<fodero>.dropout_flange` con `cylinder`, `center_angle_deg` e `sweep_deg`. Il settore prevale sul cilindro comune. `frame_miter` restituisce `target.flange_sector` e rende disponibile la dima solo con un profilo compatibile. `frame_workshop` restituisce l’esito in `flange_status` e sospende le quote fra i tagli se il profilo supera il settore. [Contratto del settore](specs/miter-templates.md#dime-lato-forcellino)
 
+`target.flange_sector` include gli intervalli di stazione `stock_start_station_range_mm` e `contact_station_range_mm`, riferiti a `target.start_mm`. Lo stato `axial_edge` sospende la dima e la distanza fra i tagli anche se il superamento del bordo cade fra due campioni. [Convenzione delle stazioni](specs/miter-templates.md#dime-lato-forcellino)
+
 Esempio Python con un client MCP reale: legge l'assieme fornito nel repository, attiva il carro generico, imposta uno slider e legge il rapporto. Eseguire dalla radice del repository nell’ambiente Python del progetto: il server parte dalla sorgente di questo checkout.
 
 ```python

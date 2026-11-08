@@ -209,3 +209,8 @@ def test_workshop_withholds_the_length_for_a_cut_outside_the_measured_flange():
     assert row['finished'] is None
     assert row['cuts'][1]['status'] == 'incomplete'
     assert row['cuts'][1]['flange_status'] == 'outside_sector'
+    flange['sweep_deg'] = 90
+    cylinder['inward_limit_mm'] = -11.65512699354423
+    row = parts(report(doc))['chainstay_left']
+    assert row['finished'] is None
+    assert row['cuts'][1]['flange_status'] == 'axial_edge'

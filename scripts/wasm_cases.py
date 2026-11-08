@@ -122,6 +122,10 @@ def main():
     add('miter-flange-complete', 'frame.miter', {'document':flange_miters,'joint':'chain_left_dropout','template_format':'pdf'})
     add('miter-flange-blocked', 'frame.miter', {'document':flange_miters,'joint':'seat_left_dropout','template_format':'dxf'})
     add('workshop-flange-miters', 'frame.workshop', {'document':flange_miters})
+    axial_flange = copy.deepcopy(flange_miters)
+    axial_flange['geometry']['rear_triangle']['stays']['chain_left']['dropout_flange']['cylinder']['inward_limit_mm'] = -11.65512699354423
+    add('miter-flange-axial-blocked', 'frame.miter', {'document':axial_flange,'joint':'chain_left_dropout','template_format':'pdf'})
+    add('workshop-flange-axial-blocked', 'frame.workshop', {'document':axial_flange})
     round_taper = json.loads((FIXTURES/'round_taper_miter.json').read_text())
     add('miter-round-taper', 'frame.miter', {'document':round_taper,'joint':'top_head','template_format':'pdf','measure_volume':True})
     add('workshop-round-taper', 'frame.workshop', {'document':round_taper})

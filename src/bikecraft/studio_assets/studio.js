@@ -735,7 +735,9 @@ $("#miter-form").addEventListener("submit", async (event) => {
       miterStatus.textContent = sector?.status === "outside_sector"
         ? "Il profilo supera il settore dichiarato. Controlla l’angolo centrale, l’ampiezza e l’attacco del fodero."
         : sector?.status === "axial_edge"
-        ? "Il profilo raggiunge un bordo laterale della flangia. Controlla i limiti Y e l’attacco del fodero."
+        ? "L’impronta tocca o supera un limite laterale della flangia. Controlla i limiti Y e l’attacco del fodero."
+        : sector?.status === "unresolved_footprint"
+        ? "Il calcolo non riesce a delimitare l’impronta. Controlla il diametro della flangia e l’attacco del fodero."
         : isDropoutMiter()
         ? "La sgolatura è incompleta. Controlla il cilindro d’innesto e che il taglio rientri nel tratto rettilineo finale."
         : isRearMiter()

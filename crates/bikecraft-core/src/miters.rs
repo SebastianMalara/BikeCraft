@@ -389,7 +389,86 @@ struct FlangeCheck {
     center_angle_deg: f64,
     sweep_deg: f64,
     contact_range_from_center_deg: Option<[f64; 2]>,
+    stock_start_station_range_mm: Option<[f64; 2]>,
+    contact_station_range_mm: Option<[f64; 2]>,
     status: &'static str,
+}
+
+fn flange_axial_contact(
+    source: &Source,
+    target: &Target,
+    along: Point,
+    across_offset: f64,
+    tube_radius: f64,
+) -> Option<[f64; 2]> {
+    const PRECISION_MM: f64 = 1e-6;
+    let relative = sub(source.origin, target.origin);
+    let speed = source.axis[0].hypot(source.axis[2]);
+    let slope = dot(source.axis, target.axis) / speed;
+    let along_offset = dot(relative, along);
+    let offset = dot(relative, target.axis) - slope * along_offset;
+    let rim = tube_radius / speed;
+    let radius = target.radius;
+    let furthest = across_offset.abs() + tube_radius;
+    let radial_min = ((radius - furthest) * (radius + furthest)).sqrt();
+    let root_sensitivity = furthest / radial_min;
+    let roundoff = 64.
+        * f64::EPSILON
+        * (offset.abs()
+            + slope.abs() * (along_offset.abs() + radius * (1. + root_sensitivity))
+            + rim
+            + 1.);
+    if !roundoff.is_finite() || roundoff > PRECISION_MM {
+        return None;
+    }
+
+    // In the source cross-section use q across the inward XZ projection
+    // and t along the orthogonal direction in the plane of the axes.
+    // For fixed q the lateral exit station is affine in t, so both extrema
+    // of the entire wall occur on the outer rim t = ±r sin(theta).
+    let q = |theta: f64| across_offset + tube_radius * theta.cos();
+    let station =
+        |abs_q: f64| offset + slope * ((radius - abs_q) * (radius + abs_q)).max(0.).sqrt();
+    let mut best = [f64::INFINITY, f64::NEG_INFINITY];
+    let mut budget = 65_536;
+    for sign in [-1., 1.] {
+        let evaluate = |theta: f64| station(q(theta).abs()) + sign * rim * theta.sin();
+        let mut intervals = vec![[0., PI]];
+        for angle in [0., PI / 2., PI] {
+            let y = evaluate(angle);
+            best = [best[0].min(y), best[1].max(y)];
+        }
+        while let Some([a, b]) = intervals.pop() {
+            // Cosine is monotone on this interval domain. Independently
+            // bound the square root and sine on [a,b]; this encloses every
+            // exit even when their extrema are attained at different angles.
+            let [ql, qh] = [q(b), q(a)];
+            let nearest = 0_f64.clamp(ql, qh).abs();
+            let [y0, y1] = [station(nearest), station(ql.abs().max(qh.abs()))];
+            let [s0, s1] = [a.sin(), b.sin()];
+            let max_sin = if a <= PI / 2. && b >= PI / 2. {
+                1.
+            } else {
+                s0.max(s1)
+            };
+            let [t0, t1] = [sign * rim * s0.min(s1), sign * rim * max_sin];
+            if y0.min(y1) + t0.min(t1) >= best[0] - PRECISION_MM
+                && y0.max(y1) + t0.max(t1) <= best[1] + PRECISION_MM
+            {
+                continue;
+            }
+            if budget == 0 {
+                return None;
+            }
+            budget -= 1;
+            let mid = (a + b) / 2.;
+            let y = evaluate(mid);
+            best = [best[0].min(y), best[1].max(y)];
+            intervals.extend([[a, mid], [mid, b]]);
+        }
+    }
+    let padding = PRECISION_MM + roundoff;
+    Some([best[0] - padding, best[1] + padding])
 }
 
 fn flange_check(
@@ -403,7 +482,7 @@ fn flange_check(
         .as_f64()
         .expect("resolved flange center");
     let sweep = sector["sweep_deg"].as_f64().expect("resolved flange sweep");
-    let contact = (|| {
+    let footprint = (|| {
         let along = unit([source.axis[0], 0., source.axis[2]]).ok()?;
         let across = [-along[2], 0., along[0]];
         // Each generator has a constant across-coordinate in the XZ plane.
@@ -411,9 +490,8 @@ fn flange_check(
         // asin(across / R) with the inward projection. The outer rim spans
         // the whole range of across-coordinates for every wall depth.
         let mean = dot(sub(source.origin, target.origin), across);
-        let [u, v] = source.section.axes;
-        let amplitude = source.section.radii[0] * dot(u, across).hypot(dot(v, across));
-        let [lo, hi] = [mean - amplitude, mean + amplitude].map(|q| q / target.radius);
+        let tube_radius = source.section.radii[0];
+        let [lo, hi] = [mean - tube_radius, mean + tube_radius].map(|q| q / target.radius);
         if lo <= -1. || hi >= 1. {
             return None;
         }
@@ -421,21 +499,39 @@ fn flange_check(
         let midpoint = along[2].atan2(along[0]).to_degrees() + (lo + hi) / 2.;
         let delta = (midpoint - center + 180.).rem_euclid(360.) - 180.;
         let half = (hi - lo) / 2.;
-        Some([delta - half, delta + half])
+        let relative = sub(source.origin, target.origin);
+        let start = dot(relative, target.axis);
+        let start_extent = tube_radius * source.axis[0].hypot(source.axis[2]);
+        Some((
+            [delta - half, delta + half],
+            [start - start_extent, start + start_extent],
+            flange_axial_contact(source, target, along, mean, tube_radius),
+        ))
     })();
-    let status = match contact {
+    let (contact, stock_start, exit) = match footprint {
+        Some((angular, start, exit)) => (Some(angular), Some(start), exit),
+        None => (None, None, None),
+    };
+    let extends_past_cap = stock_start
+        .is_some_and(|[lo, hi]| lo < -EPS || hi > target.length + EPS)
+        || exit.is_some_and(|[lo, hi]| lo <= EPS || hi >= target.length - EPS);
+    let status = match (contact, exit) {
+        _ if cap || extends_past_cap => "axial_edge",
         _ if incomplete => "incomplete_contact",
-        _ if cap => "axial_edge",
-        None => "unresolved_footprint",
-        Some([lo, hi]) if sweep < 360. && (lo < -sweep / 2. - EPS || hi > sweep / 2. + EPS) => {
+        (None, _) | (_, None) => "unresolved_footprint",
+        (Some([lo, hi]), Some(_))
+            if sweep < 360. && (lo < -sweep / 2. - EPS || hi > sweep / 2. + EPS) =>
+        {
             "outside_sector"
         }
-        Some(_) => "within_sector",
+        _ => "within_sector",
     };
     FlangeCheck {
         center_angle_deg: center,
         sweep_deg: sweep,
         contact_range_from_center_deg: contact,
+        stock_start_station_range_mm: stock_start,
+        contact_station_range_mm: exit,
         status,
     }
 }
@@ -873,7 +969,7 @@ pub(crate) fn study_resolved(
     if let Some(check) = sector_check {
         result["target"]["flange_sector"] = json!(check);
         result["limitations"].as_array_mut().unwrap().push(json!(
-            "Analytic angular footprint on the declared cylindrical flange. Finite axial contact is sampled; thickness, edge shape and cutter overlap volume are not modeled."
+            "Angular and axial footprint bounds cover the continuous wall on the declared cylindrical flange. Thickness, edge shape and cutter overlap volume are not modeled."
         ));
     } else if dropout {
         result["limitations"].as_array_mut().unwrap().push(json!(
@@ -1034,6 +1130,29 @@ mod tests {
         let separate = [target(40., 50.), target(20., 35.)];
         assert!(source.cut(&up, &separate, false).is_none());
         assert!((source.overlap_volume(&separate, 360, 4) - 25. * area).abs() < EPS);
+    }
+
+    #[test]
+    fn flange_axial_bound_covers_oblique_exit_at_the_outboard_edge() {
+        let source = Source {
+            origin: [0.; 3],
+            axis: [0.8, 0.6, 0.],
+            section: Section::round([0., 0., 1.], [-0.6, 0.8, 0.], 4.),
+            taper: 0.,
+            profile: vec![[0., 1.], [80., 1.]],
+        };
+        let sector = json!({"center_angle_deg":0., "sweep_deg":90.});
+        let wide = Target::new([0., -15., 0.], [0., 15., 0.], [20.; 2]).unwrap();
+        let result = flange_check(&source, &wide, &sector, false, false);
+        let [lo, hi] = result.contact_station_range_mm.unwrap();
+        assert!((lo - 17.5).abs() < 2e-6);
+        assert!((hi - 27.5).abs() < 2e-6);
+        assert_eq!(result.status, "within_sector");
+        let narrow = Target::new([0., -15., 0.], [0., 12.4, 0.], [20.; 2]).unwrap();
+        let result = flange_check(&source, &narrow, &sector, false, false);
+        assert!(result.stock_start_station_range_mm.unwrap()[1] < narrow.length);
+        assert!(result.contact_station_range_mm.unwrap()[1] > narrow.length);
+        assert_eq!(result.status, "axial_edge");
     }
 
     #[test]

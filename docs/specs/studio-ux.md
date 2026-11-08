@@ -59,6 +59,8 @@ Le misure lato forcellino sono un dettaglio secondario di **Modifica carro → F
 
 In **Foderi e percorso**, il dettaglio **Flangia al forcellino** parte chiuso e riguarda solo il fodero selezionato. L’angolo si legge con 0° in avanti e +90° in alto. Il diametro vuoto usa l’eventuale cilindro comune. Un errore riapre il dettaglio sul fodero interessato. Nel dialogo di studio il profilo fuori settore mantiene visibile la causa e sospende il download. La distinta espone il motivo nel dettaglio del fodero. [Contratto](miter-templates.md#dime-lato-forcellino)
 
+Il dialogo distingue il superamento dell’angolo dal contatto con un limite laterale. Nel secondo caso indica i limiti Y e l’attacco del fodero da ricontrollare. Il download si riattiva dopo un nuovo calcolo valido. [Contratto](miter-templates.md#dime-lato-forcellino)
+
 ### Icone di orientamento
 
 Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuno dei sei gruppi e la freccia indica se il gruppo è aperto. La Geometria telaio è aperta all’avvio. Le quote avanzate si aprono all’interno del rispettivo gruppo. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.

@@ -135,6 +135,15 @@ async def test_real_stdio_domain_tools(tmp_path):
                 'document':dropout_document,'joint':'chain_left_dropout','output':'pdf'}))
             assert outside['target']['flange_sector']['status'] == 'outside_sector'
             assert not outside['template_available'] and outside['template_export'] is None
+            flange = rear['stays']['chain_left']['dropout_flange']
+            flange['sweep_deg'] = 90
+            flange['cylinder']['inward_limit_mm'] = -11.65512699354423
+            axial = decode_result(await s.call_tool('frame_miter',{
+                'document':dropout_document,'joint':'chain_left_dropout','output':'pdf'}))
+            sector = axial['target']['flange_sector']
+            assert sector['status'] == 'axial_edge'
+            assert sector['contact_station_range_mm'][0] < 0 < sector['stock_start_station_range_mm'][0]
+            assert not axial['template_available']
 
 
             transmission = decode_result(await s.call_tool('assembly_drivetrain', {

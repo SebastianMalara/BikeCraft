@@ -220,6 +220,8 @@ Le quattro estremità lato forcellino hanno ora dime SVG, PDF e DXF se sono dich
 
 Il settore di flangia si può dichiarare per ogni fodero, con cilindro e orientamento indipendenti. Il controllo angolare continuo blocca il download e le quote fra i tagli se l’impronta supera il settore, anche quando tutti i punti campionati sembrano rientrarvi. Restano la rappresentazione del solido della flangia e dei suoi bordi, taglio CAD e CNC, e verifica fisica. P50–P52 restano parziali e la parità diretta resta **1/90**. [Contratto](miter-templates.md#dime-lato-forcellino) · [Perimetro documentato da BikeCAD](https://www.bikecad.ca/miter_templates_at_motor_mount)
 
+Anche la larghezza della flangia è controllata sull’impronta continua. Il test colloca il limite fra il minimo campionato e un punto del profilo calcolato in modo indipendente. La dima e le quote fra i tagli vengono sospese anche con tutte le generatrici campionate valide. P50–P52 restano parziali e la parità diretta è **1/90**. [Contratto](miter-templates.md#dime-lato-forcellino)
+
 ## Incremento BC-022 · Controlli geometrici UCI
 
 P89 passa a parziale. Studio, CLI e MCP confrontano 16 quote con un profilo UCI strada, partenza in gruppo, edizione E0226. Il rapporto distingue il modello, i dati dichiarati e le misure mancanti. Restano altre discipline ed edizioni, dime, deroghe e verifiche di omologazione. Il registro diretto resta **1/90**. [Contratto](uci-checks.md)
