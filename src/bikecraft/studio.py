@@ -34,6 +34,7 @@ ASSETS = {
     "/messages-de.js": ("messages-de.js", "text/javascript; charset=utf-8"),
     "/messages-es.js": ("messages-es.js", "text/javascript; charset=utf-8"),
     "/messages-fr.js": ("messages-fr.js", "text/javascript; charset=utf-8"),
+    "/messages-pt.js": ("messages-pt.js", "text/javascript; charset=utf-8"),
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),

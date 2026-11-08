@@ -848,7 +848,7 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
                   orientation: Literal["landscape", "portrait"] = "landscape",
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
                   title: str = "", subtitle: str = "", grid: bool = False,
-                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en", "de", "es", "fr"] = "it",
+                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en", "de", "es", "fr", "pt"] = "it",
                   template: dict | None = None) -> dict:
     """Render a physical SVG sheet with revision and a 50 mm ruler. A Studio sheet template supplies all layout settings."""
     settings = native_runtime.require_sheet_template(template) if template is not None else dict(
@@ -891,7 +891,7 @@ def construction_table(documents: list[dict], fields: list[str] | None = None) -
 @mcp.tool()
 def drawing_compare(current: dict, reference: dict | None = None,
                     anchor: Literal["bb", "rear_axle", "front_axle", "head_top"] = "bb",
-                    language: Literal["it", "en", "de", "es", "fr"] | None = None) -> dict:
+                    language: Literal["it", "en", "de", "es", "fr", "pt"] | None = None) -> dict:
     """Return side-view layers and datum points. A reference also yields aligned SVG and CSV with revision IDs and optionally localized labels."""
     return native_runtime.drawing_compare(current, reference, anchor, language=language)
 
@@ -900,7 +900,7 @@ def drawing_compare(current: dict, reference: dict | None = None,
 def photo_calibration(image_size_px: tuple[int, int],
                       source_points_px: tuple[tuple[float, float], tuple[float, float]],
                       target_points_mm: tuple[tuple[float, float], tuple[float, float]],
-                      language: Literal["it", "en", "de", "es", "fr"] | None = None) -> dict:
+                      language: Literal["it", "en", "de", "es", "fr", "pt"] | None = None) -> dict:
     """Calibrate a photo overlay from two pixel pairs and two X/Z coordinates in millimetres. Returns a 2D similarity matrix for SVG."""
     return native_runtime.photo_calibration(image_size_px, source_points_px, target_points_mm, language=language)
 
@@ -909,7 +909,7 @@ def photo_calibration(image_size_px: tuple[int, int],
 def morph_gif(start: dict, end: dict, frame_count: int = 12,
               alignment: Literal["bb", "rear_wheel", "center"] = "bb",
               width_px: int = 800, delay_ms: int = 120, repeat: bool = True,
-              boomerang: bool = False, language: Literal["it", "en", "de", "es", "fr"] | None = None) -> dict:
+              boomerang: bool = False, language: Literal["it", "en", "de", "es", "fr", "pt"] | None = None) -> dict:
     """Solve intermediate side views between compatible projects and return an animated GIF in Base64."""
     return native_runtime.morph_gif(start, end, frame_count=frame_count, alignment=alignment,
         width_px=width_px, delay_ms=delay_ms, repeat=repeat, boomerang=boomerang, language=language)

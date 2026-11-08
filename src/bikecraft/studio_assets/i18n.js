@@ -2,11 +2,13 @@ import {messages} from "./messages.js";
 import {german} from "./messages-de.js";
 import {spanish} from "./messages-es.js";
 import {french} from "./messages-fr.js";
+import {portuguese} from "./messages-pt.js";
 
-const additionalCatalogs = {de: german, es: spanish, fr: french};
+const additionalCatalogs = {de: german, es: spanish, fr: french, pt: portuguese};
 export const supportedLanguages = Object.freeze(["it", "en", ...Object.keys(additionalCatalogs)]);
 
 let language = "it";
+const localeTag = (code) => code === "pt" ? "pt-PT" : code;
 const boundValues = new WeakMap();
 const boundAriaValues = new WeakMap();
 const formats = new Map();
@@ -64,7 +66,7 @@ export function localizedOption(id, value, values) {
 
 export function setLanguage(next) {
   language = supportedLanguages.includes(next) ? next : "it";
-  document.documentElement.lang = language;
+  document.documentElement.lang = localeTag(language);
   for (const node of document.querySelectorAll("[data-l10n], " + attributes.map(([binding]) => "[" + binding + "]").join(", "))) {
     translateNode(node);
   }
@@ -73,7 +75,7 @@ export function setLanguage(next) {
 export function translateDrawing(svg, {forExport = false} = {}) {
   if (!svg?.hasAttribute("data-drawing-aria-it")) return;
   const drawingLanguage = svg.hasAttribute("data-drawing-aria-" + language) ? language : "en";
-  svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", drawingLanguage);
+  svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", localeTag(drawingLanguage));
   const copy = (node, kind) => {
     const prefix = "data-drawing-" + kind + "-";
     const label = node.getAttribute(prefix + drawingLanguage) ?? node.getAttribute(prefix + "en");
@@ -91,7 +93,7 @@ export function translateDrawing(svg, {forExport = false} = {}) {
 function formatNumber(value, min, max, signDisplay) {
   const key = [language, min, max, signDisplay].join("/");
   if (!formats.has(key)) {
-    formats.set(key, new Intl.NumberFormat(language, {
+    formats.set(key, new Intl.NumberFormat(localeTag(language), {
       useGrouping: false, minimumFractionDigits: min, maximumFractionDigits: max, signDisplay,
     }));
   }
@@ -111,11 +113,11 @@ export function number(value, digits = 2) {
 }
 
 export function dateTime(value) {
-  return new Intl.DateTimeFormat(language, {dateStyle:"short", timeStyle:"short"}).format(new Date(value));
+  return new Intl.DateTimeFormat(localeTag(language), {dateStyle:"short", timeStyle:"short"}).format(new Date(value));
 }
 
 export function plural(id, count) {
-  const category = new Intl.PluralRules(language).select(count);
+  const category = new Intl.PluralRules(localeTag(language)).select(count);
   const variant = messages[id + "." + category] ? category : "other";
   return text(id + "." + variant, {count:number(count, 0)});
 }

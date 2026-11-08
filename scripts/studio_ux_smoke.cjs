@@ -2297,7 +2297,11 @@ async function exerciseStudioTranslated(page, language) {
     fr: {open:'Ouvrir un JSON', date:/06\/11\/(?:20)?26/, one:/^1 révision affichée/, many:/^2 révisions affichées/,
       export:'Exporter le dessin', svg:'Télécharger le SVG', badJson:'Le fichier n’est pas un JSON valide.',
       side:/Vue latérale/, miter:'Calculer le gabarit', print:'Contrôle d’impression · 100 mm'},
+    pt: {open:'Abrir JSON', date:/06\/11\/(?:20)?26/, one:/^1 revisão apresentada/, many:/^2 revisões apresentadas/,
+      export:'Exportar desenho', svg:'Descarregar SVG', badJson:'O ficheiro não é um JSON válido.',
+      side:/Vista lateral/, miter:'Calcular molde', print:'Controlo de impressão · 100 mm'},
   }[language];
+  const localeTag = language === 'pt' ? 'pt-PT' : language;
   const project = await page.evaluate(() => window.__lastPreview.document);
   const svg = page.locator('#drawing > svg');
   const framing = await svg.getAttribute('viewBox');
@@ -2312,7 +2316,7 @@ async function exerciseStudioTranslated(page, language) {
     await choice.selectOption(language);
     await page.locator('#preferences-save').press('Enter');
     await preferences.waitFor({state:'hidden'});
-    assert.equal(await page.locator('html').getAttribute('lang'),language);
+    assert.equal(await page.locator('html').getAttribute('lang'),localeTag);
     assert.equal(await svg.evaluate(node=>node===window.__languageDrawing),true);
     assert.equal(await svg.getAttribute('viewBox'),framing);
     const translatedName = await svg.getAttribute('data-drawing-aria-' + language);
@@ -2334,7 +2338,7 @@ async function exerciseStudioTranslated(page, language) {
     const dialog = page.getByRole('dialog',{name:copy.export});
     const [drawing] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:copy.svg,exact:true}).press('Enter')]);
     const content = await fs.readFile(await drawing.path(),'utf8');
-    assert.match(content,new RegExp('xml:lang="' + language + '"'));
+    assert.match(content,new RegExp('xml:lang="' + localeTag + '"'));
     assert.doesNotMatch(content,/data-drawing-(?:aria|text)-/);
     await page.keyboard.press('Escape');
   } finally {
@@ -2342,7 +2346,7 @@ async function exerciseStudioTranslated(page, language) {
   }
   await page.reload();
   await waitUntilReady(page);
-  assert.equal(await page.locator('html').getAttribute('lang'),language);
+  assert.equal(await page.locator('html').getAttribute('lang'),localeTag);
   const projectFile = buffer => page.locator('#file').setInputFiles({name:'project.json',mimeType:'application/json',buffer});
   await projectFile(Buffer.from('{'));
   await page.getByRole('status').filter({hasText:copy.badJson}).waitFor();
@@ -2379,6 +2383,7 @@ async function exerciseStudioEnglish(page) {
     const {german} = await import('/messages-de.js');
     const {spanish} = await import('/messages-es.js');
     const {french} = await import('/messages-fr.js');
+    const {portuguese} = await import('/messages-pt.js');
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
     const errors = Object.entries(messages).flatMap(([id, source]) => {
@@ -2387,7 +2392,7 @@ async function exerciseStudioEnglish(page) {
         !translations.it?.trim() || placeholders(translations.it) !== placeholders(translations[language]))
         .map(language => id + '/' + language);
     });
-    for (const [language, catalog] of Object.entries({de:german, es:spanish, fr:french})) {
+    for (const [language, catalog] of Object.entries({de:german, es:spanish, fr:french, pt:portuguese})) {
       for (const id of Object.keys(catalog)) if (!Object.hasOwn(messages,id)) errors.push(id + '/' + language);
     }
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
@@ -8685,7 +8690,7 @@ async function run() {
     await englishPage.goto(studioUrl.href);
     await waitUntilReady(englishPage);
     await exerciseStudioEnglish(englishPage);
-    for (const language of ['de', 'es', 'fr']) {
+    for (const language of ['de', 'es', 'fr', 'pt']) {
       const localizedPage = await browser.newPage({viewport:{width:390,height:844}});
       localizedPage.on('pageerror',error=>pageErrors.push(error.message));
       await observePreview(localizedPage);
