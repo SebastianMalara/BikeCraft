@@ -1,0 +1,68 @@
+"""Witness the datum placement and the packaged reference build."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+import pytest
+
+from bikecraft.catalog_schema import AssetDatum
+from bikecraft.reference_mount import _placement
+from bikecraft.solidcraft import decode_result
+
+
+def test_reference_placement_maps_origin_and_axes_to_project_datum():
+    source = AssetDatum(origin_mm=(497.5, 0., 55.5), x_axis=(-1., 0., 0.),
+                        y_axis=(0., 0., 1.), z_axis=(0., 1., 0.))
+    target = (-403.98, 71., 70.)
+    matrix = _placement(source, target)
+
+    def move(point):
+        return [sum(a * b for a, b in zip(matrix[i:i+3], point, strict=True)) + matrix[i+3]
+                for i in (0, 4, 8)]
+
+    assert move(source.origin_mm) == pytest.approx(target)
+    for index, axis in enumerate((source.x_axis, source.y_axis, source.z_axis)):
+        point = [a + b for a, b in zip(source.origin_mm, axis, strict=True)]
+        assert move(point) == pytest.approx([value + (i == index) for i, value in enumerate(target)])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_mcp_mounts_openframe_reference_without_editing_project(tmp_path):
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    before = json.dumps(document)
+    environment = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            operation = 'project_task_mount_catalog_reference'
+            rejected = await session.call_tool(operation, {'document': document, 'component_id': '../outside'})
+            assert rejected.isError
+            response = await session.call_tool(operation, {'document': document, 'component_id': 'openframe-dl0009-v02'})
+            assert not response.isError, response
+            report = decode_result(response)
+
+    assert json.dumps(document) == before
+    assert report['target_point_mm'] == pytest.approx([-403.9801975, 71., 70.])
+    assert report['evidence'] == {
+        'original_bodies': 9, 'reference_bodies': 1, 'native_reopened': True, 'step_reopened': True,
+    }
+    directory = Path(report['directory'])
+    assert directory.parent == tmp_path.resolve()
+    assert not list(tmp_path.glob('.reference-*'))
+    assert json.loads(Path(report['report']).read_text()) == report
+    for name, artifact in report['artifacts'].items():
+        content = (directory / name).read_bytes()
+        assert len(content) == artifact['bytes']
+        assert hashlib.sha256(content).hexdigest() == artifact['sha256']
+    assert b'openframe-cc' in Path(report['license']).read_bytes()
+    digest = report['component']['asset']['sha256']
+    with ZipFile(report['native']) as archive:
+        assert hashlib.sha256(archive.read(f'blobs/{digest}.step')).hexdigest() == digest

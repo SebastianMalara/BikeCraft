@@ -405,7 +405,7 @@ async def test_real_stdio_domain_tools(tmp_path):
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))
-            assert result['components']==28
+            assert result['components']==29
 
 
 @pytest.mark.asyncio

@@ -342,6 +342,8 @@ def _main():
     p.add_argument('--catalog-file', type=Path)
     p=sub.add_parser('asset-verify', help='Verify local STEP bytes, declared units and provenance metadata')
     p.add_argument('path', type=Path); p.add_argument('--metadata', type=Path, required=True)
+    p=sub.add_parser('mount-reference', help='Place a bundled STEP in a separate datum-aligned CAD study')
+    p.add_argument('spec', type=Path); p.add_argument('component_id')
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -661,6 +663,9 @@ def _main():
     elif args.command=='asset-verify':
         from .asset_verification import verify_asset
         result=verify_asset(args.path,json.loads(args.metadata.read_text()))
+    elif args.command=='mount-reference':
+        from .reference_mount import mount_catalog_reference
+        result = asyncio.run(mount_catalog_reference(json.loads(args.spec.read_text()), args.component_id))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}

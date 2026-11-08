@@ -18,6 +18,7 @@ from .solidcraft import compile_frame, build_frame, build_assembly, build_power_
 from .build_jobs import BuildJobs
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
+from .reference_mount import ReferenceTarget, mount_catalog_reference
 from . import native_runtime
 from .annotations import AnnotationList
 
@@ -495,6 +496,19 @@ async def project_task_import_yoke(document: dict, parameters: YokeImport, step_
     the part in the frame or establish manufacturing compatibility.
     """
     return await run_task(document, parameters, context, archive=archive, step=_supplied_bytes(step_base64))
+
+
+@mcp.tool()
+async def project_task_mount_catalog_reference(document: dict, component_id: str,
+                                               target: ReferenceTarget = 'rear_axle_left') -> dict:
+    """Place a reviewed bundled STEP in a separate CAD study at a project datum.
+
+    Use component_id openframe-dl0009-v02 for the left rear axle reference.
+    Returns native and STEP copies, the applied transform, provenance and
+    reopen checks. The original project is untouched. CAD export can take
+    several minutes. Physical fit, clearance and strength are unevaluated.
+    """
+    return await mount_catalog_reference(document, component_id, target)
 
 
 @mcp.tool()
