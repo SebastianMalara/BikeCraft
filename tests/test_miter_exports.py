@@ -270,6 +270,28 @@ def test_german_miter_templates_keep_print_scale_and_machine_data(tmp_path):
         assert 'Druckkontrolle: 100 mm' in extracted
 
 
+
+def test_spanish_miter_print_copy_preserves_machine_geometry(tmp_path):
+    document = json.loads(ROAD.read_text())
+    italian = study(document, 'pdf')
+    spanish = study(document, 'pdf', template_language='es')
+    assert 'Tubo superior → tubo de dirección' in spanish['template_svg']
+    assert 'Control de impresión · 100 mm' in spanish['template_svg']
+    assert re.search(r'Desarrollo exterior · [0-9]+,[0-9]{3} mm', spanish['template_svg'])
+    assert spanish['samples'] == italian['samples']
+    assert pdf_sizes(decode(italian)) == pdf_sizes(decode(spanish))
+    commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
+    assert re.findall(commands, decode(italian)) == re.findall(commands, decode(spanish))
+    assert decode(study(document, 'dxf')) == decode(study(document, 'dxf', template_language='es'))
+    import shutil
+    if shutil.which('pdftotext'):
+        output = tmp_path/'spanish.pdf'
+        output.write_bytes(decode(spanish))
+        extracted = subprocess.check_output(['pdftotext', str(output), '-'], text=True)
+        assert 'Control de impresión: 100 mm' in extracted
+        assert 'Imprima al 100 %' in extracted
+
+
 def test_unknown_template_language_is_rejected():
-    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it, en or de'):
+    with pytest.raises(native_runtime.NativeCoreError, match='Template language must be it, en, de or es'):
         study(json.loads(ROAD.read_text()), 'pdf', template_language='fr')

@@ -2286,7 +2286,15 @@ async function exercisePreferences(page) {
   assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
 }
 
-async function exerciseStudioGerman(page) {
+async function exerciseStudioTranslated(page, language) {
+  const copy = {
+    de: {open:'JSON öffnen', date:/06\.11\.26/, one:/^1 Revision wird/, many:/^2 Revisionen werden/,
+      export:'Zeichnung exportieren', svg:'SVG herunterladen', badJson:'Die Datei enthält kein gültiges JSON.',
+      side:/Seitenansicht/, miter:'Ausklinkschablone berechnen', print:'Druckkontrolle · 100 mm'},
+    es: {open:'Abrir JSON', date:/0?6\/11\/26/, one:/^Se muestra 1 revisión/, many:/^Se muestran 2 revisiones/,
+      export:'Exportar dibujo', svg:'Descargar SVG', badJson:'El archivo no es un JSON válido.',
+      side:/Vista lateral/, miter:'Calcular plantilla', print:'Control de impresión · 100 mm'},
+  }[language];
   const project = await page.evaluate(() => window.__lastPreview.document);
   const svg = page.locator('#drawing > svg');
   const framing = await svg.getAttribute('viewBox');
@@ -2298,32 +2306,32 @@ async function exerciseStudioGerman(page) {
     await page.locator('#preferences-start-view').press('Tab');
     const choice = page.locator('#preferences-ui-language');
     assert.equal(await choice.evaluate(el=>el===document.activeElement),true);
-    await choice.selectOption('de');
+    await choice.selectOption(language);
     await page.locator('#preferences-save').press('Enter');
     await preferences.waitFor({state:'hidden'});
-    assert.equal(await page.locator('html').getAttribute('lang'),'de');
+    assert.equal(await page.locator('html').getAttribute('lang'),language);
     assert.equal(await svg.evaluate(node=>node===window.__languageDrawing),true);
     assert.equal(await svg.getAttribute('viewBox'),framing);
-    const germanName = await svg.getAttribute('data-drawing-aria-de');
-    assert.ok(germanName && germanName !== await svg.getAttribute('data-drawing-aria-en'));
-    assert.equal(await svg.getAttribute('aria-label'),germanName);
-    await page.getByRole('button',{name:'JSON öffnen',exact:true}).waitFor();
+    const translatedName = await svg.getAttribute('data-drawing-aria-' + language);
+    assert.ok(translatedName && translatedName !== await svg.getAttribute('data-drawing-aria-en'));
+    assert.equal(await svg.getAttribute('aria-label'),translatedName);
+    await page.getByRole('button',{name:copy.open,exact:true}).waitFor();
     assert.match(await page.locator('#wheelbase').textContent(),/\d,\d mm/);
     const locale = await page.evaluate(async () => {
       const {decimal, dateTime, plural} = await import('/i18n.js');
       return [decimal(13.25,2), dateTime('2026-11-06T12:00:00'), plural('archive.count',1), plural('archive.count',2)];
     });
     assert.equal(locale[0],'13,25');
-    assert.match(locale[1],/06\.11\.26/);
-    assert.match(locale[2],/^1 Revision wird/);
-    assert.match(locale[3],/^2 Revisionen werden/);
+    assert.match(locale[1],copy.date);
+    assert.match(locale[2],copy.one);
+    assert.match(locale[3],copy.many);
     const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
     assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),project);
     await page.locator('#open-drawing-export').press('Enter');
-    const dialog = page.getByRole('dialog',{name:'Zeichnung exportieren'});
-    const [drawing] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'SVG herunterladen',exact:true}).press('Enter')]);
+    const dialog = page.getByRole('dialog',{name:copy.export});
+    const [drawing] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:copy.svg,exact:true}).press('Enter')]);
     const content = await fs.readFile(await drawing.path(),'utf8');
-    assert.match(content,/xml:lang="de"/);
+    assert.match(content,new RegExp('xml:lang="' + language + '"'));
     assert.doesNotMatch(content,/data-drawing-(?:aria|text)-/);
     await page.keyboard.press('Escape');
   } finally {
@@ -2331,10 +2339,10 @@ async function exerciseStudioGerman(page) {
   }
   await page.reload();
   await waitUntilReady(page);
-  assert.equal(await page.locator('html').getAttribute('lang'),'de');
+  assert.equal(await page.locator('html').getAttribute('lang'),language);
   const projectFile = buffer => page.locator('#file').setInputFiles({name:'project.json',mimeType:'application/json',buffer});
   await projectFile(Buffer.from('{'));
-  await page.getByRole('status').filter({hasText:'Die Datei enthält kein gültiges JSON.'}).waitFor();
+  await page.getByRole('status').filter({hasText:copy.badJson}).waitFor();
   const reopened = await editAndReadPreview(page,()=>projectFile(Buffer.from(JSON.stringify(project))));
   assert.deepEqual(reopened.document,project);
 
@@ -2343,21 +2351,21 @@ async function exerciseStudioGerman(page) {
   const sheetLanguage = sheet.locator('#sheet-language');
   await sheetLanguage.locator('xpath=ancestor::details[1]/summary').press('Enter');
   assert.equal(await sheetLanguage.inputValue(),'it');
-  await sheetLanguage.selectOption('de');
+  await sheetLanguage.selectOption(language);
   await sheet.locator('#sheet-calculate').press('Enter');
   await sheet.locator('#sheet-result-title').waitFor();
   const [drawing] = await Promise.all([page.waitForEvent('download'),sheet.locator('#sheet-download').press('Enter')]);
   const printed = await fs.readFile(await drawing.path(),'utf8');
   assert.doesNotMatch(printed,/Vista laterale/);
-  assert.match(printed,/Seitenansicht/);
+  assert.match(printed,copy.side);
   await page.keyboard.press('Escape');
 
   await openPanel(page,'panel-tubes','Enter');
   await page.locator('#open-miter').press('Enter');
   const miter = page.locator('#miter-dialog');
   await miter.locator('#miter-joint').selectOption('top_head');
-  await miter.getByRole('button',{name:'Ausklinkschablone berechnen',exact:true}).press('Enter');
-  await miter.getByText('Druckkontrolle · 100 mm',{exact:true}).waitFor();
+  await miter.getByRole('button',{name:copy.miter,exact:true}).press('Enter');
+  await miter.getByText(copy.print,{exact:true}).waitFor();
   await page.keyboard.press('Escape');
   await assertNoHorizontalOverflow(page);
 }
@@ -2366,15 +2374,18 @@ async function exerciseStudioEnglish(page) {
   const missing = await page.evaluate(async () => {
     const {messages} = await import('/messages.js');
     const {german} = await import('/messages-de.js');
+    const {spanish} = await import('/messages-es.js');
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
     const errors = Object.entries(messages).flatMap(([id, source]) => {
-      const translations = {...source, de:german[id]};
+      const translations = {...source, de:german[id], es:spanish[id]};
       return languages.filter(language => !translations[language]?.trim() ||
         !translations.it?.trim() || placeholders(translations.it) !== placeholders(translations[language]))
         .map(language => id + '/' + language);
     });
-    for (const id of Object.keys(german)) if (!Object.hasOwn(messages,id)) errors.push(id + '/de');
+    for (const [language, catalog] of Object.entries({de:german, es:spanish})) {
+      for (const id of Object.keys(catalog)) if (!Object.hasOwn(messages,id)) errors.push(id + '/' + language);
+    }
     for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
       for (const node of document.querySelectorAll('['+attribute+']')) {
         const id = node.getAttribute(attribute);
@@ -8625,13 +8636,15 @@ async function run() {
     await englishPage.goto(studioUrl.href);
     await waitUntilReady(englishPage);
     await exerciseStudioEnglish(englishPage);
-    const germanPage = await browser.newPage({viewport:{width:390,height:844}});
-    germanPage.on('pageerror',error=>pageErrors.push(error.message));
-    await observePreview(germanPage);
-    await germanPage.goto(studioUrl.href);
-    await waitUntilReady(germanPage);
-    await exerciseStudioGerman(germanPage);
-    await germanPage.close();
+    for (const language of ['de', 'es']) {
+      const localizedPage = await browser.newPage({viewport:{width:390,height:844}});
+      localizedPage.on('pageerror',error=>pageErrors.push(error.message));
+      await observePreview(localizedPage);
+      await localizedPage.goto(studioUrl.href);
+      await waitUntilReady(localizedPage);
+      await exerciseStudioTranslated(localizedPage, language);
+      await localizedPage.close();
+    }
     await englishPage.close();
     const equipmentPage = await browser.newPage({viewport:{width:390,height:844}});
     equipmentPage.on('pageerror', error => pageErrors.push(error.message));
