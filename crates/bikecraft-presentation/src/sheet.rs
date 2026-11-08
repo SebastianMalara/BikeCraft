@@ -72,14 +72,14 @@ impl Font {
 
 #[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Language {
+pub(crate) enum Language {
     #[default]
     It,
     En,
 }
 
 impl Language {
-    fn choose<'a>(self, italian: &'a str, english: &'a str) -> &'a str {
+    pub(crate) fn choose<'a>(self, italian: &'a str, english: &'a str) -> &'a str {
         match self {
             Self::It => italian,
             Self::En => english,
@@ -139,6 +139,7 @@ pub(crate) struct Style {
     pub scale: Option<u16>,
     pub overlay: bool,
     pub chainline: Option<super::PlanChainline>,
+    pub language: Language,
     units: Units,
     grid: bool,
 }
@@ -293,6 +294,7 @@ pub(crate) fn compose(
             scale: Some(scale),
             overlay: false,
             chainline: None,
+            language,
             units: settings.units,
             grid: settings.grid,
         };

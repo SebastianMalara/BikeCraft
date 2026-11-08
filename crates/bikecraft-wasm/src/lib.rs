@@ -28,10 +28,18 @@ impl Engine {
         response["engine"]["id"] = json!("rust-wasm");
         response.to_string()
     }
-    pub fn preview(&self, document_json: &str, view: &str) -> String {
+    pub fn preview(&self, document_json: &str, view: &str, language: Option<String>) -> String {
         let outcome = serde_json::from_str(document_json)
             .map_err(|e| CoreError::new("invalid_request", "/document", e.to_string()))
-            .and_then(|document| bikecraft_presentation::preview(&document, view, &self.resources));
+            .and_then(|document| {
+                bikecraft_presentation::preview_in_language(
+                    &document,
+                    view,
+                    &self.resources,
+                    language.map(Value::String).as_ref(),
+                    None,
+                )
+            });
         presentation_response(outcome)
     }
     pub fn dxf_source(&self, payload_json: &str) -> String {
