@@ -178,6 +178,10 @@ def main():
         'joint':'down_bb_seat','template_format':'dxf','measure_volume':True})
     add('miter-print-letter', 'frame.miter', {'document':road, 'joint':'top_head', 'template_format':'pdf', 'paper':'letter'})
     add('miter-dxf', 'frame.miter', {'document':road, 'joint':'down_head', 'template_format':'dxf'})
+    for format in ('svg', 'pdf', 'dxf'):
+        payload = {'document':road, 'joint':'top_head', 'template_language':'de'}
+        if format != 'svg': payload['template_format'] = format
+        add('miter-german-' + format, 'frame.miter', payload)
     raised_seat = copy.deepcopy(documents['bent_seat'])
     raised_seat['geometry'].update(seat_joint_inset=25, tube_overrides={'top_tube':{
         'source':'Round workshop witness', 'stock_length_mm':650,
@@ -981,6 +985,13 @@ def main():
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel'):
             case['python'] = execute(case['request'])
         case['native'] = response
+    german_miter = next(case['native'] for case in requests if case['label'] == 'miter-german-svg')
+    if not german_miter['ok'] or 'Oberrohr' not in german_miter['result']['template_svg']:
+        raise RuntimeError('German miter template did not contain the expected label')
+    for case in requests:
+        if case['label'] in ('miter-german-pdf', 'miter-german-dxf') and (
+                not case['native']['ok'] or not case['native']['result'].get('template_export')):
+            raise RuntimeError('German miter export unavailable: ' + case['label'])
     rider_results = {case['label']:case['native'] for case in requests
                      if case['request']['operation'] in ('project.rider', 'assembly.rider')}
     for label, expected in [('rider-missing', True), ('rider-pose', True), ('rider-variable-pitch', True),
@@ -1141,6 +1152,7 @@ def main():
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
         ('english-cockpit', assembly, 'cockpit', {'language':'en'}),
+        ('german-cockpit', assembly, 'cockpit', {'language':'de'}),
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
@@ -1153,6 +1165,9 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
+    german_sheet = next(case['native'] for case in sheets if case['label'] == 'german-cockpit')
+    if not german_sheet['ok'] or 'Technische Zeichnung' not in german_sheet['result']['svg']:
+        raise RuntimeError('German sheet did not contain the expected label')
     pdf_cases = [case for case in sheets if case['label'] != 'fixed-scale-overflow']
     pdf_pages = [case['payload'] for case in pdf_cases]
     pdf_result = native_execute({'contract_version':1,'operation':'studio.pdf','payload':{'pages':pdf_pages}})
@@ -1164,11 +1179,14 @@ def main():
     }
     dxf = []
     for document, view, options in [(annotated, 'side', {}), (assembly, 'top', {}),
-                                    (assembly, 'cockpit', {'language':'en'})]:
+                                    (assembly, 'cockpit', {'language':'en'}),
+                                    (assembly, 'cockpit', {'language':'de'})]:
         payload = {'document':document,'view':view,**options}
         native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
         assert native['ok'], native
         dxf.append({'payload':payload,'native':native['result']})
+    if dxf[-1]['native']['dxf'] == dxf[-2]['native']['dxf']:
+        raise RuntimeError('German and English cockpit DXF should contain different labels')
     images = []
     for document, format, width in [
         (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
