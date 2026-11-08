@@ -44,3 +44,82 @@ def test_cli_matches_direct_check_without_modifying_project(tmp_path):
     missing = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'brake-boss-check'],
                              env=env, capture_output=True, text=True)
     assert json.loads(missing.stdout)['status'] == 'unknown'
+
+
+@pytest.mark.parametrize('first,second,configuration,states,overall', [
+    (None, None, None, ('unknown', 'unknown'), 'unknown'),
+    (6, 6, 'other_mount', ('unknown', 'unknown'), 'unknown'),
+    (5.1, 6.9, 'sram_rear_flat_mount_fd0', ('within', 'within'), 'within'),
+    (5, 7, 'sram_rear_flat_mount_fd0', ('unknown', 'unknown'), 'unknown'),
+    (4, 6, 'sram_rear_flat_mount_fd0', ('outside', 'within'), 'outside'),
+    (6, 8, 'sram_rear_flat_mount_fd0', ('within', 'outside'), 'outside'),
+    (4, None, 'sram_rear_flat_mount_fd0', ('outside', 'unknown'), 'unknown'),
+])
+def test_two_bolt_projection_scope(first, second, configuration, states, overall):
+    from bikecraft.brake_evidence import BoltProjection, flat_mount_bolt_projection
+
+    def measured(value):
+        return BoltProjection(projection_mm=value, uncertainty_mm=.1, evidence='seated FD0 bolt') if value else None
+
+    result = flat_mount_bolt_projection(configuration, measured(first), measured(second))
+    assert result['status'] == overall
+    assert tuple(bolt['status'] for bolt in result['bolts'].values()) == states
+    assert result['published_range_mm'] == [5, 7]
+    assert result['source']['document'] == 'GEN.0000000005232'
+    assert result['source']['revision'] == 'V' and result['source']['page'] == 3
+    assert 'caliper-side mating face' in result['datum']
+
+
+@pytest.mark.parametrize('bolt', [
+    {'projection_mm': True}, {'projection_mm': float('nan')}, {'projection_mm': 0},
+    {'uncertainty_mm': 1}, {'projection_mm': 5, 'uncertainty_mm': 5},
+    {'projection_mm': 6, 'evidence': ' '}, {'projection_mm': 6, 'bogus': 1},
+])
+def test_projection_rejects_invalid_measurements(bolt):
+    from bikecraft.brake_evidence import BoltProjection, flat_mount_bolt_projection
+
+    with pytest.raises(ValueError):
+        flat_mount_bolt_projection('sram_rear_flat_mount_fd0', BoltProjection.model_validate(bolt))
+
+
+def test_projection_needs_evidence_and_includes_exact_bounds():
+    from bikecraft.brake_evidence import BoltProjection, flat_mount_bolt_projection
+
+    first = BoltProjection(projection_mm=5, uncertainty_mm=0, evidence='forward bolt')
+    second = BoltProjection(projection_mm=7, uncertainty_mm=0, evidence='rearward bolt')
+    selected = 'sram_rear_flat_mount_fd0'
+    assert flat_mount_bolt_projection(selected, first, second)['status'] == 'within'
+    second.evidence = None
+    result = flat_mount_bolt_projection(selected, first, second)
+    assert result['status'] == 'unknown'
+    assert result['bolts']['bolt_2']['measurement']['interval_mm'] == [7, 7]
+
+
+@pytest.mark.asyncio
+async def test_projection_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    configuration = 'sram_rear_flat_mount_fd0'
+    bolts = [{'projection_mm':6.0, 'uncertainty_mm':.2, 'evidence':f'bench bolt {index}'}
+             for index in (1, 2)]
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-bolt-projection-check',
+            '--configuration', configuration, '--bolt-1', json.dumps(bolts[0]), '--bolt-2', json.dumps(bolts[1])]
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['status'] == 'within'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tools = await session.list_tools()
+            tool = next(tool for tool in tools.tools if tool.name == 'brake_bolt_projection_check')
+            schema = tool.inputSchema
+            assert {'configuration', 'bolt_1', 'bolt_2'} <= schema['properties'].keys()
+            assert set(schema['$defs']['BoltProjection']['properties']) == {
+                'projection_mm', 'uncertainty_mm', 'evidence'}
+            response = await session.call_tool(tool.name, {
+                'configuration': configuration, 'bolt_1': bolts[0], 'bolt_2': bolts[1],
+            })
+            assert decode_result(response) == result

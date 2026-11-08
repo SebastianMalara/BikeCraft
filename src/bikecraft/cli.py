@@ -296,6 +296,10 @@ def _main():
     p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('brake-boss-check', help='Compare declared Shorty Ultimate brake boss spacing with the published range')
     p.add_argument('--spacing-mm', type=float); p.add_argument('--uncertainty-mm', type=float); p.add_argument('--evidence')
+    p=sub.add_parser('brake-bolt-projection-check', help='Compare both declared SRAM rear direct Flat Mount bolt projections')
+    p.add_argument('--configuration', help='Select sram_rear_flat_mount_fd0 for the direct rear mount')
+    p.add_argument('--bolt-1', type=json.loads, help='JSON with projection_mm, uncertainty_mm and evidence')
+    p.add_argument('--bolt-2', type=json.loads, help='JSON with projection_mm, uncertainty_mm and evidence')
     p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
@@ -484,6 +488,11 @@ def _main():
     if args.command=='brake-boss-check':
         from .brake_evidence import shorty_boss_spacing
         result=shorty_boss_spacing(args.spacing_mm,args.uncertainty_mm,args.evidence)
+    elif args.command=='brake-bolt-projection-check':
+        from .brake_evidence import BoltProjection, flat_mount_bolt_projection
+        first = BoltProjection.model_validate(args.bolt_1) if args.bolt_1 is not None else None
+        second = BoltProjection.model_validate(args.bolt_2) if args.bolt_2 is not None else None
+        result=flat_mount_bolt_projection(args.configuration, first, second)
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']

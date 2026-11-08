@@ -24,6 +24,40 @@ La tabella indica l’interasse nominale dei fori secondo SRAM GEN.0000000005232
 - `project_geometry` accetta `brake_changes` con le stesse chiavi per combinarle atomicamente con ruote o geometria. `assembly_solve` espone `brakes.sides` con datumi, interasse e fonte, e `brakes.primitives` per disegno e CAD.
 - I campi per lato sono `rotor_diameter_mm`, `rotor_thickness_mm`, `track_width_mm`, `rotor_inset_mm`, `caliper_angle_deg`, `mount_family`, `mount_radius_mm`, `mount_inset_mm` e `adapter`. Le famiglie sono `flat_mount`, `flat_thru`, `post_mount` e `is_mount`.
 
+### Sporgenza delle viti Flat Mount posteriori SRAM
+
+`brake-bolt-projection-check` confronta le due misure dichiarate con l’intervallo
+**5–7 mm** mostrato nella figura *Flat Mount Frame and Thru Bolt Fork*, a
+pagina 3 delle specifiche SRAM GEN.0000000005232 Rev V (2025).
+L’impronta SHA-256 del PDF consultato è
+`4d5e2aeaab3bb93364ba749e44006d961dbee9fc188479939fe2e379c5bee93e`.
+[Documento del produttore](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/aftermarket/disc-brake-caliper-mounting-specifications-for-road-and-mtb.pdf#page=3)
+
+Seleziona esplicitamente `sram_rear_flat_mount_fd0` per una pinza SRAM Flat
+Mount montata direttamente sul telaio posteriore, senza adattatore. Con ogni
+vite in appoggio nella configurazione dichiarata, misura lungo il suo asse
+dalla faccia del telaio a contatto con la pinza alla punta filettata sporgente.
+Identifica la vite e la configurazione nell’evidenza. Le due misure non sono
+ricavate dai datumi generici del modello.
+
+```sh
+bikecraft brake-bolt-projection-check --configuration sram_rear_flat_mount_fd0 \
+  --bolt-1 '{"projection_mm":6,"uncertainty_mm":0.2,"evidence":"Vite anteriore, misura al banco"}' \
+  --bolt-2 '{"projection_mm":6,"uncertainty_mm":0.2,"evidence":"Vite posteriore, misura al banco"}'
+```
+
+Per ciascuna vite, `within` richiede che tutto l’intervallo dichiarato rientri
+nei limiti pubblicati. `outside` indica un intervallo completamente esterno.
+Con misure incomplete, configurazione non supportata o intervallo che
+attraversa un limite, l’esito è `unknown`. L’esito complessivo è `unknown`
+se almeno una vite è indeterminata. Altrimenti è `outside` se almeno una è
+fuori intervallo e `within` se entrambe rientrano. Via MCP
+`brake_bolt_projection_check` accetta `configuration`, `bolt_1` e `bolt_2`.
+
+Il controllo riguarda la sola sporgenza. La presa utile dei filetti, la
+profondità del foro, il contatto sul fondo, il serraggio e la compatibilità
+restano da verificare separatamente. Il controllo non modifica il progetto.
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

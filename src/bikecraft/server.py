@@ -16,6 +16,7 @@ from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
+from .brake_evidence import BoltProjection, flat_mount_bolt_projection
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
 from .reference_mount import ReferenceTarget, mount_catalog_reference
@@ -611,6 +612,19 @@ def brake_boss_spacing_check(spacing_mm: StrictFloat | None = None, uncertainty_
     """
     from .brake_evidence import shorty_boss_spacing
     return shorty_boss_spacing(spacing_mm, uncertainty_mm, evidence)
+
+
+@mcp.tool()
+def brake_bolt_projection_check(configuration: str | None = None, bolt_1: BoltProjection | None = None,
+                                bolt_2: BoltProjection | None = None) -> dict:
+    """Screen declared projection for both SRAM rear direct Flat Mount bolts.
+
+    Select sram_rear_flat_mount_fd0 explicitly. Measure along each bolt axis
+    from the caliper-side boss mating face to the seated threaded bolt tip.
+    Supply symmetric measurement uncertainty and evidence for each bolt.
+    The result compares projection only and does not modify the project.
+    """
+    return flat_mount_bolt_projection(configuration, bolt_1, bolt_2)
 
 
 @mcp.tool()
