@@ -129,6 +129,10 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
-  dialog.addEventListener("close", () => { if (!entry.disabled) entry.focus(); });
+  dialog.addEventListener("close", () => {
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      entry.focus();
+    }
+  });
   return {dialog, setReady(value) { ready = value; sync(); }};
 }

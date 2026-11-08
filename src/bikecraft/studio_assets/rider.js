@@ -427,7 +427,9 @@ export function bindRider({entry, dialog, current, request, requestAnimation, sa
     ticket++;
     clearTimeout(timer);
     clearPlayback();
-    if (!entry.disabled) entry.focus();
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      entry.focus();
+    }
   });
   return {dialog, setReady(value) { ready = value; sync(); }};
 }

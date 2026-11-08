@@ -1538,7 +1538,19 @@ async function exerciseProjectArchive(page) {
   await save.press('Enter');
   await status.filter({hasText:'Revisione archiviata.'}).waitFor();
   assert.equal(await rows.count(),2);
-  await archive.getByRole('button',{name:'Chiudi'}).press('Enter');
+  const close = archive.getByRole('button',{name:'Chiudi'});
+  await close.evaluate(button => {
+    const dialog = button.closest('dialog');
+    const next = document.querySelector('#panel-geometry > summary');
+    // Simulate moving to the next control before the queued close event.
+    button.addEventListener('click', () => next.focus(), {once:true});
+    dialog.addEventListener('close', () => {
+      dialog.dataset.focusPreserved = String(document.activeElement === next);
+    }, {once:true});
+  });
+  await close.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#project-archive-dialog')?.dataset.focusPreserved);
+  assert.equal(await page.locator('#project-archive-dialog').getAttribute('data-focus-preserved'),'true');
   await page.reload();
   await waitUntilReady(page);
   const unsaved = await editAndReadPreview(page, () => page.locator('#field-reach').fill('407'));
