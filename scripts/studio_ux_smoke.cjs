@@ -4518,6 +4518,90 @@ async function exerciseConstructionTable(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseWorkshopEnglish(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'road.json')));
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  const entry = page.getByRole('button',{name:'Export drawing'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Export drawing'});
+  await dialog.getByText('Construction table CSV',{exact:true}).press('Enter');
+  const construction = dialog.locator('#construction-export');
+  const save = construction.getByRole('button',{name:'Download construction CSV'});
+  await construction.getByText(/^1 project · \d+ dimensions$/).waitFor();
+  await construction.getByText(/^Choose columns · \d+$/).press('Enter');
+  const group = construction.getByRole('group',{name:'Frame',exact:true});
+  const wheelbase = group.getByRole('checkbox',{name:'Wheelbase in frame coordinates (mm)'});
+  await wheelbase.press('Space');
+  assert.equal(await wheelbase.isChecked(),true);
+  await construction.getByText('Ground dimensions',{exact:true}).press('Enter');
+  await construction.getByRole('checkbox',{name:'Ground wheelbase (mm)'}).waitFor();
+  await construction.getByText('Fork and wheels',{exact:true}).press('Enter');
+  await construction.getByRole('checkbox',{name:'Fork offset (mm)'}).waitFor();
+  await construction.getByText(/^Choose columns · \d+$/).press('Enter');
+  await construction.getByText('Other projects',{exact:true}).press('Enter');
+  const input = construction.getByLabel('Select JSON projects');
+  await input.setInputFiles({name:'Schema incompleto.json', mimeType:'application/json', buffer:Buffer.from('{"schema_version":99}')});
+  await save.press('Enter');
+  await construction.getByRole('status').filter({hasText:'Schema incompleto.json · Check the project format and try again.'}).waitFor();
+  assert.equal(await construction.locator('input[value=wheelbase_frame_mm]').isChecked(),true);
+  await input.setInputFiles(path.join(root,'gravel.json'));
+  await construction.getByText(/^2 projects · \d+ dimensions$/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  const [csvFile] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
+  const csv = await fs.readFile(await csvFile.path(),'utf8');
+  assert.match(csv,/^project,revision,.*wheelbase_frame_mm/);
+  assert.match(csv,/"Strada","[0-9a-f]{64}"/);
+  assert.match(csv,/"Gravel","[0-9a-f]{64}"/);
+  await construction.getByRole('status').filter({hasText:'2 projects · CSV ready.'}).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+
+  await page.locator('#ground-metrics > summary').press('Enter');
+  const uciEntry = page.locator('#open-uci');
+  await uciEntry.press('Enter');
+  const uci = page.getByRole('dialog',{name:'UCI geometry checks'});
+  const result = uci.getByRole('list',{name:'Measurements checked'});
+  await result.getByText('Bottom bracket axle height above ground',{exact:true}).waitFor();
+  await uci.getByText('Enter measurements from the assembled bike',{exact:true}).press('Enter');
+  await uci.getByText('Saddle and cockpit',{exact:true}).press('Enter');
+  const width = uci.getByLabel('Outside handlebar width (mm)',{exact:true});
+  const solve = uci.getByRole('button',{name:'Recalculate checks'});
+  await width.fill('-1');
+  await solve.press('Enter');
+  await uci.getByRole('alert').filter({hasText:'Invalid UCI measurement: Outside handlebar width.'}).waitFor();
+  assert.equal(await width.inputValue(),'-1');
+  await width.fill('399.25');
+  await solve.press('Enter');
+  await result.getByText('Outside limits · 399.25 mm',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  const [reportFile] = await Promise.all([page.waitForEvent('download'), uci.getByRole('button',{name:'Download JSON report'}).press('Enter')]);
+  const report = JSON.parse(await fs.readFile(await reportFile.path(),'utf8'));
+  const bar = report.checks.find(row=>row.id==='bar_width');
+  assert.equal(bar.value,399.25);
+  assert.equal(bar.label,'Larghezza esterna del manubrio');
+  await uci.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.equal(await uciEntry.evaluate(el => el === document.activeElement),true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('it');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
+  const italianDialog = page.getByRole('dialog',{name:'Esporta disegno'});
+  await italianDialog.locator('#construction-export > summary').press('Enter');
+  await italianDialog.locator('#construction-fields-title').press('Enter');
+  const italianWheelbase = italianDialog.getByRole('group',{name:'Telaio',exact:true})
+    .getByRole('checkbox',{name:'Interasse nel telaio (mm)'});
+  await italianWheelbase.waitFor();
+  assert.equal(await italianWheelbase.isChecked(),true);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseDrawingComparison(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const road = path.join(root,'road.json');
@@ -7171,6 +7255,13 @@ async function run() {
     await waitUntilReady(constructionPage);
     await exerciseConstructionTable(constructionPage);
     await constructionPage.close();
+    const workshopEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
+    workshopEnglishPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(workshopEnglishPage);
+    await workshopEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(workshopEnglishPage);
+    await exerciseWorkshopEnglish(workshopEnglishPage);
+    await workshopEnglishPage.close();
     const comparisonPage = await browser.newPage({viewport:{width:390,height:844}});
     comparisonPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(comparisonPage);

@@ -10,7 +10,12 @@ let expected;
 let exportModule;
 let exportLoadAttempt = 0;
 
-class InputError extends Error {}
+class InputError extends Error {
+  constructor(message, details) {
+    super(message);
+    this.details = details;
+  }
+}
 class StartupError extends Error {}
 
 function matchesEngine(envelope) {
@@ -49,7 +54,7 @@ function unwrap(json, requestId) {
     throw new Error("Unexpected response identity");
   }
   if (envelope.ok === false && envelope.errors?.[0]?.message) {
-    throw new InputError(envelope.errors.map(({message}) => message).join("\n"));
+    throw new InputError(envelope.errors.map(({message}) => message).join("\n"), envelope.errors);
   }
   if (envelope.ok !== true || !envelope.result) throw new Error("Invalid response envelope");
   return envelope.result;
@@ -123,7 +128,7 @@ self.addEventListener("message", async ({data: {id, revision, type, payload}}) =
     }
   } catch (error) {
     if (error instanceof InputError) {
-      reply = {type: "input-error", message: error.message};
+      reply = {type: "input-error", message: error.message, details: error.details};
     } else {
       const message = type === "init" ? "Caricamento del motore di calcolo non riuscito." : "Calcolo dell’anteprima interrotto.";
       reply = {type: "unavailable", message: error instanceof StartupError ? error.message : message};

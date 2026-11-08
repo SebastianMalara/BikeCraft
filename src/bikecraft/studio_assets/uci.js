@@ -1,11 +1,6 @@
-const states = {
-  within_limits:"Entro i limiti", outside_limits:"Fuori limite", needs_measurement:"Da misurare",
-};
-const sources = {
-  model:"Modello", declared:"Misura dichiarata", model_lower_bound:"Minimo dato dalle ruote", missing:"Misura mancante",
-};
-const groups = {frame:"Telaio e ingombri", wheels:"Ruote", fit:"Sella e cockpit"};
-const number = new Intl.NumberFormat("it-IT", {maximumFractionDigits:2});
+import {number, text} from "./i18n.js";
+
+const groups = ["frame", "wheels", "fit"];
 
 export function bindUci({entry, dialog, current, request, download}) {
   const get = id => dialog.querySelector("#uci-" + id);
@@ -25,11 +20,11 @@ export function bindUci({entry, dialog, current, request, download}) {
   }
 
   function setupFields(rows) {
-    for (const [group, title] of Object.entries(groups)) {
+    for (const group of groups) {
       const details = document.createElement("details");
       details.className = "advanced-controls";
       const summary = document.createElement("summary");
-      summary.textContent = title;
+      summary.textContent = text("uci.group." + group);
       details.append(summary);
       for (const row of rows.filter(row => row.group === group)) {
         const label = document.createElement("label");
@@ -37,7 +32,7 @@ export function bindUci({entry, dialog, current, request, download}) {
         input.type = "number";
         input.step = "any";
         input.inputMode = "decimal";
-        label.append(row.label + (row.unit === "mm" ? " (mm)" : " (°)"), input);
+        label.append(text("uci.field." + row.id) + (row.unit === "mm" ? " (mm)" : " (°)"), input);
         fields.set(row.id,input);
         details.append(label);
       }
@@ -51,15 +46,15 @@ export function bindUci({entry, dialog, current, request, download}) {
     item.dataset.rule = row.id;
     item.dataset.status = row.status;
     const name = document.createElement("strong");
-    name.textContent = row.label;
+    name.textContent = text("uci.field." + row.id);
     const unit = row.unit === "mm" ? " mm" : "°";
-    const amount = value => number.format(value) + unit;
+    const amount = value => number(value) + unit;
     const limit = row.min === null ? "≤ " + amount(row.max) :
       row.max === null ? "≥ " + amount(row.min) : amount(row.min) + " – " + amount(row.max);
     const result = document.createElement("span");
-    result.textContent = states[row.status] + (row.value === null ? "" : " · " + amount(row.value));
+    result.textContent = text("uci.state." + row.status) + (row.value === null ? "" : " · " + amount(row.value));
     const detail = document.createElement("small");
-    detail.textContent = sources[row.basis] + " · " + limit + " · Art. " + row.article;
+    detail.textContent = text("uci.basis." + row.basis) + " · " + limit + " · Art. " + row.article;
     item.append(name,result,detail);
     return item;
   }
@@ -68,7 +63,7 @@ export function bindUci({entry, dialog, current, request, download}) {
     if (!ready || pending) return;
     pending = true;
     get("error").hidden = true;
-    get("status").textContent = "Calcolo dei limiti…";
+    get("status").textContent = text("uci.loading");
     sync();
     try {
       const measurements = Object.fromEntries([...fields].filter(([,input])=>input.value !== "")
@@ -81,10 +76,14 @@ export function bindUci({entry, dialog, current, request, download}) {
       get("missing").replaceChildren(...report.checks.filter(row=>row.basis === "missing").map(rowElement));
       get("missing-details").hidden = !get("missing").children.length;
       const {within_limits:within,outside_limits:outside,needs_measurement:missing} = report.counts;
-      get("status").textContent = `${within} entro i limiti · ${outside} fuori limite · ${missing} da misurare`;
+      get("status").textContent = text("uci.totals", {
+        within:number(within, 0), outside:number(outside, 0), missing:number(missing, 0),
+      });
     } catch (failure) {
-      get("status").textContent = report ? "Risultato precedente. Correggi le misure e ricalcola." : "";
-      get("error").textContent = failure.message;
+      get("status").textContent = report ? text("uci.stale") : "";
+      const invalid = /^Misura UCI non valida: (\w+)\.$/.exec(failure.message)?.[1];
+      get("error").textContent = fields.has(invalid)
+        ? text("uci.invalid", {label:text("uci.field." + invalid)}) : failure.message;
       get("error").hidden = false;
       get("error").focus();
     } finally {
@@ -110,7 +109,7 @@ export function bindUci({entry, dialog, current, request, download}) {
   form.addEventListener("submit", event => { event.preventDefault(); solve(get("solve")); });
   form.addEventListener("input", () => {
     stale = true;
-    get("status").textContent = "Misure cambiate. Ricalcola i controlli.";
+    get("status").textContent = text("uci.changed");
     get("error").hidden = true;
     sync();
   });

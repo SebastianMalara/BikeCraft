@@ -29,7 +29,7 @@ export class CoreClient {
       } else if (data.type === "success") {
         this.#settle("resolve", data.result);
       } else if (data.type === "input-error") {
-        this.#settle("reject", new Error(data.message));
+        this.#settle("reject", Object.assign(new Error(data.message), {details: data.details}));
       }
     });
     worker.addEventListener("error", (event) => {

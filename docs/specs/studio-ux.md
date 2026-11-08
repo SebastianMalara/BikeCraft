@@ -737,3 +737,9 @@ La prova inglese aggiunge un profilo ovale con una piega, verifica la parete nom
 **Postura e pedalata** localizza controlli, misure, ciclo, legenda e stati del GIF. L’operazione `studio.rider_animation` accetta una lingua facoltativa `it` o `en` per le scritte dei fotogrammi. Senza il campo conserva il testo storico. Pose, camera e dati del progetto restano identici. I messaggi generici del motore possono ancora usare la propria lingua.
 
 Le prove coprono misure mancanti, decimali nelle formule, riapertura ed export di uno schema personalizzato, applicazione al manichino, riproduzione e GIF. Verificati tastiera, 390 px, reflow e zoom reale al 200%. La prova nativa controlla anche le scritte dei fotogrammi, la geometria e l’equivalenza CLI/MCP del flusso già disponibile.
+
+## Lingua delle quote di costruzione e dei controlli UCI
+
+La tabella conserva i gruppi di quote, le colonne scelte e l’ordine dei progetti. Le etichette, i conteggi e gli errori più comuni seguono la lingua di Studio. Un errore di schema indica il file da correggere e, se disponibile, il percorso nel documento. Il CSV conserva intestazioni stabili, valori decimali, revisioni e nomi dei progetti per l’uso con gli strumenti di officina.
+
+I controlli geometrici UCI localizzano i comandi, le misure, i risultati, le fonti e i limiti. Il rapporto JSON resta quello del motore, comprese le sue etichette. Una misura non valida mantiene i dati inseriti e il rapporto precedente, con un messaggio che identifica la misura. La localizzazione non cambia il profilo del regolamento né la verifica delle quote.

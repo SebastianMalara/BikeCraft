@@ -1,3 +1,10 @@
+import {bindAriaLabel, bindMessage, number, plural, text} from "./i18n.js";
+
+const groupKeys = new Map([
+  ["Telaio", "construction.group.frame"],
+  ["Quote a terra", "construction.group.ground"],
+  ["Forcella e ruote", "construction.group.wheels"],
+]);
 const preferenceKey = "bikecraft.construction.columns.v1";
 const fileLimit = 512_000;
 const totalLimit = 32_000_000;
@@ -27,13 +34,17 @@ export function bindConstructionExport({dialog, current, download, request, onCo
 
   function sync() {
     const columns = checkedFields().length;
-    $("#construction-fields-title").textContent = definitions ? "Scegli colonne · " + columns : "Scegli colonne";
-    selection.textContent = selected.length === 0 ? "Nessun altro progetto selezionato."
-      : selected.length === 1 ? selected[0].name : selected.length + " progetti selezionati.";
+    bindMessage($("#construction-fields-title"), definitions ? "construction.columnCount" : "export.columns",
+      () => ({count:number(columns, 0)}));
+    bindMessage(selection, selected.length === 0 ? "export.noOtherProjects" : null);
+    if (selected.length === 1) selection.textContent = selected[0].name;
+    if (selected.length > 1) {
+      bindMessage(selection, "construction.selection", () => ({projects:plural("construction.selected", selected.length)}));
+    }
     const count = selected.length + Number(includeCurrent.checked);
-    $("#construction-plan").textContent = definitions
-      ? count + (count === 1 ? " progetto" : " progetti") + " · " + columns + (columns === 1 ? " quota" : " quote")
-      : "";
+    bindMessage($("#construction-plan"), definitions ? "construction.plan" : null, () => ({
+      projects:plural("construction.projects", count), columns:plural("construction.columns", columns),
+    }));
     for (const control of [files, folder, includeCurrent, ...groups.querySelectorAll("input")]) control.disabled = pending;
     reset.disabled = pending || !definitions;
     clear.disabled = pending || selected.length === 0;
@@ -65,11 +76,12 @@ export function bindConstructionExport({dialog, current, download, request, onCo
       if (!sections.has(field.group)) {
         const disclosure = document.createElement("details");
         const summary = document.createElement("summary");
-        summary.textContent = field.group;
+        const groupKey = groupKeys.get(field.group);
+        bindMessage(summary, groupKey);
         disclosure.open = sections.size === 0;
         const section = document.createElement("div");
         section.setAttribute("role", "group");
-        section.setAttribute("aria-label", field.group);
+        bindAriaLabel(section, groupKey);
         disclosure.append(summary, section);
         groups.append(disclosure);
         sections.set(field.group, section);
@@ -81,6 +93,7 @@ export function bindConstructionExport({dialog, current, download, request, onCo
       input.value = field.id;
       input.checked = stored ? stored.has(field.id) : field.default;
       label.append(input, " " + field.label + " (" + field.unit + ")");
+      bindMessage(label, "construction.field." + field.id);
       sections.get(field.group).append(label);
     }
     if (!checkedFields().length) setDefaults();
@@ -96,7 +109,7 @@ export function bindConstructionExport({dialog, current, download, request, onCo
     const ticket = opening;
     pending = true;
     sync();
-    status.textContent = "Caricamento delle quote…";
+    status.textContent = text("construction.loading");
     try {
       const data = await request("studio.construction_fields", {});
       definitions = data.fields;
@@ -122,9 +135,9 @@ export function bindConstructionExport({dialog, current, download, request, onCo
     input.value = "";
     const count = incoming.length + Number(includeCurrent.checked);
     if (!incoming.length) {
-      status.textContent = "La selezione non contiene progetti JSON.";
+      status.textContent = text("construction.empty");
     } else if (count > maxDocuments || incoming.reduce((sum,file) => sum + file.size, 0) > totalLimit) {
-      status.textContent = "Scegli fino a " + maxDocuments + " progetti e 32 MB complessivi.";
+      status.textContent = text("construction.fileLimits", {count:number(maxDocuments, 0)});
     } else {
       selected = incoming;
       status.textContent = "";
@@ -158,7 +171,7 @@ export function bindConstructionExport({dialog, current, download, request, onCo
   folder.addEventListener("change", () => choose(folder, true));
   includeCurrent.addEventListener("change", () => {
     status.textContent = selected.length + Number(includeCurrent.checked) > maxDocuments
-      ? "Scegli fino a " + maxDocuments + " progetti." : "";
+      ? text("construction.countLimit", {count:number(maxDocuments, 0)}) : "";
     sync();
   });
   clear.addEventListener("click", () => {
@@ -173,32 +186,38 @@ export function bindConstructionExport({dialog, current, download, request, onCo
     const ticket = opening;
     const columns = checkedFields();
     const documents = includeCurrent.checked ? [current()] : [];
-    const labels = includeCurrent.checked ? ["Progetto aperto"] : [];
+    const labels = includeCurrent.checked ? [text("construction.openProject")] : [];
     const active = () => dialog.open && opening === ticket;
     pending = true;
     sync();
-    status.textContent = "Preparazione della tabella…";
+    status.textContent = text("construction.preparing");
     try {
       for (const file of selected) {
         if (!active()) return;
-        if (file.size > fileLimit) throw new Error(file.name + " · Il file supera 512 kB.");
+        if (file.size > fileLimit) throw new Error(text("construction.tooLarge", {file:file.name}));
         try {
           documents.push(JSON.parse(await file.text()));
           labels.push(file.name);
         } catch {
-          throw new Error(file.name + " · Il file JSON non è leggibile.");
+          throw new Error(text("construction.invalidJson", {file:file.name}));
         }
       }
       if (!active()) return;
       const result = await request("studio.construction", {documents, fields:columns});
       if (!active()) return;
       download(result.csv, "text/csv;charset=utf-8", result.filename);
-      status.textContent = result.rows.length + (result.rows.length === 1 ? " progetto" : " progetti") + " · CSV pronto.";
+      status.textContent = text("construction.ready", {projects:plural("construction.projects", result.rows.length)});
     } catch (error) {
       if (!active()) return;
-      const index = /^Progetto (\d+)\./.exec(error.message)?.[1];
-      const label = index ? labels[Number(index) - 1] : undefined;
-      status.textContent = label ? label + " · " + error.message : error.message;
+      const problem = error.details?.[0];
+      const row = /^\/payload\/documents\/(\d+)(\/.*)?$/.exec(problem?.path);
+      const label = row ? labels[Number(row[1])] : undefined;
+      const path = row?.[2];
+      status.textContent = error.message;
+      if (label) {
+        status.textContent = document.documentElement.lang === "it" ? label + " · " + error.message
+          : text(path ? "construction.invalidProjectField" : "construction.invalidProject", {file:label, path});
+      }
       onCoreError(error);
     } finally {
       pending = false;

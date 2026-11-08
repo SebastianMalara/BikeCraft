@@ -58,7 +58,7 @@ const preferences = bindPreferences({
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
 async function drawingRequest(operation, payload) {
-  if (drawingRequestPending) throw new Error("Un’altra operazione sul disegno è in preparazione. Riprova tra poco.");
+  if (drawingRequestPending) throw new Error(text("construction.busy"));
   drawingRequestPending = true;
   try {
     return await core.request(++revision, {operation, payload});
