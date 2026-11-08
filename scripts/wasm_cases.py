@@ -506,6 +506,12 @@ def main():
         'document': cockpit_with_bottle, 'analysis': 'mounted',
         'mounted_clearance': {'left': {'hand_radius_mm': True}},
     })
+    add('steering-mounted-missing-cockpit', 'project.steering', {
+        'document': road, 'analysis': 'mounted', 'mounted_clearance': {'left': {'hand_radius_mm': 40}},
+    })
+    add('steering-mounted-wrong-mode', 'project.steering', {
+        'document': cockpit_with_bottle, 'mounted_clearance': {'left': {'hand_radius_mm': 40}},
+    })
     pedal_driven = seat_control_step('pedal-height-driving', 'project.geometry', {'document':driven,
         'mode':'reach_stack','values':{'reach':driven['frame']['geometry']['reach'],
         'stack':driven['frame']['geometry']['stack'],'pedal_axle_height':120}})

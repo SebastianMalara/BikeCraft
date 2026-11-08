@@ -8,6 +8,10 @@ from .geometry import add, cross, norm, scale, sub
 from .steering import EPSILON, classify, rotation, sample_sweep
 
 
+class MountedClearanceError(ValueError):
+    """Invalid inputs for the declared mounted clearance study."""
+
+
 class Lever(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     start_offset_mm: tuple[float, float, float] = Field(strict=False)
@@ -29,7 +33,7 @@ class MountedClearance(BaseModel):
 
 def analyze(solved, document, angle, step, tolerance, config):
     if config is None:
-        raise ValueError('Configure at least one hand or lever capsule')
+        raise MountedClearanceError('Configure at least one hand or lever capsule')
     origin = solved['geometry']['points']['head_top']
     axis = solved['geometry']['steering_axis']
     datums = (solved['front_end'] or {}).get('datums', {})
@@ -38,10 +42,10 @@ def analyze(solved, document, angle, step, tolerance, config):
         if model is None:
             continue
         if model.hand_radius_mm is None and model.lever is None:
-            raise ValueError('Each configured side requires a hand radius or lever capsule')
+            raise MountedClearanceError('Each configured side requires a hand radius or lever capsule')
         datum = datums.get(f'hand_{side}')
         if datum is None:
-            raise ValueError('Mounted clearance requires a fitted cockpit')
+            raise MountedClearanceError('Mounted clearance requires a fitted cockpit')
         if model.hand_radius_mm is not None:
             shapes.append((f'hand_{side}', datum, datum, model.hand_radius_mm))
         if model.lever is not None:
@@ -49,11 +53,11 @@ def analyze(solved, document, angle, step, tolerance, config):
             offsets = (*lever.start_offset_mm, *lever.end_offset_mm)
             if (any(not -250 <= value <= 250 for value in offsets)
                     or not 1 <= math.dist(lever.start_offset_mm, lever.end_offset_mm) <= 250):
-                raise ValueError('Lever offsets must be within ±250 mm and centerline length 1–250 mm')
+                raise MountedClearanceError('Lever offsets must be within ±250 mm and centerline length 1–250 mm')
             shapes.append((f'lever_{side}', add(datum, lever.start_offset_mm),
                            add(datum, lever.end_offset_mm), lever.radius_mm))
     if not shapes:
-        raise ValueError('Configure at least one hand or lever capsule')
+        raise MountedClearanceError('Configure at least one hand or lever capsule')
 
     fixed = {m['id'] for m in document.get('accessories', [])
              if m.get('tube', 'down_tube') in {'down_tube', 'top_tube', 'seat_tube', 'head_tube'}}

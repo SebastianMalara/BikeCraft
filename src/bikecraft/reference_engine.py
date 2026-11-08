@@ -7,7 +7,7 @@ import hashlib
 from importlib.resources import files
 from typing import Any, Literal
 
-from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator
 
 from . import __version__
 from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
@@ -20,7 +20,7 @@ from .projects import create_project, list_project_presets
 from .annotations import AnnotationList
 from . import templates
 from .specifications import compare_documents, load_document, normalize_document
-from .steering_mounted import MountedClearance
+from .steering_mounted import MountedClearance, MountedClearanceError
 
 
 class ProjectNew(ContractModel):
@@ -132,11 +132,12 @@ class SteeringPayload(DocumentPayload):
     step_deg: float | None = Field(default=None, ge=1, le=35, strict=True)
     tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
 
-    @model_validator(mode="after")
-    def mounted_mode(self):
-        if self.analysis != "mounted" and "mounted_clearance" in self.model_fields_set:
+    @field_validator("mounted_clearance", mode="before")
+    @classmethod
+    def mounted_mode(cls, value, info: ValidationInfo):
+        if info.data.get("analysis") != "mounted":
             raise ValueError("Mounted clearance inputs require mounted analysis")
-        return self
+        return value
 
     @field_validator("angle_deg")
     @classmethod
@@ -466,8 +467,14 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     try:
         payload = _PAYLOADS[parsed.operation].model_validate(parsed.payload)
     except ValidationError as exc:
+        errors = exc.errors(include_url=False)
+        # The native steering contract locates shape validation at the mounted option.
+        if parsed.operation == 'project.steering':
+            for error in errors:
+                if error['loc'][:1] == ('mounted_clearance',):
+                    error['loc'] = ('mounted_clearance',)
         return reply(errors=[{'code':'validation_error', 'path':_pointer(('payload', *error['loc'])), 'message':error['msg']}
-                             for error in exc.errors(include_url=False)])
+                             for error in errors])
     if parsed.operation == 'project.uci':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'UCI checks require the native or WASM core'}])
     if parsed.operation == 'project.power_unit':
@@ -489,6 +496,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'validation_error', 'path':'/payload', 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
+    except MountedClearanceError as exc:
+        return reply(errors=[{'code':'validation_error', 'path':'/payload/mounted_clearance', 'message':str(exc)}])
     except (ValueError, TypeError, ArithmeticError, KeyError) as exc:
         return reply(errors=[{'code':'geometry_error', 'path':'/payload', 'message':str(exc)}])
     except Exception:
