@@ -1,28 +1,48 @@
-const guideTypes = {guide: "Guida esterna", stop: "Fermaguaina", port: "Asola interna"};
-const tubes = {down_tube: "Obliquo", top_tube: "Orizzontale", seat_tube: "Piantone",
-  head_tube: "Sterzo", chain_left: "Fodero basso sinistro", chain_drive: "Fodero basso destro",
-  seat_left: "Fodero alto sinistro", seat_drive: "Fodero alto destro"};
-const purposes = {other: "Altro", front_shift: "Cambio anteriore", rear_shift: "Cambio posteriore",
-  dropper: "Reggisella telescopico", rear_brake: "Freno posteriore", front_brake: "Freno anteriore"};
+import {bindMessage, number, text} from "./i18n.js";
+
+const tubes = ["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive"];
+const purposes = ["other", "front_shift", "rear_shift", "dropper", "rear_brake", "front_brake"];
 const guideDefaults = {kind: "guide", tube: "down_tube", reference: "start", distance_mm: 130,
   clock_deg: 0, length_mm: 12, width_mm: 5, channels: 1, stand_off_mm: 1};
 const routeDefaults = {purpose: "other", diameter_mm: 4, bend_radius_mm: 30};
-const mm = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 1});
+const errors = new Map([
+  ["Cable guides require unique IDs and at most 32 entries.", "cables.error.guideLimit"],
+  ["Cable routes require unique IDs and at most 12 entries.", "cables.error.routeLimit"],
+  ["Invalid cable guide parameters.", "cables.error.guideParameters"],
+  ["Invalid cable route parameters.", "cables.error.routeParameters"],
+  ["A cable port needs one channel and a length at least its width.", "cables.error.portLength"],
+]);
+const itemErrors = [
+  [/^Cable guide (\S+) exceeds the usable tube length\.$/, "cables.error.guideTubeLength"],
+  [/^Cable guide (\S+) requires a modeled rear triangle\.$/, "cables.error.guideRear"],
+  [/^Cable route (\S+) references a missing guide or channel\.$/, "cables.error.missingChannel"],
+  [/^Cable route (\S+) is wider than its guide channel\.$/, "cables.error.channelWidth"],
+  [/^Cable route (\S+) has coincident consecutive waypoints\.$/, "cables.error.coincidentPoints"],
+];
+
+function cableError(message) {
+  if (errors.has(message)) return {key:errors.get(message)};
+  for (const [pattern, key] of itemErrors) {
+    const match = pattern.exec(message);
+    if (match) return {key, values:{id:match[1]}};
+  }
+  return {message};
+}
 
 function options(select, entries, value) {
   select.replaceChildren(...Object.entries(entries).map(([key, label]) => new Option(label, key)));
   select.value = value;
 }
 
-function addButton(label, action) {
+function addButton(key, action, values) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = label;
+  bindMessage(button, key, values);
   button.addEventListener("click", action);
   return button;
 }
 
-export function bindCables({panel, guideDialog, routeDialog, apply}) {
+export function bindCables({panel, guideDialog, routeDialog, apply, reportFailure}) {
   const list = panel.querySelector("#cable-list");
   const rows = routeDialog.querySelector("#cable-waypoints");
   const addPoint = routeDialog.querySelector("#cable-point-add");
@@ -52,11 +72,12 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
     }));
   }
 
-  function showError(dialog, message) {
+  function showError(dialog, {key, values, message} = {}) {
     const alert = dialog.querySelector('[role="alert"]');
-    alert.textContent = message;
-    alert.hidden = !message;
-    if (message) {
+    bindMessage(alert, key, values);
+    if (message) alert.textContent = message;
+    alert.hidden = !key && !message;
+    if (!alert.hidden) {
       alert.tabIndex = -1;
       alert.focus();
     }
@@ -79,7 +100,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
 
   function renameRows() {
     [...rows.children].forEach((row, index) => {
-      row.querySelector("strong").textContent = "Punto " + (index + 1);
+      bindMessage(row.querySelector("strong"), "cables.point.number", {index:index + 1});
       row.querySelector("[data-move-up]").disabled = index === 0;
       row.querySelector("[data-move-down]").disabled = index === rows.children.length - 1;
     });
@@ -88,15 +109,15 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
 
   function appendPoint(value) {
     const row = document.createElement("li");
-    row.innerHTML = `<strong></strong><label>Riferimento<select data-type aria-label="Riferimento">
-      <option value="free">Punto libero</option><option value="guide">Canale di una guida</option>
+    row.innerHTML = `<strong></strong><label>${text("cables.point.reference")}<select data-type aria-label="${text("cables.point.reference")}">
+      <option value="free">${text("cables.point.free")}</option><option value="guide">${text("cables.point.guideChannel")}</option>
       </select></label>
       <div class="input-grid" data-free>
-        <label>X avanti (mm)<input type="number" min="-2000" max="2000" step="any" required></label>
-        <label>Y a sinistra (mm)<input type="number" min="-2000" max="2000" step="any" required></label>
-        <label>Z in alto (mm)<input type="number" min="-2000" max="2000" step="any" required></label>
-      </div><div class="input-grid" data-guide><label>Guida<select data-host aria-label="Guida"></select></label>
-      <label>Canale<select data-channel aria-label="Canale"></select></label></div><div class="actions" data-actions></div>`;
+        <label>${text("cables.point.x")}<input type="number" min="-2000" max="2000" step="any" required></label>
+        <label>${text("cables.point.y")}<input type="number" min="-2000" max="2000" step="any" required></label>
+        <label>${text("cables.point.z")}<input type="number" min="-2000" max="2000" step="any" required></label>
+      </div><div class="input-grid" data-guide><label>${text("cables.point.guide")}<select data-host aria-label="${text("cables.point.guide")}"></select></label>
+      <label>${text("cables.point.channel")}<select data-channel aria-label="${text("cables.point.channel")}"></select></label></div><div class="actions" data-actions></div>`;
     const type = row.querySelector("[data-type]");
     const host = row.querySelector("[data-host]");
     const channel = row.querySelector("[data-channel]");
@@ -122,19 +143,19 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
     type.addEventListener("change", syncType);
     host.addEventListener("change", () => setChannels());
     syncType();
-    const moveUp = addButton("Sposta su", () => {
+    const moveUp = addButton("cables.point.moveUp", () => {
       row.previousElementSibling?.before(row);
       renameRows();
       type.focus();
     });
     moveUp.dataset.moveUp = "";
-    const moveDown = addButton("Sposta giù", () => {
+    const moveDown = addButton("cables.point.moveDown", () => {
       row.nextElementSibling?.after(row);
       renameRows();
       type.focus();
     });
     moveDown.dataset.moveDown = "";
-    row.querySelector("[data-actions]").append(moveUp, moveDown, addButton("Rimuovi punto", () => {
+    row.querySelector("[data-actions]").append(moveUp, moveDown, addButton("cables.point.remove", () => {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
       renameRows();
@@ -161,26 +182,34 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
     const form = dialog.querySelector("form");
     const defaults = kind === "guides" ? guideDefaults : routeDefaults;
     if (kind === "guides") {
-      options(form.elements.tube, Object.fromEntries(Object.entries(tubes).filter(([name]) =>
-        rear || name.endsWith("_tube"))), item?.tube ?? guideDefaults.tube);
+      options(form.elements.tube, Object.fromEntries(tubes.filter(name => rear || name.endsWith("_tube"))
+        .map(name => [name, text("cables.tube." + name)])), item?.tube ?? guideDefaults.tube);
     } else {
-      options(form.elements.purpose, purposes, item?.purpose ?? routeDefaults.purpose);
-      draftChannels = new Map(layout.guides.map(g => [g.id, {label: guideTypes[g.kind] + " · " + g.id, count: g.channels}]));
+      options(form.elements.purpose, Object.fromEntries(purposes.map(name => [name, text("cables.purpose." + name)])),
+        item?.purpose ?? routeDefaults.purpose);
+      draftChannels = new Map(layout.guides.map(g => [g.id, {
+        label:text("cables.item", {kind:text("cables.kind." + g.kind), id:g.id}), count:g.channels,
+      }]));
       rows.replaceChildren();
       for (const point of item?.waypoints ?? [[0, 0, 0], [100, 0, 0]]) appendPoint(point);
     }
     for (const [key, fallback] of Object.entries(defaults)) form.elements[key].value = item?.[key] ?? fallback;
     if (kind === "guides") updateGuideType();
-    showError(dialog, "");
+    showError(dialog);
     dialog.showModal();
   }
 
   async function update(kind, values, removed) {
     const dialog = dialogs[kind];
     busy = true;
-    showError(dialog, "");
+    showError(dialog);
     updateButtons();
-    await apply({[kind]: values}, () => close(kind, removed), error => showError(dialog, error.message));
+    await apply({[kind]: values}, () => close(kind, removed), error => {
+      const localized = cableError(error.message);
+      if (localized.key === "cables.error.channelWidth") dialog.querySelector("details").open = true;
+      showError(dialog, localized);
+      reportFailure(localized.message ?? text(localized.key, localized.values));
+    });
     busy = false;
     updateButtons();
   }
@@ -199,7 +228,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
     }, true);
     dialog.querySelector("[data-cable-remove]").addEventListener("click", () => {
       if (kind === "guides" && layout.routes.some(route => route.waypoints.some(point => point.guide === activeId))) {
-        showError(dialog, "Questa guida è usata da un percorso. Cambia prima il suo riferimento nel percorso.");
+        showError(dialog, {key:"cables.error.inUse"});
         return;
       }
       update(kind, layout[kind].filter(row => row.id !== activeId), true);
@@ -210,7 +239,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
       if (kind === "routes") {
         data.waypoints = [...rows.children].map(row => row.readPoint());
         if (data.waypoints.length < 2) {
-          showError(dialog, "Aggiungi almeno due punti.");
+          showError(dialog, {key:"cables.error.needPoints"});
           return;
         }
       } else if (data.kind === "port") {
@@ -218,7 +247,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
         data.stand_off_mm = 0;
         if (data.length_mm < data.width_mm) {
           dialog.querySelector("details").open = true;
-          showError(dialog, "La lunghezza dell’asola deve essere almeno pari alla larghezza.");
+          showError(dialog, {key:"cables.error.portLength"});
           return;
         }
       }
@@ -240,14 +269,14 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
     }
   }
 
-  function renderRow(kind, value, title, description) {
+  function renderRow(kind, value, titleKey, description, values) {
     const row = document.createElement("li");
-    const button = addButton(title, () => open(kind, value.id));
+    const button = addButton("cables.item", () => open(kind, value.id), () => ({kind:text(titleKey), id:value.id}));
     items.set(kind + value.id, button);
     row.append(button);
-    const text = document.createElement("p");
-    text.textContent = description;
-    row.append(text);
+    const detail = document.createElement("p");
+    bindMessage(detail, description, values);
+    row.append(detail);
     list.append(row);
   }
 
@@ -264,18 +293,24 @@ export function bindCables({panel, guideDialog, routeDialog, apply}) {
       items = new Map();
       for (const guide of layout.guides) {
         const solved = report?.guides.find(g => g.id === guide.id);
-        const location = solved?.port_status === "marker_only" ? " · Posizione di studio" : "";
-        renderRow("guides", guide, guideTypes[guide.kind] + " · " + guide.id,
-          tubes[guide.tube] + " · " + mm.format(guide.distance_mm) + " mm" + location);
+        renderRow("guides", guide, "cables.kind." + guide.kind, "cables.guide.row", () => ({
+          tube:text("cables.tube." + guide.tube),
+          distance:number(guide.distance_mm, 1),
+          marker:solved?.port_status === "marker_only" ? text("cables.guide.marker") : "",
+        }));
       }
       for (const route of layout.routes) {
         const solved = report?.routes.find(r => r.id === route.id);
         const status = solved?.status;
-        const description = status === "feasible" ? "Lunghezza " + mm.format(solved.length_mm) + " mm"
-          : status === "sharp_waypoint" ? "Spigolo nei punti " + solved.sharp_waypoints.join(", ")
-          : status === "insufficient_length" ? "Raggio disponibile " + mm.format(solved.available_radius_mm) + " mm"
-          : "";
-        renderRow("routes", route, purposes[route.purpose] + " · " + route.id, description);
+        const description = {
+          feasible:"cables.route.length",
+          sharp_waypoint:"cables.route.sharp",
+          insufficient_length:"cables.route.availableRadius",
+        }[status];
+        renderRow("routes", route, "cables.purpose." + route.purpose, description, () => ({
+          length:number(solved.length_mm, 1), radius:number(solved.available_radius_mm, 1),
+          points:solved.sharp_waypoints?.join(", "),
+        }));
       }
       updateButtons();
     },

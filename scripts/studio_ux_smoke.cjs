@@ -990,6 +990,90 @@ async function exerciseCargo(page) {
   assert.deepEqual(reopened.document.cargo, restored.document.cargo);
 }
 
+async function exerciseCablesEnglish(page, capture = "") {
+  const language = async locale => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(locale);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await language('en');
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  const section = page.locator('#cable-panel');
+  await section.getByText('Cable guides and routes', {exact:true}).press('Enter');
+  const guideDialog = page.getByRole('dialog', {name:'Cable guide or port'});
+  const guideEntry = section.getByRole('button', {name:'Add guide', exact:true});
+  await guideEntry.press('Enter');
+  const kind = guideDialog.getByLabel('Type');
+  assert.equal(await kind.evaluate(el => el === document.activeElement), true);
+  assert.equal(await guideDialog.getByLabel('Tube', {exact:true}).locator('option:checked').textContent(), 'Down tube');
+  await guideDialog.getByLabel('Distance along tube (mm)').fill('132.5');
+  const guideDetails = guideDialog.getByText('Orientation and dimensions', {exact:true});
+  await guideDetails.press('Space');
+  const channels = guideDialog.getByLabel('Channels', {exact:true});
+  await channels.fill('5');
+  await guideDetails.press('Enter');
+  const saveGuide = guideDialog.getByRole('button', {name:'Save guide'});
+  await saveGuide.press('Enter');
+  assert.equal(await channels.isVisible(), true);
+  await channels.fill('2');
+  const withGuide = await editAndReadPreview(page, () => saveGuide.press('Enter'));
+  assert.equal(withGuide.document.cables.guides[0].channels, 2);
+  await guideDialog.waitFor({state:'hidden'});
+  const guide = section.getByRole('button', {name:'External guide · guida-1'});
+  assert.equal(await guide.evaluate(el => el === document.activeElement), true);
+  await section.getByText('Down tube · 132.5 mm', {exact:true}).waitFor();
+
+  await section.getByRole('button', {name:'Add route', exact:true}).press('Enter');
+  const routeDialog = page.getByRole('dialog', {name:'Cable route'});
+  await routeDialog.getByLabel('Purpose').selectOption({label:'Rear brake'});
+  const points = routeDialog.locator('#cable-waypoints > li');
+  assert.equal(await points.nth(0).locator('strong').textContent(), 'Point 1');
+  await points.nth(0).getByLabel('Reference').selectOption({label:'Guide channel'});
+  assert.equal(await points.nth(0).getByLabel('Guide', {exact:true}).locator('option:checked').textContent(), 'External guide · guida-1');
+  await points.nth(0).getByLabel('Channel', {exact:true}).selectOption('2');
+  await points.nth(1).getByLabel('X forward (mm)').fill('210');
+  await points.nth(1).getByLabel('Y left (mm)').fill('-80.5');
+  await points.nth(1).getByLabel('Z up (mm)').fill('185');
+  const routeDetails = routeDialog.getByText('Diameter and bend radius', {exact:true});
+  await routeDetails.press('Enter');
+  const diameter = routeDialog.getByLabel('Diameter (mm)', {exact:true});
+  await diameter.fill('7');
+  await routeDetails.press('Enter');
+  const saveRoute = routeDialog.getByRole('button', {name:'Save route'});
+  await saveRoute.press('Enter');
+  const error = routeDialog.getByRole('alert');
+  await error.filter({hasText:'Route percorso-1 is wider than its guide channel.'}).waitFor();
+  assert.equal(await error.evaluate(el => el === document.activeElement), true);
+  assert.equal(await diameter.isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), withGuide.document);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await routeDialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  if (capture) await routeDialog.screenshot({path:path.join(artifacts, `bikecraft-ux-cables-english-${capture}.png`)});
+  await diameter.fill('2');
+  const routed = await editAndReadPreview(page, () => saveRoute.press('Enter'));
+  const savedRoute = routed.document.cables.routes[0];
+  assert.deepEqual(savedRoute.waypoints, [{guide:'guida-1', channel:2}, [210,-80.5,185]]);
+  assert.equal(savedRoute.purpose, 'rear_brake');
+  await routeDialog.waitFor({state:'hidden'});
+  await section.getByText(/^Length .* mm$/).waitFor();
+  await language('it');
+  await section.getByRole('button', {name:'Freno posteriore · percorso-1'}).waitFor();
+  await section.getByText('Obliquo · 132,5 mm', {exact:true}).waitFor();
+  await language('en');
+  await guide.press('Enter');
+  await guideDialog.getByRole('button', {name:'Remove guide'}).press('Enter');
+  await guideDialog.getByRole('alert').filter({hasText:/A route uses this guide/}).waitFor();
+  await page.keyboard.press('Escape');
+  await guideDialog.waitFor({state:'hidden'});
+  assert.equal(await guide.evaluate(el => el === document.activeElement), true);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const saved = await download.path();
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(saved));
+  assert.deepEqual(reopened.document, routed.document);
+}
+
 async function exerciseCables(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   await page.locator('#accessories-panel > summary').press('Enter');
@@ -8023,6 +8107,13 @@ async function run() {
     await cablePage.goto(studioUrl.href);
     await waitUntilReady(cablePage);
     await exerciseCables(cablePage);
+    const cableEnglish = await browser.newPage({viewport:{width:720,height:500}});
+    cableEnglish.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cableEnglish);
+    await cableEnglish.goto(studioUrl.href);
+    await waitUntilReady(cableEnglish);
+    await exerciseCablesEnglish(cableEnglish, 'reflow');
+    await cableEnglish.close();
 
     const rackPage = await browser.newPage({viewport: {width: 390, height: 844}});
     rackPage.on('pageerror', (error) => pageErrors.push(error.message));

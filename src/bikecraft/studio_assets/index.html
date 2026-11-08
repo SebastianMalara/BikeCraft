@@ -748,54 +748,54 @@
     </form>
   </dialog>
   <dialog id="cable-guide-dialog" class="cable-dialog" aria-labelledby="cable-guide-title">
-    <h2 id="cable-guide-title">Guida o passaggio cavo</h2>
+    <h2 id="cable-guide-title" data-l10n="cables.guide.title">Guida o passaggio cavo</h2>
     <form>
       <div class="input-grid">
-        <label>Tipo<select name="kind" autofocus>
-          <option value="guide">Guida esterna</option><option value="stop">Fermaguaina</option><option value="port">Asola interna</option>
+        <label data-l10n="cables.guide.type">Tipo<select name="kind" autofocus>
+          <option value="guide" data-l10n="cables.kind.guide">Guida esterna</option><option value="stop" data-l10n="cables.kind.stop">Fermaguaina</option><option value="port" data-l10n="cables.kind.port">Asola interna</option>
         </select></label>
-        <label>Tubo<select name="tube"></select></label>
-        <label>Distanza lungo il tubo (mm)<input name="distance_mm" type="number" required min="0" max="2000" step="any"></label>
-        <label>Misura da<select name="reference"><option value="start">Inizio tubo</option><option value="end">Fine tubo</option></select></label>
+        <label data-l10n="cables.guide.tube">Tubo<select name="tube" aria-label="Tubo" data-l10n-aria-label="cables.guide.tube"></select></label>
+        <label data-l10n="cables.guide.distance">Distanza lungo il tubo (mm)<input name="distance_mm" type="number" required min="0" max="2000" step="any"></label>
+        <label data-l10n="cables.guide.reference">Misura da<select name="reference"><option value="start" data-l10n="cables.guide.start">Inizio tubo</option><option value="end" data-l10n="cables.guide.end">Fine tubo</option></select></label>
       </div>
       <details>
-        <summary>Orientamento e dimensioni</summary>
-        <p>0° lato trasmissione, 90° verso l’alto, 180° lato opposto.</p>
+        <summary data-l10n="cables.guide.dimensions">Orientamento e dimensioni</summary>
+        <p data-l10n="cables.guide.orientation">0° lato trasmissione, 90° verso l’alto, 180° lato opposto.</p>
         <div class="input-grid">
-          <label>Angolo sul tubo (°)<input name="clock_deg" type="number" required min="-180" max="180" step="any"></label>
-          <label>Lunghezza (mm)<input name="length_mm" type="number" required min="3" max="60" step="any"></label>
-          <label>Larghezza utile (mm)<input name="width_mm" type="number" required min="2" max="15" step="any"></label>
-          <label>Canali<input name="channels" type="number" required min="1" max="4" step="1"></label>
-          <label>Distanza dal tubo (mm)<input name="stand_off_mm" type="number" required min="0" max="20" step="any"></label>
+          <label data-l10n="cables.guide.clock">Angolo sul tubo (°)<input name="clock_deg" type="number" required min="-180" max="180" step="any"></label>
+          <label data-l10n="cables.guide.length">Lunghezza (mm)<input name="length_mm" type="number" required min="3" max="60" step="any"></label>
+          <label data-l10n="cables.guide.width">Larghezza utile (mm)<input name="width_mm" type="number" required min="2" max="15" step="any"></label>
+          <label data-l10n="cables.guide.channels">Canali<input name="channels" type="number" required min="1" max="4" step="1"></label>
+          <label data-l10n="cables.guide.standoff">Distanza dal tubo (mm)<input name="stand_off_mm" type="number" required min="0" max="20" step="any"></label>
         </div>
       </details>
       <p role="alert" hidden></p>
       <div class="actions">
-        <button data-cable-remove type="button">Rimuovi guida</button>
-        <button data-cable-close type="button">Annulla</button>
-        <button type="submit" class="primary">Salva guida</button>
+        <button data-cable-remove type="button" data-l10n="cables.guide.remove">Rimuovi guida</button>
+        <button data-cable-close type="button" data-l10n="common.cancel">Annulla</button>
+        <button type="submit" class="primary" data-l10n="cables.guide.save">Salva guida</button>
       </div>
     </form>
   </dialog>
   <dialog id="cable-route-dialog" class="cable-dialog" aria-labelledby="cable-route-title">
-    <h2 id="cable-route-title">Percorso cavo</h2>
-    <p>I punti si collegano in ordine. Usa punti liberi per impostare le curve senza spostare le guide.</p>
+    <h2 id="cable-route-title" data-l10n="cables.route.title">Percorso cavo</h2>
+    <p data-l10n="cables.route.help">I punti si collegano in ordine. Usa punti liberi per impostare le curve senza spostare le guide.</p>
     <form>
-      <label>Funzione<select name="purpose" autofocus></select></label>
+      <label data-l10n="cables.route.purpose">Funzione<select name="purpose" autofocus></select></label>
       <details>
-        <summary>Diametro e raggio di curva</summary>
+        <summary data-l10n="cables.route.dimensions">Diametro e raggio di curva</summary>
         <div class="input-grid">
-          <label>Diametro (mm)<input name="diameter_mm" type="number" required min="1" max="12" step="any"></label>
-          <label>Raggio richiesto (mm)<input name="bend_radius_mm" type="number" required min="5" max="200" step="any"></label>
+          <label data-l10n="cables.route.diameter">Diametro (mm)<input name="diameter_mm" type="number" required min="1" max="12" step="any"></label>
+          <label data-l10n="cables.route.radius">Raggio richiesto (mm)<input name="bend_radius_mm" type="number" required min="5" max="200" step="any"></label>
         </div>
       </details>
       <ol id="cable-waypoints"></ol>
-      <button id="cable-point-add" type="button">Aggiungi punto</button>
+      <button id="cable-point-add" type="button" data-l10n="cables.route.addPoint">Aggiungi punto</button>
       <p role="alert" hidden></p>
       <div class="actions">
-        <button data-cable-remove type="button">Rimuovi percorso</button>
-        <button data-cable-close type="button">Annulla</button>
-        <button type="submit" class="primary">Salva percorso</button>
+        <button data-cable-remove type="button" data-l10n="cables.route.remove">Rimuovi percorso</button>
+        <button data-cable-close type="button" data-l10n="common.cancel">Annulla</button>
+        <button type="submit" class="primary" data-l10n="cables.route.save">Salva percorso</button>
       </div>
     </form>
   </dialog>
@@ -888,10 +888,10 @@
     <button id="accessory-new" type="button" disabled data-l10n="attachment.entry">Aggiungi attacco</button>
     <ul id="accessory-list"></ul>
     <details id="cable-panel">
-      <summary>Guide e percorsi cavi</summary>
+      <summary data-l10n="cables.heading">Guide e percorsi cavi</summary>
       <div class="actions">
-        <button id="cable-guide-new" type="button" disabled>Aggiungi guida</button>
-        <button id="cable-route-new" type="button" disabled>Aggiungi percorso</button>
+        <button id="cable-guide-new" type="button" disabled data-l10n="cables.guide.add">Aggiungi guida</button>
+        <button id="cable-route-new" type="button" disabled data-l10n="cables.route.add">Aggiungi percorso</button>
       </div>
       <ul id="cable-list"></ul>
     </details>

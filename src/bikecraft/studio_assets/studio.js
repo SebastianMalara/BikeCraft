@@ -592,7 +592,8 @@ const cables = bindCables({
   guideDialog: $("#cable-guide-dialog"),
   routeDialog: $("#cable-route-dialog"),
   apply: (changes, onSuccess, onError) => commitProjectEdit(
-    "assembly.cables", {changes}, "Passaggi cavi aggiornati.", onSuccess, onError),
+    "assembly.cables", {changes}, {id:"cables.updated"}, onSuccess, onError),
+  reportFailure: error => status(error, true),
 });
 
 const rack = bindRack({
