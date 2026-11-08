@@ -779,15 +779,24 @@ def _bbox_error(a, b):
     return max(abs(x - y) for edge in ('min', 'max') for x, y in zip(a[edge], b[edge]))
 
 
-async def _certify_step_seatstays(call, geometry, original, reopened):
+async def _certify_step_straight_stays(call, geometry, original, reopened, miter_cuts):
     """Check the exact annulus only when the STEP kernel's volume disagrees."""
-    if geometry.get('rear_triangle'):
-        return {}
+    rear = geometry.get('rear_triangle')
+    if rear:
+        candidates = {
+            'rear_' + role:{'start':stay['start_mm'], 'end':stay['end_mm'],
+                            'od':stay['diameter_mm'], 'wall':stay['wall_mm']}
+            for role,stay in rear['stays'].items()
+            if len(stay['segments']) == 1 and stay['segments'][0]['kind'] == 'line'
+            and 'rear_' + role not in miter_cuts and not stay.get('dropout_flange')
+        }
+    else:
+        candidates = {side + '_seatstay_PROXY':stay
+                      for side,stay in geometry.get('study_proxies', {}).get('seatstays', {}).items()}
     proofs = {}
     native = {body['name']: body for body in original['bodies']}
     step_names = Counter(body['name'] for body in reopened['bodies'])
-    for side, stay in geometry.get('study_proxies', {}).get('seatstays', {}).items():
-        name = side + '_seatstay_PROXY'
+    for name, stay in candidates.items():
         source = native.get(name)
         if not source or source.get('kernel', {}).get('shells') != 1:
             continue
@@ -1070,7 +1079,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     try:
                         step_check = await verify_roundtrip(reopened)
                     except StepBodyMismatch:
-                        proofs = await _certify_step_seatstays(call, plan['geometry'], measurements, reopened)
+                        proofs = await _certify_step_straight_stays(call, plan['geometry'], measurements, reopened, miter_cuts)
                         if not proofs:
                             raise
                         step_check = await verify_roundtrip(reopened, volume_proofs=proofs)

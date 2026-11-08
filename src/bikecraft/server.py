@@ -524,6 +524,10 @@ def assembly_brakes(document: dict, changes: dict | None = None) -> dict:
     mount_setback_mm, boss_spacing_mm, pad_drop_mm, pad_gap_mm, pad_height_mm
     and pad_length_mm. The result includes shoe centers, fastener references,
     signed radial reach and alignment to the geometric rim band.
+    For a rear central rim brake, bridge_mount accepts bridge (seat_bridge or
+    chain_bridge), body_side (positive or negative) and optional hardware
+    measurements for the stud and recessed nut. Pass bridge_mount=null to
+    restore wheel-relative placement. Hardware checks are geometric only.
     Rotor inset is inboard from the left hub face. The caliper angle is measured
     from forward (+X) towards up (+Z). Bolt pitch is nominal; fit is not evaluated.
     """

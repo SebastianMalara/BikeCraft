@@ -540,7 +540,8 @@ drivetrainInspector.append(drivetrainPanel);
 const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
-    changes === null ? "Freno rimosso." : "Freno aggiunto.", undefined, (error) => brakes.setError(error.message));
+    changes === null ? "Freno rimosso." : Object.hasOwn(changes, "bridge_mount") ? "Montaggio del freno aggiornato." : "Freno aggiunto.",
+    undefined, (error) => brakes.setError(error.message));
 });
 const drivetrainDetails = $("#drivetrain-details");
 const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));

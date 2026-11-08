@@ -117,3 +117,91 @@ async def test_mixed_rim_mounts_solidcraft_and_step(tmp_path):
     checks = json.loads((Path(build['directory']) / 'validation.json').read_text())['brake_checks']
     assert len(checks) == 11 and all(check['passed'] for check in checks)
     assert Path(build['step']).read_text().startswith('ISO-10303-21')
+
+
+MEASURED = {
+    'stud_diameter_mm':5.5, 'stud_length_mm':12, 'stud_threaded_length_mm':10,
+    'nut_head_diameter_mm':7.9, 'nut_barrel_diameter_mm':5.7, 'nut_barrel_length_mm':4,
+    'nut_thread_depth_mm':9, 'min_engagement_mm':6, 'nut_bore_depth_mm':10,
+}
+
+
+def brake_on_rear_bridge(core, *, hardware=MEASURED):
+    document = core('project.new', {'preset':'gravel'})['document']
+    frame = core('project.rear_triangle', {'document':document})['document']
+    config = frame['geometry']['rear_triangle']
+    config['bridges'] = {'seat_bridge':{
+        'axle_to_hole_face_xz_mm':330, 'diameter_mm':16, 'normal_diameter_mm':10,
+        'wall_mm':1.5, 'rise_mm':8, 'brake_hole_diameter_mm':6,
+        'brake_nut_recess':{'side':'negative','diameter_mm':8.2,'depth_mm':1.15},
+    }}
+    frame = core('project.rear_triangle', {'document':frame,'configuration':config})['document']
+    mount = {'bridge':'seat_bridge','body_side':'positive'}
+    if hardware is not None:
+        mount['hardware'] = hardware
+    return core('assembly.brakes', {'document':frame,'changes':{
+        'rear':{'kind':'rim','bridge_mount':mount}}})['document']
+
+
+def test_central_caliper_uses_bridge_face_and_measured_hardware(core):
+    document = brake_on_rear_bridge(core)
+    solved = core('assembly.solve', {'document':document})
+    hole = solved['geometry']['rear_triangle']['bridges']['seat_bridge']['brake_hole']
+    brake = solved['brakes']['sides']['rear']
+    assert brake['mount_center_mm'] == hole['end_face_mm']
+    assert brake['mount_axis'] == hole['axis']
+    assert brake['fit'] == 'not_evaluated'
+    mounted = brake['bridge_mount']
+    assert mounted['status'] == 'attached'
+    assert mounted['body_face_to_nut_floor_mm'] == pytest.approx(8.85)
+    assert mounted['axle_to_body_face_xz_mm'] == pytest.approx(330)
+    fit = mounted['hardware_fit']
+    assert fit['status'] == 'within_declared_dimensions'
+    assert fit['stud_radial_clearance_mm'] == pytest.approx(.25)
+    assert fit['nut_barrel_radial_clearance_mm'] == pytest.approx(.15)
+    assert fit['nut_head_radial_clearance_mm'] == pytest.approx(.15)
+    assert fit['engagement_mm'] == pytest.approx(7.15)
+    assert fit['blind_bottom_clearance_mm'] == pytest.approx(2.85)
+    assert core('document.normalize', {'document':document})['document'] == document
+
+    for edits, status in [({'nut_head_diameter_mm':8.5}, 'interference'),
+                          ({'stud_length_mm':15.5}, 'interference'),
+                          ({'min_engagement_mm':8}, 'insufficient_engagement')]:
+        mount = {**document['brakes']['rear']['bridge_mount'], 'hardware':{**MEASURED, **edits}}
+        new = core('assembly.brakes', {'document':document,'changes':{'rear':{'bridge_mount':mount}}})['document']
+        solved = core('assembly.solve', {'document':new})
+        assert solved['brakes']['sides']['rear']['bridge_mount']['hardware_fit']['status'] == status
+
+
+def test_mount_reports_missing_references_and_recovers(core):
+    document = brake_on_rear_bridge(core, hardware=None)
+    mount = document['brakes']['rear']['bridge_mount']
+    for patch, status, fit in [
+        ({'bridge':'chain_bridge'}, 'missing_bridge', None),
+        ({'body_side':'negative'}, 'attached', 'nut_seat_on_brake_face'),
+        ({}, 'attached', 'hardware_unknown'),
+    ]:
+        changed = core('assembly.brakes', {'document':document,
+                       'changes':{'rear':{'bridge_mount':{**mount, **patch}}}})['document']
+        report = core('assembly.solve', {'document':changed})['brakes']['sides']['rear']['bridge_mount']
+        assert report['status'] == status
+        assert report.get('hardware_fit', {}).get('status') == fit
+    with pytest.raises(ValueError):
+        core('assembly.brakes', {'document':document,'changes':{'front':{'kind':'rim','bridge_mount':mount}}})
+    switched = core('assembly.brakes', {'document':document,
+                    'changes':{'rear':{'mount_family':'cantilever'}}})['document']
+    assert 'bridge_mount' not in switched['brakes']['rear']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
+async def test_bridge_mounted_brake_envelopes_survive_native_and_step(tmp_path):
+    document = AssemblyDocument.model_validate(brake_on_rear_bridge(native_runtime.run))
+    build = await build_assembly(document, root=tmp_path)
+    report = json.loads((Path(build['directory']) / 'validation.json').read_text())
+    names = {check['body'] for check in report['brake_checks'] if check['passed']}
+    assert len(names) == 5
+    for phase in ('native_roundtrip','step_roundtrip'):
+        checks = {row['body']:row for row in report[phase]['body_checks']}
+        assert names <= checks.keys()
+        assert checks['rear_seat_bridge']['brake_nut_recess_topology_passed']

@@ -1,8 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use super::caliper_bridge::BridgeMount;
+
 use crate::{
     assembly::Wheel,
+    geometry::{dot, sub},
     interfaces::{add, cross, distance, scale, Vector},
     CoreError, CoreResult,
 };
@@ -26,6 +29,8 @@ pub(super) struct RimSpec {
     pad_gap_mm: f64,
     pad_height_mm: f64,
     pad_length_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) bridge_mount: Option<BridgeMount>,
 }
 
 impl Default for RimSpec {
@@ -40,6 +45,7 @@ impl Default for RimSpec {
             pad_gap_mm: 1.5,
             pad_height_mm: 7.,
             pad_length_mm: 42.,
+            bridge_mount: None,
         }
     }
 }
@@ -71,6 +77,14 @@ impl RimSpec {
                 "Rim brake dimensions are out of bounds",
             ));
         }
+        if let Some(mount) = &self.bridge_mount {
+            if !matches!(self.mount_family, Mount::Central) {
+                return Err(CoreError::validation(
+                    "Bridge mounting is only available on a rear central rim brake",
+                ));
+            }
+            mount.validate()?;
+        }
         Ok(())
     }
 
@@ -79,10 +93,25 @@ impl RimSpec {
         side: &str,
         axle: Vector,
         wheel: &Wheel,
+        geometry: &Value,
         primitives: &mut Vec<Value>,
     ) -> Value {
         let (sn, cs) = self.angle_deg.to_radians().sin_cos();
-        let (radial, lateral, tangent) = ([cs, 0., sn], [0., 1., 0.], [-sn, 0., cs]);
+        let mut radial = [cs, 0., sn];
+        let lateral = [0., 1., 0.];
+        let (attachment, bridge_report) =
+            self.bridge_mount.as_ref().map_or((None, None), |config| {
+                let (attachment, report) = config.resolve(geometry, axle);
+                (attachment, Some(report))
+            });
+        if let Some(mount) = &attachment {
+            let [x, _, z] = mount.radial;
+            let length = x.hypot(z);
+            if length > 1e-8 {
+                radial = [x / length, 0., z / length];
+            }
+        }
+        let tangent = cross(radial, lateral);
         let bead = wheel.rim_bsd_mm / 2.;
         let pad_r = bead - self.pad_drop_mm;
         let pad_y = wheel.rim_width_mm / 2. + self.pad_gap_mm + 2.5;
@@ -98,7 +127,19 @@ impl RimSpec {
         } else {
             (wheel.tire_width_mm / 2. + 6.).max(pad_y + 4.)
         };
-        let mount = point(self.mount_radius_mm, 0., self.mount_setback_mm);
+        let free_mount = point(self.mount_radius_mm, 0., self.mount_setback_mm);
+        let mount = attachment.as_ref().map_or(free_mount, |a| a.face);
+        let mount_axis = attachment.as_ref().map_or(tangent, |a| a.outward);
+        let (body_radial, body_lateral, body_tangent) =
+            attachment.as_ref().map_or((radial, lateral, tangent), |a| {
+                let y = cross(a.outward, a.radial);
+                let sign = if dot(y, lateral) < 0. { -1. } else { 1. };
+                (a.radial, scale(y, sign), scale(a.outward, sign))
+            });
+        let reach = attachment
+            .as_ref()
+            .map_or(self.mount_radius_mm, |_| dot(sub(mount, axle), radial))
+            - pad_r;
         let mut mounts = Vec::new();
         let mut pads = Vec::new();
         for (sign, name) in [(1., "left"), (-1., "right")] {
@@ -110,7 +151,7 @@ impl RimSpec {
                 [self.pad_height_mm, 5., self.pad_length_mm],
                 [radial, lateral, tangent],
             ));
-            let start = point(self.mount_radius_mm, sign * arm_y, self.mount_setback_mm);
+            let start = add(mount, scale(body_lateral, sign * arm_y));
             let length = distance(pad, start);
             if length > 1e-8 {
                 let x = scale(add(pad, scale(start, -1.)), 1. / length);
@@ -139,9 +180,11 @@ impl RimSpec {
             mounts.push(mount);
             primitives.push(envelope(
                 format!("{side}_rim_bridge"),
-                mount,
+                attachment
+                    .as_ref()
+                    .map_or(mount, |a| add(mount, scale(a.outward, 7.))),
                 [8., 2. * arm_y + 6., 14.],
-                [radial, lateral, tangent],
+                [body_radial, body_lateral, body_tangent],
             ));
         }
         let track_inner = bead - wheel.rim_depth_mm;
@@ -152,13 +195,17 @@ impl RimSpec {
         } else {
             "overhang"
         };
-        json!({
-            "kind":"rim","mount_center_mm":mount,"bolt_centers_mm":mounts,"mount_axis":tangent,
+        let mut result = json!({
+            "kind":"rim","mount_center_mm":mount,"bolt_centers_mm":mounts,"mount_axis":mount_axis,
             "bolt_spacing_mm":paired.then_some(self.boss_spacing_mm),
             "pad_centers_mm":pads,"pad_radius_mm":pad_r,"rim_radial_band_mm":[track_inner,bead],
-            "signed_radial_reach_mm":self.mount_radius_mm - pad_r,"pad_rim_alignment":alignment,
+            "signed_radial_reach_mm":reach,"pad_rim_alignment":alignment,
             "fit":"not_evaluated"
-        })
+        });
+        if let Some(report) = bridge_report {
+            result["bridge_mount"] = report;
+        }
+        result
     }
 }
 

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .caliper_bridge import BridgeMount
+from .steering import dot
 from .geometry import add, cross, norm, scale, sub, unit
 from .models import StrictModel
 
@@ -19,6 +21,13 @@ class RimBrake(StrictModel):
     pad_gap_mm: float = Field(default=1.5, ge=0, le=12)
     pad_height_mm: float = Field(default=7, ge=3, le=16)
     pad_length_mm: float = Field(default=42, ge=20, le=70)
+    bridge_mount: BridgeMount | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def validate_mount(self):
+        if self.bridge_mount and self.mount_family != "central":
+            raise ValueError("Bridge mounting is only available on a rear central rim brake")
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -36,9 +45,16 @@ class RimBrake(StrictModel):
         return value
 
 
-def resolve_rim_brake(brake, side, axle, wheel, primitives):
+def resolve_rim_brake(brake, side, axle, wheel, geometry, primitives):
     a = math.radians(brake.angle_deg)
-    radial, lateral, tangent = [math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]
+    radial, lateral = [math.cos(a), 0, math.sin(a)], [0, 1, 0]
+    attachment, bridge_report = brake.bridge_mount.resolve(geometry, axle) if brake.bridge_mount else (None, None)
+    if attachment:
+        x, _, z = attachment[2]
+        length = math.hypot(x, z)
+        if length > 1e-8:
+            radial = [x/length, 0., z/length]
+    tangent = cross(radial, lateral)
     bead = wheel.rim_bsd_mm / 2
     pad_r = bead - brake.pad_drop_mm
     pad_y = wheel.rim_width_mm / 2 + brake.pad_gap_mm + 2.5
@@ -61,6 +77,17 @@ def resolve_rim_brake(brake, side, axle, wheel, primitives):
         box(role, scale(add(start, end), .5), [length, 6, 10], (x, y, cross(x, y)))
 
     mount = point(brake.mount_radius_mm, t=brake.mount_setback_mm)
+    reach = brake.mount_radius_mm - pad_r
+    mount_axis = tangent
+    body_center = mount
+    body_axes = (radial, lateral, tangent)
+    if attachment:
+        mount, mount_axis, body_radial = attachment
+        body_center = add(mount, scale(mount_axis, 7))
+        body_y = cross(mount_axis, body_radial)
+        sign = -1 if dot(body_y, lateral) < 0 else 1
+        body_axes = (body_radial, scale(body_y, sign), scale(mount_axis, sign))
+        reach = dot(sub(mount, axle), radial) - pad_r
     mounts = []
     pads = []
     paired = brake.mount_family == "cantilever"
@@ -69,7 +96,7 @@ def resolve_rim_brake(brake, side, axle, wheel, primitives):
         pad = point(pad_r, sign * pad_y)
         pads.append(pad)
         box("rim_pad_" + name, pad, [brake.pad_height_mm, 5, brake.pad_length_mm])
-        start = point(brake.mount_radius_mm, sign * arm_y, brake.mount_setback_mm)
+        start = add(mount, scale(body_axes[1], sign * arm_y))
         arm("rim_arm_" + name, start, pad)
         if paired:
             mounts.append(start)
@@ -78,15 +105,18 @@ def resolve_rim_brake(brake, side, axle, wheel, primitives):
                                    diameter_mm=8))
     if not paired:
         mounts.append(mount)
-        box("rim_bridge", mount, [8, 2 * arm_y + 6, 14])
+        box("rim_bridge", body_center, [8, 2 * arm_y + 6, 14], body_axes)
     track_inner = bead - wheel.rim_depth_mm
     pad_inner = pad_r - brake.pad_height_mm / 2
     pad_outer = math.hypot(pad_r + brake.pad_height_mm / 2, brake.pad_length_mm / 2)
-    return {
+    result = {
         "kind": "rim", "mount_center_mm": mount, "bolt_centers_mm": mounts,
-        "mount_axis": tangent, "bolt_spacing_mm": brake.boss_spacing_mm if paired else None,
+        "mount_axis": mount_axis, "bolt_spacing_mm": brake.boss_spacing_mm if paired else None,
         "pad_centers_mm": pads, "pad_radius_mm": pad_r, "rim_radial_band_mm": [track_inner, bead],
-        "signed_radial_reach_mm": brake.mount_radius_mm - pad_r,
+        "signed_radial_reach_mm": reach,
         "pad_rim_alignment": "within_envelope" if track_inner <= pad_inner + 1e-8 and pad_outer <= bead + 1e-8 else "overhang",
         "fit": "not_evaluated",
     }
+    if bridge_report is not None:
+        result['bridge_mount'] = bridge_report
+    return result

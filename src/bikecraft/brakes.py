@@ -29,6 +29,8 @@ class Brakes(StrictModel):
 
     @model_validator(mode="after")
     def validate_sides(self):
+        if isinstance(self.front, RimBrake) and self.front.bridge_mount:
+            raise ValueError("Bridge mounting is only available on a rear central rim brake")
         if isinstance(self.rear, DiscBrake) and self.rear.mount_family == "flat_thru":
             raise ValueError("Flat thru-bolt is a fork mounting pattern")
         return self
@@ -59,6 +61,8 @@ def apply_brake_changes(brakes, changes):
             # A family change seeds a new mount radius unless the same edit specifies one.
             if kind == "rim" and "mount_family" in patch and patch["mount_family"] != base.get("mount_family"):
                 base = {**base, "mount_radius_mm": defaults.mount_radius_mm}
+                if patch["mount_family"] == "cantilever":
+                    base.pop("bridge_mount", None)
             data[side] = {**base, **patch}
         else:
             raise ValueError("Brake side must be an object or null")
@@ -78,7 +82,7 @@ def resolve_brakes(brakes, geometry, wheels):
         axle = geometry["points"][side + "_axle"]
         wheel = getattr(wheels, side)
         if isinstance(brake, RimBrake):
-            parts[side] = resolve_rim_brake(brake, side, axle, wheel, primitives)
+            parts[side] = resolve_rim_brake(brake, side, axle, wheel, geometry, primitives)
             continue
         hub_left = wheel.hub_old_mm / 2
         rotor_y = hub_left - brake.rotor_inset_mm

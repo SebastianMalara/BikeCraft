@@ -2313,6 +2313,59 @@ async function exerciseRimBrakes(page) {
   const disc = await editAndReadPreview(page, () => kind.selectOption('disc'));
   assert.equal(disc.brakes.sides.rear.bolt_spacing_mm, 34);
   assert.equal(await drop.isVisible(), false);
+
+  const bridgeSource = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/bridge_miters.json');
+  const bridgeProject = JSON.parse(await fs.readFile(bridgeSource,'utf8'));
+  const withBridge = structuredClone(disc.document);
+  withBridge.frame.geometry.rear_triangle = bridgeProject.geometry.rear_triangle;
+  Object.assign(withBridge.frame.geometry.rear_triangle.bridges.seat_bridge, {
+    diameter_mm:16, wall_mm:1.5, rise_mm:8,
+    brake_nut_recess:{side:'negative', diameter_mm:8.2, depth_mm:1.15},
+  });
+  withBridge.brakes.rear = {kind:'rim'};
+  page.once('dialog', dialog => dialog.accept());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'freno-ponticello.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(withBridge)),
+  }));
+  await openPanel(page,'panel-drivetrain','Enter');
+  await panel.locator(':scope > summary').press('Space');
+  if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
+  const bridge = rear.getByText('Montaggio sul ponticello',{exact:true});
+  const bridgePanel = bridge.locator('xpath=..');
+  assert.equal(await bridgePanel.evaluate(node => node.open),false);
+  await bridge.press('Enter');
+  const reference = bridgePanel.getByLabel('Riferimento del freno posteriore');
+  await editAndReadPreview(page, () => reference.selectOption('chain_bridge'));
+  await bridgePanel.getByText(/Aggiungi il foro passante al ponticello/).waitFor();
+  const attached = await editAndReadPreview(page, () => reference.selectOption('seat_bridge'));
+  assert.deepEqual(attached.brakes.sides.rear.mount_center_mm,
+    attached.rear_triangle.bridges.seat_bridge.brake_hole.end_face_mm);
+  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)').isVisible(),false);
+  const face = bridgePanel.getByLabel('Faccia del freno',{exact:true});
+  await editAndReadPreview(page, () => face.selectOption('negative'));
+  await bridgePanel.getByText(/dado e il freno sono sulla stessa faccia/).waitFor();
+  await editAndReadPreview(page, () => face.selectOption('positive'));
+  await bridgePanel.getByText('Quote misurate di perno e dado',{exact:true}).press('Enter');
+  const apply = bridgePanel.getByRole('button',{name:'Applica quote perno e dado'});
+  await apply.press('Enter');
+  await bridgePanel.getByRole('alert').filter({hasText:'Completa tutte le quote'}).waitFor();
+  for (const [label,value] of [
+    ['Diametro perno (mm)','5.5'], ['Perno dalla faccia del freno (mm)','12'],
+    ['Filetto dal capo del perno (mm)','10'], ['Diametro testa del dado (mm)','7.9'],
+    ['Diametro corpo del dado (mm)','5.7'], ['Corpo del dado dal piano di appoggio (mm)','4'],
+    ['Filetto utile dall’imbocco del dado (mm)','9'], ['Presa minima richiesta (mm)','6'],
+    ['Profondità fino al fondo cieco (mm, se noto)','10'],
+  ]) {
+    await bridgePanel.getByLabel(label,{exact:true}).fill(value);
+  }
+  const measured = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(measured.brakes.sides.rear.bridge_mount.hardware_fit.status,'within_declared_dimensions');
+  await bridgePanel.getByText(/Presa 7,15 mm su 6 mm/).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await bridgePanel.screenshot({path:path.join(artifacts,'bikecraft-ux-caliper-bridge.png')});
+  const free = await editAndReadPreview(page, () => reference.selectOption(''));
+  assert.equal(free.brakes.sides.rear.bridge_mount,undefined);
+  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)').isVisible(),true);
 }
 
 async function exerciseHandlebarPosition(page) {

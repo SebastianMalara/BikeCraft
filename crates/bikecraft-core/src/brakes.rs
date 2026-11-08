@@ -8,6 +8,8 @@ use crate::{
     CoreError, CoreResult,
 };
 
+#[path = "caliper_bridge.rs"]
+mod caliper_bridge;
 #[path = "rim_brakes.rs"]
 mod rim_brakes;
 
@@ -81,8 +83,17 @@ fn coerce_side(value: &mut Value) {
         {
             fields.entry("mount_radius_mm").or_insert(json!(280));
         }
+        if let Some(hardware) = fields
+            .get_mut("bridge_mount")
+            .and_then(|mount| mount.get_mut("hardware"))
+            .and_then(Value::as_object_mut)
+        {
+            for value in hardware.values_mut() {
+                coerce_number(value);
+            }
+        }
         for (name, value) in fields {
-            if !["adapter", "mount_family", "kind"].contains(&name.as_str()) {
+            if !["adapter", "mount_family", "kind", "bridge_mount"].contains(&name.as_str()) {
                 coerce_number(value);
             }
         }
@@ -99,6 +110,12 @@ impl Brakes {
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if matches!(&self.front, Some(Brake::Tagged(TaggedBrake::Rim(b))) if b.bridge_mount.is_some())
+        {
+            return Err(CoreError::validation(
+                "Bridge mounting is only available on a rear central rim brake",
+            ));
+        }
         if matches!(&self.rear, Some(Brake::Disc(b)) if matches!(b.mount_family, MountFamily::FlatThru))
         {
             return Err(CoreError::validation(
@@ -190,6 +207,9 @@ impl Brakes {
                     .get("mount_family")
                     .is_some_and(|family| *family != pending["mount_family"])
             {
+                if edits["mount_family"] == "cantilever" {
+                    pending.as_object_mut().unwrap().remove("bridge_mount");
+                }
                 pending["mount_radius_mm"] = if edits["mount_family"] == "cantilever" {
                     json!(280)
                 } else {
@@ -224,7 +244,10 @@ impl Brakes {
             let b = match brake {
                 Brake::Disc(b) => b,
                 Brake::Tagged(TaggedBrake::Rim(b)) => {
-                    sides.insert(side.into(), b.resolve(side, axle, wheel, &mut primitives));
+                    sides.insert(
+                        side.into(),
+                        b.resolve(side, axle, wheel, geometry, &mut primitives),
+                    );
                     continue;
                 }
             };

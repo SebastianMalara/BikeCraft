@@ -285,7 +285,7 @@ def _main():
     p=sub.add_parser('front-end',help='Add and configure a generic fork and cockpit assembly')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
-    p=sub.add_parser('brakes', help='Add or edit front and rear disc brake study envelopes')
+    p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
     p=sub.add_parser('seating',help='Add or edit a generic saddle and rigid/dropper seatpost')

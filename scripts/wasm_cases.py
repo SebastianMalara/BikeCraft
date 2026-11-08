@@ -682,6 +682,16 @@ def main():
     documents['assembly_rear_bridge_nut_seat'] = nut_rear
     add('rear-bridge-nut-seat-edit', 'project.rear_triangle', nut_payload)
     add('rear-bridge-nut-seat', 'assembly.solve', {'document':nut_rear})
+    mount_payload = {'document':nut_rear, 'changes':{'rear':{'kind':'rim','bridge_mount':{
+        'bridge':'seat_bridge','body_side':'positive','hardware':{
+            'stud_diameter_mm':5.5,'stud_length_mm':12,'stud_threaded_length_mm':10,
+            'nut_head_diameter_mm':7.9,'nut_barrel_diameter_mm':5.7,'nut_barrel_length_mm':4,
+            'nut_thread_depth_mm':9,'min_engagement_mm':6,'nut_bore_depth_mm':10,
+        }}}}}
+    add('rear-caliper-bridge-edit','assembly.brakes',mount_payload)
+    attached_caliper = rear_document('assembly.brakes',mount_payload)
+    add('rear-caliper-bridge-solve','assembly.solve',{'document':attached_caliper})
+    documents['assembly_rear_caliper_bridge'] = attached_caliper
     rejected_nut = copy.deepcopy(nut_payload)
     rejected_nut['configuration']['bridges']['seat_bridge']['brake_nut_recess']['depth_mm'] = 2
     add('rear-bridge-nut-seat-too-deep', 'project.rear_triangle', rejected_nut)
