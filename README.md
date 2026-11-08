@@ -13,7 +13,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Studio con quote, blocchi, viste 2D e gruppi di controlli richiudibili. Ruote e avantreno generici con manubri flat/drop.
 - [Sella e reggisella rigido/dropper](docs/specs/seating-assembly.md) parametrici, corsa e posizione, quote dal BB e profondità d’inserimento esplicita. Modelli di studio, disponibili anche in CAD/STEP.
 - [Distinta, masse e baricentri](docs/specs/mass-bom.md) con fonti, quantità, varianti, limiti e dati mancanti espliciti. Report JSON/CSV legati alla revisione, senza ricavare il peso dai solidi generici.
-- [Libreria riutilizzabile](docs/specs/component-library.md) con 11 preset generici per 10 famiglie: estrazione, revisione, applicazione esplicita e scambio JSON; le quote di montaggio restano nel progetto.
+- [Libreria riutilizzabile](docs/specs/component-library.md) con 12 preset generici per 11 famiglie: estrazione, revisione, applicazione esplicita e scambio JSON; le quote di montaggio restano nel progetto.
 - Catalogo curato con **23 tubi Columbus** circolari e **5 schede componenti** Nordest, SEIDO, Ritchey, Bicycle Fabrication Supply e Paragon.
 - Centerline da reach, stack, angoli e lunghezze; scelta e orientamento dei tubi; taglio del grezzo conservando la posizione del butting.
 - Tubo orizzontale e obliquo cavi, con spessori variabili e transizioni lineari dichiarate. Non sono cilindri pieni.
@@ -21,7 +21,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - Piantone standard piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi standard sono **proxy**, non disegni OEM; il piantone personalizzato usa invece il profilo cavo dichiarato.
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build. [Aggiornamento da una revisione verificata](docs/specs/cad-revision-updates.md), con storia nativa conservata dove possibile e sostituzioni esplicite.
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
-- Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD; non legge direttamente `.bcad`.
+- Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD. Studio offre anche una [revisione delle quote supportate da file BCAD](docs/specs/bcad-import.md).
 - [Carro generico opzionale](docs/specs/rear-triangle.md) con quattro foderi, piani forcellini separati dall’OLD e slider; modelli e distanze restano di studio e non certificano componenti reali. Le prove dedicate CAD, MCP e browser sono passate; i risultati della suite sono dettagliati nel rapporto di parità.
 - Server MCP per agenti e CLI per l’uso manuale.
 - Datum orientati per BB, sterzo, asse posteriore e reggisella; posizionamento rigido dei componenti con rotazione e offset. Vedere [contratto delle interfacce](docs/INTERFACES.md).
@@ -29,6 +29,8 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 ## Avvio
 
 Richiede Python 3.11+ e il core Rust compilato; `solidcraft-cli` serve per costruire il CAD. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md). Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
+
+Per Mac Apple Silicon è disponibile la [build locale della wheel con core nativo e moduli browser](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64).
 
 ```sh
 python3.12 -m venv .venv
