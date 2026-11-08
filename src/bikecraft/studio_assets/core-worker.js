@@ -35,6 +35,7 @@ async function initialize({core, core_resources_json, core_resources_sha256}) {
         capabilities.generator_versions?.[key] === expected.generator_versions[key]) ||
       !operations.every((operation) => capabilities.operations?.includes(operation)) ||
       capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1 || capabilities.preview?.steering_animation !== 1 || capabilities.preview?.rider_animation !== 1 ||
+      typeof candidate.preview_switchable !== "function" ||
       !views.every((view) => capabilities.preview.views?.includes(view))) {
     candidate.free();
     throw new StartupError("La versione del motore di calcolo è incompatibile.");
@@ -88,7 +89,7 @@ async function exportFile(operation, payload) {
 }
 
 async function preview({operation, payload, documentJson, view, resultOnly}, id) {
-  if (documentJson !== undefined) return unwrap(engine.preview(documentJson, view));
+  if (documentJson !== undefined) return unwrap(engine.preview_switchable(documentJson, view));
   if (["studio.pdf", "studio.raster", "studio.dxf", "studio.batch", "studio.gif"].includes(operation)) return exportFile(operation, payload);
   if (operation === "studio.construction_fields") return unwrap(engine.construction_fields());
   if (operation === "studio.construction") return unwrap(engine.construction(JSON.stringify(payload)));
@@ -108,7 +109,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
     document = result.document;
     if (operation === "project.template.apply" && view === "cockpit" && !document.front_end) view = "side";
   }
-  return unwrap(engine.preview(JSON.stringify(document), view));
+  return unwrap(engine.preview_switchable(JSON.stringify(document), view));
 }
 
 self.addEventListener("message", async ({data: {id, revision, type, payload}}) => {

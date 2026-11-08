@@ -1,4 +1,4 @@
-import {bindMessage, decimal, signedDecimal, text} from "./i18n.js";
+import {bindMessage, decimal, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -47,6 +47,7 @@ const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
   onChange: values => {
     drawingParts.setDefaultGrid(values.canvas_grid);
+    translateDrawing(drawing.querySelector("svg"));
     syncControls();
     if (lastResult) {
       syncBoardMetrics(lastResult);
@@ -69,7 +70,7 @@ const makeRaster = (svg, settings) => drawingRequest("studio.raster", {svg, sett
 const drawingExport = bindDrawingExport({
   entry: $("#open-drawing-export"), dialog: $("#drawing-export-dialog"),
   download, makeRaster, current: currentDrawingExport, onCoreError: onExportCoreError,
-  makeDxf: (document, view) => drawingRequest("studio.dxf", {document, view}),
+  makeDxf: (project, view) => drawingRequest("studio.dxf", {document:project, view, language:preferences.current().ui_language}),
 });
 bindConstructionExport({
   dialog: $("#drawing-export-dialog"), current: () => documentState, download,
@@ -3151,6 +3152,7 @@ function render(result, resetInputs) {
   const pose = suspension ? ` · Compressione forcella ${suspension.compression_mm} mm` : "";
   groundInfo.textContent = result.ground ? `Altezza BB a terra ${result.ground.bb_height_mm.toFixed(1)} mm${pose}` : "";
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+  translateDrawing(drawing.querySelector("svg"));
   drawingView.render(renderedView, resetInputs);
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
@@ -4006,6 +4008,7 @@ $("#save").addEventListener("click", () => {
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
+  translateDrawing(svg, {forExport:true});
   for (const layer of svg.querySelectorAll('[data-plan-chainline][display="none"]')) layer.remove();
   const grid = svg.querySelector('rect[fill="url(#bike-grid)"]');
   if (drawing.dataset.grid === "hide" && grid?.getAttribute("display") === "none") {

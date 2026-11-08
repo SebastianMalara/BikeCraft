@@ -140,6 +140,7 @@ pub(crate) struct Style {
     pub overlay: bool,
     pub chainline: Option<super::PlanChainline>,
     pub language: Language,
+    pub switchable_labels: bool,
     units: Units,
     grid: bool,
 }
@@ -295,6 +296,7 @@ pub(crate) fn compose(
             overlay: false,
             chainline: None,
             language,
+            switchable_labels: false,
             units: settings.units,
             grid: settings.grid,
         };

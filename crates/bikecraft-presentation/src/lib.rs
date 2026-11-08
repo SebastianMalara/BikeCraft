@@ -259,6 +259,29 @@ pub enum PlanChainline {
     Mean,
 }
 
+// Studio keeps both variants on the affected SVG nodes for in-place language changes.
+fn drawing_copy(style: Style, [italian, english]: [&str; 2], attribute: &str) -> (String, String) {
+    let label = esc(style.language.choose(italian, english));
+    let switch = if style.switchable_labels {
+        format!(
+            r#" data-drawing-{attribute}-it="{}" data-drawing-{attribute}-en="{}""#,
+            esc(italian),
+            esc(english)
+        )
+    } else {
+        String::new()
+    };
+    (label, switch)
+}
+
+fn drawing_title(style: Style, labels: [&str; 2], name: &str) -> (String, String, String) {
+    let (aria, attributes) = drawing_copy(style, labels, "aria");
+    let italian = format!("{} · {name}", labels[0]);
+    let english = format!("{} · {name}", labels[1]);
+    let (title, copy) = drawing_copy(style, [&italian, &english], "text");
+    (aria, attributes, format!("<title{copy}>{title}</title>"))
+}
+
 fn plan_chainline(
     markup: &mut String,
     drive: &Value,
@@ -273,25 +296,20 @@ fn plan_chainline(
             PlanChainline::Active,
             "active",
             "selected",
-            style.language.choose(
+            [
                 "Linea catena della marcia attiva",
                 "Selected gear chainline",
-            ),
-            [
-                style.language.choose("Pignone", "Sprocket"),
-                style.language.choose("Corona", "Chainring"),
             ],
+            [["Pignone", "Sprocket"], ["Corona", "Chainring"]],
         ),
         (
             PlanChainline::Mean,
             "mean",
             "mean",
-            style
-                .language
-                .choose("Linea catena media", "Mean chainline"),
+            ["Linea catena media", "Mean chainline"],
             [
-                style.language.choose("Media pignoni", "Mean sprockets"),
-                style.language.choose("Media corone", "Mean chainrings"),
+                ["Media pignoni", "Mean sprockets"],
+                ["Media corone", "Mean chainrings"],
             ],
         ),
     ] {
@@ -314,12 +332,16 @@ fn plan_chainline(
             format!("{delta:+.1}")
         };
         extent = extent.max(label_y + 30.);
-        write!(markup, r##"<g data-plan-chainline="{mode}"{visibility}><title>{title}</title><line x1="{rear_x:.3}" y1="0" x2="0" y2="0" stroke="#7c4b2b" stroke-dasharray="6 5"/><g fill="#7c4b2b" font-family="system-ui" font-size="15">"##).unwrap();
+        let (title, title_copy) = drawing_copy(style, title, "text");
+        write!(markup, r##"<g data-plan-chainline="{mode}"{visibility}><title{title_copy}>{title}</title><line x1="{rear_x:.3}" y1="0" x2="0" y2="0" stroke="#7c4b2b" stroke-dasharray="6 5"/><g fill="#7c4b2b" font-family="system-ui" font-size="15">"##).unwrap();
         for (x, distance, label, label_x, anchor) in [
             (rear_x, rear, labels[0], rear_x + 14., "start"),
             (0., front, labels[1], -14., "end"),
         ] {
-            write!(markup, r##"<line x1="{x:.3}" y1="0" x2="{x:.3}" y2="{distance:.3}" stroke="#7c4b2b" stroke-width="1.5"/><circle cx="{x:.3}" cy="{distance:.3}" r="2.5"/><text x="{label_x:.3}" y="{label_y:.3}" text-anchor="{anchor}">{label} {distance:.1} mm</text>"##).unwrap();
+            let italian = format!("{} {distance:.1} mm", label[0]);
+            let english = format!("{} {distance:.1} mm", label[1]);
+            let (label, copy) = drawing_copy(style, [&italian, &english], "text");
+            write!(markup, r##"<line x1="{x:.3}" y1="0" x2="{x:.3}" y2="{distance:.3}" stroke="#7c4b2b" stroke-width="1.5"/><circle cx="{x:.3}" cy="{distance:.3}" r="2.5"/><text x="{label_x:.3}" y="{label_y:.3}" text-anchor="{anchor}"{copy}>{label}</text>"##).unwrap();
         }
         write!(
             markup,
@@ -401,13 +423,14 @@ fn rear_projection(
             let (x1, y1) = project(p(&hole["start_face_mm"]), side);
             let (x2, y2) = project(p(&hole["end_face_mm"]), side);
             let (x, y) = project(p(&hole["center_mm"]), side);
-            let hole_label = style.language.choose("Foro passante", "Through-hole");
-            write!(markup, r##"<g data-rear-bridge-hole="true"><title>{hole_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3}" cy="{y:.3}" r="1.3" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+            let (hole_label, copy) = drawing_copy(style, ["Foro passante", "Through-hole"], "text");
+            write!(markup, r##"<g data-rear-bridge-hole="true"><title{copy}>{hole_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d" stroke-dasharray="2 1"/><circle cx="{x:.3}" cy="{y:.3}" r="1.3" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
             if let Some(recess) = hole.get("nut_recess") {
                 let (x1, y1) = project(p(&recess["mouth_center_mm"]), side);
                 let (x2, y2) = project(p(&recess["floor_center_mm"]), side);
-                let nut_label = style.language.choose("Sede per il dado", "Nut recess");
-                write!(markup, r##"<g data-rear-bridge-nut-recess="true"><title>{nut_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d"/><circle cx="{x2:.3}" cy="{y2:.3}" r="1.1" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
+                let (nut_label, copy) =
+                    drawing_copy(style, ["Sede per il dado", "Nut recess"], "text");
+                write!(markup, r##"<g data-rear-bridge-nut-recess="true"><title{copy}>{nut_label}</title><path d="M {x1:.3} {y1:.3} L {x2:.3} {y2:.3}" stroke="#a75c2d"/><circle cx="{x2:.3}" cy="{y2:.3}" r="1.1" fill="white" stroke="#a75c2d"/></g>"##).unwrap();
             }
         }
         markup.push_str("</g>");
@@ -1240,18 +1263,14 @@ fn render(
             spec.seat_od,
             look.color("seat_tube", "#24392d"),
         ));
-        for (key, label) in [
+        for (key, labels) in [
             (
                 "seat_sleeve",
-                style
-                    .language
-                    .choose("Manicotto superiore del piantone", "Upper seat tube sleeve"),
+                ["Manicotto superiore del piantone", "Upper seat tube sleeve"],
             ),
             (
                 "seat_sleeve_lower",
-                style
-                    .language
-                    .choose("Manicotto inferiore del piantone", "Lower seat tube sleeve"),
+                ["Manicotto inferiore del piantone", "Lower seat tube sleeve"],
             ),
         ] {
             let Some(outline) = g[key]["outline_xz_mm"].as_array() else {
@@ -1266,7 +1285,8 @@ fn render(
                 .map(|(x, y)| format!("{x:.3},{y:.3}"))
                 .collect::<Vec<_>>()
                 .join(" ");
-            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title>{label}</title></polygon></g>"##).unwrap();
+            let (label, copy) = drawing_copy(style, labels, "text");
+            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title{copy}>{label}</title></polygon></g>"##).unwrap();
             tube_extents.extend(points);
         }
         tube_extents.extend(extra_tube_projection(&mut m, g, true, look));
@@ -1495,15 +1515,12 @@ fn render(
     };
     let bounds = layer.extend_viewbox(bounds);
     m.push_str(&layer.svg);
-    let title = if side {
-        style
-            .language
-            .choose("Profilo del telaio", "Frame side view")
+    let labels = if side {
+        ["Profilo del telaio", "Frame side view"]
     } else {
-        style
-            .language
-            .choose("Carro in pianta", "Rear triangle plan")
+        ["Carro in pianta", "Rear triangle plan"]
     };
+    let (aria, copy, title) = drawing_title(style, labels, &spec.name);
     let boxstr = bounds
         .iter()
         .map(|v| format!("{v:.3}"))
@@ -1514,7 +1531,7 @@ fn render(
     } else {
         drawing_grid(bounds, style.grid())
     };
-    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title>{grid}{m}</svg>",esc(&spec.name)), bounds[2], bounds[3]))
+    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{aria}\"{copy}>{title}{grid}{m}</svg>"), bounds[2], bounds[3]))
 }
 fn drawing_grid(bounds: [f64; 4], show_grid: bool) -> String {
     let [x, y, w, h] = bounds.map(pyfloat);
@@ -1584,22 +1601,27 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
         if group == "spacers" {
             group = "headset";
         }
-        let label = match group {
-            "headset" => style.language.choose("Serie sterzo", "Headset"),
-            "stem" => style.language.choose("Attacco", "Stem"),
-            _ => style.language.choose("Manubrio", "Handlebar"),
+        let labels = match group {
+            "headset" => ["Serie sterzo", "Headset"],
+            "stem" => ["Attacco", "Stem"],
+            _ => ["Manubrio", "Handlebar"],
         };
+        let (label, copy) = drawing_copy(style, labels, "text");
         let a = p(&c["start_mm"]);
         let b = p(&c["end_mm"]);
-        write!(m,"<g data-front-end=\"{}\" data-component=\"{}\"><polyline points=\"{:.3},{:.3} {:.3},{:.3}\" fill=\"none\" stroke=\"#718b7b\" stroke-width=\"{}\" stroke-linecap=\"round\"/><title>{label}</title></g>",esc(id),esc(group),a[0],-a[1],b[0],-b[1],pyfloat(n(&c["diameter_mm"]))).unwrap();
+        write!(m,"<g data-front-end=\"{}\" data-component=\"{}\"><polyline points=\"{:.3},{:.3} {:.3},{:.3}\" fill=\"none\" stroke=\"#718b7b\" stroke-width=\"{}\" stroke-linecap=\"round\"/><title{copy}>{label}</title></g>",esc(id),esc(group),a[0],-a[1],b[0],-b[1],pyfloat(n(&c["diameter_mm"]))).unwrap();
     }
     let (ly, ry) = (-l[1], -r[1]);
     let font = style.font(15.);
     let bar_width = style.length((l[1] - r[1]).abs(), 1);
     let stem_reach = style.length(bar[0] - stem[0], 1);
-    let width_label = style.language.choose("Larghezza", "Width");
-    let reach_label = style.language.choose("Avanc. attacco", "Stem reach");
-    write!(m,"<g data-view-part=\"dimensions\"><g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\">{width_label} {bar_width}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\">{reach_label} {stem_reach}</text></g></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
+    let width_it = format!("Larghezza {bar_width}");
+    let width_en = format!("Width {bar_width}");
+    let reach_it = format!("Avanc. attacco {stem_reach}");
+    let reach_en = format!("Stem reach {stem_reach}");
+    let (width_label, width_copy) = drawing_copy(style, [&width_it, &width_en], "text");
+    let (reach_label, reach_copy) = drawing_copy(style, [&reach_it, &reach_en], "text");
+    write!(m,"<g data-view-part=\"dimensions\"><g fill=\"none\" stroke=\"#657568\" stroke-width=\"1.5\"><path d=\"M {dx:.3} {ly:.3} V {ry:.3} M {:.3} {ly:.3} h 10 M {:.3} {ry:.3} h 10 M {:.3} {dy:.3} H {:.3} M {:.3} {:.3} v 10 M {:.3} {:.3} v 10\"/></g><g fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\"><text x=\"{:.3}\" y=\"{:.3}\"{width_copy}>{width_label}</text><text x=\"{:.3}\" y=\"{:.3}\" text-anchor=\"middle\"{reach_copy}>{reach_label}</text></g></g>",dx-5.,dx-5.,stem[0],bar[0],stem[0],dy-5.,bar[0],dy-5.,dx+8.,(ly+ry)/2.,(stem[0]+bar[0])/2.,dy+20.).unwrap();
     let (x0, x1, y1) = if style.scale.is_some() {
         let center = (stem[0] + bar[0]) / 2.;
         let half_label = font * (stem_reach.chars().count() + 15) as f64 / 2.;
@@ -1618,13 +1640,25 @@ fn cockpit(spec: &FrameSpec, f: &Value, style: Style) -> CoreResult<Drawing> {
     } else {
         format!("<rect x=\"{x0:.3}\" y=\"{y0:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"#f7faf6\"/>")
     };
-    let title = style.language.choose("Cockpit in pianta", "Cockpit plan");
-    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {w:.3} {h:.3}\" role=\"img\" aria-label=\"{title}\"><title>{title} · {}</title>{background}{m}</svg>",esc(&spec.name)),w,h))
+    let (aria, copy, title) =
+        drawing_title(style, ["Cockpit in pianta", "Cockpit plan"], &spec.name);
+    Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{x0:.3} {y0:.3} {w:.3} {h:.3}\" role=\"img\" aria-label=\"{aria}\"{copy}>{title}{background}{m}</svg>"),w,h))
 }
 
 /// Produce the same preview data as the studio, using only supplied resources.
 pub fn preview(document: &Value, view: &str, resources: &Resources) -> CoreResult<Value> {
     preview_inner(document, view, resources, None, Style::default())
+}
+
+/// Render a Studio preview whose labels can be switched without re-solving geometry.
+pub fn preview_switchable(
+    document: &Value,
+    view: &str,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut style = Style::default();
+    style.switchable_labels = true;
+    preview_inner(document, view, resources, None, style)
 }
 
 fn drawing_language(value: Option<&Value>) -> CoreResult<Language> {
@@ -1989,6 +2023,23 @@ mod tests {
                 .contains(" · Carro in pianta</title>"));
             assert_eq!(translated, original);
         }
+        let localized = preview_switchable(&assembly, "side", &resources).unwrap();
+        let svg = localized["svg"].as_str().unwrap();
+        assert!(svg.contains("data-drawing-aria-en=\"Frame side view\""));
+        assert!(svg.contains("data-drawing-text-en=\"Frame side view · Carro in pianta\""));
+        let dxf = dxf_source(
+            &json!({"document": assembly, "view": "cockpit", "language": "en"}),
+            &resources,
+        )
+        .unwrap();
+        assert!(dxf["svg"].as_str().unwrap().contains(">Stem reach "));
+        assert!(!dxf["svg"].as_str().unwrap().contains("data-drawing-text"));
+        let sheet = sheet::from_payload(
+            &json!({"document": assembly, "view": "cockpit", "settings": {"language": "en"}}),
+            &resources,
+        )
+        .unwrap();
+        assert!(sheet["svg"].as_str().unwrap().contains(">Stem reach "));
         let error = preview_in_language(&assembly, "side", &resources, Some(&json!("xx")), None)
             .unwrap_err();
         assert_eq!(error.path, "/payload/language");

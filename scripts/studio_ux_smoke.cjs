@@ -1747,7 +1747,7 @@ async function exerciseStudioEnglish(page) {
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const errors = Object.entries(messages).filter(([, {it, en}]) =>
       !it?.trim() || !en?.trim() || placeholders(it) !== placeholders(en)).map(([id]) => id);
-    for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title']) {
+    for (const attribute of ['data-l10n','data-l10n-aria-label','data-l10n-title','data-l10n-placeholder']) {
       for (const node of document.querySelectorAll('['+attribute+']')) {
         const id = node.getAttribute(attribute);
         if (!Object.hasOwn(messages,id)) errors.push(id);
@@ -1773,7 +1773,19 @@ async function exerciseStudioEnglish(page) {
   };
 
   assert.match(await page.locator('#wheelbase').textContent(),/\d,\d mm/);
-  await switchLanguage('en');
+  const svg = page.locator('#drawing > svg');
+  await page.locator('#drawing').press('Equal');
+  const zoom = await svg.getAttribute('viewBox');
+  await svg.evaluate(node => { window.__languageDrawing = node; });
+  await page.context().setOffline(true);
+  try {
+    await switchLanguage('en');
+    assert.equal(await svg.evaluate(node => node === window.__languageDrawing),true);
+    assert.equal(await svg.getAttribute('viewBox'),zoom);
+    assert.equal(await svg.getAttribute('aria-label'),'Frame side view');
+  } finally {
+    await page.context().setOffline(false);
+  }
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   await page.waitForFunction(() => document.activeElement === document.querySelector('#open-preferences'));
   assert.equal(await page.locator('#panel-geometry').getAttribute('open'),'');
@@ -1807,7 +1819,10 @@ async function exerciseStudioEnglish(page) {
     const dialog = page.getByRole('dialog',{name:'Export drawing'});
     const [svg] = await Promise.all([page.waitForEvent('download'),
       dialog.getByRole('button',{name:'Download SVG',exact:true}).press('Enter')]);
-    assert.match(await fs.readFile(await svg.path(),'utf8'),/<svg/);
+    const svgText = await fs.readFile(await svg.path(),'utf8');
+    assert.match(svgText,/aria-label="Frame side view"/);
+    assert.match(svgText,/xml:lang="en"/);
+    assert.doesNotMatch(svgText,/data-drawing-(?:aria|text)-/);
     await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
   } finally {
     await page.context().setOffline(false);
@@ -1831,7 +1846,50 @@ async function exerciseStudioEnglish(page) {
   await switchLanguage('it');
   await page.getByRole('button',{name:'Apri JSON',exact:true}).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'),'it');
+  assert.equal(await svg.getAttribute('aria-label'),'Profilo del telaio');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
+
+  await openPanel(page,'panel-cockpit','Enter');
+  const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
+  await editAndReadPreview(page, () => page.locator('[data-view="cockpit"]').press('Enter'));
+  await switchLanguage('en');
+  assert.equal(await svg.getAttribute('aria-label'),'Cockpit plan');
+  assert.match(await svg.textContent(),/Stem reach .* mm/);
+  const downloadDxf = async (ready) => {
+    await page.locator('#open-drawing-export').press('Enter');
+    const dialog = page.locator('#drawing-export-dialog');
+    await dialog.locator('#drawing-export-dxf summary').press('Enter');
+    const [dxf] = await Promise.all([page.waitForEvent('download'), dialog.locator('#export-dxf').press('Enter')]);
+    assert.equal(dxf.suggestedFilename(),'bikecraft-cockpit.dxf');
+    await dialog.getByRole('status').filter({hasText:ready}).waitFor();
+    await dialog.locator('#drawing-export-close').press('Enter');
+    return (await fs.readFile(await dxf.path(),'utf8')).split(/\n0\n(?=LWPOLYLINE\n|ENDSEC\n)/)
+      .filter(entity => entity.startsWith('LWPOLYLINE\n'));
+  };
+  const englishDxf = await downloadDxf('DXF ready.');
+  await switchLanguage('it');
+  const italianDxf = await downloadDxf('DXF pronto.');
+  const label = entity => entity.includes('\n8\nLABELS\n');
+  assert.ok(englishDxf.some(label) && italianDxf.some(label));
+  assert.notDeepEqual(englishDxf.filter(label),italianDxf.filter(label));
+  assert.deepEqual(englishDxf.filter(entity => !label(entity)),italianDxf.filter(entity => !label(entity)));
+  await switchLanguage('en');
+  await page.getByRole('button',{name:'Scaled drawing sheet',exact:true}).press('Enter');
+  const sheet = page.getByRole('dialog',{name:'Scaled drawing sheet'});
+  await sheet.getByText('Title block and grid',{exact:true}).press('Enter');
+  const sheetLanguage = sheet.getByLabel('Title block language');
+  assert.equal(await sheetLanguage.inputValue(),'it');
+  await sheetLanguage.selectOption('en');
+  await sheet.getByRole('button',{name:'Prepare sheet',exact:true}).press('Enter');
+  await sheet.getByRole('status').filter({hasText:/Sheet ready/}).waitFor();
+  assert.match(await sheet.locator('#sheet-preview').textContent(),/Stem reach/);
+  await sheet.getByText('Sheet collection',{exact:true}).press('Enter');
+  await sheet.getByRole('button',{name:'Add the current sheet',exact:true}).press('Enter');
+  await sheet.getByText('Sheet collection · 1 page',{exact:true}).waitFor();
+  await sheet.getByRole('button',{name:'Add the current sheet',exact:true}).press('Enter');
+  await sheet.getByText('Sheet collection · 2 pages',{exact:true}).waitFor();
+  await sheet.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
 }
 
 async function exerciseProjectTemplates(page) {

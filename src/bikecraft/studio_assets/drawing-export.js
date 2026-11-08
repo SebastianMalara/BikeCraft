@@ -1,3 +1,5 @@
+import {text} from "./i18n.js";
+
 export const imageTypes = {png:"image/png", jpg:"image/jpeg", bmp:"image/bmp"};
 
 export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, download, onCoreError}) {
@@ -27,7 +29,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
   function syncSize() {
     const {width_px:w, height_px:h} = outputSize();
     const fits = width.validity.valid && h >= 1 && h <= 6000 && w * h <= 20_000_000;
-    dimensions.textContent = fits ? w + " × " + h + " px" : "Scegli una dimensione entro 6.000 px per lato e 20 megapixel.";
+    dimensions.textContent = fits ? w + " × " + h + " px" : text("export.sizeLimit");
     save.disabled = pending || !fits;
     saveDxf.disabled = pending;
   }
@@ -58,12 +60,12 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     const ticket = opening;
     pending = true;
     syncSize();
-    dxfStatus.textContent = "Preparazione del DXF…";
+    dxfStatus.textContent = text("export.dxfPending");
     try {
       const bytes = await makeDxf(source.document, source.view);
       if (dialog.open && ticket === opening) {
         download(bytes, "application/dxf", "bikecraft-" + source.view + ".dxf");
-        dxfStatus.textContent = "DXF pronto.";
+        dxfStatus.textContent = text("export.dxfReady");
       }
     } catch (error) {
       if (dialog.open && ticket === opening) dxfStatus.textContent = error.message;
@@ -93,12 +95,12 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     pending = true;
     form.setAttribute("aria-busy", "true");
     for (const control of [scope, format, width, save, saveDxf]) control.disabled = true;
-    status.textContent = "Preparazione dell’immagine…";
+    status.textContent = text("export.imagePending");
     try {
       const bytes = await makeRaster(size.kind === "viewport" ? source.viewportSvg : source.svg, {format:type, size});
       if (dialog.open && ticket === opening) {
         download(bytes, imageTypes[type], "bikecraft-" + source.view + "." + type);
-        status.textContent = "Immagine pronta.";
+        status.textContent = text("export.imageReady");
       }
     } catch (error) {
       if (dialog.open && ticket === opening) status.textContent = error.message;

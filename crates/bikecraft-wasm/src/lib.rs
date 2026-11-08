@@ -42,6 +42,14 @@ impl Engine {
             });
         presentation_response(outcome)
     }
+    pub fn preview_switchable(&self, document_json: &str, view: &str) -> String {
+        let outcome = serde_json::from_str(document_json)
+            .map_err(|e| CoreError::new("invalid_request", "/document", e.to_string()))
+            .and_then(|document| {
+                bikecraft_presentation::preview_switchable(&document, view, &self.resources)
+            });
+        presentation_response(outcome)
+    }
     pub fn dxf_source(&self, payload_json: &str) -> String {
         let outcome = serde_json::from_str(payload_json)
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))

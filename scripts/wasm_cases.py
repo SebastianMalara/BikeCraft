@@ -1091,6 +1091,7 @@ def main():
     for label, document, view, settings in [
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
         ('mounted-cockpit', assembly, 'cockpit', {'paper':'letter','orientation':'portrait','grid':True}),
+        ('english-cockpit', assembly, 'cockpit', {'language':'en'}),
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
@@ -1113,8 +1114,9 @@ def main():
         'base64':pdf_result['result']['content_base64'],
     }
     dxf = []
-    for document, view in [(annotated, 'side'), (assembly, 'top')]:
-        payload = {'document':document,'view':view}
+    for document, view, options in [(annotated, 'side', {}), (assembly, 'top', {}),
+                                    (assembly, 'cockpit', {'language':'en'})]:
+        payload = {'document':document,'view':view,**options}
         native = native_execute({'contract_version':1,'operation':'studio.dxf','payload':payload})
         assert native['ok'], native
         dxf.append({'payload':payload,'native':native['result']})

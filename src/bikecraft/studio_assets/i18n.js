@@ -6,6 +6,7 @@ const formats = new Map();
 const attributes = [
   ["data-l10n-aria-label", "aria-label"],
   ["data-l10n-title", "title"],
+  ["data-l10n-placeholder", "placeholder"],
 ];
 
 export function text(id, values = {}) {
@@ -36,8 +37,25 @@ export function bindMessage(node, id, values) {
 export function setLanguage(next) {
   language = next === "en" ? "en" : "it";
   document.documentElement.lang = language;
-  for (const node of document.querySelectorAll("[data-l10n], [data-l10n-aria-label], [data-l10n-title]")) {
+  for (const node of document.querySelectorAll("[data-l10n], " + attributes.map(([binding]) => "[" + binding + "]").join(", "))) {
     translateNode(node);
+  }
+}
+
+export function translateDrawing(svg, {forExport = false} = {}) {
+  if (!svg?.hasAttribute("data-drawing-aria-it")) return;
+  svg.setAttribute("aria-label", svg.getAttribute("data-drawing-aria-" + language));
+  svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", language);
+  for (const node of svg.querySelectorAll("[data-drawing-text-it]")) {
+    node.textContent = node.getAttribute("data-drawing-text-" + language);
+    if (forExport) {
+      node.removeAttribute("data-drawing-text-it");
+      node.removeAttribute("data-drawing-text-en");
+    }
+  }
+  if (forExport) {
+    svg.removeAttribute("data-drawing-aria-it");
+    svg.removeAttribute("data-drawing-aria-en");
   }
 }
 
@@ -57,4 +75,14 @@ export function decimal(value, digits = 1) {
 
 export function signedDecimal(value, digits = 3) {
   return formatNumber(value, 0, digits, "always");
+}
+
+export function number(value, digits = 2) {
+  return formatNumber(value, 0, digits, "auto");
+}
+
+export function plural(id, count) {
+  const category = new Intl.PluralRules(language).select(count);
+  const variant = messages[id + "." + category] ? category : "other";
+  return text(id + "." + variant, {count:number(count, 0)});
 }
