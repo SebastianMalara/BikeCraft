@@ -35,6 +35,10 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_save` | document | Archiviazione locale idempotente, con nome, tipo, data e identificatore della revisione. [Contratto](specs/project-archive.md) |
 | `project_archive_list` | query, limit, before facoltativi | Metadati filtrati per nome, dal più recente, con cursore per la pagina successiva. |
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
+| `project_task_change_stem` | document, parameters, context, archive facoltativo | Propone il cambio di attacco manubrio e verifica lunghezza, angolo e spostamento del morsetto. |
+| `project_task_check_cage` | document, parameters, context, archive facoltativo | Verifica l’allineamento nominale di un portaborraccia rispetto agli attacchi. |
+| `project_task_import_yoke` | document, parameters, step_base64, context, archive facoltativo | Importa e misura uno yoke STEP in SolidCraft isolato. |
+| `project_task_get` | revision, include_step facoltativo | Riapre un rapporto di task e può restituire lo STEP originale. [Contratto](harnesses/project-tasks.md) |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note, livrea o impostazioni del ciclista. [Contratto](specs/project-templates.md) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
 | `project_rider` | document, configuration, phase_deg e include_frames opzionali | Calcola la postura sagittale e gli intervalli angolari campionati. Con `include_frames=true` restituisce anche le 72 pose ordinate del giro. [Studio](specs/rider-study.md) |

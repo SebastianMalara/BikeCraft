@@ -1,6 +1,7 @@
 """Private, immutable project snapshots shared by the local Studio, CLI and MCP."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import base64
 import hashlib
 import json
 import os
@@ -73,6 +74,13 @@ class ProjectArchive:
                         document BLOB NOT NULL
                     )
                 """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS task_runs (
+                        revision TEXT PRIMARY KEY,
+                        report BLOB NOT NULL,
+                        step BLOB
+                    )
+                """)
                 yield db
         except (OSError, sqlite3.Error) as exc:
             raise ArchiveUnavailable('Archivio locale non disponibile. Riprova.') from exc
@@ -138,3 +146,53 @@ class ProjectArchive:
         except ValueError as exc:
             raise ArchiveUnavailable('La revisione archiviata non è leggibile.') from exc
         return {'entry': _entry(row), 'document': document}
+
+    def save_task(self, report, step):
+        """Atomically archive a run and its optional original STEP."""
+        raw = json.dumps(report, ensure_ascii=False, sort_keys=True,
+                         separators=(',', ':'), allow_nan=False).encode('utf-8')
+        if len(raw) > 2_000_000:
+            raise ValueError('Task report exceeds the 2 MB archive limit.')
+        revision = _revision(raw)
+        self._verify_task_asset(report, step)
+        with self._database(create=True) as db:
+            cursor = db.execute("""
+                INSERT INTO task_runs(revision,report,step)
+                VALUES(?,?,?) ON CONFLICT(revision) DO NOTHING
+            """, (revision, raw, step))
+            if not cursor.rowcount:
+                stored = db.execute('SELECT report,step FROM task_runs WHERE revision = ?',
+                                    (revision,)).fetchone()
+                if stored['report'] != raw or stored['step'] != step:
+                    raise ArchiveUnavailable('Archived task failed integrity verification.')
+        return {'revision': revision, 'created': cursor.rowcount == 1, 'report': report}
+
+    @staticmethod
+    def _verify_task_asset(report, step):
+        digest = report['step_sha256']
+        if step is None:
+            if digest is None:
+                return
+        elif isinstance(step, bytes) and _revision(step) == digest:
+            return
+        raise ArchiveUnavailable('Archived STEP failed integrity verification.')
+
+    def get_task(self, revision, *, include_step=False):
+        """Read a run by its content fingerprint and verify report and STEP bytes."""
+        if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
+            raise ValueError('Invalid task revision.')
+        with self._database() as db:
+            row = None if db is None else db.execute(
+                'SELECT report,step FROM task_runs WHERE revision = ?', (revision,)).fetchone()
+        if row is None:
+            raise ArchiveNotFound('Task revision not found.')
+        raw = row['report']
+        if not isinstance(raw, bytes) or _revision(raw) != revision:
+            raise ArchiveUnavailable('Archived task failed integrity verification.')
+        report = json.loads(raw)
+        step = row['step']
+        self._verify_task_asset(report, step)
+        result = {'revision': revision, 'report': report}
+        if include_step and step is not None:
+            result['step_base64'] = base64.b64encode(step).decode('ascii')
+        return result

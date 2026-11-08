@@ -17,6 +17,7 @@ from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
 from .project_archive import ProjectArchive
+from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
 from . import native_runtime
 from .annotations import AnnotationList
 
@@ -449,6 +450,46 @@ def component_asset_verify(content_base64: str, metadata: dict) -> dict:
     from .asset_verification import verify_asset_bytes
     data = _supplied_bytes(content_base64)
     return verify_asset_bytes(data, metadata)
+
+
+@mcp.tool()
+async def project_task_change_stem(document: dict, parameters: StemChange,
+                                   context: TaskContext, archive: StrictBool = False) -> dict:
+    """Propose a stem change and verify its solved length, angle and clamp displacement.
+
+    Review the report before adopting its proposed document. Set archive=true
+    to retain both documents, evidence, decisions, assumptions and source notes.
+    """
+    return await run_task(document, parameters, context, archive=archive)
+
+
+@mcp.tool()
+async def project_task_check_cage(document: dict, parameters: CageCheck,
+                                  context: TaskContext, archive: StrictBool = False) -> dict:
+    """Check an existing generic cage's boss alignment and report measured errors.
+
+    This is a read-only check of the project's nominal geometry.
+    """
+    return await run_task(document, parameters, context, archive=archive)
+
+
+@mcp.tool()
+async def project_task_import_yoke(document: dict, parameters: YokeImport, step_base64: str,
+                                   context: TaskContext, archive: StrictBool = False) -> dict:
+    """Import a supplied self-contained millimetre STEP into isolated SolidCraft.
+
+    Checks a single closed solid against declared X/Y/Z dimensions. Set
+    archive=true to retain the original STEP with the project and report.
+    Source and licence statements are recorded as data. Import does not mount
+    the part in the frame or establish manufacturing compatibility.
+    """
+    return await run_task(document, parameters, context, archive=archive, step=_supplied_bytes(step_base64))
+
+
+@mcp.tool()
+def project_task_get(revision: str, include_step: StrictBool = False) -> dict:
+    """Retrieve an archived task by exact fingerprint and optionally return its original STEP."""
+    return ProjectArchive().get_task(revision, include_step=include_step)
 
 
 @mcp.tool()

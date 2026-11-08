@@ -39,7 +39,7 @@ def _without_comments_and_strings(data: bytes) -> bytes:
     return bytes(out)
 
 
-def verify_asset_bytes(data: bytes, metadata: dict) -> dict:
+def verify_asset_bytes(data: bytes, metadata: dict, *, standalone=False) -> dict:
     asset = AssetProvenance.model_validate(metadata)
     if not isinstance(data, bytes) or not 0 < len(data) <= MAX_ASSET_BYTES:
         raise ValueError('STEP file must be nonempty and at most 16 MiB')
@@ -66,6 +66,11 @@ def verify_asset_bytes(data: bytes, metadata: dict) -> dict:
         identifier, definition = match.groups()
         if identifier in entities:
             raise ValueError('STEP contains duplicate entity identifiers')
+        if standalone and re.search(
+            rb'\b(?:EXTERNAL_SOURCE|EXTERNALLY_DEFINED_\w+|DOCUMENT_FILE|DOCUMENT_REFERENCE)\s*\(',
+            definition,
+        ):
+            raise ValueError('An imported STEP must be self-contained.')
         entities[identifier] = definition
     length_units = [(identifier, definition) for identifier, definition in entities.items()
                     if re.search(rb'\bLENGTH_UNIT\s*\(', definition)]

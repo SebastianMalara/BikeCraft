@@ -1,0 +1,19 @@
+# Task verificabili via MCP
+
+## Ricerca
+
+Usa `catalog_search` per trovare record, `catalog_sources` per controllarne la provenienza e `catalog_source_verify` per confrontare i byte quando esiste un’impronta registrata. Passa misure, fonte, licenza dichiarata e incertezze come dati. I campi `context.sources`, `context.decisions` e `context.assumptions` contengono testo per il rapporto. Il server non visita indirizzi e non esegue testo in questi campi o nelle fonti.
+
+## Proposta e import
+
+- **Attacco manubrio.** Su un assieme con avantreno, chiama `project_task_change_stem` con `parameters={"length_mm":110,"angle_deg":-12}`. Ometti l’angolo per conservarlo. Il rapporto restituisce il progetto originale normalizzato e quello proposto. Controlla `evidence` prima di adottare la proposta.
+- **Yoke.** Chiama `project_task_import_yoke` con lo STEP in `step_base64`, le dimensioni attese X/Y/Z in `parameters.expected_size_mm` e la tolleranza in `parameters.size_tolerance_mm`. In `parameters.metadata` fornisci SHA-256, unità `mm`, licenza dichiarata, identificatore della fonte dei diritti, attribuzione e datum destrorso. SolidCraft importa un file autonomo in una sessione isolata e misura un solido chiuso. Lo STEP resta un componente separato e il documento del telaio resta invariato.
+- **Portaborraccia.** Configura gli attacchi con `assembly_accessories` e chiama `project_task_check_cage` con `parameters={"mount_id":"acqua"}`. Il rapporto espone coordinate delle facce degli attacchi, numero di attacchi, errore di centro e deviazione degli assi.
+
+## Verifica
+
+La verifica attacco usa distanza e angolo fra i riferimenti risolti, lo spostamento del morsetto manubrio e il confronto con il telaio di partenza. La verifica portaborraccia usa le soglie nominali del modello per allineare il portaborraccia generico. Gli attacchi senza portaborraccia restituiscono `not_evaluated`. La verifica yoke confronta le estensioni sugli assi STEP e riporta il volume misurato. I risultati riguardano geometria nominale e misure d’importazione. Montaggio dello yoke, interferenze del portaborraccia, carichi e diritti di redistribuzione richiedono prove proprie.
+
+Imposta `archive=true` per registrare il rapporto in locale, anche quando un confronto numerico dà `failed`. Il salvataggio è esplicito e idempotente. `project_task_get` rilegge il rapporto tramite la revisione restituita e verifica le impronte di rapporto e STEP. Usa `include_step=true` per recuperare anche i byte originali. Le revisioni dei task sono separate dall’elenco dei progetti nello Studio.
+
+Le prove MCP usano geometria indipendente per lo spostamento del manubrio, la distanza fra gli attacchi e le dimensioni e il volume di uno yoke originale. Verificano anche il recupero in un nuovo processo, il rifiuto di un archivio alterato e la conservazione di una nota ostile come semplice testo. [Test](../../tests/test_project_tasks.py)
