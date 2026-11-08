@@ -1564,7 +1564,7 @@ function adjustDrivetrainRows(key, removed) {
   const change = {[key]: rows, [part.selection]: selected};
   commitProjectEdit("project.geometry", {drivetrain_changes: change}, "Trasmissione aggiornata.", () => {
     selectDrivetrain(part.component, true);
-    part.rows[nextRow].teeth.focus();
+    part.rows[nextRow].controls.teeth.focus();
   });
 }
 
@@ -1575,6 +1575,63 @@ for (const [key, part] of Object.entries(drivetrainParts)) {
     if (section.open) selectDrivetrain(part.component);
   });
   section.querySelector("[data-add-drivetrain]").addEventListener("click", () => adjustDrivetrainRows(key));
+}
+
+function chainringBoltFields(index) {
+  const panel = document.createElement("details");
+  panel.className = "advanced-controls";
+  panel.dataset.chainringBolts = index;
+  const summary = document.createElement("summary");
+  summary.textContent = "Teste dei bulloni";
+  const toggle = document.createElement("label");
+  const enabled = document.createElement("input");
+  enabled.type = "checkbox";
+  toggle.append(enabled, " Modella teste lato telaio");
+  const help = document.createElement("p");
+  help.textContent = "Le teste partono dalla faccia interna della corona. Sostituisci i valori di studio con le misure della tua guarnitura.";
+  const grid = document.createElement("div");
+  grid.className = "input-grid";
+  const defaults = {count: 4, bolt_circle_mm: 64, head_diameter_mm: 10, inward_projection_mm: 3, phase_offset_deg: 0};
+  const inputs = Object.fromEntries([
+    ["count", "Numero di teste", 2, 8],
+    ["bolt_circle_mm", "Ø giro bulloni (mm)", .1, 200],
+    ["head_diameter_mm", "Ø testa (mm)", .1, 30],
+    ["inward_projection_mm", "Sporgenza verso il telaio (mm)", .1, 30],
+    ["phase_offset_deg", "Angolo dalla pedivella destra (°)", -360, 360],
+  ].map(([key, title, min, max]) => {
+    const input = document.createElement("input");
+    input.type = "number";
+    grid.append(drivetrainField(`drivetrain-ring-${index}-bolt-${key}`, title, input));
+    input.min = min;
+    input.max = max;
+    if (key === "count") input.step = "1";
+    return [key, input];
+  }));
+  function availability() {
+    help.hidden = grid.hidden = !enabled.checked;
+    for (const input of Object.values(inputs)) input.disabled = !enabled.checked;
+  }
+  enabled.addEventListener("input", () => {
+    availability();
+    scheduleUpdate(true, enabled);
+  });
+  panel.append(summary, toggle, help, grid);
+  return {
+    panel,
+    sync(saved) {
+      enabled.checked = Boolean(saved);
+      for (const [key, input] of Object.entries(inputs)) {
+        const value = (saved ?? defaults)[key];
+        if (input.valueAsNumber !== value || input.validity.badInput) input.value = value;
+      }
+      availability();
+    },
+    read() {
+      return enabled.checked
+        ? Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.valueAsNumber]))
+        : undefined;
+    },
+  };
 }
 
 function syncDrivetrainRows(key, items) {
@@ -1620,13 +1677,18 @@ function syncDrivetrainRows(key, items) {
       remove.dataset.removeDrivetrain = key;
       remove.setAttribute("aria-label", "Rimuovi " + legend.textContent.toLowerCase());
       remove.addEventListener("click", () => adjustDrivetrainRows(key, index));
-      group.append(legend, grid, envelope, remove);
+      const bolts = key === "chainrings" ? chainringBoltFields(index) : null;
+      group.append(legend, grid, envelope);
+      if (bolts) group.append(bolts.panel);
+      group.append(remove);
       container.append(group);
-      return controls;
+      return {controls, bolts};
     });
   }
   for (const [index, item] of items.entries()) {
-    for (const [key, input] of Object.entries(part.rows[index])) {
+    const {controls, bolts} = part.rows[index];
+    bolts?.sync(item.bolt_heads);
+    for (const [key, input] of Object.entries(controls)) {
       const value = input.value === "" ? undefined : input.valueAsNumber;
       if (value !== item[key] || input.validity.badInput) input.value = item[key] ?? "";
     }
@@ -1719,11 +1781,21 @@ function drivetrainChanges() {
     .map(([key, input]) => [key, Number(input.value)])
     .filter(([key, value]) => value !== current[key]));
   for (const [key, part] of Object.entries(drivetrainParts)) {
-    const rows = part.rows.map((controls) => Object.fromEntries(
-      Object.entries(controls)
-        .filter(([name, input]) => name !== "outer_diameter_mm" || input.value !== "" || input.validity.badInput)
-        .map(([name, input]) => [name, input.valueAsNumber])));
-    if (rows.some((row, index) => Object.keys(part.rows[index]).some((name) => row[name] !== current[key][index][name]))) {
+    const rows = part.rows.map(({controls, bolts}) => {
+      const row = Object.fromEntries(Object.entries(controls)
+        .filter(([, input]) => input.required || input.value !== "")
+        .map(([name, input]) => [name, input.valueAsNumber]));
+      const heads = bolts?.read();
+      if (heads) row.bolt_heads = heads;
+      return row;
+    });
+    if (rows.some((row, index) => {
+      const saved = current[key][index];
+      const heads = row.bolt_heads;
+      return Object.keys(part.rows[index].controls).some((name) => row[name] !== saved[name])
+        || Boolean(heads) !== Boolean(saved.bolt_heads)
+        || Object.keys(heads ?? {}).some((name) => heads[name] !== saved.bolt_heads?.[name]);
+    })) {
       changes[key] = rows;
     }
   }
@@ -2133,6 +2205,9 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Adjacent chainring bolt heads overlap or touch") {
+    return "Le teste dei bulloni si toccano. Controlla il diametro delle teste, il giro bulloni e il loro numero.";
+  }
   if (message === "Sprocket outer diameter must cover its pitch circle") {
     return "Il diametro esterno deve coprire la circonferenza primitiva. Controlla diametro, denti e passo della catena.";
   }

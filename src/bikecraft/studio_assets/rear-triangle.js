@@ -224,6 +224,11 @@ function targetName(row) {
     const [, type, index] = match;
     return (type === "chainring" ? "Corona " : "Pignone ") + (Number(index) + 1) + " · diametro esterno";
   }
+  if (row.target_kind === "chainring_bolt_sweep") {
+    const index = /^chainring_(\d+)_bolt_sweep$/.exec(row.target_id)?.[1];
+    return index === undefined ? "Teste dei bulloni · giro completo"
+      : "Corona " + (Number(index) + 1) + " · teste dei bulloni, giro completo";
+  }
   if (row.target_kind === "crank_proxy" || row.target_kind === "crank_sweep") {
     const scope = row.target_kind === "crank_sweep" ? "giro completo" : "posizione attuale";
     const name = row.target_id.startsWith("cranks") ? "Pedivelle"

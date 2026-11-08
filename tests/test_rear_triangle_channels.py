@@ -58,6 +58,9 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             mounted=(await call('assembly_drivetrain',{'document':frame}))['document']
             rings = copy.deepcopy(mounted['drivetrain']['chainrings'])
             rings[0]['outer_diameter_mm'] = 180
+            rings[1]['bolt_heads'] = {
+                'count':4,'bolt_circle_mm':64,'head_diameter_mm':10,'inward_projection_mm':3,
+            }
             mounted=(await call('assembly_drivetrain',{'document':mounted,'changes':{'chainrings':rings}}))['document']
             config=copy.deepcopy(mounted['frame']['geometry']['rear_triangle'])
             config['dropouts'].update(mode='slider',slider_min_mm=-5,slider_max_mm=5,
@@ -85,6 +88,10 @@ async def test_llm_can_discover_edit_inspect_and_recover_over_stdio(tmp_path):
             outer = [row for row in rear['clearance']['rows'] if row['target_kind']=='sprocket_outer_envelope']
             assert {(row['stay_id'],row['target_id']) for row in outer} == {
                 ('chain_left','chainring_0_outer'),('chain_drive','chainring_0_outer'),
+            }
+            bolts = [row for row in rear['clearance']['rows'] if row['target_kind']=='chainring_bolt_sweep']
+            assert {(row['stay_id'],row['target_id']) for row in bolts} == {
+                ('chain_left','chainring_1_bolt_sweep'),('chain_drive','chainring_1_bolt_sweep'),
             }
             assert all(row['pose']=='full crank revolution' and row['lower_mm'] is not None
                        for row in revolutions)

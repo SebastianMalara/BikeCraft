@@ -63,6 +63,8 @@ Scegliendo un fodero basso, **Ingombri di studio** mostra **Posizione attuale** 
 
 In **Trasmissione**, **Ingombro esterno** parte chiuso su ogni corona e pignone. Il diametro facoltativo può essere cancellato. Una quota minore del diametro primitivo mantiene il valore modificabile e mostra un errore. **Ingombri di studio** nel carro distingue le righe **diametro esterno** da **circonferenza primitiva**. [Contratto](drivetrain-assembly.md#diametro-esterno-per-la-luce-dal-carro)
 
+**Teste dei bulloni** parte chiuso per ogni corona. L’interruttore attiva il modello e mostra le quote. Studio spiega da quale faccia parte la sporgenza. Se due teste si toccano, il messaggio mantiene il campo editabile. Il carro mostra il giro completo nel dettaglio **Ingombri di studio**. [Contratto](drivetrain-assembly.md#teste-dei-bulloni-della-corona)
+
 In **Foderi e percorso**, il dettaglio **Flangia al forcellino** parte chiuso e riguarda solo il fodero selezionato. L’angolo si legge con 0° in avanti e +90° in alto. Il diametro vuoto usa l’eventuale cilindro comune. Un errore riapre il dettaglio sul fodero interessato. Nel dialogo di studio il profilo fuori settore mantiene visibile la causa e sospende il download. La distinta espone il motivo nel dettaglio del fodero. [Contratto](miter-templates.md#dime-lato-forcellino)
 
 Il dialogo distingue il superamento dell’angolo dal contatto con un limite laterale. Nel secondo caso indica i limiti Y e l’attacco del fodero da ricontrollare. Il download si riattiva dopo un nuovo calcolo valido. [Contratto](miter-templates.md#dime-lato-forcellino)

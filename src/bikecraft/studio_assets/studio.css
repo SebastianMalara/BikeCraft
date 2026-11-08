@@ -116,6 +116,8 @@ input[readonly] { background: #edf2ed; color: var(--muted); }
 .drivetrain-row { margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
 .drivetrain-row legend { padding: 0; font-weight: 650; }
 .drivetrain-row .input-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; margin-bottom: 6px; }
+[data-chainring-bolts] > label { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+[data-chainring-bolts] > label input { width: auto; margin: 0; accent-color: #24533d; }
 .drivetrain-table-scroll { max-width: 100%; overflow-x: auto; }
 .drivetrain-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .drivetrain-table caption { padding: 4px 0 8px; color: var(--muted); text-align: left; }

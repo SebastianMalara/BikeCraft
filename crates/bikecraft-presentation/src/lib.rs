@@ -842,7 +842,8 @@ fn mechanical_projection(
                 extent.extend(vertices);
             }
             Some(kind @ ("annulus" | "cylinder"))
-                if matches!(family, "accessory" | "pump" | "rack" | "cable-guide") =>
+                if matches!(family, "accessory" | "pump" | "rack" | "cable-guide")
+                    || (family == "drivetrain" && !side && id.starts_with("chainring_bolt_")) =>
             {
                 let (axis, ends, radius) = if kind == "annulus" {
                     let axis = p(&c["axis"]);

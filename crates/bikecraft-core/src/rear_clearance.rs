@@ -274,7 +274,22 @@ pub fn analyze(rear: &Value, wheel: Option<&Value>, drive: Option<&Value>) -> Va
             }
         }
     }
-    json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.","rows":rows})
+    if let Some(sweeps) = drive.and_then(|d| d["chainring_bolt_sweeps"].as_array()) {
+        for target in sweeps {
+            for name in ["chain_left", "chain_drive"] {
+                rows.push(row(
+                    &stays[name],
+                    name,
+                    target["id"].as_str().unwrap(),
+                    "chainring_bolt_sweep",
+                    Some(target),
+                    "Annular sweep of the declared cylindrical heads on the inboard chainring face.",
+                    "full crank revolution",
+                ));
+            }
+        }
+    }
+    json!({"metric":"stay_centerline_to_modeled_solid_minus_stay_radius","method":"Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.","limitations":"A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Rotation checks cover the modeled crank arms and declared bolt heads. Tooth shape and other motion are not evaluated.","rows":rows})
 }
 
 #[cfg(test)]

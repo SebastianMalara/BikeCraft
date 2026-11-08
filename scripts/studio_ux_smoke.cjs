@@ -5304,7 +5304,8 @@ async function exerciseRearEnvelope(page) {
   await openPanel(page,'panel-drivetrain','Enter');
   const rings = page.locator('#drivetrain-chainrings');
   if (await rings.getAttribute('open') === null) await rings.locator(':scope > summary').press('Enter');
-  const ringEnvelope = rings.getByRole('group',{name:'Corona 1',exact:true}).locator('details');
+  const ringEnvelope = rings.getByRole('group',{name:'Corona 1',exact:true}).locator('details')
+    .filter({has:page.getByText('Ingombro esterno',{exact:true})});
   assert.equal(await ringEnvelope.getAttribute('open'),null);
   await ringEnvelope.locator('summary').press('Enter');
   const diameter = ringEnvelope.getByLabel('Diametro esterno (mm, se noto)');
@@ -5323,6 +5324,27 @@ async function exerciseRearEnvelope(page) {
   const cleared = await editAndReadPreview(page, () => diameter.fill(''));
   assert.equal(cleared.document.drivetrain.chainrings[0].outer_diameter_mm,undefined);
   assert.equal(cleared.rear_triangle.clearance.rows.some(row => row.target_kind === 'sprocket_outer_envelope'),false);
+
+  const bolts = rings.locator('[data-chainring-bolts="0"]');
+  assert.equal(await bolts.getAttribute('open'),null);
+  await bolts.locator('summary').press('Enter');
+  const enabled = bolts.getByLabel('Modella teste lato telaio');
+  const mounted = await editAndReadPreview(page, () => enabled.press('Space'));
+  assert.equal(mounted.document.drivetrain.chainrings[0].bolt_heads.count,4);
+  assert.equal(await page.locator('#drawing [data-drivetrain-part^="chainring_bolt_0_"]').count(),4);
+  const bcd = bolts.getByLabel('Ø giro bulloni (mm)',{exact:true});
+  await bcd.fill('8');
+  await page.locator('#drivetrain-error').filter({hasText:/Le teste dei bulloni si toccano/}).waitFor();
+  await editAndReadPreview(page, () => bcd.fill('74'));
+  await assertNoHorizontalOverflow(page);
+  await bolts.screenshot({path:path.join(artifacts,'bikecraft-ux-chainring-bolts.png')});
+  await openPanel(page,'panel-tubes','Enter');
+  if (await clearance.getAttribute('open') === null) await clearance.locator('summary').press('Enter');
+  assert.equal(await rows.filter({hasText:'Corona 1 · teste dei bulloni, giro completo'}).count(),1);
+  await openPanel(page,'panel-drivetrain','Enter');
+  const removed = await editAndReadPreview(page, () => enabled.press('Space'));
+  assert.equal(removed.document.drivetrain.chainrings[0].bolt_heads,undefined);
+  assert.equal(await page.locator('#drawing [data-drivetrain-part^="chainring_bolt_0_"]').count(),0);
 }
 
 async function exerciseRearTriangle(page) {

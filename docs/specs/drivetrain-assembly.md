@@ -38,6 +38,14 @@ Il diametro facoltativo `outer_diameter_mm` vive nella voce di `chainrings` o `c
 
 La CLI accetta il campo in `drivetrain --changes` e restituisce il report con `assembly-solve`. Via MCP si usa lo stesso campo in `assembly_drivetrain`, seguito da `assembly_solve`. Le righe `sprocket_outer_envelope` riportano gli intervalli e il punto campionato. [Prove](../../tests/test_rear_clearance.py) · [Contratto carro](rear-triangle.md#distanze-di-studio)
 
+## Teste dei bulloni della corona
+
+In **Trasmissione → Corone della guarnitura**, apri **Teste dei bulloni** sulla corona che porta le teste e attiva **Modella teste lato telaio**. Sostituisci i valori di studio con le quote del componente. Il giro bulloni è il diametro fra i centri delle teste. Il modello dispone da due a otto teste identiche ed equidistanti. La prima testa segue la pedivella destra più l’angolo impostato, positivo verso l’alto quando la pedivella punta in avanti. La sporgenza parte dalla faccia interna della corona, a `Y = −chainline_mm + thickness_mm/2`, e procede verso +Y.
+
+Studio e il CAD mostrano cilindri separati nella fase corrente. In **Carro e forcellini → Ingombri di studio** l’anello percorso dalle teste in un giro completo è valutato contro ciascun fodero basso. Il risultato è indipendente dalla fase. L’anello ha raggio interno pari a metà della differenza tra diametro del giro e diametro testa e raggio esterno pari a metà della somma. Le teste a contatto o sovrapposte sono rifiutate. Restano sedi, spider, filetti e geometrie con posizioni non equidistanti. [Prove geometriche](../../tests/test_rear_clearance.py) · [Prova CAD](../../tests/test_solidcraft_integration.py)
+
+In una voce di `chainrings`, `bolt_heads` accetta `count`, `bolt_circle_mm`, `head_diameter_mm`, `inward_projection_mm` e `phase_offset_deg` facoltativo. Si usa con `drivetrain --changes` oppure `assembly_drivetrain`. La soluzione espone l’anello in `drivetrain.chainring_bolt_sweeps` e le righe `chainring_bolt_sweep` in `geometry.rear_triangle.clearance.rows`.
+
 ## Lunghezza ideale e limiti
 
 Solo per piani selezionati coincidenti e tangenti geometricamente definite, il modello può fornire la lunghezza continua di un anello ideale attorno a due circonferenze primitive. Con distanza fra centri `C` e raggi `r₁`, `r₂`:

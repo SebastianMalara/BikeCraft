@@ -374,7 +374,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in vertices)
                 markup.append(f'<polygon points="{coords}" fill="#cfab88" fill-opacity=".72" stroke="#7a573c" stroke-width="1.2"/>')
                 extents.extend(vertices)
-            elif family in ('accessory', 'pump', 'rack', 'cable-guide') and component['kind'] in ('annulus', 'cylinder'):
+            elif ((family in ('accessory', 'pump', 'rack', 'cable-guide') and component['kind'] in ('annulus', 'cylinder'))
+                  or (family == 'drivetrain' and view == 'top' and component['id'].startswith('chainring_bolt_'))):
                 if component['kind'] == 'annulus':
                     axis, center = component['axis'], component['center_mm']
                     half = scale(axis, component['thickness_mm'] / 2)

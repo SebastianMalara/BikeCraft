@@ -8,12 +8,34 @@ from .front_derailleur import FrontDerailleurSpec, resolve_front_derailleur
 from .pedal_fit import PedalFit, resolve_pedal_fit
 
 
+class ChainringBoltHeads(StrictModel):
+    count: StrictInt = Field(ge=2, le=8)
+    bolt_circle_mm: float = Field(ge=.1, le=200)
+    head_diameter_mm: float = Field(ge=.1, le=30)
+    inward_projection_mm: float = Field(ge=.1, le=30)
+    phase_offset_deg: float = Field(default=0, ge=-360, le=360)
+
+    @field_validator('bolt_circle_mm', 'head_diameter_mm', 'inward_projection_mm', 'phase_offset_deg', mode='before')
+    @classmethod
+    def no_bool(cls, value):
+        if isinstance(value, bool):
+            raise ValueError('Bolt head dimensions must not be boolean')
+        return value
+
+    @model_validator(mode='after')
+    def separate_heads(self):
+        if self.head_diameter_mm + 1e-9 >= self.bolt_circle_mm * math.sin(math.pi/self.count):
+            raise ValueError('Adjacent chainring bolt heads overlap or touch')
+        return self
+
+
 class SprocketSpec(StrictModel):
     teeth: StrictInt = Field(ge=8, le=100)
     chainline_mm: float = Field(ge=0, lt=150)
     thickness_mm: float = Field(gt=0, lt=20)
 
     outer_diameter_mm: float | None = Field(default=None, gt=0, le=1200, exclude_if=lambda value: value is None)
+    bolt_heads: ChainringBoltHeads | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator('chainline_mm', 'thickness_mm', 'outer_diameter_mm', mode='before')
     @classmethod
@@ -62,6 +84,8 @@ class DrivetrainSpec(StrictModel):
     def check_geometry(self):
         if self.selected_chainring >= len(self.chainrings) or self.selected_cog >= len(self.cassette):
             raise ValueError('Selected chainring or cog index is out of range')
+        if any(cog.bolt_heads is not None for cog in self.cassette):
+            raise ValueError('Bolt heads are supported only on chainrings')
         for sprockets in (self.chainrings, self.cassette):
             for i, a in enumerate(sprockets):
                 if (a.outer_diameter_mm is not None
@@ -91,6 +115,22 @@ def resolve_drivetrain(spec, geometry, frame):
             if part.outer_diameter_mm is not None:
                 outer_envelopes.append({'id':f'{prefix}_{index}_outer','kind':'axial_cylinder',
                     'center_mm':center,'radius_mm':part.outer_diameter_mm/2,'thickness_mm':part.thickness_mm})
+    bolt_sweeps = []
+    for index, ring in enumerate(spec.chainrings):
+        heads = ring.bolt_heads
+        if heads is None:
+            continue
+        face_y = -ring.chainline_mm + ring.thickness_mm/2
+        tip_y = face_y + heads.inward_projection_mm
+        radius, head_radius = heads.bolt_circle_mm/2, heads.head_diameter_mm/2
+        for bolt in range(heads.count):
+            angle = math.radians(spec.crank_phase_deg + heads.phase_offset_deg + 360*bolt/heads.count)
+            x, z = radius*math.cos(angle), radius*math.sin(angle)
+            primitives.append({'id':f'chainring_bolt_{index}_{bolt}','kind':'cylinder',
+                               'start_mm':[x,face_y,z],'end_mm':[x,tip_y,z],'diameter_mm':heads.head_diameter_mm})
+        bolt_sweeps.append({'id':f'chainring_{index}_bolt_sweep','kind':'annulus',
+                            'center_mm':[0,(face_y+tip_y)/2,0],'inner_radius_mm':radius-head_radius,
+                            'outer_radius_mm':radius+head_radius,'thickness_mm':heads.inward_projection_mm})
     phase=math.radians(spec.crank_phase_deg); base=[math.cos(phase),0,math.sin(phase)]; mounts={}
     for side,sign in [('left',1),('right',-1)]:
         direction=[-v for v in base] if side=='left' else base
@@ -135,6 +175,7 @@ def resolve_drivetrain(spec, geometry, frame):
         derailleur['pedal_fit'] = fit
         primitives.extend(solids)
     return {**derailleur, **({'sprocket_outer_envelopes':outer_envelopes} if outer_envelopes else {}),
+            **({'chainring_bolt_sweeps':bolt_sweeps} if bolt_sweeps else {}),
             'parameters':spec.model_dump(mode='json'),
             'datums':{'bb_origin':[0,0,0],'spindle_axis':[0,1,0],'rear_axle':rear,
                       'chainring_centers':ring_centers,'cog_centers':cog_centers,

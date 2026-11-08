@@ -132,9 +132,20 @@ def test_real_assembly_report_matches_reference_and_tracks_phase():
     assert 'sprocket_outer_envelopes' not in legacy['drivetrain']
     document['drivetrain']['chainrings'][0]['outer_diameter_mm'] = 180
     document['drivetrain']['cassette'][0]['outer_diameter_mm'] = 48
+    document['drivetrain']['chainrings'][0]['bolt_heads'] = {
+        'count':4,'bolt_circle_mm':64,'head_diameter_mm':10,'inward_projection_mm':3,
+    }
     solved = run('assembly.solve', {'document': document})
     assert solved['drivetrain']['metrics'] == legacy['drivetrain']['metrics']
-    assert solved['drivetrain']['primitives'] == legacy['drivetrain']['primitives']
+    solids = solved['drivetrain']['primitives']
+    bolts = [part for part in solids if part['id'].startswith('chainring_bolt_')]
+    assert [part for part in solids if part not in bolts] == legacy['drivetrain']['primitives']
+    assert len(bolts) == 4
+    assert bolts[0]['start_mm'] == [32,-46,0]
+    assert bolts[0]['end_mm'] == [32,-43,0]
+    sweep, = solved['drivetrain']['chainring_bolt_sweeps']
+    assert sweep['inner_radius_mm'] == 27 and sweep['outer_radius_mm'] == 37
+    assert sweep['center_mm'] == [0,-44.5,0]
     ring_envelope, cog_envelope = solved['drivetrain']['sprocket_outer_envelopes']
     assert ring_envelope['radius_mm'] == 90
     assert ring_envelope['center_mm'] == [0,-47.5,0]
@@ -166,6 +177,12 @@ def test_real_assembly_report_matches_reference_and_tracks_phase():
     sweeps = [r for r in report['rows'] if r['target_kind']=='crank_sweep']
     assert len(sweeps) == 4
     assert sweeps == [r for r in changed_report['rows'] if r['target_kind']=='crank_sweep']
+    bolt_rows = [r for r in report['rows'] if r['target_kind']=='chainring_bolt_sweep']
+    assert len(bolt_rows) == 2
+    assert bolt_rows == [r for r in changed_report['rows'] if r['target_kind']=='chainring_bolt_sweep']
+    shifted = run('assembly.solve', {'document': changed})['drivetrain']['primitives']
+    first = next(part for part in shifted if part['id']=='chainring_bolt_0_0')
+    assert first['start_mm'] == pytest.approx([0,-46,32])
 
 
 def test_full_crank_revolution_finds_overlap_behind_a_forward_crank():
@@ -198,6 +215,22 @@ def test_declared_tooth_envelope_can_overlap_when_pitch_annulus_is_clear():
     assert rows['chainring_0_outer']['status'] == 'overlap'
     assert rows['chainring_0_outer']['upper_mm'] == pytest.approx(-2)
     assert rows['chainring_0_outer']['lower_mm'] == pytest.approx(-3)
+
+
+def test_inboard_bolt_sweep_reaches_a_stay_clear_of_the_ring():
+    r = rear([(0,[32,-42.5,0]),(1,[32,-42.5,1])])
+    pitch = {**ring(),'center_mm':[0,-47.5,0],'inner_radius_mm':44,
+             'outer_radius_mm':81,'thickness_mm':3}
+    sweep = {**ring(),'id':'chainring_0_bolt_sweep','center_mm':[0,-44.5,0],
+             'inner_radius_mm':27,'outer_radius_mm':37,'thickness_mm':3}
+    rows = {row['target_kind']: row for row in
+            analyze(r,None,{'primitives':[pitch],'chainring_bolt_sweeps':[sweep]})['rows']
+            if row['stay_id']=='chain_drive'}
+    assert rows['chainring_pitch_proxy']['status'] == 'clear'
+    result = rows['chainring_bolt_sweep']
+    assert result['status'] == 'overlap'
+    assert result['upper_mm'] == pytest.approx(-.5)
+    assert result['lower_mm'] == pytest.approx(-1)
 
 
 def test_rear_wheel_center_changes_tire_clearance_not_chainring_pose():

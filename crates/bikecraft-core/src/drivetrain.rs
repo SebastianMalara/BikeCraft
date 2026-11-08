@@ -17,12 +17,52 @@ mod rear_derailleur;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ChainringBoltHeads {
+    count: u32,
+    bolt_circle_mm: f64,
+    head_diameter_mm: f64,
+    inward_projection_mm: f64,
+    #[serde(default)]
+    phase_offset_deg: f64,
+}
+impl ChainringBoltHeads {
+    fn validate(&self) -> CoreResult<()> {
+        let dimensions = [
+            (self.bolt_circle_mm, 200.),
+            (self.head_diameter_mm, 30.),
+            (self.inward_projection_mm, 30.),
+        ];
+        if !(2..=8).contains(&self.count)
+            || !(-360. ..=360.).contains(&self.phase_offset_deg)
+            || dimensions
+                .iter()
+                .any(|&(value, max)| !(0.1 <= value && value <= max))
+        {
+            return Err(CoreError::validation(
+                "Chainring bolt dimensions are out of bounds",
+            ));
+        }
+        if self.head_diameter_mm + 1e-9
+            >= self.bolt_circle_mm * (std::f64::consts::PI / f64::from(self.count)).sin()
+        {
+            return Err(CoreError::validation(
+                "Adjacent chainring bolt heads overlap or touch",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Sprocket {
     teeth: u32,
     chainline_mm: f64,
     thickness_mm: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     outer_diameter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bolt_heads: Option<ChainringBoltHeads>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -71,12 +111,14 @@ impl Default for Drivetrain {
                     chainline_mm: 47.5,
                     thickness_mm: 3.,
                     outer_diameter_mm: None,
+                    bolt_heads: None,
                 },
                 Sprocket {
                     teeth: 24,
                     chainline_mm: 42.5,
                     thickness_mm: 3.,
                     outer_diameter_mm: None,
+                    bolt_heads: None,
                 },
             ],
             cassette: [11, 13, 15, 17, 19, 21, 24, 28, 32, 36]
@@ -87,6 +129,7 @@ impl Default for Drivetrain {
                     chainline_mm,
                     thickness_mm: 2.,
                     outer_diameter_mm: None,
+                    bolt_heads: None,
                 })
                 .collect(),
             selected_chainring: 0,
@@ -108,7 +151,21 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                 for item in items {
                     if let Some(fields) = item.as_object_mut() {
                         for (name, number) in fields {
-                            if name != "teeth" {
+                            if name == "bolt_heads" {
+                                if let Some(fields) = number.as_object_mut() {
+                                    for (field, value) in fields {
+                                        if field == "count" {
+                                            continue;
+                                        }
+                                        if value.is_boolean() {
+                                            return Err(CoreError::validation(
+                                                "Bolt head dimensions must not be boolean",
+                                            ));
+                                        }
+                                        coerce_number(value);
+                                    }
+                                }
+                            } else if name != "teeth" {
                                 if number.is_boolean() {
                                     return Err(CoreError::validation(
                                         "Dimensions must not be boolean",
@@ -216,8 +273,16 @@ impl Drivetrain {
                 "Drivetrain dimensions or selection are out of bounds",
             ));
         }
+        if self.cassette.iter().any(|cog| cog.bolt_heads.is_some()) {
+            return Err(CoreError::validation(
+                "Bolt heads are supported only on chainrings",
+            ));
+        }
         for list in [&self.chainrings, &self.cassette] {
             for (i, a) in list.iter().enumerate() {
+                if let Some(heads) = &a.bolt_heads {
+                    heads.validate()?;
+                }
                 if !((8..=100).contains(&a.teeth)
                     && (0. ..150.).contains(&a.chainline_mm)
                     && 0. < a.thickness_mm
@@ -294,6 +359,33 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
             }
         }
     }
+    let mut bolt_sweeps = Vec::new();
+    for (index, ring) in s.chainrings.iter().enumerate() {
+        let Some(heads) = &ring.bolt_heads else {
+            continue;
+        };
+        let face_y = -ring.chainline_mm + ring.thickness_mm / 2.;
+        let tip_y = face_y + heads.inward_projection_mm;
+        let radius = heads.bolt_circle_mm / 2.;
+        let head_radius = heads.head_diameter_mm / 2.;
+        for bolt in 0..heads.count {
+            let (sin, cos) = (s.crank_phase_deg
+                + heads.phase_offset_deg
+                + 360. * f64::from(bolt) / f64::from(heads.count))
+            .to_radians()
+            .sin_cos();
+            let (x, z) = (radius * cos, radius * sin);
+            primitives.push(
+                json!({"id":format!("chainring_bolt_{index}_{bolt}"),"kind":"cylinder",
+                "start_mm":[x,face_y,z],"end_mm":[x,tip_y,z],"diameter_mm":heads.head_diameter_mm}),
+            );
+        }
+        bolt_sweeps.push(
+            json!({"id":format!("chainring_{index}_bolt_sweep"),"kind":"annulus",
+            "center_mm":[0.,(face_y+tip_y)/2.,0.],"inner_radius_mm":radius-head_radius,
+            "outer_radius_mm":radius+head_radius,"thickness_mm":heads.inward_projection_mm}),
+        );
+    }
     let (sn, cs) = s.crank_phase_deg.to_radians().sin_cos();
     let mut mounts = Vec::new();
     for (side, sign, radial) in [("left", 1., [-cs, 0., -sn]), ("right", -1., [cs, 0., sn])] {
@@ -365,6 +457,9 @@ pub(crate) fn resolve(s: &Drivetrain, geometry: &Value, frame: &FrameSpec) -> Co
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
         "metrics":{"selected":combinations[s.selected_chainring*s.cassette.len()+s.selected_cog],"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
+    if !bolt_sweeps.is_empty() {
+        result["chainring_bolt_sweeps"] = json!(bolt_sweeps);
+    }
     if !outer_envelopes.is_empty() {
         result["sprocket_outer_envelopes"] = json!(outer_envelopes);
     }

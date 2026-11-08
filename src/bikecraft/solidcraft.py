@@ -422,7 +422,9 @@ def compile_assembly(document, *, miter_joints=None):
                 raise ValueError('Unsupported seating primitive')
             plan['commands'].append(command('appearance.assign', bodies=[name], color='#333b37' if primitive['kind'] == 'saddle_shell' else '#718b7b'))
     if assembly.get('drivetrain'):
-        plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; teeth, BCD, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
+        plan['limitations'].append('Chainrings and cogs are hollow pitch-radius study annuli, not tooth or clearance envelopes; tooth shape, mounting holes, splines, freehub and bearings are not modeled. Crank and pedal bodies are generic boxes, not vendor parts.')
+    if (assembly.get('drivetrain') or {}).get('chainring_bolt_sweeps'):
+        plan['limitations'].append('Declared chainring bolt heads are separate cylinders at the selected crank phase. Threads, mounting surfaces and fastener fit are outside the model.')
     if (assembly.get('drivetrain') or {}).get('pedal_fit', {}).get('feet'):
         plan['limitations'].append('Shoes and cleats are parametric study envelopes. The sole profile and height are generic; shoe-to-pedal retention and steering interference are not evaluated.')
     if (assembly.get('drivetrain') or {}).get('rear_derailleur'):

@@ -176,6 +176,8 @@ Per BC-008 e BC-014, il report degli ingombri aggiunge il giro completo della pe
 
 BC-008 e BC-014 aggiungono il diametro esterno dichiarato di corone e pignoni al controllo di luce dal carro. Il cilindro di studio comprende i denti secondo le misure inserite. Una prova osserva la separazione dal cerchio primitivo e la sovrapposizione con l’inviluppo esterno nello stesso caso. Restano spider, bulloni, catena, profili dettagliati e confronto diretto. Il registro resta **1/90**. [Contratto e prove](drivetrain-assembly.md#diametro-esterno-per-la-luce-dal-carro) · [Riferimento BikeCAD](https://www.bikecad.ca/chainring_bolts)
 
+BC-008 e BC-014 aggiungono le teste cilindriche lato telaio, quotate dalla faccia interna della corona. Studio e CAD seguono la fase della guarnitura. Il controllo sui foderi bassi copre il giro completo. Restano la superficie di montaggio, spider, filettature e il confronto diretto. La guida di BikeCAD documenta il controllo di teste e superfici dalla versione 21. Il registro resta **1/90**. [Contratto e prove](drivetrain-assembly.md#teste-dei-bulloni-della-corona) · [Guida BikeCAD](https://www.bikecad.ca/chainring_bolts)
+
 ## Incremento BC-020 · Sterzo remoto cargo
 
 P82 passa a parziale nel report di implementazione. Il modello risolve separatamente asse manubrio e asse forcella, chiusura del tirante, posa della ruota e appoggio neutro delle due gomme. Studio espone pianta, laterale e configurazione scaricabile. CLI e MCP restituiscono lo stesso risultato del core. Restano telaio cargo completo in 3D, cinematica con finecorsa e collisioni e confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](bakfiets-study.md) · [Guida BikeCAD](https://www.bikecad.ca/bakfiets)

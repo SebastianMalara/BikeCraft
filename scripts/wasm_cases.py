@@ -648,6 +648,16 @@ def main():
     sprocket_rear['drivetrain']['chainrings'][0]['outer_diameter_mm'] = 180
     sprocket_rear['drivetrain']['cassette'][0]['outer_diameter_mm'] = 48
     add('rear-assembly-sprocket-envelope','assembly.solve',{'document':sprocket_rear})
+    bolt_rear = copy.deepcopy(sprocket_rear)
+    bolt_rear['drivetrain']['chainrings'][1]['bolt_heads'] = {
+        'count':5,'bolt_circle_mm':74,'head_diameter_mm':9,'inward_projection_mm':4,'phase_offset_deg':37,
+    }
+    add('rear-assembly-chainring-bolts','assembly.solve',{'document':bolt_rear})
+    documents['assembly_rear_chainring_bolts'] = bolt_rear
+    bad_bolts = copy.deepcopy(bolt_rear['drivetrain']['chainrings'])
+    bad_bolts[1]['bolt_heads']['bolt_circle_mm'] = 8
+    add('rear-assembly-overlapping-chainring-bolts','assembly.drivetrain',
+        {'document':bolt_rear,'changes':{'chainrings':bad_bolts}})
     sprocket_rejected = copy.deepcopy(sprocket_rear['drivetrain']['chainrings'])
     sprocket_rejected[0]['outer_diameter_mm'] = 100
     add('rear-assembly-sprocket-diameter-too-small','assembly.drivetrain',

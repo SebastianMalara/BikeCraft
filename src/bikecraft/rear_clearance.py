@@ -106,7 +106,12 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
             row(name,target['id'],'sprocket_outer_envelope',target,
                 'Declared outside diameter and axial thickness; full rotational envelope.',
                 'current sprocket axis and chainline')
+    for target in (drive or {}).get('chainring_bolt_sweeps', []):
+        for name in ('chain_left','chain_drive'):
+            row(name,target['id'],'chainring_bolt_sweep',target,
+                'Annular sweep of the declared cylindrical heads on the inboard chainring face.',
+                'full crank revolution')
     return {'metric':'stay_centerline_to_modeled_solid_minus_stay_radius',
             'method':'Sampled centerline; interval bounds use 1-Lipschitz distance and half the maximum arc-length gap.',
-            'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Crank sweeps cover only rigid rotation of the modeled arms. Tooth shape and other motion are not evaluated.',
+            'limitations':'A clear result applies only to these study solids; overlap is between conservative envelopes, not proof of wall collision. Rotation checks cover the modeled crank arms and declared bolt heads. Tooth shape and other motion are not evaluated.',
             'rows':rows}

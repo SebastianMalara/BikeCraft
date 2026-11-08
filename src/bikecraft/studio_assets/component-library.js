@@ -39,6 +39,8 @@ const changeLabels = {
   crank_arm_width_mm: "Larghezza pedivella", crank_arm_thickness_mm: "Spessore pedivella",
   spindle_diameter_mm: "Diametro perno pedivelle", chain_pitch_mm: "Passo catena",
   chainrings: "Corone", cassette: "Pignoni", teeth: "Denti", chainline_mm: "Linea catena", thickness_mm: "Spessore", outer_diameter_mm: "Diametro esterno",
+  bolt_heads: "Teste dei bulloni", bolt_circle_mm: "Ø giro bulloni", head_diameter_mm: "Ø testa",
+  inward_projection_mm: "Sporgenza verso il telaio", phase_offset_deg: "Angolo dalla pedivella destra",
   pedal_length_mm: "Lunghezza pedale", pedal_width_mm: "Larghezza pedale", pedal_thickness_mm: "Spessore pedale",
   front_bsd: "BSD anteriore", rear_bsd: "BSD posteriore", front_tire_height: "Altezza gomma anteriore",
   rear_tire_height: "Altezza gomma posteriore", rear_tire_width: "Larghezza gomma posteriore",
