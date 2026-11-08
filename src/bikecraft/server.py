@@ -748,10 +748,14 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
                   orientation: Literal["landscape", "portrait"] = "landscape",
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
                   title: str = "", subtitle: str = "", grid: bool = False,
-                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en"] = "it") -> dict:
-    """Render a physical SVG sheet with revision and a 50 mm paper ruler. Scale is a denominator, or null for automatic fit."""
-    return native_runtime.drawing_sheet(document, view, paper=paper, orientation=orientation,
-        scale=scale, units=units, title=title, subtitle=subtitle, grid=grid, font=font, language=language)
+                  font: Literal["sans", "mono"] = "sans", language: Literal["it", "en"] = "it",
+                  template: dict | None = None) -> dict:
+    """Render a physical SVG sheet with revision and a 50 mm ruler. A Studio sheet template supplies all layout settings."""
+    settings = native_runtime.require_sheet_template(template) if template is not None else dict(
+        paper=paper, orientation=orientation, scale=scale, units=units, title=title,
+        subtitle=subtitle, grid=grid, font=font, language=language,
+    )
+    return native_runtime.drawing_sheet(document, view, **settings)
 
 
 @mcp.tool()

@@ -138,15 +138,16 @@ def _main():
     p=sub.add_parser('sheet',help='Render a physical sheet with scale and title block')
     p.add_argument('spec',type=Path)
     p.add_argument('--view',choices=['side','top','cockpit'],default='side')
-    p.add_argument('--paper',choices=['a4','a3','letter'],default='a4')
-    p.add_argument('--orientation',choices=['landscape','portrait'],default='landscape')
+    p.add_argument('--paper',choices=['a4','a3','letter'])
+    p.add_argument('--orientation',choices=['landscape','portrait'])
     p.add_argument('--scale',type=int,help='Denominator, e.g. 10 for 1:10. Omit for automatic fit.')
-    p.add_argument('--units',choices=['mm','in'],default='mm')
-    p.add_argument('--font',choices=['sans','mono'],default='sans',help='Typeface used on the sheet')
-    p.add_argument('--language',choices=['it','en'],default='it',help='Language of generated title-block labels')
-    p.add_argument('--title',default='')
-    p.add_argument('--subtitle',default='')
-    p.add_argument('--grid',action='store_true')
+    p.add_argument('--units',choices=['mm','in'])
+    p.add_argument('--font',choices=['sans','mono'],help='Typeface used on the sheet')
+    p.add_argument('--language',choices=['it','en'],help='Language of generated title-block labels')
+    p.add_argument('--title')
+    p.add_argument('--subtitle')
+    p.add_argument('--grid',action='store_true',default=None)
+    p.add_argument('--template',type=Path,help='Use a Tavola e cartiglio JSON template from Studio')
     p.add_argument('--format',choices=['svg','pdf','png','jpg','bmp'],default='svg')
     p.add_argument('--dpi',type=int,help='Raster sheet resolution (72–300, default 150)')
     p=sub.add_parser('sheet-pdf',help='Export a multi-project PDF from a page manifest')
@@ -390,9 +391,13 @@ def _main():
         return
     if args.command=='sheet':
         document=json.loads(args.spec.read_text())
-        settings = dict(paper=args.paper, orientation=args.orientation, scale=args.scale,
-                        units=args.units, title=args.title, subtitle=args.subtitle, grid=args.grid,
-                        font=args.font, language=args.language)
+        settings = {key: getattr(args, key) for key in (
+            'paper', 'orientation', 'scale', 'units', 'title', 'subtitle', 'grid', 'font', 'language',
+        ) if getattr(args, key) is not None}
+        if args.template is not None:
+            if settings:
+                raise ValueError('--template replaces the manual sheet settings.')
+            settings = native_runtime.require_sheet_template(json.loads(args.template.read_text()))
         if args.format in ('svg', 'pdf') and args.dpi is not None:
             raise ValueError('--dpi requires --format png, jpg or bmp.')
         if args.format == 'pdf':

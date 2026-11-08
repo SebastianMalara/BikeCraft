@@ -6,6 +6,7 @@ const descriptions = {
   notes: "Sostituisce le note del disegno. Conserva geometria, componenti e quote.",
   appearance: "Sostituisce colori e decal. Conserva quote e componenti.",
   visibility: "Sostituisce i filtri di Parti visibili nelle tre proiezioni. Il progetto resta intatto.",
+  sheet: "Sostituisce i campi di Tavola in scala. Il progetto resta intatto.",
   rider: "Sostituisce le impostazioni salvate del manichino in un assieme. Conserva telaio e componenti.",
 };
 
@@ -71,7 +72,9 @@ export function bindProjectTemplates({entry, dialog, extract, apply, download, i
       const parsed = JSON.parse(await file.text());
       if (ticket !== importRevision || !dialog.open) return;
       if (!parsed || parsed.template_version !== 1 || !Object.hasOwn(descriptions, parsed.kind) ||
-          !Object.hasOwn(parsed, "data")) throw new Error("File template BikeCraft non valido.");
+          !Object.hasOwn(parsed, "data") || (parsed.kind === "sheet" && Object.keys(parsed).length !== 3)) {
+        throw new Error("File template BikeCraft non valido.");
+      }
       const label = [...kind.options].find(option => option.value === parsed.kind).textContent;
       candidate = parsed;
       const description = parsed.kind === "rider" && parsed.data === null

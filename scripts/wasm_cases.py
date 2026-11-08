@@ -1057,6 +1057,10 @@ def main():
         ('painted-side', painted, 'side', {}),
         ('monospaced-english', annotated, 'side', {'font':'mono','language':'en','scale':10}),
         ('fixed-scale-overflow', road, 'side', {'scale':1}),
+        ('sheet-template', assembly, 'top', {'template_version':1,'kind':'sheet','data':{
+            'paper':'a3','orientation':'portrait','scale':10,'units':'in','title':'',
+            'subtitle':'Officina A&B','grid':True,'font':'mono','language':'en',
+        }}),
     ]:
         payload = {'document':document,'view':view,'settings':settings}
         sheets.append({'label':label,'payload':payload,'native':native_execute({

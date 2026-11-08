@@ -7,6 +7,7 @@ use std::fmt::Write;
 
 const MARGIN: f64 = 10.;
 const FOOTER: f64 = 34.;
+const V1_TEMPLATE_FIELDS: usize = 9;
 const SCALES: [u16; 13] = [1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 50, 100, 200];
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -100,6 +101,39 @@ pub(crate) struct Settings {
     language: Language,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SheetTemplate {
+    template_version: u8,
+    kind: String,
+    data: Value,
+}
+
+fn read_settings(value: &Value) -> CoreResult<Settings> {
+    let message = "Impostazioni della tavola non valide.";
+    let template;
+    let settings = if value.get("template_version").is_some() {
+        template = serde_json::from_value::<SheetTemplate>(value.clone())
+            .map_err(|_| invalid("/payload/settings", "Template di tavola non valido."))?;
+        if template.template_version != 1
+            || template.kind != "sheet"
+            || template
+                .data
+                .as_object()
+                .is_none_or(|data| data.len() != V1_TEMPLATE_FIELDS)
+        {
+            return Err(invalid(
+                "/payload/settings",
+                "Template di tavola non valido.",
+            ));
+        }
+        &template.data
+    } else {
+        value
+    };
+    serde_json::from_value(settings.clone()).map_err(|_| invalid("/payload/settings", message))
+}
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Style {
     pub scale: Option<u16>,
@@ -188,10 +222,9 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .get("view")
         .map_or(Some("side"), Value::as_str)
         .ok_or_else(|| invalid("/payload/view", "Expected string"))?;
-    let settings = p.get("settings").map_or(Ok(Settings::default()), |value| {
-        serde_json::from_value::<Settings>(value.clone())
-            .map_err(|_| invalid("/payload/settings", "Impostazioni della tavola non valide."))
-    })?;
+    let settings = p
+        .get("settings")
+        .map_or_else(|| Ok(Settings::default()), read_settings)?;
     if settings
         .scale
         .is_some_and(|scale| !(1..=200).contains(&scale))

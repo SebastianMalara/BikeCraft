@@ -11,6 +11,7 @@ In Studio, **Progetto → Template riutilizzabili** apre un file JSON e indica i
 | Note del disegno | Note e relativi riferimenti, indipendenti dalle quote. |
 | Colori e decal | Livrea, eccezioni per parte, scritte e loghi. |
 | Misure e posa del ciclista | Configurazione salvata del manichino sagittale, compresi riferimenti del piede e variazione durante il giro. La posa viene calcolata sugli appoggi della bici di destinazione. |
+| Tavola e cartiglio | Formato, orientamento, scala, unità, griglia, lingua, carattere, titolo e sottotitolo. |
 | Visibilità del disegno | Filtri di **Parti visibili**, dettagli delle ruote e profili separati di pianta carro e cockpit. Il documento della bici resta intatto. |
 
 L’applicazione sostituisce tutto il gruppo selezionato, anche se è vuoto. Due annotazioni con lo stesso ID nella combinazione finale causano un errore. Le annotazioni trasferite conservano i propri riferimenti. Se un riferimento manca, il disegno lo segnala come per una quota creata nel progetto.
@@ -29,6 +30,12 @@ Il template di visibilità si applica in Studio. L’export del disegno segue i 
 
 Il file usa `template_version: 1`, `kind: "visibility"` e `data` con il profilo `shared` obbligatorio e i profili `top` e `cockpit` facoltativi. Ogni profilo ha un elenco `hidden` di identificatori di parti e un oggetto `wheels` con i livelli impostati. I profili separati dichiarano inoltre `enabled`. Studio convalida tutti i profili prima di sostituire i filtri.
 
+## Tavola e cartiglio
+
+Imposta **Tavola in scala**, poi salva **Tavola e cartiglio** dal dettaglio **Crea un template dal progetto**. Applicare il file aggiorna i campi della prossima tavola in Studio. La vista, la revisione e il nome predefinito si ricavano dal progetto di destinazione. Un titolo scritto nel template viene riutilizzato come testo. La risoluzione delle immagini e la raccolta di tavole seguono i loro controlli.
+
+Il JSON usa `template_version: 1`, `kind: "sheet"` e `data` con tutte le impostazioni della tavola. Lo stesso file si usa con `bikecraft sheet assieme.json --template tavola.template.json` per SVG, PDF o raster. `--template` sostituisce le opzioni manuali di impaginazione. Via MCP, `drawing_sheet` accetta il file come oggetto `template`. Negli export multipagina, ogni voce può usare il template come `settings`. Il documento della bici resta intatto.
+
 ## CLI, MCP e formato
 
 ```sh
@@ -42,4 +49,4 @@ Per i dati del progetto, i tool MCP `project_template_extract(document, kind)` e
 
 ## Copertura
 
-P86 è parziale. Restano template separati per fotografia calibrata e cartiglio. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)
+P86 è parziale. Resta il template separato per la fotografia calibrata. Il registro dei confronti diretti con BikeCAD Pro rimane a 1/90. [Template in BikeCAD Pro](https://www.bikecad.ca/templates_in_bikecadpro)

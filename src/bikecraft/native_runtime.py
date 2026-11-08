@@ -122,6 +122,12 @@ def preview(document, view="side", *, chainline=None):
     return run("studio.preview", payload)
 
 
+def require_sheet_template(template):
+    if not isinstance(template, dict) or 'template_version' not in template:
+        raise ValueError('Expected a versioned sheet template.')
+    return template
+
+
 def drawing_sheet(document, view="side", **settings):
     return run("studio.sheet", {"document":document, "view":view, "settings":settings})
 

@@ -611,3 +611,8 @@ Verificati passaggio fra due assiemi, recupero da un profilo invalido, ripristin
 **Misure e posa del ciclista** è disponibile in **Progetto → Template riutilizzabili** per gli assiemi. Il riepilogo distingue una sostituzione delle impostazioni dalla loro rimozione. Il recupero da un template invalido restituisce il focus all’errore, conserva l’assieme e permette di scegliere un altro file. L’applicazione si può annullare e ripetere. [Contratto](project-templates.md#misure-e-posa-del-ciclista)
 
 Verificati trasferimento tra due assiemi, recupero da misure fuori intervallo, annullamento, ripetizione e riapertura. Le prove Chromium coprono tastiera, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+
+
+### Template di tavola e cartiglio
+
+Il dettaglio **Crea un template dal progetto** include **Tavola e cartiglio**. Il riepilogo d’importazione indica dove trovare i campi aggiornati. Un template invalido restituisce il focus all’errore e conserva la configurazione precedente. Un titolo vuoto mantiene il nome del progetto aperto. Verificati trasferimento tra due progetti, scala invalida, anteprima, tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Contratto](project-templates.md#tavola-e-cartiglio)

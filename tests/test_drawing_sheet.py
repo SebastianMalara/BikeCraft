@@ -1,5 +1,7 @@
 """Independent physical scale, typography and revision witnesses for technical sheets."""
+import base64
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -119,3 +121,45 @@ def test_monospaced_english_sheet_preserves_revision_and_scale():
     for bad in ({'font':'unknown'}, {'language':'unknown'}):
         with pytest.raises(native_runtime.NativeCoreError):
             native_runtime.drawing_sheet(document, **bad)
+
+
+@pytest.mark.asyncio
+async def test_sheet_template_cli_mcp_and_target_revision(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    data = dict(paper='a3', orientation='portrait', scale=10, units='in',
+                title='', subtitle='Officina A&B', grid=True, font='mono', language='en')
+    template = dict(template_version=1, kind='sheet', data=data)
+    target = fixture('assembly_flat')
+    expected = native_runtime.drawing_sheet(target, 'top', **data)
+    assert expected['sheet']['revision'] == native_runtime.drawing_sheet(target, 'top')['sheet']['revision']
+    assert ET.fromstring(expected['svg']).find(f'{SVG}title').text == target['frame']['geometry']['name']
+    assert native_runtime.drawing_sheet(target, 'top', **template) == expected
+    for bad in (dict(template, kind='visibility'), dict(template, template_version=2),
+                dict(template, data={key: value for key,value in data.items() if key != 'grid'}),
+                dict(template, data=dict(data, scale=0))):
+        with pytest.raises(native_runtime.NativeCoreError):
+            native_runtime.drawing_sheet(target, 'top', **bad)
+
+    path = tmp_path/'sheet.template.json'
+    path.write_text(json.dumps(template))
+    cli = [sys.executable,'-m','bikecraft.cli','sheet',
+           str(FIXTURES/'assembly_flat.json'),'--view','top','--template',str(path)]
+    assert subprocess.check_output(cli, text=True).strip() == expected['svg']
+    pdf = native_runtime.drawing_pdf([dict(document=target,view='top',settings=template)])
+    assert subprocess.check_output([*cli,'--format','pdf']) == base64.b64decode(pdf['content_base64'])
+    with pytest.raises(subprocess.CalledProcessError):
+        subprocess.check_output([*cli,'--paper','a4'], stderr=subprocess.PIPE)
+
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(server) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            response = await session.call_tool('drawing_sheet', {
+                'document':target,'view':'top','template':template,
+            })
+            assert not response.isError
+            assert decode_result(response) == expected

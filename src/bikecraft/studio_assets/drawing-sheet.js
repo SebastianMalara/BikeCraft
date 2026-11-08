@@ -146,7 +146,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     return dialog.open && session === opening;
   }
 
-  entry.addEventListener("click", () => {
+  function applyDefaults() {
     const preferred = defaults();
     if (preferred !== appliedDefaults) {
       for (const key of ["paper", "orientation", "units", "font", "language"]) {
@@ -156,6 +156,10 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
       imageDpi.value = preferred.dpi;
       appliedDefaults = preferred;
     }
+  }
+
+  entry.addEventListener("click", () => {
+    applyDefaults();
     invalidate();
     advanced.open = false;
     image.open = false;
@@ -347,5 +351,38 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     importFiles(selected, folder);
   });
 
-  return {setReady(ready) { entry.disabled = !ready; }};
+  function validateTemplate(data) {
+    const choices = ["paper", "orientation", "units", "font", "language"];
+    const text = ["title", "subtitle"];
+    const keys = [...choices, ...text, "scale", "grid"];
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        Object.keys(data).length !== keys.length || !keys.every(key => Object.hasOwn(data, key)) ||
+        choices.some(key => ![...$("#sheet-" + key).options].some(option => option.value === data[key])) ||
+        text.some(key => typeof data[key] !== "string" || [...data[key]].length > 72 || /[\u0000-\u001f\u007f-\u009f]/u.test(data[key])) ||
+        (data.scale !== null && (!Number.isInteger(data.scale) || data.scale < 1 || data.scale > 200)) ||
+        typeof data.grid !== "boolean") {
+      throw new Error("Impostazioni del template di tavola non valide.");
+    }
+  }
+
+  function snapshot() {
+    applyDefaults();
+    if (!$("#sheet-scale").validity.valid) throw new Error("Scegli una scala intera tra 1:1 e 1:200.");
+    const data = settings();
+    validateTemplate(data);
+    return data;
+  }
+
+  function restore(data) {
+    validateTemplate(data);
+    applyDefaults();
+    for (const [key, value] of Object.entries(data)) {
+      const field = $("#sheet-" + key);
+      if (key === "grid") field.checked = value;
+      else field.value = value ?? "";
+    }
+    invalidate();
+  }
+
+  return {snapshot, restore, setReady(ready) { entry.disabled = !ready; }};
 }

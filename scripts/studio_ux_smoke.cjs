@@ -1869,6 +1869,89 @@ async function exerciseRiderTemplate(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseSheetTemplate(page) {
+  const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
+  const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
+  const openSheet = async () => {
+    await page.getByRole('button',{name:'Tavola in scala'}).press('Enter');
+    await sheet.waitFor();
+  };
+  const entry = page.locator('#open-project-templates');
+  const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
+  const openTemplates = async () => {
+    if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    await entry.press('Enter');
+    await dialog.waitFor();
+  };
+  const importFile = data => dialog.locator('#template-file').setInputFiles({
+    name:'tavola.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  });
+  const apply = dialog.getByRole('button',{name:'Applica template'});
+  const prepare = async () => {
+    await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
+    await sheet.getByText('Anteprima tavola',{exact:true}).waitFor();
+  };
+  await load('road.json');
+  await openSheet();
+  await sheet.locator('#sheet-paper').selectOption('a3');
+  await sheet.locator('#sheet-orientation').selectOption('portrait');
+  await sheet.locator('#sheet-scale').fill('10');
+  await sheet.locator('#sheet-units').selectOption('in');
+  await sheet.getByText('Cartiglio e griglia',{exact:true}).press('Enter');
+  await sheet.locator('#sheet-subtitle').fill('Officina A&B');
+  await sheet.locator('#sheet-font').selectOption('mono');
+  await sheet.locator('#sheet-language').selectOption('en');
+  await sheet.locator('#sheet-grid').press('Space');
+  await sheet.locator('#sheet-close').press('Enter');
+  await openTemplates();
+  await dialog.getByText('Crea un template dal progetto',{exact:true}).press('Enter');
+  await dialog.getByLabel('Che cosa vuoi salvare?').selectOption('sheet');
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica template'}).press('Enter')]);
+  const template = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  assert.deepEqual(template,{template_version:1,kind:'sheet',data:{
+    paper:'a3',orientation:'portrait',scale:10,units:'in',title:'',subtitle:'Officina A&B',
+    grid:true,font:'mono',language:'en',
+  }});
+  await page.keyboard.press('Escape');
+
+  const target = await load('assembly_flat.json');
+  await openSheet();
+  await sheet.locator('#sheet-paper').selectOption('a4');
+  await sheet.locator('#sheet-close').press('Enter');
+  await openTemplates();
+  await importFile({...template,data:{...template.data,scale:0}});
+  await apply.press('Enter');
+  const error = dialog.getByRole('alert').filter({hasText:'template di tavola non valide'});
+  await error.waitFor();
+  assert.equal(await error.evaluate(node=>node===document.activeElement),true);
+  await page.keyboard.press('Escape');
+  await openSheet();
+  assert.equal(await sheet.locator('#sheet-paper').inputValue(),'a4');
+  await sheet.locator('#sheet-close').press('Enter');
+
+  await openTemplates();
+  await importFile(template);
+  await apply.press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
+  assert.equal(await page.locator('#undo-edit').isDisabled(),true);
+  await openSheet();
+  assert.equal(await sheet.locator('#sheet-paper').inputValue(),'a3');
+  assert.equal(await sheet.locator('#sheet-scale').inputValue(),'10');
+  await prepare();
+  const svg = sheet.locator('#sheet-preview > svg');
+  assert.equal(await svg.getAttribute('aria-label'),'Technical drawing');
+  assert.equal(await svg.getAttribute('width'),'297mm');
+  assert.equal(await svg.locator(':scope > title').textContent(),target.effective_geometry.name);
+  assert.match(await svg.textContent(),/Officina A&B/);
+  await assertNoHorizontalOverflow(page);
+  await sheet.screenshot({path:path.join(artifacts,'bikecraft-ux-sheet-template.png')});
+  await sheet.locator('#sheet-close').press('Enter');
+}
+
 async function exerciseVisibilityTemplate(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const openProject = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,name)));
@@ -6051,6 +6134,13 @@ async function run() {
     await waitUntilReady(riderTemplatePage);
     await exerciseRiderTemplate(riderTemplatePage);
     await riderTemplatePage.close();
+    const sheetTemplatePage = await browser.newPage({viewport:{width:390,height:844}});
+    sheetTemplatePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(sheetTemplatePage);
+    await sheetTemplatePage.goto(studioUrl.href);
+    await waitUntilReady(sheetTemplatePage);
+    await exerciseSheetTemplate(sheetTemplatePage);
+    await sheetTemplatePage.close();
     const visibilityPage = await browser.newPage({viewport:{width:390,height:844}});
     visibilityPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(visibilityPage);
