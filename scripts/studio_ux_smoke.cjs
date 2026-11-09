@@ -4850,13 +4850,13 @@ async function exerciseCadPreview(page) {
   assert.equal(await position.isVisible(),false);
   const measure = dialog.locator('#cad-preview-measure');
   assert.equal(await measure.evaluate(node=>node.open),false);
-  await measure.locator('summary').press('Enter');
+  await measure.locator(':scope > summary').press('Enter');
   assert.equal(await measure.getByText('Approximate 3D distance: 80 mm').count(),1);
   assert.equal(await measure.locator('#cad-preview-measure-bodies').isHidden(),true);
   assert.equal(await measure.getByText('First: X -40, Y -10, Z -10 mm').count(),1);
   const firstVertex = measure.getByRole('combobox',{name:'First vertex'});
   const second = measure.getByRole('combobox',{name:'Second vertex'});
-  await measure.locator('summary').press('Tab');
+  await measure.locator(':scope > summary').press('Tab');
   assert.equal(await firstVertex.evaluate(node=>node===document.activeElement),true);
   await page.keyboard.press('Tab');
   assert.equal(await second.evaluate(node=>node===document.activeElement),true);
@@ -4880,7 +4880,7 @@ async function exerciseCadPreview(page) {
   assert.match(await dialog.locator('#cad-preview-stale').innerText(),/earlier revision/i);
   await dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'}).waitFor();
   assert.equal(await dialog.locator('#cad-preview-measure').evaluate(node=>node.open),false);
-  await dialog.locator('#cad-preview-measure summary').press('Enter');
+  await dialog.locator('#cad-preview-measure > summary').press('Enter');
   await dialog.getByText('Approximate 3D distance: 80 mm').waitFor();
   await page.keyboard.press('Escape');
 }
@@ -4906,7 +4906,7 @@ async function exerciseCadBodyMeasurement(page) {
   const group = measure.locator('#cad-preview-measure-bodies');
   const ready = dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'});
   await ready.waitFor();
-  await measure.locator('summary').first().press('Enter');
+  await measure.locator(':scope > summary').press('Enter');
   await measure.getByText('Approximate 3D distance: 15 mm',{exact:true}).waitFor();
   assert.equal(await group.getAttribute('open'),null);
   await group.locator('summary').press('Space');
@@ -4929,7 +4929,7 @@ async function exerciseCadBodyMeasurement(page) {
   await dialog.waitFor({state:'hidden'});
   await entry.press('Enter');
   await ready.waitFor();
-  await measure.locator('summary').first().press('Enter');
+  await measure.locator(':scope > summary').press('Enter');
   await measure.getByText('Approximate 3D distance: 15 mm',{exact:true}).waitFor();
   await page.keyboard.press('Escape');
 }
