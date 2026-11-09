@@ -46,6 +46,9 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 
 ## Ultimi incrementi verificabili in BikeCraft
 
+- **#20.** Un documento tandem conserva telaio, evidenze, vincoli e impostazioni risolte in un file. CLI, MCP e Studio lo riaprono e possono generare il CAD nominale. Studio mantiene separati progetto corrente e cronologia. [Documento tandem](tandem-study.md)
+- **#6.** La libreria riusa lunghezza e parete dei manicotti superiore e inferiore del piantone. Posizione e gioco restano quelli del progetto ricevente. [Libreria](component-library.md)
+
 - **#11.** Il controllo dell’utensile può includere gli anelli nominali delle gabbie. Il rapporto distingue anelli, borracce e binari. La geometria dei fori sul binario resta da verificare. [Attacchi accessori](accessory-mounts.md)
 - **#13.** Un controllo del filtro CUPS macOS riproduce la scala digitale 1:1 e rileva la riduzione di «adatta alla pagina». La misura su carta resta aperta. [Dime di sgolatura](miter-templates.md)
 - **#21.** Studio può esportare una busta cifrata dalla riga di una revisione archiviata, senza cambiare progetto o cronologia. Chrome al 200% e decifratura CLI sono passati. [Archivio](project-archive.md)

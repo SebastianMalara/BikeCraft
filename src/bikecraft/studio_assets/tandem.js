@@ -117,6 +117,19 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     bindMessage(node, id, () => ({value:number(circuit.state === "solved" ? circuit.ideal_loop_length_mm : Math.abs(circuit.chainline_offset_mm), 2)}));
   }
 
+  function present(solved) {
+    result = solved;
+    configuration = solved.configuration;
+    stale = false;
+    get("result").hidden = false;
+    bindMessage(get("freshness"), "");
+    draw(get("plot"), solved);
+    bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(solved.ground.wheelbase_mm, 2)}));
+    report(get("timing"), solved.timing);
+    report(get("drive"), solved.final_drive);
+    bindMessage(get("ratio"), "special.ratio", () => ({value:number(solved.timing.speed_ratio, 2)}));
+  }
+
   async function calculate() {
     const mine = ++ticket;
     pending = true;
@@ -127,23 +140,14 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     try {
       const solved = await request(payload);
       if (mine !== ticket || !dialog.open) return;
-      result = solved;
       if (!configuration) {
         for (const [key,input] of fields) {
-          input.value = result.configuration[key];
+          input.value = solved.configuration[key];
           input.disabled = false;
         }
         if ([dialog, document.body, get("calculate")].includes(document.activeElement)) fields.get("boom_x_mm").focus();
       }
-      configuration = result.configuration;
-      stale = false;
-      get("result").hidden = false;
-      bindMessage(get("freshness"), "");
-      draw(get("plot"),result);
-      bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.ground.wheelbase_mm, 2)}));
-      report(get("timing"), result.timing);
-      report(get("drive"), result.final_drive);
-      bindMessage(get("ratio"), "special.ratio", () => ({value:number(result.timing.speed_ratio, 2)}));
+      present(solved);
     } catch (error) {
       if (mine === ticket && dialog.open) bindMessage(get("error"), "special.failure");
     } finally {
@@ -200,13 +204,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
       const solved = await request({document:study.document, configuration:study.configuration});
       if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
       snapshot = study.document; currentAtOpen = main;
-      configuration = study.configuration; result = solved; stale = false;
-      for (const [key,input] of fields) { input.value = configuration[key]; input.disabled = false; }
+      for (const [key,input] of fields) { input.value = solved.configuration[key]; input.disabled = false; }
       bindMessage(get("study-source"), "tandem.study.loaded", {name:snapshot.geometry.name});
-      get("result").hidden = false; bindMessage(get("freshness"), ""); draw(get("plot"), result);
-      bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.ground.wheelbase_mm, 2)}));
-      report(get("timing"), result.timing); report(get("drive"), result.final_drive);
-      bindMessage(get("ratio"), "special.ratio", () => ({value:number(result.timing.speed_ratio, 2)}));
+      present(solved);
     } catch (error) {
       if (mine === ticket && dialog.open) bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError" ? "tandem.study.unavailable" : "tandem.study.invalid");
     } finally { if (mine === ticket) { pending = false; sync(); } }
