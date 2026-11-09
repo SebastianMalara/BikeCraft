@@ -331,7 +331,18 @@ La verifica installata su Python 3.11 ha ricalcolato il build ID e
 confrontato le impronte dei cinque asset. Chrome ha provato modifica e
 riapertura offline, import CSV e BCAD, PDF di sgolatura e cifratura con
 CLI e MCP. Le prove riguardano le fixture elencate dal verificatore
-installato. Il builder standard e il riferimento nel checkout restano
+installato.
+
+La stessa revisione ha prodotto in una VM Debian 13 ARM64 la wheel SHA-256
+`e6e0109aafaf57f303b7659344e317fe2028c337951bd8aa845b639f1aec7e46`,
+con build ID
+`ea4a6aae7b70d3b4764e05aa7cdd6632ef7511ad76aec47911f28a7482ef3d95`.
+L’installazione da cache locale su Python 3.13 e le prove con Chromium
+hanno verificato Studio offline, CLI, MCP e le cinque impronte degli
+asset. Entrambe le prove riguardano la variante `de4a44e`, che escludeva
+i moduli di riferimento del telaio e dell’adattatore. La verifica
+installata va ripetuta per la variante che esclude anche il modulo
+dell’assieme. Il builder standard e il riferimento nel checkout restano
 disponibili.
 
 ### Matrice delle prove disponibili
