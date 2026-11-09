@@ -8989,6 +8989,12 @@ async function exerciseProjectWizard(page) {
   const created=await page.evaluate(()=>window.__lastPreview);
   assert.equal(created.document.geometry.name,'Viaggio di prova');
   assert.equal(created.document.geometry.front_bsd,584);assert.equal(created.document.geometry.reach,410);
+  const [projectFile] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name:projectFile.suggestedFilename(), mimeType:'application/json',
+    buffer:await fs.readFile(await projectFile.path()),
+  }));
+  assert.deepEqual(reopened.document,created.document);
   await page.locator('#new').press('Enter');await direct.locator('#start-project-wizard').press('Enter');
   await dialog.locator('#wizard-preset-choice').waitFor({state:'visible'});
   await dialog.locator('#wizard-skip').press('Enter'); await dialog.locator('#wizard-wheel-format').waitFor({state:'visible'});

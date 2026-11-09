@@ -17,10 +17,10 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 |---|---|---|---|
 | [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | Integrata (#23) |
 | [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
-| [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Parziale: quattro sezioni, stock/taglio e curve multiple sui tre tubi principali; auto-intersezione continua, sleeve e ponticelli aperti |
+| [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Validazione analitica dei tre tubi principali planari, manicotti e ponticelli nei casi documentati. Validità generale dei loft CAD e percorsi fuori piano ancora aperti. |
 | [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
 | [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Implementata: job, revisioni isolate, identità native ed export verificati |
-| [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Parziale: libreria generica riutilizzabile e qualità catalogo; asset vendor, altre famiglie e aggiornamento fonti aperti |
+| [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Checklist tecnica completata. Restano la copertura di altre famiglie e i modelli commerciali autorizzati. |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
 | [BC-008 — Carro, yoke e forcellini con interfacce reali](https://github.com/SebastianMalara/BikeCraft/issues/8) | P1 | BC-002, BC-003, BC-006 | Parziale: carro e forcellini generici opzionali verificati nel perimetro documentato; yoke e standard aperti |
 | [BC-009 — Ruote, pneumatici e assetto a terra](https://github.com/SebastianMalara/BikeCraft/issues/9) | P1 | BC-001, BC-002 | Integrata con #46, issue chiusa |
