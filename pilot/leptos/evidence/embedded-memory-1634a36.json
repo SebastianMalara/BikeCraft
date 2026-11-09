@@ -1,0 +1,186 @@
+{
+  "mode": "memory",
+  "scope": "Chromium page and associated workers estimate, not total OS memory. Fresh browser per sample, after ten edit/undo cycles.",
+  "conditions": {
+    "revision": "1634a3667abf932613e472fe9852d48c62d7b6d0",
+    "dirty": false,
+    "script_sha256": "83759c379bd394bedf6b0aa8a9a289b1dac2f577cf79f16a59e442ae7209341f",
+    "assets": {
+      "src/bikecraft/studio_assets/studio.js": "5f72a83c09e44f123234e8648d4beb28f1f686e01098d5522292221e900dea01",
+      "src/bikecraft/studio_assets/seat-sleeve.js": "b3ea975c501c68016183322633f4e9881aed56df2d0f9ac039ce2d76d08ae73b",
+      "src/bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm": "24c13e53c8584a4087f56313ab7ea9f4618a3482d4263d90bb7ead75da87f55a",
+      "pilot/leptos/assets/studio-sleeve-experiment.js": "5d5a050ce01a766b363fcac113aacabafa29002f1688dc5110c48431f288d85a",
+      "build/leptos-pilot/bikecraft_leptos_pilot_bg.wasm": "1f2bb55412c39ebeea93673a7a6ea784afe02b556a82fd7774be1cd2ec5bfe24"
+    },
+    "browser": "156.0.8078.81",
+    "channel": "chrome",
+    "node": "v22.23.4",
+    "os": "darwin",
+    "arch": "arm64",
+    "viewport": [
+      1366,
+      768
+    ],
+    "locale": "it-IT",
+    "order": "alternating per pair",
+    "browser_flag": "ForceEagerMeasureMemory"
+  },
+  "summary": {
+    "standard": {
+      "initial_memory_bytes": {
+        "count": 5,
+        "median": 10986595,
+        "p95": 10994957
+      },
+      "after_memory_bytes": {
+        "count": 5,
+        "median": 12259236,
+        "p95": 12277618
+      }
+    },
+    "leptos": {
+      "initial_memory_bytes": {
+        "count": 5,
+        "median": 11671149,
+        "p95": 11707229
+      },
+      "after_memory_bytes": {
+        "count": 5,
+        "median": 12563844,
+        "p95": 12589206
+      }
+    }
+  },
+  "rows": [
+    {
+      "sample": 1,
+      "kind": "standard",
+      "metrics": {
+        "initial_memory_bytes": 10983153,
+        "after_memory_bytes": 12277618
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 1,
+      "kind": "leptos",
+      "metrics": {
+        "initial_memory_bytes": 11671149,
+        "after_memory_bytes": 12563844
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 2,
+      "kind": "leptos",
+      "metrics": {
+        "initial_memory_bytes": 11651559,
+        "after_memory_bytes": 12550392
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 2,
+      "kind": "standard",
+      "metrics": {
+        "initial_memory_bytes": 10994614,
+        "after_memory_bytes": 12264040
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 3,
+      "kind": "standard",
+      "metrics": {
+        "initial_memory_bytes": 10986595,
+        "after_memory_bytes": 12259236
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 3,
+      "kind": "leptos",
+      "metrics": {
+        "initial_memory_bytes": 11707229,
+        "after_memory_bytes": 12589206
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 4,
+      "kind": "leptos",
+      "metrics": {
+        "initial_memory_bytes": 11695339,
+        "after_memory_bytes": 12562636
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 4,
+      "kind": "standard",
+      "metrics": {
+        "initial_memory_bytes": 10994957,
+        "after_memory_bytes": 12220040
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 5,
+      "kind": "standard",
+      "metrics": {
+        "initial_memory_bytes": 10981897,
+        "after_memory_bytes": 12203705
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 5,
+      "kind": "leptos",
+      "metrics": {
+        "initial_memory_bytes": 11655740,
+        "after_memory_bytes": 12572356
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    }
+  ]
+}

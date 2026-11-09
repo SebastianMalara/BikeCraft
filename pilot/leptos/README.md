@@ -493,3 +493,47 @@ Le stime Chromium includono la pagina e i Worker associati, quando l'API
 è disponibile. I campioni e le impronte degli asset sono sotto
 `build/leptos-pilot/`. Queste misure riguardano un solo pannello e non
 quantificano memoria del processo, uso prolungato o accessibilità assistiva.
+
+#### Risultati e decisione sul pilota
+
+Prove del 9 novembre 2026 su `1634a36`, Chrome 156 su macOS arm64,
+1366 × 768, scala 1, lingua italiana. Le due varianti hanno restituito
+gli stessi documenti e SVG in ogni coppia. Entrambe hanno usato un solo
+Worker Studio. Le mediane dei tempi su 10 coppie sono in millisecondi.
+
+| Operazione | Editor standard | Editor Leptos |
+| --- | ---: | ---: |
+| Studio pronto dopo la navigazione | 255 | 234 |
+| Editor disponibile dopo la navigazione | 255 | 244 |
+| Dialogo aperto con focus sul primo campo | 16 | 25 |
+| Errore visibile con focus | 37 | 41 |
+| Modifica applicata e focus ripristinato | 36 | 39 |
+| Annullamento con progetto ripristinato | 38 | 23 |
+
+Nel caso standard il massimo di avvio è 899 ms a fronte di una mediana
+di 255 ms. Il campione e il carico variabile del Mac non permettono di
+attribuire al frontend la differenza di avvio. L'opzione ha richiesto
+506.348 byte di risorse specifiche del pannello in ogni coppia.
+
+Nella sessione separata, con cinque coppie e isolamento tra origini,
+la stima mediana di Chrome per pagina e Worker associati è passata da
+10,99 a 11,67 MB all'avvio e da 12,26 a 12,56 MB dopo dieci modifiche
+annullate. Le cifre dipendono dalle regioni attribuite da Chrome e non
+misurano la memoria totale o di picco del processo.
+
+La wheel della revisione `97cec5f` è stata verificata con tutte le sei
+lingue a 390 px, in inglese al 200%, con tastiera, blocco, recupero del
+Worker e ripiego su risorsa alterata. Resta da verificare l'uso con
+screen reader. Il pannello riusa Worker, cronologia e dizionario di
+Studio. Per manutenerlo servono anche il componente, il ponte e la
+build opzionale. L'editor standard serve ancora per il manicotto
+inferiore e come ripiego.
+
+**Decisione**. Mantenere il manicotto Leptos come opzione sperimentale.
+Questo confronto riguarda un singolo pannello e mostra differenze
+di segno diverso nei tempi, oltre al costo aggiuntivo degli asset.
+Il passaggio predefinito a Leptos e l'estensione ad altri pannelli
+restano decisioni separate. La wheel ordinaria non include il pilota.
+
+[Campioni dei tempi](evidence/embedded-comparison-1634a36.json) ·
+[Campioni della memoria](evidence/embedded-memory-1634a36.json)
