@@ -61,6 +61,39 @@ Il controllo riguarda la sola sporgenza. La presa utile dei filetti, la
 profondità del foro, il contatto sul fondo, il serraggio e la compatibilità
 restano da verificare separatamente. Il controllo non modifica il progetto.
 
+### Altezza delle facce Flat Mount posteriori SRAM
+
+La quota **A** nella vista laterale della tavola SRAM *Flat Mount Thru Bolt
+Frame Specification* indica la distanza dall’asse posteriore (riferimento C)
+alle facce superiori di appoggio della pinza (riferimento E). I nominali
+sono 16, 21, 26, 31 e 36 mm per rotori rispettivamente da 140, 160, 180, 200
+e 220 mm. Il controllo usa il disegno GEN.0000000007996 Rev C, pagina 131,
+SHA-256 `3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b`.
+[Disegno SRAM](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131)
+
+`bikecraft brake-rear-flat-mount-height --rotor-diameter-mm 160 --datums datums.json`
+e il tool MCP `brake_rear_flat_mount_height` ricevono `axle` con `point_mm`
+e `direction`, due facce `forward_face` e `rear_face` con `point_mm` e
+`outward_normal` verso la pinza, `uncertainty_mm` ed `evidence`. I tre
+riferimenti usano lo stesso sistema di coordinate. Il rapporto restituisce
+misura, scostamento dal nominale e intervallo per ciascuna faccia. L’esito
+`unknown` indica che la proiezione non è definita con la geometria dichiarata.
+La tavola non assegna una tolleranza esplicita alla quota A. Il rapporto
+non usa come tolleranza di altezza le quote di profilo o parallelismo.
+
+Da CAD locale usa `--cad telaio.step --selection selezione.json`
+al posto di `--datums`, con l’alesaggio che rappresenta l’asse ruota
+identificato da `body` e `diameter_mm` (eventualmente `face`) e ciascuna
+faccia di appoggio identificata da `body` e `face`. Aggiungi
+`uncertainty_mm` ed `evidence`. Il comando riusa il controllo
+cilindrico IS per l’asse e richiede due distinte facce piane esatte.
+SolidCraft lavora su una copia temporanea. I datum estratti si possono
+passare al tool MCP. Due provini SolidCraft e STEP conservano lo stesso
+interasse di 34 mm e differiscono di 2 mm nell’altezza misurata.
+Cave, filetti, profilo, sedi aperte senza alesaggio di riferimento,
+interferenze e montaggio reale richiedono verifiche separate.
+[Prova CAD, CLI e MCP](../../tests/test_flat_mount_height.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

@@ -351,6 +351,12 @@ def _main():
     p.add_argument('--configuration', help='Select sram_rear_post_mount for the rear frame bosses')
     p.add_argument('--boss-1', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
     p.add_argument('--boss-2', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
+    p=sub.add_parser('brake-rear-flat-mount-height', help='Measure SRAM rear Flat Mount dimension A')
+    p.add_argument('--rotor-diameter-mm', required=True, type=int, choices=(140, 160, 180, 200, 220))
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--datums', type=Path, help='JSON with axle and planar mating-face datums')
+    source.add_argument('--cad', type=Path, help='Read selected axle and mating faces from a local CAD file')
+    p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
@@ -601,6 +607,17 @@ def _main():
         first = CompleteThreadDepth.model_validate(args.boss_1) if args.boss_1 is not None else None
         second = CompleteThreadDepth.model_validate(args.boss_2) if args.boss_2 is not None else None
         result=post_mount_complete_thread_depth(args.configuration, first, second)
+    elif args.command=='brake-rear-flat-mount-height':
+        from .brake_evidence import RearFlatMountHeightDatums, rear_flat_mount_height
+        if (args.cad is None) != (args.selection is None):
+            raise ValueError('--cad and --selection must be supplied together')
+        if args.cad is not None:
+            from .flat_mount_cad import RearFlatMountCADSelection, rear_flat_mount_height_from_cad
+            selection = RearFlatMountCADSelection.model_validate_json(args.selection.read_text())
+            result = asyncio.run(rear_flat_mount_height_from_cad(args.cad, args.rotor_diameter_mm, selection))
+        else:
+            datums = RearFlatMountHeightDatums.model_validate_json(args.datums.read_text())
+            result = rear_flat_mount_height(args.rotor_diameter_mm, datums)
     elif args.command=='brake-is-fork-hole-check':
         from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None

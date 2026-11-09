@@ -1,7 +1,7 @@
 """Narrow, user-evidenced checks against a published brake application."""
 from decimal import Decimal
 import math
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StringConstraints, field_validator
 
@@ -46,6 +46,17 @@ POST_MOUNT_LATERAL_NOMINAL_MM = {
     '12x148_boost': Decimal('9.2'),
     '12x157_super_boost': Decimal('9.2'),
 }
+
+
+REAR_FLAT_MOUNT_HEIGHT_SOURCE = {
+    **POST_MOUNT_SOURCE,
+    'page': 131,
+    'figure': 'Flat Mount Thru Bolt Frame Specification',
+    'dimension': 'A',
+    'url': SOURCE['url'] + '#page=131',
+}
+REAR_FLAT_MOUNT_HEIGHT_MM = {140: 16, 160: 21, 180: 26, 200: 31, 220: 36}
+RearFlatMountRotor = Literal[140, 160, 180, 200, 220]
 
 
 IS_FORK_SOURCE = {
@@ -113,6 +124,33 @@ class ISForkAxleDatums(BaseModel):
     upper_uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
     lower_uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class BrakeDatumPlane(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    point_mm: _AxisVector
+    outward_normal: _AxisVector
+
+    @field_validator('outward_normal')
+    @classmethod
+    def nonzero_normal(cls, value):
+        if math.hypot(*value) < 1e-12:
+            raise ValueError('Plane normal must be nonzero')
+        return value
+
+
+class RearFlatMountHeightEvidence(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class RearFlatMountHeightDatums(RearFlatMountHeightEvidence):
+    axle: ForkDatumAxis
+    forward_face: BrakeDatumPlane
+    rear_face: BrakeDatumPlane
 
 
 class BoltProjection(BaseModel):
@@ -313,6 +351,48 @@ def is_fork_lug_thickness(configuration=None, upper_lug=None, lower_lug=None):
         'scope': ('Comparison of the two user-declared lug thickness intervals only. Hole position, '
                  'mounting face position and flatness, adapter, rotor, caliper, compatibility and '
                  'installation safety remain outside this check.'),
+    }
+
+
+def rear_flat_mount_height(rotor_diameter_mm: int, datums: RearFlatMountHeightDatums) -> dict:
+    """Measure nominal dimension A; the drawing supplies no tolerance on A."""
+    from .geometry import sub, unit
+
+    if rotor_diameter_mm not in REAR_FLAT_MOUNT_HEIGHT_MM:
+        raise ValueError('Select one of the rotor diameters in the SRAM dimension A table')
+    nominal = REAR_FLAT_MOUNT_HEIGHT_MM[rotor_diameter_mm]
+    axle_direction = unit(datums.axle.direction)
+    normals = {role: unit(getattr(datums, role).outward_normal) for role in ('forward_face', 'rear_face')}
+    same_orientation = math.dist(*normals.values()) <= 1e-8
+    faces = {}
+    for role, normal in normals.items():
+        face = getattr(datums, role)
+        # A line-to-plane distance only exists if the line is parallel to the plane.
+        parallel = abs(math.fsum(a * b for a, b in zip(axle_direction, normal))) <= 1e-8
+        row = {'parallel_for_projection': parallel, 'height_mm': None, 'deviation_mm': None,
+               'interval_mm': None}
+        if parallel and same_orientation:
+            delta = sub(face.point_mm, datums.axle.point_mm)
+            height = round(math.fsum(a * b for a, b in zip(delta, normal)), 9)
+            uncertainty = Decimal(str(datums.uncertainty_mm))
+            measured = Decimal(str(height))
+            row.update(height_mm=height, deviation_mm=float(measured - nominal),
+                       interval_mm=[float(measured - uncertainty), float(measured + uncertainty)])
+        faces[role] = row
+    return {
+        'check': 'sram_rear_flat_mount_height',
+        'source': REAR_FLAT_MOUNT_HEIGHT_SOURCE.copy(),
+        'rotor_diameter_mm': rotor_diameter_mm,
+        'nominal_height_mm': nominal,
+        'published_tolerance_mm': None,
+        'datums': datums.model_dump(mode='json'),
+        'common_face_orientation': same_orientation,
+        'faces': faces,
+        'status': 'measured' if all(row['height_mm'] is not None for row in faces.values()) else 'unknown',
+        'scope': ('Dimension A only: signed distance from the rear axle to each caliper mating face, '
+                  'positive toward the caliper. The drawing supplies no explicit tolerance for A. '
+                  'This report does not evaluate slot position, face profile tolerance, bolt engagement, '
+                  'rotor clearance, compatibility or installation safety.'),
     }
 
 

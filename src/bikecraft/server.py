@@ -19,6 +19,7 @@ from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, ISForkAxleDatums, flat_mount_bolt_projection,
     is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
+    RearFlatMountHeightDatums, RearFlatMountRotor, rear_flat_mount_height,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -774,6 +775,18 @@ def brake_post_mount_thread_check(configuration: str | None = None, boss_1: Comp
     The result screens that dimension only and does not modify the project.
     """
     return post_mount_complete_thread_depth(configuration, boss_1, boss_2)
+
+
+@mcp.tool()
+def brake_rear_flat_mount_height(rotor_diameter_mm: RearFlatMountRotor,
+                                 datums: RearFlatMountHeightDatums) -> dict:
+    """Measure rear Flat Mount dimension A from declared axle and mating-face datums.
+
+    Applies to the SRAM rear Flat Mount thru-bolt frame drawing. Reports the
+    signed distance and nominal deviation for each face. The drawing supplies
+    no explicit tolerance on A.
+    """
+    return rear_flat_mount_height(rotor_diameter_mm, datums)
 
 
 @mcp.tool()
