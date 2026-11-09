@@ -12,6 +12,11 @@ BIKECRAFT_PY312=/percorso/py312/bin/python \
 ./scripts/verify-local.sh
 ```
 
+Per eseguire le prove browser subito dopo la build Rust, prima delle suite Python,
+usa `./scripts/verify-local.sh --browser-first`. Entrambi gli ordini eseguono
+tutte le stesse verifiche e scrivono `PASSED` solo dopo il controllo finale del
+commit e dello stato pulito; un errore interrompe la verifica senza `PASSED`.
+
 Il comando esegue formattazione, Clippy, test e build Rust, compilazione WebAssembly, suite Python su entrambe le versioni, confronto con il riferimento nativo, smoke Studio e recupero del Worker. Registra anche il benchmark descrittivo. La directory `build/local-verification` contiene ambiente, log, schermate e il commit `PASSED` solo se tutte le verifiche sono passate e il checkout è rimasto pulito. Il server e i suoi artefatti usano una cartella locale dedicata. Se la porta 8773 è occupata, scegli un’altra con `BIKECRAFT_VERIFY_PORT`.
 
 Le verifiche locali coprono la piattaforma su cui vengono eseguite. I test CAD che richiedono SolidCraft sono separati e restano opt-in.

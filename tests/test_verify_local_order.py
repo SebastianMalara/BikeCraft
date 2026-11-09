@@ -1,0 +1,69 @@
+"""Exercise release-gate ordering and marker safety without running the suites."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/verify-local.sh'
+
+
+@pytest.mark.parametrize('option,first', [([], 'python311'), (['--browser-first'], 'studio-ux')])
+def test_full_gate_and_failures(tmp_path, option, first):
+    repo = tmp_path / 'repo'
+    (repo / 'scripts').mkdir(parents=True)
+    shutil.copy(SCRIPT, repo / 'scripts/verify-local.sh')
+    commands = tmp_path / 'bin'
+    commands.mkdir()
+    fake = commands / 'fake'
+    fake.write_text('''#!/usr/bin/env bash
+set -eu
+name=${0##*/}
+case "$name" in
+ git) case "$1" in status) exit 0;; rev-parse) if [[ -e "$CHANGE" ]]; then echo changed; else echo abc123; fi;; esac ;;
+ rustc) echo 'rustc 1.93.0';;
+ cargo|curl) exit 0;;
+ py311|py312)
+   if [[ "$1" == -c ]]; then [[ "$name" == py311 ]] && echo 3.11 || echo 3.12
+   elif [[ "$1" == --version ]]; then echo "$name"
+   elif [[ "${3:-}" == studio ]]; then while :; do sleep 1; done
+   elif [[ "${2:-}" == pytest ]]; then echo "$name" >> "$TRACE"
+   fi;;
+ node)
+   if [[ "$1" == --version ]]; then echo v22
+   elif [[ "$1" == -p ]]; then [[ "$2" == *playwright* ]] && echo 1.62.1 || echo 22
+   else
+     echo "$1" >> "$TRACE"
+     [[ "${FAIL:-}" == "$1" ]] && exit 1
+     [[ "${MUTATE:-}" == "$1" ]] && touch "$CHANGE"
+     :
+   fi;;
+esac
+''')
+    fake.chmod(0o755)
+    for name in ('git', 'rustc', 'cargo', 'curl', 'py311', 'py312', 'node'):
+        (commands / name).symlink_to(fake)
+    env = {**os.environ, 'PATH': f'{commands}:{os.environ["PATH"]}',
+           'BIKECRAFT_PY311': str(commands/'py311'), 'BIKECRAFT_PY312': str(commands/'py312'),
+           'BIKECRAFT_NODE': str(commands/'node'), 'TRACE': str(tmp_path/'trace'),
+           'CHANGE': str(tmp_path/'change')}
+    def run(extra=None):
+        (tmp_path/'trace').unlink(missing_ok=True)
+        return subprocess.run(['bash', str(repo/'scripts/verify-local.sh'), *option], cwd=repo,
+                              env={**env, **(extra or {})}, capture_output=True, text=True, timeout=15)
+    result = run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    logs = sorted((repo/'build/local-verification').iterdir())
+    assert len(logs) == 1 and (logs[0]/'PASSED').read_text().strip() == 'abc123'
+    trace = (tmp_path/'trace').read_text().splitlines()
+    assert ('py311' if first == 'python311' else 'scripts/studio_ux_smoke.cjs') == trace[0]
+    assert len(trace) == 6
+    shutil.rmtree(repo/'build')
+    result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
+    assert result.returncode != 0
+    assert not list((repo/'build').rglob('PASSED'))
+    shutil.rmtree(repo/'build')
+    result = run({'MUTATE': 'scripts/wasm_parity.cjs'})
+    assert result.returncode != 0
+    assert not list((repo/'build').rglob('PASSED'))

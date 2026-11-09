@@ -2,6 +2,15 @@
 # Run the release gate on an isolated, clean checkout of the candidate commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+browser_first=0
+if [[ $# -gt 0 ]]; then
+  if [[ $# -eq 1 && "$1" == --browser-first ]]; then
+    browser_first=1
+  else
+    echo "Usage: $0 [--browser-first]" >&2
+    exit 2
+  fi
+fi
 : "${BIKECRAFT_PY311:?Set BIKECRAFT_PY311 to a Python 3.11 environment with BikeCraft dev dependencies}"
 : "${BIKECRAFT_PY312:?Set BIKECRAFT_PY312 to a Python 3.12 environment with BikeCraft dev dependencies}"
 node_bin=${BIKECRAFT_NODE:-node}
@@ -64,10 +73,7 @@ verify() {
 
 # Keep suites sequential. Build-job timing and browser startup compete for the
 # same resources on a developer machine.
-verify python311 "$BIKECRAFT_PY311" -m pytest -q
-BIKECRAFT_RUST_INTEGRATION=1 verify python312 "$BIKECRAFT_PY312" -m pytest -q
-verify benchmark "$BIKECRAFT_PY312" scripts/benchmark_rust.py --iterations 100 --output "$logs/rust-baseline.json"
-
+verify_browser() {
 "$BIKECRAFT_PY312" -m bikecraft.cli studio --port "$port" > "$logs/studio.log" 2>&1 &
 studio=$!
 trap 'kill "$studio" 2>/dev/null || true' EXIT
@@ -81,6 +87,22 @@ verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
 verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
 verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
+kill "$studio" 2>/dev/null || true
+wait "$studio" 2>/dev/null || true
+trap - EXIT
+}
+verify_python() {
+  verify python311 "$BIKECRAFT_PY311" -m pytest -q
+  BIKECRAFT_RUST_INTEGRATION=1 verify python312 "$BIKECRAFT_PY312" -m pytest -q
+  verify benchmark "$BIKECRAFT_PY312" scripts/benchmark_rust.py --iterations 100 --output "$logs/rust-baseline.json"
+}
+if (( browser_first )); then
+  verify_browser
+  verify_python
+else
+  verify_python
+  verify_browser
+fi
 if [[ "$(git rev-parse HEAD)" != "$revision" || -n "$(git status --porcelain)" ]]; then
   echo "Verification failed. See $logs." >&2
   exit 1
