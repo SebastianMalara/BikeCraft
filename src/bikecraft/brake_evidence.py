@@ -39,6 +39,7 @@ POST_MOUNT_SOURCE = {
     'url': SOURCE['url'] + '#page=130',
 }
 POST_MOUNT_CONFIGURATION = 'sram_rear_post_mount'
+FRONT_POST_MOUNT_CONFIGURATION = 'sram_front_post_mount'
 POST_MOUNT_MIN_DEPTH_MM = 12.0
 POST_MOUNT_LATERAL_NOMINAL_MM = {
     '10x135_qr': Decimal('5.7'),
@@ -99,6 +100,14 @@ FRONT_FLAT_MOUNT_BRACKET_MM = {
     '160/180': (16.7, 32),
     '180/200': (22.4, 40.5),
     '200/220': (28.1, 49),
+}
+
+
+FRONT_POST_MOUNT_SOURCE = {
+    **FRONT_FLAT_MOUNT_BRACKET_SOURCE,
+    'page': 89,
+    'figure': 'Post Mount Fork Specification',
+    'url': FRONT_FLAT_MOUNT_BRACKET_SOURCE['url'].replace('#page=83', '#page=89'),
 }
 
 
@@ -365,21 +374,25 @@ def _complete_thread_depth(measurement, minimum, *, applicable=True):
 
 
 def post_mount_complete_thread_depth(configuration=None, boss_1=None, boss_2=None):
-    """Compare the declared complete internal thread depth of both rear frame bosses."""
-    applicable = configuration == POST_MOUNT_CONFIGURATION
+    """Compare declared complete thread depths on the selected SRAM fork or frame."""
+    front = configuration == FRONT_POST_MOUNT_CONFIGURATION
+    profile = FRONT_POST_MOUNT_CONFIGURATION if front else POST_MOUNT_CONFIGURATION
+    source = FRONT_POST_MOUNT_SOURCE if front else POST_MOUNT_SOURCE
+    support = 'front fork boss' if front else 'rear frame boss'
+    applicable = configuration == profile
     bosses = {
         name: _complete_thread_depth(measurement, POST_MOUNT_MIN_DEPTH_MM, applicable=applicable)
         for name, measurement in (('boss_1', boss_1), ('boss_2', boss_2))
     }
     return {
-        'check': 'sram_rear_post_mount_complete_thread_depth',
-        'source': POST_MOUNT_SOURCE.copy(),
+        'check': f'{profile}_complete_thread_depth',
+        'source': source.copy(),
         'configuration': configuration,
-        'supported_configuration': POST_MOUNT_CONFIGURATION,
+        'supported_configuration': profile,
         'applicable': applicable,
         'published_thread_designation': 'M6×1–6H',
         'published_minimum_mm': POST_MOUNT_MIN_DEPTH_MM,
-        'datum': ('Axial span of continuous complete internal thread in each rear frame boss, '
+        'datum': (f'Axial span of continuous complete internal thread in each {support}, '
                   'excluding chamfer and incomplete thread runout.'),
         'bosses': bosses,
         'status': _overall_status(bosses),

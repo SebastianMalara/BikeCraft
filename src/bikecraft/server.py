@@ -834,10 +834,10 @@ def brake_bolt_projection_check(configuration: str | None = None, bolt_1: BoltPr
 @mcp.tool()
 def brake_post_mount_thread_check(configuration: str | None = None, boss_1: CompleteThreadDepth | None = None,
                                   boss_2: CompleteThreadDepth | None = None) -> dict:
-    """Compare declared complete thread depth for both SRAM rear Post Mount bosses.
+    """Compare declared complete thread depth for both SRAM Post Mount bosses.
 
-    Select sram_rear_post_mount explicitly. Supply the axial depth of complete
-    internal thread, symmetric uncertainty and evidence for each hole.
+    Select sram_front_post_mount for the fork or sram_rear_post_mount for the
+    frame. Supply complete thread depth, symmetric uncertainty and evidence.
     The result screens that dimension only and does not modify the project.
     """
     return post_mount_complete_thread_depth(configuration, boss_1, boss_2)

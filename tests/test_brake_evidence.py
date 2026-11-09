@@ -142,6 +142,11 @@ async def test_projection_cli_matches_real_mcp_stdio(second_projection, expected
     ('sram_rear_post_mount', 14, 0, 'measured', None, ('within', 'unknown'), 'unknown'),
     ('sram_rear_flat_mount_fd0', 10, 0, 'measured', 13, ('unknown', 'unknown'), 'unknown'),
     (None, 14, 0, 'measured', 13, ('unknown', 'unknown'), 'unknown'),
+    ('sram_front_post_mount', 12, 0, 'measured', 12, ('within', 'within'), 'within'),
+    ('sram_front_post_mount', None, None, None, None, ('unknown', 'unknown'), 'unknown'),
+    ('sram_front_post_mount', 12, .1, 'measured', 12, ('unknown', 'within'), 'unknown'),
+    ('sram_front_post_mount', 11.8, .1, 'measured', None, ('outside', 'unknown'), 'outside'),
+    ('sram_front_flat_mount_bracket', 12, 0, 'measured', 12, ('unknown', 'unknown'), 'unknown'),
 ])
 def test_post_mount_complete_thread_depth(configuration, depth, uncertainty, evidence, second_depth, states, overall):
     from bikecraft.brake_evidence import CompleteThreadDepth, post_mount_complete_thread_depth
@@ -149,13 +154,19 @@ def test_post_mount_complete_thread_depth(configuration, depth, uncertainty, evi
     first = CompleteThreadDepth(depth_mm=depth, uncertainty_mm=uncertainty, evidence=evidence)
     second = CompleteThreadDepth(depth_mm=second_depth, uncertainty_mm=0, evidence='second boss') if second_depth is not None else None
     result = post_mount_complete_thread_depth(configuration, first, second)
-    assert result['applicable'] is (configuration == 'sram_rear_post_mount')
+    assert result['applicable'] is (configuration in ('sram_rear_post_mount', 'sram_front_post_mount'))
     assert result['status'] == overall
     assert tuple(boss['status'] for boss in result['bosses'].values()) == states
     assert result['published_minimum_mm'] == 12
     assert result['published_thread_designation'] == 'M6×1–6H'
-    assert result['source']['document'] == 'GEN.0000000007996'
-    assert result['source']['revision'] == 'C' and result['source']['page'] == 130
+    if configuration == 'sram_front_post_mount':
+        assert result['check'] == 'sram_front_post_mount_complete_thread_depth'
+        assert result['source']['document'] == 'GEN.0000000007844'
+        assert result['source']['revision'] == 'J' and result['source']['page'] == 89
+        assert 'front fork boss' in result['datum']
+    else:
+        assert result['source']['document'] == 'GEN.0000000007996'
+        assert result['source']['revision'] == 'C' and result['source']['page'] == 130
 
 
 @pytest.mark.parametrize('boss', [
@@ -171,20 +182,21 @@ def test_post_mount_rejects_invalid_measurements(boss):
 
 
 @pytest.mark.asyncio
-async def test_post_mount_cli_matches_real_mcp_stdio():
+@pytest.mark.parametrize('configuration', ['sram_rear_post_mount', 'sram_front_post_mount', 'sram_front_flat_mount_bracket'])
+async def test_post_mount_cli_matches_real_mcp_stdio(configuration):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from bikecraft.solidcraft import decode_result
 
     env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
-    configuration = 'sram_rear_post_mount'
     bosses = [{'depth_mm': value, 'uncertainty_mm': .2, 'evidence': f'bench hole {index}'}
               for index, value in enumerate((12.2, 11.5), 1)]
     args = [sys.executable, '-m', 'bikecraft.cli', 'brake-post-mount-thread-check',
             '--configuration', configuration, '--boss-1', json.dumps(bosses[0]), '--boss-2', json.dumps(bosses[1])]
     result = json.loads(subprocess.check_output(args, env=env, text=True))
-    assert result['status'] == 'outside'
-    assert result['bosses']['boss_1']['status'] == 'within'
+    applicable = configuration != 'sram_front_flat_mount_bracket'
+    assert result['status'] == ('outside' if applicable else 'unknown')
+    assert result['bosses']['boss_1']['status'] == ('within' if applicable else 'unknown')
     assert result['bosses']['boss_1']['measurement']['interval_mm'] == [12, 12.4]
     params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(params) as (reader, writer):

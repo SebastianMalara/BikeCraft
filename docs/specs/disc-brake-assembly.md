@@ -359,6 +359,25 @@ Il controllo riguarda la profondità di filetto completo dichiarata.
 Profondità di foratura, forma del filetto, ingaggio della vite, coppia,
 posizione dei fori e compatibilità richiedono verifiche distinte.
 
+### Profondità di filetto dei supporti Post Mount anteriori SRAM
+
+Lo stesso comando CLI e tool MCP accettano
+`configuration: sram_front_post_mount` per la forcella.
+La tavola SRAM GEN.0000000007844 Rev J (2026), pagina 89,
+specifica **12 mm minimi di filetto interno completo** per ciascuno
+dei due fori M6×1–6H. Il riferimento è la lunghezza assiale del
+tratto completo, esclusi invito e uscita incompleti. Si dichiarano
+misura, incertezza ed evidenza per foro. Si applicano gli stessi
+esiti a intervallo della configurazione posteriore, conservando
+fonti distinte per forcella e telaio.
+[Disegno SRAM Rev J, p. 89](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=89)
+
+La verifica richiede misure dichiarate. La profondità del foro liscio
+CAD non stabilisce quella del filetto completo. Il risultato lascia
+separati forma e qualità del filetto, coppia, ingaggio della vite,
+tolleranze geometriche e compatibilità del montaggio. Il controllo
+non si applica all’IS posteriore.
+
 ### Posizione laterale dell’attacco Post Mount posteriore SRAM
 
 `brake-post-mount-lateral-check` confronta la quota X misurata con
