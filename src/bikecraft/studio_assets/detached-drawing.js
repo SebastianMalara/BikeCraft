@@ -1,5 +1,30 @@
 import {bindMessage, text} from './i18n.js';
 
+// Keep generated drawing primitives and local fragment references only.
+// The detached view never needs scripts, CSS, remote images or interactive SVG.
+export function cloneSafeSvg(svg) {
+  const copy = svg.cloneNode(true);
+  const allowed = new Set(['svg','title','desc','defs','pattern','path','rect','g','circle',
+    'polyline','text','line','polygon','ellipse','filter','fecolormatrix','lineargradient',
+    'radialgradient','stop','clippath','mask','marker','tspan','use']);
+  for (const node of [...copy.querySelectorAll('*')]) {
+    if (node.namespaceURI !== 'http://www.w3.org/2000/svg' ||
+        !allowed.has(node.localName.toLowerCase()) || node.hasAttribute('data-drag')) node.remove();
+  }
+  for (const node of [copy, ...copy.querySelectorAll('*')]) {
+    for (const attr of [...node.attributes]) {
+      const value = attr.value;
+      const url = /url\s*\(/i.test(value);
+      if (/^on/i.test(attr.name) || ['tabindex','style','src','srcset'].includes(attr.name.toLowerCase()) ||
+          (attr.localName.toLowerCase() === 'base') ||
+          value.includes('\\') ||
+          (attr.localName.toLowerCase() === 'href' && !/^#[A-Za-z_][\w:.-]*$/.test(value)) ||
+          (url && !/^url\(\s*#[A-Za-z_][\w:.-]*\s*\)$/i.test(value))) node.removeAttributeNode(attr);
+    }
+  }
+  return copy;
+}
+
 // Each Studio window holds only its own direct window reference: no shared
 // channel, storage, project serialization, or background network service.
 export function bindDetachedDrawing({entry, status, drawing}) {
@@ -26,16 +51,7 @@ export function bindDetachedDrawing({entry, status, drawing}) {
       target.dataset.projection = drawing.dataset.projection || '';
       const svg = drawing.querySelector('svg');
       if (!svg) { target.replaceChildren(); return; }
-      const copy = svg.cloneNode(true);
-      // The drawing is generated locally, but do not bring interactive controls,
-      // executable nodes or external references into the separate view.
-      copy.querySelectorAll('script, foreignObject, [data-drag]').forEach(node => node.remove());
-      for (const node of [copy, ...copy.querySelectorAll('*')]) {
-        for (const attr of [...node.attributes]) {
-          if (/^on/i.test(attr.name) || attr.name === 'tabindex' ||
-              ((attr.localName === 'href') && !attr.value.startsWith('#'))) node.removeAttributeNode(attr);
-        }
-      }
+      const copy = cloneSafeSvg(svg);
       target.replaceChildren(copy);
     } catch {
       // A navigated window may no longer be same-origin. Never send it data.
@@ -46,7 +62,8 @@ export function bindDetachedDrawing({entry, status, drawing}) {
     if (detached && !scheduled) { scheduled = true; requestAnimationFrame(update); }
   }
   const observer = new MutationObserver(schedule);
-  observer.observe(drawing, {subtree:true, childList:true, attributes:true, characterData:true});
+  function observe() { observer.observe(drawing, {subtree:true, childList:true, attributes:true, characterData:true}); }
+  observe();
   entry.addEventListener('click', () => {
     if (detached && !detached.closed) {
       try { detached.focus(); schedule(); return; } catch { closed(); }
@@ -81,5 +98,12 @@ export function bindDetachedDrawing({entry, status, drawing}) {
       bindMessage(status, 'detached.blocked');
     }
   });
-  window.addEventListener('pagehide', () => { observer.disconnect(); if (detached && !detached.closed) detached.close(); });
+  window.addEventListener('pagehide', () => {
+    observer.disconnect();
+    scheduled = false;
+    const previous = detached;
+    if (previous) closed();
+    if (previous && !previous.closed) previous.close();
+  });
+  window.addEventListener('pageshow', () => { observe(); });
 }
