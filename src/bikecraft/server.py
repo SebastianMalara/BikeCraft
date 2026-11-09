@@ -11,7 +11,7 @@ from .catalog_schema import AssetDatum, Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
-from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
+from .core_contract import ConnectivityKind, MiterCadJoint, MiterCncJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
@@ -1691,6 +1691,18 @@ def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
 def frame_connectivity(document: dict) -> dict:
     """Report nominal modeled-frame connections and abstract datums; not physical joints or structural validation."""
     return native_runtime.run("frame.connectivity", {"document": document})
+
+@mcp.tool()
+def project_connectivity(document: dict, kind: ConnectivityKind, configuration: dict | None = None,
+                         handlebar_deg: float | None = None) -> dict:
+    """Get the existing nominal graph for the selected topology. Use handlebar_deg only for bakfiets."""
+    payload = {"document": document, "kind": kind}
+    if configuration is not None:
+        payload["configuration"] = configuration
+    if handlebar_deg is not None:
+        payload["handlebar_deg"] = handlebar_deg
+    return native_runtime.run("project.connectivity", payload)
+
 
 @mcp.tool()
 def frame_interfaces(spec: FrameSpec) -> dict:

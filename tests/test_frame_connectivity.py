@@ -140,3 +140,56 @@ def test_declared_bridges_link_only_their_explicit_hosts():
             assert (a,b,'declared_bridge_mount') in links
     assert not any(edge['a'] == 'rear_dropout_drive' and edge['b'] == 'rear_dropout_left'
                    for edge in result['connections'])
+
+
+@pytest.mark.asyncio
+async def test_project_connectivity_cli_mcp_preserve_each_source_graph(tmp_path):
+    cases = [('frame', 'frame.connectivity', {'document': add_member(isolated())})]
+    for kind, basename in (
+        ('bakfiets', 'bakfiets-study-document.json'),
+        ('tandem', 'tandem-study-document.json'),
+        ('power_unit', 'power-unit-study-document.json'),
+    ):
+        portable = json.loads((Path('examples') / basename).read_text())
+        options = {key: portable[key] for key in ('document', 'configuration', 'handlebar_deg')
+                   if key in portable}
+        cases.append((kind, f'project.{kind}', options))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for kind, operation, options in cases:
+            original = native_runtime.run(operation, options)
+            source_graph = original if kind == 'frame' else original['frame_connectivity']
+            assert source_graph
+            expected = {'kind': kind, 'state': 'available', 'graph': source_graph}
+            spec_file = tmp_path / 'project.json'
+            spec_file.write_text(json.dumps(options['document']))
+            args = ['project-connectivity', str(spec_file), '--kind', kind]
+            if 'configuration' in options:
+                config_file = tmp_path / 'configuration.json'
+                config_file.write_text(json.dumps(options['configuration']))
+                args.extend(['--configuration', str(config_file)])
+            if 'handlebar_deg' in options:
+                args.extend(['--angle-deg', str(options['handlebar_deg'])])
+            result = json.loads(subprocess.check_output(
+                [sys.executable, '-m', 'bikecraft.cli', *args], env=env, text=True))
+            assert result == expected
+            response = await session.call_tool('project_connectivity', {'kind': kind, **options})
+            assert not response.isError and decode_result(response) == expected
+
+
+def test_project_connectivity_unavailable_and_rejects_misrouted_options():
+    step = json.loads(Path('examples/step-through-study.json').read_text())
+    result = native_runtime.run('project.connectivity', {'kind': 'tandem', 'document': step})
+    assert result == {'kind': 'tandem', 'state': 'unavailable', 'graph': None}
+    for options, path in (
+        ({'kind': 'unknown'}, '/payload/kind'),
+        ({'kind': 'frame', 'configuration': {}}, '/payload/configuration'),
+        ({'kind': 'tandem', 'handlebar_deg': 0}, '/payload/handlebar_deg'),
+        ({'kind': 'bakfiets', 'handlebar_deg': 71}, '/payload/handlebar_deg'),
+    ):
+        request = {'contract_version': 1, 'operation': 'project.connectivity',
+                   'payload': {'document': fixture(), **options}}
+        result = native_runtime.execute(request)
+        assert not result['ok'] and result['errors'][0]['path'] == path

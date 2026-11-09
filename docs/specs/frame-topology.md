@@ -117,6 +117,24 @@ elenca gruppi connessi secondo queste sole relazioni e `status` dice se il
 grafo nominale ha uno o più gruppi. L'assenza di un collegamento nel rapporto
 non dimostra che componenti reali siano separati.
 
+Per consultare più topologie attraverso lo stesso comando, usa
+`bikecraft project-connectivity progetto.json --kind frame` oppure seleziona
+`bakfiets`, `tandem` o `power_unit`. Per gli studi si può passare
+`--configuration configurazione.json`. `--angle-deg` è riservato al long-john.
+MCP `project_connectivity` e il core nativo/WASM `project.connectivity`
+accettano `document`, `kind` e le stesse opzioni (`configuration` e
+`handlebar_deg`). Per uno studio portabile, passa separatamente il documento
+e la configurazione al comando, oppure usa il comando di risoluzione
+dedicato per validare e risolvere l'intero file.
+
+Il risultato comune contiene `kind`, `state` e `graph`. Con `available`,
+`graph` conserva integralmente il rapporto della topologia selezionata.
+Con `unavailable` e `graph: null`, lo studio si risolve ma non dispone di un
+sottografo nominale per quel profilo. Questo succede per il tandem fuori
+dal profilo CAD. I grafi descrivono rispettivamente membri del telaio,
+mezzerie fisse del long-john o del tandem, oppure riferimenti di posa
+e-bike. Ogni rapporto conserva le proprie relazioni e i propri limiti.
+
 Le estremità dei foderi espliciti sono descritte tramite offset da datum BB,
 sella e forcellini: questi offset non dichiarano di per sé un collegamento a un
 corpo, quindi compaiono in `anchors` come riferimenti astratti e non aggiungono

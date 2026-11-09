@@ -164,6 +164,13 @@ def main():
         ('power-unit-missing-rack', road, {'battery_mount':'rear_rack'}),
     ]:
         add(label, 'project.power_unit', {'document':document, 'configuration':options})
+    add('project-connectivity-frame', 'project.connectivity', {'kind':'frame','document':road})
+    for kind, name in [('bakfiets','bakfiets'), ('tandem','tandem'), ('power_unit','power-unit')]:
+        portable = json.loads((ROOT / f'examples/{name}-study-document.json').read_text())
+        options = {key:portable[key] for key in ('document','configuration','handlebar_deg') if key in portable}
+        add('project-connectivity-' + kind, 'project.connectivity', {'kind':kind, **options})
+    add('project-connectivity-unavailable', 'project.connectivity',
+        {'kind':'tandem','document':documents['step_through']})
     look = json.loads((ROOT / 'examples/appearance-study.json').read_text())
     add('appearance-road', 'project.appearance', {'document':road,'appearance':look})
     add('appearance-assembly', 'project.appearance', {'document':assembly,'appearance':look})
@@ -1472,7 +1479,7 @@ def main():
         if case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
+        elif case['request']['operation'] not in ('frame.connectivity', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
             case['python'] = execute(case['request'])
         case['native'] = response
     legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}

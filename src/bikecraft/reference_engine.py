@@ -311,7 +311,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fork travel studies require the native or WASM core'}])
     if parsed.operation in ('project.fit', 'project.fit.apply'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fit studies require the native or WASM core'}])
-    if parsed.operation == 'frame.connectivity':
+    if parsed.operation in ('frame.connectivity', 'project.connectivity'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Connectivity report requires the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])

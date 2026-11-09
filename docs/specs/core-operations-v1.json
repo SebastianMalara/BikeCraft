@@ -122,6 +122,19 @@
       "comparison": ["exact"]
     },
     {
+      "id": "project.connectivity",
+      "proof_suite": "tests/test_frame_connectivity.py",
+      "boundary": "core-target",
+      "required_payload_fields": ["kind", "document"],
+      "optional_payload_fields": ["configuration", "handlebar_deg"],
+      "result": "topology kind, graph availability, and original nominal report for frame, bakfiets, tandem or power_unit",
+      "fixtures": ["road.json"],
+      "other_inputs": ["Portable long-john, tandem and power-unit examples via their document and configuration", "Step-through tandem without nominal CAD graph"],
+      "independent_proof": "Replay each topology through real CLI and MCP and compare the wrapper graph to the complete existing source report; test unavailable and cross-topology option errors.",
+      "tests": ["test_project_connectivity_cli_mcp_preserve_each_source_graph", "test_project_connectivity_unavailable_and_rejects_misrouted_options"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "frame.interfaces",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

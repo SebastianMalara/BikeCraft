@@ -125,6 +125,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.solve",
     "frame.interfaces",
     "frame.connectivity",
+    "project.connectivity",
     "frame.miter",
     "frame.miter_cnc",
     "frame.workshop",
@@ -224,6 +225,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         | "frame.connectivity"
         | "assembly.solve"
         | "project.frame_bag_template" => &["document"],
+        "project.connectivity" => &["kind", "document", "configuration", "handlebar_deg"],
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
@@ -389,6 +391,42 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.compare" => {
             documents::compare(object_member(p, "before")?, object_member(p, "after")?)
+        }
+        "project.connectivity" => {
+            let kind = member(p, "kind")?;
+            let source = match kind.as_str() {
+                Some("frame") => "frame.connectivity",
+                Some("bakfiets") => "project.bakfiets",
+                Some("tandem") => "project.tandem",
+                Some("power_unit") => "project.power_unit",
+                _ => {
+                    return Err(CoreError::new(
+                        "validation_error",
+                        "/payload/kind",
+                        "Expected frame, bakfiets, tandem or power_unit",
+                    ))
+                }
+            };
+            let mut options = p.clone();
+            options
+                .as_object_mut()
+                .expect("validated payload")
+                .remove("kind");
+            let study = dispatch(source, &options, resources)?;
+            let graph = if source == "frame.connectivity" {
+                study
+            } else {
+                study
+                    .get("frame_connectivity")
+                    .expect("study graph field")
+                    .clone()
+            };
+            let state = if graph.is_null() {
+                "unavailable"
+            } else {
+                "available"
+            };
+            Ok(json!({"kind":kind,"state":state,"graph":graph}))
         }
         "frame.connectivity" => {
             let document = object_member(p, "document")?;

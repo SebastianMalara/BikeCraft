@@ -6,7 +6,7 @@ from pydantic import Field, StrictBool, StrictStr, ValidationInfo, field_validat
 from .annotations import AnnotationList
 from .boss_access import BossAccessConfiguration
 from .cables import CableSweep
-from .core_contract import ContractModel, MiterCncJoint, MiterStudyJoint
+from .core_contract import ConnectivityKind, ContractModel, MiterCncJoint, MiterStudyJoint
 from .presets import RowIndex
 from .steering_mounted import MountedClearance
 from .templates import TemplateKind
@@ -103,6 +103,12 @@ class LeanPayload(DocumentPayload):
     side: Literal["left", "right"] = "right"
     angle_deg: float = Field(default=0, ge=0, le=80, strict=True)
     phase: Literal["lowest", "current"] = "lowest"
+
+
+class ProjectConnectivityPayload(DocumentPayload):
+    kind: ConnectivityKind
+    configuration: dict = Field(default_factory=dict)
+    handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
 
 
 class PowerUnitPayload(DocumentPayload):
@@ -250,7 +256,7 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
+             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
