@@ -1,6 +1,6 @@
 # Componenti di marca per BikeCraft
 
-Ricognizione delle fonti ufficiali del 6 novembre 2026. La prima consegna proposta riguarda componenti che cambiano le decisioni su carro, freni e trasmissione. Le schede riportano la variante e le condizioni d'uso delle quote. Il generatore parametrico condiviso produce le viste e i modelli da quelle stesse quote.
+Ricognizione delle fonti ufficiali del 6 novembre 2026. L'audit #114 del 9 novembre 2026 (base `0c99c97`) è in fondo: copertura dichiarata, famiglie scoperte, backlog per caso d'uso e criteri di chiusura. La prima consegna proposta riguarda componenti che cambiano le decisioni su carro, freni e trasmissione. Le schede riportano la variante e le condizioni d'uso delle quote. Il generatore parametrico condiviso produce le viste e i modelli da quelle stesse quote.
 
 ## Contratto con catalogo e libreria 3D
 
@@ -30,6 +30,8 @@ Rappresentare separatamente la qualità delle evidenze, il tipo di geometria e l
 Lo stesso record alimenta un preset di marca e il generatore generico appropriato. Il manifesto della build conserva revisione del record, parametri risolti con provenienza, revisioni del generatore, posa e classe geometrica. Le proiezioni derivate condividono i datum del solido. Per una proiezione fornita come unica evidenza si mostra la copertura disponibile, lasciando la profondità indeterminata. Una ricerca per interfaccia produce candidati, poi le singole condizioni decidono se la combinazione è documentata, esclusa dalla fonte oppure indeterminata.
 
 ## Componenti e fonti da acquisire
+
+Le voci seguenti sono le note di fonte e le priorità della ricognizione del 6 novembre 2026; lo stato aggiornato è nell'audit #114. Hanno già un record: Growtac EQUAL (140/160), Shimano FC-RX820-2, Hope Pro5 front 100/110 e rear 135 e le scatole Paragon T47. Le altre referenze restano nel backlog con la priorità aggiornata.
 
 ### Shimano
 
@@ -79,3 +81,102 @@ Usare una fixture posteriore 142×12 con piano del disco, riferimento Flat Mount
 - **Tracciabilità e diritti.** Ogni misura usata è rintracciabile dalla scheda e dal manifesto di export. Il bundle pubblico contiene parametri, rappresentazioni originali ammesse e riferimenti. L'assenza di un'autorizzazione per il CAD lascia disponibile la scheda e sospende la distribuzione dell'asset.
 
 Dopo la fixture freni aggiungere il nodo BB e doppia della bici reale. Il rilievo Cyber Cycles e il diametro effettivo della gomma sul cerchio scelto sbloccano la verifica della luce tra corone, pedivelle, foderi e pneumatico. Le specifiche SRAM e Shimano restano casi di confronto per il generatore e non sostituiscono le quote della configurazione dell'utente.
+
+## Audit #114 della copertura
+
+Base verificata: `0c99c975310830f1a6181be3e50cbdcfd8913352`, 9 novembre 2026. L'audit riguarda i record commerciali del catalogo, non le famiglie di preset generici: `catalog_coverage` tiene separati i due namespace. I conteggi sono quelli dichiarati dal JSON validato; non verificano i byte delle fonti, la correttezza delle trascrizioni o la compatibilità fisica. Il catalogo di base passa `catalog-validate` con 25 componenti, 32 tubi e 28 fonti. Questo audit non aggiunge quote: usa solo i valori già presenti nelle schede e nel catalogo. I link alle fonti restano nelle voci per produttore sopra e non vengono duplicati qui.
+
+### Copertura dichiarata
+
+Nessuno dei 13 `kind` dello schema è privo di record. Le qualità sono 21 `dimensioned`, 2 `metadata`, 1 `exact_asset` e 1 `unspecified`; non ci sono record `envelope`. Un solo record ha conflitti, il telaio Albarda sul diametro del collarino. Undici fonti su 28 hanno un hash dichiarato; le altre 17 no. Solo le due fonti OpenFrame dichiarano MIT; le altre 26 non hanno una licenza di redistribuzione registrata o la escludono. L'unico asset redistribuito è OpenFrame DL0009 (MIT). Il forcellino Paragon DR0079 dichiara esplicitamente che la redistribuzione non è stabilita.
+
+| Tipo | Record | Qualità | Copertura e lacuna |
+|---|---:|---|---|
+| `frame` | 1 | `unspecified` | Albarda 3 M, una taglia; conflitto collarino irrisolto. |
+| `fork` | 1 | `dimensioned` | SEIDO MGV410; una sola forcella. |
+| `handlebar` | 1 | `metadata` | Ritchey Beacon 46 cm; una larghezza. |
+| `headset` | 1 | `dimensioned` | Cane Creek Hellbender 70 BAA1187R; una variante. |
+| `yoke` | 1 | `dimensioned` | BFS JBYPM3019; un kit. |
+| `dropout` | 2 | 1 `dimensioned`, 1 `exact_asset` | Paragon DR0079 e OpenFrame DL0009; l'interfaccia UDH/Full Mount è già dichiarata dal Paragon, non come record SRAM. |
+| `brake_lever` | 2 | 1 `dimensioned`, 1 `metadata` | Paul Duplex e Tektro RL726; nessuna leva idraulica. |
+| `brake_rotor` | 4 | `dimensioned` | Shimano RT-6B750 e RT-CL750, 200/220 mm; nessun 160, nessun SRAM o Hope. |
+| `rim_brake_caliper` | 2 | `dimensioned` | Shimano BR-R9200 e BR-R8100; reach e larghezza cerchio. |
+| `disc_brake_caliper` | 2 | `dimensioned` | Solo Growtac EQUAL 140/160; mancano Shimano, SRAM, Hope e Paul. |
+| `hub` | 3 | `dimensioned` | Hope Pro5 front 100/110 e rear 135; il 142×12 è una nota della riga 135, non un record. |
+| `crankset` | 3 | `dimensioned` | Shimano GRX, SRAM Force 1 Wide e SRAM RED; manca Cyber. |
+| `bb_shell` | 2 | `dimensioned` | Paragon T47 69/74; solo scatola, non calotte o cuscinetti. |
+
+La scheda [CATALOGO.md](../CATALOGO.md) riporta ancora «26 record, 7 fonti» e «sei fonti senza hash»; i numeri verificati a questa base sono quelli sopra. L'audit non corregge quella scheda perché il perimetro di questo incarico è il solo presente file.
+
+### Famiglie scoperte
+
+Le famiglie scoperte non sono `kind` privi di record: sono sottofamiglie d'uso con zero o una sola referenza, oppure famiglie non rappresentabili senza estendere lo schema. La tabella ordina le referenze successive per caso d'uso; la priorità e il criterio sono nel backlog.
+
+| Caso d'uso | Famiglia scoperta | Tassonomia | Fonti primarie già censite | Referenze successive |
+|---|---|---|---|---|
+| Freno posteriore 142×12 | pinza Flat Mount: solo Growtac | `disc_brake_caliper` | Shimano BR-RX820 e DM-GADBR01-08; Hope RX4+; Paul Klamper; SRAM Flat Mount pp. 83–90 | RX4+ (B4), BR-RX820 (B5), Klamper (B6) |
+| Rotore 160 Center Lock | solo Shimano 200/220 | `brake_rotor` | Shimano RT-CL800; SRAM Paceline X p. 92 | RT-CL800 Ø160 (B3), Paceline X Ø160 (B2) |
+| Mozzo posteriore 142×12 | solo la riga 135 con nota | `hub` | Hope Pro5 Straight Pull | variante esplicita 142×12 (B1) |
+| Movimento centrale DUB T47 68 | solo scatole T47 | `bb_shell`; calotte non rappresentabili | SRAM Fit pp. 41–43, 58, 65–67; Force 1 Wide service | calotte e cuscinetti (B8); richiede una decisione sullo schema |
+| Deragliatore anteriore 2× | assente | nessun `kind` | Shimano FD-RX820 | record `metadata` (B9); richiede una decisione sullo schema |
+| Forcellino SRAM UDH/Full Mount | interfaccia già nel Paragon DR0079 | `dropout` | SRAM UDH service e learn; SRAM Fit | identità SRAM (B7); non duplicare la geometria |
+| Guarnitura Cyber 40/24 | assente | `crankset` | Cyber family, GR, OR, spider 110/74, manuale GR | identificazione modello (B12); `metadata` |
+| Varianti Hope J-bend e Hook Flange | solo Center Lock Straight Pull | `hub` | Hope J-bend e documenti mozzi | varianti separate (B11); P2 |
+| Adattatori e spessori Flat Mount | assenti | nessun `kind` | Growtac, Hope, Paul, SRAM Fit | regole di selezione (B10); richiede una decisione sullo schema |
+
+Restano fuori da questo backlog, perché nessuna fonte primaria è stata censita: cerchi, pneumatici, raggi, catena, cassetta, comandi, selle, reggisella, attacchi manubrio e pedali. Non si aggiungono record senza una fonte e un `kind` approvato.
+
+### Classificazione delle referenze
+
+La tabella separa ciò che è già documentato da ciò che manca. «Quote» significa misure dichiarate con pagina o sezione; «envelope» significa un volume d'ingombro dichiarato, non un modello completo. Un PDF o un disegno consultabile non è un asset redistribuibile.
+
+| Referenza | Modello esatto | Quote | Envelope | Metadati | Asset redistribuibile |
+|---|---|---|---|---|---|
+| Hope RX4+ Flat Mount STD, posteriore R140/160 | sì, variante STD; distinguere SL, +20 e front direct | regola di selezione e attacco dalla matrice; pagina da fissare | no | sì | no; i 3MF Hope sono utensili di servizio, non geometria della pinza |
+| Shimano BR-RX820 Flat Mount | sì | regole di montaggio e viteria, DM-GADBR01-08 pp. 31–37; nessuna quota del corpo | no | sì | no; manuale linkato, non allegato |
+| SRAM Paceline X Ø160 Center Lock | sì | quote dalla p. 92, comprese sezione assiale e carrier | parziale: sezione 2D, non volume 3D | sì | no; PDF non ridistribuibile, SRAM Connect da autorizzare |
+| Shimano RT-CL800 Ø160 | sì | diametro; spessore e carrier non censiti | no | sì | no |
+| Paul Klamper Flat Mount short-pull | sì | no: l'estrazione del PDF della dima è vuota; nessun valore verificato | no | sì | no; dima linkata |
+| Hope Pro5 rear 142×12 | sì, riga 135 con nota per 142×12 | PCD e offset già nel record 135 | no | sì | no |
+| SRAM UDH AC-DRHG-UDH-A1 | sì | no: pacchetto disegni non ispezionato | no | sì | no |
+| SRAM DUB T47 68 e Force 1 Wide | sì | quote delle pagine SRAM citate; scatola e calotte separate | da verificare | sì | no |
+| Shimano FD-RX820 | sì | metadati del deragliatore; nessun inviluppo | no | sì | no |
+| Cyber Cranks 40/24 | no: modello e generazione da identificare | parziali; la catena citata vale per la configurazione GR | no | sì | no; nota proprietaria sul disegno |
+
+Regole di promozione, coerenti con lo schema:
+
+- `metadata`: identità, fonte, revisione e pagina; nessuna quota inventata.
+- `dimensioned`: ogni quota in `dimensions_mm` o `angles_deg` ha una voce in `field_sources`; il record non dichiara un envelope.
+- `envelope`: `envelope_mm` positivo e `field_sources['envelope_mm']`; un profilo 2D non basta.
+- `exact_asset`: `asset` con SHA-256, unità `mm`, licenza, fonte del diritto, attribuzione e datum ortonormale; richiede inoltre la prova di posa nominale. Senza diritto documentato il record resta `metadata` o `dimensioned` e nessun file viene distribuito.
+
+### Backlog ordinato per caso d'uso
+
+Le priorità sono: **P0** copre la prima consegna e la fixture posteriore 142×12, con le alternative ordinate per prontezza; **P1** completa una famiglia già usata o una dipendenza necessaria; **P2** varianti e casi dipendenti da identificazione o da una decisione sullo schema. Ogni voce P0/P1 di catalogo deve entrare con la stessa revisione di fonte; una voce bloccata resta esplicita, non diventa un record incompleto.
+
+| ID | Pri | Caso d'uso | Referenza | Tipo di record | Criterio di chiusura |
+|---|---|---|---|---|---|
+| B1 | P0 | Freno posteriore 142×12 | Hope Pro5 rear 142×12 | `hub`, `dimensioned` | record o variante esplicita dalla riga 135 con nota 142×12, senza duplicare le quote; la ricerca per `142 x 12` trova il record; `catalog-validate` passa |
+| B2 | P0 | Freno posteriore 142×12 | SRAM Paceline X Ø160 CL | `brake_rotor`, `dimensioned` | quote della p. 92 con `field_sources` per campo; variante 160 distinta; nessun `envelope` o `exact_asset` senza volume e licenza |
+| B3 | P0 | Freno posteriore 142×12 | Shimano RT-CL800 Ø160 | `brake_rotor`, `dimensioned` con il solo diametro | identità, attacco Center Lock e diametro dalla scheda con `field_sources`; spessore e carrier restano assenti finché non hanno fonte; nessun valore inventato |
+| B4 | P0 | Freno posteriore 142×12 | Hope RX4+ Flat Mount STD rear R140/160 | `disc_brake_caliper`, `metadata` iniziale | variante STD distinta da SL, +20 e front direct; regola Ø140 diretto / Ø160 con staffa Y e condizioni in `compatibility_conditions`; passaggio a `dimensioned` solo quando l'attacco quotato è trascritto con pagina; nessun inviluppo o asset senza fonte |
+| B5 | P0 | Freno posteriore 142×12 | Shimano BR-RX820 Flat Mount | `disc_brake_caliper`, `metadata` | revisione del manuale, regola diretto/adattatore e tabella viteria C/C2; nessuna quota del corpo finché non esiste un inviluppo quotato |
+| B6 | P1 | Freno posteriore 142×12 | Paul Klamper Flat Mount short-pull | `disc_brake_caliper`, `metadata` | variante short-pull distinta; regole di adattatore annotate; nessuna quota dalla dima finché l'estrazione non è verificata o non c'è un rilievo |
+| B7 | P1 | Trasmissione e telaio | SRAM UDH AC-DRHG-UDH-A1 | `dropout`, `metadata` | identità e interfaccia UDH/Full Mount; il Paragon DR0079 resta il riferimento geometrico già dichiarato; pacchetto disegni e diritti restano da verificare |
+| B8 | P1 | Movimento centrale | SRAM DUB T47 68 e Force 1 Wide | bloccato: `bb_shell` non rappresenta calotte e cuscinetti | decisione sullo schema prima del record; separare scatola, calotte e cuscinetti; usare le pagine SRAM citate, senza fondere le varianti |
+| B9 | P1 | Deragliatore anteriore 2× | Shimano FD-RX820 | bloccato: nessun `kind` deragliatore | decisione sullo schema; poi record `metadata` con salto denti e posizione dichiarata; nessun inviluppo della gabbia senza fonte |
+| B10 | P1 | Adattatori Flat Mount | staffa Y Hope, adattatori Growtac/Paul, riferimento SRAM | bloccato: nessun `kind` adattatore | decisione sullo schema; le regole di selezione restano condizioni della pinza, non quote dell'adattatore |
+| B11 | P2 | Ruote | Hope Pro5 J-bend e Hook Flange | `hub`, `dimensioned` | varianti separate da Center Lock Straight Pull, ciascuna con la propria tavola; nessuna dipendenza dalla fixture |
+| B12 | P2 | Trasmissione | Cyber Cranks 40/24 | `crankset`, `metadata` | identificare modello, generazione, pedivelle, spider e corone; la chainline GR non si trasferisce alla doppia; nessuna tavola proprietaria redistribuita. Nel flusso Albarda resta P0 subordinato all'identificazione; qui non sblocca la fixture |
+| B13 | P1 | Provenienza delle fonti | hash e revisione delle fonti usate | nessun record: metadati di fonte | per ogni fonte P0/P1, hash SHA-256 verificato se il file è acquisito, oppure assenza dichiarata; revisione o data e pagina; nessun hash inventato |
+| B14 | P1 | Tassonomia | calotte/cuscinetti, deragliatore, adattatori | decisione sullo schema | decidere se estendere i `kind` o dichiarare fuori perimetro; la decisione sblocca B8, B9 e B10 e non introduce record provvisori |
+
+### Criteri di chiusura #114
+
+I tre criteri dell'issue si chiudono con prove verificabili, non con la sola presenza di link:
+
+1. **Famiglie e ordine.** Questo audit copre i 13 `kind` e le famiglie scoperte; la chiusura richiede che ogni famiglia scoperta abbia una voce nel backlog con priorità e criterio di chiusura, e che le voci fuori perimetro (cerchi, pneumatici, catena, cassetta, comandi, sella, reggisella, attacco manubrio, pedali) restino esplicitamente non pianificate finché mancano fonte e `kind`.
+2. **Referenze commerciali.** Per ogni voce P0/P1 di catalogo: record validato, modello e variante distinti, revisione/data e pagina della fonte, `field_sources` per ogni quota, nessun valore dedotto da foto o pixel. `metadata`, `dimensioned`, `envelope` e `exact_asset` non si promuovono senza i rispettivi dati. La ricerca CLI/MCP e i test catalogo devono passare; le voci bloccate non contano come coperte.
+3. **Asset e diritti.** Nessun PDF o CAD vendor entra nel repository senza licenza, attribuzione, SHA-256, unità `mm`, datum ortonormale e prova di posa nominale. L'unico asset redistribuito a questa base resta OpenFrame DL0009 (MIT); per SRAM Connect e per eventuali file Hope delle pinze serve un'autorizzazione esplicita, mentre i 3MF di utensili non sono geometria della pinza. In assenza di diritto il record resta senza allegato.
+
+La chiusura non richiede un nuovo confronto BikeCAD e non modifica le quote della configurazione dell'utente. Le specifiche SRAM e Shimano restano casi di confronto per il generatore.
