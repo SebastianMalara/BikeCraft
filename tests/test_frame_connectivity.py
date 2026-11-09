@@ -244,3 +244,58 @@ async def test_project_connectivity_reads_saved_studies_through_cli_and_mcp(tmp_
         assert output.returncode == 2 and 'every resolved field' in output.stderr
         response = await session.call_tool('project_connectivity', {'document': invalid})
         assert response.isError and 'every resolved field' in response.content[0].text
+
+
+@pytest.mark.asyncio
+async def test_project_connectivity_reads_saved_beam_reports(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+
+    def cli(command, path, *options):
+        return subprocess.run([sys.executable, '-m', 'bikecraft.cli', command, str(path), *options],
+                              env=env, text=True, capture_output=True)
+
+    paths = sorted(Path('examples').glob('*beam*study.json'))
+    assert {path.name for path in paths} == {
+        'explicit-beam-study.json', 'beam-hosted-joint-study.json',
+        'beam-rear-support-study.json', 'beam-plate-path-study.json',
+    }
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for path in paths:
+            study = json.loads(path.read_text())
+            old = cli('beam-document-solve', path)
+            assert old.returncode == 0, old.stderr
+            beam = json.loads(old.stdout)
+            assert ('rear_support' in beam) == (path.name != 'explicit-beam-study.json')
+            assert beam['connectivity']['head_to_bb_path'][0] == 'head_tube'
+            assert beam['connectivity']['head_to_bb_path'][-1] == 'bb_shell'
+            expected = {'kind': 'beam', 'state': 'available', 'graph': beam['connectivity']}
+            output = cli('project-connectivity', path)
+            assert output.returncode == 0 and json.loads(output.stdout) == expected
+            reply = await session.call_tool('project_connectivity', {'document': study, 'kind': 'beam'})
+            assert not reply.isError and decode_result(reply) == expected
+
+        path = Path('examples/beam-plate-path-study.json')
+        study = json.loads(path.read_text())
+        configuration = tmp_path / 'options.json'
+        configuration.write_text('{}')
+        for options, arguments, message in (
+            (('--kind', 'tandem'), {'kind': 'tandem'}, 'does not match'),
+            (('--configuration', str(configuration)), {'configuration': {}}, 'remove overrides'),
+            (('--angle-deg', '0'), {'handlebar_deg': 0}, 'remove overrides'),
+        ):
+            output = cli('project-connectivity', path, *options)
+            assert output.returncode == 2 and message in output.stderr and not output.stdout
+            reply = await session.call_tool('project_connectivity', {'document': study, **arguments})
+            assert reply.isError and message in reply.content[0].text
+
+        output = cli('project-connectivity', ROAD, '--kind', 'beam')
+        assert output.returncode == 2 and 'requires a saved beam study' in output.stderr
+        reply = await session.call_tool('project_connectivity', {'document': fixture(), 'kind': 'beam'})
+        assert reply.isError and 'requires a saved beam study' in reply.content[0].text
+    result = native_runtime.execute({
+        'contract_version': 1, 'operation': 'project.connectivity',
+        'payload': {'document': study, 'kind': 'beam'},
+    })
+    assert not result['ok'] and result['errors'][0]['path'] == '/payload/kind'

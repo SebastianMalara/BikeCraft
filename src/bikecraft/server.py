@@ -11,7 +11,7 @@ from .catalog_schema import AssetDatum, Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
-from .core_contract import ConnectivityKind, MiterCadJoint, MiterCncJoint, MiterStudyJoint
+from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
@@ -29,7 +29,7 @@ from .brake_evidence import (
     RearISMountReportInput, rear_is_mount_interface_report,
 )
 from .project_archive import ProjectArchive
-from .project_connectivity import query_project_connectivity
+from .project_connectivity import HostConnectivityKind, query_project_connectivity
 from .front_stack import FrontStackMeasurements, check_front_stack
 from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
 from .reference_mount import (
@@ -1694,7 +1694,7 @@ def frame_connectivity(document: dict) -> dict:
     return native_runtime.run("frame.connectivity", {"document": document})
 
 @mcp.tool()
-def project_connectivity(document: dict, kind: ConnectivityKind | None = None,
+def project_connectivity(document: dict, kind: HostConnectivityKind | None = None,
                          configuration: dict | None = None, handlebar_deg: float | None = None) -> dict:
     """Get the nominal graph for a frame, assembly or saved study. Saved studies select their own kind and options."""
     payload = {"document": document}

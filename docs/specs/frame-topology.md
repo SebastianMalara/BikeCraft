@@ -134,6 +134,14 @@ I due canali applicano la stessa validazione dei comandi di risoluzione
 portabile. Il core nativo/WASM continua ad accettare documento telaio o
 assieme e opzioni separati. Il decoder del file portabile appartiene all'host.
 
+Lo stesso accesso CLI e MCP legge gli [studi beam portabili](beam-study.md),
+ad esempio `bikecraft project-connectivity examples/beam-plate-path-study.json`.
+Il tipo `beam` richiede il documento di studio salvato. Il rapporto conserva
+il percorso nominale tra canotto e scatola del movimento, i collegamenti
+dichiarati e gli eventuali collegamenti validati alle piastre posteriori. Il decoder e
+questo rapporto beam sono disponibili nell'host CLI/MCP; l'operazione
+`project.connectivity` del core nativo/WASM conserva i suoi quattro tipi.
+
 Il risultato comune contiene `kind`, `state` e `graph`. Con `available`,
 `graph` conserva integralmente il rapporto della topologia selezionata.
 Con `unavailable` e `graph: null`, lo studio si risolve ma non dispone di un
