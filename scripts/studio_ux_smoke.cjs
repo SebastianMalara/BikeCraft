@@ -6457,7 +6457,13 @@ async function exerciseAnnotationsEnglish(page) {
   await dialog.locator('#annotation-list').selectOption(annotation.id);
   assert.equal(await dialog.getByLabel('Etichetta o testo').inputValue(), 'User note unchanged');
   assert.equal(await dialog.locator('#annotation-anchor-2').inputValue(), 'head_top');
-  await page.keyboard.press('Escape');
+  // Reproduce focus moving to another command before the queued close event.
+  await dialog.evaluate(node => new Promise(resolve => {
+    node.addEventListener('close', resolve, {once:true});
+    node.close();
+    document.querySelector('#open-preferences').focus();
+  }));
+  assert.equal(await page.locator('#open-preferences').evaluate(node => node === document.activeElement), true);
   assert.deepEqual((await page.evaluate(() => window.__lastPreview.document)).drawing_annotations, applied.document.drawing_annotations);
 }
 

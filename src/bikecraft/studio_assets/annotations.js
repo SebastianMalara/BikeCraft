@@ -169,7 +169,10 @@ export function bindAnnotations({entry, dialog, board, getResult, commit}) {
     if (annotation) open(annotation.dataset.annotation);
   });
   $("#annotation-close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => entry.focus());
+  dialog.addEventListener("close", () => {
+    const focused = document.activeElement;
+    if (!dialog.open && (focused === document.body || dialog.contains(focused))) entry.focus();
+  });
   list.addEventListener("change", () => draft(list.value));
   kind.addEventListener("change", () => {
     if (["angle", "inclination"].includes(kind.value) && !(offset.valueAsNumber >= 15 && offset.valueAsNumber <= 500)) {
