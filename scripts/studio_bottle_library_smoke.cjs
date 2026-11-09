@@ -3,6 +3,8 @@
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {chromium} = require('playwright');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const python = process.env.BIKECRAFT_PYTHON || 'python3';
@@ -23,12 +25,22 @@ async function exercise(page) {
   }));
   await page.goto(base);
   await page.waitForFunction(() => window.__preview && !document.querySelector('#save').disabled);
+  const panel = page.locator('#panel-project');
+  if (await panel.getAttribute('open') === null) await panel.locator(':scope > summary').press('Enter');
+  await page.locator('#open-component-library').press('Enter');
+  const emptyDialog = page.locator('#component-library');
+  await emptyDialog.locator('#library-fields:enabled').waitFor();
+  await emptyDialog.locator('#library-family').selectOption('bottle');
+  assert.equal(await emptyDialog.locator('#library-slot option').first().textContent(), 'Aggiungi prima un attacco con borraccia');
+  assert.equal(await emptyDialog.locator('#library-preview').isDisabled(), true);
+  assert.equal(await emptyDialog.locator('#library-save').isDisabled(), true);
+  assert.ok(await emptyDialog.evaluate(element => element.scrollWidth <= element.clientWidth));
+  await emptyDialog.locator('#close-component-library').press('Enter');
   const count = await page.evaluate(() => window.__count);
   await page.locator('#file').setInputFiles({name:'bottle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project()))});
   await page.waitForFunction(previous => window.__count > previous,count);
   await page.locator('#save:enabled').waitFor();
   const before = await page.evaluate(() => window.__preview.document);
-  const panel = page.locator('#panel-project');
   if (await panel.getAttribute('open') === null) await panel.locator(':scope > summary').press('Enter');
   await page.locator('#open-component-library').press('Enter');
   const dialog = page.locator('#component-library');
@@ -60,14 +72,32 @@ async function exercise(page) {
 }
 
 async function main() {
-  const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
+  const zoom = process.env.BIKECRAFT_BOTTLE_ZOOM === '1';
+  const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-bottle-')) : null;
+  const browser = zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
+  const context = zoom ? await chromium.launchPersistentContext(profile, {
+    channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport:null, args:['--window-size=1440,1000'],
+  }) : null;
   try {
-    for (const width of [1100,390]) {
-      const page = await browser.newPage({viewport:{width,height:844}});
+    if (zoom) {
+      const page = context.pages()[0];
+      await page.goto('chrome://settings/');
+      await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function');
+      await page.evaluate(() => chrome.settingsPrivate.setDefaultZoom(2));
       await exercise(page);
-      await page.close();
+      assert.deepEqual(await page.evaluate(() => [innerWidth,devicePixelRatio]), [720,2]);
+    } else {
+      for (const width of [1100,390]) {
+        const page = await browser.newPage({viewport:{width,height:844}});
+        await exercise(page);
+        await page.close();
+      }
     }
     console.log('Bottle preset browser witness passed.');
-  } finally { await browser.close(); }
+  } finally {
+    if (context) await context.close();
+    if (browser) await browser.close();
+    if (profile) fs.rmSync(profile,{recursive:true,force:true});
+  }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
