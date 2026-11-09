@@ -1048,6 +1048,33 @@ L’ordine può interrompere l’annuncio utile. Il monitor audio ha registrato
 segnale durante la richiesta. Restano da verificare l’intelligibilità,
 gli errori, la lettura completa del risultato e gli altri flussi.
 
+### Riscontro dopo la correzione degli annunci
+
+Il rapporto dei collegamenti mostra lo stato di attesa senza accodare
+l’annuncio transitorio. Il risultato riceve il focus se l’utente è rimasto
+sul pulsante. In caso di errore la regione di stato annuncia l’esito e il
+pulsante resta disponibile per riprovare. Chrome ha verificato risposta
+rapida, risposta trattenuta, focus spostato e tornato, errore e nuova
+richiesta, risposta obsoleta, desktop e reflow. Sul candidato `cd16d586`,
+axe-core 4.14.0 ha rilevato zero violazioni automatiche nei 22 stati
+documentati a 390 e 1366 CSS px. Sul candidato `acb8cb2`, Chrome
+156.0.8078.81 al 200% ha ridotto la larghezza CSS da 1440 a 720 px,
+con DPR da 1 a 2 e nessuno scorrimento orizzontale. Il testo del pulsante
+**Nuovo** è passato da 13 a 26 pixel dispositivo e la sua icona da 16 a 32.
+Il percorso del rapporto si è aperto da tastiera e il focus è arrivato al titolo.
+
+Nella prova post-correzione, Orca 43.1 su Debian 12 arm64 ha usato la
+wheel Linux citata sopra con tre asset Studio sovrapposti da `cd16d586`
+(`frame-connectivity.js`, `index.html` e `studio.js`). Con Chromium 156
+e tasti reali Tab e Invio, Orca ha inviato il titolo del risultato dopo
+la risposta rapida, senza accodare «Calcolo del rapporto…». Con risposta
+trattenuta il focus è rimasto sul controllo raggiunto dall’utente. Con
+errore sintetico del Worker, Orca ha inviato una sola volta il messaggio
+di errore e il focus è rimasto sul pulsante. Il monitor audio ha
+registrato segnale. La prova riguarda il progetto predefinito e il
+rapporto dei collegamenti. Restano aperte l’intelligibilità, la lettura
+integrale, gli altri browser e lettori e la prova sulla wheel esatta.
+
 ### Contrasto dei campioni segnalati dall’audit
 
 Controllati i colori calcolati dal browser per i campioni segnalati da

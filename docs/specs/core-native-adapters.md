@@ -322,3 +322,17 @@ I casi registrati sono prove circoscritte, non una certificazione di parità
 complessiva o una decisione di rimuovere il riferimento Python. BCAD e CSV,
 catalogo, orchestrazione CAD e i percorsi host indicati restano Python; un
 flusso che passa anche dal core non elimina tale dipendenza.
+
+
+### Percorsi predefiniti con il riferimento Python disabilitato
+
+Sul candidato `cd16d586`, una prova isolata ha bloccato `geometry.solve`,
+`assembly.resolve_assembly` e l’import del modulo `reference_engine`
+prima di caricare i consumatori. I controlli negativi hanno confermato il
+blocco del solve Python diretto e di `core-run --reference`. I percorsi
+predefiniti provati hanno completato creazione, modifica, solve, SVG,
+dima PDF, schema CLI, import host CSV e BCAD e generazione CAD con
+riapertura SolidCraft e STEP, via CLI o MCP secondo il percorso.
+Il risultato riguarda questi flussi. Gli adattatori host Python sono
+rimasti attivi e il comando esplicito di riferimento richiede ancora
+l’oracolo Python.
