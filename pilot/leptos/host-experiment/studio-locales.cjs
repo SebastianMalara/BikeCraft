@@ -54,9 +54,17 @@ const locales=['it','en','de','es','fr','pt'];
   }
   const lowerLabels=await page.evaluate(async()=>{const {text}=await import('/i18n.js');return Object.fromEntries(['sleeve.titleLower','sleeve.helpLower','sleeve.datumLower','sleeve.lowerFit'].map(k=>[k,text(k)]));});
   const lowerEntry=page.locator('#seat-sleeve-edit-lower');await lowerEntry.press('Enter');await dialog.waitFor();
+  // The pilot focuses length_mm from requestAnimationFrame after showModal().
+  // Wait for that move as for the upper dialog; otherwise a later focus change
+  // can send the following Enter to the field and submit instead of toggling.
+  await page.waitForFunction(()=>document.activeElement?.name==='length_mm');
+  assert.equal(await dialog.evaluate(e=>e.open),true);
+  assert.equal(await dialog.locator('[name=setback_mm]').count(),1);
   assert.equal(await dialog.getByRole('heading',{name:lowerLabels['sleeve.titleLower']}).count(),1);
   assert.equal(await dialog.locator('#host-sleeve-help').innerText(),lowerLabels['sleeve.helpLower']);
   await dialog.getByText(labels['sleeve.position'],{exact:true}).press('Enter');
+  assert.equal(await dialog.evaluate(e=>e.open),true);
+  assert.equal(await dialog.locator('[name=setback_mm]').count(),1);
   assert.equal(await dialog.locator('[name=setback_mm]').evaluate(e=>e.labels[0].innerText),lowerLabels['sleeve.datumLower']);
   await dialog.locator('[name=length_mm]').fill('300');await dialog.locator('[name=setback_mm]').fill('300');
   await dialog.getByRole('button',{name:labels['sleeve.apply']}).press('Enter');await dialog.getByRole('alert').filter({hasText:lowerLabels['sleeve.lowerFit']}).waitFor();
