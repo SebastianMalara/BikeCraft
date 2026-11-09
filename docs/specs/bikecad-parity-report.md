@@ -85,6 +85,11 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#20**. L’asse nominale della scatola movimento può ospitare tubi supplementari. Un esempio collega i due lati allo sterzo e verifica datumi, distinta e riapertura CAD. Conserva obliquo e orizzontale. [Topologia](frame-topology.md)
 - **#22**. Il decoder indipendente delle prove verifica la foratura indicizzata G94, incluse quote, retrazione e sequenze alterate. Restano distinte le prove di controller e macchina. [Contratto](miter-cnc.md)
 
+- **#6**. Studio consulta i riferimenti commerciali in sola lettura, con quote dichiarate e collegamenti alle fonti. Il catalogo include quattro rotori Shimano da 200 e 220 mm con spessore nominale di 2,2 mm. L’interfaccia distingue 6 fori e Center Lock. [Catalogo](../CATALOGO.md) · [Libreria](component-library.md)
+- **#11**. Studio espone la capsula di accesso nominale ai boss già disponibile via CLI e MCP. Direzione e intervalli riguardano la posa e gli ostacoli modellati. [Flusso](studio-ux.md#accesso-nominale-ai-boss)
+- **#14**. La quota laterale C è misurata dalla battuta lato freno ai centri delle cave Flat Mount. I datumi CAD e il rapporto MCP concordano sui provini. Il riferimento riguarda il telaio, mentre la posizione del rotore dipende dal mozzo. [Contratto](disc-brake-assembly.md)
+- **#38**. Il replay offline di un assieme storico prova blocco, modifica, riapertura ed evidenze. Il caso verifica lo stesso documento in Studio, CLI e MCP. [Flusso](core-wasm-studio.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
