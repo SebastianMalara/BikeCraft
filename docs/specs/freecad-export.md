@@ -42,15 +42,28 @@ bikecraft freecad-step examples/beam-seatless-export-study.json beam-seatless.st
 Il profilo `explicit-beam-graph-v1` contiene soltanto i membri dichiarati:
 canotto, scatola del movimento e sei tubi beam (base, frontale, due catene e
 due posteriori). Non crea un tubo sella, un fodero o una piastra non
-dichiarati. Il supporto posteriore del beam è rifiutato da questo profilo;
-restano fuori ruota, forcella e giunzioni fisiche. La fixture è riaperta in
-FreeCAD 1.1.4 con otto corpi e otto solidi STEP. Il telaio ordinario seatless
-non è ancora un profilo costruttivo completo: la sola connettività non basta
-per esportarlo. La fixture mixte base (`mixte-study.json`) era già esportabile
-con il profilo `frame` e non viene ripetuta come caso nuovo; il carro
-dichiarato di `mixte-rear-stay-study.json` resta fuori dal profilo FreeCAD. Il
-caso costruttivo nuovo è quindi il beam esplicito, con membri dichiarati e
-senza piantone.
+dichiarati. Restano fuori ruota, forcella e giunzioni fisiche. La fixture è
+riaperta in FreeCAD 1.1.4 con otto corpi e otto solidi STEP.
+
+Per il beam con supporto posteriore dichiarato è disponibile il profilo
+`explicit-beam-graph-rear-v1`:
+
+```sh
+bikecraft freecad-build examples/beam-plate-path-study.json beam-rear.FCStd
+bikecraft freecad-step examples/beam-plate-path-study.json beam-rear.step
+```
+
+Il profilo aggiunge le due piastre `rear_dropout_left` e `rear_dropout_drive`
+e l'asse separato `beam_rear_axle`, tutti corpi distinti. Le piastre usano il
+centro forcellino, lo spessore e il foro dichiarati; l'asse resta astratto e
+non crea un ponte fra le piastre. Il profilo accetta solo forcellini fissi,
+senza asola slider o sede mozzo; altre varianti vengono rifiutate. Sono esclusi mozzo, ruota, perni, filetti,
+saldature e resistenza. La fixture è riaperta con dieci corpi e dieci solidi
+STEP. Il telaio ordinario seatless non è ancora un profilo costruttivo
+completo: la sola connettività non basta per esportarlo. La fixture mixte base
+(`mixte-study.json`) era già esportabile con il profilo `frame` e non viene
+ripetuta come caso nuovo; il carro dichiarato di `mixte-rear-stay-study.json`
+resta fuori dal profilo FreeCAD.
 
 Per lo studio tandem salvato a diamante rigido o step-through nel perimetro
 [documentato](tandem-study.md), senza tubi personalizzati,

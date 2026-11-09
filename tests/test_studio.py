@@ -782,6 +782,7 @@ def test_freecad_studio_rejects_bad_artifact_and_input_identity(studio, tmp_path
     ('bakfiets-study-document.json', 'nominal-long-john-v1'),
     ('bakfiets-bucket-study-document.json', 'nominal-long-john-bucket-v1'),
     ('beam-seatless-export-study.json', 'explicit-beam-graph-v1'),
+    ('beam-plate-path-study.json', 'explicit-beam-graph-rear-v1'),
     ('tandem-study-document.json', 'nominal-planar-tandem-v1'),
 ])
 def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatch, fixture, profile):
@@ -882,6 +883,7 @@ def test_freecad_studio_step_download_and_format_boundaries(studio, tmp_path, mo
     ('examples/bakfiets-study-document.json', 'nominal-long-john-v1'),
     ('examples/bakfiets-bucket-study-document.json', 'nominal-long-john-bucket-v1'),
     ('examples/beam-seatless-export-study.json', 'explicit-beam-graph-v1'),
+    ('examples/beam-plate-path-study.json', 'explicit-beam-graph-rear-v1'),
     ('examples/tandem-study-document.json', 'nominal-planar-tandem-v1'),
 ])
 @pytest.mark.parametrize('export_format', ['fcstd', 'step'])

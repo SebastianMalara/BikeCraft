@@ -177,8 +177,6 @@ def _beam_freecad_plan(document):
     from .beam_study import load_beam_document
 
     study, beam = load_beam_document(document)
-    if 'rear_support' in beam:
-        raise ValueError('FreeCAD beam profile does not support rear support.')
     frame = study.reference_assembly.frame.model_dump(mode='json')
     geometry = frame['geometry']
     datums = native_runtime.run('frame.interfaces', {'document': frame})['datums']
@@ -199,12 +197,37 @@ def _beam_freecad_plan(document):
         bodies.append(_constant_tube(body, {'radius': None,
                                            'points': [member['start'], member['end']]},
                                      member['diameter_mm'], member['wall_mm']))
+    rear = beam.get('rear_support')
+    if rear:
+        dropouts = rear['dropouts']
+        if (dropouts['mode'] != 'fixed'
+                or dropouts['slider_min_mm'] != dropouts['slider_max_mm']
+                or dropouts['hub_seat_diameter_mm'] is not None):
+            raise ValueError(
+                'FreeCAD beam rear profile supports fixed dropout plates without a hub seat recess.')
+        carrier = dropouts['carrier_origin_mm']
+        for side, sign in (('left', 1), ('drive', -1)):
+            bodies.append({
+                'name': 'rear_dropout_' + side, 'kind': 'dropout_plate',
+                'origin': [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]],
+                'x_axis': [1, 0, 0], 'y_axis': [0, 0, -sign],
+                'length': dropouts['plate_length_mm'],
+                'height': dropouts['plate_height_mm'],
+                'thickness': dropouts['plate_thickness_mm'],
+                'hole_diameter': dropouts['axle_diameter_mm'],
+            })
+        axle = rear['axle']
+        axle_length = norm(sub(axle['end_mm'], axle['start_mm']))
+        bodies.append(_revolution('beam_rear_axle', axle['start_mm'], axle['end_mm'],
+                                  [[0, 0], [0, axle['diameter_mm'] / 2],
+                                   [axle_length, axle['diameter_mm'] / 2], [axle_length, 0]]))
     expected = set(beam['modeled_bodies'])
     actual = {body['name'] for body in bodies}
     if expected != actual:
         raise ValueError('FreeCAD beam body inventory differs from the beam CAD plan.')
     return {'version': 1, 'units': 'mm',
-            'label': geometry['name'], 'profile': 'explicit-beam-graph-v1',
+            'label': geometry['name'],
+            'profile': 'explicit-beam-graph-rear-v1' if rear else 'explicit-beam-graph-v1',
             'datums': datums, 'bodies': bodies,
             'limitations': beam['limitations']}
 

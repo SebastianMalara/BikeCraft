@@ -38,6 +38,10 @@ def _expected(body):
         radius = diameter / 2
         volume = math.pi * width * (diameter ** 2 - bore ** 2) / 4
         return volume, [[-radius, -width / 2, -radius], [radius, width / 2, radius]]
+    if body['kind'] == 'dropout_plate':
+        volume = (body['length'] * body['height'] * body['thickness']
+                  - math.pi * (body['hole_diameter'] / 2) ** 2 * body['thickness'])
+        return volume, None
     if body['kind'] == 'open_bucket':
         lower, upper = body['min_mm'], body['max_mm']
         length, width, height = [b - a for a, b in zip(lower, upper)]

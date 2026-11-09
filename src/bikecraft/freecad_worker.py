@@ -97,6 +97,20 @@ def _open_bucket(body):
     return outer.cut(cavity).removeSplitter()
 
 
+def _dropout_plate(body):
+    origin = V(*body['origin'])
+    x, y = _unit(V(*body['x_axis'])), _unit(V(*body['y_axis']))
+    normal = _unit(x.cross(y))
+    half_length, half_height = body['length'] / 2, body['height'] / 2
+    corners = [origin + x * u + y * v for u, v in (
+        (-half_length, -half_height), (half_length, -half_height),
+        (half_length, half_height), (-half_length, half_height))]
+    plate = Part.Face(Part.makePolygon([*corners, corners[0]])).extrude(normal * body['thickness'])
+    hole = Part.makeCylinder(body['hole_diameter'] / 2, body['thickness'] + 2,
+                             origin - normal, normal)
+    return plate.cut(hole).removeSplitter()
+
+
 def _bottom_bracket(document, body):
     outer = document.addObject('Part::Cylinder', 'BBOuter')
     bore = document.addObject('Part::Cylinder', 'BBBore')
@@ -155,7 +169,8 @@ def build(plan, path):
             feature = _bottom_bracket(document, body)
         else:
             shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
-                     'custom_fillet': _custom_fillet, 'open_bucket': _open_bucket}[body['kind']](body)
+                     'custom_fillet': _custom_fillet, 'open_bucket': _open_bucket,
+                     'dropout_plate': _dropout_plate}[body['kind']](body)
             feature = document.addObject('Part::Feature', name)
             feature.Shape = shape
         feature.Label = name
