@@ -88,3 +88,41 @@ def test_real_freecad_and_step_reopen_preserve_step_through(tmp_path):
     assert native['bodies']['extra_tube_traverso_basso']['volume_mm3']==pytest.approx(math.pi*wall*(od-wall)*length,rel=1e-6)
     step=build_freecad_step(source,tmp_path/'step-through.step')
     assert step['units']=='mm' and step['solid_count']==11 and step['matching']=='geometry_multiset'
+
+
+@pytest.mark.asyncio
+async def test_step_through_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
+    """Saved step-through file -> generic project-connectivity on CLI and MCP.
+
+    The tandem subgraph is the shared nominal tandem skeleton; it deliberately
+    does not model the front triangle, so the low cross tube is not a member.
+    """
+    source=fixture();env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    saved=tmp_path/'step-through-study.json';saved.write_text(json.dumps(source))
+    expected=native_runtime.run('project.connectivity',{'kind':'tandem',
+        **{key:source[key] for key in ('document','configuration','handlebar_deg') if key in source}})
+    assert expected['state']=='available'
+    members=expected['graph']['members']
+    assert 'top_tube' not in members and 'traverso-basso' not in json.dumps(expected['graph'])
+    assert members['tandem_boom']==['captain_bb','stoker_bb']
+    assert expected['graph']['abstract_anchors']==['rear_axle']
+    def cli(path,*options):
+        return subprocess.run([sys.executable,'-m','bikecraft.cli','project-connectivity',str(path),*options],env=env,text=True,capture_output=True)
+    run=cli(saved)
+    assert run.returncode==0 and json.loads(run.stdout)==expected
+    # Explicit matching kind is accepted; a mismatched one or overrides are rejected.
+    assert json.loads(cli(saved,'--kind','tandem').stdout)==expected
+    bad=cli(saved,'--kind','bakfiets')
+    assert bad.returncode==2 and 'does not match' in bad.stderr and not bad.stdout
+    # Reopen through the portable loader, then query the reloaded file again.
+    loaded=tmp_path/'reloaded.json'
+    loaded.write_text(subprocess.check_output([sys.executable,'-m','bikecraft.cli','tandem-document-load',str(saved)],env=env,text=True))
+    assert json.loads(cli(loaded).stdout)==expected
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply=await session.call_tool('project_connectivity',{'document':source})
+            assert not reply.isError and decode_result(reply)==expected
+            reply=await session.call_tool('project_connectivity',{'document':source,'kind':'bakfiets'})
+            assert reply.isError and 'does not match' in reply.content[0].text
+    assert source==fixture()

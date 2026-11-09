@@ -68,6 +68,8 @@ assiale del corpo. I foderi condividono il riferimento astratto
 `members` corrispondono alle verifiche di riapertura in `validation.json`.
 Il sottografo non estende la prova al triangolo anteriore o ai giunti fisici.
 
+Il file salvato `examples/tandem-step-through-study-document.json` è letto anche da `bikecraft project-connectivity` e da MCP `project_connectivity`: la prova `tests/test_tandem_step_through.py` confronta CLI, MCP, core nativo e file riaperto con `tandem-document-load`, e rifiuta un `kind` diverso. Il grafo coincide con lo scheletro tandem nominale e **non** contiene il traverso basso né altri membri del triangolo anteriore: la sua assenza è la limitazione dichiarata, non una prova di scollegamento.
+
 Lo stesso sottografo è restituito come `frame_connectivity` da
 `bikecraft tandem` senza `--build`, da MCP `project_tandem` e dal core WASM.
 Il CAD usa i riferimenti del sottografo per posizionare i tubi tra le postazioni,
