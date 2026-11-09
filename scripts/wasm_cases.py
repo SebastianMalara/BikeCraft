@@ -1328,6 +1328,16 @@ def main():
         {**next(case['payload'] for case in sheets if case['label'] == sheet), 'label': label}
         for sheet, label in [('annotated-side-inches', 'Strada'), ('mounted-cockpit', 'Cockpit')]
     ]
+    standalone_pages = [{key:value for key,value in page.items() if key != 'label'} for page in batch_pages]
+    standalone_pdf = native_execute({'contract_version':1,'operation':'studio.pdf',
+                                     'payload':{'pages':standalone_pages}})
+    assert standalone_pdf['ok'], standalone_pdf
+    pdf['standalone'] = {
+        'labels':['annotated-side-inches','mounted-cockpit'],
+        'pages':standalone_pages,
+        'page_mm':[page['page_mm'] for page in standalone_pdf['result']['pages']],
+        'base64':standalone_pdf['result']['content_base64'],
+    }
     batches = []
     for format in ('svg', 'pdf'):
         native = native_execute({'contract_version':1,'operation':'studio.batch',
@@ -1363,16 +1373,20 @@ def main():
         assert label_polylines.sub('', localized_dxfs[language]) == english_linework, (
             f'{language} drawing DXF changed geometry or metadata')
     images = []
-    for document, format, width in [
-        (annotated, 'png', 640), (annotated, 'jpg', 320), (annotated, 'bmp', 260),
-        (painted, 'png', 640),
+    for label, document, format, width in [
+        ('annotated-side-png', annotated, 'png', 640), ('annotated-side-jpg', annotated, 'jpg', 320),
+        ('annotated-side-bmp', annotated, 'bmp', 260), ('painted-side-png', painted, 'png', 640),
     ]:
         payload = {'document': document, 'view': 'side', 'format': format, 'width_px': width}
         native = native_execute({'contract_version':1,'operation':'studio.raster','payload':payload})
         assert native['ok'], native
         images.append({
+            'label':label,
+            'drawing':{'document':document,'view':payload['view']},
             'svg':native_preview(document,'side')['svg'],
             'settings':{'format':format,'size':{'kind':'width','width_px':width}},
+            'dimensions_px':[native['result']['width_px'],native['result']['height_px']],
+            'content_type':native['result']['content_type'],
             'base64':native['result']['content_base64'],
         })
     mono = next(case for case in sheets if case['label'] == 'monospaced-english')
@@ -1380,7 +1394,11 @@ def main():
     raster = native_execute({'contract_version':1,'operation':'studio.raster','payload':raster_payload})
     assert raster['ok'], raster
     images.append({
+        'label':'monospaced-english-sheet-png',
+        'drawing':mono['payload'],
         'svg':mono['native']['result']['svg'],
+        'dimensions_px':[raster['result']['width_px'],raster['result']['height_px']],
+        'content_type':raster['result']['content_type'],
         'settings':{'format':'png','size':{'kind':'paper','dpi':72,'page_mm':mono['native']['result']['sheet']['page_mm']}},
         'base64':raster['result']['content_base64'],
     })

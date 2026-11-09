@@ -94,9 +94,15 @@ function verifiedCoverage(inventory, cases, result) {
       }))},
     {operation:'studio.dxf', comparison:'exact export bytes from independently rendered WASM SVG',
       witnesses:cases.dxf.map(({payload}) => ({view:payload.view, language:payload.language ?? null}))},
-    {operation:'studio.pdf', comparison:'exact encoder bytes from native SVG sheets', pages:cases.pdf.sheets.length},
+    {operation:'studio.pdf', comparison:'exact encoder bytes from native SVG sheets', pages:cases.pdf.sheets.length,
+      standalone:{comparison:'exact PDF bytes and MediaBox dimensions from independently rendered WASM sheets',
+        pages:cases.pdf.standalone.labels.map((label,index) => ({label, page_mm:result.standalonePdf[index]}))}},
     {operation:'studio.raster', comparison:'exact encoder bytes from native SVG input',
-      formats:cases.images.map(({settings}) => settings.format)},
+      formats:cases.images.map(({settings}) => settings.format),
+      standalone:{comparison:'exact image bytes and decoded pixel dimensions from independently rendered WASM drawings',
+        witnesses:cases.images.map(({label,settings},index) => ({
+          label, format:settings.format, source:settings.size.kind, dimensions_px:result.standaloneImages[index],
+        }))}},
     ...['construction', 'construction_fields', 'calibrate_photo'].map(operation => ({
       operation:`studio.${operation}`, comparison:'result values', cases:1,
     })),
@@ -196,16 +202,35 @@ async function main() {
         const dxf = new TextDecoder().decode(pdfModule.encode_dxf(svg,view,revision));
         if (dxf !== fixture.native.dxf) throw Error('Native/WASM DXF bytes differ for ' + view);
       }
-      const pdf = pdfModule.encode_pdf(JSON.stringify(cases.pdf.sheets));
-      const referencePdf = Uint8Array.from(atob(cases.pdf.base64), c => c.charCodeAt(0));
-      if (pdf.length !== referencePdf.length || !pdf.every((byte,i) => byte === referencePdf[i])) {
-        throw Error('Native/WASM PDF bytes differ');
+      function exactExport(bytes, base64, label) {
+        const reference = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+        if (bytes.length !== reference.length || !bytes.every((byte,i) => byte === reference[i])) {
+          throw Error('Native/WASM export bytes differ for ' + label);
+        }
+      }
+      function renderSheet(payload) {
+        const rendered = JSON.parse(engine.sheet(JSON.stringify(payload)));
+        if (!rendered.ok) throw Error(JSON.stringify(rendered.errors));
+        return rendered.result;
+      }
+      exactExport(pdfModule.encode_pdf(JSON.stringify(cases.pdf.sheets)), cases.pdf.base64, 'PDF encoder');
+      const standalonePages = cases.pdf.standalone.pages.map(payload => {
+        const {svg, sheet} = renderSheet(payload);
+        return {svg, page_mm:sheet.page_mm};
+      });
+      const standaloneBytes = pdfModule.encode_pdf(JSON.stringify(standalonePages));
+      exactExport(standaloneBytes, cases.pdf.standalone.base64, 'standalone PDF');
+      const pdfText = new TextDecoder('latin1').decode(standaloneBytes);
+      const standalonePdf = [...pdfText.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+        .map(([, width, height]) => [width, height].map(points => Number(points) * 25.4 / 72));
+      if (standalonePdf.length !== cases.pdf.standalone.page_mm.length ||
+          standalonePdf.some((page,index) => page.some((mm,axis) =>
+            Math.abs(mm - cases.pdf.standalone.page_mm[index][axis]) > 0.001))) {
+        throw Error('Standalone PDF page count or physical dimensions differ');
       }
       const batches = cases.batches.map(fixture => {
         const entries = fixture.pages.map(({label, ...payload}) => {
-          const rendered = JSON.parse(engine.sheet(JSON.stringify(payload)));
-          if (!rendered.ok) throw Error(JSON.stringify(rendered.errors));
-          const {svg, sheet} = rendered.result;
+          const {svg, sheet} = renderSheet(payload);
           return {label, svg, sheet};
         });
         const bytes = pdfModule.encode_batch(JSON.stringify(entries), fixture.format);
@@ -214,12 +239,28 @@ async function main() {
       let emptyBatchRejected = false;
       try { pdfModule.encode_batch('[]', 'svg'); } catch { emptyBatchRejected = true; }
       if (!emptyBatchRejected) throw Error('WASM accepted an empty batch');
-      for (const image of cases.images) {
-        const bytes = pdfModule.encode_raster(image.svg, JSON.stringify(image.settings));
-        const reference = Uint8Array.from(atob(image.base64), c => c.charCodeAt(0));
-        if (bytes.length !== reference.length || !bytes.every((byte,i) => byte === reference[i])) {
-          throw Error('Native/WASM image bytes differ for ' + image.settings.format);
+      const standaloneImages = [];
+      for (const {label, drawing, svg, settings, base64, content_type, dimensions_px} of cases.images) {
+        exactExport(pdfModule.encode_raster(svg, JSON.stringify(settings)), base64, label + ' encoder');
+        let rendered, size;
+        if (settings.size.kind === 'paper') {
+          rendered = renderSheet(drawing);
+          size = {...settings.size, page_mm:rendered.sheet.page_mm};
+        } else {
+          const preview = JSON.parse(engine.preview(JSON.stringify(drawing.document), drawing.view));
+          if (!preview.ok) throw Error(JSON.stringify(preview.errors));
+          rendered = preview.result;
+          size = settings.size;
         }
+        const bytes = pdfModule.encode_raster(rendered.svg, JSON.stringify({format:settings.format,size}));
+        exactExport(bytes, base64, label + ' standalone raster');
+        const image = await createImageBitmap(new Blob([bytes], {type:content_type}));
+        const pixels = [image.width, image.height];
+        image.close();
+        if (pixels.some((value,index) => value !== dimensions_px[index])) {
+          throw Error('Native/WASM decoded image dimensions differ for ' + label);
+        }
+        standaloneImages.push(pixels);
       }
       const construction = JSON.parse(engine.construction(JSON.stringify(cases.construction.payload)));
       const constructionFields = JSON.parse(engine.construction_fields());
@@ -269,7 +310,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, batches, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, batches, standalonePdf, standaloneImages, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];

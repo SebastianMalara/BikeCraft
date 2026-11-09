@@ -32,6 +32,16 @@ generati in WASM. Il report include solo confronti completati con successo.
 La normalizzazione della fixture strada legacy è una verifica del
 contratto. Il runner di parità non prova la riapertura di file con
 l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
+Per PDF e raster singoli il report distingue anche la prova completa
+`standalone`. Il nativo riceve il documento e le impostazioni
+d’esportazione. Il browser rigenera l’SVG in WASM prima di codificarlo.
+La prova confronta i file byte per byte e verifica ordine e dimensioni
+fisiche delle due pagine PDF dai `MediaBox`. Per il raster, Chromium
+decodifica le immagini e confronta le dimensioni in pixel con il
+risultato nativo. I casi coprono PNG, JPEG e BMP della vista intera e
+PNG di una tavola a 72 dpi. Il ritaglio della vista corrente in Studio
+dipende dal viewport del browser ed è fuori da questo confronto.
+
 Per `studio.batch` il runner riapre gli ZIP SVG e PDF con un lettore
 indipendente, confronta ordine, impronte delle tavole e valori del
 manifesto. Le richieste di rendering sono le stesse nel nativo e nel
