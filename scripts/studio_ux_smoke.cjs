@@ -7286,6 +7286,36 @@ async function exerciseOvalMiters(page) {
   await page.waitForFunction(() => document.activeElement?.id === 'open-miter');
 }
 
+async function exerciseTiledMiterOverlap(page) {
+  const road = JSON.parse(await fs.readFile(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json'),'utf8'));
+  road.geometry.head_od = 89;
+  road.geometry.top_joint_inset = 42;
+  road.geometry.tube_overrides = {top_tube:{source:'Independent tiled study',stock_length_mm:680,
+    stations:[0,680].map(s_mm=>({s_mm,kind:'round',width_mm:72,height_mm:72,wall_mm:1}))}};
+  const original = await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({
+    name:'wide-miter.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(road)),
+  }));
+  await openPanel(page,'panel-tubes','Enter');
+  const entry = page.locator('#open-miter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Studio di sgolatura'});
+  await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
+  await dialog.locator('#miter-result-title').waitFor({state:'visible'});
+  await dialog.getByLabel('Formato dima').selectOption('pdf');
+  await dialog.getByLabel('Formato carta').selectOption('a4');
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    dialog.getByRole('button',{name:'Scarica PDF 1:1'}).press('Enter')]);
+  assert.equal(file.suggestedFilename(),'sgolatura-top_head-a4.pdf');
+  await dialog.getByText('PDF su 2 fogli. Area utile sovrapposta: 15 mm.',{exact:true}).waitFor();
+  assert.match(await fs.readFile(await file.path(),'latin1'), /Area utile sovrapposta: 15 mm/);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth+1),true);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+}
+
 async function exerciseMiters(page) {
   const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -9902,6 +9932,13 @@ async function run() {
     await miterPage.goto(studioUrl.href);
     await waitUntilReady(miterPage);
     await exerciseMiters(miterPage);
+    const tiledMiterPage = await browser.newPage({viewport:{width:390,height:844}});
+    tiledMiterPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(tiledMiterPage);
+    await tiledMiterPage.goto(studioUrl.href);
+    await waitUntilReady(tiledMiterPage);
+    await exerciseTiledMiterOverlap(tiledMiterPage);
+    await tiledMiterPage.close();
     const miterEnglish = await browser.newPage({viewport:{width:720,height:500}});
     miterEnglish.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(miterEnglish);

@@ -557,7 +557,7 @@ export const messages = {
   "miter.head.precutUnavailable": {"it": "Riferimento di pretaglio non disponibile per questo contatto. Usa i contorni della dima per lo studio.", "en": "A pre-cut reference is unavailable for this contact. Use the template contours for the study."},
   "miter.export.preparing": {"it": "Preparazione del file…", "en": "Preparing file…"},
   "miter.export.unavailable": {"it": "Il profilo non può essere esportato.", "en": "The profile could not be exported."},
-  "miter.export.tiled": {"it": "PDF su {pages} fogli. Sovrapposizione {overlap} mm.", "en": "PDF on {pages} sheets. Overlap {overlap} mm."},
+  "miter.export.tiled": {"it": "PDF su {pages} fogli. Area utile sovrapposta: {overlap} mm.", "en": "PDF on {pages} sheets. Content overlap: {overlap} mm."},
   "miter.export.ready": {"it": "Dima {format} pronta per il download.", "en": "{format} template ready to download."},
   "cnc.title": {"it": "Simulazione CNC della sgolatura", "en": "CNC mitre simulation"},
   "cnc.help": {"it": "Backplot LinuxCNC su X e A per estremità tonde. Verifica con la macchina e l’attrezzaggio prima di produrre.", "en": "LinuxCNC X/A backplot for round tube ends. Verify with the machine and tooling before production."},

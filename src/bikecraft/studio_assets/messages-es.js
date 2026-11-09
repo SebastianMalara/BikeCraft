@@ -557,7 +557,7 @@ export const spanish = {
   "miter.head.precutUnavailable": "No hay referencia de precorte disponible para este contacto. Usar los contornos de la plantilla para el estudio.",
   "miter.export.preparing": "Preparando archivo…",
   "miter.export.unavailable": "No se pudo exportar el perfil.",
-  "miter.export.tiled": "PDF en {pages} hojas. Solapamiento {overlap} mm.",
+  "miter.export.tiled": "PDF en {pages} hojas. Solape del área útil: {overlap} mm.",
   "miter.export.ready": "Plantilla {format} lista para descargar.",
   "cnc.title": "Simulación CNC de entallado",
   "cnc.help": "Vista de trayectoria LinuxCNC X/A para extremos de tubo redondo. Verificar con la máquina y las herramientas antes de fabricar.",

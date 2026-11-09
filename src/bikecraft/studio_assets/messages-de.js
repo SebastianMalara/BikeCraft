@@ -557,7 +557,7 @@ export const german = {
   "miter.head.precutUnavailable": "Für diesen Kontakt ist kein Vorschnitt-Bezug verfügbar. Verwenden Sie die Schablonenkonturen für die Studie.",
   "miter.export.preparing": "Datei wird vorbereitet…",
   "miter.export.unavailable": "Das Profil konnte nicht exportiert werden.",
-  "miter.export.tiled": "PDF auf {pages} Blättern. Überlappung {overlap} mm.",
+  "miter.export.tiled": "PDF auf {pages} Blättern. Überlappung des Druckbereichs: {overlap} mm.",
   "miter.export.ready": "{format}-Schablone steht zum Download bereit.",
   "cnc.title": "CNC-Ausklinkungssimulation",
   "cnc.help": "LinuxCNC-X/A-Bahndarstellung für runde Rohrenden. Prüfen Sie vor der Fertigung Maschine und Aufspannung.",

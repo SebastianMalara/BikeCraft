@@ -818,12 +818,12 @@ impl<'a> Template<'a> {
                 26.,
                 8.,
                 self.language.choose(
-                    "Allinea le croci dei fogli adiacenti. Sovrapposizione 15 mm.",
-                    "Align crosses on adjacent sheets. Overlap 15 mm.",
-                    "Passkreuze benachbarter Blätter ausrichten. Überlappung 15 mm.",
-                    "Alinee las cruces de hojas contiguas. Solape de 15 mm.",
-                    "Alignez les croix des feuilles adjacentes. Recouvrement de 15 mm.",
-                    "Alinhe as cruzes das folhas adjacentes. Sobreposição de 15 mm.",
+                    "Allinea le croci. Area utile sovrapposta: 15 mm.",
+                    "Align crosses. Content overlap: 15 mm.",
+                    "Passkreuze ausrichten. Druckbereich überlappt um 15 mm.",
+                    "Alinee las cruces. Solape del área útil: 15 mm.",
+                    "Alignez les croix. Zone utile superposée : 15 mm.",
+                    "Alinhe as cruzes. Sobreposição da área útil: 15 mm.",
                 ),
             );
         }

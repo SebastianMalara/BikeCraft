@@ -557,7 +557,7 @@ export const french = {
   "miter.head.precutUnavailable": "Aucune référence de prédécoupe n’est disponible pour ce contact. Utiliser les contours du gabarit pour l’étude.",
   "miter.export.preparing": "Préparation du fichier…",
   "miter.export.unavailable": "Impossible d’exporter le profil.",
-  "miter.export.tiled": "PDF sur {pages} feuilles. Chevauchement {overlap} mm.",
+  "miter.export.tiled": "PDF sur {pages} feuilles. Superposition des zones utiles : {overlap} mm.",
   "miter.export.ready": "Gabarit {format} prêt à télécharger.",
   "cnc.title": "Simulation CNC de grugeage",
   "cnc.help": "Tracé LinuxCNC X/A des extrémités de tubes ronds. Vérifier avec la machine et l’outillage avant fabrication.",

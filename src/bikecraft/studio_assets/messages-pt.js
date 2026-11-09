@@ -557,7 +557,7 @@ export const portuguese = {
   "miter.head.precutUnavailable": "Não há referência de pré-corte para este contacto. Use os contornos do molde de recorte para o estudo.",
   "miter.export.preparing": "A preparar o ficheiro…",
   "miter.export.unavailable": "Não foi possível exportar o perfil.",
-  "miter.export.tiled": "PDF em {pages} folhas. Sobreposição {overlap} mm.",
+  "miter.export.tiled": "PDF em {pages} folhas. Sobreposição da área útil: {overlap} mm.",
   "miter.export.ready": "Molde de recorte {format} pronto para descarregar.",
   "cnc.title": "Simulação CNC de entalhe",
   "cnc.help": "Traçado LinuxCNC X/A para extremidades de tubos redondos. Verifique na máquina e com as ferramentas antes da produção.",

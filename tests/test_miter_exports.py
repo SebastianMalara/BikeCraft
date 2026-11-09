@@ -241,7 +241,7 @@ def test_english_tiled_registration_and_instructions():
     en = study(document, 'pdf', template_language='en')
     assert en['template_export']['pages'] == 2
     assert b'Sheet 1/2' in decode(en) and b'Sheet 2/2' in decode(en)
-    assert b'Align crosses on adjacent sheets. Overlap 15 mm.' in decode(en)
+    assert b'Align crosses. Content overlap: 15 mm.' in decode(en)
     commands = rb'[-0-9.]+ [-0-9.]+ [ml]|[-0-9.]+ [-0-9.]+ [-0-9.]+ [-0-9.]+ re'
     assert re.findall(commands, decode(it)) == re.findall(commands, decode(en))
     assert en['template_export']['overlap_mm'] == it['template_export']['overlap_mm'] == 15
