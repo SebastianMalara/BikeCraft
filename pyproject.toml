@@ -7,7 +7,7 @@ name = "bikecraft"
 version = "0.1.0"
 description = "Source-backed bicycle geometry and component catalog, with an MCP bridge to SolidCraft"
 requires-python = ">=3.11"
-dependencies = ["mcp==1.30.0", "pydantic>=2.12,<3"]
+dependencies = ["mcp==1.30.0", "pydantic>=2.12,<3", "cryptography>=45"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]

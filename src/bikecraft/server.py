@@ -49,6 +49,28 @@ def project_archive_get(revision: str) -> dict:
 
 
 @mcp.tool()
+def project_share_export(document: dict) -> dict:
+    """Encrypt a project for explicit offline sharing.
+
+    The tool result contains a key and a Base64 file. Treat the key as a
+    secret. Whoever receives both can open the file.
+    """
+    import base64
+    from .private_share import export_share
+
+    envelope, key = export_share(document)
+    return {'file_base64': base64.b64encode(envelope).decode('ascii'), 'key': key}
+
+
+@mcp.tool()
+def project_share_open(file_base64: str, key: str) -> dict:
+    """Authenticate an offline project share and return its normalized document."""
+    from .private_share import open_share_base64
+
+    return {'document': open_share_base64(file_base64, key)}
+
+
+@mcp.tool()
 def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None,
                     miter_joints: MiterJoints | None = None) -> dict:
     """Start an isolated persistent CAD build; repeat a key only with the same input, miter selection and engine."""

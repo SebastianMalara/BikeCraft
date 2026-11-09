@@ -20,6 +20,19 @@ Studio, CLI e MCP condividono `project-archive-v1.sqlite` quando usano la stessa
 
 L’identificatore è il SHA-256 del JSON normalizzato, con chiavi ordinate, codifica UTF-8 e separatori compatti. L’archivio verifica l’impronta in lettura e respinge una revisione con contenuto alterato. L’ID dell’archivio identifica il JSON conservato. Il cartiglio usa l’identificatore già previsto dal renderer delle tavole. Su sistemi POSIX un nuovo file dell’archivio viene creato con permessi 0600. Le richieste HTTP dell’archivio passano dal servizio loopback e richiedono l’host valido e il token della sessione Studio.
 
+## Condivisione privata offline
+
+L’esportazione genera un file `.bikecraft-share` e una chiave casuale separata. Il file contiene il progetto JSON autenticato e cifrato, senza titolo o chiave in chiaro. Conserva la chiave separatamente dal file. Chi ha entrambi può aprire il progetto, anche in seguito. Il flusso non offre account o revoca di una chiave già distribuita.
+
+```sh
+bikecraft share-export bici.json progetto.bikecraft-share --key-file chiave.txt
+bikecraft share-open progetto.bikecraft-share --key-file chiave.txt > bici-ricevuta.json
+```
+
+I file creati dalla CLI usano permessi 0600 su POSIX e la CLI rifiuta destinazioni esistenti. MCP offre `project_share_export` e `project_share_open` con file Base64 e chiave come valori distinti. Il client MCP riceve la chiave come dato sensibile nel risultato. Usa un client locale di fiducia e tieni separati file e chiave nella consegna.
+
+Il formato v1 contiene i byte ASCII `BikeCraft share v1\n`, con LF finale, 12 byte casuali di nonce e il cifrato AES-256-GCM con tag da 16 byte. L’intestazione è autenticata come dato associato. La chiave è generata da 32 byte casuali e rappresentata in base64url senza padding. Il JSON UTF-8 è limitato a 512.000 byte. Prima di passare il contenuto al parser del progetto, l’apertura autentica tutto il cifrato. Sono verificati file alterati, chiave errata, output esistenti, interscambio CLI/MCP e WebCrypto in entrambi i sensi. [API AES-GCM](https://cryptography.io/en/stable/hazmat/primitives/aead/) · [Web Cryptography API](https://www.w3.org/TR/webcrypto-1/#aes-gcm)
+
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura e condivisione del JSON per revisione. Restano un archivio pubblico online, collegamenti remoti, account e permessi di pubblicazione. Il registro dei confronti diretti rimane a 1/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura e condivisione del JSON per revisione e scambio cifrato offline. Restano un archivio pubblico online, collegamenti remoti, account e permessi di pubblicazione. Il registro dei confronti diretti rimane a 1/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)

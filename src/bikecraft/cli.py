@@ -237,6 +237,13 @@ def _main():
     archive_list.add_argument('--before', type=int)
     archive_get=archive_commands.add_parser('get', help='Write the archived project as a reusable JSON')
     archive_get.add_argument('revision')
+    share_export=sub.add_parser('share-export', help='Encrypt a project for offline sharing')
+    share_export.add_argument('spec', type=Path)
+    share_export.add_argument('destination', type=Path)
+    share_export.add_argument('--key-file', type=Path, required=True)
+    share_open=sub.add_parser('share-open', help='Authenticate and open an encrypted project')
+    share_open.add_argument('share', type=Path)
+    share_open.add_argument('--key-file', type=Path, required=True)
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -626,6 +633,25 @@ def _main():
             else:
                 sys.stdout.buffer.write(base64.b64decode(result['template_export']['content_base64'], validate=True))
             return
+    elif args.command == 'share-export':
+        from .private_share import MAX_PROJECT_BYTES, write_share
+
+        with args.spec.open('rb') as stream:
+            raw = stream.read(MAX_PROJECT_BYTES + 1)
+        if len(raw) > MAX_PROJECT_BYTES:
+            raise ValueError('Il progetto supera il limite di 512 kB per la condivisione.')
+        write_share(json.loads(raw.decode('utf-8')), args.destination, args.key_file)
+        return
+    elif args.command == 'share-open':
+        from .private_share import MAX_SHARE_BYTES, open_share
+
+        with args.share.open('rb') as stream:
+            raw = stream.read(MAX_SHARE_BYTES + 1)
+        with args.key_file.open(encoding='ascii') as stream:
+            key = stream.read(65)
+        if len(key) > 64:
+            raise ValueError('Il file della chiave di condivisione non è valido.')
+        result = open_share(raw, key)
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':
