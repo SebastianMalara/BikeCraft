@@ -157,6 +157,16 @@ async function main() {
     // Keep the page on the studio origin without allowing its UI worker to prewarm the module.
     await page.route('**/studio.js', route => route.abort());
     await page.goto(base, {waitUntil:'domcontentloaded'});
+    // Domain responses are compared in Node. Sending their native and Python
+    // copies to Chromium only inflates the DevTools payload.
+    const browserCases = {
+      ...cases,
+      cases: cases.cases.map(({label, request}) => ({label, request})),
+      previews: cases.previews.map(({label, document, view, reference}) =>
+        ({label, document, view, reference: {svg:reference.svg}})),
+      sheets: cases.sheets.map(({payload, native}) =>
+        ({payload, native: native.ok ? {ok:true, result:{svg:native.result.svg}} : {ok:false}})),
+    };
     const result = await page.evaluate(async ({cases}) => {
       const start = performance.now();
       const module = await import('/wasm/bikecraft_wasm.js');
@@ -192,7 +202,18 @@ async function main() {
         }
         walk(a.documentElement,b.documentElement);
       }
-      const svgErrors = previews.map((p,i) => { try { if (!p.ok) throw Error(JSON.stringify(p.errors)); svgEqual(p.result.svg,cases.previews[i].reference.svg); return null; } catch (e) { return String(e); } });
+      const svgErrors = previews.map((preview, index) => {
+        if (!preview.ok) return JSON.stringify(preview.errors);
+        try {
+          svgEqual(preview.result.svg, cases.previews[index].reference.svg);
+          return null;
+        } catch (error) {
+          return String(error);
+        } finally {
+          // The browser has compared SVG structure. Node needs only the metadata.
+          delete preview.result.svg;
+        }
+      });
       const sheets = cases.sheets.map(c => {
         const response = JSON.parse(engine.sheet(JSON.stringify(c.payload)));
         let svgError;
@@ -321,7 +342,7 @@ async function main() {
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
       return {startup_ms, capabilities, responses, previews, svgErrors, sheets, batches, standalonePdf, standaloneImages, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
-    }, {cases});
+    }, {cases:browserCases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
       if (c.python) {
@@ -334,7 +355,7 @@ async function main() {
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
       if (!r.ok || r.engine?.id !== 'rust-wasm' || r.contract_version !== 1) throw Error(`${c.label}: invalid preview envelope`);
-      const actual={...r.result}, expected={...c.reference}; delete actual.svg; delete expected.svg;
+      const actual={...r.result}, expected={...c.reference}; delete expected.svg;
       // Studio's review report is compared with the native presentation engine.
       if (c.reference_engine === 'python-reference') delete actual.project_review;
       compare(actual,expected,[c.label]);
