@@ -127,7 +127,13 @@ function verifiedCoverage(inventory, cases, result) {
     host_compatibility: inventory.operations.filter(row => row.boundary === 'host-compatibility').map(row => ({
       operation:row.id, status:'not_compared', proof_suite:row.proof_suite ?? inventory.proof_suite,
     })),
-    project_compatibility: {legacy_normalize_witnesses:legacyNormalization, browser_reopen:'not_exercised'},
+    project_compatibility: {
+      legacy_normalize_witnesses:legacyNormalization,
+      legacy_road_workflows:cases.cases.filter(({label}) => ['legacy-road-solve','legacy-road-edit','legacy-road-miter-pdf'].includes(label))
+        .map(({label,request,python}) => ({label, operation:request.operation,
+          compared_with:python ? ['rust-native','python-reference'] : ['rust-native']})),
+      browser_reopen:'not_exercised',
+    },
   };
 }
 

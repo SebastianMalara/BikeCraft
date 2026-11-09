@@ -30,7 +30,12 @@ in ingresso, da quello eseguito a partire da un disegno o da fotogrammi
 generati in WASM. Il report include solo confronti completati con successo.
 
 La normalizzazione della fixture strada legacy è una verifica del
-contratto. Il runner di parità non prova la riapertura di file con
+contratto. La stessa fixture con quote alla radice passa anche direttamente
+attraverso risoluzione, modifica del reach e creazione di una sagoma PDF:
+il runner confronta i risultati nativo/WASM, con il riferimento Python per
+risoluzione e modifica. Gli stessi flussi ricevono anche la versione normalizzata
+e devono restituire lo stesso risultato. Il rapporto elenca questi soli tre flussi; non copre
+tutti i progetti storici. Il runner di parità non prova la riapertura di file con
 l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
 Per PDF e raster singoli il report distingue anche la prova completa
 `standalone`. Il nativo riceve il documento e le impostazioni

@@ -38,6 +38,16 @@ def main():
             add(name + '-normalize', 'document.normalize', {'document': document})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
+    add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
+    add('legacy-road-edit', 'project.geometry', {'document':legacy_road, 'changes':{'reach':390}})
+    add('legacy-road-miter-pdf', 'frame.miter', {'document':legacy_road, 'joint':'top_head',
+                                                'template_format':'pdf', 'paper':'a4'})
+    normalized_legacy = execute({'contract_version':1, 'operation':'document.normalize',
+                                 'payload':{'document':legacy_road}})['result']['document']
+    add('legacy-normalized-solve', 'frame.solve', {'document':normalized_legacy})
+    add('legacy-normalized-edit', 'project.geometry', {'document':normalized_legacy, 'changes':{'reach':390}})
+    add('legacy-normalized-miter-pdf', 'frame.miter', {'document':normalized_legacy, 'joint':'top_head',
+                                                      'template_format':'pdf', 'paper':'a4'})
     imported_bcad = execute({'contract_version':1, 'operation':'import.bcad', 'payload':{
         'bcad_text': (FIXTURES/'bcad_geometry.bcad').read_text(), 'preset':'road'}})
     if not imported_bcad['ok']:
@@ -1150,6 +1160,18 @@ def main():
         elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope'):
             case['python'] = execute(case['request'])
         case['native'] = response
+    legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}
+    if not all(response['ok'] for response in legacy_cases.values()):
+        raise RuntimeError('A legacy-road workflow failed in the native engine')
+    if legacy_cases['legacy-road-edit']['result']['document']['geometry']['reach'] != 390:
+        raise RuntimeError('The legacy edit did not retain the requested reach')
+    if not legacy_cases['legacy-road-miter-pdf']['result']['template_export']['content_base64']:
+        raise RuntimeError('The legacy miter PDF is empty')
+    by_label = {case['label']:case['native'] for case in requests}
+    for suffix in ('solve', 'edit', 'miter-pdf'):
+        normalized = by_label['legacy-normalized-' + suffix]
+        if not normalized['ok'] or normalized['result'] != legacy_cases['legacy-road-' + suffix]['result']:
+            raise RuntimeError('Legacy and normalized workflow results differ: ' + suffix)
     miter_labels = {
         'german': 'Oberrohr',
         'spanish': 'Tubo superior → tubo de dirección',
