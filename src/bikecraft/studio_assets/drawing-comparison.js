@@ -343,7 +343,11 @@ export function bindDrawingComparison({entry, dialog, current, history, language
     returnToArchive = null;
     historyDocuments = [];
     if (restore) restore();
-    else entry.focus();
+    // Native modal dismissal already restores the opener. The queued close
+    // event must not steal focus from a control the user has since reached.
+    else if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
+      entry.focus();
+    }
   });
   mode.addEventListener("change", () => {
     morphStatus.textContent = "";

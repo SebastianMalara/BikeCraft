@@ -6928,7 +6928,15 @@ async function exerciseSessionComparison(page) {
   await use.press('Enter');
   await differences.locator('summary').press('Enter');
   await drop.filter({hasText:`${startingDrop} → ${startingDrop + 3} mm (+3)`}).waitFor();
-  await page.keyboard.press('Escape');
+  const focusAfterClose = await page.evaluate(async () => {
+    const comparison = document.querySelector('#comparison-dialog');
+    const closed = new Promise(resolve => comparison.addEventListener('close', resolve, {once:true}));
+    comparison.close();
+    document.querySelector('#redo-edit').focus();
+    await closed;
+    return document.activeElement.id;
+  });
+  assert.equal(focusAfterClose, 'redo-edit');
   await dialog.waitFor({state:'hidden'});
   const redo = page.locator('#redo-edit:enabled');
   await redo.waitFor();
@@ -10341,6 +10349,7 @@ async function run() {
       : process.argv.includes('--boss-access-only') ? exerciseBossAccess
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--tubing-english-only') ? exerciseTubingEnglish
+      : process.argv.includes('--session-comparison-only') ? exerciseSessionComparison
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;
     if (focusedStudy) {
       for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {
