@@ -574,3 +574,7 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #miter-head-diameters { min-width: 0; }
 #miter-head-options .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
 #miter-head-options .choice input { width: auto; margin: 0; accent-color: #24533d; }
+
+#encrypted-share-dialog section { margin: 1rem 0; }
+#encrypted-share-dialog input { display: block; width: 100%; max-width: 100%; margin: .35rem 0 .75rem; }
+#encrypted-share-dialog input[readonly] { overflow-wrap: anywhere; }

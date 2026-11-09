@@ -2255,6 +2255,31 @@
       </div>
     </form>
   </dialog>
+  <button id="open-encrypted-share" type="button" disabled data-l10n="share.entry">Condivisione cifrata</button>
+  <dialog id="encrypted-share-dialog" aria-labelledby="share-heading">
+    <h2 id="share-heading" data-l10n="share.entry">Condivisione cifrata</h2>
+    <p data-l10n="share.help">Il file è cifrato su questo dispositivo. Invia la chiave separatamente: chi la possiede può aprire il progetto. Non puoi revocare una chiave già condivisa.</p>
+    <fieldset id="share-controls">
+      <section aria-labelledby="share-export-heading">
+        <h3 id="share-export-heading" data-l10n="share.exportHeading">Crea una copia cifrata</h3>
+        <p data-l10n="share.exportHelp">Ogni copia usa una nuova chiave. Copiala prima di chiudere questa finestra.</p>
+        <button id="share-export" type="button" data-l10n="share.export">Scarica copia cifrata</button>
+        <label for="share-export-key" data-l10n="share.exportKey">Chiave da inviare separatamente</label>
+        <input id="share-export-key" type="text" readonly autocomplete="off" spellcheck="false">
+      </section>
+      <section aria-labelledby="share-import-heading">
+        <h3 id="share-import-heading" data-l10n="share.importHeading">Apri una copia cifrata</h3>
+        <label for="share-file" data-l10n="share.file">File cifrato</label>
+        <input id="share-file" type="file" accept=".bikecraft-share,application/octet-stream">
+        <label for="share-import-key" data-l10n="share.importKey">Chiave ricevuta separatamente</label>
+        <input id="share-import-key" type="text" autocomplete="off" spellcheck="false" maxlength="1000">
+        <button id="share-import" type="button" data-l10n="share.import">Apri copia cifrata</button>
+      </section>
+    </fieldset>
+    <p id="share-status" role="status" aria-live="polite"></p>
+    <p id="share-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+    <div class="actions"><button id="share-close" type="button" data-l10n="common.close">Chiudi</button></div>
+  </dialog>
   <button id="open-project-archive" type="button" disabled data-l10n="inspector.archive">Archivio progetti</button>
   <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
     <h2 id="archive-heading" data-l10n="inspector.archive">Archivio progetti</h2>

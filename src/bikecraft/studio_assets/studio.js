@@ -379,7 +379,7 @@ const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
 const projectPanel = disclosure("panel-project", "panel.project", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#project-checks"), $("#component-library-entry"));
-projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-frame-evidence"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState,
@@ -3025,6 +3025,7 @@ function syncControls() {
   frameEvidence.setReady(ready);
   projectTemplates.setReady(ready);
   projectArchive.setReady(ready);
+  $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
@@ -3922,6 +3923,96 @@ async function replaceProject(load, options) {
     syncControls();
   }
 }
+
+const shareDialog = $("#encrypted-share-dialog");
+const shareControls = $("#share-controls");
+const shareError = $("#share-error");
+const shareStatus = $("#share-status");
+const shareExportKey = $("#share-export-key");
+const shareImportKey = $("#share-import-key");
+const shareFile = $("#share-file");
+const shareHeader = new TextEncoder().encode("BikeCraft share v1\n");
+const shareMaxBytes = 512_000;
+let shareBusy = false;
+
+function shareMessage(message = "") {
+  shareError.textContent = message;
+  shareError.hidden = !message;
+}
+function shareSetBusy(value) {
+  shareBusy = value;
+  shareControls.disabled = value;
+  $("#share-close").disabled = value;
+  shareDialog.setAttribute("aria-busy", String(value));
+}
+function shareKeyText(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+function shareKeyBytes(value) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error("invalid key");
+  const decoded = Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "="), c => c.charCodeAt(0));
+  if (decoded.length !== 32 || shareKeyText(decoded) !== value) throw new Error("invalid key");
+  return decoded;
+}
+$("#open-encrypted-share").addEventListener("click", () => {
+  shareMessage(); shareStatus.textContent = "";
+  shareDialog.showModal();
+  $("#share-export").focus();
+});
+$("#share-close").addEventListener("click", () => shareDialog.close());
+shareDialog.addEventListener("cancel", event => { if (shareBusy || replacing) event.preventDefault(); });
+shareDialog.addEventListener("close", () => {
+  shareExportKey.value = ""; shareImportKey.value = ""; shareFile.value = "";
+  shareMessage(); shareStatus.textContent = "";
+});
+$("#share-export").addEventListener("click", async () => {
+  if (shareBusy || !documentState) return;
+  shareSetBusy(true); shareMessage(); shareStatus.textContent = ""; shareExportKey.value = "";
+  try {
+    const plaintext = new TextEncoder().encode(JSON.stringify(documentState));
+    if (plaintext.length > shareMaxBytes) throw new Error("too large");
+    const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+    const nonce = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+    const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+      {name:"AES-GCM", iv:nonce, additionalData:shareHeader, tagLength:128}, key, plaintext));
+    const result = new Uint8Array(shareHeader.length + nonce.length + ciphertext.length);
+    result.set(shareHeader); result.set(nonce, shareHeader.length); result.set(ciphertext, shareHeader.length + nonce.length);
+    shareExportKey.value = shareKeyText(keyBytes);
+    keyBytes.fill(0);
+    download(result, "application/octet-stream", "bikecraft.bikecraft-share");
+    shareStatus.textContent = text("share.exported");
+  } catch {
+    shareMessage(text("share.exportError")); shareError.focus();
+  } finally {
+    shareSetBusy(false);
+    if (shareExportKey.value) { shareExportKey.focus(); shareExportKey.select(); }
+  }
+});
+$("#share-import").addEventListener("click", async () => {
+  if (shareBusy || replacing) return;
+  shareSetBusy(true); shareMessage(); shareStatus.textContent = "";
+  try {
+    const file = shareFile.files[0];
+    if (!file || file.size < shareHeader.length + 12 + 16 || file.size > shareHeader.length + 12 + 16 + shareMaxBytes)
+      throw new Error("invalid file size");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!shareHeader.every((value, index) => bytes[index] === value)) throw new Error("invalid header");
+    const keyBytes = shareKeyBytes(shareImportKey.value);
+    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+    keyBytes.fill(0);
+    const plaintext = await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes.slice(shareHeader.length, shareHeader.length + 12),
+      additionalData:shareHeader, tagLength:128}, key, bytes.slice(shareHeader.length + 12));
+    const documentJson = new TextDecoder("utf-8", {fatal:true}).decode(plaintext);
+    const imported = JSON.parse(documentJson);
+    if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("invalid project");
+    if (!window.confirm(text("share.confirm"))) return;
+    await replaceProject((view, ticket) => core.request(ticket, {documentJson, view:viewForProject(view, imported)}),
+      {unsaved:false, message:{id:"project.opened"}, dialog:shareDialog, reportError:shareMessage});
+  } catch {
+    shareMessage(text("share.importError")); shareError.focus();
+  } finally { shareSetBusy(false); }
+});
 
 function showPresetDescription() {
   const option = newPreset.selectedOptions[0];
