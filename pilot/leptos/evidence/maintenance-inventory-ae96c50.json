@@ -1,0 +1,46 @@
+{
+  "scope": "Counts only; not effort, defect risk or productivity. Standard path covers upper and lower sleeve; the Leptos path covers both in the embedded Studio but still needs the standard editor as fallback.",
+  "revision": "ae96c509d67fd3716f4ffa98a250253cbdd76753",
+  "studio_surface": {
+    "javascript_modules": 58,
+    "javascript_lines": 37120,
+    "studio_js_lines": 5247,
+    "index_html_lines": 2962,
+    "details_elements": 137,
+    "dialog_elements": 46
+  },
+  "standard_sleeve": {
+    "script_lines": {
+      "src/bikecraft/studio_assets/seat-sleeve.js": 103
+    },
+    "dialog_markup_lines": 26,
+    "sleeve_message_lines_per_locale": {
+      "messages-de.js": 28,
+      "messages-es.js": 28,
+      "messages-fr.js": 28,
+      "messages-pt.js": 28,
+      "messages.js": 29
+    }
+  },
+  "leptos_sleeve": {
+    "rust_lines": {
+      "pilot/leptos/src/host_component.rs": 158,
+      "pilot/leptos/src/lib.rs": 150,
+      "pilot/leptos/src/sleeve.rs": 198
+    },
+    "glue_lines": {
+      "pilot/leptos/assets/pilot-bridge.js": 63,
+      "pilot/leptos/assets/studio-sleeve-experiment.js": 100,
+      "pilot/leptos/host-experiment/bridge.mjs": 65
+    },
+    "build_and_serve_lines": {
+      "pilot/leptos/build.py": 33,
+      "pilot/leptos/serve.py": 48,
+      "src/bikecraft/leptos_pilot.py": 60
+    },
+    "direct_dependencies": 4,
+    "lock_packages": 194,
+    "wasm_bytes": 462204,
+    "wasm_gzip_bytes": 150911
+  }
+}
