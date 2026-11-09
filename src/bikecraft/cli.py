@@ -548,6 +548,7 @@ def _main():
     approaches = accessory.add_mutually_exclusive_group()
     approaches.add_argument('--boss-cylinder', type=Path, help='Optional named boss and finite cylindrical approach JSON')
     approaches.add_argument('--boss-capsule', type=Path, help='Optional named boss and full capsule approach JSON')
+    approaches.add_argument('--boss-fastener', type=Path, help='Optional named boss and declared axial fastener sweep JSON')
     for mount_parser in (yoke, accessory):
         mount_parser.add_argument('spec', type=Path)
         mount_parser.add_argument('step', type=Path)
@@ -1172,7 +1173,7 @@ def _main():
     elif args.command in ('mount-yoke', 'mount-accessory'):
         from .asset_verification import MAX_ASSET_BYTES
         from .catalog_schema import AssetDatum
-        from .project_tasks import AccessoryCorridorCheck, SuppliedStep, YokeImport
+        from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, SuppliedStep, YokeImport
         from .reference_mount import mount_supplied_accessory, mount_supplied_yoke
         parameter_model = SuppliedStep if args.command == 'mount-accessory' else YokeImport
         parameters = parameter_model.model_validate_json(args.parameters.read_text())
@@ -1183,7 +1184,9 @@ def _main():
         if args.command == 'mount-accessory':
             corridor = AccessoryCorridorCheck.model_validate_json(args.boss_cylinder.read_text()) if args.boss_cylinder else None
             capsule = AccessoryCorridorCheck.model_validate_json(args.boss_capsule.read_text()) if args.boss_capsule else None
-            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data, corridor, capsule))
+            fastener = AccessoryFastenerCheck.model_validate_json(args.boss_fastener.read_text()) if args.boss_fastener else None
+            result = asyncio.run(mount_supplied_accessory(
+                document, args.kind, parameters, target, data, corridor, capsule, fastener))
         else:
             result = asyncio.run(mount_supplied_yoke(
                 document, parameters, target, data, args.chainring_id,

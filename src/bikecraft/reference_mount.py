@@ -15,7 +15,7 @@ from mcp.client.stdio import stdio_client
 
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
-from .project_tasks import AccessoryCorridorCheck, SuppliedStep, YokeImport, _measure_supplied_step, _normalize
+from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, SuppliedStep, YokeImport, _measure_supplied_step, _normalize
 from .rear_clearance import crank_sweep_envelope
 from .interfaces import Datum, PlacementRequest
 from . import native_runtime
@@ -76,9 +76,9 @@ def _classify_clearance(result: dict, reference: str, envelope: str, scope: str 
     return report
 
 
-def _capsule_status(parts):
+def _part_clearance_status(parts, expected_count):
     statuses = [part['status'] for part in parts.values()]
-    if len(statuses) != 3 or any(value not in {'unknown', 'envelope_overlap', 'contact_or_near', 'separated'}
+    if len(statuses) != expected_count or any(value not in {'unknown', 'envelope_overlap', 'contact_or_near', 'separated'}
                                  for value in statuses) or 'unknown' in statuses:
         return 'unknown'
     if 'envelope_overlap' in statuses:
@@ -86,6 +86,10 @@ def _capsule_status(parts):
     if 'contact_or_near' in statuses:
         return 'contact_or_near'
     return 'separated' if all(value == 'separated' for value in statuses) else 'unknown'
+
+
+def _capsule_status(parts):
+    return _part_clearance_status(parts, 3)
 
 
 def _valid_capsule_primitive(measured, label, cylinder):
@@ -132,9 +136,56 @@ async def _check_clearance(call, reference, envelope, scope):
         return _classify_clearance({}, reference, envelope, scope)
 
 
+def _fastener_cylinders(check, face, axis):
+    # Offset is measured outward from the boss face to the underside of the
+    # seated head. The shank extends in the opposite direction from that plane.
+    parts = {}
+    for name, offset, length, diameter in (
+        ('head', check.seated_head_offset_mm, check.head_height_mm, check.head_diameter_mm),
+        ('shank', check.seated_head_offset_mm - check.shank_length_mm, check.shank_length_mm,
+         check.shank_diameter_mm),
+    ):
+        parts[name] = {'start_mm':[a + offset*b for a,b in zip(face, axis, strict=True)],
+                       'axis':axis, 'length_mm':length, 'radius_mm':diameter / 2}
+    return parts
+
+
+async def _check_fastener(call, reference, can_inspect, fastener):
+    scope = ('Supplied STEP versus declared coaxial fastener cylinders, seated and along a straight '
+             'axial insertion. No checks of threads, the host, other obstacles or the tool.')
+    poses = {}
+    for phase, travel in (('seated', 0.), ('insertion_sweep', fastener['dimensions']['insertion_travel_mm'])):
+        parts = {}
+        for label, cylinder in fastener['seated_cylinders'].items():
+            # Translation of a coaxial finite cylinder sweeps precisely a
+            # cylinder of the same radius and length increased by the travel.
+            envelope = {**cylinder, 'length_mm':cylinder['length_mm'] + travel}
+            name = 'BikeCraft_fastener_' + uuid4().hex
+            report = _classify_clearance({}, reference, name, scope)
+            if can_inspect:
+                try:
+                    created = await call('execute', {'command':'solid.cylinder', 'params':{
+                        'diameter':2*envelope['radius_mm'], 'height':envelope['length_mm'],
+                        'base':envelope['start_mm'], 'axis':envelope['axis'],
+                        'operation':'new', 'body_name':name}})
+                    if (created.get('created_bodies') == [name] and not created.get('warning')
+                            and not created.get('changed_bodies') and not created.get('removed_bodies')):
+                        measured = await call('measure', {'body':name})
+                        if _valid_capsule_primitive(measured, 'cylinder', envelope):
+                            report = await _check_clearance(call, reference, name, scope)
+                except Exception:
+                    pass
+            parts[label] = {**report, 'envelope':envelope}
+        status = _part_clearance_status(parts, 2)
+        poses[phase] = {'status':status, 'parts':parts}
+        if status == 'separated':
+            poses[phase]['distance_mm'] = min(part['distance_mm'] for part in parts.values())
+    return {**fastener, 'scope':scope, **poses}
+
+
 async def _insert_reference(executable, folder, baseline, asset_path, asset_name, matrix,
                             chainring=None, rear_tire=None, cranks=None, crank_sweeps=None, chainstay_sweeps=None,
-                            accessory_corridor=None, accessory_capsule=None):
+                            accessory_corridor=None, accessory_capsule=None, accessory_fastener=None):
     server = StdioServerParameters(command=executable, args=['mcp', '--headless', '--allow-path', str(folder)])
     native = folder / 'output' / 'reference.solidcraft'
     step = folder / 'output' / 'reference.step'
@@ -178,7 +229,7 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                     raise BuildValidationError('The STEP study did not reopen with the expected number of bodies.')
                 evidence = {'original_bodies': len(retained), 'reference_bodies': len(imported),
                             'native_reopened': True, 'step_reopened': True}
-                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps, accessory_corridor, accessory_capsule)):
+                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps, accessory_corridor, accessory_capsule, accessory_fastener)):
                     return evidence
                 reference = imported[0]['name']
                 names = [body['name'] for body in placed['bodies']]
@@ -226,6 +277,10 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                         report['envelope'] = cylinder
                         reports[body] = report
                     return reports
+
+                if accessory_fastener is not None:
+                    evidence['boss_fastener_clearance'] = await _check_fastener(
+                        call, reference, identifiable and names.count(reference) == 1, accessory_fastener)
 
                 if accessory_corridor is not None:
                     scope = ('Supplied STEP solid versus the declared finite cylindrical approach only; '
@@ -426,18 +481,20 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
 async def mount_supplied_accessory(document: dict, kind: AccessoryKind, parameters: SuppliedStep,
                                    target: AssetDatum, data: bytes,
                                    corridor_check: AccessoryCorridorCheck | None = None,
-                                   capsule_check: AccessoryCorridorCheck | None = None) -> dict:
+                                   capsule_check: AccessoryCorridorCheck | None = None,
+                                   fastener_check: AccessoryFastenerCheck | None = None) -> dict:
     """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
     if kind not in ('cage', 'adapter'):
         raise ValueError('An accessory STEP kind must be cage or adapter.')
     original = _normalize(document)
-    if corridor_check is not None and capsule_check is not None:
-        raise ValueError('Choose either the cylindrical or capsule approach check.')
-    chosen = corridor_check or capsule_check
+    if sum(check is not None for check in (corridor_check, capsule_check, fastener_check)) > 1:
+        raise ValueError('Choose either the cylindrical approach, capsule approach or fastener check.')
+    chosen = corridor_check or capsule_check or fastener_check
     corridor = None
+    fastener = None
     if chosen is not None:
-        configuration = {'tool_radius_mm':chosen.tool_radius_mm,
-                         'approach_length_mm':chosen.approach_length_mm}
+        configuration = ({'tool_radius_mm':1, 'approach_length_mm':5} if fastener_check is not None else
+                         {'tool_radius_mm':chosen.tool_radius_mm, 'approach_length_mm':chosen.approach_length_mm})
         report = native_runtime.run('project.boss_access', {'document':original, 'configuration':configuration})
         matches = [row for row in report['rows'] if row['mount_id'] == chosen.mount_id
                    and row['boss_index'] == chosen.boss_index]
@@ -458,6 +515,12 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
                     'insertion_direction':row['insertion_direction'],
                     'cylinder':{'start_mm':start, 'axis':[(b-a)/length for a,b in zip(start,end,strict=True)],
                                 'length_mm':length, 'radius_mm':capsule['radius_mm']}}
+        if fastener_check is not None:
+            axis = corridor['cylinder']['axis']
+            fastener = {'mount_id':row['mount_id'], 'boss_index':row['boss_index'],
+                        'boss_face_mm':start, 'insertion_direction':direction,
+                        'dimensions':fastener_check.model_dump(exclude={'mount_id', 'boss_index'}),
+                        'seated_cylinders':_fastener_cylinders(fastener_check, start, axis)}
     measurement = await _measure_supplied_step(parameters, data, 'supplied accessory')
     if measurement['status'] != 'passed':
         raise ValueError('The supplied accessory dimensions exceed the declared tolerance.')
@@ -468,7 +531,7 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
     return await _publish_supplied_reference(
         load_project(original), data, kind, measurement, placement, target, matrix,
         retain_source=True, accessory_corridor=corridor if corridor_check is not None else None,
-        accessory_capsule=corridor if capsule_check is not None else None,
+        accessory_capsule=corridor if capsule_check is not None else None, accessory_fastener=fastener,
     )
 
 

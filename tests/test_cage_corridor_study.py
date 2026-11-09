@@ -150,6 +150,10 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
     with pytest.raises(ValueError, match='either'):
         await mount_supplied_accessory(assembly, 'cage', parameters, cap_datum, data, config, config)
 
+    fastener = {'mount_id':'water', 'boss_index':1, 'seated_head_offset_mm':2,
+                'head_diameter_mm':4, 'head_height_mm':4, 'shank_diameter_mm':2,
+                'shank_length_mm':10, 'insertion_travel_mm':20}
+
     # The named MCP route accepts exactly the same declared boss and pose.
     mcp = StdioServerParameters(command=__import__('sys').executable, args=['-m','bikecraft.server'],
                                 env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
@@ -168,6 +172,15 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
                 'capsule_check':config.model_dump(mode='json')})
             assert not capsule_answer.isError
             assert decode_result(capsule_answer)['evidence']['boss_capsule_clearance']['status'] == 'envelope_overlap'
+            fastener_answer = await session.call_tool('project_task_mount_supplied_accessory', {
+                'document':assembly, 'kind':'cage', 'parameters':parameters.model_dump(mode='json'),
+                'target':datum(20).model_dump(mode='json'), 'step_base64':base64.b64encode(data).decode(),
+                'fastener_check':fastener})
+            assert not fastener_answer.isError, fastener_answer.content
+            fastener_clearance = decode_result(fastener_answer)['evidence']['boss_fastener_clearance']
+            assert fastener_clearance['seated']['status'] == 'separated'
+            assert fastener_clearance['insertion_sweep']['status'] == 'separated'
+            assert fastener_clearance['insertion_sweep']['distance_mm'] == pytest.approx(9, abs=.001)
     for name, value in [('project',assembly), ('parameters',parameters.model_dump(mode='json')),
                         ('target',datum(2).model_dump(mode='json')), ('corridor',config.model_dump(mode='json'))]:
         (tmp_path/f'{name}.json').write_text(json.dumps(value))
@@ -182,6 +195,34 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
         '--target', str(tmp_path/'target-cap.json'), '--boss-capsule', str(tmp_path/'corridor.json')],
         check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
     assert json.loads(capsule_cli.stdout)['evidence']['boss_capsule_clearance']['status'] == 'envelope_overlap'
+
+    (tmp_path/'target-fastener.json').write_text(datum(5.5).model_dump_json())
+    (tmp_path/'fastener.json').write_text(json.dumps(fastener))
+    fastener_cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'mount-accessory', 'cage',
+        str(tmp_path/'project.json'), str(source), '--parameters', str(tmp_path/'parameters.json'),
+        '--target', str(tmp_path/'target-fastener.json'), '--boss-fastener', str(tmp_path/'fastener.json')],
+        check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
+    mounted_fastener = json.loads(fastener_cli.stdout)
+    fastener_clearance = mounted_fastener['evidence']['boss_fastener_clearance']
+    assert fastener_clearance['boss_face_mm'] == pytest.approx(start)
+    assert fastener_clearance['insertion_direction'] == pytest.approx([-component for component in z])
+    assert fastener_clearance['seated']['status'] == 'separated'
+    assert fastener_clearance['seated']['distance_mm'] == pytest.approx(12, abs=.001)
+    sweep = fastener_clearance['insertion_sweep']
+    assert sweep['status'] == 'envelope_overlap'
+    assert sweep['parts']['shank']['distance_mm'] == pytest.approx(.5, abs=.001)
+    # Through the side, the swept head intersects a circular segment of
+    # radius 2 and centre-to-chord distance 1.5 over the 4 mm plate thickness.
+    expected = 4 * (4 * math.acos(1.5 / 2) - 1.5 * math.sqrt(4 - 1.5**2))
+    assert sweep['parts']['head']['overlap_volume_mm3'] == pytest.approx(expected, abs=.02)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for artifact in ('native', 'step'):
+                await call(session, 'open', path=mounted_fastener[artifact])
+                bodies = (await call(session, 'inspect_design', measure=False, sketches=False))['bodies']
+                assert len(bodies) == mounted_fastener['evidence']['original_bodies'] + 1
+                assert not any(body['name'].startswith('BikeCraft_fastener_') for body in bodies)
 
 
 @pytest.mark.asyncio
@@ -232,3 +273,22 @@ def test_capsule_rejects_malformed_primitive_measurements():
     assert not _valid_capsule_primitive({'bodies':[{**body, 'closed':False}]}, 'start_sphere', cylinder)
     assert not _valid_capsule_primitive({'bodies':[{**body, 'volume_mm3':1}]}, 'start_sphere', cylinder)
     assert not _valid_capsule_primitive({'bodies':[]}, 'start_sphere', cylinder)
+
+
+def test_fastener_declared_seated_datums_and_validation():
+    from pydantic import ValidationError
+    from bikecraft.project_tasks import AccessoryFastenerCheck
+    from bikecraft.reference_mount import _fastener_cylinders
+
+    data = {'mount_id':'water', 'boss_index':1, 'seated_head_offset_mm':3,
+            'head_diameter_mm':8, 'head_height_mm':4, 'shank_diameter_mm':5,
+            'shank_length_mm':12, 'insertion_travel_mm':30}
+    model = AccessoryFastenerCheck.model_validate(data)
+    assert _fastener_cylinders(model, [10,20,30], [0,-1,0]) == {
+        'head':{'start_mm':[10,17,30], 'axis':[0,-1,0], 'length_mm':4, 'radius_mm':4},
+        'shank':{'start_mm':[10,29,30], 'axis':[0,-1,0], 'length_mm':12, 'radius_mm':2.5},
+    }
+    for name, invalid in [('head_height_mm', 0), ('seated_head_offset_mm', -1),
+                          ('shank_diameter_mm', True), ('insertion_travel_mm', float('inf'))]:
+        with pytest.raises(ValidationError):
+            AccessoryFastenerCheck.model_validate({**data, name:invalid})

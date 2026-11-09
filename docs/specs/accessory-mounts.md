@@ -147,3 +147,36 @@ La geometria è un inviluppo nominale: altri ostacoli, attrezzo e accesso fisico
 restano da verificare. La prova CAD usa una lastra che manca il cilindro ma
 interseca una calotta e confronta il volume con la formula della calotta,
 entro una tolleranza numerica dichiarata nei test.
+
+### Inserimento assiale di una vite dichiarata
+
+Per verificare l'inviluppo di una vite contro una gabbia o un adattatore STEP,
+passa `--boss-fastener vite.json` a `mount-accessory` oppure
+`fastener_check` a `project_task_mount_supplied_accessory`. È un'alternativa
+ai controlli cilindro/capsula dell'utensile. Il boss deve esistere nel progetto.
+
+```json
+{"mount_id":"water","boss_index":1,"seated_head_offset_mm":2,
+ "head_diameter_mm":4,"head_height_mm":4,"shank_diameter_mm":2,
+ "shank_length_mm":10,"insertion_travel_mm":20}
+```
+
+La distanza tra faccia del boss e sottotesta seduto si misura verso
+l'esterno. La testa si estende da quel piano verso l'esterno e il gambo
+verso l'interno. All'inizio dell'inserimento entrambi sono traslati verso
+l'esterno della corsa dichiarata. La direzione d'inserimento riportata
+punta lungo l'asse verso la faccia del boss. Per ciascun cilindro, l'unione
+delle pose durante quella traslazione è un cilindro coassiale della stessa
+sezione, prolungato verso l'esterno della corsa.
+
+`boss_fastener_clearance` distingue la posa seduta da tutto il tratto
+d'inserimento e conserva gli esiti separati di testa e gambo. Le
+compenetrazioni delle due parti non vengono sommate. Se un'interrogazione
+CAD è indeterminata, il rispettivo esito aggregato è `unknown`. I cilindri
+temporanei sono creati dopo il salvataggio e non entrano nei file nativo e
+STEP. Nel provino la posa seduta ha 12 mm di luce, ma durante l'inserimento
+la testa interseca un fianco della gabbia mentre il gambo resta separato.
+Il confronto riguarda i due cilindri dichiarati e il solo solido STEP
+posizionato. Geometria reale di vite e filetti, serraggio, attrezzo, altri
+ostacoli e accessibilità fisica richiedono verifiche distinte.
+[Prova CAD, CLI e MCP](../../tests/test_cage_corridor_study.py)

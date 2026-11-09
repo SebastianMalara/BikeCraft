@@ -47,6 +47,17 @@ class AccessoryCorridorCheck(StrictModel):
     approach_length_mm: StrictFloat = Field(ge=5, le=300)
 
 
+class AccessoryFastenerCheck(StrictModel):
+    mount_id: Note
+    boss_index: StrictInt = Field(ge=1, le=3)
+    seated_head_offset_mm: StrictFloat = Field(ge=0, le=100)
+    head_diameter_mm: StrictFloat = Field(gt=0, le=60)
+    head_height_mm: StrictFloat = Field(gt=0, le=60)
+    shank_diameter_mm: StrictFloat = Field(gt=0, le=60)
+    shank_length_mm: StrictFloat = Field(gt=0, le=150)
+    insertion_travel_mm: StrictFloat = Field(gt=0, le=300)
+
+
 class SuppliedStep(StrictModel):
     metadata: AssetProvenance
     expected_size_mm: tuple[Size, Size, Size]
