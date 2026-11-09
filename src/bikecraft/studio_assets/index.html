@@ -1454,6 +1454,17 @@
       <p data-l10n="vendor.scope">Quote dichiarate dalle fonti; nessuna applicazione o compatibilità verificata. I link si aprono solo su richiesta.</p>
       <label for="vendor-search" data-l10n="vendor.search">Cerca marca o modello</label>
       <input id="vendor-search" type="search" autocomplete="off" aria-describedby="vendor-status">
+      <details id="vendor-filters" class="advanced-controls" hidden>
+        <summary data-l10n="vendor.filters">Filtra per interfaccia e quota</summary>
+        <p data-l10n="vendor.filterHelp">I limiti includono gli estremi. I riferimenti senza la quota selezionata vengono esclusi.</p>
+        <div class="input-grid library-grid">
+          <label class="wide" data-l10n="vendor.interfaceFilter">Interfaccia dichiarata<input id="vendor-interface" type="search" autocomplete="off"></label>
+          <label class="wide" data-l10n="vendor.dimensionFilter">Quota dichiarata<select id="vendor-dimension"></select></label>
+          <label data-l10n="vendor.minFilter">Minimo<input id="vendor-min" type="number" step="any" disabled aria-describedby="vendor-filter-error"></label>
+          <label data-l10n="vendor.maxFilter">Massimo<input id="vendor-max" type="number" step="any" disabled aria-describedby="vendor-filter-error"></label>
+        </div>
+      </details>
+      <p id="vendor-filter-error" class="dialog-error" role="alert" hidden></p>
       <p id="vendor-status" role="status" aria-live="polite"></p>
       <button id="vendor-retry" type="button" hidden data-l10n="vendor.retry">Riprova dal servizio locale</button>
       <ul id="vendor-results"></ul>

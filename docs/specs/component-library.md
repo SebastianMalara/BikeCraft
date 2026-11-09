@@ -70,3 +70,13 @@ bikecraft component-inspect strada-con-sella.json
 ```
 
 L’esempio conserva valori generici assunti; non attesta una misura o un componente commerciale. L’output del comando `component-apply` senza `--document` include anche differenze e avvisi da esaminare.
+
+Nel riquadro dei riferimenti commerciali di Studio, **Filtra per interfaccia
+e quota** parte chiuso. La ricerca per marca o modello rimane il primo percorso.
+Il filtro dell’interfaccia confronta il testo dichiarato. Il filtro di quota
+mostra l’unità e accetta un limite inferiore, uno superiore o entrambi, con
+estremi inclusi. Se si seleziona una quota, un riferimento senza quel valore
+resta escluso. Cambiare quota azzera i due limiti. I filtri attivi sono
+visibili anche a dettaglio chiuso, come l’errore di un intervallo invertito.
+Le ricerche funzionano sui dati locali dopo l’avvio e lasciano il progetto
+invariato.

@@ -168,19 +168,65 @@ function promotedGeometryChanges(before, after) {
 
 const referenceFields = new Set(["axle_diameter", "axle_to_crown", "bb_drop", "bb_width", "bridge_thickness", "chainstay", "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset", "drop", "effective_top_tube", "handlebar_mount_outer_diameter", "head_length", "hub_spacing", "nominal_width", "offset", "plate_thickness", "reach", "rear_old", "reference_bb_od", "reference_bb_width", "rotor_diameter", "rotor_thickness", "seat_length", "seatpost", "stack", "stay_od", "stay_wall", "steerer_upper", "uncut_steerer", "wheelbase", "backsweep", "flare", "flare_out", "head", "plate_bend", "seat"]);
 const referenceQualities = new Set(["metadata", "envelope", "dimensioned", "exact_asset"]);
+const referenceDimensionGroups = [["dimensions_mm", "mm"], ["angles_deg", "°"]];
+const referenceFieldName = field => referenceFields.has(field)
+  ? text("vendor.field." + field) : text("vendor.fieldOther", {field});
 
 function bindVendorReferences(reload) {
   const input = document.getElementById("vendor-search");
   const status = document.getElementById("vendor-status");
   const list = document.getElementById("vendor-results");
   const retry = document.getElementById("vendor-retry");
+  const filters = document.getElementById("vendor-filters");
+  const filterSummary = filters.querySelector("summary");
+  const interfaceFilter = document.getElementById("vendor-interface");
+  const dimension = document.getElementById("vendor-dimension");
+  const minimum = document.getElementById("vendor-min");
+  const maximum = document.getElementById("vendor-max");
+  const filterError = document.getElementById("vendor-filter-error");
+  const availableDimensions = new Map();
   let data;
+
+  function syncDimensions() {
+    const previous = dimension.value;
+    availableDimensions.clear();
+    for (const [group, unit] of referenceDimensionGroups) {
+      const fields = new Set((data?.components ?? []).flatMap(row => Object.keys(row[group] ?? {})));
+      for (const field of [...fields].sort()) availableDimensions.set(group + "." + field, {group, unit, field});
+    }
+    dimension.replaceChildren(localizedOption("vendor.anyDimension", ""), ...[...availableDimensions].map(([key, {field, unit}]) =>
+      localizedOption("vendor.dimensionUnit", key, () => ({name:referenceFieldName(field), unit}))));
+    if (availableDimensions.has(previous)) dimension.value = previous;
+    else minimum.value = maximum.value = "";
+  }
+
   function render() {
     list.replaceChildren();
     retry.hidden = Boolean(data);
+    filters.hidden = !data;
+    const selected = availableDimensions.get(dimension.value);
+    bindMessage(filterSummary, selected || interfaceFilter.value.trim()
+      ? "vendor.filtersActive" : "vendor.filters");
+    minimum.disabled = maximum.disabled = !selected;
+    const low = minimum.valueAsNumber, high = maximum.valueAsNumber;
+    const invalid = Boolean(selected && (minimum.validity.badInput || maximum.validity.badInput || low > high));
+    filterError.hidden = !invalid;
+    bindMessage(filterError, invalid ? "vendor.invalidRange" : null);
+    for (const control of [minimum, maximum]) {
+      if (invalid) control.setAttribute("aria-invalid", "true");
+      else control.removeAttribute("aria-invalid");
+    }
     if (!data) { bindMessage(status, "vendor.unavailable"); return; }
-    const term = input.value.trim().toLocaleLowerCase(document.documentElement.lang);
-    const matches = data.components.filter(row => (row.brand + " " + row.name).toLocaleLowerCase(document.documentElement.lang).includes(term));
+    if (invalid) { bindMessage(status, null); return; }
+    const normalized = value => value.trim().toLocaleLowerCase(document.documentElement.lang);
+    const term = normalized(input.value), interfaceTerm = normalized(interfaceFilter.value);
+    const matches = data.components.filter(row => {
+      if (!normalized(row.brand + " " + row.name).includes(term)) return false;
+      if (interfaceTerm && !Object.values(row.interfaces ?? {}).some(value => normalized(value).includes(interfaceTerm))) return false;
+      if (!selected) return true;
+      const value = row[selected.group]?.[selected.field];
+      return Number.isFinite(value) && (!Number.isFinite(low) || value >= low) && (!Number.isFinite(high) || value <= high);
+    });
     bindMessage(status, matches.length ? "vendor.count" : "vendor.empty", () => ({count:number(matches.length, 0)}));
     const sourceById = new Map(data.sources.map(source => [source.id, source]));
     for (const row of matches) {
@@ -192,7 +238,7 @@ function bindVendorReferences(reload) {
       bindMessage(qualityLabel, "vendor.quality." + (referenceQualities.has(row.geometry_quality) ? row.geometry_quality : "unspecified"));
       quality.append(qualityLabel);
       const dimensions = document.createElement("dl");
-      for (const [group, unit] of [["dimensions_mm", "mm"], ["angles_deg", "°"]]) {
+      for (const [group, unit] of referenceDimensionGroups) {
         for (const [field, value] of Object.entries(row[group] ?? {})) {
           const dt = document.createElement("dt");
           if (referenceFields.has(field)) bindMessage(dt, "vendor.field." + field);
@@ -236,7 +282,11 @@ function bindVendorReferences(reload) {
       item.append(heading,quality,dimensions,sources); list.append(item);
     }
   }
-  input.addEventListener("input", render);
+  for (const control of [input, interfaceFilter, minimum, maximum]) control.addEventListener("input", render);
+  dimension.addEventListener("change", () => {
+    minimum.value = maximum.value = "";
+    render();
+  });
   retry.addEventListener("click", async () => {
     retry.disabled = true;
     try { set(await reload()); } catch { set(undefined); }
@@ -255,6 +305,7 @@ function bindVendorReferences(reload) {
         && row.source_ids.every(id => typeof id === "string" && ids.has(id)) && ["dimensions_mm","angles_deg"].every(group =>
           row[group] == null || (typeof row[group] === "object" && !Array.isArray(row[group]) && Object.values(row[group]).every(Number.isFinite))));
     data = valid ? value : undefined;
+    syncDimensions();
     render();
   }
   return set;
