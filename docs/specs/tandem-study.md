@@ -91,7 +91,14 @@ i foderi e il movimento posteriore. Gli studi basati su assiemi o su telai fuori
 dal profilo CAD nominale restano risolvibili e riportano `null` in questo campo.
 
 In Studio, apri **Collegamenti nominali** nel risultato tandem per leggere i
-membri e i relativi riferimenti. Il dettaglio parte chiuso. Se il tandem si
+membri e i relativi riferimenti. Il dettaglio parte chiuso. Al suo interno,
+**Telaio anteriore nominale** (anch'esso chiuso all'inizio, con lo stato di apertura
+conservato dopo un ricalcolo) elenca i membri del frontale risolto, i collegamenti
+dichiarati e gli attacchi dei tubi aggiuntivi con la frazione sul tubo ospite; un tubo
+omesso, come il top tube dello step-through, non compare, e il testo ricorda che
+contatti, saldature e resistenza non sono verificati. Prova senza browser:
+`tests/test_studio_tandem_front_frame_ui.py`; la prova nel browser (tastiera, 390 px, zoom)
+resta da eseguire quando il turno browser è libero. Se il tandem si
 risolve senza grafo, il dettaglio lo indica e gli altri risultati restano
 consultabili. Durante una modifica conserva apertura e focus sul riepilogo
 e mostra un avviso fino al ricalcolo. Il percorso è stato verificato sul
