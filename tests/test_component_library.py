@@ -814,3 +814,33 @@ def test_bottle_preset_targets_one_mount_and_tracks_removal(engine):
     removed=call(engine,'assembly.accessories',{'document':applied,'mounts':[mounts[1]]})['document']
     assert slot not in removed.get('component_presets',{})
     call(engine,'component.apply',{'document':removed,'slot':slot,'preset':item},ok=False)
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_cable_guide_preset_preserves_routes_and_recovers_atomically(engine):
+    guides=[{'id':'main','tube':'down_tube','distance_mm':130,'clock_deg':45,'channels':2,'stand_off_mm':2,'length_mm':18,'width_mm':8},
+            {'id':'other','tube':'seat_tube','distance_mm':110,'kind':'stop'}]
+    route={'id':'brake','diameter_mm':4,'waypoints':[[0,-100,0],{'guide':'main','channel':2},[400,-100,400]]}
+    doc=call(engine,'assembly.cables',{'document':frame(),'changes':{'guides':guides,'routes':[route]}})['document']
+    before=copy.deepcopy(doc);item=preset('cable_guide');slot='cable_guide:main'
+    result=call(engine,'component.apply',{'document':doc,'slot':slot,'preset':item})['document']
+    assert doc==before and result['cables']['guides'][0]['length_mm']==12
+    assert result['cables']['guides'][0]['width_mm']==5 and result['cables']['guides'][0]['channels']==2
+    assert result['cables']['guides'][0]['clock_deg']==45 and result['cables']['guides'][0]['stand_off_mm']==2
+    assert result['cables']['guides'][1]==before['cables']['guides'][1] and result['cables']['routes']==before['cables']['routes']
+    assert call(engine,'component.inspect',{'document':result})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':result,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert extracted['parameters']==item['parameters'] and extracted['evidence']==item['evidence']
+    reopened=call(engine,'document.normalize',{'document':result})['document']
+    assert reopened['component_presets'][slot]==item
+    incompatible=copy.deepcopy(item);incompatible['revision']+=1;incompatible['parameters']['width_mm']=2
+    call(engine,'component.apply',{'document':result,'slot':slot,'preset':incompatible},ok=False)
+    assert result['cables']['guides'][0]['width_mm']==5
+    for bad in ('cable_guide:missing','cable_guide:Main','cable_guide:main/evil','cable_guide:other'):
+        call(engine,'component.apply',{'document':result,'slot':bad,'preset':item},ok=False)
+    orphan=copy.deepcopy(result);orphan['cables']['guides']=orphan['cables']['guides'][1:];orphan['cables']['routes']=[]
+    assert call(engine,'component.inspect',{'document':orphan})['bindings'][0]['status']=='missing_target'
+    call(engine,'assembly.cables',{'document':result,'changes':{'guides':[guides[1]]}},ok=False)
+    assert result['component_presets'][slot]==item
+    removed=call(engine,'assembly.cables',{'document':result,'changes':{'guides':[guides[1]],'routes':[]}})['document']
+    assert slot not in removed.get('component_presets',{})
+    call(engine,'component.apply',{'document':removed,'slot':slot,'preset':item},ok=False)

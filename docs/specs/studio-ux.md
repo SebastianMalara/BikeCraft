@@ -1210,3 +1210,12 @@ libreria, recupero da diametro errato, conferma da tastiera e riapertura.
 Verificati desktop, 390 px, reflow a 720 px e zoom Chrome reale al 200%.
 Screen reader non verificato.
 [Contratto](component-library.md#parti-e-montaggio)
+
+### Preset della guida cavo
+
+Nella libreria parti, **Guida cavo** propone solo guide esterne già configurate.
+L'utente sceglie esplicitamente l'ID; l'anteprima mostra lunghezza e larghezza
+prima della conferma. Un percorso incompatibile lascia il progetto invariato e
+indica quale canale controllare. Modificare destinazione invalida l'anteprima.
+Il preset conserva posa, canali e percorsi e non certifica il componente reale.
+[Contratto](component-library.md#guida-cavo-esterna-associata-a-un-id)

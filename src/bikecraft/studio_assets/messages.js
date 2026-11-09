@@ -3483,4 +3483,9 @@ export const messages = {
   "publicManage.removed": {"it": "Progetto rimosso dall’archivio pubblico.", "en": "Project removed from the public archive."},
   "publicManage.removeError": {"it": "Rimozione non riuscita. Controlla il token e riprova.", "en": "Removal failed. Check the token and try again."},
   "publicManage.url": {"it": "Indirizzo pubblico", "en": "Public address"},
+  "library.family.cable_guide": {"it": "Guida cavo", "en": "Cable guide"},
+  "library.builtin.cableGuide": {"it": "Guida cavo generica", "en": "Generic cable guide"},
+  "library.cableGuide.choose": {"it": "Scegli una guida", "en": "Choose a guide"},
+  "library.cableGuide.noTarget": {"it": "Configura prima una guida cavo esterna", "en": "First configure an external cable guide"},
+  "library.warning.cableGuide": {"it": "Inviluppo generico. Verifica montaggio e compatibilità.", "en": "Generic envelope. Check mounting and compatibility."},
 };

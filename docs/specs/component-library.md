@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende ventisei famiglie: ruota, pneumatico, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trentadue destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il registro comprende ventisette famiglie: ruota, pneumatico, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria, guida cavo e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trentadue destinazioni fisse complessive; borraccia e guida cavo usano destinazioni per ID di attacco o guida. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -128,3 +128,23 @@ Versioni precedenti possono conservare il collegamento senza riconoscerlo: se
 una versione precedente elimina e ricrea un attacco con lo stesso ID, la storia
 delle due istanze non è ricostruibile e la provenienza può essere attribuita
 erroneamente. Non riutilizzare quell'ID dopo un ritorno a una versione precedente.
+
+### Guida cavo esterna associata a un ID
+
+Il preset generico `cable_guide` trasferisce lunghezza e larghezza dell’inviluppo
+a una guida cavo esterna già configurata. Conserva ID, tubo, riferimento,
+posizione, clock, distacco, numero di canali, altre guide e percorsi. Studio
+richiede di scegliere la guida; CLI e MCP usano `cable_guide:<id>`, ad esempio
+`cable_guide:main`. Fermaguaina e asole non sono destinazioni di questa famiglia.
+L’anteprima evidenzia le quote modificate e l’applicazione è rifiutata senza
+modifiche se la guida manca o se un percorso diventa incompatibile, per esempio
+per una guaina più larga del canale. La sagoma è generica e non prova montaggio,
+funzionamento o compatibilità del componente reale.
+
+La revisione applicata resta nel progetto, senza riapplicazione automatica. La
+rimozione di una guida con la versione corrente rimuove il suo collegamento;
+se restano percorsi che la richiedono, la rimozione viene rifiutata. Un binding
+storico senza guida compatibile mostra `missing_target`. Una versione precedente
+non conosce questa famiglia e può conservare un binding senza ripulirlo: se una
+guida viene eliminata e ricreata con lo stesso ID in quella versione, l'identità
+storica non è ricostruibile. Evita il riuso dell'ID dopo un downgrade.

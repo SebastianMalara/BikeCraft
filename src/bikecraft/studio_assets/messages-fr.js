@@ -3483,4 +3483,9 @@ export const french = {
   "publicManage.removed": "Projet retiré de l’archive publique.",
   "publicManage.removeError": "Échec du retrait. Vérifier le jeton et réessayer.",
   "publicManage.url": "Adresse publique",
+  "library.family.cable_guide": "Guide-câble",
+  "library.builtin.cableGuide": "Guide-câble générique",
+  "library.cableGuide.choose": "Choisir un guide",
+  "library.cableGuide.noTarget": "Configurer d’abord un guide-câble externe",
+  "library.warning.cableGuide": "Enveloppe générique. Vérifier le montage et la compatibilité.",
 };

@@ -715,7 +715,29 @@ pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> C
         Assembly::promote(documents::load_document(document)?)?
     };
     assembly.cables = crate::cables::CableLayout::apply(assembly.cables.as_ref(), changes)?;
-    let updated = json!(assembly);
+    let mut updated = json!(assembly);
+    let ids: std::collections::BTreeSet<String> = updated["cables"]["guides"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|g| g["id"].as_str().map(str::to_owned))
+        .collect();
+    if let Some(bindings) = updated
+        .get_mut("component_presets")
+        .and_then(Value::as_object_mut)
+    {
+        bindings.retain(|slot, _| {
+            slot.strip_prefix("cable_guide:")
+                .is_none_or(|id| ids.contains(id))
+        });
+    }
+    if updated
+        .get("component_presets")
+        .and_then(Value::as_object)
+        .is_some_and(|bindings| bindings.is_empty())
+    {
+        updated.as_object_mut().unwrap().remove("component_presets");
+    }
     if assembly.cables.is_some() {
         solve(&updated, resources)?;
     }

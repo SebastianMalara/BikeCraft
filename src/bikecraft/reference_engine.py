@@ -91,7 +91,9 @@ def _dispatch(operation, payload):
         doc = promote_assembly(load_project(payload.document))
         previous = doc.cables.model_dump(mode='json') if doc.cables else {}
         layout = None if payload.changes is None else CableLayout.model_validate({**previous, **payload.changes})
-        updated = doc.model_copy(update={'cables': layout})
+        ids={guide.id for guide in layout.guides} if layout else set()
+        bindings={k:v for k,v in doc.component_presets.items() if not k.startswith('cable_guide:') or k.removeprefix('cable_guide:') in ids}
+        updated = doc.model_copy(update={'cables': layout, 'component_presets':bindings})
         if layout is not None:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}

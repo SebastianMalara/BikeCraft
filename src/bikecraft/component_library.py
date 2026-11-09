@@ -22,6 +22,7 @@ OVERLAPPING_WHEEL_SLOTS = {'tire_front':'wheel_front', 'tire_rear':'wheel_rear',
 
 def slot_family(slot):
     import re
+    if isinstance(slot,str) and re.fullmatch(r'cable_guide:[a-z][a-z0-9-]{0,31}',slot): return 'cable_guide'
     if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
     return SLOTS.get(slot)
 
@@ -118,6 +119,9 @@ def validate_preset(value, *, allow_unsupported=False):
                 and 25 <= params['battery_width_mm'] <= 200
                 and 25 <= params['battery_height_mm'] <= 250):
             raise ValueError('Battery envelope dimensions are outside the study limits')
+    elif family=='cable_guide':
+        from .cables import CableGuide
+        CableGuide.model_validate({'id':'preset',**params})
     elif family=='bottle':
         from .accessories import AccessoryMount
         AccessoryMount.model_validate({'id':'preset', **params})
@@ -169,7 +173,11 @@ def parameters(document,slot):
     if slot_family(slot) is None: raise ValueError('Unknown component slot')
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=slot_family(slot)
-    if family=='bottle':
+    if family=='cable_guide':
+        item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_guide:') and g.kind=='guide'),None)
+        if item is None: raise ValueError('Configure the selected cable guide before applying a preset.')
+        data=item.model_dump(mode='json')
+    elif family=='bottle':
         item=next((m for m in document.accessories if m.id==slot.removeprefix('accessory_mount:') and m.equipment=='bottle'),None)
         if item is None: raise ValueError('Configure the selected accessory mount as a bottle.')
         data=item.model_dump(mode='json')
@@ -277,7 +285,7 @@ def inspect(document):
             if slot_family(slot) is None or normalized['family']!=slot_family(slot) or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
             else:
                 try: status='matching' if parameters(doc,slot)==normalized['parameters'] else 'modified'
-                except ValueError: status='missing_target' if slot.startswith('accessory_mount:') else 'modified'
+                except ValueError: status='missing_target' if slot.startswith(('accessory_mount:','cable_guide:')) else 'modified'
         except (ValueError,TypeError,KeyError): status='unsupported_generator'
         rows.append({'slot':slot,'preset':preset,'status':status})
     return {'bindings':rows}
@@ -306,6 +314,7 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
+    if family=='cable_guide': parameters(doc,slot)
     if family=='bottle': parameters(doc,slot)
     if family=='seat_sleeve' and getattr(doc.frame.geometry,slot) is None:
         raise ValueError('Configure the selected seat sleeve before applying a preset.')
@@ -370,7 +379,7 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     if family in ('pannier','frame_bag'):
@@ -397,6 +406,14 @@ def apply(document,slot,preset):
         previous=doc.pump.model_dump(mode='json') if doc.pump else {}
         pump=FramePump.model_validate({**previous, **group_changes})
         doc=doc.model_copy(update={'pump':pump})
+        resolve_assembly(doc)
+    if family=='cable_guide':
+        from .cables import CableLayout
+        from .assembly import resolve_assembly
+        layout=doc.cables.model_dump(mode='json')
+        for guide in layout['guides']:
+            if guide['id']==slot.removeprefix('cable_guide:'): guide.update(group_changes)
+        doc=doc.model_copy(update={'cables':CableLayout.model_validate(layout)})
         resolve_assembly(doc)
     if family=='bottle':
         from .accessories import AccessoryMount
@@ -429,6 +446,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='cable_guide': warnings.append('Generic cable guide envelope only; mounting and compatibility are not verified.')
     if family=='bottle': warnings.append('Generic bottle envelope only; mounting and compatibility are not verified.')
     if family=='seat_sleeve': warnings.append('Generic seat sleeve only; assembly, manufacturing and compatibility are not verified.')
     if family=='stay_bridge': warnings.append('Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.')

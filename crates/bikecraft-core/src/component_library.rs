@@ -23,6 +23,16 @@ fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|v| v["family"] == name)
 }
 fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
+    if let Some(id) = slot.strip_prefix("cable_guide:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "cable_guide");
+        }
+        return None;
+    }
     if let Some(id) = slot.strip_prefix("accessory_mount:") {
         let mut chars = id.bytes();
         if id.len() <= 32
@@ -324,6 +334,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 }
             }
         }
+        "cable_guide" => {
+            let mut guide = value["parameters"].clone();
+            guide["id"] = json!("preset");
+            let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
+            item.validate()?;
+        }
         "bottle" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");
@@ -470,7 +486,19 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         return error("Component slot is not present");
     }
     let name = row["family"].as_str().unwrap();
-    let data = if name == "bottle" {
+    let data = if name == "cable_guide" {
+        let id = slot.strip_prefix("cable_guide:").unwrap();
+        document["cables"]["guides"]
+            .as_array()
+            .and_then(|guides| {
+                guides
+                    .iter()
+                    .find(|g| g["id"] == id && g["kind"] == "guide")
+            })
+            .ok_or_else(|| {
+                CoreError::geometry("Configure the selected cable guide before applying a preset.")
+            })?
+    } else if name == "bottle" {
         let id = slot.strip_prefix("accessory_mount:").unwrap();
         document["accessories"]
             .as_array()
@@ -649,7 +677,8 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                         || p["generator_version"] != row["generator_version"]
                     {
                         "unsupported_generator"
-                    } else if slot.starts_with("accessory_mount:")
+                    } else if (slot.starts_with("accessory_mount:")
+                        || slot.starts_with("cable_guide:"))
                         && parameters(&doc, slot).is_err()
                     {
                         "missing_target"
@@ -742,6 +771,9 @@ pub fn apply(
         warnings.push(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
+    }
+    if family == "cable_guide" {
+        parameters(&doc, slot)?;
     }
     if family == "bottle" {
         parameters(&doc, slot)?;
@@ -895,7 +927,8 @@ pub fn apply(
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "bottle"
+    } else if family != "cable_guide"
+        && family != "bottle"
         && family != "frame_bag"
         && family != "frame_pump"
         && family != "fender"
@@ -904,7 +937,13 @@ pub fn apply(
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "bottle" {
+    doc = if family == "cable_guide" {
+        let id = slot.strip_prefix("cable_guide:").unwrap();
+        let mut guides = doc["cables"]["guides"].as_array().unwrap().clone();
+        let guide = guides.iter_mut().find(|g| g["id"] == id).unwrap();
+        guide.as_object_mut().unwrap().extend(component.clone());
+        assembly::set_cables(&doc, &json!({"guides":guides}), resources)?
+    } else if family == "bottle" {
         let id = slot.strip_prefix("accessory_mount:").unwrap();
         let mut mounts = doc["accessories"].as_array().unwrap().clone();
         let mount = mounts.iter_mut().find(|m| m["id"] == id).unwrap();
@@ -996,6 +1035,11 @@ pub fn apply(
     if family == "rim_brake_pad" {
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
+        );
+    }
+    if family == "cable_guide" {
+        warnings.push(
+            "Generic cable guide envelope only; mounting and compatibility are not verified.",
         );
     }
     if family == "bottle" {

@@ -3483,4 +3483,9 @@ export const german = {
   "publicManage.removed": "Projekt aus dem öffentlichen Archiv entfernt.",
   "publicManage.removeError": "Entfernen fehlgeschlagen. Token prüfen und erneut versuchen.",
   "publicManage.url": "Öffentliche Adresse",
+  "library.family.cable_guide": "Kabelführung",
+  "library.builtin.cableGuide": "Generische Kabelführung",
+  "library.cableGuide.choose": "Führung auswählen",
+  "library.cableGuide.noTarget": "Zuerst eine externe Kabelführung einrichten",
+  "library.warning.cableGuide": "Generischer Hüllkörper. Montage und Kompatibilität prüfen.",
 };

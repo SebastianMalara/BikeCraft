@@ -374,6 +374,17 @@
         "measurement_reference"
       ],
       "generator_version": "wheels-0.1.0"
+    },
+    {
+      "family": "cable_guide",
+      "label": "Guida cavo",
+      "slots": [],
+      "slot_pattern": "cable_guide:<id>",
+      "parameter_fields": [
+        "length_mm",
+        "width_mm"
+      ],
+      "generator_version": "cables-0.1.0"
     }
   ],
   "presets": [
@@ -1683,6 +1694,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-cable-guide",
+      "revision": 1,
+      "name": "Guida cavo generica",
+      "family": "cable_guide",
+      "generator_version": "cables-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 12.0,
+        "width_mm": 5.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable guide envelope; mounting and compatibility are not verified."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable guide envelope; mounting and compatibility are not verified."
         }
       }
     }

@@ -1,10 +1,11 @@
+import {cableError} from "./cables.js";
 import {CoreUnavailableError} from "./core-client.js";
 import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "tire", "tire_front", "tire_rear"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "tire", "tire_front", "tire_rear", "cable_guide"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -27,9 +28,10 @@ const fields = new Set([
   "accessories", "bottle_diameter_mm", "bottle_height_mm", "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
-const slotName = id => id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
+const slotName = id => id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Generic cable guide envelope only; mounting and compatibility are not verified.", "library.warning.cableGuide"],
   ["Generic bottle envelope only; mounting and compatibility are not verified.", "library.warning.bottle"],
   ["The overlapping wheel or tire preset binding will be replaced.", "library.warning.wheelBinding"],
   ["Nominal tire envelope only; installed fit and clearance require separate checks.", "library.warning.tire"],
@@ -74,6 +76,7 @@ const errorMessages = new Map([
   ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
   ["Seat sleeve must stay on the lower straight segment", "sleeve.lowerFit"],
   ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
+  ["Configure the selected cable guide before applying a preset.", "library.cableGuide.noTarget"],
   ["Configure the selected accessory mount as a bottle.", "library.bottle.noTarget"],
   ["Configure the selected seat sleeve before applying a preset.", "library.error.seatSleeve"],
   ["Configure the selected stay bridge before applying a preset.", "library.error.stayBridge"],
@@ -410,7 +413,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     } catch (failure) {
       status();
       const message = errorMessages.get(failure.message);
-      error(message ? text(message) : failure.message);
+      const cable = cableError(failure.message);
+      error(message ? text(message) : cable.key ? text(cable.key, cable.values) : failure.message);
       focus = byId("library-error");
     } finally {
       busy = false;
@@ -426,6 +430,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   function displayName(preset, personal) {
     if (!personal && preset.id === "generic-tire-622" && preset.revision === 1) return text("library.builtin.tire");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
+    if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
     if (!personal && preset.id === "generic-seat-sleeve" && preset.revision === 1) return text("library.builtin.seatSleeve");
     if (!personal && preset.id === "generic-stay-bridge" && preset.revision === 1) return text("library.builtin.stayBridge");
@@ -476,15 +481,18 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function updateFamily() {
     const current = catalog.families.find((item) => item.family === family.value);
-    const dynamic = current.family === "bottle";
-    const mounts = dynamic ? (currentDocument()?.accessories || []).filter(m => m.equipment === "bottle") : [];
-    const slots = dynamic ? mounts.map(m => "accessory_mount:" + m.id) : current.slots;
+    const isGuide = current.family === "cable_guide";
+    const dynamic = current.family === "bottle" || isGuide;
+    const mounts = isGuide ? (currentDocument()?.cables?.guides || []).filter(g => g.kind === "guide")
+      : dynamic ? (currentDocument()?.accessories || []).filter(m => m.equipment === "bottle") : [];
+    const prefix = isGuide ? "cable_guide:" : "accessory_mount:";
+    const slots = dynamic ? mounts.map(m => prefix + m.id) : current.slots;
     slot.replaceChildren(...(dynamic
-      ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), "accessory_mount:" + m.id))
+      ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), prefix + m.id))
       : slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id))));
     if (current.study_slot) slot.append(new Option(text("library.battery.studyTarget"), ""));
     if (dynamic) {
-      slot.prepend(new Option(text(mounts.length ? "library.bottle.choose" : "library.bottle.noTarget"), ""));
+      slot.prepend(new Option(text(mounts.length ? (isGuide ? "library.cableGuide.choose" : "library.bottle.choose") : (isGuide ? "library.cableGuide.noTarget" : "library.bottle.noTarget")), ""));
       slot.value = "";
     }
     if (slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
@@ -628,9 +636,15 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       return item;
     }));
     warnings.hidden = !warnings.children.length;
+    const guideId = destination.startsWith("cable_guide:") ? destination.slice("cable_guide:".length) : null;
+    const beforeGuide = guideId && base.cables?.guides?.find(guide => guide.id === guideId);
+    const afterGuide = guideId && result.document.cables?.guides?.find(guide => guide.id === guideId);
+    const guideChanges = beforeGuide && afterGuide ? ["length_mm", "width_mm"]
+      .filter(field => beforeGuide[field] !== afterGuide[field])
+      .map(field => ({path:"/parameters/" + field, before:beforeGuide[field], after:afterGuide[field]})) : [];
     const visibleChanges = [
-      ...promotedGeometryChanges(base, result.document),
-      ...result.changes.filter(({path}) => !projectMetadata.has(path) &&
+      ...promotedGeometryChanges(base, result.document), ...guideChanges,
+      ...result.changes.filter(({path}) => !(guideId && path === "/cables/guides") && !projectMetadata.has(path) &&
         !path.startsWith("/component_presets") && !path.startsWith("/frame/evidence/")),
     ];
     const rows = visibleChanges.map(({path, before, after}) => {

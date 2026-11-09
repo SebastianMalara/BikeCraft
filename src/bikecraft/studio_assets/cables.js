@@ -21,7 +21,7 @@ const itemErrors = [
   [/^Cable route (\S+) has coincident consecutive waypoints\.$/, "cables.error.coincidentPoints"],
 ];
 
-function cableError(message) {
+export function cableError(message) {
   if (errors.has(message)) return {key:errors.get(message)};
   for (const [pattern, key] of itemErrors) {
     const match = pattern.exec(message);

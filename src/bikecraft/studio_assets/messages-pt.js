@@ -3483,4 +3483,9 @@ export const portuguese = {
   "publicManage.removed": "Projeto retirado do arquivo público.",
   "publicManage.removeError": "A remoção falhou. Verifique o token e tente novamente.",
   "publicManage.url": "Endereço público",
+  "library.family.cable_guide": "Guia de cabo",
+  "library.builtin.cableGuide": "Guia de cabo genérica",
+  "library.cableGuide.choose": "Escolher uma guia",
+  "library.cableGuide.noTarget": "Configure primeiro uma guia de cabo externa",
+  "library.warning.cableGuide": "Invólucro genérico. Verifique a montagem e a compatibilidade.",
 };

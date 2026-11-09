@@ -327,7 +327,7 @@ def main():
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
     preset_collection = {'library_version': 1, 'presets': library['presets']}
-    slots = {row['family']: (row['slots'][0] if row['slots'] else 'accessory_mount:bottle-a') for row in library['families']}
+    slots = {row['family']: (row['slots'][0] if row['slots'] else 'cable_guide:guide-a' if row['family']=='cable_guide' else 'accessory_mount:bottle-a') for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
     tire_preset = next(preset for preset in library['presets'] if preset['family'] == 'tire')
@@ -398,7 +398,13 @@ def main():
             add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
             continue
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
-        if preset['family'] == 'bottle':
+        if preset['family'] == 'cable_guide':
+            target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'guide-a','channels':2,'width_mm':8}], 'routes':[{'id':'brake','diameter_mm':4,'waypoints':[[0,-100,0],{'guide':'guide-a','channel':2},[400,-100,400]]}]}}})['result']['document']
+            add('library-guide-extract','component.extract',{'document':target,'slot':slot,'id':'guide-copy','name':'Guide copy'})
+            add('library-guide-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
+            narrow_guide=copy.deepcopy(preset);narrow_guide['parameters']['width_mm']=2
+            add('library-guide-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_guide})
+        elif preset['family'] == 'bottle':
             target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'bottle-a','bottle_offset_mm':-12}]}})['result']['document']
             add('library-bottle-extract', 'component.extract', {'document':target,'slot':slot,'id':'bottle-copy','name':'Bottle copy'})
             add('library-bottle-no-target', 'component.apply', {'document':road,'slot':slot,'preset':preset})
