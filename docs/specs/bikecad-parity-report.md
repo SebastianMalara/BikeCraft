@@ -25,7 +25,7 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 ## Ultimi incrementi verificabili in BikeCraft
 
 - **#7 e #10**. Studio, CLI e MCP studiano tutta la corsa della forcella all’angolo di sterzo scelto. I limiti riguardano gomma–obliquo e gomma–corona per quella posa di sterzo. La scansione di tutta la corsa per un intervallo di angoli resta aperta. [Contratto](steering-study.md#corsa-completa-della-forcella)
-- **#8 e #14**. CLI e MCP possono confrontare uno yoke STEP fornito con l’inviluppo esterno dichiarato di una corona, sul CAD di studio. Il disco è nominale. Lo stesso studio può confrontare lo yoke anche con lo pneumatico posteriore e le due pedivelle modellate nella posa salvata. Tasselli, denti reali, geometrie commerciali e moto delle pedivelle richiedono prove distinte. [Contratto](../harnesses/project-tasks.md)
+- **#8 e #14**. CLI e MCP possono confrontare uno yoke STEP fornito con l’inviluppo esterno dichiarato di una corona, sul CAD di studio. Il disco è nominale. Lo stesso studio confronta lo yoke con lo pneumatico posteriore e le due pedivelle modellate, distinguendo la posa salvata dall’inviluppo nominale sul giro completo. Tasselli, denti reali, geometrie commerciali e tolleranze richiedono prove distinte. [Contratto](../harnesses/project-tasks.md)
 - **#11**. Studio espone il calcolo delle guaine campionate già disponibile nel motore. Per ogni percorso riporta punti mobili, pose fattibili e limiti campionati. La continuità tra campioni e le collisioni restano da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
 - **#38**. Il confronto interno nativo/WASM registra le prove per operazione e distingue i confronti che includono il riferimento Python. Import e altre operazioni dell’host richiedono prove separate. [Rapporto di verifica del motore](core-wasm-studio.md)
 
@@ -50,7 +50,12 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#6**. Il preset generico del deragliatore posteriore riusa gabbia e pulegge conservando posa, marcia e passo catena. La verifica geometrica rifiuta le circonferenze primitive che si toccano o si sovrappongono. [Contratto](component-library.md)
 - **#11**. L’accesso ai boss può confrontare la capsula utensile dichiarata con orizzontale, obliquo e sterzo nominali. Il tubo che ospita il boss è escluso. [Contratto](accessory-mounts.md#accesso-nominale-ai-boss)
 - **#20**. CLI e MCP esportano uno studio CAD tandem con due scatole movimento e tubi separati. Verificati volumi, ingombri e riapertura. Giunzioni, carro reale e costruibilità richiedono verifiche ulteriori. [Contratto](tandem-study.md#studio-cad-nominale)
-- **#21**. Studio, CLI e MCP scambiano offline copie cifrate con chiave separata. Account, collegamenti remoti e revoca dei permessi restano aperti. [Contratto](project-archive.md#condivisione-privata-offline)
+- **#21**. Studio, CLI e MCP scambiano offline copie cifrate con chiave separata. Il relay facoltativo gestito dall’utente consente via CLI di distribuire la busta cifrata con scadenza e revocare i download futuri. Account, archivio pubblico e permessi di pubblicazione restano aperti. [Contratto](project-archive.md#relay-privato-facoltativo)
+- **#6**. Il preset generico del deragliatore anteriore riusa lunghezza e larghezza della gabbia e conserva attacco, posizione e marcia. Il modello descrive un ingombro parametrico. [Contratto](component-library.md)
+- **#38**. La verifica CAD locale vincola revisione e binari e riapre i file SolidCraft e STEP prodotti dai due percorsi HTTP. Lo smoke verifica anche il CAD delle guaine. [Procedura](../planning/LOCAL-VERIFICATION.md)
+- **#10**. Lo studio di sterzata confronta le sagome di mani e leve con i cilindri nominali della pompa da telaio installata. Il rapporto separa la posa dai limiti sull’intervallo. [Contratto](steering-study.md#mani-leve-e-borracce-sul-telaio)
+- **#13**. Misure indipendenti del PDF, DXF e CSV verificano scala digitale, contorni interni ed esterni e riferimenti di attrezzaggio. La misura su carta resta aperta. [Procedura](miter-templates.md#geometria-e-scala)
+- **#18**. I controlli da rivedere sono raggiungibili accanto allo stato del progetto. Il riepilogo include la sovrapposizione laterale della ruota posteriore con piantone o scatola movimento. [Flusso e prove](studio-ux.md#controlli-da-rivedere)
 
 ## Stato per famiglia
 
