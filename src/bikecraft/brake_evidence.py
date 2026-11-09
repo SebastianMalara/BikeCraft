@@ -1,7 +1,9 @@
 """Narrow, user-evidenced checks against a published brake application."""
 from decimal import Decimal
+import math
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StringConstraints, field_validator
 
 SOURCE = {
     'manufacturer': 'SRAM',
@@ -82,6 +84,35 @@ class ForkMountDimension(BaseModel):
     value_mm: StrictFloat | None = Field(default=None, description='Measured spacing, bore diameter or lug thickness in mm.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying the measurement and setup.')
+
+
+_AxisCoordinate = Annotated[StrictFloat, Field(ge=-10_000, le=10_000)]
+_AxisVector = tuple[_AxisCoordinate, _AxisCoordinate, _AxisCoordinate]
+
+
+class ForkDatumAxis(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    point_mm: _AxisVector
+    direction: _AxisVector
+
+    @field_validator('direction')
+    @classmethod
+    def nonzero_direction(cls, value):
+        if math.hypot(*value) < 1e-12:
+            raise ValueError('Axis direction must be nonzero')
+        return value
+
+
+class ISForkAxleDatums(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    axle: ForkDatumAxis
+    upper_hole: ForkDatumAxis
+    lower_hole: ForkDatumAxis
+    upper_uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+    lower_uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class BoltProjection(BaseModel):
@@ -282,6 +313,54 @@ def is_fork_lug_thickness(configuration=None, upper_lug=None, lower_lug=None):
         'scope': ('Comparison of the two user-declared lug thickness intervals only. Hole position, '
                  'mounting face position and flatness, adapter, rotor, caliper, compatibility and '
                  'installation safety remain outside this check.'),
+    }
+
+
+def is_fork_axle_datum(configuration=None, datums: ISForkAxleDatums | None = None):
+    """Screen axle-to-bore offsets for measured, parallel CAD or bench axes."""
+    def unit(direction):
+        length = math.hypot(*direction)
+        return [value / length for value in direction]
+
+    applicable = configuration == IS_FORK_CONFIGURATION
+    dimensions = {}
+    for name, bounds in (
+        ('upper', (Decimal('87.20'), Decimal('87.40'))),
+        ('lower', (Decimal('49.60'), Decimal('49.80'))),
+    ):
+        dimension = {'published_range_mm': list(map(float, bounds)), 'status': 'unknown'}
+        if applicable and datums is not None:
+            axle = datums.axle
+            hole = getattr(datums, f'{name}_hole')
+            axis = unit(axle.direction)
+            direction = unit(hole.direction)
+            sign = 1 if math.fsum(a * b for a, b in zip(axis, direction)) >= 0 else -1
+            # Numerical guard for extracting a radial datum, not an angular fit allowance.
+            parallel = math.dist(axis, [sign * value for value in direction]) <= 1e-8
+            dimension['parallel_for_projection'] = parallel
+            if parallel:
+                delta = [b - a for a, b in zip(axle.point_mm, hole.point_mm)]
+                axial = math.fsum(a * b for a, b in zip(axis, delta))
+                offset = math.hypot(*(value - axial * axis_value for value, axis_value in zip(delta, axis)))
+                uncertainty = Decimal(str(getattr(datums, f'{name}_uncertainty_mm')))
+                # Eliminate floating arithmetic noise before applying decimal drawing bounds.
+                measured = Decimal(str(round(offset, 9)))
+                interval = max(Decimal(0), measured - uncertainty), measured + uncertainty
+                dimension.update(offset_mm=offset, interval_mm=list(map(float, interval)),
+                                 status=_classification(interval, datums.evidence, *bounds))
+        dimensions[name] = dimension
+    return {
+        'check': 'sram_is_fork_axle_datum',
+        'source': IS_FORK_SOURCE.copy(),
+        'configuration': configuration,
+        'supported_configuration': IS_FORK_CONFIGURATION,
+        'applicable': applicable,
+        'datums': datums.model_dump(mode='json') if datums is not None else None,
+        'dimensions': dimensions,
+        'status': _overall_status(dimensions),
+        'scope': ('Side-view distance from the wheel axis to each declared bore axis. '
+                  'Generic brake markers do not supply bore datums. Clocking around the wheel axis, '
+                  'face location, caliper and rotor clearance, fit and safety are outside this check.'),
     }
 
 

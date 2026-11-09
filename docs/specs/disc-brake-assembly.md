@@ -211,6 +211,39 @@ regole d'incertezza del controllo fori; la valutazione è indipendente da
 quest'ultimo. Posizione e planarità delle facce, adattatore, rotore, pinza,
 compatibilità e sicurezza di montaggio restano da verificare.
 
+### Posizione dei fori IS rispetto all’asse ruota
+
+La vista laterale SRAM a pagina 129 quota i segmenti dal centro dell’asse
+ruota ai centri del foro superiore (87,3 ±0,10 mm) e inferiore
+(49,7 ±0,10 mm). La tavola SRAM antepone il simbolo Ø, ma le linee di
+riferimento terminano sui centri dei fori e dell’asse. La tavola della
+forcella FORCE art. 14611 mostra gli stessi segmenti come quote lineari,
+senza simbolo Ø. Si usano le tolleranze SRAM per il solo caso IS anteriore
+dichiarato. [SRAM Rev C, p. 129](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=129)
+· [FORCE 14611, p. 2](https://www.force.bike/ImgGalery/Img1/files/14611_vidlice_pevne_man.pdf#page=2)
+
+`bikecraft brake-is-fork-axle-check --configuration sram_is_fork_mount --datums assi.json`
+e il tool MCP `brake_is_fork_axle_check` ricevono tre assi misurati nello
+stesso riferimento. Nel JSON specifica `axle`, `upper_hole` e `lower_hole`,
+ciascuno con un punto `point_mm` e un vettore non nullo `direction`. Aggiungi
+`upper_uncertainty_mm`, `lower_uncertainty_mm` e una descrizione `evidence`.
+Le incertezze simmetriche riguardano le distanze proiettate, tenendo conto
+della misura dei due assi. Il risultato calcola la distanza normale
+dall’asse ruota, anche con assi di verso opposto. Se un foro ha direzione
+diversa dall’asse ruota oltre la soglia numerica del calcolo, il suo esito
+è `unknown`. La soglia numerica non è una tolleranza di fabbricazione.
+
+Nel CAD generico, `brakes_front_mount` è un volume pieno e i riferimenti
+dei due fori sono equidistanti dall’asse ruota per costruzione. Per questo
+lo studio non li usa come assi misurati. Due provini CAD separati, ricostruiti
+con fori cilindrici, verificano gli assi e le facce piane riaprendo sia
+SolidCraft sia STEP. Un provino
+mantiene l’interasse di 51 mm e trasla entrambi i fori di 1 mm nel piano
+laterale, producendo un esito `outside`. La verifica misura le distanze
+radiali. L’orientamento del gruppo attorno all’asse ruota, il piano di
+accoppiamento laterale, lo spazio pinza/rotore e la compatibilità sono
+oggetto di verifiche distinte. [Prove CAD, CLI e MCP](../../tests/test_is_fork_axle_datum.py)
+
 ## Freni a pattino
 
 In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.

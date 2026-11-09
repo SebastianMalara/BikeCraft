@@ -359,6 +359,9 @@ def _main():
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for lug in ('upper-lug', 'lower-lug'):
         p.add_argument('--' + lug, type=json.loads, help='JSON with value_mm, uncertainty_mm and evidence')
+    p=sub.add_parser('brake-is-fork-axle-check', help='Compare SRAM IS fork bore axes with the wheel axle')
+    p.add_argument('--configuration', help='Select sram_is_fork_mount')
+    p.add_argument('--datums', type=Path, help='JSON with measured wheel and bore axes and uncertainty')
     p=sub.add_parser('brake-post-mount-lateral-check', help='Compare measured SRAM rear Post Mount lateral datum X with the published nominal')
     p.add_argument('--configuration', help='Select sram_rear_post_mount')
     p.add_argument('--hub-standard', help='Select 10x135_qr, 12x142, 12x148_boost or 12x157_super_boost')
@@ -600,6 +603,10 @@ def _main():
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None
                       for value in (args.upper_lug, args.lower_lug)]
         result=is_fork_lug_thickness(args.configuration, *dimensions)
+    elif args.command=='brake-is-fork-axle-check':
+        from .brake_evidence import ISForkAxleDatums, is_fork_axle_datum
+        datums = ISForkAxleDatums.model_validate_json(args.datums.read_text()) if args.datums is not None else None
+        result = is_fork_axle_datum(args.configuration, datums)
     elif args.command=='brake-post-mount-lateral-check':
         from .brake_evidence import post_mount_lateral_datum
         result=post_mount_lateral_datum(args.configuration, args.hub_standard, args.offset_mm,

@@ -17,8 +17,8 @@ from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets, output_root
 from .build_jobs import BuildJobs
 from .brake_evidence import (
-    BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
-    is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
+    BoltProjection, CompleteThreadDepth, ForkMountDimension, ISForkAxleDatums, flat_mount_bolt_projection,
+    is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -791,6 +791,17 @@ def brake_is_fork_thickness_check(configuration: str | None = None, upper_lug: F
     This checks only those dimensions, not complete brake compatibility.
     """
     return is_fork_lug_thickness(configuration, upper_lug, lower_lug)
+
+
+@mcp.tool()
+def brake_is_fork_axle_check(configuration: str | None = None, datums: ISForkAxleDatums | None = None) -> dict:
+    """Screen two declared fork bore axes against the axle-relative SRAM IS drawing.
+
+    Select sram_is_fork_mount. Provide measured wheel and bore axes in one
+    coordinate system, projected distance uncertainty and evidence. Nominal
+    generic study markers do not establish a physical fork datum.
+    """
+    return is_fork_axle_datum(configuration, datums)
 
 
 @mcp.tool()
