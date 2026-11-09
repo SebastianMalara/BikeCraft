@@ -302,6 +302,8 @@ export const messages = {
   "bakfiets.rod": {"it": "Lunghezza tirante", "en": "Tie rod length"},
   "bakfiets.wheelbase": {"it": "Interasse in assetto neutro", "en": "Wheelbase in neutral position"},
   "special.export": {"it": "Scarica parametri JSON", "en": "Download JSON parameters"},
+  "special.buildCad": {"it": "Genera CAD di studio", "en": "Build study CAD"},
+  "special.buildFrameOnly": {"it": "Per generare il CAD di studio, apri un documento telaio.", "en": "Open a frame document to build the study CAD."},
   "special.waiting": {"it": "Motore in attesa.", "en": "Waiting for engine."},
   "special.stale": {"it": "Risultato precedente. Calcola per applicare i valori correnti.", "en": "Previous result. Calculate to apply the current values."},
   "special.failure": {"it": "Calcolo non riuscito. Controlla i valori e riprova.", "en": "Calculation failed. Check the values and retry."},

@@ -68,7 +68,7 @@ function draw(svg, result, plan) {
   }));
 }
 
-export function bindBakfiets({entry, dialog, currentDocument, request, download}) {
+export function bindBakfiets({entry, dialog, currentDocument, request, download, build}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
   const fields = new Map();
@@ -88,6 +88,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
   const view = get("view");
   let ticket = 0;
   let ready = false;
+  let buildReady = false;
   let pending = false;
   let snapshot;
   let result;
@@ -100,6 +101,10 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
     for (const input of fields.values()) input.disabled = !configured;
     get("calculate").disabled = pending || !ready;
     get("export").disabled = pending || !result || dirty;
+    const frameOnly = Boolean(snapshot?.assembly_version);
+    get("build-frame-only").hidden = !frameOnly;
+    get("build").disabled = !buildReady || frameOnly || snapshot !== currentDocument()
+      || pending || !result || dirty || result.state !== "solved";
     bindMessage(get("status"), pending ? "special.bakfiets.pending" : !ready ? "special.waiting" : "");
   }
 
@@ -170,9 +175,16 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download}
   dialog.addEventListener("close", () => {
     ticket++;
     pending = false;
-    entry.focus();
+    if (!dialog.open && (document.activeElement === document.body || dialog.contains(document.activeElement))) entry.focus();
   });
   get("export").addEventListener("click", () =>
     download(JSON.stringify(result.configuration,null,2) + "\n","application/json","studio-bakfiets.json"));
-  return {setReady(value) { ready = value; sync(); }};
+  get("build").addEventListener("click", () => {
+    dialog.close();
+    build({configuration:result.configuration, handlebar_deg:result.handlebar_deg});
+  });
+  return {
+    setReady(value) { ready = value; sync(); },
+    setBuildReady(value) { buildReady = value; sync(); },
+  };
 }

@@ -891,3 +891,7 @@ Nel dialogo **Corsa della forcella**, **Intervallo di sterzo e compressione** pa
 ### Testimone sulla parete del fodero
 
 Nel riepilogo del fodero selezionato, una sovrapposizione dimostrata delle sezioni di parete analitiche mostra le due stazioni dal suo inizio. La riga è separata dall’esito dell’inviluppo continuo e dichiara che il loft CAD non è verificato. Senza testimone non compare una dichiarazione di separazione. La selezione non modifica il progetto. Verificati apertura da tastiera e focus sul selettore, stati positivo e senza testimone, 390 px, reflow 720 px e zoom Chrome reale al 200%; il cambio selezione nella prova automatica usa il selettore programmaticamente. Screen reader non verificato. [Contratto](rear-triangle.md#testimone-di-auto-intersezione-della-parete)
+
+### Generazione CAD negli studi tandem e cargo
+
+In **Forcella e cockpit**, la generazione appare accanto allo scaricamento dei parametri. Calcolare resta il percorso principale. Il comando CAD si abilita per un risultato aggiornato da un documento telaio. Per il cargo serve una posa risolta. L’azione riporta il focus sullo stato generale dei job, dove restano cancellazione, recupero e accesso ai risultati. Il tipo di studio e l’angolo cargo identificano i risultati. Le prove coprono tastiera, 390/720/1366 px, Chrome al 200%, disabilitazione dopo un cambio di posa e ritorno del focus allo stato. Le prove HTTP separate verificano i file CAD reali e la revoca dei download dopo la manomissione delle opzioni. [Contratto](build-jobs.md#job-per-tandem-e-cargo)

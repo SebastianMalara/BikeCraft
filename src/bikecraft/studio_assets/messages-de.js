@@ -302,6 +302,8 @@ export const german = {
   "bakfiets.rod": "Länge der Lenkstange",
   "bakfiets.wheelbase": "Radstand in Neutralstellung",
   "special.export": "JSON-Parameter herunterladen",
+  "special.buildCad": "Studien-CAD erstellen",
+  "special.buildFrameOnly": "Öffnen Sie ein Rahmendokument, um das Studien-CAD zu erstellen.",
   "special.waiting": "Warte auf das Berechnungsmodul.",
   "special.stale": "Vorheriges Ergebnis. Berechne erneut, um die aktuellen Werte anzuwenden.",
   "special.failure": "Berechnung fehlgeschlagen. Prüfen Sie die Werte und versuchen Sie es erneut.",

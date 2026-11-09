@@ -302,6 +302,8 @@ export const spanish = {
   "bakfiets.rod": "Longitud de la barra de dirección",
   "bakfiets.wheelbase": "Distancia entre ejes en posición neutra",
   "special.export": "Descargar parámetros JSON",
+  "special.buildCad": "Generar CAD de estudio",
+  "special.buildFrameOnly": "Abre un documento de cuadro para generar el CAD de estudio.",
   "special.waiting": "Esperando al motor.",
   "special.stale": "Resultado anterior. Calcular para aplicar los valores actuales.",
   "special.failure": "Falló el cálculo. Comprobar los valores y reintentar.",

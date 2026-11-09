@@ -77,9 +77,9 @@ def project_share_open(file_base64: Any = None, key: Any = None) -> dict:
 
 @mcp.tool()
 def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None,
-                    miter_joints: MiterJoints | None = None) -> dict:
-    """Start an isolated persistent CAD build; repeat a key only with the same input, miter selection and engine."""
-    return BuildJobs().start(document, idempotency_key, source_job_id=source_job_id, miter_joints=miter_joints)
+                    miter_joints: MiterJoints | None = None, study: dict | None = None) -> dict:
+    """Start persistent CAD. A frame-only study can use kind tandem or bakfiets with configuration and cargo handlebar_deg."""
+    return BuildJobs().start(document, idempotency_key, source_job_id=source_job_id, miter_joints=miter_joints, study=study)
 
 @mcp.tool()
 def build_job_status(job_id: str) -> dict:

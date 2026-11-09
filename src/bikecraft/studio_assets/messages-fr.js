@@ -302,6 +302,8 @@ export const french = {
   "bakfiets.rod": "Longueur de la biellette",
   "bakfiets.wheelbase": "Empattement en position neutre",
   "special.export": "Télécharger les paramètres JSON",
+  "special.buildCad": "Générer le CAD d’étude",
+  "special.buildFrameOnly": "Ouvrez un document de cadre pour générer le CAD d’étude.",
   "special.waiting": "En attente du moteur.",
   "special.stale": "Résultat précédent. Calculer pour appliquer les valeurs actuelles.",
   "special.failure": "Échec du calcul. Vérifier les valeurs et réessayer.",

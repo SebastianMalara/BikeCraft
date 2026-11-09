@@ -269,6 +269,7 @@ bindMessage(bakfietsEntry.querySelector("summary"), "special.bakfiets.entry");
 bindMessage(bakfietsEntry.querySelector("button"), "special.bakfiets.open");
 const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
+  build: options => startBuild(null, [], {kind:"bakfiets", ...options}),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
@@ -286,6 +287,7 @@ bindMessage(tandemEntry.querySelector("summary"), "special.tandem.entry");
 bindMessage(tandemEntry.querySelector("button"), "special.tandem.open");
 const tandem = bindTandem({
   entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
+  build: options => startBuild(null, [], {kind:"tandem", ...options}),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
@@ -4403,11 +4405,20 @@ async function persistBuilds() {
   }
 }
 
+function studyBuildLabel(study) {
+  if (!study) return null;
+  const name = text("special." + study.kind + ".entry");
+  return study.kind === "bakfiets" ? name + " · " +
+    text("special.numberDegrees", {value:number(study.handlebar_deg, 1)}) : name;
+}
+
 function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
   const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
   $("#build").disabled = !canStart;
+  tandem.setBuildReady(canStart);
+  bakfiets.setBuildReady(canStart);
   syncMiterBuild();
   bindMessage($("#build-action-label"), updateSource() ? "build.update" : "build.generate");
   $("#build-feedback").hidden = !buildJob;
@@ -4422,7 +4433,7 @@ function syncBuild(ready) {
   const detail = buildErrorDetail(buildError ?? record?.error);
   const miterCount = record?.miter_joints?.length || buildJob.payload?.miter_joints?.length;
   const currentMessage = [
-    heading, detail !== heading && detail,
+    heading, studyBuildLabel(record?.study ?? buildJob.payload?.study), detail !== heading && detail,
     origin?.input_sha256 ? text("build.sourceRevision", {revision:origin.input_sha256.slice(0, 12)}) : null,
     miterCount ? text("build.selectedMiters", {count:number(miterCount, 0)}) : null,
     buildIsStale(buildJob) ? text("build.staleJob") : null,
@@ -4445,7 +4456,7 @@ function syncBuild(ready) {
     const stale = buildIsStale(completedBuild);
     $("#downloads").hidden = false;
     $("#build-revision").textContent = [
-      completedBuild.name, result.input_sha256?.slice(0, 12),
+      completedBuild.name, studyBuildLabel(result.study), result.input_sha256?.slice(0, 12),
       Number.isInteger(result.body_count) ? text(result.body_count === 1 ? "build.verifiedBody" : "build.verifiedBodies",
         {count:number(result.body_count, 0)}) : null,
       result.miter_joints?.length ? text(result.miter_joints.length === 1 ? "build.miter" : "build.miters",
@@ -4592,7 +4603,7 @@ async function runBuildCommand(path, payload) {
   }
 }
 
-function startBuild(source = null, joints = source?.record.miter_joints ?? []) {
+function startBuild(source = null, joints = source?.record.miter_joints ?? [], study = null) {
   buildJob = {
     key: documentKey, projectKey, projectGeneration, name: lastResult.effective_geometry.name,
     source: source ? {job_id: source.id, input_sha256: source.record.input_sha256} : null,
@@ -4600,6 +4611,7 @@ function startBuild(source = null, joints = source?.record.miter_joints ?? []) {
       document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID(),
       ...(source && {source_job_id: source.id}),
       ...(joints.length && {miter_joints: joints}),
+      ...(study && {study}),
     },
   };
   runBuildCommand("/api/build/start", buildJob.payload);

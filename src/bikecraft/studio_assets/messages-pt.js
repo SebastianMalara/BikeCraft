@@ -302,6 +302,8 @@ export const portuguese = {
   "bakfiets.rod": "Comprimento do tirante",
   "bakfiets.wheelbase": "Distância entre eixos na posição neutra",
   "special.export": "Descarregar parâmetros JSON",
+  "special.buildCad": "Gerar CAD de estudo",
+  "special.buildFrameOnly": "Abra um documento de quadro para gerar o CAD de estudo.",
   "special.waiting": "À espera do motor.",
   "special.stale": "Resultado anterior. Calcule para aplicar os valores atuais.",
   "special.failure": "O cálculo falhou. Verifique os valores e tente novamente.",

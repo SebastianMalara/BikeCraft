@@ -71,7 +71,7 @@ function draw(svg, result) {
   svg.replaceChildren(nodes.pop(),...nodes);
 }
 
-export function bindTandem({entry, dialog, currentDocument, request, download}) {
+export function bindTandem({entry, dialog, currentDocument, request, download, build}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
   const fields = new Map();
@@ -88,6 +88,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
     }
   }
   let ready = false;
+  let buildReady = false;
   let ticket = 0;
   let pending = false;
   let snapshot;
@@ -99,6 +100,10 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
     entry.disabled = !ready;
     get("calculate").disabled = !ready || pending;
     get("export").disabled = pending || !result || stale;
+    const frameOnly = Boolean(snapshot?.assembly_version);
+    get("build-frame-only").hidden = !frameOnly;
+    get("build").disabled = !buildReady || frameOnly || snapshot !== currentDocument()
+      || pending || !result || stale;
     bindMessage(get("status"), pending ? "special.tandem.pending" : !ready ? "special.waiting" : "");
   }
 
@@ -165,7 +170,18 @@ export function bindTandem({entry, dialog, currentDocument, request, download}) 
     if (form.checkValidity()) calculate();
   });
   get("close").addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>{ ticket++; pending = false; entry.focus(); });
+  dialog.addEventListener("close",()=>{
+    ticket++;
+    pending = false;
+    if (!dialog.open && (document.activeElement === document.body || dialog.contains(document.activeElement))) entry.focus();
+  });
   get("export").addEventListener("click",()=>download(JSON.stringify(configuration,null,2)+"\n","application/json","studio-tandem.json"));
-  return {setReady(value) { ready = value; sync(); }};
+  get("build").addEventListener("click", () => {
+    dialog.close();
+    build({configuration:result.configuration});
+  });
+  return {
+    setReady(value) { ready = value; sync(); },
+    setBuildReady(value) { buildReady = value; sync(); },
+  };
 }

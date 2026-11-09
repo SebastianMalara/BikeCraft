@@ -210,6 +210,7 @@ def make_server(document, port):
         data['source_job_id'] = job['source']['job_id'] if job.get('source') else None
         data['source'] = job.get('source')
         if job.get('miter_joints'): data['miter_joints'] = job['miter_joints']
+        if job.get('study'): data['study'] = job['study']
         if job['status'] == 'complete':
             key=(job['job_id'],job['attempt'],job['manifest_sha256'])
             if key not in job_downloads:
@@ -232,7 +233,7 @@ def make_server(document, port):
             # is rechecked when an update is actually requested.
             try:
                 manifest=json.loads((Path(job['result']['directory'])/'manifest.json').read_text())
-                data['update_eligible'] = type(manifest.get('cad_identity_version')) is int and manifest['cad_identity_version'] == 1
+                data['update_eligible'] = not job.get('study') and type(manifest.get('cad_identity_version')) is int and manifest['cad_identity_version'] == 1
             except (OSError, ValueError):
                 data['update_eligible'] = False
             if 'update_summary' in job['result']: data['update_summary'] = job['result']['update_summary']
@@ -356,13 +357,13 @@ def make_server(document, port):
                     self.reply(200, public_job(action(payload['job_id'])))
                     return
                 if self.path == "/api/build/start":
-                    if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints'} or not {'document','core'} <= set(payload):
+                    if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):
                         raise ValueError('La generazione accetta documento, versione del motore e opzioni del job.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
                             payload['core'] != resource_metadata['core']):
                         raise ValueError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
-                    options = {'miter_joints':payload['miter_joints']} if 'miter_joints' in payload else {}
+                    options = {key:payload[key] for key in ('miter_joints','study') if key in payload}
                     self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'),
                                                         source_job_id=payload.get('source_job_id'), **options)))
                     return

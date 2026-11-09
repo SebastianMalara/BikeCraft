@@ -23,6 +23,7 @@ import uuid
 from .solidcraft import output_root, _sha256, backend_identity, BuildValidationError
 from . import miters_cad, native_runtime
 from .assembly import load_project
+from .specifications import SpecDocument
 from importlib.resources import files
 
 TERMINAL = {'complete', 'failed', 'cancelled', 'interrupted'}
@@ -41,6 +42,29 @@ def _atomic(path, value):
 def _digest_json(value):
     raw = json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()
     return hashlib.sha256(raw).hexdigest()
+
+
+def _normalize_study(document, study):
+    if not isinstance(study, dict) or study.get('kind') not in ('tandem', 'bakfiets'):
+        raise ValueError('Studio CAD non valido.')
+    kind = study['kind']
+    allowed = {'kind', 'configuration'} | ({'handlebar_deg'} if kind == 'bakfiets' else set())
+    if set(study) - allowed or not isinstance(document, SpecDocument):
+        raise ValueError('Lo studio CAD richiede un documento telaio e opzioni compatibili.')
+    resolved = native_runtime.run('project.' + kind, {
+        'document': document.model_dump(mode='json'),
+        **{key: value for key, value in study.items() if key != 'kind'},
+    })
+    normalized = {'kind': kind, 'configuration': resolved['configuration']}
+    if kind == 'bakfiets':
+        if resolved['state'] != 'solved' or resolved['pose'] is None:
+            raise ValueError('La posa cargo è irraggiungibile o singolare.')
+        normalized['handlebar_deg'] = resolved['handlebar_deg']
+    return normalized
+
+
+def _build_options(joints, study):
+    return {**({'miter_joints': joints} if joints else {}), **({'study': study} if study else {})}
 
 
 class JobConflict(ValueError): pass
@@ -89,14 +113,15 @@ class BuildJobs:
                        for name,digest in expected.items())
         except (OSError,KeyError,TypeError): return False
 
-    def _verified_miters(self, folder, job):
+    def _verified_options(self, folder, job):
         selection = job.get('miter_joints', [])
+        options = _build_options(selection, job.get('study'))
         path = folder / 'build-options.json'
-        if not selection:
+        if not options:
             return not path.exists() and not path.is_symlink() and not job.get('build_options_sha256')
         return (miters_cad.selection(selection) == selection and path.is_file() and not path.is_symlink()
                 and _sha256(path) == job.get('build_options_sha256')
-                and json.loads(path.read_text()) == {'miter_joints': selection})
+                and json.loads(path.read_text()) == options)
 
     def _verified(self, job):
         try:
@@ -107,7 +132,7 @@ class BuildJobs:
             manifest = json.loads(manifest_path.read_text())
             job_folder = (self.root / job['job_id']).resolve()
             if not folder.resolve().is_relative_to(job_folder): return False
-            if not self._verified_miters(job_folder, job): return False
+            if not self._verified_options(job_folder, job): return False
             joints = job.get('miter_joints', [])
             if manifest.get('miter_joints', []) != joints or job['result'].get('miter_joints', []) != joints: return False
             if any(Path(job['result'][kind]).resolve() != (folder / filename).resolve() for kind,filename in (('native','frame.solidcraft'),('step','frame.step'))): return False
@@ -141,6 +166,10 @@ class BuildJobs:
                         for k in ('preserved','added','removed','replaced'))): return False
             plan = json.loads((folder/'plan.json').read_text())
             if plan.get('miter_joints', []) != joints: return False
+            study = job.get('study')
+            if manifest.get('study') != study: return False
+            if study and any(plan[study['kind']].get(key) != value
+                             for key, value in study.items() if key != 'kind'): return False
             mass = plan.get('assembly', {}).get('mass_properties')
             if mass is not None:
                 required |= {'mass-report.json','BOM.csv'}
@@ -233,13 +262,18 @@ class BuildJobs:
                 'generator_versions':native_runtime.GENERATOR_VERSIONS, 'binary_sha256':binary, 'catalog_sha256':catalog,
                 'solidcraft_backend':backend_identity()}
 
-    def start(self, document, idempotency_key=None, source_job_id=None, *, miter_joints=None):
+    def start(self, document, idempotency_key=None, source_job_id=None, *, miter_joints=None, study=None):
         if not isinstance(document, dict): raise ValueError('Documento non valido.')
         if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200):
             raise ValueError('Chiave di idempotenza non valida.')
         joints = miters_cad.selection(miter_joints)
         digest = _digest_json(document)
-        normalized_digest = _digest_json(load_project(document).model_dump(mode='json'))
+        model = load_project(document)
+        normalized_digest = _digest_json(model.model_dump(mode='json'))
+        if study is not None:
+            if joints or source_job_id is not None:
+                raise ValueError('Lo studio CAD si genera senza sgolature o modello sorgente.')
+            study = _normalize_study(model, study)
         timeout = float(os.environ.get('BIKECRAFT_BUILD_TIMEOUT_SECONDS', TIMEOUT_SECONDS))
         if not math.isfinite(timeout) or not 0 < timeout <= TIMEOUT_SECONDS: raise ValueError('Timeout job non valido.')
         identity = self._identity()
@@ -253,7 +287,7 @@ class BuildJobs:
                 prior=job.get('source')
                 if (job['input_sha256'] != digest or job['runtime_identity'] != identity or
                     job['timeout_seconds'] != timeout or (prior['job_id'] if prior else None) != source_job_id
-                    or job.get('miter_joints', []) != joints):
+                    or job.get('miter_joints', []) != joints or job.get('study') != study):
                     raise JobConflict('La chiave identifica un documento, opzioni, sorgente o motore diversi.')
                 if prior:
                     if not self._verified_source_bundle(job):
@@ -266,7 +300,7 @@ class BuildJobs:
                 try:
                     source_folder=self._folder(source_job_id)
                     source_job=self._status(source_folder)
-                    if source_job['status'] != 'complete' or source_job['runtime_identity'] != identity:
+                    if source_job['status'] != 'complete' or source_job.get('study') or source_job['runtime_identity'] != identity:
                         raise SourceUnavailable('Il job sorgente non è completo, integro o compatibile.')
                     source_dir=Path(source_job['result']['directory'])
                     manifest=json.loads((source_dir/'manifest.json').read_text())
@@ -291,7 +325,7 @@ class BuildJobs:
                 folder.rmdir()
             if folder.exists():
                 job = self._status(folder)
-                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout or (job.get('source'), job.get('miter_joints', [])) != (source, joints): raise JobConflict('La chiave identifica un documento o motore diverso.')
+                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout or (job.get('source'), job.get('miter_joints', []), job.get('study')) != (source, joints, study): raise JobConflict('La chiave identifica un documento o motore diverso.')
                 return job
             folder.mkdir()
             _atomic(folder / 'input.json', document)
@@ -309,10 +343,11 @@ class BuildJobs:
             job = {'schema_version':1,'job_id':job_id,'input_sha256':digest,'attempt':1,
                    'created_at':time.time(),'status':'queued','error':None,'result':None,'runtime_identity':identity,'timeout_seconds':timeout,
                    'normalized_input_sha256':normalized_digest,'source':source,'source_files':source_files}
-            if joints:
-                options = folder/'build-options.json'
-                _atomic(options, {'miter_joints':joints})
-                job.update(miter_joints=joints, build_options_sha256=_sha256(options))
+            options = _build_options(joints, study)
+            if options:
+                path = folder/'build-options.json'
+                _atomic(path, options)
+                job.update(options, build_options_sha256=_sha256(path))
             return self._launch(folder, job)
 
     def cancel(self, job_id):
@@ -360,7 +395,7 @@ class BuildJobs:
 
     def run_worker(self, job_id):
         from .assembly import AssemblyDocument, load_project
-        from .solidcraft import build_assembly, build_frame
+        from .solidcraft import build_assembly, build_bakfiets, build_frame, build_tandem
         with self._lock():
             folder = self._folder(job_id); job = self._load(folder)
             if job.get('worker_pid') != os.getpid(): return
@@ -375,7 +410,7 @@ class BuildJobs:
                 snapshot = json.loads((folder/'input.json').read_text())
                 if _digest_json(snapshot) != job['input_sha256']: raise BuildValidationError('Il documento del job è stato modificato.')
                 if not self._verified_source_bundle(job): raise BuildValidationError('La copia del job sorgente è danneggiata.')
-                if not self._verified_miters(folder, job): raise BuildValidationError('Le opzioni del job non corrispondono.')
+                if not self._verified_options(folder, job): raise BuildValidationError('Le opzioni del job non corrispondono.')
                 document = load_project(snapshot)
                 if _digest_json(document.model_dump(mode='json')) != job['normalized_input_sha256']:
                     raise BuildValidationError('Il documento normalizzato del job non corrisponde.')
@@ -384,7 +419,12 @@ class BuildJobs:
                 attempt_root.mkdir(exist_ok=False)
                 source_bundle=folder/'source' if job.get('source') else None
                 options = {'miter_joints':job['miter_joints']} if job.get('miter_joints') else {}
-                if isinstance(document, AssemblyDocument): result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle, **options)
+                study = job.get('study')
+                if study and study['kind'] == 'bakfiets':
+                    result = await build_bakfiets(snapshot, study['configuration'], study['handlebar_deg'], root=attempt_root)
+                elif study:
+                    result = await build_tandem(snapshot, study['configuration'], root=attempt_root)
+                elif isinstance(document, AssemblyDocument): result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle, **options)
                 else: result=await build_frame(document.geometry, document=document, root=attempt_root, source_bundle=source_bundle, **options)
                 check_deadline()
                 return result
@@ -413,6 +453,7 @@ class BuildJobs:
                     manifest_path=Path(result['directory'])/'manifest.json'
                     manifest=json.loads(manifest_path.read_text())
                     manifest.update(job_id=job_id,input_sha256=job['input_sha256'],attempt=attempt,runtime_identity=job['runtime_identity'],source=job.get('source'))
+                    if job.get('study'): manifest['study'] = job['study']
                     _atomic(manifest_path,manifest)
                     job['manifest_sha256'] = _sha256(manifest_path)
                     job.update(status='complete', result=result, error=None)

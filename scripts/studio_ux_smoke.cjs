@@ -3573,6 +3573,69 @@ async function exerciseBakfiets(page) {
   await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
 }
 
+async function exerciseSpecialCadJobs(page) {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  const startPath = '**/api/build/start';
+  const pending = [];
+  await page.route(startPath, async route => {
+    const request = route.request().postDataJSON();
+    pending.push(request);
+    const cargo = request.study.kind === 'bakfiets';
+    await route.fulfill({json:{
+      job_id:cargo ? 'b'.repeat(32) : 'a'.repeat(32), status:'complete',
+      input_sha256:'a'.repeat(64), attempt:1, error:null, update_eligible:false,
+      study:request.study, body_count:cargo ? 16 : 11,
+      download:{native:'/fake-study-native', step:'/fake-study-step', manifest:'/fake-study-manifest'},
+    }});
+  });
+  try {
+    await openPanel(page,'panel-cockpit','Enter');
+    for (const [kind, title, entryName, count] of [
+      ['tandem','Studio tandem','Tandem',11],
+      ['bakfiets','Studio cargo a passo lungo','Cargo a passo lungo',16],
+    ]) {
+      const entry = page.locator('#open-' + kind);
+      const summary = entry.locator('xpath=../summary');
+      if (await entry.isHidden()) await summary.press('Space');
+      await entry.press('Enter');
+      const dialog = page.getByRole('dialog',{name:title});
+      const build = dialog.getByRole('button',{name:'Genera CAD di studio'});
+      await page.waitForFunction(id => !document.querySelector(id).disabled, '#' + kind + '-build');
+      if (kind === 'bakfiets') {
+        await dialog.locator('#bakfiets-angle').fill('30');
+        assert.equal(await build.isDisabled(),true);
+        await dialog.locator('#bakfiets-calculate').press('Enter');
+        await page.waitForFunction(() => !document.querySelector('#bakfiets-build').disabled);
+      }
+      await assertNoHorizontalOverflow(page);
+      await build.press('Enter');
+      await dialog.waitFor({state:'hidden'});
+      await page.locator('#build-revision').filter({hasText:new RegExp(entryName + '.*' + count)}).waitFor();
+      assert.equal(await page.locator('#build-status').evaluate(node => node === document.activeElement),true);
+      assert.equal(await page.locator('#step').getAttribute('href'),'/fake-study-step');
+      const request = pending.at(-1);
+      assert.deepEqual(request.document, loaded.document);
+      assert.equal(request.study.kind,kind);
+      assert.ok(Object.keys(request.study.configuration).length > 4);
+      if (kind === 'bakfiets') assert.equal(request.study.handlebar_deg,30);
+    }
+    assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loaded.document);
+    const assembly = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+    await editAndReadPreview(page, () => page.locator('#file').setInputFiles(assembly));
+    if (await page.locator('#panel-cockpit').getAttribute('open') === null) await openPanel(page,'panel-cockpit','Enter');
+    const entry = page.locator('#open-bakfiets');
+    if (await entry.isHidden()) await entry.locator('xpath=../summary').press('Enter');
+    await entry.press('Enter');
+    await page.locator('#bakfiets-build-frame-only').waitFor();
+    assert.equal(await page.locator('#bakfiets-build').isDisabled(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(pending.length,2);
+  } finally {
+    await page.unroute(startPath);
+  }
+}
+
 async function exerciseSpecialStudiesEnglish(page) {
   await page.locator('#open-preferences').press('Enter');
   await page.locator('#preferences-ui-language').selectOption('en');
@@ -9296,6 +9359,13 @@ async function run() {
     await waitUntilReady(tandemPage);
     await exerciseTandem(tandemPage);
     await tandemPage.close();
+    const specialCadPage = await browser.newPage({viewport:{width:390,height:844}});
+    specialCadPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(specialCadPage);
+    await specialCadPage.goto(studioUrl.href);
+    await waitUntilReady(specialCadPage);
+    await exerciseSpecialCadJobs(specialCadPage);
+    await specialCadPage.close();
     const powerUnitPage = await browser.newPage({viewport:{width:390,height:844}});
     powerUnitPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(powerUnitPage);
@@ -9554,10 +9624,14 @@ async function run() {
     await comparisonPage.goto(studioUrl.href);
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
-    await comparisonPage.reload();
-    await waitUntilReady(comparisonPage);
-    await exerciseSessionComparison(comparisonPage);
     await comparisonPage.close();
+    const sessionComparisonPage = await browser.newPage({viewport:{width:390,height:844}});
+    sessionComparisonPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(sessionComparisonPage);
+    await sessionComparisonPage.goto(studioUrl.href);
+    await waitUntilReady(sessionComparisonPage);
+    await exerciseSessionComparison(sessionComparisonPage);
+    await sessionComparisonPage.close();
     const frameEvidencePage = await browser.newPage({viewport:{width:390,height:844}});
     frameEvidencePage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(frameEvidencePage);

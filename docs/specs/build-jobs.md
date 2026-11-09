@@ -4,7 +4,7 @@ I job salvano una copia del documento e avviano una generazione CAD isolata in u
 
 ## Identità e ciclo di vita
 
-La directory predefinita è `build/bikecraft/jobs` sotto la directory corrente; `BIKECRAFT_OUTPUT_DIR` cambia la radice degli output. Ogni job ha un ID stabile e conserva input, stato e tentativi separati. Una chiave di idempotenza esplicita, lunga 1–200 caratteri, identifica lo stesso job: ripeterla con documento, sorgente della revisione, timeout e identità del motore identici restituisce il job esistente; un conflitto viene rifiutato. Senza chiave viene creato un nuovo job. La chiave non avvia automaticamente un nuovo tentativo per un job fallito.
+La directory predefinita è `build/bikecraft/jobs` sotto la directory corrente; `BIKECRAFT_OUTPUT_DIR` cambia la radice degli output. Ogni job ha un ID stabile e conserva input, stato e tentativi separati. Una chiave di idempotenza esplicita, lunga 1–200 caratteri, identifica lo stesso job: ripeterla con documento, opzioni CAD, sorgente della revisione, timeout e identità del motore identici restituisce il job esistente; un conflitto viene rifiutato. Senza chiave viene creato un nuovo job. La chiave non avvia automaticamente un nuovo tentativo per un job fallito.
 
 Gli stati sono `queued`, `running`, `cancelling`, `complete`, `failed`, `cancelled` e `interrupted`. La cancellazione è una richiesta: attendere lo stato terminale `cancelled`, che arriva dopo la chiusura del processo CAD. Un worker che non detiene più il proprio lock viene segnalato come `interrupted`; non viene ripreso automaticamente. `retry` avvia esplicitamente un nuovo tentativo con lo stesso ID e numero incrementato, mantenendo i diagnostici dei tentativi precedenti e rimuovendo i loro eventuali file CAD/STEP e manifest. Se il motore, il catalogo, l'adapter o il backend sono cambiati, il retry è rifiutato: occorre creare un nuovo job. Un job già completo viene restituito senza generare una seconda copia.
 
@@ -22,18 +22,24 @@ bikecraft job-cancel JOB_ID
 bikecraft job-retry JOB_ID
 ```
 
-`--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?, source_job_id?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
+`--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?, source_job_id?, study?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
 
 Lo Studio usa gli endpoint locali seguenti, con host `127.0.0.1` e header `X-BikeCraft-Token` della sessione:
 
 | Metodo e percorso | Corpo / risultato |
 | --- | --- |
-| `POST /api/build/start` | `{document, core, idempotency_key?, source_job_id?}`; `core` deve corrispondere ai metadati della sessione. |
+| `POST /api/build/start` | `{document, core, idempotency_key?, source_job_id?, study?}`; `core` deve corrispondere ai metadati della sessione. |
 | `GET /api/build/status?id=JOB_ID` | Stato corrente e, quando completo e verificato, link di download. |
 | `POST /api/build/cancel` | `{job_id}`; può restituire `cancelling`. |
 | `POST /api/build/retry` | `{job_id}`; conserva l'ID. |
 
 La risposta pubblica contiene `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`). Quando disponibile include `body_count` e `download` con `native`, `step`, `manifest`, `validation` e `report` (alias della validazione). I link sono capacità di download della sessione Studio, vincolate a tentativo e impronta del manifest; vengono ricreati dopo il riavvio e non si riassegnano a un successivo tentativo. Una build con mappa nativa ha `update_eligible:true`; un aggiornamento completato include `source`, `update_summary` e `download.update_report`. I link `source_native`, `source_step`, `source_manifest` e `source_report` leggono la copia privata della sorgente conservata dal job figlio, anche se il job originale viene rigenerato. I report massa/distinta aggiungono `mass_report` e `bom` quando presenti, con varianti `source_` per la copia sorgente. Il precedente `POST /api/build` sincrono resta disponibile per build nuove.
+
+## Job per tandem e cargo
+
+Da un documento telaio, in **Forcella e cockpit**, apri lo studio tandem o cargo e calcola. **Genera CAD di studio** diventa disponibile per il risultato aggiornato e, nel cargo, per una posa risolta. Il comando chiude lo studio e porta il focus allo stato della generazione. I download SolidCraft e STEP indicano il tipo di studio e l’angolo del cargo. Il file del progetto resta invariato.
+
+`study` contiene `kind` (`tandem` o `bakfiets`), la `configuration` dello studio e, per `bakfiets`, `handlebar_deg`. CLI accetta lo stesso oggetto in un file con `job-start progetto.json --study opzioni.json`. Il worker conserva le opzioni normalizzate insieme al documento e le lega a piano, manifest e tentativo. I job di studio generano corpi nominali nuovi e hanno un perimetro separato dagli aggiornamenti CAD e dalle sgolature. Per cambiare una posa, ricalcola e genera un nuovo job. [Tandem](tandem-study.md#studio-cad-nominale) · [Cargo](bakfiets-study.md#studio-cad-nominale-long-john)
 
 ## Integrità e prove
 
