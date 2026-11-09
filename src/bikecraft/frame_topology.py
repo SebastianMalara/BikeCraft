@@ -1,5 +1,6 @@
 """Parametric extra frame members and optional standard top tube."""
 import math
+from typing import Annotated
 
 from pydantic import Field, model_validator
 
@@ -22,13 +23,31 @@ class ExtraTube(StrictModel):
     wall_mm: float = Field(ge=.2, le=5, strict=True)
 
 
+JointCoordinate = Annotated[float, Field(strict=True)]
+
+
+class NominalJoint(StrictModel):
+    id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,23}$')
+    position_mm: tuple[JointCoordinate, JointCoordinate, JointCoordinate]
+
+    @model_validator(mode="after")
+    def bounded_coordinates(self):
+        if any(abs(x) > 10000 for x in self.position_mm):
+            raise ValueError("Nominal joint coordinates must lie within 10000 mm of BB")
+        return self
+
+
 class FrameTopology(StrictModel):
     omit_top_tube: bool = Field(default=False, strict=True)
     omit_down_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=8)
+    joints: list[NominalJoint] = Field(default_factory=list, max_length=8, exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def validate_members(self):
+        joint_ids = {joint.id for joint in self.joints}
+        if len(joint_ids) != len(self.joints):
+            raise ValueError('Nominal joint IDs must be unique lowercase slugs')
         ids = {tube.id for tube in self.extra_tubes}
         if ids & STANDARD_HOSTS or len(ids) != len(self.extra_tubes):
             raise ValueError('Extra tube IDs must be unique lowercase slugs')
@@ -45,10 +64,12 @@ class FrameTopology(StrictModel):
         members = {tube.id: tube for tube in self.extra_tubes}
         for tube in self.extra_tubes:
             for anchor in (tube.start, tube.end):
+                if anchor.tube.startswith('joint:') and anchor.tube[6:] in {joint.id for joint in self.joints} and anchor.fraction == 0:
+                    continue
                 if anchor.tube not in STANDARD_HOSTS and anchor.tube not in members:
                     raise ValueError(f'Extra tube {tube.id} references missing host {anchor.tube}')
 
-        ready = STANDARD_HOSTS.copy()
+        ready = STANDARD_HOSTS | {'joint:' + joint.id for joint in self.joints}
         order = []
         while len(order) < len(members):
             tube = next((tube for tube in self.extra_tubes
@@ -66,8 +87,11 @@ def resolve_extra_tubes(topology, geometry, spec):
     from .tubing import _at
 
     members = {}
+    joints = {'joint:' + joint.id: joint.position_mm for joint in topology.joints}
 
     def position(anchor):
+        if anchor.tube in joints:
+            return list(joints[anchor.tube])
         if anchor.tube in {'rear_chain_left', 'rear_chain_drive', 'rear_seat_left', 'rear_seat_drive'}:
             stay = geometry.get('rear_triangle', {}).get('stays', {}).get(anchor.tube.removeprefix('rear_'))
             segments = stay.get('segments', []) if stay else []

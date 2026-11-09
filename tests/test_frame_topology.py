@@ -857,3 +857,93 @@ async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path):
     validation=json.loads((folder/'validation.json').read_text())
     for kind in ('native_roundtrip','step_roundtrip'):
         assert validation[kind]['body_checks'] and all(c['closed'] and c['passed'] for c in validation[kind]['body_checks'])
+
+NOMINAL_LOOP = FIXTURE.with_name('nominal-joint-loop-study.json')
+
+
+def test_nominal_joint_loop_geometry_connectivity_and_legacy():
+    raw=json.loads(NOMINAL_LOOP.read_text()); spec=FrameSpec.model_validate(raw)
+    py=solve(spec); native=native_runtime.run('frame.solve',{'document':raw})
+    expected=[([180,0,320],[300,80,250]),([300,80,250],[200,-80,180]),([200,-80,180],[180,0,320])]
+    for member,(start,end) in zip(py['extra_tubes'],expected):
+        assert member['start'] == pytest.approx(start) and member['end'] == pytest.approx(end)
+    for left,right in zip(native['extra_tubes'],py['extra_tubes']):
+        assert left['id'] == right['id']
+        for key in ('start','end','length_mm','volume_mm3'):
+            assert left[key] == pytest.approx(right[key])
+    graph=native_runtime.run('frame.connectivity',{'document':raw})
+    for a,b in [('ab','bc'),('bc','ca'),('ca','ab')]:
+        assert any({edge['a'],edge['b']} == {'extra_tube_'+a,'extra_tube_'+b} and edge['basis'].startswith('declared_nominal_joint:') for edge in graph['connections'])
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    old=FrameSpec.model_validate_json(FIXTURE.read_text()).model_dump(mode='json',exclude_none=True)
+    assert 'joints' not in old['topology']
+
+
+def test_distinct_coincident_nominal_joints_do_not_infer_connection():
+    raw=json.loads(NOMINAL_LOOP.read_text())
+    raw['topology']['joints']=[{'id':'a','position_mm':[180,0,320]},
+                               {'id':'b','position_mm':[180,0,320]},
+                               {'id':'unused','position_mm':[250,0,250]}]
+    raw['topology']['extra_tubes']=[
+        {'id':'one','start':{'tube':'seat_tube','fraction':.5},'end':{'tube':'joint:a','fraction':0},'diameter_mm':20,'wall_mm':1},
+        {'id':'two','start':{'tube':'head_tube','fraction':.5},'end':{'tube':'joint:b','fraction':0},'diameter_mm':20,'wall_mm':1}]
+    graph=native_runtime.run('frame.connectivity',{'document':raw})
+    assert graph['status'] == 'nominal_disconnected'
+    assert not any({edge['a'],edge['b']} == {'extra_tube_one','extra_tube_two'} for edge in graph['connections'])
+
+
+@pytest.mark.parametrize('kind',['missing','fraction','duplicate','out-of-bounds','coincident','boolean','string'])
+def test_nominal_joints_reject_invalid_without_mutation(kind):
+    raw=json.loads(NOMINAL_LOOP.read_text()); invalid=copy.deepcopy(raw)
+    topology=invalid['topology']
+    if kind == 'missing': topology['joints'].pop(0)
+    elif kind == 'fraction': topology['extra_tubes'][0]['start']['fraction']=.1
+    elif kind == 'duplicate': topology['joints'].append(copy.deepcopy(topology['joints'][0]))
+    elif kind == 'out-of-bounds': topology['joints'][0]['position_mm'][0]=10001
+    elif kind == 'boolean': topology['joints'][0]['position_mm'][0]=True
+    elif kind == 'string': topology['joints'][0]['position_mm'][0]='180'
+    else: topology['joints'][0]['position_mm']=topology['joints'][1]['position_mm'][:]
+    before=copy.deepcopy(invalid)
+    with pytest.raises(ValueError): solve(FrameSpec.model_validate(invalid))
+    with pytest.raises(native_runtime.NativeCoreError): native_runtime.run('frame.solve',{'document':invalid})
+    assert invalid == before
+
+
+@pytest.mark.asyncio
+async def test_nominal_joint_loop_cli_mcp_atomic(tmp_path):
+    from bikecraft.specifications import from_geometry
+    raw=json.loads(NOMINAL_LOOP.read_text()); topology=raw.pop('topology')
+    document=from_geometry(FrameSpec.model_validate(raw),origin_format='legacy_v0.1').model_dump(mode='json',exclude_none=True)
+    source=tmp_path/'frame.json';source.write_text(json.dumps(document))
+    env={**os.environ,'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli=subprocess.run([sys.executable,'-m','bikecraft.cli','geometry',str(source),'--changes',json.dumps({'topology':topology})],env=env,text=True,capture_output=True,check=True)
+    expected=json.loads(cli.stdout)
+    params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response=await session.call_tool('project_geometry',{'document':document,'changes':{'topology':topology}})
+        assert not response.isError and decode_result(response)['document'] == expected
+        bad=copy.deepcopy(topology); bad['joints'].pop()
+        rejected=await session.call_tool('core_execute',{'request':{'contract_version':1,'operation':'project.geometry','payload':{'document':expected,'changes':{'topology':bad}}}})
+        assert not rejected.isError and not decode_result(rejected)['ok'] and 'result' not in decode_result(rejected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
+async def test_nominal_joint_loop_cad_native_step(tmp_path):
+    spec=FrameSpec.model_validate_json(NOMINAL_LOOP.read_text()); frame=solve(spec)
+    result=await build_frame(spec,root=tmp_path); folder=Path(result['directory'])
+    bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
+    for tube in frame['extra_tubes']:
+        name='extra_tube_'+tube['id']; assert name in bodies
+        measure=json.loads((folder/(name+'-measure.json')).read_text())
+        start,end=tube['start'],tube['end'];length=math.dist(start,end);r=tube['diameter_mm']/2
+        assert measure['total']['volume_mm3'] == pytest.approx(math.pi*tube['wall_mm']*(tube['diameter_mm']-tube['wall_mm'])*length,rel=.001)
+        body,=measure['bodies']; assert body['center_of_mass'] == pytest.approx([(a+b)/2 for a,b in zip(start,end)],abs=.001)
+        for axis in range(3):
+            extent=r*math.sqrt(1-((end[axis]-start[axis])/length)**2)
+            assert body['bbox']['min'][axis] == pytest.approx(min(start[axis],end[axis])-extent,abs=.01)
+            assert body['bbox']['max'][axis] == pytest.approx(max(start[axis],end[axis])+extent,abs=.01)
+    validation=json.loads((folder/'validation.json').read_text())
+    for key in ('native_roundtrip','step_roundtrip'):
+        assert validation[key]['body_checks'] and all(x['closed'] and x['passed'] for x in validation[key]['body_checks'])

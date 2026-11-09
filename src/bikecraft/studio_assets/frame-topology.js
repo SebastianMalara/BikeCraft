@@ -14,6 +14,8 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
   const omitDown = form.elements.omit_down;
   const downDatum = dialog.querySelector("#topology-down-datum");
   const rows = dialog.querySelector("#topology-members");
+  const joints = dialog.querySelector("#topology-joints");
+  const addJoint = dialog.querySelector("#add-topology-joint");
   const add = dialog.querySelector("#add-extra-tube");
   const save = dialog.querySelector("#apply-topology");
   const cancel = dialog.querySelector("#cancel-topology");
@@ -43,6 +45,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     const field = document.createElement("select");
     field.name = key + "_tube";
     field.dataset.initialHost = anchor.tube;
+    field.addEventListener("change", update);
     const position = number(key + "_fraction", Number((anchor.fraction * 100).toFixed(10)), 0, 100);
     position.dataset.originalFraction = anchor.fraction;
     position.defaultValue = position.value;
@@ -56,6 +59,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     save.disabled = busy || !ready;
     cancel.disabled = busy;
     add.disabled = rows.childElementCount >= 8;
+    addJoint.disabled = joints.childElementCount >= 8;
     const members = [...rows.children].map(row => row.dataset.extraTubeId);
     for (const field of rows.querySelectorAll("select")) {
       const selected = field.value || field.dataset.initialHost;
@@ -70,6 +74,10 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
       for (const id of members) {
         if (id !== ownId) field.add(localizedOption("topology.tube", id, {id}));
       }
+      for (const row of joints.children) {
+        const id = row.dataset.jointId;
+        field.add(localizedOption("topology.jointChoice", "joint:" + id, {id}));
+      }
       if (selected && ![...field.options].some(option => option.value === selected)) {
         const option = localizedOption("topology.missingHost", selected, {id:selected});
         option.disabled = true;
@@ -77,7 +85,30 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
       }
       field.value = selected;
       delete field.dataset.initialHost;
+      const position = field.closest(".input-grid").querySelector(`[name="${field.name.replace('_tube', '_fraction')}"]`);
+      const isJoint = field.value.startsWith("joint:");
+      position.disabled = isJoint;
+      position.closest("label").hidden = isJoint;
     }
+  }
+
+  function appendJoint(joint) {
+    const row = document.createElement("fieldset");
+    row.className = "tube-row";
+    row.dataset.jointId = joint.id;
+    const title = document.createElement("legend");
+    bindMessage(title, "topology.jointChoice", {id:joint.id});
+    const fields = document.createElement("div");
+    fields.className = "input-grid tube-edit-grid";
+    for (const [index, axis] of ["X", "Y", "Z"].entries()) {
+      fields.append(label("topology.joint" + axis, number(axis, joint.position_mm[index], -10000, 10000)));
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    bindMessage(remove, "topology.removeJoint", {id:joint.id});
+    remove.addEventListener("click", () => { row.remove(); showError(); update(); addJoint.focus(); });
+    row.append(title, fields, remove);
+    joints.append(row);
   }
 
   function append(tube) {
@@ -112,6 +143,8 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     omit.checked = Boolean(topology?.omit_top_tube);
     omitDown.checked = Boolean(topology?.omit_down_tube);
     rows.replaceChildren();
+    joints.replaceChildren();
+    for (const joint of topology?.joints ?? []) appendJoint(joint);
     for (const tube of topology?.extra_tubes ?? []) append(tube);
     showError();
     update();
@@ -130,6 +163,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     const get = name => row.querySelector(`[name="${name}"]`);
     const anchor = key => {
       const position = get(key + "_fraction");
+      if (get(key + "_tube").value.startsWith("joint:")) return {tube:get(key + "_tube").value, fraction:0};
       const fraction = position.value === position.defaultValue
         ? Number(position.dataset.originalFraction) : position.valueAsNumber / 100;
       return {tube: get(key + "_tube").value, fraction};
@@ -151,6 +185,14 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     update();
     row.querySelector("select").focus();
   });
+  addJoint.addEventListener("click", () => {
+    const used = new Set([...joints.children].map(row => row.dataset.jointId));
+    let index = 1;
+    while (used.has("nodo-" + index)) index++;
+    appendJoint({id:"nodo-" + index, position_mm:[0, 0, 0]});
+    update();
+    joints.lastElementChild.querySelector("input").focus();
+  });
   form.addEventListener("input", () => showError());
   omit.addEventListener("change", update);
   omitDown.addEventListener("change", update);
@@ -164,6 +206,8 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const extra_tubes = [...rows.children].map(read);
+    const nominalJoints = [...joints.children].map(row => ({id:row.dataset.jointId,
+      position_mm:[...row.querySelectorAll("input")].map(input => input.valueAsNumber)}));
     for (const [index, tube] of extra_tubes.entries()) {
       const fields = [...rows.children[index].querySelectorAll("select")];
       const unavailable = fields.find(field => field.selectedOptions[0]?.disabled);
@@ -182,7 +226,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     busy = true;
     showError();
     update();
-    await apply(omit.checked || omitDown.checked || extra_tubes.length ? {omit_top_tube: omit.checked, ...(omitDown.checked && {omit_down_tube:true}), extra_tubes} : null,
+    await apply(omit.checked || omitDown.checked || extra_tubes.length || nominalJoints.length ? {omit_top_tube: omit.checked, ...(omitDown.checked && {omit_down_tube:true}), extra_tubes, ...(nominalJoints.length && {joints:nominalJoints})} : null,
       close, failure => {
         showError(failure.message);
         error.focus();

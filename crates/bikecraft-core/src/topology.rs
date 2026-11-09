@@ -34,6 +34,13 @@ pub struct ExtraTube {
     wall_mm: f64,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NominalJoint {
+    id: String,
+    position_mm: [f64; 3],
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FrameTopology {
@@ -41,6 +48,8 @@ pub struct FrameTopology {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub omit_down_tube: bool,
     pub extra_tubes: Vec<ExtraTube>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub joints: Vec<NominalJoint>,
 }
 
 impl FrameTopology {
@@ -49,6 +58,30 @@ impl FrameTopology {
             return Err(CoreError::validation(
                 "At most eight extra tubes are supported",
             ));
+        }
+        if self.joints.len() > 8 {
+            return Err(CoreError::validation(
+                "At most eight nominal joints are supported",
+            ));
+        }
+        let mut joint_ids = BTreeSet::new();
+        for joint in &self.joints {
+            if !(1..=24).contains(&joint.id.len())
+                || !joint.id.as_bytes()[0].is_ascii_lowercase()
+                || !joint
+                    .id
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                || !joint
+                    .position_mm
+                    .iter()
+                    .all(|x| x.is_finite() && x.abs() <= 10000.)
+                || !joint_ids.insert(joint.id.as_str())
+            {
+                return Err(CoreError::validation(
+                    "Nominal joint IDs and coordinates must be valid and unique",
+                ));
+            }
         }
         let mut ids = BTreeSet::new();
         for tube in &self.extra_tubes {
@@ -91,6 +124,15 @@ impl FrameTopology {
     fn resolution_order(&self) -> CoreResult<Vec<usize>> {
         for tube in &self.extra_tubes {
             for anchor in [&tube.start, &tube.end] {
+                if let Some(id) = anchor.tube.strip_prefix("joint:") {
+                    if anchor.fraction == 0. && self.joints.iter().any(|joint| joint.id == id) {
+                        continue;
+                    }
+                    return Err(CoreError::validation(format!(
+                        "Extra tube {} references missing or invalid joint {}",
+                        tube.id, anchor.tube
+                    )));
+                }
                 if !STANDARD_HOSTS.contains(&anchor.tube.as_str())
                     && !self
                         .extra_tubes
@@ -104,7 +146,13 @@ impl FrameTopology {
                 }
             }
         }
+        let joint_hosts: Vec<String> = self
+            .joints
+            .iter()
+            .map(|joint| format!("joint:{}", joint.id))
+            .collect();
         let mut ready = BTreeSet::from(STANDARD_HOSTS);
+        ready.extend(joint_hosts.iter().map(String::as_str));
         let mut order = Vec::with_capacity(self.extra_tubes.len());
         while order.len() < self.extra_tubes.len() {
             let Some((index, tube)) = self.extra_tubes.iter().enumerate().find(|(_, tube)| {
@@ -128,6 +176,14 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
+                if let Some(id) = anchor.tube.strip_prefix("joint:") {
+                    return self
+                        .joints
+                        .iter()
+                        .find(|joint| joint.id == id)
+                        .map(|joint| joint.position_mm)
+                        .ok_or_else(|| CoreError::geometry("Missing nominal joint"));
+                }
                 if matches!(
                     anchor.tube.as_str(),
                     "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"

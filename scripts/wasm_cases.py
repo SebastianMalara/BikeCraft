@@ -32,6 +32,7 @@ def main():
     documents['rear_chain_braced'] = json.loads((ROOT / 'examples/rear-chain-braced-study.json').read_text())
     documents['mixte_rear_stay'] = json.loads((ROOT / 'examples/mixte-rear-stay-study.json').read_text())
     documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
+    documents['nominal_joint_loop'] = json.loads((ROOT / 'examples/nominal-joint-loop-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
     reconnected = copy.deepcopy(isolated)
@@ -56,9 +57,11 @@ def main():
         'axle-datum': axle_anchor,
         'explicit-rear': json.loads((FIXTURES / 'rear_miters.json').read_text()),
         'open-branched': documents['open_branched_study'],
+        'nominal-joint-loop': documents['nominal_joint_loop'],
     }.items():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
     rear_host = documents['rear_chain_braced']
+    add('nominal-joint-loop-solve', 'frame.solve', {'document':documents['nominal_joint_loop']})
     add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
     add('connectivity-mixte-rear-stays', 'frame.connectivity', {'document':documents['mixte_rear_stay']})
     missing_rear_host = copy.deepcopy(rear_host)
@@ -1329,12 +1332,19 @@ def main():
         'axle-datum': 'nominal_disconnected',
         'explicit-rear': 'nominal_disconnected',
         'open-branched': 'nominal_connected',
+        'nominal-joint-loop': 'nominal_connected',
     }
     for label, expected in connectivity_statuses.items():
         result = by_label['connectivity-' + label]
         if not result['ok'] or result['result']['status'] != expected:
             raise RuntimeError('Connectivity witness failed: ' + label)
     rear_host_links = by_label['connectivity-rear-chain-host']['result']['connections']
+    joint_loop = by_label['nominal-joint-loop-solve']
+    if not joint_loop['ok'] or joint_loop['result']['extra_tubes'][0]['end'] != [300,80,250]:
+        raise RuntimeError('Nominal joint loop did not preserve its 3D endpoint')
+    loop_links = by_label['connectivity-nominal-joint-loop']['result']['connections']
+    if not any({link['a'], link['b']} == {'extra_tube_ab','extra_tube_bc'} for link in loop_links):
+        raise RuntimeError('The shared nominal joint is absent from the graph')
     if not any({link['a'], link['b']} == {'extra_tube_rinforzo-carro', 'rear_chain_left'}
                for link in rear_host_links):
         raise RuntimeError('The declared rear-chain host is missing from the nominal graph')

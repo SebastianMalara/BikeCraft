@@ -1,0 +1,106 @@
+{
+  "name": "Studio grafo con circuito nominale 3D",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": true,
+    "omit_down_tube": true,
+    "extra_tubes": [
+      {
+        "id": "ab",
+        "start": {
+          "tube": "joint:a",
+          "fraction": 0
+        },
+        "end": {
+          "tube": "joint:b",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "bc",
+        "start": {
+          "tube": "joint:b",
+          "fraction": 0
+        },
+        "end": {
+          "tube": "joint:c",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "ca",
+        "start": {
+          "tube": "joint:c",
+          "fraction": 0
+        },
+        "end": {
+          "tube": "joint:a",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "sterzo",
+        "start": {
+          "tube": "head_tube",
+          "fraction": 0.5
+        },
+        "end": {
+          "tube": "joint:a",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "piantone",
+        "start": {
+          "tube": "seat_tube",
+          "fraction": 0.5
+        },
+        "end": {
+          "tube": "joint:b",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      }
+    ],
+    "joints": [
+      {
+        "id": "a",
+        "position_mm": [
+          180,
+          0,
+          320
+        ]
+      },
+      {
+        "id": "b",
+        "position_mm": [
+          300,
+          80,
+          250
+        ]
+      },
+      {
+        "id": "c",
+        "position_mm": [
+          200,
+          -80,
+          180
+        ]
+      }
+    ]
+  }
+}

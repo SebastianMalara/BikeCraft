@@ -8339,6 +8339,55 @@ async function exerciseOpenBranchedFixture(page) {
   assert.deepEqual(reopened.document.geometry.topology,loaded.document.geometry.topology);
 }
 
+async function exerciseNominalJointLoop(page) {
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/nominal-joint-loop-study.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail=page.locator('#topology-details');
+  if (!await detail.evaluate(el=>el.open)) await detail.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const dialog=page.locator('#topology-dialog');
+  const jointDetails=dialog.locator('#topology-joints').locator('xpath=..');
+  assert.equal(await jointDetails.evaluate(el=>el.open),false);
+  await jointDetails.locator('summary').press('Enter');
+  const node=dialog.locator('#topology-joints [data-joint-id="a"]');
+  assert.match(await jointDetails.innerText(), /rispetto al movimento centrale/);
+  await dialog.locator('#add-topology-joint').press('Enter');
+  const added=dialog.locator('#topology-joints [data-joint-id="nodo-1"]');
+  assert.equal(await added.locator('[name="X"]').evaluate(el=>document.activeElement===el),true);
+  await added.getByRole('button',{name:'Rimuovi nodo nodo-1'}).press('Enter');
+  await node.locator('[name="Y"]').fill('20');
+  const changed=await editAndReadPreview(page,()=>dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.deepEqual(changed.document.geometry.topology.joints[0].position_mm,[180,20,320]);
+  assert.equal(await page.locator('#drawing [data-extra-tube="ab"]').count(),1);
+  assert.equal(await page.locator('#drawing [data-extra-tube="ca"]').count(),1);
+  const restored=await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(restored.document.geometry.topology,loaded.document.geometry.topology);
+  await page.locator('#open-topology').press('Enter');
+  if (!await jointDetails.evaluate(el=>el.open)) await jointDetails.locator('summary').press('Enter');
+  await node.getByRole('button',{name:'Rimuovi nodo a'}).press('Enter');
+  await dialog.getByRole('button',{name:'Applica topologia'}).press('Enter');
+  assert.equal(await dialog.locator('#topology-error').isVisible(),true);
+  await dialog.getByRole('button',{name:'Annulla'}).press('Enter');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),restored.document);
+  await page.locator('#open-topology').press('Enter');
+  if (!await jointDetails.evaluate(el=>el.open)) await jointDetails.locator('summary').press('Enter');
+  await dialog.locator('#add-topology-joint').press('Enter');
+  const newJoint=dialog.locator('#topology-joints [data-joint-id="nodo-1"]');
+  for (const [axis,value] of [['X','70'],['Y','30'],['Z','80']]) await newJoint.locator(`[name="${axis}"]`).fill(value);
+  await dialog.locator('#add-extra-tube').press('Enter');
+  await dialog.locator('#topology-members > fieldset').last().locator('[name="start_tube"]').selectOption('joint:nodo-1');
+  const created=await editAndReadPreview(page,()=>dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.deepEqual(created.document.geometry.topology.joints.at(-1).position_mm,[70,30,80]);
+  assert.equal(created.document.geometry.topology.extra_tubes.at(-1).start.tube,'joint:nodo-1');
+  const again=await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(again.document.geometry.topology,loaded.document.geometry.topology);
+  await assertNoHorizontalOverflow(page);
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer=await fs.readFile(await saved.path());
+  const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'circuito.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.geometry.topology,loaded.document.geometry.topology);
+}
+
 async function exerciseRearChainHost(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -10150,7 +10199,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
+    const focusedStudy = process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
+      : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-only') ? exerciseTandem
       : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument

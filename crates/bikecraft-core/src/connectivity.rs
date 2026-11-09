@@ -137,6 +137,7 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
     }
     if let Some(topology) = &spec.topology {
         let value = serde_json::to_value(topology).expect("valid topology serializes");
+        let mut joint_members = BTreeMap::<String, BTreeSet<String>>::new();
         for tube in value["extra_tubes"].as_array().into_iter().flatten() {
             let slug = tube["id"].as_str().expect("validated tube id");
             let id = format!("extra_tube_{slug}");
@@ -158,7 +159,13 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
                 } else {
                     format!("extra_tube_{host}")
                 };
-                let kind = if host == "rear_axle" {
+                let kind = if host.starts_with("joint:") {
+                    joint_members
+                        .entry(host.to_string())
+                        .or_default()
+                        .insert(id.clone());
+                    "nominal_joint"
+                } else if host == "rear_axle" {
                     "abstract_datum"
                 } else {
                     "modeled_member"
@@ -166,6 +173,14 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
                 anchors.push(json!({"member":id,"endpoint":endpoint,"host":host,"host_kind":kind,"fraction":anchor["fraction"]}));
                 if kind == "modeled_member" && members.contains_key(&target) {
                     link(&mut links, &id, &target, "declared_attachment");
+                }
+            }
+        }
+        for (joint, attached) in joint_members {
+            let attached: Vec<_> = attached.iter().collect();
+            for (i, a) in attached.iter().enumerate() {
+                for b in &attached[i + 1..] {
+                    link(&mut links, a, b, &format!("declared_nominal_joint:{joint}"));
                 }
             }
         }

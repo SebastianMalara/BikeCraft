@@ -156,3 +156,29 @@ due aste distinte dallo sterzo ai due foderi bassi dichiarati. CAD nativo e
 STEP verificano i corpi nominali; giunzioni, contatto, spazio ruota e resistenza
 non sono verificati. Questi ospiti ampliano il grafo specializzato esistente:
 non lo rendono un grafo di telaio generale.
+
+### Nodi nominali e circuiti
+
+In **Topologia del telaio → Nodi nominali XYZ** si dichiarano fino a otto
+punti, con coordinate in millimetri nel riferimento del telaio rispetto al BB:
+X avanti, Y a sinistra e Z in alto. Ogni coordinata è limitata a ±10000 mm.
+Un tubo aggiuntivo può partire o terminare su un nodo. La scelta di uno stesso
+nodo per più tubi dichiara un collegamento nominale; il rapporto di
+connettività li raggruppa, senza attestare contatto, sgolatura o saldatura.
+Nodi non collegati sono ammessi; un riferimento a un nodo rimosso deve essere
+riassegnato prima di applicare la modifica.
+
+Il JSON facoltativo `geometry.topology.joints` contiene voci come
+`{"id":"a","position_mm":[180,0,320]}`. Un estremo lo richiama con
+`{"tube":"joint:a","fraction":0}`; la frazione dev'essere zero perché il
+nodo è un punto. Gli ID sono slug distinti, lunghi al massimo 24 caratteri.
+Vecchi documenti senza `joints` mantengono il comportamento precedente.
+
+La [fixture con circuito spaziale](../../examples/nominal-joint-loop-study.json)
+omette orizzontale e obliquo, collega tre nodi con tre tubi in anello e usa
+altri due tubi per collegare nominalmente il circuito al piantone e allo
+sterzo. Le coordinate sono dichiarazioni sintetiche e i cinque tubi sono corpi
+cavi diritti indipendenti, con estremità piane. CAD nativo e STEP verificano i
+corpi nominali: costruibilità, spazio componenti, giunzioni e resistenza non
+sono verificati. Il modello conserva ancora piantone, sterzo e movimento
+standard e non è un grafo generale completo.

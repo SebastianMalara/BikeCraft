@@ -2510,6 +2510,12 @@
         <label data-l10n="topology.omit" class="topology-toggle"><input type="checkbox" name="omit"> Rimuovi il tubo orizzontale standard</label>
         <label data-l10n="topology.omitDown" class="topology-toggle"><input type="checkbox" name="omit_down"> Rimuovi il tubo obliquo standard</label>
         <p id="topology-down-datum" data-l10n="topology.downDatum" hidden>L’innesto teorico sullo sterzo resta disponibile per le quote. Disegno e CAD omettono il tubo obliquo.</p>
+        <details class="advanced-controls">
+          <summary data-l10n="topology.joints">Nodi nominali XYZ</summary>
+          <p data-l10n="topology.jointsHelp">Coordinate in millimetri rispetto al movimento centrale (BB). Un nodo condiviso dichiara un collegamento nominale, non un contatto o una saldatura.</p>
+          <div id="topology-joints"></div>
+          <button type="button" id="add-topology-joint" data-l10n="topology.addJoint">Aggiungi nodo</button>
+        </details>
         <div id="topology-members"></div>
         <button type="button" id="add-extra-tube" data-l10n="topology.add">Aggiungi tubo</button>
       </fieldset>
