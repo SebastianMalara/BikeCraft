@@ -58,3 +58,20 @@ bikecraft miter-cnc progetto.json top_seat --end-joint top_head --machine macchi
 | `tool_diameter_mm` | Diametro del cilindro usato per simulare la punta. Il valore è indipendente da quello dell’utensile delle sgolature e dalla filettatura riportata nel documento. |
 
 Il centro e la direzione di ogni attacco sono proiettati nel riferimento del primo giunto. Il programma retrae Z prima di ogni posizionamento X/A. Il calcolo rifiuta i fori sovrapposti, quelli che intercettano un contorno campionato e le profondità fuori dai limiti geometrici di una singola parete. La punta reale, il serraggio, gli offset, il mandrino, la filettatura, i cicli macchina e il controller richiedono una verifica separata. [Movimenti G0/G1 di LinuxCNC](https://linuxcnc.org/docs/stable/html/gcode/g-code.html)
+
+### Controllo indipendente del programma X/A
+
+La prova [modal decoder](../../tests/test_cnc_reference_parser.py) legge l'output
+reale CLI di due giunzioni e di entrambi i file di una coppia. Un piccolo
+interprete di test, separato dal generatore, riconosce soltanto il sottoinsieme
+esplicito prodotto qui: impostazioni, pausa, un posizionamento rapido X/A,
+`G93`, movimenti `G1` con X/A/F e ripristino `G94` prima di `M2`. Ricostruisce
+posizioni e tempo inverso `1/F`. I casi alterati verificano il rifiuto di
+rapidi durante il taglio, modo errato, avanzamenti mancanti o invalidi, assi
+ulteriori, parole duplicate e programma incompleto.
+
+Questa prova controlla un contratto software ristretto: **non è LinuxCNC
+RS274**, non verifica l'accettazione da parte di un controller, cinematiche,
+accelerazioni, utensile, attrezzaggio o sicurezza. Un interprete LinuxCNC reale
+e una verifica macchina restano necessarie. La prova non riguarda il programma
+separato di foratura X/A/Z, che ha una sequenza differente.
