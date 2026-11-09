@@ -12,6 +12,21 @@ di esportazione distinti.
 bikecraft freecad-build progetto.json telaio.FCStd
 ```
 
+Per uno studio long-john salvato senza cassone è disponibile lo stesso comando:
+
+```sh
+bikecraft freecad-build examples/bakfiets-study-document.json long-john.FCStd
+```
+
+Il profilo `nominal-long-john-v1` aggiunge sette tubi cavi separati alle parti
+del telaio, sulle mezzerie e con le sezioni nominali già risolte dal percorso
+SolidCraft; sono inclusi bracci, tirante e proxy centrale della forcella. La posa
+irraggiungibile e il profilo con cassone vengono rifiutati prima di creare il
+file. Non sono modellati ruote, giunzioni, cuscinetti o saldature; il risultato
+non certifica montaggio, resistenza o fabbricazione. Il comando CLI e lo stesso
+tool MCP accettano il documento di studio esplicito; il pulsante FreeCAD del
+progetto Studio continua a operare sul progetto corrente, non sullo studio.
+
 La cartella di destinazione deve esistere. Un file già presente viene
 conservato. MCP `freecad_build(document)` scrive in una nuova sottocartella
 dell’output BikeCraft. Entrambi restituiscono profilo, percorso, SHA-256

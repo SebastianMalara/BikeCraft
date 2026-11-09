@@ -90,6 +90,13 @@ bikecraft bakfiets-document-solve studio-cargo.json
 bikecraft bakfiets-document-build studio-cargo.json
 ```
 
+Per una variante nativa FreeCAD senza cassone si può usare
+`bikecraft freecad-build studio-cargo.json cargo.FCStd` oppure il tool MCP
+`freecad_build` con il documento di studio. Il file contiene il telaio e i
+sette tubi nominali alla posa salvata; il cassone non è supportato da questo
+percorso. I corpi restano separati e non attestano saldature o resistenza.
+[Ambito e verifica FreeCAD](freecad-export.md).
+
 In Studio, apri **Documento dello studio** nel dialogo cargo per aprire o salvare il file. Uno studio aperto conserva una copia separata del telaio; il CAD usa questa copia e la posa calcolata, senza modificare il progetto corrente o la sua cronologia. Se il progetto corrente cambia durante lo studio, riapri lo studio prima di continuare. Il lavoro CAD mantiene le limitazioni geometriche e costruttive sopra indicate.
 
 ### Cassone aperto nominale

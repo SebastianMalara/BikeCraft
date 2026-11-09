@@ -310,3 +310,77 @@ print(json.dumps([shape.Volume, shape.BoundBox.YMin, shape.BoundBox.YMax]))
 """)
     checked = run_freecad_script(edit, [str(native), str(tmp_path / 'edited.FCStd')])
     assert json.loads(checked.stdout) == pytest.approx([math.pi * 72 * (20**2 - 18**2), -36, 36])
+
+
+def test_saved_long_john_plan_matches_solidcraft_sections_and_rejects_other_profiles(tmp_path):
+    import copy
+    from bikecraft.bakfiets_document import load_bakfiets_document
+    from bikecraft.solidcraft import compile_bakfiets
+    source=json.loads(Path('examples/bakfiets-study-document.json').read_text())
+    snapshot=copy.deepcopy(source)
+    loaded, _ = load_bakfiets_document(source)
+    solid=compile_bakfiets(loaded.document.model_dump(mode='json'),loaded.configuration,loaded.handlebar_deg)
+    plan=make_freecad_plan(source)
+    assert source==snapshot and plan['profile']=='nominal-long-john-v1'
+    assert len(plan['bodies'])==16 and len(plan['datums'])==6
+    expected={'bakfiets_'+x for x in ('front_head','upper_boom','lower_boom','input_arm','output_arm','tie_rod','fork_proxy')}
+    assert {b['name'] for b in plan['bodies'] if b['name'].startswith('bakfiets_')}==expected
+    for body in (b for b in plan['bodies'] if b['name'] in expected):
+        tube=solid['geometry']['tubes'][body['name']]
+        assert body['kind']=='revolution' and body['start']==tube['start'] and body['end']==tube['end']
+        assert body['profile'][0][1]*2==tube['stock']['od']
+        assert body['profile'][0][1]-body['profile'][-1][1]==pytest.approx(tube['profile'][0][1])
+    bucket=json.loads(Path('examples/bakfiets-bucket-study-document.json').read_text())
+    with pytest.raises(ValueError,match='does not support the bucket profile'):
+        build_freecad(bucket,tmp_path/'bucket.FCStd')
+    unreachable=copy.deepcopy(source)
+    unreachable['configuration'].update(handlebar_arm_mm=150,fork_arm_mm=25)
+    unreachable['handlebar_deg']=65
+    with pytest.raises(ValueError,match='unreachable or singular'):
+        build_freecad(unreachable,tmp_path/'unreachable.FCStd')
+    assert list(tmp_path.iterdir())==[]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires a local FreeCAD Python runtime')
+async def test_real_freecad_long_john_cli_mcp_and_independent_bodies(tmp_path):
+    import math
+    from bikecraft.bakfiets_document import load_bakfiets_document
+    source=Path('examples/bakfiets-study-document.json')
+    document=json.loads(source.read_text())
+    _,study=load_bakfiets_document(document)
+    path=tmp_path/'cargo.FCStd'
+    report=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','freecad-build',str(source),str(path)],text=True,timeout=120))
+    assert report['profile']=='nominal-long-john-v1' and len(report['bodies'])==16
+    assert len(report['datums'])==6 and report['sha256']==hashlib.sha256(path.read_bytes()).hexdigest()
+    anchors=study['frame_connectivity']['anchors_mm']
+    specs=[('bakfiets_upper_boom',anchors['middle_top'],anchors['front_top'],38,1.2),
+           ('bakfiets_tie_rod',study['input_pin_mm'],study['pose']['fork_pin_mm'],12,1)]
+    for name,start,end,diameter,wall in specs:
+        length=math.dist(start,end)
+        assert report['bodies'][name]['volume_mm3']==pytest.approx(math.pi*wall*(diameter-wall)*length,rel=1e-6)
+    probe=tmp_path/'independent.py'
+    probe.write_text('''import FreeCAD as App, Part, json, sys, math
+V=App.Vector
+doc=App.openDocument(sys.argv[1]); rows=[]
+for name,start,end,diameter,wall in json.loads(sys.argv[2]):
+    shape=doc.getObject(name).Shape
+    a,b=V(*start),V(*end);axis=(b-a).normalize();seed=V(0,1,0) if abs(axis.y)<.9 else V(1,0,0)
+    radial=(seed-axis*seed.dot(axis)).normalize();mid=(a+b)*.5
+    distances=[shape.distToShape(Part.Vertex(mid+radial*r))[0] for r in (0,diameter/2-wall/2,diameter/2+1)]
+    rows.append({'name':name,'valid':shape.isValid(),'solids':len(shape.Solids),'distances':distances})
+print(json.dumps(rows));App.closeDocument(doc.Name)
+''')
+    checked=json.loads(run_freecad_script(probe,[str(path),json.dumps(specs)]).stdout)
+    for row,(_,_,_,_,wall) in zip(checked,specs,strict=True):
+        assert row['valid'] and row['solids']==1
+        assert row['distances']==pytest.approx([(38 if row['name'].endswith('upper_boom') else 12)/2-wall,0,1],abs=1e-6)
+    env={**os.environ,'BIKECRAFT_OUTPUT_DIR':str(tmp_path/'mcp')}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            result=await session.call_tool('freecad_build',{'document':document})
+            assert not result.isError
+            mcp=decode_result(result)
+    assert mcp['profile']==report['profile'] and set(mcp['bodies'])==set(report['bodies'])
+    assert mcp['document_sha256']==report['document_sha256']

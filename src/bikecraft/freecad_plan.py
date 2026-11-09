@@ -85,8 +85,38 @@ def _custom_tube(name, tube, stock):
     raise ValueError(_FRAME_SCOPE)
 
 
+def _bakfiets_freecad_plan(document):
+    """Reuse the saved study's validated SolidCraft centrelines and sections."""
+    from .bakfiets_document import BakfietsStudyDocument, load_bakfiets_document
+    from .solidcraft import compile_bakfiets
+
+    checked = BakfietsStudyDocument.model_validate(document)
+    if checked.cad_profile != 'nominal-long-john-v1':
+        raise ValueError('FreeCAD long-john export does not support the bucket profile.')
+    source, solved = load_bakfiets_document(document)
+    frame = source.document.model_dump(mode='json')
+    solidcraft = compile_bakfiets(frame, source.configuration, source.handlebar_deg)
+    if solidcraft['bakfiets'] != solved:
+        raise ValueError('Long-john study changed between geometry resolutions.')
+    plan = make_freecad_plan(frame)
+    roles = ('front_head', 'upper_boom', 'lower_boom', 'input_arm',
+             'output_arm', 'tie_rod', 'fork_proxy')
+    for role in roles:
+        name = 'bakfiets_' + role
+        tube = solidcraft['geometry']['tubes'][name]
+        start, end = tube['start'], tube['end']
+        length = norm(sub(end, start))
+        plan['bodies'].append(_revolution(name, start, end,
+            _round_profile(length, tube['stock']['od'], tube['profile'])))
+    plan['profile'] = 'nominal-long-john-v1'
+    plan['limitations'] = solidcraft['limitations']
+    return plan
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
+    if isinstance(document, dict) and document.get('kind') == 'bakfiets':
+        return _bakfiets_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized

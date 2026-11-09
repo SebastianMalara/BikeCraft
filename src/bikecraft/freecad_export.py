@@ -94,7 +94,7 @@ def build_freecad(document, destination):
         digest = sha256(output_path.read_bytes()).hexdigest()
         os.link(output_path, destination)
     return {**report, 'path': str(destination), 'sha256': digest, 'profile': plan['profile'],
-            'document_sha256': source_digest}
+            'document_sha256': source_digest, **({'limitations': plan['limitations']} if 'limitations' in plan else {})}
 
 
 def build_new_freecad(document, root):
