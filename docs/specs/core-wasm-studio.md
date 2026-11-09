@@ -33,7 +33,18 @@ La normalizzazione della fixture strada legacy è una verifica del
 contratto. Il runner di parità non prova la riapertura di file con
 l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
 La voce `studio.batch` è indicata come non confrontata da questo runner.
-Le prove del Worker e quelle sulla wheel installata restano separate.
+La prova del Worker `legacyProjectReplay` apre tre fixture JSON
+rappresentative in Studio, salva il progetto e riapre il file scaricato.
+Dopo il bootstrap il browser resta offline e la prova verifica che non
+partano richieste. Le fixture coprono un telaio strada con quote alla
+radice, un telaio step-through con traverso e un assemblaggio v1 con
+ruote e manubrio flat. `scripts/verify_installed_wheel.py` esegue la
+stessa prova sugli asset della wheel e confronta documento salvato,
+reach, stack e interasse con l’anteprima Rust nativa delle fixture
+originali. Il confronto MCP riguarda il progetto modificato nella
+prova offline, mentre questa prova di riapertura riguarda solo i
+progetti JSON locali. Gli import BCAD/CSV e le build CAD passano per
+l’host e restano fuori da questa verifica.
 
 Il [report registrato](../research/core-wasm-baseline.json), rigenerabile in `build/wasm/parity-report.json`, conserva versioni, revisione e stato del checkout, impronte degli asset e degli input, campioni e ambiente. Le misure comprendono inizializzazione del modulo e del motore, p95 di solve e preview a caldo, dimensione dei corpi scaricati e memoria lineare WASM. Non rappresentano memoria totale del browser, rendering o latenza percepita dell'interfaccia; non dimostrano un'accelerazione rispetto a Python.
 

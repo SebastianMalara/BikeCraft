@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check one offline-edited project across the installed Studio, CLI and MCP."""
+"""Compare an offline-edited project and representative legacy reopens in an installed wheel."""
 import asyncio
 import hashlib
 import json
@@ -60,17 +60,47 @@ async def check_studio(cli, working, env):
             await studio.wait()
 
 
-async def check_hosts(cli, mcp, working, env, witness):
-    request = {
-        "contract_version": 1, "operation": "studio.preview",
-        "request_id": "installed-wheel-offline-project",
-        "payload": {"document": witness["saved"], "view": "top"},
+def preview_request(document, view, request_id):
+    return {
+        "contract_version": 1, "operation": "studio.preview", "request_id": request_id,
+        "payload": {"document": document, "view": view},
     }
+
+
+def native_preview(cli, working, env, request):
     request_file = working / "request.json"
     request_file.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
-    cli_reply = json.loads(subprocess.check_output(
+    reply = json.loads(subprocess.check_output(
         [cli, "core-run", request_file], cwd=working, env=env, text=True, timeout=20,
     ))
+    assert reply["ok"] and reply["engine"]["id"] == "rust-native", reply
+    return reply
+
+
+def compare_preview(native, witness, label):
+    browser = witness["preview"]
+    assert native["document"] == browser["document"] == witness["saved"], f"{label}: project differs across hosts"
+    for group, fields in {"controls": ("reach", "stack"), "metrics": ("wheelbase",)}.items():
+        for key in fields:
+            assert math.isclose(native[group][key], browser[group][key], rel_tol=0, abs_tol=TOLERANCE_MM), (
+                f"{label}: Worker and native differ at {group}.{key}"
+            )
+
+
+def check_legacy(cli, working, env, witnesses):
+    results = []
+    for witness in witnesses:
+        name = witness["name"]
+        request = preview_request(witness["source"], "side", "installed-wheel-" + name)
+        native = native_preview(cli, working, env, request)["result"]
+        compare_preview(native, witness, name)
+        results.append({"fixture": name, "wheelbase_mm": native["metrics"]["wheelbase"]})
+    return results
+
+
+async def check_hosts(cli, mcp, working, env, witness):
+    request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
+    cli_reply = native_preview(cli, working, env, request)
     parameters = StdioServerParameters(command=str(mcp), cwd=str(working), env=env)
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
@@ -79,14 +109,8 @@ async def check_hosts(cli, mcp, working, env, witness):
                 session.call_tool("core_execute", {"request": request}), timeout=20))
 
     assert cli_reply == mcp_reply, "Installed CLI and MCP responses differ"
-    assert cli_reply["ok"] and cli_reply["engine"]["id"] == "rust-native", cli_reply
     native = cli_reply["result"]
-    browser = witness["preview"]
-    assert native["document"] == browser["document"] == witness["saved"], "Project differs across hosts"
-    for group, fields in {"controls": ("reach", "stack"), "metrics": ("wheelbase",)}.items():
-        for key in fields:
-            assert math.isclose(native[group][key], browser[group][key],
-                                rel_tol=0, abs_tol=TOLERANCE_MM), f"Worker and native differ at {group}.{key}"
+    compare_preview(native, witness, "Offline-edited project")
     print(json.dumps({
         "engine": cli_reply["engine"],
         "catalog_sha256": cli_reply["host_adapter"]["catalog_sha256"],
@@ -95,6 +119,7 @@ async def check_hosts(cli, mcp, working, env, witness):
         "reach_mm": native["controls"]["reach"],
         "stack_mm": native["controls"]["stack"],
         "wheelbase_mm": native["metrics"]["wheelbase"],
+        "legacy_browser_reopens": check_legacy(cli, working, env, witness["legacy"]),
     }, indent=2))
 
 

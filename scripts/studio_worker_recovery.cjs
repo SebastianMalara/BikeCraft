@@ -278,11 +278,8 @@ async function offlineEditing(browser) {
     await openJson(buffer);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Progetto aperto.');
     assert.equal(await reach.inputValue(), String(editedReach));
-    if (installedWheelWitness) {
-      const preview = await page.evaluate(() => window.__installedWheelPreview);
-      assert.deepEqual(preview.document, saved);
-      await fs.writeFile(installedWheelWitness, JSON.stringify({saved, preview}));
-    }
+    const preview = installedWheelWitness && await page.evaluate(() => window.__installedWheelPreview);
+    if (installedWheelWitness) assert.deepEqual(preview.document, saved);
 
     await page.locator('#new').press('Enter');
     await page.locator('#new-name').fill('Progetto senza rete');
@@ -308,6 +305,84 @@ async function offlineEditing(browser) {
     await waitReady(page);
     assert.equal(await page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]').count(), 1);
     assert.deepEqual(attemptedRequests, []);
+    return { saved, preview };
+  } finally {
+    await page.close();
+  }
+}
+
+
+async function legacyProjectReplay(browser) {
+  const page = await newPage(browser, { width: 1366, height: 768 });
+  const fixtures = [
+    '../tests/fixtures/core_contract/v1/legacy_road.json',
+    '../examples/step-through-study.json',
+    '../tests/fixtures/core_contract/v1/assembly_flat.json',
+  ];
+  const cases = [];
+  try {
+    await page.addInitScript(() => {
+      window.__legacyPreviews = [];
+      document.addEventListener('bikecraft:preview', ({ detail: { document, controls, metrics } }) => {
+        window.__legacyPreviews.push({ document, controls, metrics });
+      });
+    });
+    await page.goto(studioUrl.href);
+    await waitReady(page);
+    const attemptedRequests = [];
+    page.on('request', (request) => attemptedRequests.push(request.url()));
+    await page.context().setOffline(true);
+    await page.context().route('**/*', (route) => route.abort());
+
+    async function open(name, buffer) {
+      const count = await page.evaluate(() => window.__legacyPreviews.length);
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.locator('#open').press('Enter'),
+      ]);
+      await chooser.setFiles({ name, mimeType: 'application/json', buffer });
+      await page.waitForFunction((previous) => window.__legacyPreviews.length > previous &&
+        document.querySelector('#status').textContent === 'Progetto aperto.', count);
+      await waitReady(page);
+      assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
+      return page.evaluate(() => window.__legacyPreviews.at(-1));
+    }
+
+    for (const fixture of fixtures) {
+      const name = path.basename(fixture);
+      const buffer = await fs.readFile(path.resolve(__dirname, fixture));
+      const source = JSON.parse(buffer);
+      const preview = await open(name, buffer);
+      const rendered = await drawing(page);
+      const originalFrame = source.frame?.geometry ?? source;
+      const savedFrame = preview.document.frame ?? preview.document;
+      assert.equal(savedFrame.schema_version, 1, name);
+      for (const field of ['name', 'reach', 'stack']) {
+        assert.equal(savedFrame.geometry[field], originalFrame[field], name + ' ' + field);
+      }
+      if (source.topology) {
+        assert.equal(savedFrame.geometry.topology.omit_top_tube, true, name);
+        assert.equal(savedFrame.geometry.topology.extra_tubes[0].id, 'traverso-basso', name);
+      }
+      if (source.assembly_version) {
+        assert.equal(preview.document.assembly_version, 1, name);
+        assert.equal(preview.document.front_end.handlebar_kind, 'flat', name);
+        assert.deepEqual(preview.document.wheels, source.wheels, name);
+      }
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#save').press('Enter'),
+      ]);
+      const bytes = await fs.readFile(await download.path());
+      const saved = JSON.parse(bytes);
+      assert.deepEqual(saved, preview.document, name + ' download');
+      assert.deepEqual(await open(download.suggestedFilename(), bytes), preview, name + ' reopen');
+      assert.equal(await drawing(page), rendered, name + ' side drawing');
+      cases.push({ name, source, saved, preview });
+    }
+    assert.deepEqual(attemptedRequests, []);
+    return cases;
   } finally {
     await page.close();
   }
@@ -360,13 +435,23 @@ async function run() {
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const results = { browser: browser.version(), studio: studioUrl.origin, scenarios: [] };
   try {
-    for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing, englishRecovery]) {
-      await scenario(browser);
-      results.scenarios.push({ name: scenario.name, passed: true });
+    const outcomes = new Map();
+    for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing,
+      englishRecovery, legacyProjectReplay]) {
+      const outcome = await scenario(browser);
+      outcomes.set(scenario, outcome);
+      const report = { name: scenario.name, passed: true };
+      if (scenario === legacyProjectReplay) report.fixtures = outcome.map(({ name }) => name);
+      results.scenarios.push(report);
       console.log('Passed ' + scenario.name);
     }
     assert.deepEqual(forbiddenPosts, []);
     assert.deepEqual(pageErrors, []);
+    if (installedWheelWitness) {
+      await fs.writeFile(installedWheelWitness, JSON.stringify({
+        ...outcomes.get(offlineEditing), legacy: outcomes.get(legacyProjectReplay),
+      }));
+    }
   } finally {
     await browser.close();
     await fs.writeFile(path.join(artifacts, 'studio-worker-recovery.json'),
