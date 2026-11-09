@@ -129,7 +129,7 @@ rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_a
 
 ### Apertura da Studio
 
-L'operatore può abilitare la sola lettura dell'archivio scegliendo il relay
+L'operatore può abilitare l'accesso all'archivio scegliendo il relay
 all'avvio dello Studio, senza modificare la policy di rete del browser:
 
 ```sh
@@ -143,8 +143,9 @@ ricevuta separatamente. L'apertura richiede conferma e un errore lascia invariat
 il progetto. Il token viene inviato al relay tramite il servizio Studio locale;
 la chiave rimane nel browser. Entrambi i campi sono cancellati alla chiusura.
 Senza l'opzione di avvio il comando è nascosto e il servizio rifiuta le richieste
-all'archivio remoto. Studio non pubblica né revoca condivisioni: queste azioni
-restano esplicite via CLI o MCP.
+all'archivio remoto. La pubblicazione e la revoca delle copie cifrate private
+restano esplicite via CLI o MCP. La gestione degli snapshot pubblici è distinta
+ed è disponibile anche in Studio come descritto sotto.
 
 ### Permessi individuali di lettura
 
@@ -209,8 +210,8 @@ I tool MCP `project_public_publish`, `project_public_list`,
 `project_public_open` e `project_public_unpublish` offrono le stesse operazioni.
 La pubblicazione MCP richiede `confirm_public: true`. Il controllo proprietario
 è condiviso con il relay; non sono presenti account individuali, ruoli di
-pubblicazione o moderazione, né pubblicazione pubblica da Studio. La chiave di
-una copia cifrata precedente non viene usata da questo percorso.
+pubblicazione o moderazione. La gestione pubblica da Studio è descritta sotto.
+La chiave di una copia cifrata precedente non viene usata da questo percorso.
 
 ### Consultazione pubblica da Studio
 
@@ -221,8 +222,8 @@ cifrati; non richiedono né usano il token dell'archivio privato. L'apertura
 verifica il documento e chiede conferma prima di sostituire modifiche non
 salvate. Un risultato rimosso o non raggiungibile lascia il progetto corrente
 invariato. La destinazione del relay resta quella scelta all'avvio. Senza
-l'opzione il dettaglio non compare. Pubblicazione e revoca pubblica restano
-esplicite via CLI o MCP.
+l'opzione il dettaglio non compare. Pubblicazione e revoca pubblica richiedono
+un'azione esplicita in Studio, CLI o MCP.
 
 ### Gestione pubblica da Studio
 
