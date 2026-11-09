@@ -1149,6 +1149,13 @@
         <div id="bakfiets-details-grid" class="input-grid"></div>
       </details>
       <div class="actions"><button type="submit" id="bakfiets-calculate" class="primary" data-l10n="bakfiets.calculate">Calcola posa</button></div>
+      <details id="bakfiets-study-details" class="advanced-controls">
+        <summary data-l10n="bakfiets.study.title">Documento dello studio</summary>
+        <p data-l10n="bakfiets.study.help">Apri o salva uno studio cargo separato con il proprio telaio e la posa. Il progetto corrente non cambia.</p>
+        <label><span data-l10n="bakfiets.study.open">Apri documento cargo</span><input id="bakfiets-study-file" type="file" accept="application/json,.json"></label>
+        <p id="bakfiets-study-source"></p>
+        <button id="bakfiets-study-save" type="button" disabled data-l10n="bakfiets.study.save">Salva documento cargo</button>
+      </details>
       <p id="bakfiets-status" role="status"></p>
       <p id="bakfiets-error" role="alert" class="dialog-error"></p>
       <section id="bakfiets-result" hidden>

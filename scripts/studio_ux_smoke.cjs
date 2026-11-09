@@ -3964,6 +3964,70 @@ async function exerciseTandemStudyDocument(page) {
   assert.deepEqual(restored.document,current);
 }
 
+async function exerciseBakfietsStudyDocument(page) {
+  const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  const fixture = JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/bakfiets-study-document.json'),'utf8'));
+  await editAndReadPreview(page, () => page.locator('#field-reach').fill('400'));
+  const current = await page.evaluate(() => window.__lastPreview.document);
+  const undo = await page.locator('#undo-edit').isEnabled();
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Cargo a passo lungo',{exact:true}).press('Enter');
+  await page.locator('#open-bakfiets').press('Enter');
+  const dialog=page.locator('#bakfiets-dialog');
+  await dialog.locator('#bakfiets-plot').waitFor();
+  await dialog.locator('#bakfiets-study-details > summary').press('Enter');
+  const input=dialog.locator('#bakfiets-study-file');
+  await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await dialog.locator('#bakfiets-error').filter({hasText:'Documento cargo non valido'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  await page.route('**/api/bakfiets-document', route=>route.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await input.setInputFiles({name:'cargo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#bakfiets-error').filter({hasText:'Validazione del documento non disponibile'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  let release, started;
+  const begun = new Promise(resolve=>{started=resolve}), held = new Promise(resolve=>{release=resolve});
+  await page.route('**/api/bakfiets-document', async route=>{started(); await held; await route.continue();},{times:1});
+  await input.setInputFiles({name:'cargo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await begun;
+  await dialog.locator('#bakfiets-close').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-bakfiets').press('Enter');
+  await dialog.locator('#bakfiets-plot').waitFor();
+  const response = page.waitForResponse(r=>r.url().endsWith('/api/bakfiets-document'));
+  release(); await response;
+  assert.match(await dialog.locator('#bakfiets-study-source').textContent(),/progetto corrente/);
+  if (!await dialog.locator('#bakfiets-study-details').evaluate(el=>el.open)) await dialog.locator('#bakfiets-study-details > summary').press('Enter');
+  await input.setInputFiles({name:'cargo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#bakfiets-study-source').filter({hasText:'Telaio dello studio caricato'}).waitFor();
+  assert.equal(await dialog.locator('#bakfiets-angle').inputValue(),'32');
+  assert.equal(await dialog.locator('#bakfiets-error').innerText(),'');
+  const [file]=await Promise.all([page.waitForEvent('download'),dialog.locator('#bakfiets-study-save').press('Enter')]);
+  assert.equal(file.suggestedFilename(),'bikecraft-cargo-study.json');
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),fixture);
+  await assertNoHorizontalOverflow(page);
+  let payload;
+  await page.route('**/api/build/start',async route=>{
+    payload=route.request().postDataJSON();
+    if (process.env.BIKECRAFT_CARGO_REAL_JOB === '1') await route.continue();
+    else await route.fulfill({json:{job_id:'a'.repeat(32),status:'complete',input_sha256:'b'.repeat(64),attempt:1,error:null,update_eligible:false,study:payload.study,body_count:16,download:{native:'/fake-native',step:'/fake-step',manifest:'/fake-manifest'}}});
+  },{times:1});
+  await dialog.locator('#bakfiets-build').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#build-revision').filter({hasText:'Cargo a passo lungo'}).waitFor();
+  assert.deepEqual(payload.document,fixture.document);
+  assert.deepEqual(payload.study.configuration,fixture.configuration);
+  assert.equal(payload.study.handlebar_deg,32);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  assert.equal(await page.locator('#undo-edit').isEnabled(),undo);
+  assert.notDeepEqual(payload.document,current);
+  assert.equal(await page.locator('#build-artifact-state').getAttribute('data-stale'),'true');
+  const previous = await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.notDeepEqual(previous.document,current);
+  const restored = await editAndReadPreview(page,()=>page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(restored.document,current);
+}
+
 async function exerciseBakfiets(page) {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
@@ -9975,7 +10039,9 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--tandem-only') ? exerciseTandem
+    const focusedStudy = process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
+      : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
+      : process.argv.includes('--tandem-only') ? exerciseTandem
       : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument
       : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci

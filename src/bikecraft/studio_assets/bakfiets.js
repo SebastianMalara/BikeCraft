@@ -68,7 +68,7 @@ function draw(svg, result, plan) {
   }));
 }
 
-export function bindBakfiets({entry, dialog, currentDocument, request, download, build}) {
+export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
   const fields = new Map();
@@ -91,6 +91,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   let buildReady = false;
   let pending = false;
   let snapshot;
+  let currentAtOpen;
   let result;
   let dirty = false;
   let configured = false;
@@ -99,11 +100,15 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     entry.disabled = !ready;
     angle.disabled = !configured && pending;
     for (const input of fields.values()) input.disabled = !configured;
-    get("calculate").disabled = pending || !ready;
+    const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
+    get("calculate").disabled = pending || !ready || changed;
+    if (changed && dialog.open) bindMessage(get("error"), "bakfiets.study.changed");
     get("export").disabled = pending || !result || dirty;
+    get("study-file").disabled = !ready || pending;
+    get("study-save").disabled = !ready || pending || !result || dirty || result.state !== "solved" || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
     const frameOnly = Boolean(snapshot?.assembly_version);
     get("build-frame-only").hidden = !frameOnly;
-    get("build").disabled = !buildReady || frameOnly || snapshot !== currentDocument()
+    get("build").disabled = !buildReady || frameOnly || currentAtOpen !== currentDocument()
       || pending || !result || dirty || result.state !== "solved";
     bindMessage(get("status"), pending ? "special.bakfiets.pending" : !ready ? "special.waiting" : "");
   }
@@ -148,7 +153,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
 
   form.addEventListener("submit", event => { event.preventDefault(); calculate(!configured); });
   form.addEventListener("input", event => {
-    if (event.target === view) return;
+    if (event.target === view || event.target === get("study-file")) return;
     dirty = true;
     bindMessage(get("error"), "");
     bindMessage(get("pose-state"), result ? "special.stale" : "");
@@ -163,7 +168,10 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   view.addEventListener("change", () => { if (result) draw(get("plot"),result,view.value === "top"); });
   entry.addEventListener("click", () => {
     if (!ready) return;
+    ticket++; pending = false;
     snapshot = currentDocument();
+    currentAtOpen = snapshot;
+    bindMessage(get("study-source"), "bakfiets.study.current");
     get("details").open = false;
     get("result").hidden = true;
     result = undefined;
@@ -173,15 +181,51 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     ticket++;
     pending = false;
     if (!dialog.open && (document.activeElement === document.body || dialog.contains(document.activeElement))) entry.focus();
+  });
+  get("study-file").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || pending || !ready) return;
+    const mine = ++ticket, main = currentDocument();
+    pending = true; bindMessage(get("error"), ""); sync();
+    try {
+      if (file.size > 512_000) throw new Error("too large");
+      const payload = JSON.parse(await file.text());
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      const {study} = await validateStudy({study:payload});
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      const solved = await request({document:study.document, configuration:study.configuration, handlebar_deg:study.handlebar_deg});
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      snapshot = study.document; currentAtOpen = main; result = solved; configured = true; dirty = false;
+      angle.value = solved.handlebar_deg;
+      for (const [key,input] of fields) input.value = solved.configuration[key];
+      bindMessage(get("study-source"), "bakfiets.study.loaded", {name:snapshot.geometry.name});
+      show();
+    } catch (error) {
+      if (mine === ticket && dialog.open) bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError" ? "bakfiets.study.unavailable" : "bakfiets.study.invalid");
+    } finally { if (mine === ticket) { pending = false; sync(); } }
+  });
+  get("study-save").addEventListener("click", async () => {
+    if (pending || !result || dirty || result.state !== "solved" || snapshot?.assembly_version || currentAtOpen !== currentDocument()) return;
+    const mine = ++ticket, frame = snapshot, main = currentDocument();
+    pending = true; bindMessage(get("error"), ""); sync();
+    try {
+      const {study} = await validateStudy({document:frame, configuration:result.configuration, handlebar_deg:result.handlebar_deg});
+      if (mine !== ticket || !dialog.open || frame !== snapshot || main !== currentDocument()) return;
+      download(JSON.stringify(study,null,2)+"\n", "application/json", "bikecraft-cargo-study.json");
+    } catch (error) {
+      if (mine === ticket && dialog.open) bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError" ? "bakfiets.study.unavailable" : "bakfiets.study.invalid");
+    } finally { if (mine === ticket) { pending = false; sync(); } }
   });
   get("export").addEventListener("click", () =>
     download(JSON.stringify(result.configuration,null,2) + "\n","application/json","studio-bakfiets.json"));
   get("build").addEventListener("click", () => {
     dialog.close();
-    build({configuration:result.configuration, handlebar_deg:result.handlebar_deg});
+    build({configuration:result.configuration, handlebar_deg:result.handlebar_deg}, snapshot);
   });
   return {
     setReady(value) { ready = value; sync(); },

@@ -459,6 +459,34 @@ def project_tandem(document: dict, configuration: dict | None = None) -> dict:
 
 
 @mcp.tool()
+def bakfiets_document_create(document: dict, handlebar_deg: float, configuration: dict | None = None) -> dict:
+    """Capture a portable cargo study with resolved settings and explicit pose."""
+    from .bakfiets_document import create_bakfiets_document
+    return create_bakfiets_document(document, configuration, handlebar_deg).model_dump(mode='json')
+
+
+@mcp.tool()
+def bakfiets_document_load(study: dict) -> dict:
+    """Validate and normalize a portable cargo study."""
+    from .bakfiets_document import load_bakfiets_document
+    return load_bakfiets_document(study)[0].model_dump(mode='json')
+
+
+@mcp.tool()
+def bakfiets_document_solve(study: dict) -> dict:
+    """Validate and solve a portable cargo study without mutation."""
+    from .bakfiets_document import load_bakfiets_document
+    return load_bakfiets_document(study)[1]
+
+
+@mcp.tool()
+def bakfiets_document_build(study: dict, idempotency_key: str | None = None) -> dict:
+    """Start a verified CAD job from a portable cargo study."""
+    from .bakfiets_document import start_bakfiets_document_job
+    return start_bakfiets_document_job(study, idempotency_key=idempotency_key)
+
+
+@mcp.tool()
 async def bakfiets_build(document: dict, handlebar_deg: float = 0,
                          configuration: dict | None = None) -> dict:
     """Build a nominal cargo frame and linkage study in SolidCraft and STEP."""

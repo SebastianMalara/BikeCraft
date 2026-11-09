@@ -307,6 +307,17 @@ def _main():
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--build', action='store_true', help='Build a nominal cargo frame and linkage study in SolidCraft and STEP')
+    p=sub.add_parser('bakfiets-document-create', help='Capture a portable nominal cargo study')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path)
+    p.add_argument('--angle-deg', type=float, required=True)
+    p=sub.add_parser('bakfiets-document-load', help='Validate and normalize a portable cargo study')
+    p.add_argument('study', type=Path)
+    p=sub.add_parser('bakfiets-document-solve', help='Validate and solve a portable cargo study')
+    p.add_argument('study', type=Path)
+    p=sub.add_parser('bakfiets-document-build', help='Start a verified CAD job from a portable cargo study')
+    p.add_argument('study', type=Path)
+    p.add_argument('--key', help='Optional idempotency key')
     p=sub.add_parser('boss-access', help='Study nominal boss access against modeled obstructions')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, required=True)
@@ -955,6 +966,20 @@ def _main():
             payload['configuration'] = json.loads(args.configuration.read_text())
         result = (asyncio.run(build_tandem(payload['document'], payload.get('configuration')))
                   if args.build else native_runtime.run('project.tandem',payload))
+    elif args.command=='bakfiets-document-create':
+        from .bakfiets_document import create_bakfiets_document
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        result = create_bakfiets_document(json.loads(args.spec.read_text()), configuration, args.angle_deg).model_dump(mode='json')
+    elif args.command=='bakfiets-document-load':
+        from .bakfiets_document import load_bakfiets_document
+        source, _ = load_bakfiets_document(json.loads(args.study.read_text()))
+        result = source.model_dump(mode='json')
+    elif args.command=='bakfiets-document-solve':
+        from .bakfiets_document import load_bakfiets_document
+        _, result = load_bakfiets_document(json.loads(args.study.read_text()))
+    elif args.command=='bakfiets-document-build':
+        from .bakfiets_document import start_bakfiets_document_job
+        result = start_bakfiets_document_job(json.loads(args.study.read_text()), idempotency_key=args.key)
     elif args.command=='bakfiets':
         payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
         if args.configuration is not None:

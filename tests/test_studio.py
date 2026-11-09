@@ -632,3 +632,19 @@ def test_tandem_document_endpoint_validates_atomically_and_requires_session(stud
     assert request(studio, 'POST', '/api/tandem-document', {'study':invalid}, token)[0] == 422
     assert request(studio, 'POST', '/api/tandem-document', {'study':study,'extra':True}, token)[0] == 422
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_bakfiets_document_endpoint_validates_pose_and_requires_session(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    token = initial['token']
+    study = json.loads(Path('examples/bakfiets-study-document.json').read_text())
+    assert request(studio, 'POST', '/api/bakfiets-document', {'study':study})[0] == 403
+    status, loaded = request(studio, 'POST', '/api/bakfiets-document', {'study':study}, token)
+    assert status == 200 and loaded['study'] == study
+    status, made = request(studio, 'POST', '/api/bakfiets-document',
+        {'document':study['document'],'configuration':study['configuration'],'handlebar_deg':32}, token)
+    assert status == 200 and made['study'] == study
+    invalid = json.loads(json.dumps(study)); invalid.pop('handlebar_deg')
+    assert request(studio, 'POST', '/api/bakfiets-document', {'study':invalid}, token)[0] == 422
+    assert request(studio, 'POST', '/api/bakfiets-document', {'study':study,'extra':True}, token)[0] == 422
+    assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']

@@ -273,7 +273,8 @@ bindMessage(bakfietsEntry.querySelector("summary"), "special.bakfiets.entry");
 bindMessage(bakfietsEntry.querySelector("button"), "special.bakfiets.open");
 const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
-  build: options => startBuild(null, [], {kind:"bakfiets", ...options}),
+  build: (options, snapshot) => startBuild(null, [], {kind:"bakfiets", ...options}, snapshot),
+  validateStudy: payload => api("/api/bakfiets-document", payload),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
@@ -3168,7 +3169,7 @@ async function api(path, payload) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  if (path.startsWith("/api/archive/") || path === "/api/tandem-document") options.signal = AbortSignal.timeout(25_000);
+  if (path.startsWith("/api/archive/") || ["/api/tandem-document", "/api/bakfiets-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();

@@ -339,7 +339,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document"}:
+            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document", "/api/bakfiets-document"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -365,6 +365,16 @@ def make_server(document, port):
                         source = create_tandem_document(payload['document'], payload['configuration'])
                     else:
                         raise ValueError('Documento tandem non valido.')
+                    self.reply(200, {'study':source.model_dump(mode='json')})
+                    return
+                if self.path == "/api/bakfiets-document":
+                    from .bakfiets_document import create_bakfiets_document, load_bakfiets_document
+                    if set(payload) == {'study'}:
+                        source, _ = load_bakfiets_document(payload['study'])
+                    elif set(payload) == {'document', 'configuration', 'handlebar_deg'}:
+                        source = create_bakfiets_document(payload['document'], payload['configuration'], payload['handlebar_deg'])
+                    else:
+                        raise ValueError('Documento cargo non valido.')
                     self.reply(200, {'study':source.model_dump(mode='json')})
                     return
                 if self.path in {"/api/build/cancel", "/api/build/retry"}:

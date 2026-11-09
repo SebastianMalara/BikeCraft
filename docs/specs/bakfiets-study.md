@@ -8,7 +8,7 @@ In Studio apri **Forcella e cockpit**, **Cargo a passo lungo** e **Studia lo ste
 - Ogni leva parte da una base di sterzo e punta lungo Y positivo nella posa neutra. La lunghezza del tirante è la distanza iniziale fra i suoi due perni. Gli angoli seguono la regola della mano destra rispetto al proprio asse rivolto verso l’alto.
 - Il perno anteriore appartiene alla circonferenza descritta dalla leva della forcella. Deve stare anche sulla sfera centrata sul perno del manubrio con raggio uguale al tirante. Il risolutore seleziona la soluzione che a manubrio neutro corrisponde a forcella neutra. Restituisce `solved`, `singular` quando le soluzioni coincidono o `unreachable` quando la chiusura è impossibile per la posa richiesta.
 - In posizione neutra le ruote possono avere raggi diversi. La tangente comune dà interasse, altezza del movimento e avancorsa di studio. Il disegno di una posa sterzata mantiene lo stesso assetto neutro per mostrare lo spostamento della forcella.
-- Il cassone è un inviluppo rettangolare dichiarato. L’operazione è separata dal progetto principale e lascia invariati il suo JSON, la cronologia e il 3D. La configurazione scaricata contiene le dimensioni dello studio. Il telaio di riferimento e l’angolo si forniscono a parte quando si riapre il calcolo da CLI.
+- Il cassone è un inviluppo rettangolare dichiarato. L’operazione è separata dal progetto principale e lascia invariati il suo JSON, la cronologia e il 3D. La configurazione scaricata separatamente contiene le dimensioni dello studio; il documento portabile descritto sotto conserva anche telaio e posa.
 
 ## CLI e MCP
 
@@ -36,7 +36,7 @@ forcella ruota di circa 21,781°. L’interasse neutro a terra è circa
 1760,225 mm. Il cassone è un inviluppo di 670 × 520 × 340 mm.
 Le quote sono dichiarate per lo studio geometrico.
 
-P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano telaio cargo come documento CAD completo, cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale e confronto diretto con Pro. [Guida cargo BikeCAD](https://www.bikecad.ca/bakfiets)
+P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale e confronto diretto con Pro. [Guida cargo BikeCAD](https://www.bikecad.ca/bakfiets)
 
 ### Studio CAD nominale long-john
 
@@ -55,3 +55,16 @@ Corpi separati e non sgolati possono sovrapporsi. Nessun perno, snodo, cuscinett
 finecorsa, ruota, cassone o giunto strutturale è modellato. Il fascicolo confronta
 quote, volumi e riapertura dei corpi nativi e STEP; non certifica interferenze,
 resistenza, cinematica sotto carico o idoneità alla costruzione.
+
+### Documento portabile dello studio CAD
+
+Il [documento di esempio](../../examples/bakfiets-study-document.json) riunisce un telaio, la configurazione completa normalizzata e la posa del manubrio esplicita. L'envelope versione 1 è distinto dai progetti telaio e assieme; il profilo CAD `nominal-long-john-v1` identifica lo studio nominale descritto sopra. Il caricamento rifiuta configurazioni incomplete, valori non validi e pose non risolte, senza sostituire valori mancanti con nuovi default.
+
+```sh
+bikecraft bakfiets-document-create examples/step-through-study.json --configuration examples/bakfiets-long-john-study.json --angle-deg 32 > studio-cargo.json
+bikecraft bakfiets-document-load studio-cargo.json
+bikecraft bakfiets-document-solve studio-cargo.json
+bikecraft bakfiets-document-build studio-cargo.json
+```
+
+In Studio, apri **Documento dello studio** nel dialogo cargo per aprire o salvare il file. Uno studio aperto conserva una copia separata del telaio; il CAD usa questa copia e la posa calcolata, senza modificare il progetto corrente o la sua cronologia. Se il progetto corrente cambia durante lo studio, riapri lo studio prima di continuare. Il lavoro CAD mantiene le limitazioni geometriche e costruttive sopra indicate.
