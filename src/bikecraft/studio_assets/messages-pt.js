@@ -14,7 +14,7 @@ export const portuguese = {
   "shell.preferences": "Preferências",
   "project.new": "Novo",
   "share.entry": "Partilha cifrada",
-  "share.help": "O ficheiro é cifrado neste dispositivo. Envie a chave em separado: quem a tiver pode abrir o projeto. Uma chave partilhada não pode ser revogada.",
+  "share.help": "O ficheiro é cifrado neste dispositivo. Envie a chave em separado. Quem tiver o ficheiro e a chave pode abrir o projeto. Uma chave partilhada não pode ser revogada.",
   "share.exportHeading": "Criar cópia cifrada",
   "share.exportHelp": "Cada cópia usa uma chave nova. Copie-a antes de fechar esta janela.",
   "share.export": "Descarregar cópia cifrada",

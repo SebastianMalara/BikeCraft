@@ -105,7 +105,8 @@ async function main(){
     } finally {await context.close();}
     return;
   }
-  const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome'});
+  const channel = process.env.BIKECRAFT_BROWSER_CHANNEL;
+  const browser = await chromium.launch(channel ? {channel} : {});
   try {const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
     try {await exercise(await context.newPage(),context);} finally {await context.close();}}
   finally {await browser.close();}

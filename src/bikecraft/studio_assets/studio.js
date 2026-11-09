@@ -3948,7 +3948,8 @@ function shareSetBusy(value) {
 function shareKeyText(bytes) {
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
-function shareKeyBytes(value) {
+function shareKeyBytes(text) {
+  const value = text.trim();
   if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error("invalid key");
   const decoded = Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "="), c => c.charCodeAt(0));
   if (decoded.length !== 32 || shareKeyText(decoded) !== value) throw new Error("invalid key");
@@ -4008,7 +4009,10 @@ $("#share-import").addEventListener("click", async () => {
     if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("invalid project");
     if (!window.confirm(text("share.confirm"))) return;
     await replaceProject((view, ticket) => core.request(ticket, {documentJson, view:viewForProject(view, imported)}),
-      {unsaved:false, message:{id:"project.opened"}, dialog:shareDialog, reportError:shareMessage});
+      {unsaved:false, message:{id:"project.opened"}, dialog:shareDialog, reportError:message => {
+        shareMessage(message);
+        shareError.focus();
+      }});
   } catch {
     shareMessage(text("share.importError")); shareError.focus();
   } finally { shareSetBusy(false); }

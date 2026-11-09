@@ -14,7 +14,7 @@ export const messages = {
   "shell.preferences": {"it": "Preferenze", "en": "Preferences"},
   "project.new": {"it": "Nuovo", "en": "New"},
   "share.entry": {"it": "Condivisione cifrata", "en": "Encrypted sharing"},
-  "share.help": {"it": "Il file è cifrato su questo dispositivo. Invia la chiave separatamente: chi la possiede può aprire il progetto. Non puoi revocare una chiave già condivisa.", "en": "The file is encrypted on this device. Send the key separately: anyone with it can open the project. A shared key cannot be revoked."},
+  "share.help": {"it": "Il file è cifrato su questo dispositivo. Invia la chiave separatamente. Chi ha file e chiave può aprire il progetto. Non puoi revocare una chiave già condivisa.", "en": "The file is encrypted on this device. Send the key separately. Anyone with both the file and key can open the project. A shared key cannot be revoked."},
   "share.exportHeading": {"it": "Crea una copia cifrata", "en": "Create an encrypted copy"},
   "share.exportHelp": {"it": "Ogni copia usa una nuova chiave. Copiala prima di chiudere questa finestra.", "en": "Each copy uses a new key. Copy it before closing this dialog."},
   "share.export": {"it": "Scarica copia cifrata", "en": "Download encrypted copy"},

@@ -14,7 +14,7 @@ export const spanish = {
   "shell.preferences": "Preferencias",
   "project.new": "Nuevo",
   "share.entry": "Compartir con cifrado",
-  "share.help": "El archivo se cifra en este dispositivo. Envíe la clave por separado: quien la tenga podrá abrir el proyecto. Una clave compartida no se puede revocar.",
+  "share.help": "El archivo se cifra en este dispositivo. Envíe la clave por separado. Quien tenga el archivo y la clave podrá abrir el proyecto. Una clave compartida no se puede revocar.",
   "share.exportHeading": "Crear copia cifrada",
   "share.exportHelp": "Cada copia usa una clave nueva. Cópiela antes de cerrar este diálogo.",
   "share.export": "Descargar copia cifrada",

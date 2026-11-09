@@ -79,6 +79,7 @@ curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null
 
 verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
+verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
 verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
 if [[ "$(git rev-parse HEAD)" != "$revision" || -n "$(git status --porcelain)" ]]; then
   echo "Verification failed. See $logs." >&2

@@ -14,7 +14,7 @@ export const german = {
   "shell.preferences": "Einstellungen",
   "project.new": "Neu",
   "share.entry": "Verschlüsselt teilen",
-  "share.help": "Die Datei wird auf diesem Gerät verschlüsselt. Senden Sie den Schlüssel getrennt: Wer ihn besitzt, kann das Projekt öffnen. Ein geteilter Schlüssel lässt sich nicht widerrufen.",
+  "share.help": "Die Datei wird auf diesem Gerät verschlüsselt. Senden Sie den Schlüssel getrennt. Wer Datei und Schlüssel besitzt, kann das Projekt öffnen. Ein geteilter Schlüssel lässt sich nicht widerrufen.",
   "share.exportHeading": "Verschlüsselte Kopie erstellen",
   "share.exportHelp": "Jede Kopie erhält einen neuen Schlüssel. Kopieren Sie ihn, bevor Sie diesen Dialog schließen.",
   "share.export": "Verschlüsselte Kopie herunterladen",

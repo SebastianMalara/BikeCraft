@@ -14,7 +14,7 @@ export const french = {
   "shell.preferences": "Préférences",
   "project.new": "Nouveau",
   "share.entry": "Partage chiffré",
-  "share.help": "Le fichier est chiffré sur cet appareil. Envoyez la clé séparément : toute personne qui la possède peut ouvrir le projet. Une clé partagée ne peut pas être révoquée.",
+  "share.help": "Le fichier est chiffré sur cet appareil. Envoyez la clé séparément. Toute personne qui possède le fichier et la clé peut ouvrir le projet. Une clé partagée ne peut pas être révoquée.",
   "share.exportHeading": "Créer une copie chiffrée",
   "share.exportHelp": "Chaque copie utilise une nouvelle clé. Copiez-la avant de fermer cette fenêtre.",
   "share.export": "Télécharger la copie chiffrée",
