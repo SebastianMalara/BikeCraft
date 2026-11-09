@@ -181,3 +181,13 @@ la battuta nominale e distingue il passaggio del filo interno da quello della
 guaina in estremità. Una modifica incompatibile con i percorsi è rifiutata;
 rimozione e destinazione mancante seguono le regole degli altri attacchi per
 ID. Le quote sono generiche e non certificano montaggio o compatibilità.
+
+### Carico portapacchi riutilizzabile
+
+Il preset `rack_load` trasferisce lunghezza, larghezza e altezza del solo
+inviluppo; conserva il portapacchi e gli offset longitudinali e laterali del
+carico esistente. Serve un portapacchi; se il carico non esiste, la posizione
+iniziale è assunta e segnalata. Il preset viene rifiutato se il carico risultante
+sporge o non tocca il piano, usando il controllo geometrico di copertura già
+presente. Gli studi ordinari possono continuare a mostrare sporgenze. La
+copertura nominale non verifica fissaggio, portata, sicurezza o compatibilità.

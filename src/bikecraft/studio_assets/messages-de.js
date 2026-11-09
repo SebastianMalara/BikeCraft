@@ -3653,4 +3653,9 @@ export const german = {
   "library.cableStop.choose": "Zughüllenanschlag wählen",
   "library.cableStop.noTarget": "Zuerst einen Zughüllenanschlag konfigurieren",
   "library.warning.cableStop": "Generische Hülle des Zughüllenanschlags. Befestigung und Kompatibilität prüfen.",
+  "library.family.rack_load": "Gepäckträgerlast",
+  "library.builtin.rackLoad": "Generische Gepäckträgerlast",
+  "library.warning.rackLoadDefaults": "Generische Lastposition hinzugefügt. Position prüfen.",
+  "library.warning.rackLoad": "Generische Hülle: Sicherung, Tragfähigkeit und Kompatibilität sind nicht geprüft.",
+  "library.error.rackLoadSupport": "Die Last muss innerhalb der Gepäckträgerfläche bleiben. Position oder Maße anpassen.",
 };

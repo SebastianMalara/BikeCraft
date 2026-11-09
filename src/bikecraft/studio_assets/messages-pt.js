@@ -3653,4 +3653,9 @@ export const portuguese = {
   "library.cableStop.choose": "Escolher um batente de bicha",
   "library.cableStop.noTarget": "Configure primeiro um batente de bicha",
   "library.warning.cableStop": "Invólucro genérico do batente de bicha. Verifique montagem e compatibilidade.",
+  "library.family.rack_load": "Carga do porta-bagagens",
+  "library.builtin.rackLoad": "Carga genérica do porta-bagagens",
+  "library.warning.rackLoadDefaults": "Adicionada posição genérica da carga. Verifique a colocação.",
+  "library.warning.rackLoad": "Invólucro genérico: fixação, capacidade e compatibilidade não verificadas.",
+  "library.error.rackLoadSupport": "A carga deve ficar dentro da plataforma. Ajuste a posição ou as dimensões.",
 };

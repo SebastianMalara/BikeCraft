@@ -97,6 +97,7 @@ verify bottle-library "$node_bin" scripts/studio_bottle_library_smoke.cjs
 verify cable-guide-library "$node_bin" scripts/studio_cable_guide_library_smoke.cjs
 verify cable-port-library "$node_bin" scripts/studio_cable_port_library_smoke.cjs
 verify cable-stop-library "$node_bin" scripts/studio_cable_stop_library_smoke.cjs
+verify rack-load-library "$node_bin" scripts/studio_rack_load_library_smoke.cjs
 verify vendor-references "$node_bin" scripts/studio_vendor_reference_smoke.cjs
 verify detached-drawing "$node_bin" scripts/studio_detached_drawing_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs

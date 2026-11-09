@@ -440,6 +440,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let cargo: crate::cargo::Cargo = parse(json!({"frame_bag":value["parameters"]}))?;
             model_error(cargo.validate())?;
         }
+        "rack_load" => {
+            let cargo: crate::cargo::Cargo = parse(json!({"rack_load":value["parameters"]}))?;
+            cargo.validate()?;
+        }
         "pannier" => {
             let cargo: crate::cargo::Cargo = parse(json!({"pannier_left":value["parameters"]}))?;
             model_error(cargo.validate())?;
@@ -616,7 +620,7 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["frame"]["geometry"]["rear_triangle"]["bridges"][slot]
     } else if name == "rear_dropout" {
         &document["frame"]["geometry"]["rear_triangle"]["dropouts"]
-    } else if name == "frame_bag" || name == "pannier" {
+    } else if name == "frame_bag" || name == "pannier" || name == "rack_load" {
         &document["cargo"][slot]
     } else if name == "rear_rack" {
         &document["rack"]
@@ -916,8 +920,11 @@ pub fn apply(
     if family == "rear_dropout" && doc["frame"]["geometry"]["rear_triangle"].is_null() {
         return error("Configure the rear triangle before applying a dropout plate preset.");
     }
-    if family == "pannier" && doc["rack"].is_null() {
+    if (family == "pannier" || family == "rack_load") && doc["rack"].is_null() {
         return error("Rack cargo requires a configured rear rack.");
+    }
+    if family == "rack_load" && doc["cargo"][slot].is_null() {
+        warnings.push("Added generic rack load position assumptions; review the load placement.");
     }
     if family == "pannier" && doc["cargo"][slot].is_null() {
         warnings.push(
@@ -1064,6 +1071,7 @@ pub fn apply(
         && family != "fender"
         && family != "rear_rack"
         && family != "pannier"
+        && family != "rack_load"
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
@@ -1087,7 +1095,7 @@ pub fn apply(
         let mount = mounts.iter_mut().find(|m| m["id"] == id).unwrap();
         mount.as_object_mut().unwrap().extend(component.clone());
         assembly::set_accessories(&doc, &mounts, resources)?
-    } else if family == "frame_bag" || family == "pannier" {
+    } else if family == "frame_bag" || family == "pannier" || family == "rack_load" {
         assembly::set_cargo(&doc, &json!({(slot): component.clone()}), resources)?
     } else if family == "rear_rack" {
         assembly::set_rack(&doc, &Value::Object(component.clone()), resources)?
@@ -1102,6 +1110,13 @@ pub fn apply(
     } else {
         assembly::apply_geometry(&doc, &edits, resources)?
     };
+    if family == "rack_load"
+        && assembly::solve(&doc, resources)?["cargo"]["rack_load"]["support"] != "contained"
+    {
+        return error(
+            "Rack load must remain within the rack deck. Adjust the load position or dimensions.",
+        );
+    }
     if matches!(family, "wheel" | "tire") {
         // Manual wheel edits clear stale measurements. The validated preset
         // owns the replacement tire measurements and restores them here.
@@ -1220,6 +1235,9 @@ pub fn apply(
     }
     if family == "fender" {
         warnings.push("Generic fender shell only; mounting and compatibility are not verified.");
+    }
+    if family == "rack_load" {
+        warnings.push("Generic rack load envelope only; restraint, capacity and compatibility are not verified.");
     }
     if family == "pannier" {
         warnings.push("Generic pannier envelope only; mounting, load capacity and compatibility are not verified.");

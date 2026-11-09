@@ -162,6 +162,9 @@ def validate_preset(value, *, allow_unsupported=False):
     elif family=='frame_bag':
         from .cargo import FrameBag
         FrameBag.model_validate(params)
+    elif family=='rack_load':
+        from .cargo import RackLoad
+        RackLoad.model_validate(params)
     elif family=='pannier':
         from .cargo import Pannier
         Pannier.model_validate(params)
@@ -237,6 +240,9 @@ def parameters(document,slot):
     elif family=='frame_bag':
         if not document.cargo or document.cargo.frame_bag is None: raise ValueError('Component slot is not present')
         data=document.cargo.frame_bag.model_dump(mode='json')
+    elif family=='rack_load':
+        if not document.cargo or document.cargo.rack_load is None: raise ValueError('Component slot is not present')
+        data=document.cargo.rack_load.model_dump(mode='json')
     elif family=='pannier':
         pannier=getattr(document.cargo,slot) if document.cargo else None
         if pannier is None: raise ValueError('Component slot is not present')
@@ -362,8 +368,10 @@ def apply(document,slot,preset):
         raise ValueError('Configure the selected stay bridge before applying a preset.')
     if family=='rear_dropout' and doc.frame.geometry.rear_triangle is None:
         raise ValueError('Configure the rear triangle before applying a dropout plate preset.')
-    if family=='pannier' and doc.rack is None:
+    if family in ('pannier','rack_load') and doc.rack is None:
         raise ValueError('Rack cargo requires a configured rear rack.')
+    if family=='rack_load' and (not doc.cargo or doc.cargo.rack_load is None):
+        warnings.append('Added generic rack load position assumptions; review the load placement.')
     if family=='pannier' and (not doc.cargo or getattr(doc.cargo,slot) is None):
         warnings.append('Added generic pannier installation assumptions; mounting dimensions require review.')
     if family=='rear_rack' and doc.rack is None:
@@ -419,15 +427,17 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide','cable_port','cable_stop','bb_shell'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','rack_load','bottle','cable_guide','cable_port','cable_stop','bb_shell'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
-    if family in ('pannier','frame_bag'):
+    if family in ('pannier','frame_bag','rack_load'):
         from .cargo import apply_cargo
         from .assembly import resolve_assembly
         cargo=apply_cargo(doc.cargo,{slot:group_changes})
         doc=doc.model_copy(update={'cargo':cargo})
-        resolve_assembly(doc)
+        resolved=resolve_assembly(doc)
+        if family=='rack_load' and resolved['cargo']['rack_load']['support']!='contained':
+            raise ValueError('Rack load must remain within the rack deck. Adjust the load position or dimensions.')
     if family=='rear_rack':
         from .rack import RearRack
         from .assembly import resolve_assembly
@@ -500,6 +510,7 @@ def apply(document,slot,preset):
     if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family=='fender': warnings.append('Generic fender shell only; mounting and compatibility are not verified.')
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')
+    if family=='rack_load': warnings.append('Generic rack load envelope only; restraint, capacity and compatibility are not verified.')
     if family=='pannier': warnings.append('Generic pannier envelope only; mounting, load capacity and compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')

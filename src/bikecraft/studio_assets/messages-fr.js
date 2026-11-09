@@ -3653,4 +3653,9 @@ export const french = {
   "library.cableStop.choose": "Choisir une butée de gaine",
   "library.cableStop.noTarget": "Configurer d’abord une butée de gaine",
   "library.warning.cableStop": "Enveloppe générique de la butée de gaine. Vérifier montage et compatibilité.",
+  "library.family.rack_load": "Charge du porte-bagages",
+  "library.builtin.rackLoad": "Charge générique du porte-bagages",
+  "library.warning.rackLoadDefaults": "Position générique de la charge ajoutée. Vérifier son emplacement.",
+  "library.warning.rackLoad": "Enveloppe générique : fixation, capacité et compatibilité non vérifiées.",
+  "library.error.rackLoadSupport": "La charge doit rester sur la plateforme. Ajuster sa position ou ses dimensions.",
 };

@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 33
+    assert len(families) == 34
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -52,7 +52,7 @@ def test_registry_presets_validate_across_channels():
             project = server.assembly_cables(project,{'guides':[{'id':'guide-a'}]})['document']
         if preset['family'] == 'bottle':
             project = server.assembly_accessories(project,[{'id':'bottle-a'}])['document']
-        if preset['family'] == 'pannier':
+        if preset['family'] in ('pannier','rack_load'):
             project = server.assembly_rack(project,{})['document']
         if preset['family'] == 'seat_sleeve':
             project = native_runtime.run('project.geometry', {'document':project,'changes':{'seat_sleeve':{'length_mm':60,'wall_mm':1}}})['document']
@@ -764,4 +764,28 @@ async def test_cable_stop_cli_mcp_reuses_and_rejects_invalid(tmp_path):
             assert (await session.call_tool('component_preset_apply',{**payload,'preset':invalid})).isError
             part.write_text(json.dumps(invalid))
             assert cli('component-apply',source,part,'--slot','cable_stop:main').returncode==2
+    assert json.loads(source.read_text())==project
+
+
+@pytest.mark.asyncio
+async def test_rack_load_cli_mcp_preserves_pose_and_rejects_overhang(tmp_path):
+    from bikecraft.reference_engine import execute as reference
+    project=server.assembly_rack(server.project_new('road')['document'],{})['document']
+    project=server.assembly_cargo(project,{'rack_load':{'length_mm':200,'width_mm':80,'offset_mm':20,'lateral_mm':10}})['document']
+    item=next(p for p in server.component_library()['presets'] if p['id']=='generic-rack-load')
+    source,part=tmp_path/'project.json',tmp_path/'load.json'
+    source.write_text(json.dumps(project));part.write_text(json.dumps(item))
+    output=cli('component-apply',source,part,'--slot','rack_load')
+    assert output.returncode==0,output.stderr
+    expected=json.loads(output.stdout);payload={'document':project,'slot':'rack_load','preset':item}
+    result=reference({'contract_version':1,'operation':'component.apply','payload':payload})
+    assert result['ok'] and result['result']==expected
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env={**os.environ,'PYTHONPATH':str(Path('src').resolve())})) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply=await session.call_tool('component_preset_apply',payload)
+            assert not reply.isError and decode_result(reply)==expected
+            bad=copy.deepcopy(item);bad['parameters']['length_mm']=400
+            assert (await session.call_tool('component_preset_apply',{**payload,'preset':bad})).isError
+            part.write_text(json.dumps(bad));assert cli('component-apply',source,part,'--slot','rack_load').returncode==2
     assert json.loads(source.read_text())==project

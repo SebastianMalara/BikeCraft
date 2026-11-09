@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -31,6 +31,8 @@ const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const slotName = id => id.startsWith("cable_stop:") ? id.slice("cable_stop:".length) : id.startsWith("cable_port:") ? id.slice("cable_port:".length) : id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Added generic rack load position assumptions; review the load placement.", "library.warning.rackLoadDefaults"],
+  ["Generic rack load envelope only; restraint, capacity and compatibility are not verified.", "library.warning.rackLoad"],
   ["Generic cable housing stop envelope; mounting and compatibility are not verified.", "library.warning.cableStop"],
   ["Generic cable port envelope; mounting and compatibility are not verified.", "library.warning.cablePort"],
   ["Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.", "library.warning.hubRear"],
@@ -77,6 +79,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Rack load must remain within the rack deck. Adjust the load position or dimensions.", "library.error.rackLoadSupport"],
   ["Configure the selected cable stop before applying a preset.", "library.cableStop.noTarget"],
   ["Configure the selected cable port before applying a preset.", "library.cablePort.noTarget"],
   ["Front hub OLD differs from fork hub OLD", "library.error.hubFrontOld"],
@@ -177,7 +180,7 @@ function reviewRow(path, description, evidence) {
   value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
-    const note = evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
+    const note = evidence.note === "Generic rack load envelope; restraint, capacity and compatibility are not verified." ? text("library.warning.rackLoad") : evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
       ? text("library.evidenceExtracted")
       : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         ? text("library.bbShell.note") : evidence.note;
@@ -466,6 +469,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     if (!personal && preset.id === "generic-bb-shell" && preset.revision === 1) return text("library.builtin.bbShell");
     if (!personal && preset.id === "generic-power-housing" && preset.revision === 1) return text("library.builtin.powerHousing");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
+    if (!personal && preset.id === "generic-rack-load" && preset.revision === 1) return text("library.builtin.rackLoad");
     if (!personal && preset.id === "generic-cable-stop" && preset.revision === 1) return text("library.builtin.cableStop");
     if (!personal && preset.id === "generic-cable-port" && preset.revision === 1) return text("library.builtin.cablePort");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");

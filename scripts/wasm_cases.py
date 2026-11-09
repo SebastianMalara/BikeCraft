@@ -443,7 +443,7 @@ def main():
         elif preset['family'] == 'rear_dropout':
             target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
         else:
-            target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
+            target = pannier_rack['result']['document'] if preset['family'] in ('pannier','rack_load') else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
     bb_preset = copy.deepcopy(next(p for p in library['presets'] if p['id']=='generic-bb-shell'))
     bb_preset['parameters'].update(bb_width=73, bb_od=42, bb_bore=38)
@@ -467,6 +467,10 @@ def main():
     bad_axle = copy.deepcopy(hub)
     bad_axle['parameters'].update(hub_diameter_mm=50,axle_diameter_mm=dropout_doc['geometry']['rear_triangle']['dropouts']['axle_diameter_mm']+1)
     add('library-hub-rear-incompatible-axle', 'component.apply', {'document':dropout_doc,'slot':'hub_rear','preset':bad_axle})
+    rack_load = copy.deepcopy(next(p for p in library['presets'] if p['id']=='generic-rack-load'))
+    add('library-rack-load-no-rack','component.apply',{'document':road,'slot':'rack_load','preset':rack_load})
+    oversized = copy.deepcopy(rack_load); oversized['parameters']['length_mm'] = 400
+    add('library-rack-load-overhang','component.apply',{'document':pannier_rack['result']['document'],'slot':'rack_load','preset':oversized})
     sleeve_preset = next(p for p in library['presets'] if p['id']=='generic-seat-sleeve')
     sleeve_doc = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}})['result']['document']
     add('library-sleeve-preserve-placement','component.apply',{'document':sleeve_doc,'slot':'seat_sleeve_lower','preset':sleeve_preset})

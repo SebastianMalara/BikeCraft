@@ -990,3 +990,24 @@ def test_cable_stop_preset_preserves_routes_and_type(engine):
     assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='missing_target'
     removed=call(engine,'assembly.cables',{'document':result,'changes':{'guides':[guides[1]],'routes':[]}})['document']
     assert slot not in removed.get('component_presets',{})
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rack_load_preset_preserves_pose_and_rejects_overhang(engine):
+    item=preset('rack_load')
+    call(engine,'component.apply',{'document':frame(),'slot':'rack_load','preset':item},ok=False)
+    rack=call(engine,'assembly.rack',{'document':frame(),'changes':{'deck_length_mm':300,'deck_width_mm':125}})['document']
+    source=call(engine,'assembly.cargo',{'document':rack,'changes':{'rack_load':{'length_mm':200,'width_mm':80,'height_mm':140,'offset_mm':20,'lateral_mm':10}}})['document']
+    original=copy.deepcopy(source)
+    applied=call(engine,'component.apply',{'document':source,'slot':'rack_load','preset':item})['document']
+    assert source==original and applied['rack']==source['rack']
+    assert applied['cargo']['rack_load']=={'length_mm':240.0,'width_mm':100.0,'height_mm':120.0,'offset_mm':20.0,'lateral_mm':10.0}
+    assert call(engine,'component.inspect',{'document':applied})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':applied,'slot':'rack_load','id':'copy','name':'Copy'})['preset']
+    assert extracted['parameters']==item['parameters'] and extracted['evidence']==item['evidence']
+    assert call(engine,'document.normalize',{'document':applied})['document']['component_presets']['rack_load']==item
+    overhanging=copy.deepcopy(item);overhanging['revision']+=1;overhanging['parameters']['length_mm']=400
+    call(engine,'component.apply',{'document':applied,'slot':'rack_load','preset':overhanging},ok=False)
+    assert applied['cargo']['rack_load']['length_mm']==240
+    offdeck=call(engine,'assembly.cargo',{'document':rack,'changes':{'rack_load':{'offset_mm':250}}})['document']
+    call(engine,'component.apply',{'document':offdeck,'slot':'rack_load','preset':item},ok=False)

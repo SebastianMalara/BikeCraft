@@ -3653,4 +3653,9 @@ export const spanish = {
   "library.cableStop.choose": "Elegir un tope de funda",
   "library.cableStop.noTarget": "Configurar primero un tope de funda",
   "library.warning.cableStop": "Envolvente genérica del tope de funda. Comprobar montaje y compatibilidad.",
+  "library.family.rack_load": "Carga del portaequipajes",
+  "library.builtin.rackLoad": "Carga genérica del portaequipajes",
+  "library.warning.rackLoadDefaults": "Posición genérica de carga añadida. Revisar la ubicación.",
+  "library.warning.rackLoad": "Envolvente genérica: sujeción, capacidad y compatibilidad sin verificar.",
+  "library.error.rackLoadSupport": "La carga debe quedar dentro de la plataforma. Ajustar posición o dimensiones.",
 };

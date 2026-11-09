@@ -324,6 +324,19 @@
       "generator_version": "cargo-0.2.0"
     },
     {
+      "family": "rack_load",
+      "label": "Carico portapacchi",
+      "slots": [
+        "rack_load"
+      ],
+      "parameter_fields": [
+        "length_mm",
+        "width_mm",
+        "height_mm"
+      ],
+      "generator_version": "cargo-0.2.0"
+    },
+    {
       "family": "rear_derailleur",
       "label": "Deragliatore posteriore",
       "slots": [
@@ -1640,6 +1653,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rack-load",
+      "revision": 1,
+      "name": "Carico generico portapacchi",
+      "family": "rack_load",
+      "generator_version": "cargo-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 240.0,
+        "width_mm": 100.0,
+        "height_mm": 120.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rack load envelope; restraint, capacity and compatibility are not verified."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rack load envelope; restraint, capacity and compatibility are not verified."
+        },
+        "/parameters/height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rack load envelope; restraint, capacity and compatibility are not verified."
         }
       }
     },

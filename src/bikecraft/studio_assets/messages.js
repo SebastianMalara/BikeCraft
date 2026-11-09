@@ -3653,4 +3653,9 @@ export const messages = {
   "library.cableStop.choose": {"it": "Scegli un fermaguaina", "en": "Choose a housing stop"},
   "library.cableStop.noTarget": {"it": "Configura prima un fermaguaina", "en": "First configure a housing stop"},
   "library.warning.cableStop": {"it": "Inviluppo generico del fermaguaina. Verifica montaggio e compatibilità.", "en": "Generic housing stop envelope. Check mounting and compatibility."},
+  "library.family.rack_load": {"it": "Carico portapacchi", "en": "Rack load"},
+  "library.builtin.rackLoad": {"it": "Carico generico portapacchi", "en": "Generic rack load"},
+  "library.warning.rackLoadDefaults": {"it": "Posizione generica del carico aggiunta. Verifica la collocazione.", "en": "Generic load position added. Review placement."},
+  "library.warning.rackLoad": {"it": "Inviluppo generico: fissaggio, portata e compatibilità non verificati.", "en": "Generic envelope: restraint, load capacity and compatibility are not verified."},
+  "library.error.rackLoadSupport": {"it": "Il carico deve restare entro il piano del portapacchi. Correggi posizione o dimensioni.", "en": "The load must remain within the rack deck. Adjust position or dimensions."},
 };
