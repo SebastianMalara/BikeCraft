@@ -6,7 +6,11 @@ const base=process.env.BIKECRAFT_PILOT_URL||'http://127.0.0.1:8776';
 async function exercise(page,kind,width){
  const errors=[],workers=[];page.on('pageerror',e=>errors.push(e.message));page.on('worker',w=>workers.push(new URL(w.url()).pathname));
  await page.addInitScript(()=>{
-  document.addEventListener('bikecraft:preview',({detail})=>window.__preview=detail);
+  window.__previewCount=0;
+  document.addEventListener('bikecraft:preview',({detail})=>{
+   window.__preview=detail;
+   window.__previewCount++;
+  });
   const Native=window.Worker;window.__operations=[];window.__hold=false;window.__release=()=>{window.__held?.();window.__held=null;};
   window.Worker=class extends Native {
    postMessage(packet,...rest){if(packet.payload?.operation==='project.geometry'){this.target=packet.id;window.__operations.push(packet.payload.payload?.changes);}super.postMessage(packet,...rest);}
@@ -17,7 +21,17 @@ async function exercise(page,kind,width){
  });
  await page.goto(base+(kind==='leptos'?'/?leptos_sleeve=1':'/'));await page.locator('#save:enabled').waitFor();
  if(kind==='leptos')await page.waitForFunction(()=>document.documentElement.dataset.leptosSleeve==='ready');
- await page.locator('#panel-tubes > summary').press('Enter');await page.locator('#tube-member').selectOption('seat_tube');await page.locator('#seat-sleeve-entry > summary').press('Enter');
+ const openDetails=async selector=>{
+  const details=page.locator(selector);
+  if(!await details.evaluate(element=>element.open))await details.locator(':scope > summary').press('Enter');
+  await page.locator(`${selector}[open]`).waitFor();
+ };
+ const selectSeatTube=async()=>{
+  await openDetails('#panel-tubes');
+  await page.locator('#tube-member').selectOption('seat_tube');
+  await openDetails('#seat-sleeve-entry');
+ };
+ await selectSeatTube();
  const standard=page.locator('#seat-sleeve-dialog'),pilot=page.locator('dialog.leptos-sleeve-dialog'),dialog=kind==='leptos'?pilot:standard;
  const entry=side=>page.locator(side==='upper'?'#seat-sleeve-edit':'#seat-sleeve-edit-lower');
  const title=side=>side==='upper'?'Manicotto superiore del piantone':'Manicotto inferiore del piantone';
@@ -37,8 +51,11 @@ async function exercise(page,kind,width){
  await page.locator('#undo-edit').press('Enter');await page.waitForFunction(()=>!window.__preview.document.geometry.seat_sleeve_lower);assert.equal(await page.evaluate(()=>window.__preview.document.geometry.seat_sleeve.length_mm),65);
  await page.locator('#redo-edit').press('Enter');await page.waitForFunction(()=>window.__preview.document.geometry.seat_sleeve_lower?.length_mm===50);
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);const buffer=await require('node:fs/promises').readFile(await download.path());
- await page.locator('#file').setInputFiles({name:'both.json',mimeType:'application/json',buffer});await page.waitForFunction(()=>document.querySelector('#undo-edit').disabled && window.__preview.document.geometry.seat_sleeve_lower?.length_mm===50);
- await page.locator('#panel-tubes > summary').press('Enter');await page.locator('#tube-member').selectOption('seat_tube');await page.locator('#seat-sleeve-entry > summary').press('Enter');
+ const beforeReopen=await page.evaluate(()=>window.__previewCount);
+ await page.locator('#file').setInputFiles({name:'both.json',mimeType:'application/json',buffer});
+ await page.waitForFunction(count=>window.__previewCount>count && document.querySelector('#undo-edit').disabled &&
+  !document.querySelector('#save').disabled && window.__preview.document.geometry.seat_sleeve_lower?.length_mm===50,beforeReopen);
+ await selectSeatTube();
  await open('lower');assert.equal(await length().inputValue(),'50');await advanced().press('Enter');assert.equal(await setback().inputValue(),'15');
  if(kind==='leptos'&&width===390){const out=process.env.BIKECRAFT_UX_ARTIFACTS||path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'lower-sleeve-390.png')});}
  await dialog.getByRole('button',{name:'Rimuovi manicotto'}).press('Enter');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>!window.__preview.document.geometry.seat_sleeve_lower);

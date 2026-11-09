@@ -11,7 +11,11 @@ const base=process.env.BIKECRAFT_PILOT_URL||'http://127.0.0.1:8776';
   const page=zoom?context.pages()[0]:await context.newPage(),errors=[],workers=[];page.on('pageerror',e=>errors.push(e.message));page.on('worker',w=>workers.push(w.url()));
   if(process.argv.includes('--large-text'))await page.addInitScript(()=>localStorage.setItem('bikecraft:preferences:v1',JSON.stringify({preferences_version:1,large_text:true})));
   await page.addInitScript(()=>{
-   document.addEventListener('bikecraft:preview',({detail})=>window.__preview=detail);
+   window.__previewCount=0;
+   document.addEventListener('bikecraft:preview',({detail})=>{
+    window.__preview=detail;
+    window.__previewCount++;
+   });
    const Native=window.Worker;window.__hold=false;window.__fail=false;window.__release=()=>{window.__held?.();window.__held=null;};
    window.Worker=class extends Native {
     postMessage(packet,...rest){if(packet.payload?.operation==='project.geometry')this.target=packet.id;super.postMessage(packet,...rest);}
@@ -60,9 +64,15 @@ const base=process.env.BIKECRAFT_PILOT_URL||'http://127.0.0.1:8776';
   await open();await len().fill('75');await apply().press('Enter');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>window.__preview.document.geometry.seat_sleeve?.length_mm===75);
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const buffer=await require('node:fs/promises').readFile(await download.path());
+  const beforeReopen=await page.evaluate(()=>window.__previewCount);
   await page.locator('#file').setInputFiles({name:'saved.json',mimeType:'application/json',buffer});
-  await page.waitForFunction(()=>document.querySelector('#undo-edit').disabled && window.__preview.document.geometry.seat_sleeve?.length_mm===75);
-  await page.locator('#panel-tubes > summary').press('Enter');await page.locator('#tube-member').selectOption('seat_tube');await page.locator('#seat-sleeve-entry > summary').press('Enter');
+  await page.waitForFunction(count=>window.__previewCount>count && document.querySelector('#undo-edit').disabled &&
+   !document.querySelector('#save').disabled && window.__preview.document.geometry.seat_sleeve?.length_mm===75,beforeReopen);
+  for(const selector of ['#panel-tubes','#seat-sleeve-entry']){
+   const details=page.locator(selector);
+   if(!await details.evaluate(element=>element.open))await details.locator(':scope > summary').press('Enter');
+   if(selector==='#panel-tubes')await page.locator('#tube-member').selectOption('seat_tube');
+  }
   await open();assert.equal(await len().inputValue(),'75');
   await dialog.getByRole('button',{name:'Rimuovi manicotto'}).press('Enter');await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>!window.__preview.document.geometry.seat_sleeve);
