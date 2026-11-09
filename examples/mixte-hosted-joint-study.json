@@ -1,0 +1,138 @@
+{
+  "name": "Studio mixte con attacchi nominali ai foderi",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": true,
+    "extra_tubes": [
+      {
+        "id": "longherone-left",
+        "start": {
+          "tube": "head_tube",
+          "fraction": 0.45
+        },
+        "end": {
+          "tube": "joint:mixte-left",
+          "fraction": 0
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "longherone-drive",
+        "start": {
+          "tube": "head_tube",
+          "fraction": 0.45
+        },
+        "end": {
+          "tube": "rear_chain_drive",
+          "fraction": 0.65
+        },
+        "diameter_mm": 20,
+        "wall_mm": 1
+      },
+      {
+        "id": "cross-left",
+        "start": {
+          "tube": "seat_tube",
+          "fraction": 0.6
+        },
+        "end": {
+          "tube": "joint:mixte-left",
+          "fraction": 0
+        },
+        "diameter_mm": 16,
+        "wall_mm": 0.8
+      }
+    ],
+    "joints": [
+      {
+        "id": "mixte-left",
+        "host": {
+          "tube": "rear_chain_left",
+          "fraction": 0.65
+        }
+      }
+    ]
+  },
+  "rear_triangle": {
+    "dropouts": {
+      "mode": "fixed",
+      "left_reference_y_mm": 71.0,
+      "drive_reference_y_mm": -71.0,
+      "plate_length_mm": 45.0,
+      "plate_height_mm": 30.0,
+      "plate_thickness_mm": 8.0,
+      "axle_diameter_mm": 12.0,
+      "slider_min_mm": 0.0,
+      "slider_max_mm": 0.0,
+      "slider_position_mm": 0.0
+    },
+    "stays": {
+      "chain_left": {
+        "diameter_mm": 19.0,
+        "wall_mm": 0.9,
+        "start_offset_mm": [
+          -15.0,
+          26.0,
+          0.0
+        ],
+        "end_offset_mm": [
+          18.0,
+          0.0,
+          0.0
+        ],
+        "bends": []
+      },
+      "chain_drive": {
+        "diameter_mm": 19.0,
+        "wall_mm": 0.9,
+        "start_offset_mm": [
+          -15.0,
+          -26.0,
+          0.0
+        ],
+        "end_offset_mm": [
+          18.0,
+          0.0,
+          0.0
+        ],
+        "bends": []
+      },
+      "seat_left": {
+        "diameter_mm": 16.0,
+        "wall_mm": 0.8,
+        "start_offset_mm": [
+          5.0,
+          14.3,
+          -20.0
+        ],
+        "end_offset_mm": [
+          18.0,
+          0.0,
+          0.0
+        ],
+        "bends": []
+      },
+      "seat_drive": {
+        "diameter_mm": 16.0,
+        "wall_mm": 0.8,
+        "start_offset_mm": [
+          5.0,
+          -14.3,
+          -20.0
+        ],
+        "end_offset_mm": [
+          18.0,
+          0.0,
+          0.0
+        ],
+        "bends": []
+      }
+    }
+  }
+}

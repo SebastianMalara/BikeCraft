@@ -1245,3 +1245,12 @@ avviare la build conserva il profilo senza alterare il progetto corrente.
 Il valore è dichiarato alla creazione del documento da CLI o MCP. Verificati
 recupero da errore, tastiera e reflow desktop, 390 e 720 px; screen reader
 non verificato.
+
+### Nodo nominale su membro
+
+Nell'editor della topologia, il riferimento di un nodo offre anche un membro
+modellato: in questo caso si mostra la posizione percentuale e si nascondono i
+campi XYZ. L'aiuto distingue la connessione nominale da un attacco fisico.
+Un ciclo viene respinto mantenendo aperto il dialogo per correggerlo. Provati
+apertura e salvataggio, recupero, tastiera, desktop, 390/720 px e zoom Chrome
+al 200%; screen reader non verificato.

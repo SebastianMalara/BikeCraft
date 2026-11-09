@@ -78,6 +78,11 @@ def main():
         'seating_changes':{'independent_fit_datum':{'origin_mm':[100,30,600],'axis':[-.5,0,1]}}})
     add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
     add('connectivity-mixte-rear-stays', 'frame.connectivity', {'document':documents['mixte_rear_stay']})
+    hosted_mixte = json.loads((ROOT / 'examples/mixte-hosted-joint-study.json').read_text())
+    hosted_beam = json.loads((ROOT / 'examples/beam-hosted-joint-study.json').read_text())
+    add('hosted-mixte-solve', 'frame.solve', {'document':hosted_mixte})
+    add('hosted-mixte-connectivity', 'frame.connectivity', {'document':hosted_mixte})
+    add('hosted-beam-assembly', 'assembly.solve', {'document':hosted_beam['reference_assembly']})
     missing_rear_host = copy.deepcopy(rear_host)
     del missing_rear_host['rear_triangle']
     add('rear-chain-host-missing', 'frame.solve', {'document':missing_rear_host})
@@ -1481,6 +1486,10 @@ def main():
                for link in rear_host_links):
         raise RuntimeError('The declared rear-chain host is missing from the nominal graph')
     mixte_links = by_label['connectivity-mixte-rear-stays']['result']['connections']
+    hosted_links = by_label['hosted-mixte-connectivity']['result']['connections']
+    if not any({link['a'],link['b']} == {'extra_tube_cross-left','rear_chain_left'}
+               and link['basis'] == 'declared_hosted_joint:joint:mixte-left' for link in hosted_links):
+        raise RuntimeError('The hosted joint is missing its modeled host connection')
     for side in ('left', 'drive'):
         expected_link = {f'extra_tube_longherone-{side}', f'rear_chain_{side}'}
         if not any({link['a'], link['b']} == expected_link for link in mixte_links):

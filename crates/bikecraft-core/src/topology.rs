@@ -38,7 +38,10 @@ pub struct ExtraTube {
 #[serde(deny_unknown_fields)]
 pub struct NominalJoint {
     id: String,
-    position_mm: [f64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    position_mm: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    host: Option<Attachment>,
     #[serde(default, skip_serializing_if = "JointReference::is_bb")]
     reference: JointReference,
 }
@@ -99,10 +102,18 @@ impl FrameTopology {
                     .id
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-                || !joint
-                    .position_mm
-                    .iter()
-                    .all(|x| x.is_finite() && x.abs() <= 10000.)
+                || joint.position_mm.is_some() == joint.host.is_some()
+                || joint.position_mm.is_some_and(|position| {
+                    !position.iter().all(|x| x.is_finite() && x.abs() <= 10000.)
+                })
+                || joint.host.as_ref().is_some_and(|host| {
+                    !joint.reference.is_bb()
+                        || host.tube == "rear_axle"
+                        || host.tube.starts_with("joint:")
+                        || !(0. ..=1.).contains(&host.fraction)
+                        || (self.omit_top_tube && host.tube == "top_tube")
+                        || (self.omit_down_tube && host.tube == "down_tube")
+                })
                 || !joint_ids.insert(joint.id.as_str())
             {
                 return Err(CoreError::validation(
@@ -145,6 +156,15 @@ impl FrameTopology {
                 }
             }
         }
+        for joint in &self.joints {
+            if let Some(host) = &joint.host {
+                if !STANDARD_HOSTS.contains(&host.tube.as_str()) && !ids.contains(&host.tube) {
+                    return Err(CoreError::validation(
+                        "Hosted joint requires an available modeled member",
+                    ));
+                }
+            }
+        }
         self.resolution_order().map(|_| ())
     }
 
@@ -179,9 +199,21 @@ impl FrameTopology {
             .map(|joint| format!("joint:{}", joint.id))
             .collect();
         let mut ready = BTreeSet::from(STANDARD_HOSTS);
-        ready.extend(joint_hosts.iter().map(String::as_str));
         let mut order = Vec::with_capacity(self.extra_tubes.len());
         while order.len() < self.extra_tubes.len() {
+            let resolved_joints: Vec<&str> = self
+                .joints
+                .iter()
+                .zip(&joint_hosts)
+                .filter(|(joint, _)| {
+                    joint
+                        .host
+                        .as_ref()
+                        .is_none_or(|host| ready.contains(host.tube.as_str()))
+                })
+                .map(|(_, name)| name.as_str())
+                .collect();
+            ready.extend(resolved_joints);
             let Some((index, tube)) = self.extra_tubes.iter().enumerate().find(|(_, tube)| {
                 !ready.contains(tube.id.as_str())
                     && ready.contains(tube.start.tube.as_str())
@@ -203,16 +235,26 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
-                if let Some(id) = anchor.tube.strip_prefix("joint:") {
+                let anchor = if let Some(id) = anchor.tube.strip_prefix("joint:") {
                     let joint = self
                         .joints
                         .iter()
                         .find(|joint| joint.id == id)
                         .ok_or_else(|| CoreError::geometry("Missing nominal joint"))?;
-                    let origin =
-                        crate::interfaces::vector(&frame["points"][joint.reference.point_name()])?;
-                    return Ok(std::array::from_fn(|i| origin[i] + joint.position_mm[i]));
-                }
+                    if let Some(host) = &joint.host {
+                        host
+                    } else {
+                        let origin = crate::interfaces::vector(
+                            &frame["points"][joint.reference.point_name()],
+                        )?;
+                        let offset = joint
+                            .position_mm
+                            .ok_or_else(|| CoreError::geometry("Missing joint coordinates"))?;
+                        return Ok(std::array::from_fn(|i| origin[i] + offset[i]));
+                    }
+                } else {
+                    anchor
+                };
                 if matches!(
                     anchor.tube.as_str(),
                     "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"

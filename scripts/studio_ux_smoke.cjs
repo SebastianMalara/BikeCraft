@@ -8935,6 +8935,32 @@ async function exerciseRelativeJointLoop(page) {
   assert.deepEqual(reopened.document.geometry.topology,moved.document.geometry.topology);
 }
 
+async function exerciseHostedJoint(page) {
+  const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-hosted-joint-study.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail=page.locator('#topology-details');
+  if (!await detail.evaluate(el=>el.open)) await detail.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const dialog=page.locator('#topology-dialog'), joints=dialog.locator('#topology-joints').locator('xpath=..');
+  if (!await joints.evaluate(el=>el.open)) await joints.locator('summary').press('Enter');
+  const row=dialog.locator('[data-joint-id="mixte-left"]'), reference=row.locator('[name="reference"]');
+  assert.equal(await reference.inputValue(),'member:rear_chain_left');
+  assert.equal(await row.locator('[name="joint_fraction"]').inputValue(),'65');
+  await reference.selectOption('member:cross-left');
+  await dialog.getByRole('button',{name:'Applica topologia'}).press('Enter');
+  await dialog.locator('#topology-error').waitFor({state:'visible'});
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),loaded.document);
+  await reference.selectOption('member:rear_chain_left');
+  await row.locator('[name="joint_fraction"]').fill('50');
+  const changed=await editAndReadPreview(page,()=>dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.deepEqual(changed.document.geometry.topology.joints[0].host,{tube:'rear_chain_left',fraction:.5});
+  await assertNoHorizontalOverflow(page);
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer=await fs.readFile(await file.path());
+  const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'hosted.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.geometry.topology,changed.document.geometry.topology);
+}
+
 async function exerciseRearChainHost(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -10924,6 +10950,7 @@ async function run() {
     const focusedStudy = process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
+      : process.argv.includes('--hosted-joint-only') ? exerciseHostedJoint
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-bucket-only') ? exerciseBakfietsStudyDocument

@@ -28,12 +28,17 @@ JointCoordinate = Annotated[float, Field(strict=True)]
 
 class NominalJoint(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,23}$')
-    position_mm: tuple[JointCoordinate, JointCoordinate, JointCoordinate]
+    position_mm: tuple[JointCoordinate, JointCoordinate, JointCoordinate] | None = Field(default=None, exclude_if=lambda value: value is None)
+    host: Attachment | None = Field(default=None, exclude_if=lambda value: value is None)
     reference: Literal["bb", "head_bottom", "head_top", "seat_top", "rear_axle"] = Field(default="bb", exclude_if=lambda value: value == "bb")
 
     @model_validator(mode="after")
     def bounded_coordinates(self):
-        if any(abs(x) > 10000 for x in self.position_mm):
+        if (self.position_mm is None) == (self.host is None):
+            raise ValueError("Nominal joint requires either XYZ coordinates or a member host")
+        if self.host is not None and (self.reference != "bb" or self.host.tube == "rear_axle" or self.host.tube.startswith("joint:")):
+            raise ValueError("Hosted joint requires a modeled member, without a datum reference")
+        if self.position_mm is not None and any(abs(x) > 10000 for x in self.position_mm):
             raise ValueError("Nominal joint coordinates must lie within 10000 mm of BB")
         return self
 
@@ -58,6 +63,11 @@ class FrameTopology(StrictModel):
                 raise ValueError('Invalid extra tube section or identical host tubes')
             if (self.omit_top_tube and 'top_tube' in hosts) or (self.omit_down_tube and 'down_tube' in hosts):
                 raise ValueError('Extra tube requires an available host and a fraction from 0 to 1')
+        for joint in self.joints:
+            if joint.host and (joint.host.tube not in (STANDARD_HOSTS - {'rear_axle'}) | ids
+                    or (self.omit_top_tube and joint.host.tube == 'top_tube')
+                    or (self.omit_down_tube and joint.host.tube == 'down_tube')):
+                raise ValueError('Hosted joint requires an available modeled member')
         self.resolution_order()
         return self
 
@@ -70,9 +80,10 @@ class FrameTopology(StrictModel):
                 if anchor.tube not in STANDARD_HOSTS and anchor.tube not in members:
                     raise ValueError(f'Extra tube {tube.id} references missing host {anchor.tube}')
 
-        ready = STANDARD_HOSTS | {'joint:' + joint.id for joint in self.joints}
+        ready = set(STANDARD_HOSTS)
         order = []
         while len(order) < len(members):
+            ready.update('joint:' + joint.id for joint in self.joints if joint.host is None or joint.host.tube in ready)
             tube = next((tube for tube in self.extra_tubes
                          if tube.id not in ready and {tube.start.tube, tube.end.tube} <= ready), None)
             if tube is None:
@@ -88,11 +99,12 @@ def resolve_extra_tubes(topology, geometry, spec):
     from .tubing import _at
 
     members = {}
-    joints = {'joint:' + joint.id: [a+b for a,b in zip(geometry['points'][joint.reference], joint.position_mm)] for joint in topology.joints}
+    joints = {'joint:' + joint.id: joint for joint in topology.joints}
 
     def position(anchor):
         if anchor.tube in joints:
-            return list(joints[anchor.tube])
+            joint = joints[anchor.tube]
+            return position(joint.host) if joint.host else [a+b for a,b in zip(geometry['points'][joint.reference], joint.position_mm)]
         if anchor.tube in {'rear_chain_left', 'rear_chain_drive', 'rear_seat_left', 'rear_seat_drive'}:
             stay = geometry.get('rear_triangle', {}).get('stays', {}).get(anchor.tube.removeprefix('rear_'))
             segments = stay.get('segments', []) if stay else []

@@ -61,6 +61,32 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     add.disabled = rows.childElementCount >= 8;
     addJoint.disabled = joints.childElementCount >= 8;
     const members = [...rows.children].map(row => row.dataset.extraTubeId);
+    for (const row of joints.children) {
+      const field = row.querySelector('[name="reference"]');
+      const selected = field.value || field.dataset.initialReference || "bb";
+      field.replaceChildren();
+      for (const [id, key] of [["bb", "shop.pointLabels.bb_center"], ["head_bottom", "shop.pointLabels.head_lower"],
+        ["head_top", "shop.pointLabels.head_upper"], ["seat_top", "shop.pointLabels.seat_top"],
+        ["rear_axle", "shop.pointLabels.rear_axle"]]) field.add(localizedOption(key,id));
+      for (const host of [...hosts.filter(host => host !== "rear_axle"), ...members]) {
+        const rear = host.startsWith("rear_chain_") || host.startsWith("rear_seat_");
+        const value = "member:" + host;
+        const option = rear && host !== "rear_chain_left"
+          ? localizedOption("topology.straightRearHost", value, {member:text("rear.part." + host.slice(5))})
+          : hosts.includes(host)
+            ? localizedOption(host === "bb_shell" ? "topology.bbShellAxis" : host === "rear_chain_left" ? "topology.rearChainHost" : "tube.role." + host, value)
+            : localizedOption("topology.tube", value, {id:host});
+        option.disabled = (host === "top_tube" && omit.checked) || (host === "down_tube" && omitDown.checked) || (rear && !rearHostAvailable(host));
+        field.add(option);
+      }
+      if (![...field.options].some(option => option.value === selected)) {
+        const option=localizedOption("topology.missingHost", selected, {id:selected}); option.disabled=true; field.add(option);
+      }
+      field.value=selected; delete field.dataset.initialReference;
+      const hosted=selected.startsWith("member:");
+      for (const input of row.querySelectorAll('[data-joint-coordinate]')) {input.disabled=hosted; input.closest("label").hidden=hosted;}
+      const fraction=row.querySelector('[name="joint_fraction"]'); fraction.disabled=!hosted; fraction.closest("label").hidden=!hosted;
+    }
     for (const field of rows.querySelectorAll("select")) {
       const selected = field.value || field.dataset.initialHost;
       const ownId = field.closest(".tube-row").dataset.extraTubeId;
@@ -102,14 +128,17 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     fields.className = "input-grid tube-edit-grid";
     const reference = document.createElement("select");
     reference.name = "reference";
-    for (const [id, key] of [["bb", "shop.pointLabels.bb_center"], ["head_bottom", "shop.pointLabels.head_lower"],
-      ["head_top", "shop.pointLabels.head_upper"], ["seat_top", "shop.pointLabels.seat_top"],
-      ["rear_axle", "shop.pointLabels.rear_axle"]]) reference.add(localizedOption(key, id));
-    reference.value = joint.reference ?? "bb";
+    reference.dataset.initialReference = joint.host ? "member:" + joint.host.tube : (joint.reference ?? "bb");
+    reference.addEventListener("change", update);
     fields.append(label("topology.jointReference", reference));
     for (const [index, axis] of ["X", "Y", "Z"].entries()) {
-      fields.append(label("topology.joint" + axis, number(axis, joint.position_mm[index], -10000, 10000)));
+      const input=number(axis, joint.position_mm?.[index] ?? 0, -10000, 10000);
+      input.dataset.jointCoordinate="true";
+      fields.append(label("topology.joint" + axis, input));
     }
+    const fraction=number("joint_fraction", Number(((joint.host?.fraction ?? .5)*100).toFixed(10)), 0, 100);
+    fraction.dataset.originalFraction=joint.host?.fraction ?? .5; fraction.defaultValue=fraction.value;
+    fields.append(label("topology.jointHostPosition", fraction));
     const remove = document.createElement("button");
     remove.type = "button";
     bindMessage(remove, "topology.removeJoint", {id:joint.id});
@@ -215,9 +244,17 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     const extra_tubes = [...rows.children].map(read);
     const nominalJoints = [...joints.children].map(row => {
       const reference = row.querySelector('[name="reference"]').value;
-      return {id:row.dataset.jointId, position_mm:[...row.querySelectorAll("input")].map(input => input.valueAsNumber),
+      if (reference.startsWith("member:")) {
+        const fraction=row.querySelector('[name="joint_fraction"]');
+        return {id:row.dataset.jointId, host:{tube:reference.slice(7), fraction:fraction.value===fraction.defaultValue ? Number(fraction.dataset.originalFraction) : fraction.valueAsNumber/100}};
+      }
+      return {id:row.dataset.jointId, position_mm:[...row.querySelectorAll('[data-joint-coordinate]')].map(input => input.valueAsNumber),
         ...(reference !== "bb" && {reference})};
     });
+    for (const row of joints.children) {
+      const field=row.querySelector('[name="reference"]');
+      if (field.selectedOptions[0]?.disabled) {showError(text("topology.reassignHost"));field.focus();return;}
+    }
     for (const [index, tube] of extra_tubes.entries()) {
       const fields = [...rows.children[index].querySelectorAll("select")];
       const unavailable = fields.find(field => field.selectedOptions[0]?.disabled);

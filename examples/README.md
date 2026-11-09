@@ -21,3 +21,7 @@ distinti. [Limiti e prova indipendente](../docs/specs/frame-topology.md#mixte-mo
 `beam-plate-path-study.json`: studio beam con percorso nominale tra sterzo e
 movimento centrale attraverso una piastra posteriore dichiarata. La prova
 riguarda la connettività nominale. [Limiti](../docs/specs/beam-study.md#percorso-nominale-attraverso-una-piastra).
+
+`mixte-hosted-joint-study.json` e `beam-hosted-joint-study.json`: due studi
+sintetici con nodo nominale sull'asse di un membro, senza affermazioni su
+saldatura, compatibilità o costruibilità.

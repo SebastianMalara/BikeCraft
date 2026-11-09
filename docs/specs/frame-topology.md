@@ -256,3 +256,39 @@ Non sono state dimostrate le connessioni fisiche, la compatibilità dei freni,
 le interferenze, la resistenza o la costruibilità. La fixture amplia
 l'inventario geometrico, ma non chiude il criterio delle fixture fisiche
 complete. [Test](../../tests/test_mixte_mounted_assembly.py)
+
+### Nodo sull'asse di un membro
+
+Un nodo nominale può essere dichiarato sull'asse di un membro modellato,
+anziché con XYZ rispetto a un datum astratto. L'oggetto `host` indica il
+membro e una frazione da 0 a 1: ad esempio
+`{"id":"nodo", "host":{"tube":"rear_chain_left","fraction":0.65}}`.
+I tubi che usano `joint:nodo` seguono quella posizione quando cambia l'ospite.
+La dichiarazione connette nominalmente il membro e i tubi nel rapporto di
+connettività; il nodo resta sulla centrolinea e non prova contatto, taglio o
+saldatura. Non è ammesso `rear_axle`, che resta un datum astratto. Gli ospiti
+posteriori devono essere foderi dichiarati diritti; ospiti mancanti, omessi
+o dipendenze cicliche sono respinti atomicamente.
+
+La [fixture mixte](../../examples/mixte-hosted-joint-study.json) collega due
+tubi allo stesso punto di un fodero. La [fixture beam](../../examples/beam-hosted-joint-study.json)
+fa seguire due tubi allo stesso nodo sul tubo portante; il controllo del
+percorso beam usa quella connessione. Entrambe sono state costruite in CAD e
+riaperte in nativo e STEP. Un [testimone FreeCAD](../harnesses/hosted-joint-freecad.py)
+misura indipendentemente cilindri e sovrapposizioni grezze; queste non sono
+giunti realizzati. Il grafo resta limitato agli ospiti supportati e non è
+ancora un grafo generale di giunzioni fisiche.
+
+Su macOS con FreeCAD installato, dopo la build sostituire `CARTELLA` con la
+cartella CAD restituita:
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/hosted-joint-freecad.py CARTELLA /tmp/hosted-joint-freecad.json
+```
+
+In Studio, **Topologia del telaio → Nodi nominali XYZ** permette di scegliere
+un membro e la posizione percentuale; cambiare l'ospite o la posizione aggiorna
+i tubi collegati. Le vecchie dichiarazioni XYZ restano valide. [Test](../../tests/test_hosted_joint.py)

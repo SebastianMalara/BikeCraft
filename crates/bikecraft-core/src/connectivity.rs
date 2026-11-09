@@ -177,9 +177,13 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
                             .iter()
                             .find(|joint| joint["id"].as_str() == host.strip_prefix("joint:"))
                     }) {
-                        entry["joint_reference"] =
-                            joint.get("reference").cloned().unwrap_or(json!("bb"));
-                        entry["joint_offset_mm"] = joint["position_mm"].clone();
+                        if let Some(host) = joint.get("host") {
+                            entry["joint_host"] = host.clone();
+                        } else {
+                            entry["joint_reference"] =
+                                joint.get("reference").cloned().unwrap_or(json!("bb"));
+                            entry["joint_offset_mm"] = joint["position_mm"].clone();
+                        }
                     }
                 }
                 anchors.push(entry);
@@ -189,6 +193,32 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
             }
         }
         for (joint, attached) in joint_members {
+            if let Some(host) = value["joints"]
+                .as_array()
+                .and_then(|joints| {
+                    joints
+                        .iter()
+                        .find(|node| node["id"].as_str() == joint.strip_prefix("joint:"))
+                })
+                .and_then(|node| node.get("host"))
+                .and_then(|host| host["tube"].as_str())
+            {
+                let target = if members.contains_key(host) {
+                    host.to_string()
+                } else {
+                    format!("extra_tube_{host}")
+                };
+                if members.contains_key(&target) {
+                    for member in &attached {
+                        link(
+                            &mut links,
+                            member,
+                            &target,
+                            &format!("declared_hosted_joint:{joint}"),
+                        );
+                    }
+                }
+            }
             let attached: Vec<_> = attached.iter().collect();
             for (i, a) in attached.iter().enumerate() {
                 for b in &attached[i + 1..] {

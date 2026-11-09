@@ -81,6 +81,9 @@ def _validate_reference(assembly):
         for endpoint in (tube.start,tube.end):
             if endpoint.tube not in allowed:
                 raise ValueError(f'Beam study does not support host {endpoint.tube}')
+    for joint in topology.joints:
+        if joint.host and joint.host.tube not in (members | {'head_tube','bb_shell'}):
+            raise ValueError(f'Beam study does not support joint host {joint.host.tube}')
     return spec
 
 
@@ -105,6 +108,11 @@ def _beam_connectivity(spec, rear):
                 continue
             connect(member, host if host in ('head_tube','bb_shell') or host.startswith('joint:') else 'tube:'+host,
                     'shared_nominal_joint' if host.startswith('joint:') else 'declared_member_host')
+    for joint in topology.joints:
+        if joint.host:
+            host=joint.host.tube
+            connect('joint:'+joint.id, host if host in ('head_tube','bb_shell') else 'tube:'+host,
+                    'declared_hosted_joint')
     if rear:
         for connection in rear['connections']:
             connect('tube:'+connection['member'], 'dropout:'+connection['side'],
