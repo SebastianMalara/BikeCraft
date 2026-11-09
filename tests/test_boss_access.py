@@ -1,0 +1,120 @@
+"""Explicit, bounded study of modeled bottle/boss access pairs."""
+import copy
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+import pytest
+
+from bikecraft import native_runtime, reference_engine
+from bikecraft.solidcraft import decode_result
+
+
+@pytest.fixture(params=[reference_engine.execute, native_runtime.execute], ids=['reference', 'native'])
+def core(request):
+    def call(operation, payload, ok=True):
+        response = request.param({'contract_version': 1, 'operation': operation, 'payload': payload})
+        assert response['ok'] is ok, response
+        return response['result'] if ok else response
+    return call
+
+
+def fixture(core, offset=-20, equipment='bottle'):
+    document = core('project.new', {'preset':'road'})['document']
+    return core('assembly.accessories', {'document':document, 'mounts':[
+        {'id':'water','tube':'down_tube','equipment':equipment,'bottle_height_mm':60 if offset == 120 else 190,
+         'bottle_offset_mm':offset}]})['document']
+
+
+def test_boss_capsule_witness_and_unmodeled_scope(core):
+    document = fixture(core)
+    original = copy.deepcopy(document)
+    config = {'tool_radius_mm':5, 'approach_length_mm':100}
+    solved = core('assembly.solve', {'document':document})
+    report = core('project.boss_access', {'document':document, 'configuration':config})
+    assert report['scope'] == 'modeled_bottle_pairs_only' and len(report['rows']) == 2
+    bottle = next(p for p in solved['accessories']['primitives'] if p['id'] == 'water_bottle')
+    start, end = bottle['start_mm'], bottle['end_mm']
+    axis = [b-a for a,b in zip(start,end)]
+    length = math.sqrt(sum(v*v for v in axis))
+    axis = [v / length for v in axis]
+    for row, boss in zip(report['rows'], solved['accessories']['mounts'][0]['bosses'], strict=True):
+        assert row['insertion_direction'] == pytest.approx([-v for v in boss['axis']])
+        corridor = row['corridor']
+        assert corridor['start_mm'] == pytest.approx(boss['face_mm'])
+        assert math.dist(corridor['start_mm'], corridor['end_mm']) == pytest.approx(100)
+        assert corridor['radius_mm'] == 5 and corridor['kind'] == 'capsule'
+        assert corridor['end_caps'] == 'hemispherical' and corridor['inward_cap_depth_mm'] == 5
+        pair, = row['bottle_pairs']
+        assert pair['status'] == 'overlap' and pair['lower_mm'] <= pair['upper_mm'] < 0
+        point = pair['witness_center_mm']
+        # The witness center itself lies inside the independently checked finite cylinder.
+        relative = [p-s for p,s in zip(point,start)]
+        axial = sum(a*b for a,b in zip(relative,axis))
+        radial = math.sqrt(sum((v-axial*a)**2 for v,a in zip(relative,axis)))
+        assert 0 < axial < length and radial < bottle['diameter_mm']/2
+    assert document == original
+    empty = core('project.boss_access', {'document':core('project.new', {'preset':'road'})['document'], 'configuration':config})
+    assert empty == {'scope':'modeled_bottle_pairs_only', 'rows':[]}
+    absent = core('project.boss_access', {'document':fixture(core, equipment='bosses'), 'configuration':config})
+    assert all(row['bottle_status'] == 'not_evaluated' and not row['bottle_pairs'] for row in absent['rows'])
+    clear = core('project.boss_access', {'document':fixture(core, offset=120), 'configuration':config})
+    assert all(row['bottle_pairs'][0]['status'] == 'separated' and row['bottle_pairs'][0]['lower_mm'] > 0
+               for row in clear['rows'])
+
+
+@pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
+    {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
+    {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1}])
+def test_invalid_tool_geometry_is_rejected(core, configuration):
+    doc = fixture(core)
+    original = copy.deepcopy(doc)
+    assert 'result' not in core('project.boss_access', {'document':doc, 'configuration':configuration}, ok=False)
+    assert doc == original
+
+
+@pytest.mark.asyncio
+async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
+    def ref(operation, payload):
+        response = reference_engine.execute({'contract_version':1,'operation':operation,'payload':payload})
+        assert response['ok'], response
+        return response['result']
+    document = fixture(ref)
+    configuration = {'tool_radius_mm':5, 'approach_length_mm':100}
+    project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
+    project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    output = subprocess.check_output([sys.executable, '-m','bikecraft.cli', 'boss-access', str(project),
+                                      '--configuration', str(parameters)], text=True, env=env)
+    spec = StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'], env=env)
+    async with stdio_client(spec) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = await session.call_tool('project_boss_access', {'document':document, 'configuration':configuration})
+            assert not result.isError
+            assert json.loads(output) == decode_result(result)
+
+
+def test_tangent_is_indeterminate_in_both_engines():
+    def request(engine, operation, payload):
+        result = engine({'contract_version':1, 'operation':operation, 'payload':payload})
+        assert result['ok'], result
+        return result['result']
+    doc = request(reference_engine.execute, 'project.new', {'preset':'road'})['document']
+    doc = request(reference_engine.execute, 'assembly.accessories', {'document':doc, 'mounts':[
+        {'id':'water','equipment':'bottle','bottle_height_mm':60,'bottle_offset_mm':10}]})['document']
+    payload = {'document':doc, 'configuration':{'tool_radius_mm':10, 'approach_length_mm':100}}
+    ref = request(reference_engine.execute, 'project.boss_access', payload)
+    native = request(native_runtime.execute, 'project.boss_access', payload)
+    for left, right in zip(ref['rows'], native['rows'], strict=True):
+        a, b = left['bottle_pairs'][0], right['bottle_pairs'][0]
+        assert a['status'] == b['status']
+        assert a['lower_mm'] == pytest.approx(b['lower_mm'], abs=1e-6)
+        assert a['upper_mm'] == pytest.approx(b['upper_mm'], abs=1e-6)
+    pair = ref['rows'][0]['bottle_pairs'][0]
+    assert pair['status'] == 'indeterminate' and pair['lower_mm'] <= 0 <= pair['upper_mm']

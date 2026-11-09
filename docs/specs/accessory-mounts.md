@@ -4,7 +4,7 @@ In **Tubi e costruzione → Attacchi e accessori**, aggiungi un gruppo oppure se
 
 La rotazione vale 0° verso sinistra, 180° verso destra e +90° verso il prodotto vettoriale della tangente canonica del tubo con il lato sinistro. L’interasse segue la lunghezza sviluppata della mezzeria. Sui tubi sagomati si valuta la sezione al punto esatto della stazione, con interpolazione delle quote del grezzo e orientamento locale. Per le sezioni rettangolari e aero il contatto segue il contorno poligonale del modello di studio. Gli attacchi seguono le modifiche ai tubi. Una modifica che porta un boss oltre il tratto utile viene rifiutata.
 
-Le facce dei boss sono centrate sulla direzione radiale della sezione. La gabbia rigida viene disegnata quando almeno due facce seguono il passo nominale e hanno scarti massimi entro 0,5 mm e 2° rispetto al binario della prima faccia. In caso contrario rimangono visibili i boss e Studio mostra il problema. La gabbia generica usa un binario e due anelli. La borraccia è opzionale, con diametro, altezza e posizione della base rispetto al primo boss. Le tolleranze riguardano solo il modello di studio. Interferenze fra parti, accesso alla bulloneria, materiali, filetti e portate sono verifiche separate. I boss hanno un foro nominale da 5 mm nel CAD e restano corpi separati dal tubo.
+Le facce dei boss sono centrate sulla direzione radiale della sezione. La gabbia rigida viene disegnata quando almeno due facce seguono il passo nominale e hanno scarti massimi entro 0,5 mm e 2° rispetto al binario della prima faccia. In caso contrario rimangono visibili i boss e Studio mostra il problema. La gabbia generica usa un binario e due anelli. La borraccia è opzionale, con diametro, altezza e posizione della base rispetto al primo boss. Le tolleranze riguardano solo il modello di studio. Interferenze fra parti, accesso generale alla bulloneria, materiali, filetti e portate sono verifiche separate. I boss hanno un foro nominale da 5 mm nel CAD e restano corpi separati dal tubo.
 
 ## CLI e MCP
 
@@ -13,3 +13,11 @@ Le facce dei boss sono centrate sulla direzione radiale della sezione. La gabbia
 ## Confronto con BikeCAD Pro
 
 La documentazione pubblica descrive boss e gabbie a due o tre fori, posizionamento su più tubi e misure della borraccia rispetto al primo boss. BikeCraft usa riferimenti sulla mezzeria sviluppata e corpi generici. Adattatori, cataloghi e confronto numerico diretto restano aperti. [Aggiunta di boss e gabbie](https://bikecad.ca/waterbottles) · [Posizionamento](https://www.bikecad.ca/waterbottle_position) · [Prove BikeCraft](../../tests/test_accessories.py)
+
+## Accesso nominale ai boss
+
+`project.boss_access` studia il verso nominale di inserimento e una capsula utensile dichiarata, alla posa salvata. Richiede `configuration` con `tool_radius_mm` fra 1 e 30 e `approach_length_mm` fra 5 e 300. La linea centrale parte dal centro della faccia del boss e si estende verso l’esterno lungo l’asse del boss per la lunghezza dichiarata; la direzione di inserimento punta verso l’interno. La capsula include due semisfere: quella alla faccia si estende all’interno del boss nominale per il raggio dichiarato. È un inviluppo di studio, non una forma verificata di utensile.
+
+Per ogni boss il rapporto confronta la capsula con i soli cilindri delle borracce modellate, inclusa l’eventuale borraccia sullo stesso attacco. I 129 campioni della linea centrale danno un testimone e un limite superiore; il limite inferiore sottrae metà del passo e il margine numerico. `separated` dimostra la separazione solo per quella coppia di inviluppi; `overlap` dimostra un’intersezione dei modelli; `indeterminate` comprende lo zero. Senza borracce il risultato è `not_evaluated`. Non si valuta accesso generale: telaio, gabbie, altri oggetti, utensili reali, viti, dita e collisioni durante l’operazione restano fuori. Nessuna assenza di sovrapposizione prova montaggio o sicurezza.
+
+Usa `bikecraft boss-access progetto.json --configuration utensile.json` oppure MCP `project_boss_access(document, configuration)`. La richiesta non modifica il progetto. [Prove](../../tests/test_boss_access.py)

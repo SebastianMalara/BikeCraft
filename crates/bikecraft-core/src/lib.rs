@@ -5,6 +5,7 @@ pub mod annotations;
 pub mod appearance;
 pub mod assembly;
 mod bakfiets;
+mod boss_access;
 mod brakes;
 mod cables;
 mod cargo;
@@ -134,6 +135,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.rear_triangle",
     "project.steering",
     "project.cable_steering",
+    "project.boss_access",
     "project.fork_travel",
     "project.lean",
     "project.rider",
@@ -257,7 +259,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "tolerance_mm",
             "steering_angle_deg",
         ],
-        "project.cable_steering" => &["document", "configuration"],
+        "project.cable_steering" | "project.boss_access" => &["document", "configuration"],
         "assembly.accessories" => &["document", "mounts"],
         "assembly.fenders" | "assembly.pump" | "assembly.rack" | "assembly.cables"
         | "assembly.cargo" => &["document", "changes"],
@@ -581,6 +583,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 angle,
             )
         }
+        "project.boss_access" => boss_access::analyze(
+            &solve_steering_document(object_member(p, "document")?, resources)?,
+            object_member(p, "configuration")?,
+        ),
         "project.cable_steering" => {
             let document = object_member(p, "document")?;
             let configuration = object_member(p, "configuration")?;

@@ -336,6 +336,18 @@ def project_bakfiets(document: dict, handlebar_deg: float = 0,
 
 
 @mcp.tool()
+def project_boss_access(document: dict, configuration: dict) -> dict:
+    """Study a declared tool capsule at each nominal M5 boss against bottle cylinders.
+
+    tool_radius_mm is 1–30 and approach_length_mm is 5–300. The capsule
+    starts at the boss face and extends outward; its inward hemispherical cap
+    enters the nominal boss. Direction of insertion points inward. Separation
+    applies only to reported modeled bottles, never general accessibility.
+    """
+    return native_runtime.run("project.boss_access", {"document": document, "configuration": configuration})
+
+
+@mcp.tool()
 def project_cable_steering(document: dict, configuration: dict) -> dict:
     """Sample cable routing while steering without editing the assembly.
 

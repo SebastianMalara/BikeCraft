@@ -262,6 +262,9 @@ def _main():
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
     p.add_argument('--angle-deg', type=float, default=0)
+    p=sub.add_parser('boss-access', help='Study nominal boss access against modeled bottles')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, required=True)
     p=sub.add_parser('cable-steering', help='Sample declared cable routes through steering poses')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, required=True)
@@ -648,6 +651,9 @@ def _main():
         if args.configuration is not None:
             payload['configuration'] = json.loads(args.configuration.read_text())
         result = native_runtime.run('project.bakfiets',payload)
+    elif args.command=='boss-access':
+        result = native_runtime.run('project.boss_access', {'document':json.loads(args.spec.read_text()),
+            'configuration':json.loads(args.configuration.read_text())})
     elif args.command=='cable-steering':
         result = native_runtime.run('project.cable_steering', {'document':json.loads(args.spec.read_text()),
             'configuration':json.loads(args.configuration.read_text())})

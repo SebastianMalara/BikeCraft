@@ -23,6 +23,7 @@ from .specifications import (compare_documents, load_document, normalize_documen
                              NUMERIC_GEOMETRY_FIELDS, SpecDocument)
 from .steering_mounted import MountedClearance, MountedClearanceError
 from .cables import CableSweep, CableSweepError
+from .boss_access import BossAccessConfiguration
 
 
 class ProjectNew(ContractModel):
@@ -129,6 +130,10 @@ class TandemPayload(DocumentPayload):
 class BakfietsPayload(DocumentPayload):
     configuration: dict = Field(default_factory=dict)
     handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
+
+
+class BossAccessPayload(DocumentPayload):
+    configuration: BossAccessConfiguration
 
 
 class CableSteeringPayload(DocumentPayload):
@@ -239,7 +244,7 @@ class ProjectFitApply(ProjectFit):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload,
+             'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
@@ -355,6 +360,10 @@ def _dispatch(operation, payload):
         from .lean import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
         return analyze(solved, payload.side, payload.angle_deg, payload.phase)
+    if operation == 'project.boss_access':
+        from .boss_access import analyze
+        solved = resolve_assembly(promote_assembly(load_project(payload.document)))
+        return analyze(solved, payload.configuration)
     if operation == 'project.cable_steering':
         from .cables import steering_sweep
         document = promote_assembly(load_project(payload.document))
