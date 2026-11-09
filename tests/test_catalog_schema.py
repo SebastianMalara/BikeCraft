@@ -73,7 +73,7 @@ def test_sram_crankset_search_keeps_road_and_road_wide_dimensions_separate():
     assert wide['dimensions_mm']['chainring_offset'] == 6.5
     assert len(wide['field_sources']['dimensions_mm.chainline']) == 2
     assert result['compatibility'] == 'not_evaluated'
-    road, = search(kind='crankset', interface='2x')
+    road, = search('RED',kind='crankset', interface='2x')
     assert road['dimensions_mm'] == {'chainline': 45, 'chainring_offset': 0}
     assert road['mass_conditions'] == '172.5 mm crank arms and 48/35 chainrings'
 
@@ -297,3 +297,26 @@ async def test_paragon_t47_shell_supplied_width_cli_mcp():
     other_width = DimensionFilter(name='supplied_width', unit='mm', minimum=74, maximum=74)
     other, = search(filters['query'], kind='bb_shell', dimensions=[other_width])
     assert other['sku'] == 'BB2042'
+
+@pytest.mark.asyncio
+async def test_shimano_grx_rx820_crankset_dimensions_cli_mcp():
+    dim={'name':'q_factor','unit':'mm','minimum':151,'maximum':151}
+    filters={'query':'GRX FC-RX820-2','kind':'crankset','geometry_quality':'dimensioned','dimensions':[dim]}
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','GRX FC-RX820-2','--kind','crankset','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read,write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            report=decode_result(await session.call_tool('catalog_search',filters))
+            sources=decode_result(await session.call_tool('catalog_sources',{}))['sources']
+    assert report['compatibility']=='not_evaluated' and report['records']==cli
+    row,=cli
+    assert row['dimensions_mm']=={'chainline':47,'q_factor':151,'chainring_pcd_listed_first':110,'chainring_pcd_listed_second':80}
+    assert row['interfaces']=={'drivetrain_configuration':'2x12','chainring_combination':'48-31T','crank_arm_lengths':'170 / 172.5 / 175 mm','spider_gear_arms':'4'}
+    assert all(ids==['shimano-spec-handbook-2024-2025-v032-grx-crank'] for key,ids in row['field_sources'].items() if key!='interfaces.drivetrain_configuration')
+    assert row['field_sources']['interfaces.drivetrain_configuration']==['shimano-fc-rx820-2-product']
+    assert 'asset' not in row and 'envelope_mm' not in row
+    source,=[x for x in sources if x['id']=='shimano-spec-handbook-2024-2025-v032-grx-crank']
+    assert source['sha256']=='c55491c105a91d003cdfe9f4bf4b859de738dbf46593b253440f54daa975f61d'
+    assert source['url'].endswith('2024-2025_Specifications_v032_en.pdf#page=103')
+    assert search('GRX FC-RX820-2',dimensions=[DimensionFilter(name='q_factor',unit='mm',minimum=152)])==[]

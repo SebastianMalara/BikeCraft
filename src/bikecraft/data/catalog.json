@@ -113,6 +113,23 @@
       "redistribution": "MIT; bundled notice accompanies the extracted asset"
     },
     {
+      "id": "shimano-fc-rx820-2-product",
+      "title": "Shimano GRX FC-RX820-2 product specifications",
+      "reviewed_on": "2026-11-09",
+      "url": "https://bike.shimano.com/en-AU/products/components/pdp.P-FC-RX820-2.html",
+      "redistribution": "Manufacturer product information cited by link; no source page or CAD bundled"
+    },
+    {
+      "id": "shimano-spec-handbook-2024-2025-v032-grx-crank",
+      "title": "Shimano 2024–2025 Specifications Handbook, Ver. 3.2, 15 May 2025, GRX cranksets, printed page 100 (PDF page 103)",
+      "reviewed_on": "2026-11-09",
+      "url": "https://productinfo.shimano.com/pdfs/product/archive/2024-2025_Specifications_v032_en.pdf#page=103",
+      "sha256": "c55491c105a91d003cdfe9f4bf4b859de738dbf46593b253440f54daa975f61d",
+      "filename": "2024-2025_Specifications_v032_en.pdf",
+      "page_numbering": "Printed page 100; PDF page 103 of 327",
+      "redistribution": "Manufacturer handbook cited by link; no source PDF or CAD bundled"
+    },
+    {
       "id": "shimano-rt-6b750",
       "title": "Shimano RT-6B750 disc brake rotor product page",
       "reviewed_on": "2026-11-09",
@@ -1643,6 +1660,45 @@
       ],
       "notes": [
         "The published stack heights describe the named ZS upper and EC lower configuration. Fit, full cup shape and machining tolerances require additional data."
+      ]
+    },
+    {
+      "id": "shimano-fc-rx820-2",
+      "kind": "crankset",
+      "brand": "Shimano",
+      "name": "GRX FC-RX820-2",
+      "source_ids": ["shimano-spec-handbook-2024-2025-v032-grx-crank", "shimano-fc-rx820-2-product"],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "chainline": 47,
+        "q_factor": 151,
+        "chainring_pcd_listed_first": 110,
+        "chainring_pcd_listed_second": 80
+      },
+      "interfaces": {
+        "drivetrain_configuration": "2x12",
+        "chainring_combination": "48-31T",
+        "crank_arm_lengths": "170 / 172.5 / 175 mm",
+        "spider_gear_arms": "4"
+      },
+      "field_sources": {
+        "dimensions_mm.chainline": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "dimensions_mm.q_factor": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "dimensions_mm.chainring_pcd_listed_first": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "dimensions_mm.chainring_pcd_listed_second": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "interfaces.drivetrain_configuration": ["shimano-fc-rx820-2-product"],
+        "interfaces.chainring_combination": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "interfaces.crank_arm_lengths": ["shimano-spec-handbook-2024-2025-v032-grx-crank"],
+        "interfaces.spider_gear_arms": ["shimano-spec-handbook-2024-2025-v032-grx-crank"]
+      },
+      "notes": [
+        "Shimano's GRX table states chain line 47 mm, Q-factor 151 mm and P.C.D. 110/80 mm for FC-RX820-2. The two PCD values retain the printed order; the table does not identify which belongs to each chainring. Four spider/gear arms are listed separately; their positions and bolt pattern are not specified.",
+        "The source lists 48-31T and the 170, 172.5 and 175 mm crank arm lengths as options. No particular length or SKU is selected. The published double-crank chainline is not treated as a measurement of each individual chainring.",
+        "No full envelope, mounting fit, bolt positions or compatibility is established by these dimensions."
+      ],
+      "compatibility_conditions": [
+        "Consult Shimano's current documentation for the exact configuration, bottom bracket, chain, mounting and installation."
       ]
     },
     {
