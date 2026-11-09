@@ -19,7 +19,8 @@ from .presets import CSVImportPreset, RowIndex, import_with_preset
 from .projects import create_project, list_project_presets
 from .annotations import AnnotationList
 from . import templates
-from .specifications import compare_documents, load_document, normalize_document
+from .specifications import (compare_documents, load_document, normalize_document,
+                             NUMERIC_GEOMETRY_FIELDS, SpecDocument)
 from .steering_mounted import MountedClearance, MountedClearanceError
 from .cables import CableSweep, CableSweepError
 
@@ -44,6 +45,10 @@ class ProjectGeometry(DocumentPayload):
     drivetrain_changes: dict[str, Any] = Field(default_factory=dict)
     brake_changes: dict[str, Any] = Field(default_factory=dict)
     mass_properties_changes: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProjectEvidence(DocumentPayload):
+    changes: dict[str, Any]
 
 
 class AssemblyFrontEnd(DocumentPayload):
@@ -233,7 +238,7 @@ class ProjectFitApply(ProjectFit):
 
 
 _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload,
+             'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload,
              'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
@@ -406,6 +411,24 @@ def _dispatch(operation, payload):
         return solve(load_document(payload.document).geometry)
     if operation == 'frame.interfaces':
         return frame_interfaces(load_document(payload.document).geometry)
+    if operation == 'project.evidence':
+        doc = load_project(payload.document)
+        data = doc.model_dump(mode='json')
+        frame = data['frame'] if isinstance(doc, AssemblyDocument) else data
+        if not payload.changes:
+            raise ValueError('Select at least one evidence field')
+        for field, value in payload.changes.items():
+            geometry_value = frame['geometry'].get(field)
+            if field not in NUMERIC_GEOMETRY_FIELDS or type(geometry_value) not in (int, float):
+                raise ValueError('Evidence field must be an existing numeric frame geometry field')
+            frame['evidence'][field] = value
+        validated = SpecDocument.model_validate(frame).model_dump(mode='json')
+        if isinstance(doc, AssemblyDocument):
+            data['frame'] = validated
+            result = AssemblyDocument.model_validate(data)
+        else:
+            result = SpecDocument.model_validate(validated)
+        return {'document': result.model_dump(mode='json')}
     if operation == 'project.geometry':
         from .project_edits import apply_project_changes
         doc = load_project(payload.document)

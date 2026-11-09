@@ -165,6 +165,36 @@ fn constraints(value: Option<&Value>) -> CoreResult<Value> {
     }
     Ok(Value::Object(result))
 }
+/// Atomically replace provenance only for present numeric frame geometry fields.
+pub(crate) fn update_evidence(document: &Value, changes: &Value) -> CoreResult<Value> {
+    let edits = object(changes, "Evidence changes must be an object")?;
+    if edits.is_empty() {
+        return Err(invalid("Select at least one evidence field"));
+    }
+    let assembled = document.get("assembly_version").is_some();
+    let mut result = if assembled {
+        crate::assembly::normalize(document)?
+    } else {
+        load_document(document)?
+    };
+    let frame = if assembled {
+        &mut result["frame"]
+    } else {
+        &mut result
+    };
+    for (field, value) in edits {
+        if !NUMERIC.contains(&field.as_str()) || !frame["geometry"][field].is_number() {
+            return Err(invalid(
+                "Evidence field must be an existing numeric frame geometry field",
+            ));
+        }
+        frame["evidence"][field] = value.clone();
+    }
+    // Revalidate the complete frame to apply the same provenance rules as loading.
+    *frame = load_document(frame)?;
+    Ok(result)
+}
+
 pub fn load_document(payload: &Value) -> CoreResult<Value> {
     let p = object(payload, "A specification must be a JSON object")?;
     let native = p.contains_key("schema_version");

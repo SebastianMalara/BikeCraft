@@ -128,6 +128,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.geometry",
     "project.annotations",
     "project.appearance",
+    "project.evidence",
     "project.template.extract",
     "project.template.apply",
     "project.rear_triangle",
@@ -217,6 +218,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
+        "project.evidence" => &["document", "changes"],
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
         "project.geometry" => &[
@@ -354,6 +356,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             object_member(p, "template")?,
             resources,
         ),
+        "project.evidence" => Ok(json!({"document":documents::update_evidence(
+            object_member(p, "document")?, object_member(p, "changes")?)?})),
         "project.appearance" => appearance::apply(
             object_member(p, "document")?,
             object_member(p, "appearance")?,

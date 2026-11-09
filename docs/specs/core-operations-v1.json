@@ -330,6 +330,17 @@
       "comparison": ["exact"]
     },
     {
+      "id": "project.evidence",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "changes"],
+      "result": "normalized frame or assembly with atomic replacement of selected existing numeric frame-field evidence",
+      "fixtures": ["road.json", "assembly_flat.json"],
+      "independent_proof": "Compare unchanged frame geometry, constraints and assembly components, require valid source claims, reject invalid batches without mutation, and verify native/reference parity.",
+      "proof_suite": "tests/test_project_evidence.py",
+      "tests": ["test_atomic_evidence_update_preserves_project", "test_invalid_changes_fail_without_partial_mutation", "test_native_reference_documents_match"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "assembly.solve",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
