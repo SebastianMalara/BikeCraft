@@ -119,3 +119,25 @@ indeterminata per l'arrotondamento al limite. Le sette mosse di foratura sono
 coerenti con le quote e il rientro dichiarati. Questa analisi riusa le tracce
 archiviate e non è una nuova esecuzione RS274 né una prova macchina. Il test
 RS274 ripete i controlli quando l'interprete è disponibile.
+
+### Controllo dei callback LinuxCNC a doppia precisione
+
+Il test facoltativo `test_linuxcnc_full_precision_xa` usa il modulo Python
+`gcode` della stessa distribuzione LinuxCNC. Impostare
+`BIKECRAFT_LINUXCNC_PYTHON` su un eseguibile Python con il modulo disponibile.
+Il test gli passa il programma su stdin con una tabella parametri nuova e
+registra destinazioni e avanzamenti canonici prima della stampa a quattro
+decimali. I callback esprimono le lunghezze in pollici e gli angoli in gradi.
+La prova riconverte lo scalare di avanzamento del bridge anche per A puro.
+[Riferimento del bridge Python LinuxCNC 2.9.4](https://raw.githubusercontent.com/LinuxCNC/linuxcnc/v2.9.4/src/emc/rs274ngc/gcodemodule.cc)
+
+In Debian arm64 con `1:2.9.4-2+deb13u1`, i quattro programmi X/A della CLI
+hanno restituito 2.880 segmenti di taglio. I due capi del fodero risultano
+entro 900 gradi/min con una tolleranza di 0,00001 gradi/min sulla
+ricostruzione della velocità angolare. Il provino aggiuntivo distingue un
+tratto misto con avanzamento canonico di 0,018 mm/min da una rotazione
+pura di 899,5 gradi/min. Abbassando il limite della prova a 899,9
+gradi/min, il tratto misto a 900 gradi/min viene respinto.
+La stima usa le destinazioni interpretate, la relazione inversa al tempo
+e il solo riferimento G54 con offset nullo. Accelerazioni, attrezzaggio,
+utensile e controller reale restano fuori da questa prova.

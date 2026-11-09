@@ -226,10 +226,7 @@ def assert_canonical_moves(program, trace):
     return len(observed)
 
 
-def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
-    interpreter = os.environ.get('BIKECRAFT_RS274') or shutil.which('rs274')
-    if not interpreter:
-        pytest.skip('LinuxCNC standalone rs274 is optional')
+def linuxcnc_program_cases(tmp_path):
     pair = tmp_path/'paired-profile.json'
     pair.write_text(json.dumps({**json.loads(MACHINE.read_text()), 'x_range_mm':[-30,500]}))
     cli = [sys.executable, '-m', 'bikecraft.cli', 'miter-cnc']
@@ -244,6 +241,14 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
     ]
     for name, inputs, profile, format, movements in cases:
         program = subprocess.check_output([*cli, *inputs, '--machine', str(profile), '--format', format], text=True)
+        yield name, program, json.loads(profile.read_text()), movements
+
+
+def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
+    interpreter = os.environ.get('BIKECRAFT_RS274') or shutil.which('rs274')
+    if not interpreter:
+        pytest.skip('LinuxCNC standalone rs274 is optional')
+    for name, program, machine, movements in linuxcnc_program_cases(tmp_path):
         source = tmp_path/f'{name}.ngc'
         canonical = tmp_path/f'{name}.canon'
         source.write_text(program)
@@ -253,14 +258,13 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
         trace = canonical.read_text()
         assert assert_canonical_moves(program, trace) == movements
         if name != 'top-drill':
-            machine=json.loads(profile.read_text())
             bounds=check_canonical_limits(program,trace, x_range=machine['x_range_mm'],
                 a_range=machine['a_range_deg'], x_feed_max=machine['x_max_mm_min'],
                 a_feed_max=machine['a_max_deg_min'])
             assert bounds['feed_moves']==movements-1
         if name == 'top-drill':
             assert trace.count('SET_FEED_RATE(60.0000)') == 2
-            machine=json.loads(profile.read_text()); drill=machine['drill']
+            drill=machine['drill']
             checked=check_canonical_drill_limits(program,trace,x_range=machine['x_range_mm'],
                 a_range=machine['a_range_deg'],z_range=drill['z_range_mm'],retract_z=drill['retract_z_mm'],
                 surface_z=drill['surface_z_mm'],feed_max=drill['feed_mm_min'])
@@ -275,6 +279,70 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
                             text=True, capture_output=True, timeout=20)
     assert output.returncode != 0
     assert 'F word missing with inverse time' in output.stderr
+
+
+def check_full_precision_xa(program, motions, machine):
+    moves = decode(program)
+    assert len(motions) == len(moves) + 1
+    assert motions[0][0] == 'TRAVERSE'
+    assert motions[0][1] == pytest.approx(
+        (float(moves[0][0][0]), 0., 0., float(moves[0][0][1])), abs=1e-9, rel=0)
+    for _, (x, _, _, a), _ in motions:
+        assert machine['x_range_mm'][0] - 1e-9 <= x <= machine['x_range_mm'][1] + 1e-9
+        assert machine['a_range_deg'][0] - 1e-9 <= a <= machine['a_range_deg'][1] + 1e-9
+    max_x = max_a = 0.
+    for (start, target, feed), previous, (kind, point, rate) in zip(moves, motions[:-1], motions[1:], strict=True):
+        assert kind == 'FEED'
+        assert point == pytest.approx((float(target[0]), 0., 0., float(target[1])), abs=1e-9, rel=0)
+        linear = target[0] != start[0]
+        axis = 0 if linear else 3
+        expected_length = abs(target[0] - start[0]) if linear else abs(target[1] - start[1])
+        assert rate == pytest.approx(float(expected_length * feed), abs=1e-9, rel=0)
+        previous_point = previous[1]
+        interpreted_inverse_time = rate / abs(point[axis] - previous_point[axis])
+        max_x = max(max_x, abs(point[0] - previous_point[0]) * interpreted_inverse_time)
+        max_a = max(max_a, abs(point[3] - previous_point[3]) * interpreted_inverse_time)
+    assert max_x <= machine['x_max_mm_min'] + 1e-9
+    # Reconstructing time from a difference of near-coincident X coordinates
+    # loses precision even with double-precision interpreter callbacks.
+    assert max_a <= machine['a_max_deg_min'] + 1e-5
+    return max_x, max_a
+
+
+def test_linuxcnc_full_precision_xa(tmp_path):
+    python = os.environ.get('BIKECRAFT_LINUXCNC_PYTHON')
+    if not python:
+        pytest.skip('LinuxCNC Python gcode module is optional')
+    witness = Path(__file__).with_name('linuxcnc_motion_witness.py').read_text()
+
+    def interpret(program):
+        result = subprocess.run([python, '-c', witness], input=program, text=True,
+                                capture_output=True, timeout=20)
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    for name, program, machine, count in linuxcnc_program_cases(tmp_path):
+        if name == 'top-drill':
+            continue
+        motions = interpret(program)
+        assert len(motions) == count
+        check_full_precision_xa(program, motions, machine)
+
+    short_and_rotary = """G21 G90 G54 G40 G49 G80 G61 G94
+M0
+G0 X2 A0
+G93
+G1 X2.000010 A0.500000 F1800.000000
+G1 X2.000010 A1.000000 F1799.000000
+G94
+M2
+"""
+    machine = json.loads(MACHINE.read_text())
+    motions = interpret(short_and_rotary)
+    assert [motion[2] for motion in motions[1:]] == pytest.approx([0.018, 899.5], abs=1e-9, rel=0)
+    assert check_full_precision_xa(short_and_rotary, motions, machine) == pytest.approx((0.018, 900.))
+    with pytest.raises(AssertionError):
+        check_full_precision_xa(short_and_rotary, motions, {**machine, 'a_max_deg_min':899.9})
 
 
 CANONICAL = """PROGRAM_STOP()
