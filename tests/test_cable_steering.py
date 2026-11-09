@@ -140,3 +140,124 @@ async def test_cable_sweep_cli_and_mcp(tmp_path):
             result = await session.call_tool('project_cable_steering', payload)
             assert not result.isError, result
             assert json.loads(output) == decode_result(result)
+
+
+def bottle_study(engine):
+    document = json.loads(FIXTURE.read_text())['payload']['document']
+    response = execute(engine, 'assembly.accessories', document=document, mounts=[
+        {'id':'water', 'tube':'head_tube', 'distance_mm':10, 'clock_deg':0,
+         'bottle_diameter_mm':100, 'bottle_offset_mm':0}])
+    assert response['ok'], response
+    document = response['result']['document']
+    solved = execute(engine, 'assembly.solve', document=document)
+    assert solved['ok'], solved
+    bottle = next(p for p in solved['result']['accessories']['primitives'] if p['id'] == 'water_bottle')
+    center = [(a+b)/2 for a,b in zip(bottle['start_mm'], bottle['end_mm'])]
+    route = document['cables']['routes'][0]
+    route['waypoints'] = [center, [center[0] + 120, center[1], center[2]]]
+    document['cables'] = {'routes':[route]}
+    config = {'moving_waypoints':{route['id']:[1]}, 'from_deg':-10, 'to_deg':10,
+              'step_deg':10, 'include_frame_bottles':True}
+    return document, config, bottle
+
+
+def test_bottle_clearance_sample_witness_and_absence(engine):
+    document, config, bottle = bottle_study(engine)
+    response = execute(engine, 'project.cable_steering', document=document, configuration=config)
+    assert response['ok'], response
+    poses = response['result']['routes'][0]['poses']
+    row = poses[1]['bottle_clearances']['water_bottle']
+    assert row['status'] == 'overlap' and row['upper_mm'] < 0
+    witness = row['witness_center_mm']
+    base, end = bottle['start_mm'], bottle['end_mm']
+    length = math.dist(base,end)
+    direction = [(b-a)/length for a,b in zip(base,end)]
+    relative = [a-b for a,b in zip(witness,base)]
+    axial = sum(a*b for a,b in zip(relative,direction))
+    radial = math.sqrt(sum((a-axial*b)**2 for a,b in zip(relative,direction)))
+    assert 0 < axial < length and radial < bottle['diameter_mm']/2
+    assert row['lower_mm'] <= row['upper_mm']
+    without = copy.deepcopy(document)
+    without.pop('accessories')
+    empty = execute(engine, 'project.cable_steering', document=without, configuration=config)
+    assert empty['ok'], empty
+    assert empty['result']['routes'][0]['poses'][1]['bottle_clearances'] == {}
+    old = copy.deepcopy(config)
+    old.pop('include_frame_bottles')
+    unchanged = execute(engine, 'project.cable_steering', document=document, configuration=old)
+    assert unchanged['ok'] and 'bottle_clearances' not in unchanged['result']['routes'][0]['poses'][1]
+
+
+def test_bottle_clearance_separated_and_unresolved(engine):
+    document, config, _ = bottle_study(engine)
+    route = document['cables']['routes'][0]
+    route['waypoints'] = [[point[0],point[1]+400,point[2]] for point in route['waypoints']]
+    response = execute(engine, 'project.cable_steering', document=document, configuration=config)
+    assert response['ok'], response
+    row = response['result']['routes'][0]['poses'][1]['bottle_clearances']['water_bottle']
+    assert row['status'] == 'separated' and row['lower_mm'] > 0
+    route['bend_radius_mm'] = 200
+    route['waypoints'] = [[385,0,555], [405,0,555], [405,20,555]]
+    response = execute(engine, 'project.cable_steering', document=document, configuration=config)
+    assert response['ok'], response
+    assert response['result']['routes'][0]['poses'][1]['bottle_clearances'] is None
+
+
+def test_arc_clearance_bounds_contain_independent_dense_curve(engine):
+    document, config, bottle = bottle_study(engine)
+    center = [(a+b)/2 for a,b in zip(bottle['start_mm'],bottle['end_mm'])]
+    # An exact quarter-circle of radius 30 about a center offset 60 mm in X.
+    x,y,z = center
+    route = document['cables']['routes'][0]
+    route['bend_radius_mm'] = 30
+    route['waypoints'] = [[x+30,y-100,z], [x+30,y,z], [x+130,y,z]]
+    # At zero the rounded path arcs from (x+30,y-30) to (x+60,y).
+    response = execute(engine, 'project.cable_steering', document=document, configuration=config)
+    assert response['ok'], response
+    row = response['result']['routes'][0]['poses'][1]['bottle_clearances']['water_bottle']
+    # Independent high-resolution sampling of the mathematical fillet and straight segments.
+    from bikecraft.front_clearance import cylinder_distance
+    base,end = bottle['start_mm'],bottle['end_mm']
+    height = math.dist(base,end)
+    axis = [(b-a)/height for a,b in zip(base,end)]
+    points = ([[x+30,y-100+70*i/1000,z] for i in range(1001)] +
+              [[x+60-30*math.cos(math.pi*i/2000),y-30+30*math.sin(math.pi*i/2000),z] for i in range(1001)] +
+              [[x+60+70*i/1000,y,z] for i in range(1001)])
+    observed = min(cylinder_distance(p,base,axis,height,bottle['diameter_mm']/2)-route['diameter_mm']/2 for p in points)
+    assert row['lower_mm'] <= observed + 1e-7 <= row['upper_mm'] + 0.01
+
+
+@pytest.mark.asyncio
+async def test_bottle_clearance_cli_and_mcp(tmp_path):
+    document, config, _ = bottle_study(native_runtime.execute)
+    project, configuration = tmp_path/'project.json', tmp_path/'configuration.json'
+    project.write_text(json.dumps(document))
+    configuration.write_text(json.dumps(config))
+    env = {**os.environ, 'PYTHONPATH':str(FIXTURE.parents[1] / 'src')}
+    cli = subprocess.check_output([sys.executable,'-m','bikecraft.cli','cable-steering',str(project),
+                                   '--configuration',str(configuration)],text=True,env=env)
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            result = await session.call_tool('project_cable_steering',{'document':document,'configuration':config})
+            assert not result.isError
+            assert json.loads(cli) == decode_result(result)
+            assert json.loads(cli)['routes'][0]['poses'][1]['bottle_clearances']['water_bottle']['status'] == 'overlap'
+
+
+def test_bottle_clearance_work_is_bounded(engine):
+    document, config, _ = bottle_study(engine)
+    template = document['cables']['routes'][0]
+    route_list = []
+    for i in range(12):
+        route = copy.deepcopy(template)
+        route['id'] = f'route-{i}'
+        route['waypoints'] = [[float(j), 200.0, 500.0] for j in range(32)]
+        route_list.append(route)
+    document['cables'] = {'routes':route_list}
+    config.update(moving_waypoints={r['id']:[1] for r in route_list}, from_deg=-70, to_deg=70, step_deg=1)
+    response = execute(engine,'project.cable_steering',document=document,configuration=config)
+    assert not response['ok']
+    assert response['errors'][0]['path'] == '/payload/configuration'
+    assert '1000000' in response['errors'][0]['message']

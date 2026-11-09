@@ -381,7 +381,7 @@ def _dispatch(operation, payload):
     if operation == 'project.cable_steering':
         from .cables import steering_sweep
         document = promote_assembly(load_project(payload.document))
-        return steering_sweep(document.cables, resolve_assembly(document), payload.configuration)
+        return steering_sweep(document.cables, resolve_assembly(document), payload.configuration, document.accessories or ())
     if operation == 'project.steering':
         from .steering import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))

@@ -214,9 +214,10 @@ class CableSweep(StrictModel):
     from_deg: float = Field(default=-70, ge=-70, le=70, strict=True)
     to_deg: float = Field(default=70, ge=-70, le=70, strict=True)
     step_deg: float = Field(default=10, ge=1, le=35, strict=True)
+    include_frame_bottles: bool = False
 
 
-def steering_sweep(layout, solved, study):
+def steering_sweep(layout, solved, study, accessories=()):
     from .steering import rotation
 
     if layout is None:
@@ -239,6 +240,13 @@ def steering_sweep(layout, solved, study):
     count = max(1, math.ceil(span / study.step_deg))
     spacing = span / count
     angles = [study.from_deg + i * spacing for i in range(count)] + [study.to_deg]
+    fixed_ids = {m.id for m in accessories if m.tube in {'down_tube', 'top_tube', 'seat_tube', 'head_tube'}}
+    bottles = [p for p in (solved.get('accessories') or {}).get('primitives', [])
+               if study.include_frame_bottles and p['kind'] == 'cylinder' and p['mount_id'] in fixed_ids]
+    workload = sum(len(route.waypoints) * 2 * 33 for route in layout.routes
+                   if route.id in study.moving_waypoints) * len(angles) * len(bottles)
+    if workload > 1_000_000:
+        raise CableSweepError('Bottle clearance study exceeds 1000000 distance evaluations; reduce routes, poses or bottles.')
     routes = []
     for route in layout.routes:
         if route.id not in study.moving_waypoints:
@@ -255,10 +263,16 @@ def steering_sweep(layout, solved, study):
             try:
                 result = resolve_route(route.model_copy(update={'waypoints': points}), guides)
             except ValueError as error:
-                poses.append({'angle_deg': angle, 'status': 'unresolved', 'error': str(error)})
+                pose = {'angle_deg': angle, 'status': 'unresolved', 'error': str(error)}
+                if study.include_frame_bottles:
+                    pose['bottle_clearances'] = None
+                poses.append(pose)
                 continue
-            poses.append({'angle_deg': angle, **{key:result[key] for key in
-                          ('status', 'length_mm', 'available_radius_mm', 'sharp_waypoints')}})
+            pose = {'angle_deg': angle, **{key:result[key] for key in
+                    ('status', 'length_mm', 'available_radius_mm', 'sharp_waypoints')}}
+            if study.include_frame_bottles:
+                pose['bottle_clearances'] = bottle_clearances(result, route, bottles) if result['status'] == 'feasible' else None
+            poses.append(pose)
             if result['status'] == 'feasible':
                 current = housing_bounds(result, route)
                 bounds = current if bounds is None else {
@@ -271,6 +285,37 @@ def steering_sweep(layout, solved, study):
                        'sampled_envelope_mm':bounds, 'poses':poses})
     return {'axis_origin_mm':origin, 'axis':axis, 'step_deg':spacing,
             'coverage':'sampled_poses_only', 'routes':routes}
+
+
+def bottle_clearances(result, route, bottles):
+    from .front_clearance import cylinder_distance
+    from .steering import rotation, classify
+    rows = {}
+    for bottle in bottles:
+        base, end = bottle['start_mm'], bottle['end_mm']
+        delta = sub(end,base)
+        height = norm(delta)
+        direction = scale(delta,1/height)
+        lower, upper, witness = math.inf, math.inf, None
+        for segment in result['segments']:
+            start, end = segment['start_mm'], segment['end_mm']
+            arc = segment['kind'] == 'arc'
+            length = segment['radius_mm'] * segment['angle_rad'] if arc else math.dist(start,end)
+            count = max(1, min(32, math.ceil(length/5)))
+            best = math.inf
+            for i in range(count+1):
+                fraction = i/count
+                point = (rotation(segment['center_mm'], segment['normal'], math.degrees(segment['angle_rad'])*fraction)(start)
+                         if arc else add(start,scale(sub(end,start),fraction)))
+                d = cylinder_distance(point,base,direction,height,bottle['diameter_mm']/2) - route.diameter_mm/2
+                best = min(best,d)
+                if d < upper:
+                    upper, witness = d, point
+            lower = min(lower,best-length/(2*count))
+        lower, upper = lower-EPSILON, upper+EPSILON
+        rows[bottle['id']] = {'lower_mm':lower,'upper_mm':upper,'status':classify(lower,upper),
+            'witness_center_mm':witness,'witness_radius_mm':route.diameter_mm/2,'fixed_basis':'cylinder'}
+    return rows
 
 
 def housing_bounds(result, route):

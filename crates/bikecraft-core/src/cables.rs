@@ -223,6 +223,7 @@ struct Sweep {
     from_deg: f64,
     to_deg: f64,
     step_deg: f64,
+    include_frame_bottles: bool,
 }
 
 impl Default for Sweep {
@@ -232,6 +233,7 @@ impl Default for Sweep {
             from_deg: -70.,
             to_deg: 70.,
             step_deg: 10.,
+            include_frame_bottles: false,
         }
     }
 }
@@ -293,6 +295,22 @@ pub(crate) fn steering_sweep(
         .map(|i| study.from_deg + f64::from(i) * spacing)
         .chain(std::iter::once(study.to_deg))
         .collect();
+    let bottles = if study.include_frame_bottles {
+        fixed_bottles(document, solved)?
+    } else {
+        Vec::new()
+    };
+    let workload: usize = layout
+        .routes
+        .iter()
+        .filter(|route| study.moving_waypoints.contains_key(&route.id))
+        .map(|route| route.waypoints.len() * 2 * 33)
+        .sum::<usize>()
+        * angles.len()
+        * bottles.len();
+    if workload > 1_000_000 {
+        return Err(invalid("Bottle clearance study exceeds 1000000 distance evaluations; reduce routes, poses or bottles.".into()));
+    }
     let mut routes = Vec::new();
     for route in &layout.routes {
         let Some(indices) = study.moving_waypoints.get(&route.id) else {
@@ -321,12 +339,26 @@ pub(crate) fn steering_sweep(
                         }));
                         feasible += 1;
                     }
-                    poses.push(json!({"angle_deg":angle,"status":result["status"],
+                    let mut pose = json!({"angle_deg":angle,"status":result["status"],
                         "length_mm":result["length_mm"],"available_radius_mm":result["available_radius_mm"],
-                        "sharp_waypoints":result["sharp_waypoints"]}));
+                        "sharp_waypoints":result["sharp_waypoints"]});
+                    if study.include_frame_bottles {
+                        pose["bottle_clearances"] = if result["status"] == "feasible" {
+                            bottle_clearances(&result, route, &bottles)?
+                        } else {
+                            Value::Null
+                        };
+                    }
+                    poses.push(pose);
                 }
-                Err(error) => poses
-                    .push(json!({"angle_deg":angle,"status":"unresolved","error":error.message})),
+                Err(error) => {
+                    let mut pose =
+                        json!({"angle_deg":angle,"status":"unresolved","error":error.message});
+                    if study.include_frame_bottles {
+                        pose["bottle_clearances"] = Value::Null;
+                    }
+                    poses.push(pose);
+                }
             }
         }
         routes.push(json!({"id":route.id,"diameter_mm":route.diameter_mm,"moving_waypoints":indices,
@@ -337,6 +369,111 @@ pub(crate) fn steering_sweep(
         json!({"axis_origin_mm":origin,"axis":axis,"step_deg":spacing,
         "coverage":"sampled_poses_only","routes":routes}),
     )
+}
+
+struct FixedBottle {
+    id: String,
+    start: Vector,
+    axis: Vector,
+    length: f64,
+    radius: f64,
+}
+
+fn fixed_bottles(document: &Value, solved: &Value) -> CoreResult<Vec<FixedBottle>> {
+    let ids: HashSet<_> = document["accessories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            matches!(
+                m["tube"].as_str().unwrap_or("down_tube"),
+                "down_tube" | "top_tube" | "seat_tube" | "head_tube"
+            )
+        })
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    solved["accessories"]["primitives"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| {
+            p["kind"] == "cylinder" && p["mount_id"].as_str().is_some_and(|id| ids.contains(id))
+        })
+        .map(|p| {
+            let start = vector(&p["start_mm"])?;
+            let delta = sub(vector(&p["end_mm"])?, start);
+            let length = distance(delta, [0.; 3]);
+            let radius = p["diameter_mm"]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Invalid bottle radius"))?
+                / 2.;
+            Ok(FixedBottle {
+                id: p["id"].as_str().unwrap().into(),
+                start,
+                axis: scale(delta, 1. / length),
+                length,
+                radius,
+            })
+        })
+        .collect()
+}
+
+fn bottle_clearances(result: &Value, route: &Route, bottles: &[FixedBottle]) -> CoreResult<Value> {
+    use crate::steering::{front_clearance::cylinder_distance, rotation, status};
+    let mut rows = serde_json::Map::new();
+    for bottle in bottles {
+        let mut lower = f64::INFINITY;
+        let mut upper = f64::INFINITY;
+        let mut witness = [0.; 3];
+        for segment in result["segments"].as_array().unwrap() {
+            let start = vector(&segment["start_mm"])?;
+            let end = vector(&segment["end_mm"])?;
+            let arc = segment["kind"] == "arc";
+            let length = if arc {
+                number(&segment["radius_mm"])? * number(&segment["angle_rad"])?
+            } else {
+                distance(start, end)
+            };
+            let count = (length / 5.).ceil().clamp(1., 32.) as u32;
+            let mut best = f64::INFINITY;
+            for index in 0..=count {
+                let fraction = f64::from(index) / f64::from(count);
+                let point = if arc {
+                    let center = vector(&segment["center_mm"])?;
+                    let normal = vector(&segment["normal"])?;
+                    rotation(
+                        center,
+                        normal,
+                        number(&segment["angle_rad"])?.to_degrees() * fraction,
+                    )(start)
+                } else {
+                    add(start, scale(sub(end, start), fraction))
+                };
+                let d = cylinder_distance(
+                    point,
+                    bottle.start,
+                    bottle.axis,
+                    bottle.length,
+                    bottle.radius,
+                ) - route.diameter_mm / 2.;
+                best = best.min(d);
+                if d < upper {
+                    upper = d;
+                    witness = point;
+                }
+            }
+            lower = lower.min(best - length / (2. * f64::from(count)));
+        }
+        lower -= EPSILON;
+        upper += EPSILON;
+        rows.insert(
+            bottle.id.clone(),
+            json!({"lower_mm":lower,"upper_mm":upper,
+            "status":status(lower,upper), "witness_center_mm":witness,
+            "witness_radius_mm":route.diameter_mm/2., "fixed_basis":"cylinder"}),
+        );
+    }
+    Ok(Value::Object(rows))
 }
 
 fn housing_bounds(result: &Value, route: &Route) -> CoreResult<[[f64; 3]; 2]> {

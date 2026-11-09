@@ -24,7 +24,7 @@ P33 è parziale nella matrice di copertura. Il registro dei confronti diretti co
 
 `from_deg` e `to_deg` devono definire un intervallo crescente entro ±70°, con valori predefiniti −70° e +70°. `step_deg` è il passo massimo richiesto, da 1° a 35°, con valore predefinito 10°. Il modello divide l’intervallo in passi uniformi, includendo entrambi gli estremi, e restituisce il passo effettivo.
 
-Per ogni percorso il rapporto distingue le pose fattibili da quelle con punti angolosi, lunghezza insufficiente o geometria non risolvibile. L’inviluppo cartesiano contiene solo le pose fattibili campionate, con un margine pari al raggio della guaina e, per i percorsi con archi, alla saetta massima usata per coprire gli archi fra i punti campionati dell’asse della guaina. Se nessuna posa è fattibile, l’inviluppo è assente. La verifica riguarda la possibilità di costruire un percorso alla singola posa. Non impone lunghezza costante, gioco, attrito, contatto con altri corpi o continuità tra pose.
+Per ogni percorso il rapporto distingue le pose fattibili da quelle con punti angolosi, lunghezza insufficiente o geometria non risolvibile. L’inviluppo cartesiano contiene solo le pose fattibili campionate, con un margine pari al raggio della guaina e, per i percorsi con archi, alla saetta massima usata per coprire gli archi fra i punti campionati dell’asse della guaina. Se nessuna posa è fattibile, l’inviluppo è assente. La verifica riguarda la possibilità di costruire un percorso alla singola posa. Non impone lunghezza costante, gioco, attrito o continuità tra pose. Il controllo facoltativo delle borracce è descritto sotto.
 
 L'[esempio con cinque guaine](../../examples/cable-steering-study.json) è un assieme illustrativo. I primi due punti di ogni percorso ruotano insieme allo sterzo, il terzo resta su una guida fissa. La guaina del reggisella telescopico usa un raggio di curvatura dichiarato che non è fattibile in due delle nove pose. I valori non provengono da misure di componenti reali.
 
@@ -34,3 +34,25 @@ bikecraft cable-steering progetto.json --configuration sterzata-cavi.json
 ```
 
 Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Guide e percorsi cavi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.
+
+## Borracce fisse nelle pose campionate
+
+CLI e MCP accettano `include_frame_bottles: true` nella configurazione. Per ogni
+posa fattibile, `bottle_clearances` contiene una riga per ciascuna borraccia
+cilindrica risolta e montata su obliquo, orizzontale, piantone o sterzo. Ogni
+tratto rettilineo e arco della linea d'asse è suddiviso in intervalli lunghi
+circa 5 mm, con al massimo 32 suddivisioni per tratto. La distanza con segno
+dal centro alla superficie della borraccia meno il raggio della guaina dà un
+limite superiore e un centro testimone; sottraendo metà della lunghezza del
+maggiore intervallo per tratto si ottiene un limite inferiore conservativo,
+per la proprietà 1-Lipschitz della distanza. Un limite superiore negativo
+mostra una sovrapposizione nei solidi nominali; `separated` richiede un limite
+inferiore positivo, altrimenti il risultato è `indeterminate`.
+
+Le righe riguardano solo le pose calcolate, non gli angoli intermedi: anche
+se tutte separate, l'intervallo può contenere un'interferenza. Per una posa
+non fattibile il campo è null; senza borracce fisse è un oggetto vuoto. Gabbie,
+guide, telaio, mani, deformazione e attrito restano esclusi. La richiesta è
+respinta prima del calcolo se il limite conservativo di lavoro supera un
+milione di valutazioni; ridurre percorsi, pose o borracce. Lo studio non cambia
+il progetto e il nuovo controllo parte disattivato.
