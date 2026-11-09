@@ -169,3 +169,32 @@ entro 10⁻⁶ mm. Il punto esterno dista circa **0,046912 mm** dalla parete
 esterna del BRep importato in FreeCAD. Questa coppia SolidCraft non
 fornisce una misura concorde della distanza fra le due superfici.
 Il confronto non identifica la causa dello scostamento.
+
+### Campione ovale curvo con sezione e parete variabili
+
+Generare un secondo fascicolo con:
+
+```sh
+PYTHONPATH=src python docs/harnesses/curved-section-generate.py --curved-oval-variable
+```
+
+Usare la cartella stampata nel comando FreeCAD precedente. Il modello ha
+gli stessi due raccordi e quattro stazioni di grezzo. La parete parametrica
+scende da 0,90 a 0,75 mm alla stazione di grezzo 300 mm, dove il profilo
+è 37,5 × 27 mm, poi risale a 0,85 mm. Il taglio iniziale è di 20 mm.
+La verifica ricalcola per interpolazione del grezzo il profilo nominale
+nelle due sezioni misurate, senza usare il calcolo di parete di BikeCraft.
+
+| Sezione sviluppata (mm) | Distanza STEP (mm) | Distanza nominale in sezione (mm) |
+| ---: | ---: | ---: |
+| 150,700871 | 0,803277592 | 0,803279334 |
+| 327,403938 | 0,758218175 | 0,758219497 |
+
+Il solido chiuso supera il controllo BRep/BOP. La misura tridimensionale
+tra i due gruppi da 24 facce è **0,739500763 mm**. Come riferimento
+indipendente, la distanza nominale nel solo piano della stazione di
+grezzo 300 mm è 0,739503981 mm. Due letture dello stesso STEP producono
+lo stesso JSON. La vicinanza fra i risultati riguarda questo campione.
+La distanza nominale in sezione non è un limite dimostrato per la
+distanza tridimensionale. Gli altri profili, i percorsi fuori piano,
+le tolleranze fisiche e il controllo in Studio e MCP restano separati.

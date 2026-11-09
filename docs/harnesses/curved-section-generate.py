@@ -11,13 +11,21 @@ if '--oval' in sys.argv:
     stock = {'stock_length_mm':900,'trim_start_mm':20,'reverse':False,'roll_deg':15,
              'source':'Independent study', 'stations':[{'s_mm':s,'kind':'oval','width_mm':36,
              'height_mm':26,'wall_mm':0.8} for s in (0,900)]}
-if '--curved-oval' in sys.argv:
+if {'--curved-oval', '--curved-oval-variable'}.intersection(sys.argv):
     root = Path('build/curved-oval-witness')
     stock['roll_deg'] = 15
     stock['stations'] = [
         {'s_mm': s, 'kind': 'oval', 'width_mm': 36, 'height_mm': 26, 'wall_mm': .8}
         for s in (0, 900)
     ]
+    if '--curved-oval-variable' in sys.argv:
+        root = Path('build/curved-variable-witness')
+        dimensions = [(0, 36, 26, .9), (300, 37.5, 27, .75),
+                      (550, 36, 26, .85), (900, 36, 26, .85)]
+        stock['stations'] = [
+            {'s_mm': s, 'kind': 'oval', 'width_mm': width, 'height_mm': height, 'wall_mm': wall}
+            for s, width, height, wall in dimensions
+        ]
 
 
 async def main():

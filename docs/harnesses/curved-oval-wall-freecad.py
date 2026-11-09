@@ -10,12 +10,12 @@ import Part
 from BOPTools import SplitAPI
 
 
-def lateral_wall_witness(shape, solidcraft_points=()):
+def lateral_wall_witness(shape, faces_per_wall, solidcraft_points=()):
     # Removing the two annular caps leaves two edge-connected wall surfaces.
     caps = [face for face in shape.Faces if isinstance(face.Surface, Part.Plane)]
     walls = [face for face in shape.Faces if not isinstance(face.Surface, Part.Plane)]
     assert len(caps) == 2 and all(len(cap.Wires) == 2 for cap in caps)
-    assert len(walls) == 40 and all(isinstance(face.Surface, Part.BSplineSurface) for face in walls)
+    assert len(walls) == 2 * faces_per_wall and all(isinstance(face.Surface, Part.BSplineSurface) for face in walls)
     wall_edges = [face.Edges for face in walls]
     adjacency = [set() for face in walls]
     for index, edges in enumerate(wall_edges):
@@ -40,7 +40,7 @@ def lateral_wall_witness(shape, solidcraft_points=()):
     first_inner, first_outer = sorted(caps[0].Wires, key=lambda wire: wire.Length)
     second_inner, second_outer = sorted(caps[1].Wires, key=lambda wire: wire.Length)
     inner_faces, outer_faces = connected_to(first_inner), connected_to(first_outer)
-    assert len(inner_faces) == len(outer_faces) == 20
+    assert len(inner_faces) == len(outer_faces) == faces_per_wall
     assert inner_faces.isdisjoint(outer_faces)
     assert incident_faces(second_inner) and incident_faces(second_inner) <= inner_faces
     assert incident_faces(second_outer) and incident_faces(second_outer) <= outer_faces
@@ -91,8 +91,7 @@ def section_witness(shape, tube):
                      and abs(face.normalAt(0, 0).dot(normal)) > 1 - 1e-8]
             assert len(face.Wires) == 2 and all(wire.isClosed() and wire.isValid() for wire in face.Wires)
             inner, outer = sorted(face.Wires, key=lambda wire: Part.Face(wire).Area)
-            assert 650 < Part.Face(inner).Area < 665
-            assert 730 < Part.Face(outer).Area < 740
+            assert 600 < Part.Face(inner).Area < Part.Face(outer).Area < 850
             distance, pairs, _ = outer.distToShape(inner)
             assert pairs and distance > 0
             for outer_point, inner_point in pairs:
@@ -106,29 +105,49 @@ def section_witness(shape, tube):
         yield {'station_mm': station, 'point_mm': list(point), 'tangent': list(normal), 'halves': measured}
 
 
-def main(folder, output, solidcraft_report=None):
-    plan = json.loads((folder / 'plan.json').read_text())
-    tube = plan['geometry']['tubing']['seat_tube']
-    for row in tube['sections']:
-        section = row['section']
-        assert (section['kind'], section['width_mm'], section['height_mm'], section['wall_mm']) == (
-            'oval', 36, 26, .8)
-    # Independent stationary point of the support gap for these fixed
-    # semi-axes. The derivative equates a²−b² divided by each support.
-    a, b, ai, bi = 18, 13, 17.2, 12.2
+def nominal_oval_gap(width, height, wall):
+    # Independent stationary point of the support gap for these fixtures.
+    # The derivative equates a²−b² divided by each support.
+    a, b = width / 2, height / 2
+    ai, bi = a - wall, b - wall
     outer_delta, inner_delta = a*a - b*b, ai*ai - bi*bi
     slope_ratio_squared = (outer_delta / inner_delta)**2
     t = (slope_ratio_squared * bi*bi - b*b) / (outer_delta - slope_ratio_squared * inner_delta)
     assert 0 < t < 1
-    expected = math.sqrt(b*b + outer_delta*t) - math.sqrt(bi*bi + inner_delta*t)
-    assert expected < min(a-ai, b-bi)
+    gap = math.sqrt(b*b + outer_delta*t) - math.sqrt(bi*bi + inner_delta*t)
+    assert 0 < gap < wall
+    return gap
+
+
+def stock_dimensions(stations, stock_station):
+    keys = ('width_mm', 'height_mm', 'wall_mm')
+    for left, right in zip(stations, stations[1:]):
+        if left['s_mm'] <= stock_station <= right['s_mm']:
+            fraction = (stock_station - left['s_mm']) / (right['s_mm'] - left['s_mm'])
+            return [left[key] + fraction * (right[key] - left[key]) for key in keys]
+    raise ValueError('Section is outside the witness stock')
+
+
+def main(folder, output, solidcraft_report=None):
+    plan = json.loads((folder / 'plan.json').read_text())
+    tube = plan['geometry']['tubing']['seat_tube']
+    stock = json.loads((folder / 'spec.json').read_text())['tube_overrides']['seat_tube']
+    stations = stock['stations']
+    assert not stock['reverse'] and stock['roll_deg'] == 15 and stock['trim_start_mm'] == 20
+    assert all(row['section']['kind'] == 'oval' for row in tube['sections'])
+    variable = len(stations) == 4
+    assert variable or len(stations) == 2
+    faces_per_wall = 24 if variable else 20
+    volume_low, volume_high = (39_000, 40_000) if variable else (37_000, 39_000)
+    comparison_stock_station = 300 if variable else 20
+    lateral_reference = nominal_oval_gap(*stock_dimensions(stations, comparison_stock_station))
     step = folder / 'frame.step'
     digest = hashlib.sha256(step.read_bytes()).hexdigest()
     solids = Part.read(str(step)).Solids
-    # Fixed index for curved-section-generate.py --curved-oval only.
+    # Fixed index for the two curved oval fixtures in curved-section-generate.py.
     assert len(solids) == 10
     shape = solids[4]
-    assert shape.isValid() and shape.isClosed() and 37_000 < shape.Volume < 39_000
+    assert shape.isValid() and shape.isClosed() and volume_low < shape.Volume < volume_high
     shape.check(True)
     rows = list(section_witness(shape, tube))
     solidcraft_points = ()
@@ -136,16 +155,21 @@ def main(folder, output, solidcraft_report=None):
         comparison = json.loads(solidcraft_report.read_text())
         assert comparison['step_sha256'] == digest
         solidcraft_points = comparison['measurements']['step_roundtrip']
-    lateral = lateral_wall_witness(shape, solidcraft_points)
+    lateral = lateral_wall_witness(shape, faces_per_wall, solidcraft_points)
     assert hashlib.sha256(step.read_bytes()).hexdigest() == digest
-    error = max(abs(half['distance_mm'] - expected) for row in rows for half in row['halves'])
-    report = {'step_sha256': digest, 'nominal_section_minimum_mm': expected,
-              'max_difference_mm': error, 'sections': rows,
-              'lateral_wall': lateral}
+    for row in rows:
+        stock_station = row['station_mm'] + stock['trim_start_mm']
+        row['nominal_gap_mm'] = nominal_oval_gap(*stock_dimensions(stations, stock_station))
+    error = max(abs(half['distance_mm'] - row['nominal_gap_mm']) for row in rows for half in row['halves'])
+    report = {'step_sha256': digest, 'max_difference_mm': error, 'sections': rows,
+              'lateral_wall': lateral, 'lateral_reference_stock_station_mm': comparison_stock_station,
+              'lateral_reference_section_gap_mm': lateral_reference}
+    if not variable:
+        report['nominal_section_minimum_mm'] = lateral_reference
     output.write_text(json.dumps(report, indent=2) + '\n')
     assert error < .002, f'CAD section distance differs from nominal by {error:.6g} mm'
-    lateral_error = abs(lateral['distance_mm'] - expected)
-    assert lateral_error < .002, f'CAD lateral wall differs from nominal by {lateral_error:.6g} mm'
+    lateral_error = abs(lateral['distance_mm'] - lateral_reference)
+    assert lateral_error < .002, f'CAD lateral wall differs from the section reference by {lateral_error:.6g} mm'
 
 
 if __name__ == '__main__':
