@@ -26,6 +26,9 @@ MAX_STORED_BYTES = 64 * 1024 * 1024
 MIN_TTL, MAX_TTL, DEFAULT_TTL = 60, 604800, 86400
 _ID = re.compile(r'/v1/shares/([0-9a-f]{32})\Z')
 _ARCHIVE_ID = re.compile(r'/v1/archive/([0-9a-f]{32})\Z')
+_GRANTS = re.compile(r'/v1/shares/([0-9a-f]{32})/grants\Z')
+_GRANT = re.compile(r'/v1/shares/([0-9a-f]{32})/grants/([0-9a-f]{32})\Z')
+MAX_GRANTS_PER_SHARE = 32
 MAX_ARCHIVE_TITLE = 120
 
 
@@ -66,9 +69,17 @@ class ShareRelay(HTTPServer):
         with _connect(self.database) as db:
             db.execute('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, token_hash BLOB NOT NULL, expires_at INTEGER NOT NULL, envelope BLOB NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS archive (share_id TEXT PRIMARY KEY, title TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS grants (id TEXT PRIMARY KEY, share_id TEXT NOT NULL, token_hash BLOB NOT NULL UNIQUE, created_at INTEGER NOT NULL)')
+            owner_digest = hashlib.sha256(self.owner_token.encode('ascii')).digest()
+            if (db.execute('SELECT 1 FROM shares WHERE token_hash=?', (owner_digest,)).fetchone()
+                    or db.execute('SELECT 1 FROM grants WHERE token_hash=?', (owner_digest,)).fetchone()):
+                raise ValueError('Owner credential must differ from existing read credentials')
             if self.archive_token and db.execute('SELECT 1 FROM shares WHERE token_hash=?',
                     (hashlib.sha256(self.archive_token.encode('ascii')).digest(),)).fetchone():
                 raise ValueError('Archive credential must differ from existing read credentials')
+            if self.archive_token and db.execute('SELECT 1 FROM grants WHERE token_hash=?',
+                    (hashlib.sha256(self.archive_token.encode('ascii')).digest(),)).fetchone():
+                raise ValueError('Archive credential must differ from existing grant credentials')
         super().__init__(('127.0.0.1', port), RelayHandler)
 
     def get_request(self):
@@ -127,6 +138,8 @@ class RelayHandler(BaseHTTPRequestHandler):
         return not self.headers.get_all('Transfer-Encoding', []) and (not lengths or lengths == ['0'])
 
     def do_POST(self):
+        if _GRANTS.fullmatch(self.path):
+            return self._create_grant()
         if _ARCHIVE_ID.fullmatch(self.path):
             return self._index_share()
         if self.path != '/v1/shares' or not self._owner():
@@ -158,12 +171,18 @@ class RelayHandler(BaseHTTPRequestHandler):
         if len(envelope) != length or not envelope.startswith(HEADER):
             return self._respond(400)
         now = int(time.time())
-        share_id, token = secrets.token_hex(16), _key_text(secrets.token_bytes(32))
-        while hmac.compare_digest(token, self.server.owner_token) or (self.server.archive_token and hmac.compare_digest(token, self.server.archive_token)):
-            token = _key_text(secrets.token_bytes(32))
-        token_hash = hashlib.sha256(token.encode('ascii')).digest()
+        share_id = secrets.token_hex(16)
         with _connect(self.server.database) as db:
             db.execute('BEGIN IMMEDIATE')
+            while True:
+                token = _key_text(secrets.token_bytes(32))
+                token_hash = hashlib.sha256(token.encode('ascii')).digest()
+                if (not hmac.compare_digest(token, self.server.owner_token)
+                        and (not self.server.archive_token or not hmac.compare_digest(token, self.server.archive_token))
+                        and not db.execute('SELECT 1 FROM shares WHERE token_hash=?', (token_hash,)).fetchone()
+                        and not db.execute('SELECT 1 FROM grants WHERE token_hash=?', (token_hash,)).fetchone()):
+                    break
+            db.execute('DELETE FROM grants WHERE share_id IN (SELECT id FROM shares WHERE expires_at <= ?)', (now,))
             db.execute('DELETE FROM archive WHERE share_id IN (SELECT id FROM shares WHERE expires_at <= ?)', (now,))
             db.execute('DELETE FROM shares WHERE expires_at <= ?', (now,))
             count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(envelope)), 0) FROM shares').fetchone()
@@ -171,6 +190,32 @@ class RelayHandler(BaseHTTPRequestHandler):
                 return self._respond(507)
             db.execute('INSERT INTO shares VALUES (?, ?, ?, ?)', (share_id, token_hash, now + ttl, envelope))
         body = json.dumps({'id':share_id, 'read_token':token, 'expires_at':now + ttl}, separators=(',', ':')).encode('ascii')
+        return self._respond(201, body, 'application/json')
+
+    def _create_grant(self):
+        match = _GRANTS.fullmatch(self.path)
+        if not self._owner() or not self._empty_request():
+            return self._respond(404)
+        now = int(time.time())
+        with _connect(self.server.database) as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT expires_at FROM shares WHERE id=? AND expires_at>?', (match[1],now)).fetchone()
+            if not row:
+                return self._respond(404)
+            count = db.execute('SELECT COUNT(*) FROM grants WHERE share_id=?', (match[1],)).fetchone()[0]
+            if count >= MAX_GRANTS_PER_SHARE:
+                return self._respond(507)
+            grant_id = secrets.token_hex(16)
+            while True:
+                token = _key_text(secrets.token_bytes(32))
+                digest = hashlib.sha256(token.encode('ascii')).digest()
+                if (not hmac.compare_digest(token, self.server.owner_token)
+                        and (not self.server.archive_token or not hmac.compare_digest(token, self.server.archive_token))
+                        and not db.execute('SELECT 1 FROM shares WHERE token_hash=?', (digest,)).fetchone()
+                        and not db.execute('SELECT 1 FROM grants WHERE token_hash=?', (digest,)).fetchone()):
+                    break
+            db.execute('INSERT INTO grants VALUES (?,?,?,?)', (grant_id,match[1],digest,now))
+        body = json.dumps({'id':grant_id,'read_token':token,'expires_at':row[0]}, separators=(',', ':')).encode('ascii')
         return self._respond(201, body, 'application/json')
 
     def _index_share(self):
@@ -202,6 +247,17 @@ class RelayHandler(BaseHTTPRequestHandler):
         return self._respond(204)
 
     def do_GET(self):
+        grant_match = _GRANTS.fullmatch(self.path)
+        if grant_match:
+            if not self._owner() or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                row = db.execute('SELECT expires_at FROM shares WHERE id=? AND expires_at>?', (grant_match[1],int(time.time()))).fetchone()
+                if not row:
+                    return self._respond(404)
+                grants = db.execute('SELECT id,created_at FROM grants WHERE share_id=? ORDER BY created_at,id', (grant_match[1],)).fetchall()
+            body = json.dumps({'grants':[{'id':i,'created_at':created,'expires_at':row[0]} for i,created in grants]}, separators=(',', ':')).encode('ascii')
+            return self._respond(200,body,'application/json')
         if self.path == '/v1/archive':
             if not self._archive() or not self._empty_request():
                 return self._respond(404)
@@ -214,15 +270,22 @@ class RelayHandler(BaseHTTPRequestHandler):
         if not match or not token or not self._empty_request():
             return self._respond(404)
         with _connect(self.server.database) as db:
-            row = db.execute('SELECT s.token_hash,s.expires_at,s.envelope,EXISTS(SELECT 1 FROM archive a WHERE a.share_id=s.id) FROM shares s WHERE s.id=?', (match[1],)).fetchone()
+            row = db.execute('SELECT s.token_hash,s.expires_at,s.envelope,EXISTS(SELECT 1 FROM archive a WHERE a.share_id=s.id), EXISTS(SELECT 1 FROM grants g WHERE g.share_id=s.id AND g.token_hash=?) FROM shares s WHERE s.id=?', (hashlib.sha256(token.encode('ascii')).digest(),match[1])).fetchone()
         supplied_hash = hashlib.sha256(token.encode('ascii')).digest()
         expected_hash = row[0] if row else bytes(32)
         valid = hmac.compare_digest(supplied_hash, expected_hash)
-        if not row or not (valid or (row[3] and self._archive())) or row[1] <= int(time.time()):
+        if not row or not (valid or row[4] or (row[3] and self._archive())) or row[1] <= int(time.time()):
             return self._respond(404)
         return self._respond(200, row[2], 'application/octet-stream')
 
     def do_DELETE(self):
+        grant_match = _GRANT.fullmatch(self.path)
+        if grant_match:
+            if not self._owner() or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                db.execute('DELETE FROM grants WHERE share_id=? AND id=?', (grant_match[1], grant_match[2]))
+            return self._respond(204)
         archive_match = _ARCHIVE_ID.fullmatch(self.path)
         if archive_match:
             if not self.server.archive_token or not self._owner() or not self._empty_request():
@@ -234,6 +297,7 @@ class RelayHandler(BaseHTTPRequestHandler):
         if not match or not self._owner() or not self._empty_request():
             return self._respond(404)
         with _connect(self.server.database) as db:
+            db.execute('DELETE FROM grants WHERE share_id = ?', (match[1],))
             db.execute('DELETE FROM archive WHERE share_id = ?', (match[1],))
             db.execute('DELETE FROM shares WHERE id = ?', (match[1],))
         return self._respond(204)

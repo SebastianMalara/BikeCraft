@@ -213,3 +213,61 @@ def fetch_archive_bytes(origin: str, share_id: str, token: str) -> bytes:
     data = _request(target, 'GET', '/v1/shares/' + share_id, _token(token), 200,
                     limit=MAX_SHARE_BYTES, content_type='application/octet-stream')
     return _envelope(data)
+
+
+def grant_share(url: str, owner_file: Path, token_file: Path) -> dict:
+    """Create one separately revocable read credential for an existing share."""
+    target = _url(url, resource=True)
+    owner = read_token(owner_file)
+    collection = target.path + '/grants'
+    with ExitStack() as cleanup:
+        stream = _create_private(token_file, cleanup)
+        record = None
+        try:
+            with stream:
+                raw = _request(target, 'POST', collection, owner, 201, data=b'',
+                               limit=4096, content_type='application/json')
+                record = json.loads(raw)
+                if not isinstance(record,dict) or not isinstance(record.get('id'),str) or not _ID.fullmatch(record['id']):
+                    raise ValueError('Il servizio ha restituito un ID di permesso non valido.')
+                if (not isinstance(record.get('read_token'),str)
+                        or type(record.get('expires_at')) is not int or record['expires_at'] <= 0):
+                    raise ValueError('Il servizio ha restituito un permesso non valido.')
+                stream.write((_token(record['read_token'])+'\n').encode('ascii'))
+                stream.flush()
+        except (OSError,ValueError) as exc:
+            if isinstance(record,dict) and isinstance(record.get('id'),str) and _ID.fullmatch(record['id']):
+                try:
+                    _request(target,'DELETE',collection+'/'+record['id'],owner,204)
+                except ValueError:
+                    raise ValueError('Impossibile salvare o revocare il permesso. '
+                                     f'Il permesso ha ID {record["id"]}.') from exc
+            raise
+        cleanup.pop_all()
+    return {'grant_id':record['id'],'expires_at':record['expires_at']}
+
+
+def list_share_grants(url: str, owner_file: Path) -> dict:
+    target = _url(url, resource=True)
+    raw = _request(target,'GET',target.path+'/grants',read_token(owner_file),200,
+                   limit=8192,content_type='application/json')
+    try:
+        value=json.loads(raw); grants=value['grants']
+        if not isinstance(grants,list) or len(grants)>32:
+            raise ValueError
+        for grant in grants:
+            if (not isinstance(grant,dict) or set(grant)!={'id','created_at','expires_at'}
+                    or not isinstance(grant['id'],str) or not _ID.fullmatch(grant['id'])
+                    or type(grant['created_at']) is not int or type(grant['expires_at']) is not int
+                    or grant['created_at'] <= 0 or grant['expires_at'] <= 0):
+                raise ValueError
+        return {'grants':grants}
+    except (TypeError,KeyError,ValueError,UnicodeError) as exc:
+        raise ValueError('Il servizio ha restituito permessi non validi.') from exc
+
+
+def revoke_share_grant(url: str, owner_file: Path, grant_id: str) -> None:
+    target=_url(url,resource=True)
+    if not isinstance(grant_id,str) or not _ID.fullmatch(grant_id):
+        raise ValueError('ID del permesso non valido.')
+    _request(target,'DELETE',target.path+'/grants/'+grant_id,read_token(owner_file),204)

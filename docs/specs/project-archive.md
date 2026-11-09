@@ -140,3 +140,30 @@ la chiave rimane nel browser. Entrambi i campi sono cancellati alla chiusura.
 Senza l'opzione di avvio il comando è nascosto e il servizio rifiuta le richieste
 all'archivio remoto. Studio non pubblica né revoca condivisioni: queste azioni
 restano esplicite via CLI o MCP.
+
+### Permessi individuali di lettura
+
+Il proprietario può emettere fino a 32 credenziali individuali per una copia
+cifrata esistente. Ciascuna è valida solo per quella copia e scade insieme a
+essa. Il token originale della copia resta indipendente. I file di token sono
+creati in modo esclusivo e il relay memorizza soltanto le loro impronte.
+
+```sh
+bikecraft share-grant URL_RICEVUTO --owner-token-file owner.token --read-token-file destinatario.token
+bikecraft share-grants URL_RICEVUTO --owner-token-file owner.token
+bikecraft share-fetch URL_RICEVUTO copia.bikecraft-share --read-token-file destinatario.token
+bikecraft share-revoke-grant URL_RICEVUTO ID_PERMESSO --owner-token-file owner.token
+```
+
+Consegna il token individuale e, separatamente, la chiave di decifratura. Il
+comando di creazione restituisce solo ID e scadenza del permesso: conserva
+l'ID per revocarlo; l'elenco non mostra token. I tool MCP equivalenti sono
+`project_share_grant`, `project_share_grants` e `project_share_revoke_grant`.
+Una revoca individuale blocca quel token nei download successivi, senza
+revocare il token originale o gli altri permessi. La revoca della condivisione
+o la sua scadenza impediscono l'uso di tutti i token associati. Una copia già
+scaricata rimane apribile con la chiave ricevuta. Se la copia è indicizzata
+nell'archivio, chi possiede il **token archivio** mantiene l'accesso finché la
+voce resta indicizzata: rimuovila anche dall'archivio se necessario. Non sono
+account personali né un archivio pubblico; il servizio non identifica la
+persona a cui è stato consegnato un token.

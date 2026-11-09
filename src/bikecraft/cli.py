@@ -283,6 +283,14 @@ def _main():
     archive_search.add_argument('origin')
     archive_search.add_argument('--archive-token-file', type=Path, required=True)
     archive_search.add_argument('--query', default='')
+    grant=sub.add_parser('share-grant', help='Create a separately revocable read token for a share')
+    grant.add_argument('url'); grant.add_argument('--owner-token-file',type=Path,required=True)
+    grant.add_argument('--read-token-file',type=Path,required=True)
+    grants=sub.add_parser('share-grants', help='List individual grants for a share')
+    grants.add_argument('url'); grants.add_argument('--owner-token-file',type=Path,required=True)
+    revoke_grant=sub.add_parser('share-revoke-grant', help='Revoke one individual share grant')
+    revoke_grant.add_argument('url'); revoke_grant.add_argument('grant_id')
+    revoke_grant.add_argument('--owner-token-file',type=Path,required=True)
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -961,6 +969,16 @@ def _main():
     elif args.command == 'share-search':
         from .share_relay_client import search_shared_archive
         result = search_shared_archive(args.origin, args.archive_token_file, args.query)
+    elif args.command == 'share-grant':
+        from .share_relay_client import grant_share
+        result = grant_share(args.url,args.owner_token_file,args.read_token_file)
+    elif args.command == 'share-grants':
+        from .share_relay_client import list_share_grants
+        result = list_share_grants(args.url,args.owner_token_file)
+    elif args.command == 'share-revoke-grant':
+        from .share_relay_client import revoke_share_grant
+        revoke_share_grant(args.url,args.owner_token_file,args.grant_id)
+        return
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':

@@ -175,6 +175,37 @@ def project_share_search(origin: RelayText, archive_token_path: RelayText, query
 
 
 @mcp.tool()
+def project_share_grant(url: RelayText, owner_token_path: RelayText, read_token_path: RelayText) -> dict:
+    """Create a separately revocable token in a new local file; no key is sent."""
+    from .share_relay_client import grant_share
+    try:
+        return grant_share(_relay_url(url), _relay_path(owner_token_path), _relay_path(read_token_path))
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+
+
+@mcp.tool()
+def project_share_grants(url: RelayText, owner_token_path: RelayText) -> dict:
+    """List grant identifiers without revealing credentials."""
+    from .share_relay_client import list_share_grants
+    try:
+        return list_share_grants(_relay_url(url), _relay_path(owner_token_path))
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+
+
+@mcp.tool()
+def project_share_revoke_grant(url: RelayText, owner_token_path: RelayText, grant_id: RelayText) -> dict:
+    """Revoke one credential; other tokens and downloaded copies remain unaffected."""
+    from .share_relay_client import revoke_share_grant
+    try:
+        revoke_share_grant(_relay_url(url), _relay_path(owner_token_path), grant_id)
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+    return {'revoked':True}
+
+
+@mcp.tool()
 def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None,
                     miter_joints: MiterJoints | None = None, study: dict | None = None) -> dict:
     """Start persistent CAD. A frame-only study can use kind tandem or bakfiets with configuration and cargo handlebar_deg."""
