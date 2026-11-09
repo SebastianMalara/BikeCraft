@@ -63,6 +63,10 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#7**. Il rapporto dell’avantreno confronta la lunghezza assiale nominale del cannotto con misure dichiarate, richiedendo separatamente gli stack superiore e inferiore mancanti. Verificato uno studio basato sulle quote pubblicate SEIDO e su attacco e distanziali generici. [Contratto](parametric-components.md)
 - **#11**. CLI e MCP possono confrontare le guaine nominali e le borracce sul telaio a ogni posa calcolata, con limiti e testimone. Il risultato vale per le coppie modellate alla singola posa. [Contratto](cable-routing.md)
 - **#20**. Studio avvia i job CAD nominali di tandem e cargo dopo un calcolo valido. Il manifest conserva configurazione e, nel cargo, angolo. Verificati i download e il rigetto di opzioni manomesse. [Flusso](build-jobs.md#job-per-tandem-e-cargo)
+- **#3**. Il rapporto CAD misura i raggi interni ed esterni alle estremità dei tubi tondi rettilinei rastremati, anche dopo le riaperture SolidCraft e STEP. L’area misurata della faccia è riportata separatamente dall’area ricavata dai raggi. Lo spessore lungo il tubo resta fuori da questa prova. [Contratto](advanced-tubing.md)
+- **#11**. Studio espone il controllo facoltativo guaine–borracce già disponibile via CLI e MCP. Il riepilogo conta gli esiti per guaina e il dettaglio mostra i limiti per posa. [Flusso](cable-routing.md#borracce-fisse-nelle-pose-campionate)
+- **#22**. Due benchmark con CalculiX e soluzioni analitiche indipendenti verificano flessione e trazione su un singolo tubo sintetico. I limiti della prova escludono saldature, fatica, instabilità e telai completi. [Prove](structural-benchmark.md)
+- **#38**. La verifica locale può anticipare il browser conservando tutti i controlli e la stessa condizione di pubblicazione. [Procedura](../planning/LOCAL-VERIFICATION.md)
 
 ## Stato per famiglia
 
