@@ -271,3 +271,74 @@ async def test_is_fork_cli_matches_real_mcp_stdio():
             response = await session.call_tool(tool.name, {'configuration': configuration, **dimensions})
             assert not response.isError
             assert decode_result(response) == result
+
+
+@pytest.mark.parametrize('hub,nominal', [
+    ('10x135_qr', 5.7), ('12x142', 9.2), ('12x148_boost', 9.2), ('12x157_super_boost', 9.2),
+])
+def test_sram_rear_post_mount_lateral_nominal_rows(hub, nominal):
+    from bikecraft.brake_evidence import post_mount_lateral_datum
+
+    result = post_mount_lateral_datum('sram_rear_post_mount', hub, nominal, 0, 'bench datum X')
+    assert result['applicable']
+    assert result['published_nominal_mm'] == nominal
+    assert result['published_linear_tolerance_mm'] is None
+    assert result['measurement']['interval_mm'] == [nominal, nominal]
+    assert result['deviation_from_nominal_mm'] == 0
+    assert result['status'] == 'nominal_in_interval'
+    assert {k: result['source'][k] for k in ('revision', 'page', 'dimension', 'section')} == {
+        'revision': 'C', 'page': 130, 'dimension': 'X', 'section': 'Y-Y'}
+
+
+@pytest.mark.parametrize('configuration,hub,offset,uncertainty,evidence,deviation,status', [
+    ('sram_rear_post_mount', '12x142', 9.1, .1, 'bench', -.1, 'nominal_in_interval'),
+    ('sram_rear_post_mount', '12x142', 9.3, .1, 'bench', .1, 'nominal_in_interval'),
+    ('sram_rear_post_mount', '12x142', 9.31, .1, 'bench', .11, 'nominal_outside_interval'),
+    ('sram_rear_post_mount', '12x142', -9.2, 0, 'opposite side', -18.4, 'nominal_outside_interval'),
+    ('sram_rear_post_mount', '12x142', 9.2, 0, None, None, 'unknown'),
+    ('sram_rear_post_mount', '12x142', 9.2, None, 'bench', None, 'unknown'),
+    ('sram_rear_post_mount', '12x135', 5.7, 0, 'bench', None, 'unknown'),
+    ('sram_front_post_mount', '12x142', 9.2, 0, 'bench', None, 'unknown'),
+])
+def test_rear_post_mount_lateral_nominal_is_not_tolerance(configuration, hub, offset, uncertainty, evidence, deviation, status):
+    from bikecraft.brake_evidence import post_mount_lateral_datum
+
+    result = post_mount_lateral_datum(configuration, hub, offset, uncertainty, evidence)
+    assert result['status'] == status
+    assert result['deviation_from_nominal_mm'] == deviation
+    assert result['published_linear_tolerance_mm'] is None
+
+
+@pytest.mark.parametrize('offset,uncertainty', [(True, 0), (float('inf'), 0), (0, -1), (None, 1)])
+def test_rear_post_mount_lateral_rejects_invalid_measurements(offset, uncertainty):
+    from bikecraft.brake_evidence import post_mount_lateral_datum
+
+    with pytest.raises(ValueError):
+        post_mount_lateral_datum('sram_rear_post_mount', '12x142', offset, uncertainty, 'bench')
+
+
+@pytest.mark.asyncio
+async def test_post_mount_lateral_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    payload = {'configuration': 'sram_rear_post_mount', 'hub_standard': '12x148_boost',
+               'offset_mm': 9.4, 'uncertainty_mm': .05, 'evidence': 'bench datum X'}
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-post-mount-lateral-check']
+    for field, value in payload.items():
+        args.extend(['--' + field.replace('_', '-'), str(value)])
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['measurement']['interval_mm'] == [9.35, 9.45]
+    assert result['deviation_from_nominal_mm'] == .2
+    assert result['status'] == 'nominal_outside_interval'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tool = next(t for t in (await session.list_tools()).tools if t.name == 'brake_post_mount_lateral_check')
+            assert payload.keys() <= tool.inputSchema['properties'].keys()
+            response = await session.call_tool(tool.name, payload)
+            assert not response.isError
+            assert decode_result(response) == result

@@ -38,6 +38,12 @@ POST_MOUNT_SOURCE = {
 }
 POST_MOUNT_CONFIGURATION = 'sram_rear_post_mount'
 POST_MOUNT_MIN_DEPTH_MM = 12.0
+POST_MOUNT_LATERAL_NOMINAL_MM = {
+    '10x135_qr': Decimal('5.7'),
+    '12x142': Decimal('9.2'),
+    '12x148_boost': Decimal('9.2'),
+    '12x157_super_boost': Decimal('9.2'),
+}
 
 
 IS_FORK_SOURCE = {
@@ -224,4 +230,36 @@ def is_fork_hole_dimensions(configuration=None, spacing=None, upper_bore=None, l
         'status': _overall_status(dimensions),
         'scope': ('Comparison of declared hole spacing and bore diameters only. Axle-relative position, axes, '
                   'mount faces, adapter, rotor and caliper clearance, and installation safety are outside this check.'),
+    }
+
+
+def post_mount_lateral_datum(configuration=None, hub_standard=None, offset_mm=None, uncertainty_mm=None, evidence=None):
+    """Compare a declared signed rear mount location with dimension X of the selected hub row."""
+    interval = _measurement_interval('offset_mm', offset_mm, uncertainty_mm, evidence, signed=True)
+    applicable = configuration == POST_MOUNT_CONFIGURATION and hub_standard in POST_MOUNT_LATERAL_NOMINAL_MM
+    nominal = POST_MOUNT_LATERAL_NOMINAL_MM[hub_standard] if applicable else None
+    deviation = None
+    status = 'unknown'
+    if nominal is not None and interval is not None and evidence is not None:
+        deviation = Decimal(str(offset_mm)) - nominal
+        status = 'nominal_in_interval' if interval[0] <= nominal <= interval[1] else 'nominal_outside_interval'
+    return {
+        'check': 'sram_rear_post_mount_lateral_datum',
+        'source': {**POST_MOUNT_SOURCE, 'dimension': 'X', 'section': 'Y-Y'},
+        'configuration': configuration,
+        'supported_configuration': POST_MOUNT_CONFIGURATION,
+        'hub_standard': hub_standard,
+        'supported_hub_standards': list(POST_MOUNT_LATERAL_NOMINAL_MM),
+        'applicable': applicable,
+        'datum': ('Dimension X normal to the brake-side dropout face shown in section Y-Y, '
+                  'to the two-hole pattern centreline. Positive on the side shown by the drawing; '
+                  'negative on the opposite side.'),
+        'published_nominal_mm': float(nominal) if nominal is not None else None,
+        'published_linear_tolerance_mm': None,
+        'measurement': {'offset_mm': offset_mm, 'uncertainty_mm': uncertainty_mm, 'evidence': evidence,
+                        'interval_mm': list(map(float, interval)) if interval is not None else None},
+        'deviation_from_nominal_mm': float(deviation) if deviation is not None else None,
+        'status': status,
+        'scope': ('Comparison with a published nominal location only. This does not evaluate the drawing’s '
+                  'geometric tolerances, rotor plane, hole axes, mounting faces, adapter or fit.'),
     }

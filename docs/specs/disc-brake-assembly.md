@@ -98,6 +98,37 @@ Il controllo riguarda la profondità di filetto completo dichiarata.
 Profondità di foratura, forma del filetto, ingaggio della vite, coppia,
 posizione dei fori e compatibilità richiedono verifiche distinte.
 
+### Posizione laterale dell’attacco Post Mount posteriore SRAM
+
+`brake-post-mount-lateral-check` confronta la quota X misurata con
+il nominale della sezione Y–Y del disegno *Post Mount Frame
+Specification*, SRAM GEN.0000000007996 Rev C (2026), pagina 130.
+X va dalla faccia del forcellino lato freno alla linea mediana
+dei due fori, lungo la normale alla faccia mostrata nella
+sezione. Usa segno positivo sul lato mostrato e negativo sul
+lato opposto. [Disegno SRAM](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=130)
+
+Seleziona `sram_rear_post_mount` e la riga del mozzo dichiarata.
+La tabella pubblica 5,7 mm per `10x135_qr` e 9,2 mm per
+`12x142`, `12x148_boost` e `12x157_super_boost`. La selezione
+della riga non è inferita dall’OLD del progetto.
+
+```sh
+bikecraft brake-post-mount-lateral-check --configuration sram_rear_post_mount \
+  --hub-standard 12x148_boost --offset-mm 9.4 --uncertainty-mm 0.05 \
+  --evidence 'Quota X misurata rispetto alla faccia del forcellino'
+```
+
+Il rapporto restituisce scostamento con segno e indica se
+il nominale appartiene all’intervallo di misura. Con dati
+mancanti o configurazione fuori campo restituisce `unknown`.
+La quota X non riporta una tolleranza lineare separata.
+Le tolleranze geometriche della tavola non sono convertite
+in una fascia ± per X. Il tool MCP
+`brake_post_mount_lateral_check` accetta gli stessi campi.
+Piano del rotore, assi dei fori, superfici, adattatore e
+compatibilità richiedono verifiche distinte.
+
 ### Fori dell’attacco IS della forcella secondo SRAM
 
 Il disegno SRAM *International Standard Fork Mount* a pagina 129

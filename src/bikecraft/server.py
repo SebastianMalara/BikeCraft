@@ -18,7 +18,7 @@ from .solidcraft import compile_frame, build_frame, build_assembly, build_power_
 from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
-    is_fork_hole_dimensions, post_mount_complete_thread_depth,
+    is_fork_hole_dimensions, post_mount_complete_thread_depth, post_mount_lateral_datum,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -761,6 +761,19 @@ def brake_is_fork_hole_check(configuration: str | None = None, spacing: ForkMoun
     and evidence. The check covers the three dimensions only.
     """
     return is_fork_hole_dimensions(configuration, spacing, upper_bore, lower_bore)
+
+
+@mcp.tool()
+def brake_post_mount_lateral_check(configuration: str | None = None, hub_standard: str | None = None,
+                                  offset_mm: StrictFloat | None = None, uncertainty_mm: StrictFloat | None = None,
+                                  evidence: str | None = None) -> dict:
+    """Compare the declared rear Post Mount lateral dimension X to SRAM's nominal value.
+
+    Select sram_rear_post_mount and the exact published hub row. The signed
+    offset is measured from the dropout face to the pattern centreline,
+    positive on the side shown in section Y-Y. The result is not a fit verdict.
+    """
+    return post_mount_lateral_datum(configuration, hub_standard, offset_mm, uncertainty_mm, evidence)
 
 
 @mcp.tool()
