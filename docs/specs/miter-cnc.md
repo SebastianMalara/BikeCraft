@@ -97,3 +97,25 @@ senza avanzamento. Il test usa `rs274` nel percorso di sistema o
 
 La prova riguarda l’interpretazione in modalità batch. Accelerazioni,
 utensile, attrezzaggio, controller reale e sicurezza restano da verificare.
+
+### Limiti dichiarati sulla traccia canonica
+
+Il controllo indipendente di test legge la traccia RS274 oltre al G-code. Per
+le sgolature X/A con spostamento X non nullo confronta la velocità lineare
+canonica con `|ΔX| × F` in G93, controlla i limiti X e A dichiarati e ricava un
+intervallo per la velocità angolare. Per la foratura controlla solo gli assi
+esplicitamente comandati, il rientro Z durante l'indicizzazione e l'avanzamento
+canonico G94. La posizione fisica iniziale degli assi non comandati resta
+sconosciuta. Test sintetici alterano quote, rientro e avanzamenti per verificare
+che il controllo rifiuti gli scostamenti.
+
+LinuxCNC 2.9.4 stampa la traccia canonica con quattro decimali: un intervallo
+che attraversa un limite è **indeterminato**, non una misura conforme. I cinque
+programmi generati dalla revisione `f4d9c4d` sono byte per byte identici a quelli
+interpretati nel run Debian `ca29568` già registrato sopra. Rianalizzando quelle
+tracce, le 1.440 tratte delle sgolature anteriori non attraversano i limiti
+verificati; le 1.440 tratte dei due lati del fodero hanno velocità A
+indeterminata per l'arrotondamento al limite. Le sette mosse di foratura sono
+coerenti con le quote e il rientro dichiarati. Questa analisi riusa le tracce
+archiviate e non è una nuova esecuzione RS274 né una prova macchina. Il test
+RS274 ripete i controlli quando l'interprete è disponibile.

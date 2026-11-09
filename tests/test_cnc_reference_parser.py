@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from cnc_reference_parser import ProgramError, decode, decode_drill
+from cnc_reference_parser import ProgramError, decode, decode_drill, check_canonical_limits, check_canonical_drill_limits
 from bikecraft import native_runtime
 
 ROAD = Path('tests/fixtures/core_contract/v1/road.json')
@@ -250,8 +250,19 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
                                 text=True, capture_output=True, timeout=20)
         assert output.returncode == 0, output.stderr
         assert assert_canonical_moves(program, output.stdout) == movements
+        if name != 'top-drill':
+            machine=json.loads(profile.read_text())
+            bounds=check_canonical_limits(program,output.stdout, x_range=machine['x_range_mm'],
+                a_range=machine['a_range_deg'], x_feed_max=machine['x_max_mm_min'],
+                a_feed_max=machine['a_max_deg_min'])
+            assert bounds['feed_moves']==movements-1
         if name == 'top-drill':
             assert output.stdout.count('SET_FEED_RATE(60.0000)') == 2
+            machine=json.loads(profile.read_text()); drill=machine['drill']
+            checked=check_canonical_drill_limits(program,output.stdout,x_range=machine['x_range_mm'],
+                a_range=machine['a_range_deg'],z_range=drill['z_range_mm'],retract_z=drill['retract_z_mm'],
+                surface_z=drill['surface_z_mm'],feed_max=drill['feed_mm_min'])
+            assert checked=={'drill_holes':2,'motions':7}
 
     source = tmp_path/'missing-inverse-feed.ngc'
     top = (tmp_path/'top-head.ngc').read_text()
@@ -262,3 +273,57 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
                             text=True, capture_output=True, timeout=20)
     assert output.returncode != 0
     assert 'F word missing with inverse time' in output.stderr
+
+
+CANONICAL = """PROGRAM_STOP()
+STRAIGHT_TRAVERSE(2.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000)
+SET_FEED_RATE(5.0000)
+STRAIGHT_FEED(3.0000, 0.0000, 0.0000, 180.0000, 0.0000, 0.0000)
+SET_FEED_RATE(4.0000)
+STRAIGHT_FEED(2.0000, 0.0000, 0.0000, 360.0000, 0.0000, 0.0000)
+PROGRAM_END()
+"""
+
+
+def test_canonical_limits_find_outliers_and_report_rounding_uncertainty():
+    settings={'x_range':[0,4],'a_range':[0,360],'x_feed_max':10,'a_feed_max':1000}
+    assert check_canonical_limits(VALID,CANONICAL,**settings)=={'feed_moves':2,'position_rounding_ambiguous':2,'x_rate_rounding_ambiguous':0,'a_rate_rounding_ambiguous':0}
+    for damaged in (CANONICAL.replace('3.0000, 0.0000','5.0000, 0.0000',1),
+                    CANONICAL.replace('180.0000','400.0000',1),
+                    CANONICAL.replace('SET_FEED_RATE(5.0000)','SET_FEED_RATE(11.0000)',1),
+                    CANONICAL.replace('SET_FEED_RATE(5.0000)\n','',1)):
+        with pytest.raises(ProgramError):check_canonical_limits(VALID,damaged,**settings)
+    with pytest.raises(ProgramError,match='X feed'):
+        check_canonical_limits(VALID,CANONICAL,**{**settings,'x_feed_max':4})
+    with pytest.raises(ProgramError,match='A feed'):
+        check_canonical_limits(VALID,CANONICAL,**{**settings,'a_feed_max':800})
+    boundary={**settings,'a_feed_max':900}
+    assert check_canonical_limits(VALID,CANONICAL,**boundary)['a_rate_rounding_ambiguous']==1
+
+
+DRILL_VALID = """G21 G90 G54 G40 G49 G80 G61 G94
+M0
+G0 Z5
+G0 X10 A90
+G1 Z-2 F60
+G0 Z5
+M2
+"""
+DRILL_CANONICAL = """PROGRAM_STOP()
+STRAIGHT_TRAVERSE(0.0000, 0.0000, 5.0000, 0.0000, 0.0000, 0.0000)
+STRAIGHT_TRAVERSE(10.0000, 0.0000, 5.0000, 90.0000, 0.0000, 0.0000)
+SET_FEED_RATE(60.0000)
+STRAIGHT_FEED(10.0000, 0.0000, -2.0000, 90.0000, 0.0000, 0.0000)
+STRAIGHT_TRAVERSE(10.0000, 0.0000, 5.0000, 90.0000, 0.0000, 0.0000)
+PROGRAM_END()
+"""
+
+
+def test_canonical_drill_limits_and_retracted_indexing():
+    settings={'x_range':[0,20],'a_range':[-180,180],'z_range':[-3,6],
+              'retract_z':5,'surface_z':0,'feed_max':60}
+    assert check_canonical_drill_limits(DRILL_VALID,DRILL_CANONICAL,**settings)=={'drill_holes':1,'motions':4}
+    for bad in (DRILL_CANONICAL.replace('10.0000, 0.0000, 5.0000','21.0000, 0.0000, 5.0000',1),
+                DRILL_CANONICAL.replace('10.0000, 0.0000, 5.0000','10.0000, 0.0000, 0.0000',1),
+                DRILL_CANONICAL.replace('SET_FEED_RATE(60.0000)','SET_FEED_RATE(61.0000)')):
+        with pytest.raises(ProgramError):check_canonical_drill_limits(DRILL_VALID,bad,**settings)
