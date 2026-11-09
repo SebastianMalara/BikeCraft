@@ -305,3 +305,32 @@ annunciato o se sia ripetuto da uno screen reader. Non è stata eseguita una
 verifica con screen reader né con axe-core (non disponibile nell'ambiente); i
 colori forzati sono emulati, non una prova con un tema di sistema reale. Questi
 controlli non equivalgono a una certificazione di accessibilità.
+
+### Esperimento del ponte verso un host
+
+`node pilot/leptos/host-experiment/witness.mjs` esegue un host fittizio e il
+controller in `host-experiment/bridge.mjs`. È una prova del contratto, non monta
+ancora Leptos nello Studio e non usa il Worker reale. L'host fornisce snapshot
+`{revision, ready, value}`, sottoscrizione con cleanup e `commit(value,
+expectedRevision, signal)`. Il solo `value` è il manicotto superiore: il ponte
+non detiene documento, disegno, cronologia o Worker. L'host pubblica lo snapshot
+aggiornato prima della risposta positiva `{ok:true, revision}`; rifiuti e
+fallimenti restano espliciti. Una revisione diversa o un blocco durante la
+richiesta impediscono di mostrare come attuale una risposta superata.
+
+L'host deve verificare atomicamente revisione, lock e cancellazione prima di
+scrivere; `AbortSignal` non può annullare una modifica già accettata. Lo
+smontaggio cancella la sottoscrizione, segnala l'aborto e ignora ogni risposta
+successiva. Il test copre modifica, errore, indisponibilità, blocco prima e
+durante una richiesta, cambio documento e smontaggio. La prova usa un host
+finto, quindi non dimostra ancora recupero o comportamento transazionale di
+Studio.
+
+Per l'integrazione effettiva occorrono: collegare un componente Leptos montabile
+al controller e a `commitProjectEdit`, usando il documento atteso e i lock reali;
+gestire retry del Worker e cambio progetto senza callback obsolete; riusare
+localizzazione, focus e preferenze; mantenere editor inferiore e fallback JS;
+includere e verificare gli asset nella wheel installata. Verificare con Studio
+reale modifica, annullamento/ripristino, salvataggio/riapertura, lock, errori e
+recupero Worker, cambio progetto e smontaggio durante richieste, tastiera,
+reflow e lingue. Non viene affermata parità o idoneità alla migrazione.
