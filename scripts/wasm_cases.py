@@ -1313,7 +1313,10 @@ def main():
         'contract_version':1,'operation':'studio.construction_fields','payload':{},
     })['result']}
     assert construction['native']['ok'], construction['native']
-    comparison = {'current':gravel,'reference':road,'anchor':'rear_axle'}
+    comparison_current = copy.deepcopy(gravel)
+    measured_reach = {'basis':'measured', 'reference':'Workshop comparison fixture', 'note':None}
+    comparison_current.setdefault('evidence', {})['reach'] = measured_reach
+    comparison = {'current':comparison_current,'reference':road,'anchor':'rear_axle'}
     comparison = {'payload':comparison,'native':native_execute({
         'contract_version':1,'operation':'studio.compare','payload':comparison,
     })}
@@ -1323,6 +1326,8 @@ def main():
         'contract_version':1,'operation':'studio.calibrate_photo','payload':calibration,
     })}
     assert comparison['native']['ok'] and calibration['native']['ok']
+    assert any(row['field'] == 'reach' and row['after'] == measured_reach
+               for row in comparison['native']['result']['evidence_changes'])
     morph = {'from':road,'to':gravel,'frame_count':3,'alignment':'rear_wheel'}
     gif_settings = {'width_px':240,'delay_ms':110,'repeat':True,'boomerang':True}
     gif_result = native_execute({'contract_version':1,'operation':'studio.morph_gif',
