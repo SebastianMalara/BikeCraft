@@ -15,6 +15,7 @@ from bikecraft.assembly import load_project
 from bikecraft.reference_engine import execute
 from bikecraft.studio import reference_preview as preview
 from bikecraft.projects import geometry_controls
+from bikecraft.native_runtime import execute as native_execute
 
 FIXTURES = ROOT / 'tests/fixtures/core_contract/v1'
 CATALOG = ROOT / 'src/bikecraft/data/catalog.json'
@@ -179,10 +180,6 @@ def main():
     add('project-connectivity-seatless', 'project.connectivity',
         {'kind':'frame','document':seatless})
     for label, operation, payload in (
-        ('studio-preview-seatless', 'studio.preview', {'document':seatless,'view':'side'}),
-        ('studio-sheet-seatless', 'studio.sheet',
-         {'document':seatless,'view':'side','settings':{}}),
-        ('studio-dxf-seatless', 'studio.dxf', {'document':seatless,'view':'side'}),
         ('project-power-unit-seatless', 'project.power_unit',
          {'document':seatless,'configuration':{}}),
         ('project-fit-seatless', 'project.fit', {'document':seatless}),
@@ -196,6 +193,18 @@ def main():
         add('project-connectivity-' + kind, 'project.connectivity', {'kind':kind, **options})
     add('project-connectivity-unavailable', 'project.connectivity',
         {'kind':'tandem','document':documents['step_through']})
+    entry_errors = []
+    for label, entry, payload, operation in (
+        ('studio-preview-seatless', 'preview',
+         {'document':seatless,'view':'side'}, 'studio.preview'),
+        ('studio-sheet-seatless', 'sheet',
+         {'document':seatless,'view':'side','settings':{}}, 'studio.sheet'),
+        ('studio-dxf-seatless', 'dxf', {'document':seatless,'view':'side'}, 'studio.dxf'),
+    ):
+        native = native_execute({'contract_version':1,'operation':operation,'payload':payload,
+                                 'request_id':label})
+        assert not native['ok'], native
+        entry_errors.append({'label':label,'entry':entry,'payload':payload,'native':native})
     look = json.loads((ROOT / 'examples/appearance-study.json').read_text())
     add('appearance-road', 'project.appearance', {'document':road,'appearance':look})
     add('appearance-assembly', 'project.appearance', {'document':assembly,'appearance':look})
@@ -1799,7 +1808,7 @@ def main():
     radius = by_label['tubing-exact-rounded-radius']
     if radius['ok'] or 'radius' not in radius['errors'][0]['message'].lower():
         raise RuntimeError('A rounded section must reject a bend radius below its exact radial maximum')
-    from bikecraft.native_runtime import execute as native_execute, preview as native_preview
+    from bikecraft.native_runtime import preview as native_preview
     previews = []
     for name, document in documents.items():
         model = load_project(document)
@@ -2004,6 +2013,6 @@ def main():
     assert rider_gif['ok'] and rider_sequence['ok']
     rider_animation = {'payload':rider_payload,'settings':rider_settings,'native':rider_sequence,
                        'base64':rider_gif['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'batches':batches, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    print(json.dumps({'cases': requests, 'entry_errors': entry_errors, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'batches':batches, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

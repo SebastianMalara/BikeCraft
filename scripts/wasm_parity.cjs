@@ -166,6 +166,7 @@ async function main() {
         ({label, document, view, reference: {svg:reference.svg}})),
       sheets: cases.sheets.map(({payload, native}) =>
         ({payload, native: native.ok ? {ok:true, result:{svg:native.result.svg}} : {ok:false}})),
+      entry_errors: cases.entry_errors.map(({label, entry, payload}) => ({label, entry, payload})),
     };
     const result = await page.evaluate(async ({cases}) => {
       const start = performance.now();
@@ -177,6 +178,12 @@ async function main() {
       const capabilities = JSON.parse(engine.capabilities());
       if (capabilities.engine?.id !== 'rust-wasm' || capabilities.contract_version !== 1 || capabilities.preview?.version !== 1 || capabilities.preview?.sheet !== 1 || capabilities.preview?.construction !== 1 || capabilities.preview?.comparison !== 1 || capabilities.preview?.morph !== 1 || capabilities.preview?.steering_animation !== 1 || capabilities.preview?.rider_animation !== 1) throw Error('Invalid WASM capabilities');
       const responses = cases.cases.map(c => JSON.parse(engine.execute(JSON.stringify(c.request))));
+      const entryErrors = cases.entry_errors.map(c => {
+        if (c.entry === 'preview') return JSON.parse(engine.preview(JSON.stringify(c.payload.document), c.payload.view));
+        if (c.entry === 'sheet') return JSON.parse(engine.sheet(JSON.stringify(c.payload)));
+        if (c.entry === 'dxf') return JSON.parse(engine.dxf_source(JSON.stringify(c.payload)));
+        throw Error(`Unknown entry point ${c.entry}`);
+      });
       const previews = cases.previews.map(c => JSON.parse(engine.preview(JSON.stringify(c.document), c.view)));
       function svgEqual(actual, expected) {
         const parser = new DOMParser();
@@ -341,7 +348,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, batches, standalonePdf, standaloneImages, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, entryErrors, previews, svgErrors, sheets, batches, standalonePdf, standaloneImages, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases:browserCases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
@@ -351,6 +358,14 @@ async function main() {
       }
       if (c.native.engine?.id !== 'rust-native') throw Error(`${c.label}: wrong native reference identity`);
       compareResponse(result.responses[i],c.native,c.label+' native');
+    }
+    for (let i=0;i<cases.entry_errors.length;i++) {
+      const c=cases.entry_errors[i], actual=result.entryErrors[i], expected=c.native;
+      if (actual.ok || expected.ok) throw Error(`${c.label}: expected a validation rejection`);
+      const a=actual.errors[0], e=expected.errors[0];
+      if (a.code !== e.code || a.path !== e.path || a.message !== e.message) {
+        throw Error(`${c.label}: native/WASM error differs: ${JSON.stringify(a)} != ${JSON.stringify(e)}`);
+      }
     }
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
