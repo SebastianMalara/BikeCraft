@@ -99,7 +99,29 @@ Prove eseguite: inserimento, inclinazione negativa, compressione completa, cache
 
 Il cambio di motore conserva gruppi, campi e viste. Il caricamento del motore è annunciato nello stato del progetto; in caso di errore l’azione **Riprova** resta raggiungibile con tastiera e in una finestra stretta. L’ultima geometria valida e le modifiche inserite sono conservate. Il riavvio ripete la richiesta interrotta, mentre le risposte superate non cambiano il disegno. I file JSON non validi sono rifiutati senza sostituire il progetto aperto. Non c’è un ripiego silenzioso sul motore server.
 
-Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e BCAD e la generazione CAD richiedono il servizio locale. Verificati desktop, 390 CSS px, tastiera e reflow 720 × 500; zoom reale del browser al 200% e screen reader restano non verificati.
+Oltre al runner UX, `scripts/studio_worker_recovery.cjs` verifica assenza del modulo, versione o catalogo non coerenti, risposte obsolete, interruzione del Worker, recupero durante il trascinamento e modifiche con rete bloccata dopo il bootstrap. Gli import CSV e BCAD e la generazione CAD richiedono il servizio locale. La suite standard automatizzata copre desktop, 390 CSS px, tastiera e reflow a 720 × 500.
+
+Con Studio in esecuzione, una prova automatizzata separata usa Chrome
+con interfaccia grafica e un profilo temporaneo. Richiede Chrome
+installato e le stesse impostazioni del runner standard:
+
+```sh
+node scripts/studio_worker_recovery.cjs --real-chrome-zoom
+```
+
+Su `893e7b7` Chrome 156.0.8078.81 ha confermato lo zoom del browser
+dal 100% al 200%. Nella finestra di prova il viewport è passato da
+1440 × 857 a 720 × 428 CSS px e il DPR da 2 a 4. Dopo un 404 del
+modulo WASM, Tab e Invio hanno raggiunto **Riprova** e ripristinato
+l’anteprima. Offline, Tab e Invio hanno aperto un JSON precedente,
+modificato il reach da 385 a 389 mm, salvato e riaperto il progetto.
+Il runner fornisce il file al selettore aperto da tastiera. Documento,
+anteprima e disegno sono rimasti uguali al salvataggio. Nessuna
+richiesta offline, nessun errore della pagina e nessuno scorrimento
+orizzontale negli stati verificati. Il runner salva il rapporto
+`studio-worker-zoom200.json` e due schermate. Questa esecuzione è
+automatizzata. La prova manuale e la verifica con screen reader
+restano distinte e non sono state eseguite in questo incremento.
 
 ### Contratto BC-012 · Distanza ruota–piantone
 

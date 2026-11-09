@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const os = require('node:os');
 const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
@@ -46,10 +47,13 @@ async function keyboardRetry(page) {
   }
   assert.equal(await retry.evaluate((button) => document.activeElement === button), true);
   const box = await retry.boundingBox();
+  const viewport = await page.evaluate(() => ({
+    width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
+  }));
   assert.ok(box && box.x >= 0 && box.y >= 0);
-  assert.ok(box.x + box.width <= page.viewportSize().width);
-  assert.ok(box.y + box.height <= page.viewportSize().height);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
+  assert.ok(box.x + box.width <= viewport.width);
+  assert.ok(box.y + box.height <= viewport.height);
+  assert.ok(viewport.scrollWidth <= viewport.width);
   await page.keyboard.press('Enter');
   await waitReady(page);
   assert.equal(await retry.isVisible(), false);
@@ -322,11 +326,11 @@ async function observeProjectPreview(page) {
   });
 }
 
-async function reopenProject(page, name, buffer) {
+async function reopenProject(page, name, buffer, open = () => page.locator('#open').press('Enter')) {
   const count = await page.evaluate(() => window.__projectPreviews.length);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.locator('#open').press('Enter'),
+    open(),
   ]);
   await chooser.setFiles({ name, mimeType: 'application/json', buffer });
   await page.waitForFunction((previous) => window.__projectPreviews.length > previous &&
@@ -527,6 +531,106 @@ async function englishRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function tabTo(page, selector) {
+  for (let tab = 0; tab < 150; tab++) {
+    if (await page.evaluate(target => document.activeElement?.matches(target), selector)) return;
+    await page.keyboard.press('Tab');
+  }
+  assert.fail('Tab did not reach ' + selector);
+}
+
+async function realChromeZoom() {
+  await fs.mkdir(artifacts, { recursive: true });
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bikecraft-zoom-'));
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(profile, {
+      channel: 'chrome', headless: false, viewport: null, args: ['--window-size=1440,1000'],
+    });
+    const page = context.pages()[0];
+    const measure = () => page.evaluate(() => ({
+      width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    const baseline = await measure();
+    await page.goto('chrome://settings/appearance');
+    const zoom = await page.evaluate(async () => {
+      const read = () => new Promise(resolve => chrome.settingsPrivate.getDefaultZoom(resolve));
+      const before = await read();
+      await new Promise(resolve => chrome.settingsPrivate.setDefaultZoom(2, resolve));
+      return { before, after: await read() };
+    });
+    assert.deepEqual(zoom, { before: 1, after: 2 });
+    await observeProjectPreview(page);
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    const wasm = '**/wasm/bikecraft_wasm_bg.wasm';
+    let failedLoads = 0;
+    await page.route(wasm, route => {
+      failedLoads++;
+      return route.fulfill({ status: 404, body: 'Injected missing WASM asset' });
+    });
+    await page.goto(studioUrl.href);
+    await waitFailure(page, /Caricamento del motore di calcolo non riuscito/);
+    const zoomed = await measure();
+    assert.equal(zoomed.dpr, baseline.dpr * 2);
+    assert.ok(Math.abs(zoomed.width * 2 - baseline.width) <= 2, JSON.stringify({baseline, zoomed}));
+    assert.ok(zoomed.scrollWidth <= zoomed.width);
+    await page.screenshot({ path: path.join(artifacts, 'studio-worker-zoom200-failure.png') });
+    assert.equal(failedLoads, 1);
+    await page.unroute(wasm);
+    await keyboardRetry(page);
+
+    const attemptedRequests = [];
+    page.on('request', request => attemptedRequests.push(request.url()));
+    await context.setOffline(true);
+    const fixture = 'legacy_road.json';
+    const bytes = await fs.readFile(path.join(__dirname, '../tests/fixtures/core_contract/v1', fixture));
+    async function open() {
+      await tabTo(page, '#open');
+      await page.keyboard.press('Enter');
+    }
+    const original = await reopenProject(page, fixture, bytes, open);
+    assert.equal(original.controls.reach, 385);
+    const reach = page.locator('#field-reach');
+    if (!await reach.isVisible()) {
+      await tabTo(page, '#panel-geometry > summary');
+      await page.keyboard.press('Enter');
+    }
+    await tabTo(page, '#field-reach');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+    await page.keyboard.type('389');
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(() => window.__projectPreviews.at(-1)?.controls.reach === 389);
+    await waitReady(page);
+    const edited = await page.evaluate(() => window.__projectPreviews.at(-1));
+    const savedDrawing = await drawing(page);
+    await tabTo(page, '#save');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    const saved = await fs.readFile(await download.path());
+    assert.deepEqual(JSON.parse(saved), edited.document);
+    assert.deepEqual(await reopenProject(page, download.suggestedFilename(), saved, open), edited);
+    assert.equal(await drawing(page), savedDrawing);
+    const finalLayout = await measure();
+    assert.ok(finalLayout.scrollWidth <= finalLayout.width);
+    assert.deepEqual(attemptedRequests, []);
+    assert.deepEqual(pageErrors, []);
+    await page.screenshot({ path: path.join(artifacts, 'studio-worker-zoom200-reopen.png') });
+
+    const report = {
+      scenario: 'realChromeZoom', method: 'automated headed Chrome browser default zoom',
+      browser: context.browser()?.version() ?? await page.evaluate(() => navigator.userAgent),
+      zoom, baseline, zoomed, finalLayout, fixture, reach_mm: edited.controls.reach,
+      injected_wasm_404: failedLoads, offline_requests: attemptedRequests.length, page_errors: pageErrors,
+    };
+    await fs.writeFile(path.join(artifacts, 'studio-worker-zoom200.json'), JSON.stringify(report, null, 2) + '\n');
+    console.log(JSON.stringify(report, null, 2));
+  } finally {
+    if (context) await context.close();
+    await fs.rm(profile, { recursive: true, force: true });
+  }
+}
+
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
@@ -559,7 +663,7 @@ async function run() {
   }
 }
 
-run().catch((error) => {
+(process.argv.includes('--real-chrome-zoom') ? realChromeZoom() : run()).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
