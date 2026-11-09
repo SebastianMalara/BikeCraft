@@ -27,7 +27,12 @@ async function observePreview(page) {
       });
       const NativeWorker = window.Worker;
       const held = [];
-      window.__releaseCore = () => held.splice(0).forEach((deliver) => deliver());
+      window.__heldCoreCount = () => held.length;
+      window.__releaseCore = (newestFirst = false) => {
+        const responses = held.splice(0);
+        if (newestFirst) responses.reverse();
+        responses.forEach(deliver => deliver());
+      };
       window.Worker = class extends NativeWorker {
         postMessage(packet, ...options) {
           if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
@@ -2380,7 +2385,12 @@ async function exerciseCncDrill(page) {
   assert.equal(await info.isVisible(),false);
 }
 
-async function exerciseUci(page) {
+async function exerciseUci(page, capture = 'mobile') {
+  async function save(button) {
+    const [file] = await Promise.all([page.waitForEvent('download'), button.press('Enter')]);
+    return fs.readFile(await file.path());
+  }
+  const projectBefore = await save(page.locator('#save'));
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
   const dialog = page.getByRole('dialog',{name:'Controlli geometrici UCI'});
@@ -2390,7 +2400,11 @@ async function exerciseUci(page) {
   assert.match(await dialog.locator('[data-rule="bb_height"]').textContent(),/Modello.*1\.3\.015/);
   assert.equal(await dialog.locator('[data-rule="overall_length"]').getAttribute('data-status'),'needs_measurement');
   await assertNoHorizontalOverflow(page);
-  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-uci-mobile.png')});
+  const profile = dialog.getByRole('group',{name:'Edizione del regolamento'});
+  const edition = profile.getByRole('radio',{checked:true});
+  const source = dialog.getByRole('link',{name:'Regolamento UCI'});
+  assert.equal(await edition.getAttribute('value'),'uci-road-mass-2026-02');
+  assert.match(await source.getAttribute('href'),/1-GEN-20260201-E\.pdf$/);
   await dialog.getByText('Inserisci misure della bici montata',{exact:true}).press('Enter');
   await dialog.getByText('Sella e cockpit',{exact:true}).press('Enter');
   const width = dialog.getByLabel('Larghezza esterna del manubrio (mm)',{exact:true});
@@ -2406,12 +2420,81 @@ async function exerciseUci(page) {
   await width.fill('400');
   await solve.press('Enter');
   await dialog.locator('#uci-results [data-rule="bar_width"][data-status="within_limits"]').waitFor();
-  const [file] = await Promise.all([page.waitForEvent('download'),download.press('Enter')]);
-  const report = JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  const report = JSON.parse(await save(download));
   assert.equal(report.profile,'uci-road-mass-2026-02');
   assert.equal(report.checks.find(row=>row.id==='bar_width').basis,'declared');
+  assert.ok(!report.checks.some(row => row.id.endsWith('spoke_count')));
+
+  await edition.press('ArrowDown');
+  assert.equal(await edition.getAttribute('value'),'uci-road-mass-2026-10-19');
+  await dialog.locator('#uci-missing [data-rule="front_spoke_count"]').waitFor({state:'attached'});
+  assert.equal(await edition.getAttribute('value'),'uci-road-mass-2026-10-19');
+  assert.match(await source.getAttribute('href'),/1-GEN-20261019-E\.pdf#page=75$/);
+  assert.match(await dialog.locator('#uci-spokes-help').textContent(),/12 raggi.*10 mm/);
+  await dialog.getByText('Ruote',{exact:true}).press('Space');
+  const count = dialog.getByLabel('Numero di raggi anteriori',{exact:true});
+  const section = dialog.getByLabel('Dimensione massima della sezione dei raggi posteriori (mm)',{exact:true});
+  assert.equal(await count.getAttribute('step'),'1');
+  assert.equal(await count.getAttribute('inputmode'),'numeric');
+  await count.fill('12.5');
+  await dialog.getByText('Ruote',{exact:true}).press('Enter');
+  await solve.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Misura UCI non valida: Numero di raggi anteriori'}).waitFor();
+  assert.equal(await count.evaluate(el => el === document.activeElement),true);
+  assert.equal(await count.inputValue(),'12.5');
+  assert.equal(await download.isDisabled(),true);
+  await count.fill('12');
+  await section.fill('10.01');
+  await solve.press('Enter');
+  const octoberResult = dialog.locator('#uci-results [data-rule="front_spoke_count"][data-status="within_limits"]');
+  await octoberResult.waitFor();
+  assert.match(await octoberResult.textContent(),/≥ 12 · Art/);
+  assert.doesNotMatch(await octoberResult.textContent(),/12°|12 mm/);
+  await dialog.locator('#uci-results [data-rule="rear_spoke_section_max"][data-status="outside_limits"]').waitFor();
+  const october = JSON.parse(await save(download));
+  assert.equal(october.profile,'uci-road-mass-2026-10-19');
+  assert.equal(october.edition,'2026-10-19');
+  assert.match(october.source,/1-GEN-20261019-E\.pdf$/);
+  assert.equal(october.checks.find(row=>row.id==='rear_spoke_section_max').value,10.01);
+
+  await edition.press('ArrowUp');
+  await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
+  assert.equal(await count.isVisible(),false);
+  assert.equal(await dialog.locator('[data-rule="front_spoke_count"]').count(),0);
+  assert.equal(await width.inputValue(),'400');
+  assert.equal(JSON.parse(await save(download)).profile,'uci-road-mass-2026-02');
+
+  await page.evaluate(() => { window.__holdCore = true; });
+  await edition.press('ArrowDown');
+  await page.waitForFunction(() => window.__heldCoreCount() === 1);
+  assert.equal(await download.isDisabled(),true);
+  assert.equal(await dialog.locator('#uci-results li').count(),0);
+  await edition.press('ArrowUp');
+  await page.waitForFunction(() => window.__heldCoreCount() === 2);
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(true); });
+  await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
+  assert.equal(await dialog.locator('[data-rule="front_spoke_count"]').count(),0);
+  assert.equal(JSON.parse(await save(download)).profile,'uci-road-mass-2026-02');
+  await edition.press('ArrowDown');
+  await octoberResult.waitFor();
+  assert.equal(await count.inputValue(),'12');
+  assert.equal(await section.inputValue(),'10.01');
+
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
+  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-uci-' + capture + '.png')});
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
   assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  const projectAfter = await save(page.locator('#save'));
+  assert.deepEqual(JSON.parse(projectAfter), JSON.parse(projectBefore));
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'uci-project.json', mimeType:'application/json', buffer:projectAfter,
+  }));
+  assert.deepEqual(reopened.document, JSON.parse(projectBefore));
+  await entry.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
+  assert.equal(await edition.getAttribute('value'),'uci-road-mass-2026-02');
+  await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
 }
 
 async function exerciseProjectArchive(page) {
@@ -9633,6 +9716,21 @@ async function run() {
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const pageErrors = [];
   try {
+    if (process.argv.includes('--uci-only')) {
+      for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {
+        const uci = await browser.newPage({viewport:{width,height}});
+        uci.on('pageerror', error => pageErrors.push(error.message));
+        await observePreview(uci);
+        await uci.goto(studioUrl.href);
+        await waitUntilReady(uci);
+        await exerciseUci(uci, label);
+        await uci.close();
+      }
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(serverCalculations, []);
+      console.log('Studio UCI profile smoke passed on desktop, 390 px mobile, and 720 px reflow.');
+      return;
+    }
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(page);

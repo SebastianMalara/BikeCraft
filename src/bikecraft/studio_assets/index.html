@@ -2265,24 +2265,32 @@
 
   <dialog id="uci-dialog" aria-labelledby="uci-heading">
     <h2 id="uci-heading" data-l10n="uci.title">Controlli geometrici UCI</h2>
-    <p data-l10n="uci.intro">Strada, partenza in gruppo · Edizione 1 febbraio 2026. Controllo dimensionale parziale. Verifica le quote del modello sulla bici montata.</p>
-    <p><a href="https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf" target="_blank" rel="noopener" data-l10n="uci.rules">Regolamento UCI</a></p>
+    <p data-l10n="uci.intro">Strada, partenza in gruppo. Controllo dimensionale parziale. Verifica le quote del modello sulla bici montata.</p>
+    <fieldset id="uci-profile">
+      <legend data-l10n="uci.profile">Edizione del regolamento</legend>
+      <label><input type="radio" name="uci-edition" value="uci-road-mass-2026-02" checked autofocus>
+        <span data-l10n="uci.february">1 febbraio 2026</span></label>
+      <label><input type="radio" name="uci-edition" value="uci-road-mass-2026-10-19">
+        <span data-l10n="uci.october">19 ottobre 2026</span></label>
+    </fieldset>
+    <p><a id="uci-source" href="https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf" target="_blank" rel="noopener" data-l10n="uci.rules">Regolamento UCI</a></p>
+    <p id="uci-spokes-help" data-l10n="uci.spokesHelp" hidden>Per ciascuna ruota, conta i raggi e misura la dimensione maggiore della sezione del raggio più largo. Il confronto usa almeno 12 raggi e una sezione di al massimo 10 mm.</p>
     <p id="uci-status" role="status"></p>
     <ul id="uci-results" class="uci-checks" data-l10n-aria-label="uci.evaluated" aria-label="Misure valutate"></ul>
     <details id="uci-missing-details" class="advanced-controls" hidden>
       <summary data-l10n="uci.needsInput">Controlli che richiedono misure</summary>
       <ul id="uci-missing" class="uci-checks"></ul>
     </details>
-    <form>
+    <form id="uci-form" novalidate>
       <details id="uci-inputs" class="advanced-controls">
         <summary data-l10n="uci.inputs">Inserisci misure della bici montata</summary>
         <p data-l10n="uci.inputsHelp">I valori dichiarati sostituiscono quelli del modello nel confronto. Lascia vuote le misure sconosciute.</p>
         <fieldset id="uci-fields"></fieldset>
-        <button id="uci-solve" type="submit" data-l10n="uci.recalculate">Ricalcola controlli</button>
       </details>
     </form>
     <p id="uci-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
     <div class="actions">
+      <button id="uci-solve" type="submit" form="uci-form" data-l10n="uci.recalculate">Ricalcola controlli</button>
       <button id="uci-close" type="button" data-l10n="common.close">Chiudi</button>
       <button id="uci-download" type="button" disabled data-l10n="uci.download">Scarica rapporto JSON</button>
     </div>
