@@ -1,0 +1,142 @@
+"""Nominal connectivity is a graph witness, never physical fit evidence."""
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+import pytest
+
+from bikecraft import native_runtime, reference_engine
+from bikecraft.models import FrameSpec
+from bikecraft.solidcraft import compile_frame, decode_result
+
+ROAD = Path('tests/fixtures/core_contract/v1/road.json')
+
+
+def fixture():
+    return json.loads(ROAD.read_text())
+
+
+def isolated():
+    document = fixture()
+    document['geometry']['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
+    return document
+
+
+def add_member(doc, end='seat_tube'):
+    doc['geometry']['topology']['extra_tubes'].append({'id':'link',
+        'start':{'tube':'head_tube','fraction':.5},'end':{'tube':end,'fraction':.8},
+        'diameter_mm':20,'wall_mm':1})
+    return doc
+
+
+def graph(doc):
+    return native_runtime.run('frame.connectivity', {'document':doc})
+
+
+def test_nominal_graph_distinguishes_isolation_reconnection_and_abstract_axle():
+    standard = graph(fixture())
+    assert standard['status'] == 'nominal_connected'
+    assert len(standard['components']) == 1
+    assert all(x['basis'] == 'simplified_rear_stay_proxy' for x in standard['members']
+               if x['id'] in ('chain_left','chain_drive','seat_left','seat_drive'))
+    doc = isolated()
+    saved = copy.deepcopy(doc)
+    separated = graph(doc)
+    assert doc == saved
+    assert separated['status'] == 'nominal_disconnected'
+    assert ['head_tube'] in separated['components']
+    assert not {'top_tube','down_tube'} & {m['id'] for m in separated['members']}
+    assert 'rear_axle' in separated['abstract_datums']
+    through_axle = graph(add_member(copy.deepcopy(doc), 'rear_axle'))
+    assert through_axle['status'] == 'nominal_disconnected'
+    assert ['extra_tube_link','head_tube'] in through_axle['components']
+    assert any(x['member'] == 'extra_tube_link' and x['host'] == 'rear_axle'
+               and x['host_kind'] == 'abstract_datum' for x in through_axle['anchors'])
+    assert all('rear_axle' not in (link['a'],link['b']) for link in through_axle['connections'])
+    joined = graph(add_member(copy.deepcopy(doc)))
+    assert joined['status'] == 'nominal_connected' and len(joined['components']) == 1
+    assert any(x['basis'] == 'declared_attachment' and x['a'] == 'extra_tube_link'
+               and x['b'] == 'head_tube' for x in joined['connections'])
+    assert 'No physical contact' in joined['scope']
+
+
+def test_members_match_actual_frame_plan_and_legacy_yoke_is_not_material():
+    doc = fixture()
+    spec = FrameSpec.model_validate(doc['geometry'])
+    plan = compile_frame(spec)
+    body_names = {c['params']['body_name'] for c in plan['commands'] if 'body_name' in c['params']}
+    report = graph(doc)
+    assert {m['cad_body'] for m in report['members']} <= body_names
+    legacy = copy.deepcopy(doc)
+    legacy['geometry']['chainstay_layout'] = 'legacy_yoke'
+    result = graph(legacy)
+    assert result['non_material_proxies'] == [{'id':'Drive_yoke_ENVELOPE_ONLY',
+                                               'basis':'clearance_envelope_not_a_frame_member'}]
+    assert all('Drive_yoke_ENVELOPE_ONLY' not in c for c in result['components'])
+    assert ['chain_drive'] in result['components']
+
+
+def test_chained_hosts_order_and_distinct_dropout_bodies():
+    doc = add_member(isolated())
+    doc['geometry']['topology']['extra_tubes'].insert(0, {'id':'branch',
+        'start':{'tube':'link','fraction':.4},'end':{'tube':'bb_shell','fraction':.5},
+        'diameter_mm':16,'wall_mm':.8})
+    first = graph(doc)
+    doc['geometry']['topology']['extra_tubes'].reverse()
+    assert graph(doc) == first
+    rear = json.loads(Path('tests/fixtures/core_contract/v1/rear_miters.json').read_text())
+    explicit = graph(rear)
+    members = {m['id']:m for m in explicit['members']}
+    assert {'rear_dropout_left','rear_dropout_drive','rear_seat_left','rear_seat_drive'} <= members.keys()
+    assert members['rear_seat_left']['basis'] == 'declared_rear_geometry'
+    plan = compile_frame(FrameSpec.model_validate(rear['geometry']))
+    body_names = {c['params']['body_name'] for c in plan['commands'] if 'body_name' in c['params']}
+    assert {member['cad_body'] for member in explicit['members']} <= body_names
+    moved = copy.deepcopy(rear)
+    moved['geometry']['rear_triangle']['stays']['chain_left']['start_offset_mm'] = [70,0,0]
+    offset_graph = graph(moved)
+    start, = [a for a in offset_graph['anchors'] if a['member'] == 'rear_chain_left' and a['endpoint'] == 'start']
+    assert start['host_kind'] == 'abstract_datum' and start['offset_mm'] == [70,0,0]
+    assert not any({edge['a'],edge['b']} == {'rear_chain_left','bb_shell'}
+                   for edge in offset_graph['connections'])
+    assert not any({edge['a'],edge['b']} == {'rear_chain_left','rear_dropout_left'}
+                   for edge in offset_graph['connections'])
+    for link in explicit['connections']:
+        assert {link['a'],link['b']} != {'rear_dropout_left','rear_dropout_drive'}
+
+
+@pytest.mark.asyncio
+async def test_connectivity_cli_mcp_and_assembly_match(tmp_path):
+    doc = add_member(isolated())
+    source = tmp_path/'project.json'
+    source.write_text(json.dumps(doc))
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    result = json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','connectivity',str(source)],
+                                                 env=env,text=True))
+    assert result == graph(doc)
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('frame_connectivity', {'document':doc})
+        assert not response.isError and decode_result(response) == result
+    assembly = native_runtime.run('assembly.front_end', {'document':doc})['document']
+    assert graph(assembly) == result
+    request={'contract_version':1,'operation':'frame.connectivity','payload':{'document':doc}}
+    assert reference_engine.execute(request)['errors'][0]['code'] == 'native_operation'
+
+
+def test_declared_bridges_link_only_their_explicit_hosts():
+    document = json.loads(Path('tests/fixtures/core_contract/v1/bridge_miters.json').read_text())
+    result = graph(document)
+    links = {(edge['a'],edge['b'],edge['basis']) for edge in result['connections']}
+    for family in ('chain','seat'):
+        for side in ('left','drive'):
+            a,b = sorted((f'rear_{family}_bridge', f'rear_{family}_{side}'))
+            assert (a,b,'declared_bridge_mount') in links
+    assert not any(edge['a'] == 'rear_dropout_drive' and edge['b'] == 'rear_dropout_left'
+                   for edge in result['connections'])

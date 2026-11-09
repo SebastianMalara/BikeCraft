@@ -1383,6 +1383,11 @@ def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
 
 
 @mcp.tool()
+def frame_connectivity(document: dict) -> dict:
+    """Report nominal modeled-frame connections and abstract datums; not physical joints or structural validation."""
+    return native_runtime.run("frame.connectivity", {"document": document})
+
+@mcp.tool()
 def frame_interfaces(spec: FrameSpec) -> dict:
     """Get named assembly datums, axes and explicit provenance limits for a frame."""
     return native_runtime.run("frame.interfaces", {"document": spec.model_dump(mode="json")})

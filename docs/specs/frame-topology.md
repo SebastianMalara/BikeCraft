@@ -77,3 +77,36 @@ Le analisi che richiedono specificamente l'obliquo rifiutano la richiesta.
 I rinforzi della fixture sono grezzi che possono intersecare altri corpi;
 non sono verificate giunzioni, accessibilità, resistenza o costruibilità.
 Non è un telaio beam né un grafo generale completo.
+
+### Connettività nominale
+
+`bikecraft connectivity progetto.json`, MCP `frame_connectivity` e operazione
+condivisa `frame.connectivity` restituiscono un rapporto informativo, senza
+modificare o rifiutare un progetto valido solo perché incompleto. Sono ammessi
+telai e assiemi. `members` elenca i corpi del telaio modellati e la loro base;
+`connections` descrive giunzioni standard, ospiti dei tubi aggiuntivi e
+attacchi del carro **nominali**, non contatti fisici accertati. `components`
+elenca gruppi connessi secondo queste sole relazioni e `status` dice se il
+grafo nominale ha uno o più gruppi. L'assenza di un collegamento nel rapporto
+non dimostra che componenti reali siano separati.
+
+Le estremità dei foderi espliciti sono descritte tramite offset da datum BB,
+sella e forcellini: questi offset non dichiarano di per sé un collegamento a un
+corpo, quindi compaiono in `anchors` come riferimenti astratti e non aggiungono
+archi. Solo i ponticelli collegano i foderi loro ospiti nel grafo nominale.
+
+I foderi del modello semplificato sono indicati come
+`simplified_rear_stay_proxy`; il proxy di ingombro del vecchio yoke non è un
+membro materiale e compare separatamente in `non_material_proxies`. I datum
+come `rear_axle` sono astratti: un attacco dichiarato al datum compare in
+`anchors`, ma non crea un collegamento materiale fra altri membri. Il grafo
+include foderi, forcellini, flange e ponticelli quando configurati, e manicotti;
+esclude ruote, forcella, accessori e componenti di un assieme. Non misura
+intersezioni o distanze e non certifica saldature, montaggio o resistenza.
+
+Con orizzontale e obliquo assenti, lo sterzo può risultare in un gruppo
+separato; un tubo aggiunto dichiarato fra sterzo e piantone li ricongiunge nel
+grafo. Una dichiarazione verso il solo asse posteriore non li ricongiunge.
+Le prove controllano anche la corrispondenza con i nomi dei corpi nel piano CAD
+per la fixture standard; il riferimento Python mantiene il contratto e segnala
+che questa nuova operazione richiede il core nativo o WASM.

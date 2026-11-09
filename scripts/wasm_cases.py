@@ -29,6 +29,11 @@ def main():
     documents['mixte_study'] = json.loads((ROOT / 'examples/mixte-study.json').read_text())
     documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
     documents['no_downtube_study'] = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
+    isolated = copy.deepcopy(documents['no_downtube_study'])
+    isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
+    reconnected = copy.deepcopy(isolated)
+    reconnected['topology']['extra_tubes'] = [{'id':'link','start':{'tube':'seat_tube','fraction':.8},
+        'end':{'tube':'head_tube','fraction':.5},'diameter_mm':20,'wall_mm':1}]
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -39,6 +44,8 @@ def main():
         if not name.startswith('assembly_'):
             add(name + '-interfaces', 'frame.interfaces', {'document': document})
             add(name + '-normalize', 'document.normalize', {'document': document})
+    for label, doc in [('standard',documents['road']),('isolated',isolated),('reconnected',reconnected)]:
+        add('connectivity-'+label, 'frame.connectivity', {'document':doc})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
@@ -1217,7 +1224,7 @@ def main():
         if case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope'):
+        elif case['request']['operation'] not in ('frame.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope'):
             case['python'] = execute(case['request'])
         case['native'] = response
     legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}
@@ -1233,6 +1240,15 @@ def main():
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')
     if any(row['id'] == 'down_tube' for row in by_label['no-down-workshop']['result']['cutlist']['members']):
         raise RuntimeError('No-downtube workshop contains removed material')
+    connectivity_statuses = {
+        'standard': 'nominal_connected',
+        'isolated': 'nominal_disconnected',
+        'reconnected': 'nominal_connected',
+    }
+    for label, expected in connectivity_statuses.items():
+        result = by_label['connectivity-' + label]
+        if not result['ok'] or result['result']['status'] != expected:
+            raise RuntimeError('Connectivity witness failed: ' + label)
     if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:
         raise RuntimeError('Removing the down tube accepted an automatic frame bag')
     for label in ('library-suspension-preserve', 'library-suspension-extract', 'library-suspension-replace-binding'):

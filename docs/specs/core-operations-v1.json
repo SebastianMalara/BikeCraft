@@ -110,6 +110,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "frame.connectivity",
+      "proof_suite": "tests/test_frame_connectivity.py",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "nominal modeled-member connectivity, declared anchors, abstract datums and simplified rear proxies",
+      "fixtures": ["road.json", "rear_miters.json"],
+      "other_inputs": ["Both primary tubes omitted; declared reconnection; abstract rear-axle-only anchor"],
+      "independent_proof": "Check modeled CAD body identifiers, deterministic components, declared links and exclusion of abstract datums from material connectivity.",
+      "tests": ["test_nominal_graph_distinguishes_isolation_reconnection_and_abstract_axle", "test_members_match_actual_frame_plan_and_legacy_yoke_is_not_material", "test_chained_hosts_order_and_distinct_dropout_bodies", "test_declared_bridges_link_only_their_explicit_hosts", "test_connectivity_cli_mcp_and_assembly_match"],
+      "comparison": ["exact"]
+    },
+    {
       "id": "frame.interfaces",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

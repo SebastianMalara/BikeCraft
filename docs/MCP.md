@@ -111,6 +111,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `build_job_retry` | job_id | Nuovo tentativo con lo stesso ID, se motore e input coincidono |
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
 | `frame_interfaces` | spec | Datum del telaio e convenzioni degli assi |
+| `frame_connectivity` | document | Componenti del grafo nominale dei membri, attacchi dichiarati e datum astratti; non verifica contatti o resistenza. [Contratto](specs/frame-topology.md#connettività-nominale) |
 | `component_place` | request con source/target | Trasformazione rigida; compatibilità non valutata |
 
 `spec` è validata tramite Pydantic: i campi sconosciuti e le misure non finite vengono rifiutati. `{}` seleziona il caso dimostrativo Albarda; i default non sono misure universali di biciclette. Usare il JSON completo per una build riproducibile.

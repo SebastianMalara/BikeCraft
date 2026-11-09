@@ -264,7 +264,7 @@ _PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
+             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
@@ -557,6 +557,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fork travel studies require the native or WASM core'}])
     if parsed.operation in ('project.fit', 'project.fit.apply'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Fit studies require the native or WASM core'}])
+    if parsed.operation == 'frame.connectivity':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Connectivity report requires the native or WASM core'}])
     if parsed.operation in ('frame.miter', 'frame.miter_cnc', 'frame.workshop'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Workshop studies require the native or WASM core'}])
     try:

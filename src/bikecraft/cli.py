@@ -108,7 +108,7 @@ def _main():
         p.add_argument('--no-repeat',dest='repeat',action='store_false')
         if allow_boomerang:
             p.add_argument('--boomerang',action='store_true')
-    for name in ['solve','plan','build','interfaces','normalize']:
+    for name in ['solve','plan','build','interfaces','connectivity','normalize']:
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name in ('plan', 'build'): miter_options(p)
     p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
@@ -1020,8 +1020,8 @@ def _main():
         result=update_catalog_sqlite(args.path,json.loads(args.catalog_file.read_text()),source_files,args.require_all_sources)
     else:
         payload=json.loads(args.spec.read_text())
-        if args.command in ('interfaces','solve'):
-            operation='frame.interfaces' if args.command=='interfaces' else 'frame.solve'
+        if args.command in ('interfaces','solve','connectivity'):
+            operation={'interfaces':'frame.interfaces', 'solve':'frame.solve', 'connectivity':'frame.connectivity'}[args.command]
             result=native_runtime.run(operation,{'document':payload})
         else:
             document=load_document(payload)

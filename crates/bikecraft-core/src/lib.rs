@@ -12,6 +12,7 @@ mod cargo;
 pub mod catalog;
 mod cnc_drill;
 mod component_library;
+pub mod connectivity;
 pub mod documents;
 mod drivetrain;
 mod fenders;
@@ -123,6 +124,7 @@ pub const OPERATIONS: &[&str] = &[
     "document.compare",
     "frame.solve",
     "frame.interfaces",
+    "frame.connectivity",
     "frame.miter",
     "frame.miter_cnc",
     "frame.workshop",
@@ -215,9 +217,8 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name"],
         "project.presets" => &[],
-        "document.normalize" | "frame.solve" | "frame.interfaces" | "assembly.solve" => {
-            &["document"]
-        }
+        "document.normalize" | "frame.solve" | "frame.interfaces" | "frame.connectivity"
+        | "assembly.solve" => &["document"],
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
@@ -383,6 +384,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.compare" => {
             documents::compare(object_member(p, "before")?, object_member(p, "after")?)
+        }
+        "frame.connectivity" => {
+            let document = object_member(p, "document")?;
+            let geometry = if document.get("assembly_version").is_some() {
+                assembly::effective_geometry(document)?
+            } else {
+                documents::load_document(document)?["geometry"].clone()
+            };
+            let spec = models::frame_spec(&geometry)?;
+            geometry::solve(&spec, resources)?;
+            connectivity::report(&spec)
         }
         "frame.solve" | "frame.interfaces" => {
             let doc = documents::load_document(object_member(p, "document")?)?;
