@@ -3297,6 +3297,15 @@ function syncProjectChecks(result, reset) {
   if (Object.values(result.rack?.clearance ?? {}).some(row => row.status === "overlap")) {
     checks.push({label:"projectChecks.rack", target:"#rack-open"});
   }
+  const drivetrainEnvelopes = new Set(["chainring_pitch_proxy", "crank_proxy", "crank_sweep",
+    "sprocket_outer_envelope", "chainring_bolt_sweep"]);
+  const stayIds = new Set(["chain_left", "chain_drive", "seat_left", "seat_drive"]);
+  const affectedStays = new Set((result.rear_triangle?.clearance?.rows ?? [])
+    .filter(row => row.status === "overlap" && drivetrainEnvelopes.has(row.target_kind) && stayIds.has(row.stay_id))
+    .map(row => row.stay_id));
+  for (const stay of affectedStays) {
+    checks.push({label:"projectChecks.rearDrivetrain", part:"rear.part." + stay, stay});
+  }
   const rearGap = result.controls.rear_wheel_gap_detail;
   const limitingBody = rearGapBodies.get(rearGap?.limiting_body);
   if (limitingBody && rearGap.rear_wheel_gap_mm < -(rearGap.outline_error_bound_mm ?? 0)) {
@@ -3308,12 +3317,19 @@ function syncProjectChecks(result, reset) {
   const count = () => ({count:number(checks.length)});
   bindMessage(projectChecksTitle, "projectChecks.title", count);
   bindMessage($("#review-project-checks-label"), "projectChecks.title", count);
-  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target}) => {
+  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target, stay}) => {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     bindMessage(button, label, () => part ? {part:text(part)} : {});
-    button.addEventListener("click", () => revealControl($(target), true));
+    button.addEventListener("click", () => {
+      if (stay) {
+        openInspector("panel-tubes");
+        rearTriangle.select(stay);
+        $("#rear-clearance-details").open = true;
+        revealControl($("#rear-clearance-details > summary"), true);
+      } else revealControl($(target), true);
+    });
     row.append(button);
     return row;
   }));

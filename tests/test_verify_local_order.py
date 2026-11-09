@@ -58,7 +58,7 @@ esac
     assert len(logs) == 1 and (logs[0]/'PASSED').read_text().strip() == 'abc123'
     trace = (tmp_path/'trace').read_text().splitlines()
     assert ('py311' if first == 'python311' else 'scripts/studio_ux_smoke.cjs') == trace[0]
-    assert len(trace) == 6
+    assert len(trace) == 7
     shutil.rmtree(repo/'build')
     result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
     assert result.returncode != 0
