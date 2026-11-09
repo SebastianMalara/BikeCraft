@@ -92,3 +92,43 @@ curve o la parete minima del solido. Per mostrare la differenza tra misure,
 una ricerca numerica campionata dal punto esterno a parametro 45° alla curva
 ellittica interna nominale dà circa 0,78922 mm, pur essendo la differenza fra
 semiassi 0,8 mm. Non è una certificazione dello spessore minimo normale o globale.
+
+## Distanza minima fra i contorni di una sezione ovale curva
+
+La fixture aggiunge al tubo sella ovale 36 × 26 mm due raccordi da
+80 mm, parete parametrica 0,8 mm e rollio 15°. Generarla con:
+
+```sh
+PYTHONPATH=src python docs/harnesses/curved-section-generate.py --curved-oval
+```
+
+Con FreeCAD 1.1.4 su macOS, sostituire `CARTELLA` con la cartella stampata:
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/curved-oval-wall-freecad.py CARTELLA build/curved-oval-witness/wall-freecad.json
+```
+
+FreeCAD riapre lo STEP e seziona indipendentemente il corpo a metà di
+ciascun arco, in due piani tra le sezioni usate per costruire il loft.
+Verifica due metà solide valide e chiuse con facce piane opposte. Per
+ciascuna faccia ordina i due contorni chiusi per area racchiusa e usa
+la distanza numerica del kernel fra i contorni BRep completi. Verifica
+che le coppie di punti restituite giacciano sul piano e riproducano la
+distanza. Il file JSON include punti, stazioni e hash dello STEP.
+
+| Stazione (mm) | Distanza fra i contorni STEP (mm) |
+| ---: | ---: |
+| 150,700871 | 0,788949892 |
+| 327,403938 | 0,788950235 |
+
+Il valore nominale calcolato indipendentemente dal risultato BikeCraft è
+0,788951577 mm. Entrambe le facce di ogni taglio concordano. Lo scarto
+massimo è stato 0,000001685 mm nella prova locale. La procedura usa una
+soglia di verifica di 0,002 mm per queste due sezioni. L’indice del
+solido è specifico della fixture. Questa misura numerica riguarda due
+piani interni del loft. Restano da verificare il minimo fra i piani, la
+distanza tridimensionale fra le superfici, la forma continua della
+curva CAD e l’auto-intersezione globale.
