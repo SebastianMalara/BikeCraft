@@ -305,3 +305,70 @@ async def test_project_connectivity_reads_saved_beam_reports(tmp_path):
         'payload': {'document': study, 'kind': 'beam'},
     })
     assert not result['ok'] and result['errors'][0]['path'] == '/payload/kind'
+
+
+SPECIAL_STUDIES = (
+    ('tandem-rigid', 'examples/tandem-study-document.json', 'tandem', 'front_frame'),
+    ('tandem-step-through', 'examples/tandem-step-through-study-document.json', 'tandem', 'front_frame'),
+    ('bakfiets-long-john', 'examples/bakfiets-study-document.json', 'bakfiets', 'base_frame'),
+    ('bakfiets-bucket', 'examples/bakfiets-bucket-study-document.json', 'bakfiets', 'base_frame'),
+    ('power-unit', 'examples/power-unit-study-document.json', 'power_unit', None),
+    ('beam-plate-path', 'examples/beam-plate-path-study.json', 'beam', None),
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('label,path,kind,additive', SPECIAL_STUDIES, ids=[row[0] for row in SPECIAL_STUDIES])
+async def test_saved_special_studies_preserve_direct_graph_and_additive_fields(
+        label, path, kind, additive, tmp_path):
+    """Every supported special fixture keeps its own graph through CLI and MCP.
+
+    The expected value comes from the portable loader of that study, not from
+    the wrapper under test. The additive tandem/cargo fields are checked for
+    the shared CAD bodies they declare. This is nominal connectivity evidence,
+    not physical-joint or structural validation.
+    """
+    from bikecraft.bakfiets_document import load_bakfiets_document
+    from bikecraft.beam_study import load_beam_document
+    from bikecraft.power_unit_document import load_power_unit_document
+    from bikecraft.tandem_document import load_tandem_document
+
+    loaders = {
+        'bakfiets': load_bakfiets_document,
+        'beam': load_beam_document,
+        'power_unit': load_power_unit_document,
+        'tandem': load_tandem_document,
+    }
+    source = Path(path)
+    before = source.read_text()
+    study = json.loads(before)
+    _, solved = loaders[kind](study)
+    field = 'connectivity' if kind == 'beam' else 'frame_connectivity'
+    graph = solved[field]
+    assert graph
+    expected = {'kind': kind, 'state': 'available', 'graph': graph}
+    if additive:
+        assert graph[additive]['members']
+        shared = graph[f'{additive}_shared_cad_bodies']
+        assert shared
+        assert set(shared) <= {member['cad_body'] for member in graph[additive]['members']}
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    saved = tmp_path / 'special-study.json'
+    saved.write_text(json.dumps(study))
+
+    def cli(*options):
+        return subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'project-connectivity',
+                               str(saved), *options], env=env, text=True, capture_output=True)
+
+    output = cli()
+    assert output.returncode == 0 and json.loads(output.stdout) == expected
+    explicit = cli('--kind', kind)
+    assert explicit.returncode == 0 and json.loads(explicit.stdout) == expected
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for arguments in ({'document': study}, {'document': study, 'kind': kind}):
+            reply = await session.call_tool('project_connectivity', arguments)
+            assert not reply.isError and decode_result(reply) == expected
+    assert source.read_text() == before

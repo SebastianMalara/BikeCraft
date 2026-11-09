@@ -81,6 +81,8 @@ astratti e un ospite `rear_axle` o un telaio con giunti restituisce `null`, ment
 ospiti non validi sono rifiutati dal core. Un collegamento nominale non è un giunto
 fisico né una prova di saldatura o resistenza. `tests/test_tandem_front_frame.py`
 confronta le membership del grafo con quelle dei corpi SolidCraft e FreeCAD.
+La [matrice delle topologie speciali](special-topology-connectivity.md) elenca
+la fixture salvata, i canali CLI/MCP e i criteri #20 ancora aperti.
 
 Il file salvato `examples/tandem-step-through-study-document.json` è letto anche da `bikecraft project-connectivity` e da MCP `project_connectivity`: la prova `tests/test_tandem_step_through.py` confronta CLI, MCP, core nativo e file riaperto con `tandem-document-load`, e rifiuta un `kind` diverso. I membri di postazione coincidono con lo scheletro tandem nominale; il traverso basso e il resto del frontale sono nel campo additivo `front_frame`, senza top tube.
 

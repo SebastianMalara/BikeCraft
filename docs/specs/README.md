@@ -15,6 +15,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Core Rust nativo](core-rust-native.md) | Operazioni implementate, compilazione WASM, comandi di verifica, misure e limiti del confine. |
 | [Trasmissione generica](drivetrain-assembly.md) | Corone/cassetta, pedivelle, rapporti, primitive e limiti verificati. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
+| [Connettività delle topologie speciali](special-topology-connectivity.md) | Matrice delle fixture tandem, cargo, motore e beam, canali CLI/MCP e criteri #20 ancora aperti. |
 
 ## Base da cui partire
 

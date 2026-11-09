@@ -134,6 +134,19 @@ I due canali applicano la stessa validazione dei comandi di risoluzione
 portabile. Il core nativo/WASM continua ad accettare documento telaio o
 assieme e opzioni separati. Il decoder del file portabile appartiene all'host.
 
+Per tandem e bakfiets il `graph` della topologia conserva anche il telaio
+risolto: `front_frame` per il tandem, senza i foderi proxy sostituiti dai
+membri delle postazioni, e `base_frame` per il cargo, che conserva l'intera
+bicicletta di base. I campi `front_frame_shared_cad_bodies` e
+`base_frame_shared_cad_bodies` elencano i corpi CAD condivisi con il
+sottografo delle postazioni o dei due sterzi. Sono campi **additivi**:
+`members` e `anchors_mm` restano quelli della topologia. Il cassone cargo e
+il rinvio non aggiungono membri; il traverso anteriore del tandem e il
+traverso basso del cargo compaiono solo nel telaio risolto a cui
+appartengono. La [matrice delle topologie speciali](special-topology-connectivity.md)
+riepiloga fixture, canali e criteri #20 residui. Un collegamento nominale non
+è un giunto fisico né una prova di saldatura o resistenza.
+
 Lo stesso accesso CLI e MCP legge gli [studi beam portabili](beam-study.md),
 ad esempio `bikecraft project-connectivity examples/beam-plate-path-study.json`.
 Il tipo `beam` richiede il documento di studio salvato. Il rapporto conserva

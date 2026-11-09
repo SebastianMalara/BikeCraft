@@ -118,6 +118,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
 | `frame_interfaces` | spec | Datum del telaio e convenzioni degli assi |
 | `frame_connectivity` | document | Componenti del grafo nominale dei membri, attacchi dichiarati e datum astratti; non verifica contatti o resistenza. [Contratto](specs/frame-topology.md#connettività-nominale) |
+| `project_connectivity` | document, kind, configuration e handlebar_deg facoltativi | Grafo nominale di telaio, assieme o studio salvato; gli studi scelgono tipo e opzioni. Per tandem e cargo conserva i campi additivi `front_frame` e `base_frame`. [Matrice](specs/special-topology-connectivity.md) |
 | `component_place` | request con source/target | Trasformazione rigida; compatibilità non valutata |
 
 `spec` è validata tramite Pydantic: i campi sconosciuti e le misure non finite vengono rifiutati. `{}` seleziona il caso dimostrativo Albarda; i default non sono misure universali di biciclette. Usare il JSON completo per una build riproducibile.
@@ -248,6 +249,8 @@ Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topol
 `beam_document_create`, `beam_document_load`, `beam_document_solve` e `beam_document_build` operano su uno studio beam distinto con tubi dichiarati e datum sella indipendente. `beam_document_create` accetta facoltativamente `rear_support` con piastre, asse e attacchi nominali dichiarati. La build sincrona omette il piantone e gli altri corpi non dichiarati. [Contratto e limiti](specs/beam-study.md)
 
 `project_power_unit` calcola ingombri, riferimenti e scostamenti dei punti dichiarati. `power_unit_build` genera il modello di studio in SolidCraft e STEP. Entrambi accettano il progetto e una configurazione facoltativa. [Parametri ed esempio](specs/power-unit-study.md#cli-mcp-e-cad)
+
+`project_connectivity` è l'accesso comune ai rapporti nominali: per un telaio o assieme richiede `kind`, mentre un documento di studio salvato seleziona da sé tipo, configurazione e posa e rifiuta override o un `kind` diverso. Per bakfiets e tandem il grafo conserva rispettivamente i campi additivi `base_frame` e `front_frame`. La [matrice delle topologie speciali](specs/special-topology-connectivity.md) elenca fixture, canali e limiti; i collegamenti restano nominali e non sono giunti fisici.
 
 ### Tolleranze degli appoggi
 

@@ -77,7 +77,9 @@ fantasma. I campi esistenti (`basis`, `anchors_mm`, `members`) sono invariati.
 due sterzi; cassone e tirante non aggiungono membri né giunti. Un collegamento
 nominale non è un giunto fisico né una prova di saldatura o resistenza.
 `tests/test_bakfiets_base_frame.py` confronta le membership del grafo con
-quelle dei corpi SolidCraft e FreeCAD.
+quelle dei corpi SolidCraft e FreeCAD. La
+[matrice delle topologie speciali](special-topology-connectivity.md) elenca
+la fixture salvata, i canali CLI/MCP e i criteri #20 ancora aperti.
 
 Lo stesso sottografo, con il `base_frame` additivo, è restituito come
 `frame_connectivity` da
