@@ -277,8 +277,11 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
             elif pilot_assets is not None and path in pilot_assets:
                 asset, media = pilot_assets[path]
                 try:
-                    data = Path(asset).read_bytes()
-                except OSError:
+                    asset = Path(asset)
+                    data = asset.read_bytes()
+                    if asset.parent == Path(__file__).resolve().parent / "_leptos_pilot":
+                        wheel_integrity.verify(f"_leptos_pilot/{asset.name}", data=data)
+                except (OSError, wheel_integrity.WheelIntegrityError):
                     self.reply(503, {"error":"Risorsa del prototipo non disponibile. Ricompila e riprova."})
                 else:
                     self.send_data(200, data, media)

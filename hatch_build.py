@@ -31,5 +31,22 @@ class CustomBuildHook(BuildHookInterface):
             if not source.is_file():
                 raise ValueError(f"Missing wheel runtime file: {filename}")
             build_data["force_include"][str(source)] = destination
+        # Optional pilot files must already be built; ordinary wheel builds do
+        # not invoke Cargo or download any additional dependencies.
+        pilot = os.environ.get("BIKECRAFT_WHEEL_LEPTOS")
+        if pilot:
+            pilot_staging = Path(pilot)
+            static = Path(__file__).resolve().parent / "pilot" / "leptos" / "assets"
+            for filename in ("index.html", "control.html", "control.js", "pilot-app.js",
+                             "pilot-bridge.js", "pilot-style.css"):
+                source = static / filename
+                if not source.is_file():
+                    raise ValueError(f"Missing pilot source file: {filename}")
+                build_data["force_include"][str(source)] = f"bikecraft/_leptos_pilot/{filename}"
+            for filename in ("bikecraft_leptos_pilot.js", "bikecraft_leptos_pilot_bg.wasm"):
+                source = pilot_staging / filename
+                if not source.is_file():
+                    raise ValueError(f"Missing staged pilot file: {filename}")
+                build_data["force_include"][str(source)] = f"bikecraft/_leptos_pilot/{filename}"
         build_data["pure_python"] = False
         build_data["tag"] = tag

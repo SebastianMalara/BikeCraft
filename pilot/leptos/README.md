@@ -334,3 +334,34 @@ includere e verificare gli asset nella wheel installata. Verificare con Studio
 reale modifica, annullamento/ripristino, salvataggio/riapertura, lock, errori e
 recupero Worker, cambio progetto e smontaggio durante richieste, tastiera,
 reflow e lingue. Non viene affermata parità o idoneità alla migrazione.
+
+### Wheel runtime sperimentale con pilot
+
+Il normale build non include il pilot e non richiede strumenti Rust aggiuntivi.
+Per una wheel runtime **separata e sperimentale**, compilare prima il pilot con
+`python pilot/leptos/build.py`; quindi attivare l'hook runtime esistente e
+passare la directory dei suoi due file già generati:
+
+```sh
+HATCH_BUILD_HOOK_ENABLE_CUSTOM=true \
+BIKECRAFT_WHEEL_RUNTIME=/percorso/runtime-staged \
+BIKECRAFT_WHEEL_LEPTOS="$PWD/build/leptos-pilot" \
+python -m hatchling build -t wheel -d build/pilot-wheel
+```
+
+`BIKECRAFT_WHEEL_RUNTIME` contiene il binario e i quattro asset WASM già
+richiesti dall'hook runtime. La compilazione del pilot è esplicita e separata;
+l'hook copia soltanto file già presenti, non esegue Cargo né accede alla rete.
+Usare asset prodotti dalla stessa revisione: la verifica RECORD garantisce
+l'integrità dei byte installati, non la provenienza o la corrispondenza del
+runtime allo snapshot sorgente. La wheel sperimentale ha lo stesso nome/versione
+della wheel runtime ordinaria: conservarla e installarla separatamente.
+
+Dopo installazione in un ambiente isolato, `python -m bikecraft.leptos_pilot`
+avvia il server sperimentale su localhost. Studio normale non espone le rotte
+pilot. L'avvio verifica gli otto asset nel RECORD della wheel e ogni risposta
+controlla nuovamente i propri byte; asset mancanti o alterati sono rifiutati.
+In un'installazione temporanea e modificabile, eseguire con quell'interprete
+`python /percorso/BikeCraft/pilot/leptos/wheel-witness.py`: controlla rotte,
+contenuto e rifiuto di un asset alterato, ripristinandolo al termine. Il pilot
+resta indipendente e non è un'integrazione nel progetto aperto in Studio.
