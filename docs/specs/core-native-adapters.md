@@ -364,7 +364,11 @@ moduli di riferimento e passano modifica, salvataggio e riapertura offline
 in Studio, confronto con CLI e MCP, import legacy BCAD/CSV, PDF di sgolatura
 e condivisione cifrata nelle fixture del verificatore. Il confronto nativo/WASM
 della revisione ha 542 casi e 266 anteprime, con testimoni per tutte le 51
-operazioni del core. CSV e BCAD hanno prove host separate.
+operazioni del core. CSV e BCAD hanno prove host separate. Le due
+compilazioni producono WASM con hash diversi. In Chrome su macOS,
+il WASM estratto dalla wheel Debian ha superato gli stessi 542 casi
+e 266 anteprime usando come confronto la CLI macOS della stessa revisione.
+Le impronte del modulo servito corrispondono a quelle del pacchetto Debian.
 
 Su macOS, SolidCraft CLI 0.30.1 ha riaperto **9 corpi chiusi del telaio**
 da CLI e **47 corpi chiusi dell’assieme** da MCP, sia nel nativo sia in STEP.
