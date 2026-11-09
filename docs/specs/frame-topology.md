@@ -214,3 +214,45 @@ leggere il percorso materiale `seat_path`. Per i documenti attuali il datum
 L'assieme sella può dichiarare un [riferimento di fit indipendente](seating-assembly.md#riferimento-sella-indipendente), senza reggisella montato o verifica d'inserimento; questo non consente ancora di rimuovere il tubo del telaio.
 L'asse è un riferimento di posizione: non prova inserimento, contatto o tenuta
 del reggisella. [Verifica](../../tests/test_seat_fit_datum.py)
+
+### Mixte montata: inventario nominale
+
+La [fixture di assieme mixte](../../examples/mixte-mounted-assembly-study.json)
+conserva i due longheroni laterali e i due attacchi nominali ai foderi bassi
+rettilinei. Aggiunge ruote generiche, avantreno, sella, trasmissione e freni a
+corpi di studio. Le quote sono dichiarate o assunte, non misure di una bici
+esistente; i codici di tubi di catalogo sono assegnazioni illustrative, senza
+attribuzione a un produttore del telaio. L'assieme è un JSON
+riapribile attraverso i normali comandi `assembly-solve` e `assembly-build`.
+
+```sh
+bikecraft assembly-solve examples/mixte-mounted-assembly-study.json
+bikecraft assembly-build examples/mixte-mounted-assembly-study.json
+```
+
+Il modello CAD verificato comprende **81 corpi separati**: tra questi le due
+piastre posteriori, cerchi/pneumatici/mozzi, forcella e manubrio, sella,
+pedivelle, pedali, corone/pignoni e proxy dei freni. Non compaiono un asse
+ruota come corpo separato, raggi, catena fisica, cavi o dispositivi di fissaggio;
+corone e pignoni sono anelli senza denti, e forcella e morsetti sono proxy.
+Le piastre hanno fori nominali da 12 mm e gli assi dichiarati delle ruote da
+10 mm: questa sola differenza non prova la compatibilità dei mozzi.
+
+A partire dalla cartella restituita dalla build, lo script opzionale
+[FreeCAD](../harnesses/mixte-mounted-freecad.py) rilegge lo STEP e controlla
+validità dei solidi e cilindri interni/esterni dei due longheroni e foderi.
+Per questa fixture trova intersezioni grezze longherone/fodero di circa 124,9
+mm³ su ciascun lato. Le compenetrazioni dei tubi a estremità piane mostrano
+materiale non sgolato, non una saldatura o un giunto realizzabile.
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/mixte-mounted-freecad.py CARTELLA /tmp/mixte-mounted-freecad.json
+```
+
+Non sono state dimostrate le connessioni fisiche, la compatibilità dei freni,
+le interferenze, la resistenza o la costruibilità. La fixture amplia
+l'inventario geometrico, ma non chiude il criterio delle fixture fisiche
+complete. [Test](../../tests/test_mixte_mounted_assembly.py)

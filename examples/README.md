@@ -13,3 +13,8 @@ La lunghezza forcella è interpretata come distanza rettilinea asse–sede coron
 `tandem-reference-frame.json` e `tandem-two-station-study.json`: telaio sintetico e configurazione separata per uno studio tandem a due postazioni. Non sono un documento tandem completo o un progetto costruttivo. [Istruzioni e limiti](../docs/specs/tandem-study.md#esempio-riproducibile-a-due-postazioni).
 
 `geometry-table-multi.csv` e `import-presets/geometry-table-v1.json`: fixture sintetica con due bici e relativo preset mm/gradi. Non sono export reali di BikeCAD.
+
+`mixte-mounted-assembly-study.json`: assieme mixte sintetico con ruote,
+avantreno, sella, trasmissione e freni generici; corpi CAD nominali distinti,
+non una specifica di montaggio o di fabbricazione. Limiti e prova indipendente
+in [topologia](../docs/specs/frame-topology.md#mixte-montata-inventario-nominale).
