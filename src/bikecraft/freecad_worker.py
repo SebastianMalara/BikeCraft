@@ -87,6 +87,16 @@ def _bent_tube(body):
     return first.fuse(middle).fuse(last).removeSplitter()
 
 
+def _open_bucket(body):
+    lower, upper = V(*body['min_mm']), V(*body['max_mm'])
+    length, width, height = (upper - lower).x, (upper - lower).y, (upper - lower).z
+    wall = body['wall_mm']
+    outer = Part.makeBox(length, width, height, lower)
+    cavity = Part.makeBox(length - 2 * wall, width - 2 * wall, height - wall + 1,
+                          V(lower.x + wall, lower.y + wall, lower.z + wall))
+    return outer.cut(cavity).removeSplitter()
+
+
 def _bottom_bracket(document, body):
     outer = document.addObject('Part::Cylinder', 'BBOuter')
     bore = document.addObject('Part::Cylinder', 'BBBore')
@@ -145,7 +155,7 @@ def build(plan, path):
             feature = _bottom_bracket(document, body)
         else:
             shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
-                     'custom_fillet': _custom_fillet}[body['kind']](body)
+                     'custom_fillet': _custom_fillet, 'open_bucket': _open_bucket}[body['kind']](body)
             feature = document.addObject('Part::Feature', name)
             feature.Shape = shape
         feature.Label = name

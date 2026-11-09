@@ -331,8 +331,18 @@ def test_saved_long_john_plan_matches_solidcraft_sections_and_rejects_other_prof
         assert body['profile'][0][1]*2==tube['stock']['od']
         assert body['profile'][0][1]-body['profile'][-1][1]==pytest.approx(tube['profile'][0][1])
     bucket=json.loads(Path('examples/bakfiets-bucket-study-document.json').read_text())
-    with pytest.raises(ValueError,match='does not support the bucket profile'):
-        build_freecad(bucket,tmp_path/'bucket.FCStd')
+    bucket_plan=make_freecad_plan(bucket)
+    assert bucket_plan['profile']=='nominal-long-john-bucket-v1'
+    assert len(bucket_plan['bodies'])==17
+    bucket_body=next(body for body in bucket_plan['bodies'] if body['name']=='bakfiets_bucket')
+    assert bucket_body['kind']=='open_bucket'
+    bucket_loaded,_=load_bakfiets_document(bucket)
+    bucket_solid=compile_bakfiets(bucket_loaded.document.model_dump(mode='json'),bucket_loaded.configuration,
+                                 bucket_loaded.handlebar_deg,bucket_loaded.bucket_wall_mm)['bakfiets_bucket']
+    assert bucket_body['min_mm']==bucket_solid['min_mm']
+    assert bucket_body['max_mm']==bucket_solid['max_mm']
+    assert bucket_body['wall_mm']==bucket_solid['wall_mm']==5
+    assert 'bakfiets_bucket' not in {body['name'] for body in plan['bodies']}
     unreachable=copy.deepcopy(source)
     unreachable['configuration'].update(handlebar_arm_mm=150,fork_arm_mm=25)
     unreachable['handlebar_deg']=65
@@ -384,3 +394,61 @@ print(json.dumps(rows));App.closeDocument(doc.Name)
             mcp=decode_result(result)
     assert mcp['profile']==report['profile'] and set(mcp['bodies'])==set(report['bodies'])
     assert mcp['document_sha256']==report['document_sha256']
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
+                    reason='Requires a local FreeCAD Python runtime')
+def test_real_freecad_bucket_two_poses_fcstd_step_and_open_body(tmp_path):
+    import copy
+    from bikecraft.freecad_export import build_freecad_step
+
+    source = json.loads(Path('examples/bakfiets-bucket-study-document.json').read_text())
+    zero = copy.deepcopy(source)
+    zero['handlebar_deg'] = 0
+    bucket_by_pose = {}
+    for angle, document in ((0, zero), (32, source)):
+        native = build_freecad(document, tmp_path / f'bucket-{angle}.FCStd')
+        assert native['profile'] == 'nominal-long-john-bucket-v1'
+        assert len(native['bodies']) == 17
+        bucket = native['bodies']['bakfiets_bucket']
+        # The bucket sits at the neutral envelope, independent of the pose.
+        lower, upper = bucket['bbox_mm']
+        l, w, h = [b - a for a, b in zip(lower, upper)]
+        wall = document['bucket_wall_mm']
+        outer = l * w * h
+        expected = outer - (l - 2 * wall) * (w - 2 * wall) * (h - wall)
+        assert bucket['volume_mm3'] == pytest.approx(expected, rel=1e-9)
+        assert bucket['volume_mm3'] < outer
+        probe = tmp_path / 'bucket_probe.py'
+        probe.write_text("""import FreeCAD as App, json, sys
+from FreeCAD import Vector
+doc=App.openDocument(sys.argv[1])
+shape=doc.getObject('bakfiets_bucket').Shape
+lo,hi,wall=json.loads(sys.argv[2]); x,y,z=lo; X,Y,Z=hi
+cx,cy=(x+X)/2,(y+Y)/2
+points=[[x+wall/2,cy,(z+Z)/2],[X-wall/2,cy,(z+Z)/2],
+        [cx,y+wall/2,(z+Z)/2],[cx,Y-wall/2,(z+Z)/2],
+        [cx,cy,z+wall/2],[cx,cy,(z+Z)/2],[cx,cy,Z+1]]
+print(json.dumps({'solids':len(shape.Solids),'closed':shape.isClosed(),
+ 'valid':shape.isValid(),'probes':[shape.isInside(Vector(*p),1e-7,False) for p in points]}))
+App.closeDocument(doc.Name)
+""")
+        checked = json.loads(run_freecad_script(
+            probe, [str(tmp_path / f'bucket-{angle}.FCStd'),
+                    json.dumps([lower, upper, wall])]).stdout)
+        assert checked['solids'] == 1 and checked['closed'] and checked['valid']
+        assert checked['probes'] == [True, True, True, True, True, False, False]
+        step = build_freecad_step(document, tmp_path / f'bucket-{angle}.step')
+        assert step['solid_count'] == 17 and step['validated_bodies'] == 17
+        assert step['matching'] == 'geometry_multiset'
+        bucket_by_pose[angle] = bucket
+    assert bucket_by_pose[0]['volume_mm3'] == pytest.approx(bucket_by_pose[32]['volume_mm3'])
+    assert all(abs(a - b) < 1e-7 for first, second in zip(bucket_by_pose[0]['bbox_mm'],
+                                                          bucket_by_pose[32]['bbox_mm'])
+               for a, b in zip(first, second))
+
+    plain = json.loads(Path('examples/bakfiets-study-document.json').read_text())
+    compatible = build_freecad(plain, tmp_path / 'plain.FCStd')
+    assert compatible['profile'] == 'nominal-long-john-v1'
+    assert len(compatible['bodies']) == 16
+    assert 'bakfiets_bucket' not in compatible['bodies']

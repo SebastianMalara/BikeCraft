@@ -146,18 +146,28 @@ def _bakfiets_freecad_plan(document):
     from .solidcraft import compile_bakfiets
 
     checked = BakfietsStudyDocument.model_validate(document)
-    if checked.cad_profile != 'nominal-long-john-v1':
-        raise ValueError('FreeCAD long-john export does not support the bucket profile.')
+    if checked.cad_profile not in ('nominal-long-john-v1', 'nominal-long-john-bucket-v1'):
+        raise ValueError('Unsupported FreeCAD long-john profile.')
     source, solved = load_bakfiets_document(document)
     frame = source.document.model_dump(mode='json')
-    solidcraft = compile_bakfiets(frame, source.configuration, source.handlebar_deg)
+    solidcraft = compile_bakfiets(frame, source.configuration, source.handlebar_deg,
+                                  source.bucket_wall_mm)
     if solidcraft['bakfiets'] != solved:
         raise ValueError('Long-john study changed between geometry resolutions.')
     plan = make_freecad_plan(frame)
     roles = ('front_head', 'upper_boom', 'lower_boom', 'input_arm',
              'output_arm', 'tie_rod', 'fork_proxy')
     _add_study_tubes(plan, solidcraft, ('bakfiets_' + role for role in roles))
-    plan['profile'] = 'nominal-long-john-v1'
+    bucket = solidcraft.get('bakfiets_bucket')
+    if checked.cad_profile == 'nominal-long-john-bucket-v1':
+        if bucket is None:
+            raise ValueError('Cargo bucket profile has no resolved bucket body.')
+        plan['bodies'].append({'name': 'bakfiets_bucket', 'kind': 'open_bucket',
+                               'min_mm': bucket['min_mm'], 'max_mm': bucket['max_mm'],
+                               'wall_mm': bucket['wall_mm']})
+    elif bucket is not None:
+        raise ValueError('Cargo bucket body appears outside the bucket profile.')
+    plan['profile'] = checked.cad_profile
     plan['limitations'] = solidcraft['limitations']
     return plan
 

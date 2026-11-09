@@ -70,6 +70,21 @@ function draw(svg, result, plan) {
   }));
 }
 
+export function bakfietsFreecadCandidate({ready, result, snapshot, currentAtOpen, current, dirty, studyWall, pending}) {
+  if (!ready || !result || snapshot?.assembly_version || currentAtOpen !== current
+      || dirty || result.state !== "solved") return null;
+  return {
+    result,
+    blocked: pending,
+    payload: {
+      document: snapshot,
+      configuration: result.configuration,
+      handlebar_deg: result.handlebar_deg,
+      ...(studyWall == null ? {} : {bucket_wall_mm: studyWall}),
+    },
+  };
+}
+
 export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
@@ -100,11 +115,9 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   let dirty = false;
   let configured = false;
 
-  const syncFreecad = bindFreecad({dialog, get, validateStudy, current: () => {
-    if (!ready || !result || snapshot?.assembly_version || currentAtOpen !== currentDocument()
-        || dirty || studyWall != null || result.state !== "solved") return null;
-    return {result, blocked:pending, payload:{document:snapshot, configuration:result.configuration, handlebar_deg:result.handlebar_deg}};
-  }});
+  const syncFreecad = bindFreecad({dialog, get, validateStudy, current: () =>
+    bakfietsFreecadCandidate({ready, result, snapshot, currentAtOpen,
+      current: currentDocument(), dirty, studyWall, pending})});
 
   function sync() {
     syncFreecad();

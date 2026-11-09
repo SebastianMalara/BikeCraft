@@ -1278,6 +1278,36 @@ Il valore è dichiarato alla creazione del documento da CLI o MCP. Verificati
 recupero da errore, tastiera e reflow desktop, 390 e 720 px; screen reader
 non verificato.
 
+### Esportazione FreeCAD del cassone cargo
+
+Il dialogo cargo mantiene il flusso **Esporta FreeCAD** esistente: si sceglie
+FCStd o STEP, si genera e si scarica il file verificato. Il profilo
+`nominal-long-john-bucket-v1` è accettato dalla route `/api/freecad-build`
+insieme a `nominal-long-john-v1`; il corpo cavo usa l'inviluppo neutro del
+cassone già descritto. Non vengono aggiunti controlli: cambiano solo
+l'etichetta del profilo nel riepilogo e il testo del dialogo, presenti in
+italiano, inglese, tedesco, spagnolo, francese e portoghese.
+
+La prova HTTP mirata usa il documento salvato con cassone, verifica risposta
+200, profilo, download e assenza di modifiche al progetto. Una prova statica
+controlla la chiave `freecad.profile.nominal-long-john-bucket-v1` e i testi in
+tutte e sei le lingue. La route respinge ancora un profilo non dichiarato.
+La verifica browser di tastiera, focus, stati di attesa/errore, download e
+reflow a 390/720/1366 px e zoom 200% resta da eseguire dopo il gate del grafo,
+per non avviare browser durante il gate in corso. Screen reader non verificato.
+[Contratto FreeCAD](freecad-export.md) · [Fixtures cargo](bakfiets-study.md#cassone-aperto-nominale)
+
+**Smoke browser successivo.** Dopo il gate, caricare
+`examples/bakfiets-bucket-study-document.json` da **Cargo a passo lungo →
+Documento dello studio**, aprire **Esporta FreeCAD**, scegliere FCStd e STEP e
+verificare che il payload di `/api/bakfiets-document` contenga
+`bucket_wall_mm: 5` e che `/api/freecad-build` riceva il profilo
+`nominal-long-john-bucket-v1`. Controllare pulsante abilitato, stato di attesa,
+download, errore e recupero, tastiera, 390/720/1366 px e zoom Chrome 200%;
+lo script di riferimento è `scripts/studio_freecad_smoke.cjs`. Senza cassone
+lo stesso flusso deve omettere `bucket_wall_mm` e mantenere il profilo
+`nominal-long-john-v1`.
+
 ### Nodo nominale su membro
 
 Nell'editor della topologia, il riferimento di un nodo offre anche un membro

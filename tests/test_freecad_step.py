@@ -79,12 +79,16 @@ def test_step_output_is_atomic_and_requires_verified_worker(tmp_path, monkeypatc
     assert not target.exists() and list(tmp_path.iterdir()) == []
 
 
-def test_unsupported_bucket_produces_no_step(tmp_path):
+def test_bucket_step_plan_uses_the_hollow_body_contract():
+    from bikecraft.freecad_plan import make_freecad_plan
     document = fixture('examples/bakfiets-bucket-study-document.json')
     snapshot = copy.deepcopy(document)
-    with pytest.raises(ValueError, match='does not support the bucket profile'):
-        freecad_export.build_freecad_step(document, tmp_path / 'bucket.step')
-    assert document == snapshot and list(tmp_path.iterdir()) == []
+    plan = make_freecad_plan(document)
+    assert plan['profile'] == 'nominal-long-john-bucket-v1'
+    assert len(plan['bodies']) == 17
+    bucket = next(body for body in plan['bodies'] if body['name'] == 'bakfiets_bucket')
+    assert bucket['kind'] == 'open_bucket' and bucket['wall_mm'] == 5
+    assert document == snapshot
 
 
 @pytest.mark.asyncio
@@ -99,6 +103,8 @@ async def test_real_step_frame_and_long_john_cli_mcp(tmp_path, monkeypatch):
     for label, source, count, profile in [
         ('road', 'tests/fixtures/core_contract/v1/road.json', 9, 'frame'),
         ('cargo', 'examples/bakfiets-study-document.json', 16, 'nominal-long-john-v1'),
+        ('cargo-bucket', 'examples/bakfiets-bucket-study-document.json', 17,
+         'nominal-long-john-bucket-v1'),
     ]:
         document = fixture(source)
         target = tmp_path / (label + '.step')

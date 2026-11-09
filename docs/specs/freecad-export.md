@@ -12,20 +12,24 @@ di esportazione distinti.
 bikecraft freecad-build progetto.json telaio.FCStd
 ```
 
-Per uno studio long-john salvato senza cassone è disponibile lo stesso comando:
+Per uno studio long-john salvato è disponibile lo stesso comando:
 
 ```sh
 bikecraft freecad-build examples/bakfiets-study-document.json long-john.FCStd
+bikecraft freecad-build examples/bakfiets-bucket-study-document.json cargo-con-cassone.FCStd
 ```
 
 Il profilo `nominal-long-john-v1` aggiunge sette tubi cavi separati alle parti
 del telaio, sulle mezzerie e con le sezioni nominali già risolte dal percorso
-SolidCraft; sono inclusi bracci, tirante e proxy centrale della forcella. La posa
-irraggiungibile e il profilo con cassone vengono rifiutati prima di creare il
-file. Non sono modellati ruote, giunzioni, cuscinetti o saldature; il risultato
-non certifica montaggio, resistenza o fabbricazione. CLI e MCP accettano
-il documento portabile dello studio. In Studio si esporta lo stesso documento
-dal dialogo cargo.
+SolidCraft; sono inclusi bracci, tirante e proxy centrale della forcella. Il
+profilo `nominal-long-john-bucket-v1` aggiunge inoltre il corpo cavo
+`bakfiets_bucket`: pareti e fondo di uguale spessore, aperto superiormente,
+collocato nell'inviluppo neutro del cassone. Il corpo è indipendente dalla posa
+dello sterzo e non introduce fissaggi o giunti. La posa irraggiungibile viene
+rifiutata prima di creare il file. Non sono modellati ruote, giunzioni,
+cuscinetti o saldature; il risultato non certifica montaggio, resistenza o
+fabbricazione. CLI e MCP accettano il documento portabile dello studio. In
+Studio il dialogo cargo esporta lo stesso documento per entrambi i profili.
 
 Per lo studio tandem salvato a diamante rigido o step-through nel perimetro
 [documentato](tandem-study.md), senza tubi personalizzati,
@@ -55,7 +59,8 @@ bikecraft freecad-step progetto.json telaio.step
 
 Il tool MCP equivalente è `freecad_step(document)`. Il percorso accetta gli
 stessi documenti supportati dalla generazione nativa: telaio, assieme con
-ruote/avantreno, studio tandem rigido e studio long-john senza cassone. Crea
+ruote/avantreno, studio tandem rigido e studio long-john con o senza cassone.
+Crea
 un FCStd verificato in una cartella temporanea privata, esporta solo i corpi
 espliciti e reimporta lo STEP in FreeCAD. Prima di pubblicare controlla unità
 millimetriche dichiarate, numero, validità, volumi, baricentri e ingombri come
@@ -66,7 +71,8 @@ Lo STEP contiene geometria di interscambio: non trasferisce i datum, gli sketch,
 i vincoli né l'editabilità parametrica del FCStd. Non certifica montaggio,
 interferenze, saldature o costruzione; mantenere il documento BikeCraft per
 rigenerare il modello. Le prove locali comprendono telaio, assieme, tandem e
-long-john con FreeCAD 1.1.4; non implicano prova su una diversa versione.
+long-john con e senza cassone, con FreeCAD 1.1.4; non implicano prova su una
+diversa versione.
 
 La cartella di destinazione deve esistere. Un file già presente viene
 conservato. MCP `freecad_build(document)` scrive in una nuova sottocartella
@@ -156,7 +162,9 @@ dopo il calcolo e scegli il formato prima di generare il file. L'export usa
 lo studio portabile della posa risolta, anche quando caricato da un file
 salvato. Il download compare dopo la verifica dell'artefatto. Una modifica
 o la chiusura del dialogo invalida il link per quella vista. Sono abilitati
-long-john senza cassone e tandem rigido con grafo nominale disponibile.
+long-john e tandem rigido con grafo nominale disponibile; il cassone aperto è
+supportato anche dalla route Studio. La verifica browser del dialogo con
+cassone resta da eseguire.
 Il progetto principale e la sua cronologia restano distinti dallo studio.
 
 La prova Studio copre tastiera, desktop, 390 px e zoom Chrome 200%, download,

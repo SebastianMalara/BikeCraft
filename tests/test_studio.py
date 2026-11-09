@@ -780,6 +780,7 @@ def test_freecad_studio_rejects_bad_artifact_and_input_identity(studio, tmp_path
 
 @pytest.mark.parametrize(('fixture', 'profile'), [
     ('bakfiets-study-document.json', 'nominal-long-john-v1'),
+    ('bakfiets-bucket-study-document.json', 'nominal-long-john-bucket-v1'),
     ('tandem-study-document.json', 'nominal-planar-tandem-v1'),
 ])
 def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatch, fixture, profile):
@@ -811,6 +812,22 @@ def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatc
     result['profile'] = 'frame'
     assert request(studio, 'POST', '/api/freecad-build', payload, initial['token'])[0] == 422
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_freecad_bucket_copy_and_profile_label_cover_all_studio_locales():
+    assets = Path(__file__).parents[1] / 'src/bikecraft/studio_assets'
+    files = ('messages.js', 'messages-de.js', 'messages-es.js', 'messages-fr.js', 'messages-pt.js')
+    for name in files:
+        text = (assets / name).read_text()
+        assert '"freecad.profile.nominal-long-john-bucket-v1"' in text
+        assert '"freecad.study.bakfiets"' in text
+    italian = (assets / 'messages.js').read_text()
+    assert 'telaio senza cassone' not in italian and 'frame without a cargo box' not in italian
+    for name, stale in (('messages-de.js', 'Rahmen ohne Lastenkiste'),
+                        ('messages-es.js', 'cuadro sin caja'),
+                        ('messages-fr.js', 'cadre sans caisse'),
+                        ('messages-pt.js', 'quadro sem caixa')):
+        assert stale not in (assets / name).read_text()
 
 
 def test_freecad_studio_step_download_and_format_boundaries(studio, tmp_path, monkeypatch):
@@ -862,6 +879,7 @@ def test_freecad_studio_step_download_and_format_boundaries(studio, tmp_path, mo
     ('tests/fixtures/core_contract/v1/road.json', 'frame'),
     ('tests/fixtures/core_contract/v1/assembly_flat.json', 'frame_wheels_and_front_end'),
     ('examples/bakfiets-study-document.json', 'nominal-long-john-v1'),
+    ('examples/bakfiets-bucket-study-document.json', 'nominal-long-john-bucket-v1'),
     ('examples/tandem-study-document.json', 'nominal-planar-tandem-v1'),
 ])
 @pytest.mark.parametrize('export_format', ['fcstd', 'step'])

@@ -38,6 +38,14 @@ def _expected(body):
         radius = diameter / 2
         volume = math.pi * width * (diameter ** 2 - bore ** 2) / 4
         return volume, [[-radius, -width / 2, -radius], [radius, width / 2, radius]]
+    if body['kind'] == 'open_bucket':
+        lower, upper = body['min_mm'], body['max_mm']
+        length, width, height = [b - a for a, b in zip(lower, upper)]
+        wall = body['wall_mm']
+        if 2 * wall >= min(length, width) or wall >= height:
+            raise ValueError('Cargo bucket wall leaves no interior')
+        volume = length * width * height - (length - 2 * wall) * (width - 2 * wall) * (height - wall)
+        return volume, [lower, upper]
     start, entry, exit, end = (body['samples'][index] for index in (0, 1, -2, -1))
     first, last = sub(entry, start), sub(end, exit)
     angle = math.atan2(norm(cross(first, last)), sum(a * b for a, b in zip(first, last)))
