@@ -10340,6 +10340,13 @@ async function run() {
     await waitUntilReady(tandemPage);
     await exerciseTandem(tandemPage);
     await tandemPage.close();
+    const tandemDocumentPage = await browser.newPage({viewport:{width:390,height:844}});
+    tandemDocumentPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(tandemDocumentPage);
+    await tandemDocumentPage.goto(studioUrl.href);
+    await waitUntilReady(tandemDocumentPage);
+    await exerciseTandemStudyDocument(tandemDocumentPage);
+    await tandemDocumentPage.close();
     const specialCadPage = await browser.newPage({viewport:{width:390,height:844}});
     specialCadPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(specialCadPage);
