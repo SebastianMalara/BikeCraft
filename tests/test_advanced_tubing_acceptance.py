@@ -307,3 +307,79 @@ def test_reopened_custom_body_matches_by_geometry_and_requires_one_shell():
     with pytest.raises(BuildValidationError):
         validate_step_roundtrip(source, {'bodies': [dict(renamed, kernel={'shells': 2})]},
                                 single_shell_bodies={'top_tube'})
+
+
+def _independent_ellipse_gap(width, height, wall):
+    """Numerical support-gap minimization, independent of the closed-form result."""
+    a, b = width / 2, height / 2
+    def gap(theta):
+        c, s = math.cos(theta), math.sin(theta)
+        return math.hypot(a*c, b*s) - math.hypot((a-wall)*c, (b-wall)*s)
+    # Golden-section search; for these fixtures the minimum is unique in the quadrant.
+    lo, hi = 0., math.pi/2
+    for _ in range(120):
+        x = lo + (hi-lo)*.3819660112501051
+        y = hi - (hi-lo)*.3819660112501051
+        if gap(x) < gap(y): hi = y
+        else: lo = x
+    return min(gap(0), gap(math.pi/2), gap((lo+hi)/2))
+
+
+@pytest.mark.parametrize('width,height,wall', [(36,26,.8), (50,30,2), (30,50,2), (40,40,1), (200,4,1)])
+def test_exact_ellipse_section_distance_against_independent_minimization(width, height, wall):
+    from bikecraft.tubing import _elliptic_wall_minimum
+    assert _elliptic_wall_minimum(width, height, wall) == pytest.approx(
+        _independent_ellipse_gap(width, height, wall), abs=1e-10)
+
+
+def test_exact_oval_distance_tracks_rotated_sections_but_not_varying_or_nonplanar_profile():
+    sections = [dict(s_mm=s, kind='oval', width_mm=36, height_mm=26, wall_mm=.8) for s in (0,500)]
+    curved_stock = stock(length=500, stations=sections,
+                         bends=[dict(fraction=.5, offset_mm=25, radius_mm=80)])
+    curved_stock.roll_deg = 37
+    curved = resolve_tube(curved_stock, [0,0,0], [400,0,0])
+    expected = _independent_ellipse_gap(36,26,.8)
+    assert curved['minimum_section_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
+    assert all(section['section']['minimum_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
+               for section in curved['sections'])
+    assert curved['sections'][0]['axis_v'] != curved['sections'][-1]['axis_v']
+    assert curved['minimum_section_wall_bound_mm'] <= expected < .8
+    for roll in (0, 90, 180):
+        curved_stock.roll_deg = roll
+        rotated = resolve_tube(curved_stock, [0,0,0], [400,0,0])
+        assert rotated['minimum_section_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
+    varied = [dict(section) for section in sections]
+    varied[-1]['width_mm'] = 35
+    assert resolve_tube(stock(length=500, stations=varied), [0,0,0], [400,0,0])['minimum_section_wall_exact_mm'] is None
+    nonplanar = resolve_tube(stock(length=500, stations=sections), [0,0,0], [400,10,0])
+    assert nonplanar['minimum_section_wall_exact_mm'] is None
+    assert all('minimum_wall_exact_mm' not in s['section'] for s in nonplanar['sections'])
+
+
+def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
+    import json
+    from pathlib import Path
+    from bikecraft.native_runtime import run
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    stations = [dict(s_mm=s, kind='oval', width_mm=36, height_mm=26, wall_mm=.8) for s in (0,1200)]
+    profile = stock(length=1200, stations=stations,
+                    bends=[dict(fraction=.5, offset_mm=25, radius_mm=80)])
+    profile.roll_deg = 37
+    document['geometry']['tube_overrides'] = {'top_tube':profile.model_dump(mode='json')}
+    native = run('frame.solve', {'document':document})
+    tube = native['tubing']['top_tube']
+    endpoints = native['tubes']['top_tube']
+    reference = resolve_tube(profile, endpoints['start'], endpoints['end'])
+    expected = _independent_ellipse_gap(36,26,.8)
+    assert tube['minimum_section_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
+    assert tube['minimum_section_wall_exact_mm'] == pytest.approx(reference['minimum_section_wall_exact_mm'], abs=1e-10)
+    assert [x['section']['minimum_wall_exact_mm'] for x in tube['stations']] == pytest.approx(
+        [x['section']['minimum_wall_exact_mm'] for x in reference['stations']], abs=1e-10)
+    for roll in (0, 90):
+        document['geometry']['tube_overrides']['top_tube']['roll_deg'] = roll
+        rotated = run('frame.solve', {'document':document})['tubing']['top_tube']
+        assert rotated['minimum_section_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
+    document['geometry']['tube_overrides']['top_tube']['stations'][1]['width_mm'] = 35
+    varying = run('frame.solve', {'document':document})['tubing']['top_tube']
+    assert varying['minimum_section_wall_exact_mm'] is None
+    assert all('minimum_wall_exact_mm' in station['section'] for station in varying['stations'])

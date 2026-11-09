@@ -169,6 +169,20 @@ def _contour(kind,width,height,wall,corner):
     return outer,inner,area
 
 
+
+def _elliptic_wall_minimum(width, height, wall):
+    """Minimum in-plane distance between concentric axis-reduced ellipses."""
+    a, b = max(width, height)/2, min(width, height)/2
+    if a == b:
+        return wall
+    total = a+b
+    t = (2*b*total-wall*(a+3*b))/(2*total*(total-2*wall))
+    t = min(1., max(0., t))
+    outer = math.sqrt(b*b+(a*a-b*b)*t)
+    inner = math.sqrt((b-wall)**2+((a-wall)**2-(b-wall)**2)*t)
+    # Rationalized support difference avoids subtracting nearly equal radii.
+    return (wall*(2*b-wall)+2*wall*(a-b)*t)/(outer+inner)
+
 def _evaluate_section(stock, segments, s):
     physical=stock.trim_start_mm+s; original=stock.stock_length_mm-physical if stock.reverse else physical
     i=next((i for i in range(len(stock.stations)-1) if original<=stock.stations[i+1].s_mm),len(stock.stations)-2)
@@ -182,6 +196,10 @@ def _evaluate_section(stock, segments, s):
              'minimum_wall_bound_mm':wall*(min(width,height)-wall)/(max(width,height)-wall) if a.kind in ('round','oval') else wall,
              'outer_outline_error_bound_mm':corner*(1-math.cos(math.pi/32)) if a.kind=='rectangular' else
                 width/2*(1-math.cos((math.pi+2*math.atan2((width/2)**2/(height-width/2), math.sqrt((width/2)**2-((width/2)**2/(height-width/2))**2)))/60)) if a.kind=='aero' else max(width,height)/2*(1-math.cos(math.pi/32))}
+    planar = all(segment['start_mm'][1] == segments[0]['start_mm'][1] == segment['end_mm'][1]
+                 for segment in segments)
+    if a.kind in ('round', 'oval') and planar and tangent[1] == 0:
+        section['minimum_wall_exact_mm'] = _elliptic_wall_minimum(width, height, wall)
     if a.kind=='aero': section['analytic_profile']=_teardrop(width,height,wall)[4]
     return {'s_mm':s,'stock_s_mm':original,'origin_mm':origin,'tangent':tangent,'axis_u':ur,'axis_v':vr,'section':section}
 
@@ -265,10 +283,18 @@ def resolve_tube(stock: TubeOverride,start,end):
     for a,b in zip(samples,samples[1:]):
         n=8; step=(b-a)/n
         volume+=step/3*sum((1 if i in (0,n) else 4 if i%2 else 2)*integrand(a+i*step) for i in range(n+1))
+    exact_wall = None
+    if within_stock and envelope['reason'] != 'non_planar_path':
+        shapes = [station['section'] for station in material_sections]
+        if (shapes and all(section['kind'] in ('round', 'oval') and 'minimum_wall_exact_mm' in section
+                           and all(section[k] == shapes[0][k] for k in ('kind', 'width_mm', 'height_mm', 'wall_mm'))
+                           for section in shapes)):
+            exact_wall = shapes[0]['minimum_wall_exact_mm']
     return {'path':{'points':points,'segments':segments,'length_mm':length},'stations':material_sections,'sections':sections,
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
             'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
-            'minimum_section_wall_bound_mm':_minimum_section_wall(material_sections) if within_stock and envelope['reason'] != 'non_planar_path' else None,'warnings':['Generic study section; no vendor or manufacturing qualification.',
+            'minimum_section_wall_bound_mm':_minimum_section_wall(material_sections) if within_stock and envelope['reason'] != 'non_planar_path' else None,
+            'minimum_section_wall_exact_mm':exact_wall,'warnings':['Generic study section; no vendor or manufacturing qualification.',
               'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',
               'Rendered contours and curved loft planes are sampled approximations.']}

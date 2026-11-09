@@ -366,6 +366,20 @@ struct Evaluated {
     u: P,
     v: P,
 }
+// Minimum support-function gap of two concentric axis-reduced ellipses.
+fn elliptic_wall_minimum(width: f64, height: f64, wall: f64) -> f64 {
+    let (a, b) = (width.max(height) / 2., width.min(height) / 2.);
+    if a == b {
+        return wall;
+    }
+    let total = a + b;
+    let t =
+        ((2. * b * total - wall * (a + 3. * b)) / (2. * total * (total - 2. * wall))).clamp(0., 1.);
+    let outer = (b * b + (a * a - b * b) * t).sqrt();
+    let inner = ((b - wall).powi(2) + ((a - wall).powi(2) - (b - wall).powi(2)) * t).sqrt();
+    (wall * (2. * b - wall) + 2. * wall * (a - b) * t) / (outer + inner)
+}
+
 fn evaluate(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<Evaluated> {
     let physical = stock.trim_start_mm + s;
     let original = if stock.reverse {
@@ -411,6 +425,12 @@ fn evaluate(stock: &TubeOverride, seg: &[Segment], s: f64) -> CoreResult<Evaluat
         width.max(height) / 2. * (1. - (PI / 32.).cos())
     };
     let mut section = json!({"kind":a.kind,"width_mm":width,"height_mm":height,"wall_mm":wall,"corner_radius_mm":corner,"outer":outer,"inner":inner,"area_mm2":area,"minimum_wall_bound_mm":wall_bound,"outer_outline_error_bound_mm":outline_bound});
+    let planar = seg
+        .iter()
+        .all(|segment| segment.start[1] == seg[0].start[1] && segment.end[1] == seg[0].start[1]);
+    if (a.kind == "round" || a.kind == "oval") && planar && tangent[1] == 0. {
+        section["minimum_wall_exact_mm"] = json!(elliptic_wall_minimum(width, height, wall));
+    }
     if a.kind == "aero" {
         section["analytic_profile"] = teardrop(width, height, wall).4;
     }
@@ -566,6 +586,23 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .collect::<CoreResult<Vec<_>>>()?;
     let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
         .then(|| minimum_section_wall(&station_values));
+    let exact_wall = if within_stock && envelope["reason"] != "non_planar_path" {
+        let first = &station_values[0]["section"];
+        let fields = ["kind", "width_mm", "height_mm", "wall_mm"];
+        if first["minimum_wall_exact_mm"].is_number()
+            && station_values.iter().all(|station| {
+                let section = &station["section"];
+                section["minimum_wall_exact_mm"].is_number()
+                    && fields.iter().all(|field| section[*field] == first[*field])
+            })
+        {
+            first["minimum_wall_exact_mm"].as_f64()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let integrand = |s: f64| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
         let x = segments
@@ -596,6 +633,19 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     }
     let path_values:Vec<Value>=segments.iter().map(|x|{if let Some(c)=x.center{json!({"kind":"arc","start_mm":x.start,"end_mm":x.end,"center_mm":c,"normal":x.axis,"radius_mm":x.radius,"angle_rad":x.angle,"s0_mm":x.s0,"s1_mm":x.s1})}else{json!({"kind":"line","start_mm":x.start,"end_mm":x.end,"s0_mm":x.s0,"s1_mm":x.s1})}}).collect();
     Ok(
-        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
+        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
     )
+}
+
+#[cfg(test)]
+mod wall_minimum_tests {
+    use super::elliptic_wall_minimum;
+
+    #[test]
+    fn elliptical_gap_agrees_with_independent_numeric_witness() {
+        let expected = 0.788_951_576_929_486_4;
+        assert!((elliptic_wall_minimum(36., 26., 0.8) - expected).abs() < 1e-12);
+        assert!((elliptic_wall_minimum(26., 36., 0.8) - expected).abs() < 1e-12);
+        assert_eq!(elliptic_wall_minimum(40., 40., 1.), 1.);
+    }
 }

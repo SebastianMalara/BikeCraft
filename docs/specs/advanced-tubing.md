@@ -30,6 +30,29 @@ Per ogni offset normale nel piano, la coordinata lungo la corda cresce strettame
 
 `minimum_section_wall_bound_mm` è un limite inferiore della distanza tra contorni in ciascun piano di sezione, lungo il grezzo tagliato e anche tra le stazioni. Su ogni intervallo tondo o ovale moltiplica il minimo della parete nominale per il minore dei rapporti tra asse piccolo e grande calcolati separatamente ai due estremi. I due assi sono lineari e positivi: il loro rapporto è monotono e, se si incrociano, il rapporto minore/maggiore vale 1 nel punto di incrocio; il minimo è quindi a un estremo. L’ellisse interna sta dentro l’ellisse esterna contratta in modo uniforme del rapporto parete su semiasse maggiore. Nei profili rettangolari il limite usa l’offset interno. Nell’aero usa il raggio del cerchio contenuto nel profilo esterno e la contrazione attorno al suo centro. Questo valore riguarda la sezione analitica. Il loft CAD campionato, le pareti normali alla superficie 3D, le giunzioni e la resistenza richiedono prove separate.
 
+Per le sezioni tonde od ovali su un percorso piano, `minimum_wall_exact_mm`
+nel singolo oggetto `section` riporta anche la distanza minima tra i due
+contorni ellittici analitici. Il calcolo usa aritmetica in virgola mobile.
+Per insiemi convessi concentrici, la minima distanza fra i contorni coincide
+con il minimo, su tutte le direzioni unitarie, della differenza tra le loro
+funzioni di supporto. Per semiassi esterni `a ≥ b` e riduzione `w`, tali funzioni
+sono `sqrt(a² cos² θ + b² sin² θ)` e la stessa espressione con `a−w, b−w`.
+Ponendo `t=cos² θ`, il punto stazionario è
+`[2b(a+b)−w(a+3b)] / [2(a+b)(a+b−2w)]`, per `a>b>w>0`;
+il caso circolare restituisce `w`. È
+indipendente da rotazione del profilo e orientamento del piano; la curva può
+quindi cambiare tangente. Per esempio 36 × 26 mm con `w=0,8` dà circa
+**0,78895 mm**, non 0,8 mm.
+
+`minimum_section_wall_exact_mm` riporta questo minimo per tutte le sezioni del
+tratto tagliato soltanto se dimensioni e parete del profilo restano costanti e
+il percorso è piano; altrimenti è `null`. Le quote puntuali delle singole
+sezioni restano disponibili anche per un profilo variabile, quando il piano è
+valido. Questi valori riguardano le sezioni analitiche, non la parete normale
+alla superficie 3D, il loft CAD o un minimo del solido dopo auto-intersezione.
+Le prove confrontano il risultato con una minimizzazione numerica indipendente,
+inclusi ellisse ruotata, tubo curvo e scambio degli assi.
+
 In Studio il risultato è visibile sotto **Profili e curve** e il limite di parete in **Sezione del tubo**. I risultati sono disponibili anche in `frame.solve` e `assembly.solve`.
 
 ## Manicotto del piantone
