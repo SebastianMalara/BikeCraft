@@ -1,33 +1,39 @@
 //! A declared capsule against modeled finite bottle cylinders at the saved pose.
 use crate::{
-    interfaces::{add, distance, scale, vector, Vector},
+    interfaces::{add, distance, scale, vector},
     steering::{front_clearance::cylinder_distance, status},
     CoreError, CoreResult,
 };
-use serde::Deserialize;
 use serde_json::{json, Value};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Configuration {
-    tool_radius_mm: f64,
-    approach_length_mm: f64,
-}
-
 pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value> {
-    let invalid = || {
+    let field_error = |field, message| {
         CoreError::new(
             "validation_error",
-            "/payload/configuration",
-            "Tool radius must be 1–30 mm and approach length 5–300 mm",
+            format!("/payload/configuration/{field}"),
+            message,
         )
     };
-    let config: Configuration =
-        serde_json::from_value(configuration.clone()).map_err(|_| invalid())?;
-    if !(1. ..=30.).contains(&config.tool_radius_mm)
-        || !(5. ..=300.).contains(&config.approach_length_mm)
+    let dimension = |field, min, max, message| {
+        configuration[field]
+            .as_f64()
+            .filter(|value| (min..=max).contains(value))
+            .ok_or_else(|| field_error(field, message))
+    };
+    let tool_radius_mm = dimension("tool_radius_mm", 1., 30., "Tool radius must be 1–30 mm")?;
+    let approach_length_mm = dimension(
+        "approach_length_mm",
+        5.,
+        300.,
+        "Approach length must be 5–300 mm",
+    )?;
+    if let Some(field) = configuration
+        .as_object()
+        .into_iter()
+        .flat_map(|fields| fields.keys())
+        .find(|key| !matches!(key.as_str(), "tool_radius_mm" | "approach_length_mm"))
     {
-        return Err(invalid());
+        return Err(field_error(field, "Unknown boss access field"));
     }
     let bottles = solved["accessories"]["primitives"]
         .as_array()
@@ -56,33 +62,42 @@ pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value
         for (index, boss) in mount["bosses"].as_array().into_iter().flatten().enumerate() {
             let face = vector(&boss["face_mm"])?;
             let axis = vector(&boss["axis"])?;
-            let end = add(face, scale(axis, config.approach_length_mm));
-            let mut pairs = Vec::new();
-            for (id, start, direction, length, radius) in &bottles {
-                let mut best = f64::INFINITY;
-                let mut witness: Vector = face;
-                const SEGMENTS: u32 = 128;
-                for i in 0..=SEGMENTS {
-                    let point = add(
+            let end = add(face, scale(axis, approach_length_mm));
+            const SEGMENTS: u32 = 128;
+            const NUMERIC_MARGIN_MM: f64 = 1e-7;
+            let points: Vec<_> = (0..=SEGMENTS)
+                .map(|i| {
+                    add(
                         face,
                         scale(
                             axis,
-                            config.approach_length_mm * f64::from(i) / f64::from(SEGMENTS),
+                            approach_length_mm * f64::from(i) / f64::from(SEGMENTS),
                         ),
-                    );
-                    let separation = cylinder_distance(point, *start, *direction, *length, *radius)
-                        - config.tool_radius_mm;
-                    if separation < best {
-                        best = separation;
-                        witness = point;
-                    }
-                }
-                let lower = best - config.approach_length_mm / (2. * f64::from(SEGMENTS)) - 1e-7;
-                let upper = best + 1e-7;
+                    )
+                })
+                .collect();
+            let mut pairs = Vec::new();
+            for (id, start, direction, length, radius) in &bottles {
+                let samples: Vec<_> = points
+                    .iter()
+                    .map(|&point| {
+                        cylinder_distance(point, *start, *direction, *length, *radius)
+                            - tool_radius_mm
+                    })
+                    .collect();
+                let best = samples.iter().copied().fold(f64::INFINITY, f64::min);
+                let index = samples
+                    .iter()
+                    .position(|&value| value <= best + NUMERIC_MARGIN_MM)
+                    .ok_or_else(|| CoreError::geometry("Missing finite boss access witness"))?;
+                let witness = points[index];
+                let lower =
+                    best - approach_length_mm / (2. * f64::from(SEGMENTS)) - NUMERIC_MARGIN_MM;
+                let upper = samples[index] + NUMERIC_MARGIN_MM;
                 pairs.push(json!({"bottle_id":id,"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),"witness_center_mm":witness}));
             }
             rows.push(json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
-                "insertion_direction":scale(axis,-1.), "corridor":{"kind":"capsule","start_mm":face,"end_mm":end,"radius_mm":config.tool_radius_mm,"end_caps":"hemispherical","inward_cap_depth_mm":config.tool_radius_mm},
+                "insertion_direction":scale(axis,-1.), "corridor":{"kind":"capsule","start_mm":face,"end_mm":end,"radius_mm":tool_radius_mm,"end_caps":"hemispherical","inward_cap_depth_mm":tool_radius_mm},
                 "bottle_status":if pairs.is_empty() {"not_evaluated"} else {"pairs_evaluated"},"bottle_pairs":pairs}));
         }
     }
