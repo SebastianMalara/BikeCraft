@@ -429,6 +429,90 @@ async function legacyProjectReplay(browser) {
 }
 
 
+async function legacyAssemblyEditReplay(browser) {
+  const page = await newPage(browser, {width: 1366, height: 768});
+  try {
+    let resources;
+    await page.route('**/api/project', async route => {
+      const response = await route.fetch();
+      resources = (await response.json()).core_resources_json;
+      await route.fulfill({response});
+    });
+    await observeProjectPreview(page);
+    await page.goto(studioUrl.href);
+    await waitReady(page);
+    assert.ok(resources);
+    await page.evaluate(async resources => {
+      const module = await import('/wasm/bikecraft_wasm.js');
+      await module.default();
+      window.__historicalWitnessEngine = new module.Engine(resources);
+    }, resources);
+    const attemptedRequests = [];
+    page.on('request', request => attemptedRequests.push(request.url()));
+    await page.context().setOffline(true);
+    await page.context().route('**/*', route => route.abort());
+    const name = 'albarda-custom-assembly.json';
+    const bytes = await fs.readFile(path.resolve(__dirname, '../examples', name));
+    const source = JSON.parse(bytes);
+    assert.equal(source.frame.constraints, undefined);
+    assert.equal(source.front_end, undefined);
+    const original = await reopenProject(page, name, bytes);
+    assert.equal(original.document.front_end, null);
+    assert.deepEqual(original.document.wheels, source.wheels);
+    const frame = original.document.frame;
+    assert.deepEqual(frame.constraints.locked_fields, []);
+    for (const [field, evidence] of Object.entries(source.frame.evidence))
+      assert.deepEqual(frame.evidence[field], evidence, 'original evidence: ' + field);
+
+    const lock = page.locator('[data-lock-field="reach"]');
+    let count = await page.evaluate(() => window.__projectPreviews.length);
+    await lock.press('Enter');
+    await page.waitForFunction(previous => window.__projectPreviews.length > previous, count);
+    await waitReady(page);
+    const locked = await page.evaluate(() => window.__projectPreviews.at(-1));
+    assert.deepEqual(locked.document.frame.constraints.locked_fields, ['reach']);
+    assert.deepEqual(locked.document.frame.evidence, frame.evidence);
+    assert.equal(await lock.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#field-reach').evaluate(input => input.readOnly), true);
+    const wasmDenied = await page.evaluate(({document, reach}) =>
+      JSON.parse(window.__historicalWitnessEngine.execute(JSON.stringify({
+        contract_version:1, operation:'project.geometry', request_id:'historical-assembly-edit',
+        payload:{document, changes:{reach:reach+1}},
+      }))), {document:locked.document, reach:original.controls.reach});
+    assert.equal(wasmDenied.ok, false);
+    assert.equal(wasmDenied.result, undefined);
+
+    count = await page.evaluate(() => window.__projectPreviews.length);
+    const nextStack = original.controls.stack + 5;
+    await page.locator('#field-stack').fill(String(nextStack));
+    await page.locator('#field-stack').press('Tab');
+    await page.waitForFunction(({previous, next}) => window.__projectPreviews.length > previous &&
+      window.__projectPreviews.at(-1).controls.stack === next, {previous:count, next:nextStack});
+    await waitReady(page);
+    const edited = await page.evaluate(() => window.__projectPreviews.at(-1));
+    assert.deepEqual(edited.document.frame.constraints.locked_fields, ['reach']);
+    assert.equal(edited.document.frame.geometry.reach, frame.geometry.reach);
+    assert.equal(edited.document.frame.geometry.stack, nextStack);
+    assert.deepEqual(edited.document.wheels, original.document.wheels);
+    assert.equal(edited.document.front_end, null);
+    for (const [field, evidence] of Object.entries(frame.evidence)) {
+      if (field !== 'stack') assert.deepEqual(edited.document.frame.evidence[field], evidence, 'preserved evidence: ' + field);
+    }
+    assert.equal(edited.document.frame.evidence.stack.basis, frame.evidence.stack.basis);
+    assert.equal(edited.document.frame.evidence.stack.note, 'Updated by geometry transaction.');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+    const savedBytes = await fs.readFile(await download.path());
+    const saved = JSON.parse(savedBytes);
+    assert.deepEqual(saved, edited.document);
+    assert.deepEqual(await reopenProject(page, download.suggestedFilename(), savedBytes), edited);
+    assert.deepEqual(attemptedRequests, []);
+    return {name, source, original, locked, preview:edited, saved, nextStack, wasmDenied};
+  } finally {
+    await page.close();
+  }
+}
+
+
 async function hostImportReplay(browser) {
   const cases = [
     { format: 'bcad', source: 'tests/fixtures/core_contract/v1/bcad_geometry.bcad', preset: 'road',
@@ -669,7 +753,7 @@ async function run() {
   try {
     const outcomes = new Map();
     for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing,
-      englishRecovery, legacyProjectReplay, hostImportReplay]) {
+      englishRecovery, legacyProjectReplay, legacyAssemblyEditReplay, hostImportReplay]) {
       const outcome = await scenario(browser);
       outcomes.set(scenario, outcome);
       const report = { name: scenario.name, passed: true };
@@ -684,7 +768,7 @@ async function run() {
     assert.deepEqual(pageErrors, []);
     if (installedWheelWitness) {
       await fs.writeFile(installedWheelWitness, JSON.stringify({
-        ...outcomes.get(offlineEditing), legacy: outcomes.get(legacyProjectReplay), imports: outcomes.get(hostImportReplay),
+        ...outcomes.get(offlineEditing), legacy: outcomes.get(legacyProjectReplay), legacyAssembly: outcomes.get(legacyAssemblyEditReplay), imports: outcomes.get(hostImportReplay),
       }));
     }
   } finally {

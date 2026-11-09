@@ -71,6 +71,18 @@ di anteprima e restituiscono l’envelope nativo identico; con Studio si
 confrontano il documento completo e i tre valori indicati. La riapertura
 riguarda soltanto queste fixture JSON locali.
 
+Una prova separata usa anche il documento storico del repository
+[Albarda assieme](../../examples/albarda-custom-assembly.json): è un assieme v1
+senza `constraints` e senza cockpit. Dopo l'apertura offline in Studio, il
+Worker applica il blocco del reach e modifica lo stack, salva e riapre. Il test
+verifica i default, le ruote e le evidenze non modificate; l'evidenza dello stack
+modificato conserva la base e registra la transazione. Il confronto installato
+ripete le due modifiche con la CLI nativa e MCP, verifica il rifiuto di una
+modifica al reach bloccato anche direttamente nel WASM, confronta gli errori e confronta documento e anteprima con il browser.
+È una prova su questa fixture, non una garanzia per tutti i progetti storici.
+I parser di importazione host restano separati e il riferimento Python resta
+parte del percorso di rollback.
+
 La prova separata `hostImportReplay` usa gli endpoint HTTP locali per
 un BCAD 15.0 e per la seconda riga di un CSV con preset di mappatura v1.
 Controlla il rifiuto dei file malformati, l’impronta del file sorgente,

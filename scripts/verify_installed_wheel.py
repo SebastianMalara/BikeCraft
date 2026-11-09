@@ -121,6 +121,46 @@ async def check_legacy(cli, working, env, witnesses, session):
     return results
 
 
+async def check_historical_assembly(cli, working, env, witness, session):
+    """Replay the browser's offline lock and edit through native CLI and MCP."""
+    source = witness['source']
+    assert witness['name'] == 'albarda-custom-assembly.json'
+    assert 'constraints' not in source['frame'] and 'front_end' not in source
+
+    async def execute(request):
+        request_file = working / 'historical-assembly-request.json'
+        request_file.write_text(json.dumps(request, ensure_ascii=False), encoding='utf-8')
+        process = subprocess.run([cli, 'core-run', request_file], cwd=working, env=env,
+                                 text=True, capture_output=True, timeout=20)
+        native = json.loads(process.stdout)
+        assert process.returncode == (0 if native['ok'] else 2), 'Unexpected CLI exit status'
+        response = await asyncio.wait_for(session.call_tool('core_execute', {'request':request}), timeout=20)
+        assert not response.isError
+        assert decode_result(response) == native, 'Historical assembly: CLI/MCP differ'
+        return native
+
+    def request(payload):
+        return {'contract_version':1, 'operation':'project.geometry',
+                'request_id':'historical-assembly-edit', 'payload':payload}
+
+    locked = await execute(request({'document':source, 'constraints':{'locked_fields':['reach']}}))
+    assert locked['ok'] and locked['result']['document'] == witness['locked']['document']
+    before = witness['original']['controls']
+    changed = await execute(request({'document':locked['result']['document'], 'mode':'reach_stack',
+                                     'values':{'reach':before['reach'], 'stack':witness['nextStack']}}))
+    assert changed['ok'] and changed['result']['document'] == witness['saved']
+    denied = await execute(request({'document':locked['result']['document'],
+                                    'changes':{'reach':before['reach']+1}}))
+    assert not denied['ok'] and 'result' not in denied, 'Locked reach was edited'
+    assert not witness['wasmDenied']['ok'] and 'result' not in witness['wasmDenied']
+    assert denied['errors'] == witness['wasmDenied']['errors'], 'Native and WASM lock errors differ'
+    preview = native_preview(cli, working, env, preview_request(witness['saved'], 'side', 'historical-assembly-preview'))
+    compare_preview(preview['result'], witness, 'Historical edited assembly')
+    return {'fixture':witness['name'], 'absent_cockpit_preserved':True, 'locked_reach_rejected':True,
+            'stack_mm':witness['nextStack'], 'cli_mcp_wasm_document_equal':True,
+            'unchanged_evidence_preserved':True}
+
+
 async def check_miter(cli, working, env, witnesses, session):
     witness = next(item for item in witnesses if item['name'] == 'legacy_road.json')
     document = witness['saved']
@@ -250,6 +290,7 @@ async def check_hosts(cli, mcp, working, env, witness):
             mcp_reply = decode_result(await asyncio.wait_for(
                 session.call_tool("core_execute", {"request": request}), timeout=20))
             legacy = await check_legacy(cli, working, env, witness["legacy"], session)
+            legacy_assembly = await check_historical_assembly(cli, working, env, witness["legacyAssembly"], session)
             imports = await check_imports(cli, working, env, witness["imports"], session)
             miter = await check_miter(cli, working, env, witness["legacy"], session)
             sharing = await check_sharing(cli, working, env, session)
@@ -280,6 +321,7 @@ async def check_hosts(cli, mcp, working, env, witness):
         "stack_mm": native["controls"]["stack"],
         "wheelbase_mm": native["metrics"]["wheelbase"],
         "legacy_browser_reopens": legacy,
+        "legacy_assembly_offline_edit": legacy_assembly,
         "host_import_replays": imports,
         "legacy_miter_pdf": miter,
         "encrypted_sharing": sharing,
