@@ -357,6 +357,23 @@
       ],
       "generator_version": "power-unit-envelope-0.1.0",
       "study_slot": "power_unit:battery"
+    },
+    {
+      "family": "tire",
+      "label": "Pneumatico",
+      "slots": [
+        "tire_front",
+        "tire_rear"
+      ],
+      "parameter_fields": [
+        "tire_label",
+        "tire_bsd_mm",
+        "tire_height_mm",
+        "tire_width_mm",
+        "tire_basis",
+        "measurement_reference"
+      ],
+      "generator_version": "wheels-0.1.0"
     }
   ],
   "presets": [
@@ -1617,6 +1634,55 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-tire-622",
+      "revision": 1,
+      "name": "Pneumatico generico 622",
+      "family": "tire",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "tire_label": "Generic assumed tire",
+        "tire_bsd_mm": 622.0,
+        "tire_height_mm": 55.88,
+        "tire_width_mm": 35.0,
+        "tire_basis": "assumed",
+        "measurement_reference": null
+      },
+      "evidence": {
+        "/parameters/tire_label": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/tire_basis": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/measurement_reference": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
         }
       }
     }

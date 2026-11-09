@@ -4,7 +4,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "tire", "tire_front", "tire_rear"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -31,6 +31,8 @@ const slotName = id => id.startsWith("accessory_mount:") ? id.slice("accessory_m
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
   ["Generic bottle envelope only; mounting and compatibility are not verified.", "library.warning.bottle"],
+  ["The overlapping wheel or tire preset binding will be replaced.", "library.warning.wheelBinding"],
+  ["Nominal tire envelope only; installed fit and clearance require separate checks.", "library.warning.tire"],
   ["The existing fork preset binding will be replaced.", "library.warning.forkBinding"],
   ["Generic suspension fork envelope only; mounting, damping and compatibility are not verified.", "library.warning.suspensionFork"],
   ["Added generic front derailleur pose assumptions; mounting dimensions require review.", "library.warning.frontDerailleurDefaults"],
@@ -65,6 +67,8 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Tire BSD differs from rim BSD", "library.error.tireBsd"],
+  ["Rim internal width must fit within the rim and tire widths", "library.error.rimWidth"],
   ["Seat sleeve dimensions are out of bounds", "sleeve.dimensions"],
   ["Seat sleeve requires a circular seat tube section", "sleeve.roundOnly"],
   ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
@@ -420,6 +424,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   function displayName(preset, personal) {
+    if (!personal && preset.id === "generic-tire-622" && preset.revision === 1) return text("library.builtin.tire");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
     if (!personal && preset.id === "generic-seat-sleeve" && preset.revision === 1) return text("library.builtin.seatSleeve");

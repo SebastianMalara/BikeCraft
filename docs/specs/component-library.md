@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende venticinque famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trenta destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il registro comprende ventisei famiglie: ruota, pneumatico, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trentadue destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -55,6 +55,19 @@ del motore e riferimenti dichiarati restano quelli del documento di studio.
 Il preset incluso ha quote assunte. Le quote misurate di un preset
 personale richiedono il relativo riferimento. [Applicazione al documento
 portatile](power-unit-study.md#preset-batteria-della-libreria)
+
+Il preset `tire` conserva etichetta, diametro di calettamento, altezza,
+larghezza e riferimento delle misure. Si estrae e si applica allo
+pneumatico anteriore o posteriore (`tire_front`, `tire_rear`). Il cerchio,
+il mozzo e l’asse restano quelli della ruota destinataria. Il motore
+rifiuta un diametro di calettamento incompatibile o una larghezza che
+non ammette il cerchio installato. I normali vincoli della bici restano
+attivi. Una proposta sulla stessa ruota avvisa quando sostituisce il
+collegamento al preset di ruota intera o, applicando una ruota intera,
+quello del solo pneumatico. L’estrazione conserva le evidenze
+compatibili con le quote e il riferimento misurato anche passando da
+un tipo di preset all’altro. Il preset incluso 622 ha quote assunte.
+Le verifiche di ingombro e montaggio restano separate.
 
 ## Documento e provenienza
 

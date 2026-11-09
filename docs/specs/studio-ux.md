@@ -1188,3 +1188,16 @@ esplicite; l'etichetta distingue i progetti pubblici non cifrati dalle copie
 private. Se un risultato non esiste più, l'errore resta visibile senza sostituire
 il documento. Con modifiche non salvate, l'apertura richiede conferma.
 [Contratto](project-archive.md#consultazione-pubblica-da-studio)
+
+### Preset del solo pneumatico
+
+In **Libreria parti**, la famiglia **Pneumatico** offre le destinazioni
+anteriore e posteriore. **Verifica applicazione** conserva la bici
+corrente e segnala un diametro incompatibile. La proposta mostra se
+il collegamento al preset di ruota intera sarà sostituito. La conferma
+conserva cerchio, mozzo, asse e ruota opposta, oltre alla fonte delle
+misure del nuovo pneumatico. Il percorso di prova usa import della
+libreria, recupero da diametro errato, conferma da tastiera e riapertura.
+Verificati desktop, 390 px, reflow a 720 px e zoom Chrome reale al 200%.
+Screen reader non verificato.
+[Contratto](component-library.md#parti-e-montaggio)

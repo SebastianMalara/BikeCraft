@@ -16,6 +16,10 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 
+OVERLAPPING_WHEEL_SLOTS = {'tire_front':'wheel_front', 'tire_rear':'wheel_rear',
+                           'wheel_front':'tire_front', 'wheel_rear':'tire_rear'}
+
+
 def slot_family(slot):
     import re
     if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
@@ -71,7 +75,7 @@ def validate_preset(value, *, allow_unsupported=False):
         if reference is not None and not isinstance(reference,str) or not isinstance(note,str): raise ValueError('Invalid component evidence')
         if entry['basis'] in ('measured','imported') and not (reference or '').strip(): raise ValueError('Measured or imported evidence requires a reference')
         entry.update(reference=reference,note=note)
-    if family=='wheel' and params['tire_basis']=='measured':
+    if family in ('wheel','tire') and params['tire_basis']=='measured':
         reference=params['measurement_reference']
         if not isinstance(reference,str) or not reference.strip() or any(
             evidence['/parameters/'+field]['basis']!='measured' or evidence['/parameters/'+field]['reference']!=reference
@@ -83,6 +87,12 @@ def validate_preset(value, *, allow_unsupported=False):
     if family=='wheel':
         from .assembly import WheelSpec
         WheelSpec.model_validate(params)
+    elif family=='tire':
+        from .assembly import WheelSpec
+        inner=min(19,params['tire_width_mm']*.6)
+        WheelSpec.model_validate({**params,'rim_bsd_mm':params['tire_bsd_mm'],
+            'rim_internal_width_mm':inner,'rim_width_mm':inner+4,'rim_depth_mm':10,
+            'hub_old_mm':100,'hub_diameter_mm':25,'axle_diameter_mm':10})
     elif family in ('fork','suspension_fork','headset','stem','handlebar'):
         front=FrontEndSpec().model_dump(mode='json');front.update({k:v for k,v in params.items() if k not in FRAME_FIELDS})
         if family=='suspension_fork':
@@ -163,7 +173,7 @@ def parameters(document,slot):
         item=next((m for m in document.accessories if m.id==slot.removeprefix('accessory_mount:') and m.equipment=='bottle'),None)
         if item is None: raise ValueError('Configure the selected accessory mount as a bottle.')
         data=item.model_dump(mode='json')
-    elif family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    elif family in ('wheel','tire'): data=getattr(document.wheels,slot.split('_',1)[1]).model_dump(mode='json')
     elif family=='front_derailleur':
         if document.drivetrain is None or document.drivetrain.front_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.front_derailleur.model_dump(mode='json')
@@ -225,6 +235,11 @@ def extract(document,slot,id,name,revision=1):
     try: previous=validate_preset(previous)
     except (ValueError,TypeError,KeyError): previous=None
     if previous and previous['family']!=family: previous=None
+    if previous is None and (other:=OVERLAPPING_WHEEL_SLOTS.get(slot)):
+        try:
+            candidate=validate_preset(doc.component_presets.get(other))
+            if candidate['family']==slot_family(other): previous=candidate
+        except (ValueError,TypeError,KeyError): pass
     def leaf(value,path):
         for part in path.split('/')[2:]:
             part=part.replace('~1','/').replace('~0','~')
@@ -238,7 +253,7 @@ def extract(document,slot,id,name,revision=1):
                     old_items=previous['parameters'][parts[2]];new_items=params[parts[2]];index=int(parts[3])
                     same_item=len(old_items)==len(new_items) and old_items[index]==new_items[index]
                 else: same_item=True
-                if family=='wheel' and path in ('/parameters/tire_bsd_mm','/parameters/tire_height_mm','/parameters/tire_width_mm'):
+                if family in ('wheel','tire') and path in ('/parameters/tire_bsd_mm','/parameters/tire_height_mm','/parameters/tire_width_mm'):
                     same_item=same_item and all(previous['parameters'][key]==params[key] for key in ('tire_basis','measurement_reference'))
                 if same_item and leaf(previous['parameters'],path)==leaf(params,path): evidence[path]=previous['evidence'][path];continue
             except (KeyError,IndexError,ValueError,TypeError): pass
@@ -247,7 +262,7 @@ def extract(document,slot,id,name,revision=1):
             entry=doc.frame.evidence.get(field)
             if entry and entry.basis in ('measured','imported') and (entry.reference or '').strip():
                 evidence[path]={'basis':entry.basis,'reference':entry.reference,'note':entry.note}
-        elif family=='wheel' and field in ('tire_bsd_mm','tire_height_mm','tire_width_mm') and params['tire_basis']=='measured' and (params['measurement_reference'] or '').strip():
+        elif family in ('wheel','tire') and field in ('tire_bsd_mm','tire_height_mm','tire_width_mm') and params['tire_basis']=='measured' and (params['measurement_reference'] or '').strip():
             evidence[path]={'basis':'measured','reference':params['measurement_reference'],'note':'Tire measurement recorded in project.'}
     return validate_preset({'library_version':1,'id':id,'revision':revision,'name':name,'family':family,'generator_version':FAMILIES[family]['generator_version'],'geometry_level':'envelope','parameters':params,'evidence':evidence})
 
@@ -275,6 +290,8 @@ def apply(document,slot,preset):
     existing_bindings=getattr(original,'component_presets',{})
     if (slot=='fork' and 'suspension_fork' in existing_bindings) or (slot=='suspension_fork' and 'fork' in existing_bindings):
         warnings.append('The existing fork preset binding will be replaced.')
+    overlap=OVERLAPPING_WHEEL_SLOTS.get(slot)
+    if overlap in existing_bindings: warnings.append('The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -340,7 +357,7 @@ def apply(document,slot,preset):
         triangle['dropouts'].update(group_changes)
         changes['rear_triangle']=triangle
         kwargs['wheel_changes']={}
-    elif family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
+    elif family in ('wheel','tire'): kwargs['wheel_changes']={slot.split('_',1)[1]:group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
     elif family=='front_derailleur':
@@ -390,7 +407,8 @@ def apply(document,slot,preset):
     data=doc.model_dump(mode='json')
     if family in ('fork','suspension_fork'):
         data.get('component_presets',{}).pop('suspension_fork' if family=='fork' else 'fork',None)
-    if family=='wheel': data['wheels'][slot.removeprefix('wheel_')]=group_changes
+    if family in ('wheel','tire'): data['wheels'][slot.split('_',1)[1]].update(group_changes)
+    if overlap: data.get('component_presets',{}).pop(overlap,None)
     data.setdefault('component_presets',{})[slot]=preset
     doc=AssemblyDocument.model_validate(data)
     from .geometry import solve
@@ -400,6 +418,7 @@ def apply(document,slot,preset):
         if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if family=='tire': warnings.append('Nominal tire envelope only; installed fit and clearance require separate checks.')
     if family=='suspension_fork': warnings.append('Generic suspension fork envelope only; mounting, damping and compatibility are not verified.')
     if family=='front_derailleur':
         warnings.append('Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.')

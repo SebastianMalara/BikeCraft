@@ -9431,6 +9431,64 @@ async function exercisePumpLibrary(page) {
   assert.deepEqual(reopened.document, mounted.document);
 }
 
+async function exerciseTireLibrary(page, label = 'mobile') {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const bike = JSON.parse(await fs.readFile(fixture));
+  const registry = JSON.parse(await fs.readFile(path.resolve(__dirname,'../src/bikecraft/data/component_library.json')));
+  const template = registry.presets.find(preset=>preset.id==='generic-tire-622');
+  Object.assign(bike.wheels.front,{rim_internal_width_mm:22,rim_width_mm:29,hub_diameter_mm:31});
+  const whole = {...registry.presets.find(preset=>preset.id==='generic-wheel'),parameters:bike.wheels.front};
+  bike.component_presets = {wheel_front:whole};
+  const file = page.locator('#file');
+  const original = await editAndReadPreview(page,()=>file.setInputFiles({name:'pneumatici.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(bike))}));
+  const entry = page.locator('#open-component-library');
+  await openPanel(page,'panel-project','Enter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('tire');
+  const slot = dialog.locator('#library-slot');
+  await slot.selectOption('tire_rear');
+  await slot.selectOption('tire_front');
+  const measured = {...template,id:'tire-sample',name:'Pneumatico misurato',revision:2,
+    parameters:{...template.parameters,tire_height_mm:42,tire_width_mm:44,tire_basis:'measured',measurement_reference:'Calibro campione B'},
+    evidence:{...template.evidence}};
+  for (const field of ['tire_bsd_mm','tire_height_mm','tire_width_mm']) {
+    measured.evidence['/parameters/'+field] = {basis:'measured',reference:'Calibro campione B',note:''};
+  }
+  const bad = {...template,id:'tire-584',name:'Pneumatico 584',parameters:{...template.parameters,tire_bsd_mm:584}};
+  await dialog.locator('#library-file-details summary').press('Enter');
+  await dialog.locator('#library-file').setInputFiles({name:'libreria-pneumatici.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1,presets:[bad,measured]}))});
+  const choice = dialog.locator('#library-preset');
+  const verify = dialog.getByRole('button',{name:'Verifica applicazione'});
+  const apply = dialog.getByRole('button',{name:'Applica al progetto'});
+  await choice.selectOption(JSON.stringify([bad.id,bad.revision]));
+  await verify.press('Enter');
+  const error = dialog.locator('#library-error').filter({hasText:'diametro di calettamento del pneumatico non coincide'});
+  await error.waitFor();
+  assert.equal(await error.evaluate(node=>node===document.activeElement),true);
+  assert.equal(await apply.isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  await choice.selectOption(JSON.stringify([measured.id,measured.revision]));
+  await verify.press('Enter');
+  await dialog.getByText('Il collegamento al preset di ruota o pneumatico sullo stesso lato sarà sostituito.',{exact:true}).waitFor();
+  await dialog.getByText('Inviluppo nominale del pneumatico. Verifica montaggio e luce a parte.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),true);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth),true);
+  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-tire-preset-${label}.png`)});
+  const mounted = await editAndReadPreview(page,()=>apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.wheels.front,{...original.document.wheels.front,...measured.parameters});
+  assert.deepEqual(mounted.document.wheels.rear,original.document.wheels.rear);
+  assert.deepEqual(mounted.document.component_presets,{tire_front:measured});
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page,async()=>file.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseComponentLibrary(page) {
   const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
   const open = page.locator('#open-component-library');
@@ -10437,7 +10495,8 @@ async function exerciseRearWheelGap(page) {
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
-    : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument : null;
+    : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
+    : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary : null;
   if (zoomStudy) {
     const profile = await fs.mkdtemp(path.join(artifacts,'studio-zoom-chrome-'));
     let chrome;
@@ -10494,6 +10553,7 @@ async function run() {
       : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--boss-access-only') ? exerciseBossAccess
+      : process.argv.includes('--tire-library-only') ? exerciseTireLibrary
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--tubing-english-only') ? exerciseTubingEnglish
       : process.argv.includes('--session-comparison-only') ? exerciseSessionComparison
@@ -11288,6 +11348,14 @@ async function run() {
     await waitUntilReady(libraryPage);
     await exerciseComponentLibrary(libraryPage);
     await libraryPage.close();
+
+    const tireLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    tireLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(tireLibraryPage);
+    await tireLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(tireLibraryPage);
+    await exerciseTireLibrary(tireLibraryPage);
+    await tireLibraryPage.close();
     const libraryEnglish = await browser.newPage({viewport:{width:390,height:844}});
     libraryEnglish.on('pageerror', error=>pageErrors.push(error.message));
     await observePreview(libraryEnglish);

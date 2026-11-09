@@ -52,7 +52,7 @@ pub(crate) struct Wheel {
 }
 
 impl Wheel {
-    fn assumed(bsd: f64, height: f64, width: f64, old: f64) -> Self {
+    pub(crate) fn assumed(bsd: f64, height: f64, width: f64, old: f64) -> Self {
         let internal = 19_f64.min(width * 0.6);
         Self {
             tire_label: "Generic assumed tire".into(),

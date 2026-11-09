@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 25
+    assert len(families) == 26
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -42,7 +42,7 @@ def test_registry_presets_validate_across_channels():
             assert not study_family['slots'] and study_family['study_slot'] == 'power_unit:battery'
             continue
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
-                if preset['family'] == 'wheel' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else preset['family'])
+                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else preset['family'])
         project = server.project_new('gravel')['document']
         if preset['family'] == 'bottle':
             project = server.assembly_accessories(project,[{'id':'bottle-a'}])['document']
@@ -516,3 +516,75 @@ async def test_bottle_preset_cli_and_named_mcp(tmp_path):
     cli_result=cli('component-apply',project_path,preset_path,'--slot','accessory_mount:bottle-a','--document')
     assert cli_result.returncode==0,cli_result.stderr
     assert json.loads(cli_result.stdout)==result['document']
+
+
+@pytest.mark.asyncio
+async def test_tire_only_preset_preserves_wheel_hardware_and_resolves_bindings(tmp_path):
+    from bikecraft.reference_engine import execute as reference
+
+    presets = {p['id']:p for p in server.component_library()['presets']}
+    source = server.project_new('road')['document']
+    front = copy.deepcopy(presets['generic-wheel'])
+    rear = copy.deepcopy(presets['generic-wheel-rear'])
+    front['parameters'].update(rim_internal_width_mm=22,rim_width_mm=29,hub_diameter_mm=31)
+    source = server.component_preset_apply(source,'wheel_front',front)['document']
+    source = server.component_preset_apply(source,'wheel_rear',rear)['document']
+    tire = copy.deepcopy(presets['generic-tire-622'])
+    tire.update(id='tire-measured-622',name='Measured tire',revision=2)
+    tire['parameters'].update(tire_width_mm=44,tire_basis='measured',measurement_reference='Caliper sample B')
+    for field in ('tire_bsd_mm','tire_height_mm','tire_width_mm'):
+        tire['evidence']['/parameters/'+field] = {'basis':'measured','reference':'Caliper sample B',
+                                                 'note':'Installed at the declared test pressure.'}
+    original = copy.deepcopy(source)
+    project, preset = tmp_path/'bike.json', tmp_path/'tire.json'
+    project.write_text(json.dumps(source))
+    preset.write_text(json.dumps(tire))
+    output = cli('component-apply',project,preset,'--slot','tire_front')
+    assert output.returncode == 0, output.stderr
+    proposal = json.loads(output.stdout)
+    mounted = proposal['document']
+    assert mounted['wheels']['front'] == {**source['wheels']['front'],**tire['parameters']}
+    assert mounted['wheels']['rear'] == source['wheels']['rear']
+    assert mounted['component_presets'] == {'tire_front':tire,'wheel_rear':rear}
+    assert 'The overlapping wheel or tire preset binding will be replaced.' in proposal['warnings']
+    for document in (source,mounted):
+        result = native_runtime.run('assembly.solve',{'document':document})
+        assert result['wheels']['front']['axis'] == [0,1,0]
+        if document is source:
+            axle = result['wheels']['front']['center_mm']
+        else:
+            assert result['wheels']['front']['center_mm'] == axle
+    assert source == original
+    assert json.loads(project.read_text()) == original
+
+    ref = reference({'contract_version':1,'operation':'component.apply',
+                     'payload':{'document':source,'slot':'tire_front','preset':tire}})
+    assert ref['ok'] and ref['result']['document']['wheels'] == mounted['wheels']
+    assert ref['result']['document']['component_presets'] == mounted['component_presets']
+
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],
+                                   env={**os.environ,'PYTHONPATH':str(Path('src').resolve())})
+    async with stdio_client(params) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply = await session.call_tool('component_preset_apply',{'document':source,'slot':'tire_front','preset':tire})
+            assert not reply.isError and decode_result(reply) == proposal
+            for changes in ({'tire_bsd_mm':584},{'tire_width_mm':20}):
+                bad = {**tire,'parameters':{**tire['parameters'],**changes}}
+                assert (await session.call_tool('component_preset_apply',
+                    {'document':source,'slot':'tire_front','preset':bad})).isError
+                preset.write_text(json.dumps(bad))
+                assert cli('component-apply',project,preset,'--slot','tire_front').returncode == 2
+                assert json.loads(project.read_text()) == original
+
+    extracted = server.component_preset_extract(mounted,'wheel_front','wheel-copy','Wheel copy')['preset']
+    assert extracted['evidence']['/parameters/tire_width_mm'] == tire['evidence']['/parameters/tire_width_mm']
+    rebound = server.component_preset_apply(mounted,'wheel_front',extracted)
+    assert 'The overlapping wheel or tire preset binding will be replaced.' in rebound['warnings']
+    assert rebound['document']['component_presets'] == {'wheel_front':extracted,'wheel_rear':rear}
+    tire_copy = server.component_preset_extract(rebound['document'],'tire_front','tire-copy','Tire copy')['preset']
+    assert tire_copy['evidence'] == tire['evidence']
+    rear_mounted = server.component_preset_apply(mounted,'tire_rear',tire)['document']
+    assert rear_mounted['wheels']['front'] == mounted['wheels']['front']
+    assert rear_mounted['wheels']['rear'] == {**source['wheels']['rear'],**tire['parameters']}
+    assert set(rear_mounted['component_presets']) == {'tire_front','tire_rear'}

@@ -39,6 +39,16 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
             .is_some_and(|a| a.iter().any(|s| s == slot))
     })
 }
+fn overlapping_wheel_slot(slot: &str) -> Option<&'static str> {
+    match slot {
+        "tire_front" => Some("wheel_front"),
+        "tire_rear" => Some("wheel_rear"),
+        "wheel_front" => Some("tire_front"),
+        "wheel_rear" => Some("tire_rear"),
+        _ => None,
+    }
+}
+
 fn object<'a>(v: &'a Value, message: &str) -> CoreResult<&'a Map<String, Value>> {
     v.as_object().ok_or_else(|| CoreError::geometry(message))
 }
@@ -223,7 +233,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
         out["evidence"][path]["reference"] = reference.clone();
         out["evidence"][path]["note"] = note;
     }
-    if name == "wheel" && value["parameters"]["tire_basis"] == "measured" {
+    if matches!(name, "wheel" | "tire") && value["parameters"]["tire_basis"] == "measured" {
         let reference = value["parameters"]["measurement_reference"]
             .as_str()
             .filter(|s| !s.trim().is_empty());
@@ -246,6 +256,17 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
     match name {
         "wheel" => {
             let wheel: assembly::Wheel = parse(value["parameters"].clone())?;
+            model_error(wheel.validate())?;
+        }
+        "tire" => {
+            let wheel = assembly::Wheel::assumed(
+                params["tire_bsd_mm"].as_f64().unwrap(),
+                params["tire_height_mm"].as_f64().unwrap(),
+                params["tire_width_mm"].as_f64().unwrap(),
+                100.,
+            );
+            let wheel: assembly::Wheel =
+                parse(combined(json!(wheel), &value["parameters"], false))?;
             model_error(wheel.validate())?;
         }
         "fork" | "suspension_fork" | "headset" | "stem" | "handlebar" => {
@@ -461,8 +482,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             .ok_or_else(|| {
                 CoreError::geometry("Configure the selected accessory mount as a bottle.")
             })?
-    } else if name == "wheel" {
-        &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else if matches!(name, "wheel" | "tire") {
+        &document["wheels"][slot.split_once('_').unwrap().1]
     } else if name == "front_derailleur" {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
@@ -536,7 +557,13 @@ pub fn extract(
     let previous = doc["component_presets"]
         .get(slot)
         .and_then(|p| validate(p, false).ok())
-        .filter(|p| p["family"] == row["family"]);
+        .filter(|p| p["family"] == row["family"])
+        .or_else(|| {
+            let other = overlapping_wheel_slot(slot)?;
+            let family = family_for_slot(&reg, other)?;
+            let preset = validate(doc["component_presets"].get(other)?, false).ok()?;
+            (preset["family"] == family["family"]).then_some(preset)
+        });
     let mut paths = vec![];
     leaves(&params, "/parameters", &mut paths);
     let mut evidence = Map::new();
@@ -563,7 +590,7 @@ pub fn extract(
                     } else {
                         true
                     };
-                if row["family"] == "wheel"
+                if matches!(row["family"].as_str(), Some("wheel" | "tire"))
                     && [
                         "/parameters/tire_bsd_mm",
                         "/parameters/tire_height_mm",
@@ -593,7 +620,7 @@ pub fn extract(
                 {
                     entry = json!({"basis":e["basis"],"reference":e["reference"],"note":e["note"]});
                 }
-            } else if row["family"] == "wheel"
+            } else if matches!(row["family"].as_str(), Some("wheel" | "tire"))
                 && ["tire_bsd_mm", "tire_height_mm", "tire_width_mm"].contains(&key)
                 && params["tire_basis"] == "measured"
                 && params["measurement_reference"]
@@ -696,6 +723,10 @@ pub fn apply(
         || (slot == "suspension_fork" && original["component_presets"].get("fork").is_some())
     {
         warnings.push("The existing fork preset binding will be replaced.");
+    }
+    let overlap = overlapping_wheel_slot(slot);
+    if overlap.is_some_and(|other| original["component_presets"].get(other).is_some()) {
+        warnings.push("The overlapping wheel or tire preset binding will be replaced.");
     }
     if original.get("assembly_version").is_none() {
         warnings.push("Promoted frame to assembly with generic wheel assumptions.");
@@ -830,8 +861,8 @@ pub fn apply(
             .unwrap()
             .extend(component.clone());
         edits["changes"]["rear_triangle"] = triangle;
-    } else if family == "wheel" {
-        let side = slot.strip_prefix("wheel_").unwrap();
+    } else if matches!(family, "wheel" | "tire") {
+        let side = slot.split_once('_').unwrap().1;
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
     } else if family == "disc_brake" {
@@ -894,8 +925,13 @@ pub fn apply(
     } else {
         assembly::apply_geometry(&doc, &edits, resources)?
     };
-    if family == "wheel" {
-        doc["wheels"][slot.strip_prefix("wheel_").unwrap()] = Value::Object(component);
+    if matches!(family, "wheel" | "tire") {
+        // Manual wheel edits clear stale measurements. The validated preset
+        // owns the replacement tire measurements and restores them here.
+        doc["wheels"][slot.split_once('_').unwrap().1]
+            .as_object_mut()
+            .unwrap()
+            .extend(component);
     }
     if doc.get("component_presets").is_none() {
         doc["component_presets"] = json!({});
@@ -906,6 +942,12 @@ pub fn apply(
         } else {
             "fork"
         };
+        doc["component_presets"]
+            .as_object_mut()
+            .unwrap()
+            .remove(other);
+    }
+    if let Some(other) = overlap {
         doc["component_presets"]
             .as_object_mut()
             .unwrap()
@@ -925,6 +967,11 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "tire" {
+        warnings.push(
+            "Nominal tire envelope only; installed fit and clearance require separate checks.",
+        );
     }
     if family == "suspension_fork" {
         warnings.push("Generic suspension fork envelope only; mounting, damping and compatibility are not verified.");

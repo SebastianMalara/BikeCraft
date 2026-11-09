@@ -330,6 +330,16 @@ def main():
     slots = {row['family']: (row['slots'][0] if row['slots'] else 'accessory_mount:bottle-a') for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
+    tire_preset = next(preset for preset in library['presets'] if preset['family'] == 'tire')
+    measured_tire = copy.deepcopy(tire_preset)
+    measured_tire['id'] = 'tire-measured'
+    measured_tire['parameters'].update(tire_width_mm=41,tire_basis='measured',measurement_reference='Caliper sample')
+    for field in ('tire_bsd_mm','tire_width_mm','tire_height_mm'):
+        measured_tire['evidence']['/parameters/'+field] = {'basis':'measured','reference':'Caliper sample','note':''}
+    add('library-tire-only-rear-measured', 'component.apply', {'document':assembly,'slot':'tire_rear','preset':measured_tire})
+    wrong_tire = copy.deepcopy(tire_preset)
+    wrong_tire['parameters']['tire_bsd_mm'] = 584
+    add('library-tire-only-reject-bsd', 'component.apply', {'document':assembly,'slot':'tire_front','preset':wrong_tire})
     suspension_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-suspension-fork')
     for label, compression in [('preserve',35), ('incompatible',110)]:
         installed = execute({'contract_version':1, 'operation':'assembly.front_end', 'payload':{
