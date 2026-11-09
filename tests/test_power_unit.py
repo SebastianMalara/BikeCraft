@@ -154,3 +154,61 @@ def test_portable_power_unit_plain_frame_resolves_legacy_parameter_defaults():
     source, solved = load_power_unit_document(portable.model_dump(mode='json'))
     assert source == portable
     assert solved == study(rotation_deg=31)
+
+
+@pytest.mark.asyncio
+async def test_battery_preset_reuses_catalog_and_preserves_portable_pose(tmp_path):
+    from bikecraft.power_unit_document import create_power_unit_document, load_power_unit_document
+    from bikecraft.reference_engine import execute as reference_execute
+
+    registry = run('component.library', {})
+    generic = next(item for item in registry['presets'] if item['id'] == 'generic-battery')
+    measured = {**generic,'id':'battery-measurement','revision':3,'name':'Measured battery',
+                'parameters':{'battery_length_mm':288,'battery_width_mm':82,'battery_height_mm':94},
+                'evidence':{key:{'basis':'measured','reference':'Caliper sample B','note':''}
+                            for key in generic['evidence']}}
+    rack = run('assembly.rack', {'document':DOCUMENT,'changes':{'deck_pitch_deg':12}})['document']
+    portable = create_power_unit_document(rack, {'battery_mount':'rear_rack','battery_station_pct':67,
+        'battery_gap_mm':14,'rotation_deg':-25,'source':'Original motor datum'}).model_dump(mode='json')
+    study_file, preset_file = tmp_path/'power-study.json', tmp_path/'battery.json'
+    study_file.write_text(json.dumps(portable))
+    preset_file.write_text(json.dumps(measured))
+    env = {**os.environ,'PYTHONPATH':str(ROOT/'src')}
+    def cli(*args, check=True):
+        return subprocess.run([sys.executable,'-m','bikecraft.cli',*map(str,args)],
+                              check=check,capture_output=True,text=True,env=env)
+    applied = json.loads(cli('power-unit-document-apply-battery',study_file,preset_file).stdout)
+    assert applied == {**portable,'configuration':{**portable['configuration'],**measured['parameters']},
+                       'battery_preset':measured}
+    assert json.loads(study_file.read_text()) == portable
+    source, solved = load_power_unit_document(applied)
+    assert source.model_dump(mode='json') == applied
+    assert solved['primitives'][1]['dimensions_mm'] == [288,82,94]
+    deck = run('assembly.solve',{'document':rack})['rack']['primitives'][0]
+    delta = [a-b for a,b in zip(solved['primitives'][1]['center_mm'],deck['center_mm'])]
+    assert sum(a*b for a,b in zip(delta,deck['x_axis'])) == pytest.approx(.17*deck['dimensions_mm'][0])
+    assert sum(a*b for a,b in zip(delta,deck['z_axis'])) == pytest.approx(deck['dimensions_mm'][2]/2+14+47)
+    absent = {**portable,'configuration':{**portable['configuration'],'battery_mount':'none'}}
+    study_file.write_text(json.dumps(absent))
+    assert cli('power-unit-document-apply-battery',study_file,preset_file,check=False).returncode == 2
+    assert json.loads(study_file.read_text()) == absent
+    for invalid_preset in [
+        {**measured,'parameters':{**measured['parameters'],'battery_length_mm':651}},
+        {**measured,'evidence':{key:{**value,'reference':None} for key,value in measured['evidence'].items()}},
+    ]:
+        request = {'contract_version':1,'operation':'component.validate','payload':{'preset':invalid_preset}}
+        assert not execute(request)['ok'] and not reference_execute(request)['ok']
+    inconsistent = {**applied,'configuration':{**applied['configuration'],'battery_width_mm':83}}
+    study_file.write_text(json.dumps(inconsistent))
+    assert cli('power-unit-document-load',study_file,check=False).returncode == 2
+
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            result = await session.call_tool('power_unit_document_apply_battery',{'study':portable,'preset':measured})
+            assert not result.isError and decode_result(result) == applied
+            wrong = next(item for item in registry['presets'] if item['family'] == 'bottle')
+            assert (await session.call_tool('power_unit_document_apply_battery',
+                                            {'study':portable,'preset':wrong})).isError
+            assert (await session.call_tool('power_unit_document_load',{'study':inconsistent})).isError

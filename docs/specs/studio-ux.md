@@ -538,6 +538,16 @@ Prove passate su desktop, 390 px, reflow a 720 px e Chrome 156 con zoom
 reale al 200%. Screen reader non verificato.
 [Formato portatile](power-unit-study.md#documento-portatile-dello-studio)
 
+**Preset batteria** parte chiuso nel dettaglio della batteria. L’azione
+si abilita con uno studio aggiornato e una batteria montata. La scelta
+attinge alla stessa libreria personale e inclusa. Dopo l’applicazione,
+nome e revisione identificano la copia salvabile. Ricalcolare dopo una
+modifica manuale delle dimensioni rimuove il legame con il preset. La
+prova verifica import nella libreria, applicazione da tastiera, riapertura
+e disattivazione senza batteria su desktop, a 390 e 720 px e a zoom
+Chrome reale al 200%. Screen reader non verificato.
+[Contratto](power-unit-study.md#preset-batteria-della-libreria)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

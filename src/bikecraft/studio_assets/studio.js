@@ -312,6 +312,7 @@ bindMessage(powerUnitEntry.querySelector("button"), "special.power.open");
 const powerUnit = bindPowerUnit({
   entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
   validateStudy: payload => api("/api/power-unit-document", payload),
+  batteryPresets: () => componentLibrary.studyPresets("battery"),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.power_unit", payload, resultOnly:true});

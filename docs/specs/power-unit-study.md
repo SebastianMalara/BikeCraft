@@ -17,8 +17,7 @@ portapacchi se richiesto dalla batteria. `configuration` conserva tutti i
 parametri risolti, compresi posa della batteria, rotazione, fonte e punti
 dichiarati. La riapertura rifiuta parametri mancanti e supporti assenti.
 Il formato dei soli parametri resta disponibile. Questo documento
-descrive uno studio di inviluppi e non aggiunge uno slot alla libreria
-dei componenti dell’assieme.
+descrive uno studio di inviluppi separato dall’assieme della bici.
 
 ```sh
 bikecraft power-unit-document-create progetto.json --configuration examples/power-unit-study.json > studio.json
@@ -30,6 +29,25 @@ MCP espone gli equivalenti `power_unit_document_create`,
 `power_unit_document_load` e `power_unit_document_solve`. Per il CAD di
 studio si usano il documento incorporato e la configurazione con
 `power-unit --build` o `power_unit_build`.
+
+### Preset batteria della libreria
+
+Apri **Posizione e ingombro della batteria → Preset batteria** e applica
+una batteria inclusa o importata in **Libreria parti**. Il risultato
+aggiorna solo le dimensioni dell’inviluppo, alla posa già calcolata.
+Il documento portatile conserva una copia del preset e delle sue evidenze.
+Se si modifica manualmente una dimensione e si ricalcola, la copia non
+viene più associata al risultato. Lo studio rifiuta una batteria assente,
+un preset di un’altra famiglia o una copia con quote incoerenti. I
+rapporti di ingombro e i relativi limiti restano quelli dello studio.
+
+```sh
+bikecraft power-unit-document-apply-battery studio.json preset-batteria.json > studio-aggiornato.json
+```
+
+MCP offre `power_unit_document_apply_battery(study, preset)`. Il
+file dei soli parametri conserva le quote e la posa. Per conservare
+anche il riferimento del preset usa il documento portatile.
 
 ## Riferimenti e verifiche
 

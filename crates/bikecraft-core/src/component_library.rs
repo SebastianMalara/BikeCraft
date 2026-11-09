@@ -293,6 +293,16 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "battery" => {
+            for (key, lo, hi) in crate::power_unit::BATTERY_DIMENSIONS {
+                if !params[key]
+                    .as_f64()
+                    .is_some_and(|value| (lo..=hi).contains(&value))
+                {
+                    return error("Battery envelope dimensions are outside the study limits");
+                }
+            }
+        }
         "bottle" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");

@@ -345,6 +345,18 @@
       ],
       "generator_version": "accessories-0.1.0",
       "slot_pattern": "accessory_mount:<id>"
+    },
+    {
+      "family": "battery",
+      "label": "Batteria",
+      "slots": [],
+      "parameter_fields": [
+        "battery_length_mm",
+        "battery_width_mm",
+        "battery_height_mm"
+      ],
+      "generator_version": "power-unit-envelope-0.1.0",
+      "study_slot": "power_unit:battery"
     }
   ],
   "presets": [
@@ -1574,6 +1586,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic bottle envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-battery",
+      "revision": 1,
+      "name": "Batteria generica",
+      "family": "battery",
+      "generator_version": "power-unit-envelope-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "battery_length_mm": 310.0,
+        "battery_width_mm": 72.0,
+        "battery_height_mm": 78.0
+      },
+      "evidence": {
+        "/parameters/battery_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+        },
+        "/parameters/battery_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+        },
+        "/parameters/battery_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
         }
       }
     }

@@ -1067,6 +1067,13 @@
           <option value="downtube_outer" data-l10n="power.outer">Obliquo, lato esterno</option><option value="rear_rack" data-l10n="power.rack">Portapacchi posteriore</option>
         </select></label>
         <div id="power-unit-battery" class="input-grid"></div>
+        <details id="power-unit-presets" class="advanced-controls">
+          <summary data-l10n="power.batteryPreset.title">Preset batteria</summary>
+          <p data-l10n="power.batteryPreset.help">Calcola lo studio con una batteria montata. Il preset sostituisce solo le dimensioni dell’ingombro e conserva la posa.</p>
+          <label><span data-l10n="power.batteryPreset.choose">Batteria dalla libreria</span><select id="power-unit-preset" disabled></select></label>
+          <button id="power-unit-preset-apply" type="button" disabled data-l10n="power.batteryPreset.apply">Applica preset batteria</button>
+          <p id="power-unit-preset-status" role="status"></p>
+        </details>
       </details>
       <details class="advanced-controls">
         <summary data-l10n="power.importGroup">Carica parametri e punti di attacco</summary>

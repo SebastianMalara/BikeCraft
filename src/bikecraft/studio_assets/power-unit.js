@@ -1,4 +1,4 @@
-import {bindMessage, number, text} from "./i18n.js";
+import {bindMessage, localizedOption, number, text} from "./i18n.js";
 
 const ns = "http://www.w3.org/2000/svg";
 const dimensions = [
@@ -71,9 +71,12 @@ function draw(svg, result) {
   svg.replaceChildren(...nodes);
 }
 
-export function bindPowerUnit({entry, dialog, currentDocument, request, download, validateStudy}) {
+export function bindPowerUnit({entry, dialog, currentDocument, request, download, validateStudy, batteryPresets}) {
   const get = id => dialog.querySelector("#power-unit-" + id);
   const form = dialog.querySelector("form");
+  const presetSelect = get("preset");
+  const presets = new Map();
+  const presetKey = ({id, revision}) => JSON.stringify([id, revision]);
   const fields = new Map([...form.querySelectorAll("[data-power-field]")].map(input=>[input.dataset.powerField,input]));
   for (const [group,items] of [["housing",dimensions],["battery",battery]]) {
     for (const [key,text,min,max] of items) {
@@ -92,7 +95,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   let ticket = 0;
   let snapshot, projectAtOpen;
   let portable = false;
-  let configuration;
+  let configuration, batteryPreset;
   let stale = true;
 
   function sync() {
@@ -100,6 +103,9 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     get("calculate").disabled = !ready || pending;
     get("export").disabled = !configuration || pending || stale;
     get("study-save").disabled = get("export").disabled;
+    presetSelect.disabled = pending || !presets.size;
+    get("preset-apply").disabled = !configuration || stale || pending || !presets.has(presetSelect.value)
+      || configuration.battery_mount === "none";
     bindMessage(get("status"), pending ? "special.power.pending" : !ready ? "special.waiting" : "");
   }
 
@@ -139,6 +145,13 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   function present(result, populate) {
     configuration = result.configuration;
     if (populate) for (const [key,input] of fields) { input.value = configuration[key]; input.disabled = false; }
+    if (batteryPreset && (configuration.battery_mount === "none" ||
+      Object.entries(batteryPreset.parameters).some(([key,value]) => configuration[key] !== value))) {
+      batteryPreset = undefined;
+    }
+    bindMessage(get("preset-status"), batteryPreset ? "power.batteryPreset.bound" : "", () => ({
+      name:batteryPreset.name, revision:number(batteryPreset.revision, 0),
+    }));
     stale = false;
     show(result);
   }
@@ -148,7 +161,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       ? "tandem.study.unavailable" : "power.study.invalid");
   }
 
-  async function calculate(options, populate = false) {
+  async function calculate(options, populate = false, clearBatteryPreset = false) {
     const mine = ++ticket;
     pending = true;
     bindMessage(get("error"), "");
@@ -156,6 +169,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     try {
       const result = await request({document:snapshot,...(options ? {configuration:options} : {})});
       if (mine !== ticket || !dialog.open) return;
+      if (clearBatteryPreset) batteryPreset = undefined;
       present(result, populate);
       if (populate && [dialog,document.body,get("calculate")].includes(document.activeElement)) fields.get("kind").focus();
     } catch (error) {
@@ -172,7 +186,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     calculate(configuration ? formConfiguration() : undefined,!configuration);
   });
   form.addEventListener("input",event=>{
-    if (event.target.type === "file") return;
+    if (event.target.type === "file" || event.target === presetSelect) return;
     stale = true;
     bindMessage(get("error"), "");
     if (!get("result").hidden) bindMessage(get("freshness"), "special.stale");
@@ -193,7 +207,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       if (file.size > 64*1024) throw new Error();
       const parsed = JSON.parse(await file.text());
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-      if (current === ticket && dialog.open) await calculate(parsed,true);
+      if (current === ticket && dialog.open) await calculate(parsed,true,true);
     } catch {
       if (current === ticket && dialog.open) bindMessage(get("error"), "special.power.importError");
     }
@@ -218,6 +232,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       snapshot = study.document;
       projectAtOpen = main;
       portable = true;
+      batteryPreset = study.battery_preset;
       const frame = snapshot.frame ?? snapshot;
       bindMessage(get("study-source"), "power.study.loaded", {name:frame.geometry.name});
       present(result, true);
@@ -235,12 +250,59 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     bindMessage(get("error"), "");
     sync();
     try {
-      const {study} = await validateStudy({document:snapshot, configuration});
+      const {study} = await validateStudy({document:snapshot, configuration, battery_preset:batteryPreset});
       if (active()) download(JSON.stringify(study,null,2)+"\n","application/json","bikecraft-power-unit-study.json");
     } catch (error) {
       if (active()) studyError(error);
     } finally {
       if (mine === ticket) { pending = false; sync(); }
+    }
+  });
+  get("presets").addEventListener("toggle", async () => {
+    if (!dialog.open || !get("presets").open) return;
+    try {
+      const available = await batteryPresets();
+      if (!dialog.open || !get("presets").open) return;
+      const preferred = batteryPreset ? presetKey(batteryPreset) : presetSelect.value;
+      presets.clear();
+      for (const preset of available) presets.set(presetKey(preset), preset);
+      presetSelect.replaceChildren(...available.map(preset => localizedOption("library.itemRevision", presetKey(preset), () => ({
+        name:preset.id === "generic-battery" && preset.revision === 1 ? text("library.builtin.battery") : preset.name,
+        revision:number(preset.revision, 0),
+      }))));
+      if (presets.has(preferred)) presetSelect.value = preferred;
+      sync();
+    } catch (error) {
+      if (dialog.open && get("presets").open) studyError(error);
+    }
+  });
+  presetSelect.addEventListener("change", sync);
+  get("preset-apply").addEventListener("click", async () => {
+    const preset = presets.get(presetSelect.value);
+    if (!preset || pending || stale || !configuration || configuration.battery_mount === "none") return;
+    const mine = ++ticket, main = currentDocument();
+    const active = () => mine === ticket && dialog.open && main === currentDocument();
+    pending = true;
+    bindMessage(get("error"), "");
+    sync();
+    try {
+      const {study} = await validateStudy({study:{
+        study_document_version:1, kind:"power_unit", document:snapshot,
+        configuration, battery_preset:batteryPreset,
+      }, preset});
+      if (!active()) return;
+      const result = await request({document:study.document, configuration:study.configuration});
+      if (!active()) return;
+      batteryPreset = study.battery_preset;
+      present(result, true);
+    } catch {
+      if (active()) bindMessage(get("error"), "power.batteryPreset.invalid");
+    } finally {
+      if (mine === ticket) {
+        pending = false;
+        sync();
+        if (active() && document.activeElement === document.body) get("preset-apply").focus();
+      }
     }
   });
   entry.addEventListener("click",()=>{
@@ -249,12 +311,13 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     pending = false;
     const main = currentDocument();
     if (portable || snapshot !== main) {
-      configuration = undefined;
+      configuration = batteryPreset = undefined;
       for (const input of fields.values()) input.disabled = true;
     }
     snapshot = projectAtOpen = main;
     portable = false;
     bindMessage(get("study-source"), "power.study.current");
+    bindMessage(get("preset-status"), "");
     stale = true;
     get("result").hidden = true;
     bindMessage(get("error"), "");

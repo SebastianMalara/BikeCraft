@@ -103,6 +103,11 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='battery':
+        if not (80 <= params['battery_length_mm'] <= 650
+                and 25 <= params['battery_width_mm'] <= 200
+                and 25 <= params['battery_height_mm'] <= 250):
+            raise ValueError('Battery envelope dimensions are outside the study limits')
     elif family=='bottle':
         from .accessories import AccessoryMount
         AccessoryMount.model_validate({'id':'preset', **params})

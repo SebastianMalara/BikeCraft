@@ -373,8 +373,13 @@ def main():
     if not pannier_rack['ok']:
         raise RuntimeError('Pannier rack witness could not be created')
     for preset in library['presets']:
-        slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
+        if preset['family'] == 'battery':
+            invalid_battery = copy.deepcopy(preset)
+            invalid_battery['parameters']['battery_length_mm'] = 651
+            add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
+            continue
+        slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         if preset['family'] == 'bottle':
             target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'bottle-a','bottle_offset_mm':-12}]}})['result']['document']
             add('library-bottle-extract', 'component.extract', {'document':target,'slot':slot,'id':'bottle-copy','name':'Bottle copy'})

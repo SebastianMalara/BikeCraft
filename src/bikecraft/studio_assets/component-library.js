@@ -4,7 +4,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -420,6 +420,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   function displayName(preset, personal) {
+    if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
     if (!personal && preset.id === "generic-seat-sleeve" && preset.revision === 1) return text("library.builtin.seatSleeve");
     if (!personal && preset.id === "generic-stay-bridge" && preset.revision === 1) return text("library.builtin.stayBridge");
@@ -436,7 +437,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
         text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
       : text("library.noMatches");
     const binding = bindings.get(slot.value);
-    byId("library-save-target").textContent = text("library.saveTarget", {destination:slotName(slot.value)});
+    byId("library-save-target").textContent = family.value === "battery"
+      ? text("library.battery.studyTarget") : text("library.saveTarget", {destination:slotName(slot.value)});
     const bound = byId("library-binding");
     bound.hidden = !binding;
     if (binding) {
@@ -475,6 +477,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     slot.replaceChildren(...(dynamic
       ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), "accessory_mount:" + m.id))
       : slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id))));
+    if (current.study_slot) slot.append(new Option(text("library.battery.studyTarget"), ""));
     if (dynamic) {
       slot.prepend(new Option(text(mounts.length ? "library.bottle.choose" : "library.bottle.noTarget"), ""));
       slot.value = "";
@@ -548,18 +551,22 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     }
   }
 
+  async function ensurePresets() {
+    if (!catalog) {
+      catalog = await request("component.library", {});
+      family.replaceChildren(...catalog.families.map(({family: id, label}) =>
+        families.has(id) ? localizedOption("library.family." + id, id) : new Option(label ?? id, id)));
+    }
+    if (!savedLibraryLoaded) {
+      await readSavedLibrary();
+      savedLibraryLoaded = true;
+    }
+  }
+
   function loadForProject() {
     return run(async () => {
       status(text("library.loading"));
-      if (!catalog) {
-        catalog = await request("component.library", {});
-        family.replaceChildren(...catalog.families.map(({family: id, label}) =>
-          families.has(id) ? localizedOption("library.family." + id, id) : new Option(label ?? id, id)));
-      }
-      if (!savedLibraryLoaded) {
-        await readSavedLibrary();
-        savedLibraryLoaded = true;
-      }
+      await ensurePresets();
       const inspection = await request("component.inspect", {document: currentDocument()});
       bindings = new Map(inspection.bindings.map((binding) => [binding.slot, binding]));
       needsLoad = false;
@@ -727,6 +734,10 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   return {
     dialog, setReferences,
+    async studyPresets(family) {
+      await ensurePresets();
+      return [...catalog.presets, ...personal].filter(preset => preset.family === family);
+    },
     setReady(ready) {
       projectReady = ready;
       open.disabled = !ready;

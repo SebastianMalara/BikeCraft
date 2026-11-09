@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende ventiquattro famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trenta destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il registro comprende venticinque famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trenta destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -46,6 +46,15 @@ Il preset generico `pannier` conserva lunghezza, larghezza e altezza dell’invi
 Il preset generico `rear_derailleur` salva lunghezza della gabbia e numero di denti delle due pulegge. La destinazione conserva distanza e angolo della puleggia guida, angolo della gabbia, passo catena, marcia e linea catena. Se, con il passo installato, i cerchi primitivi delle pulegge si toccano o si sovrappongono, l’applicazione è rifiutata senza modificare il progetto. Su una destinazione vuota sono dichiarate le ipotesi generiche di posa e, se necessario, di trasmissione. Gli inviluppi sono generici: fissaggio, funzionamento e compatibilità reali non sono verificati. [Prove](../../tests/test_component_library.py)
 
 Il preset generico `front_derailleur` salva lunghezza e larghezza dell’inviluppo della gabbia. La destinazione conserva attacco e relative quote, posizione, visibilità, movimento, distanza dalla corona e angoli; rimangono invariati marcia e trasmissione. Se la gabbia è nascosta o manca una seconda corona, l’anteprima lo segnala senza modificare tali impostazioni. Su una destinazione vuota si usano ipotesi generiche di posa e, se necessario, di trasmissione. L’inviluppo non verifica fissaggio, funzionamento o compatibilità reali. [Prove](../../tests/test_component_library.py)
+
+La famiglia `battery` condivide formato, convalida, importazione ed
+esportazione con la libreria. Trasferisce lunghezza, larghezza e altezza
+dell’inviluppo allo slot di studio `power_unit:battery`, raggiungibile
+dal dialogo motore e batteria. Supporto, stazione, distacco, impostazioni
+del motore e riferimenti dichiarati restano quelli del documento di studio.
+Il preset incluso ha quote assunte. Le quote misurate di un preset
+personale richiedono il relativo riferimento. [Applicazione al documento
+portatile](power-unit-study.md#preset-batteria-della-libreria)
 
 ## Documento e provenienza
 

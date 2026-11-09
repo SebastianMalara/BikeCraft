@@ -3922,6 +3922,25 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
     name:'bike.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
   }));
   const rackBike = await load(rack);
+  const registry = JSON.parse(await fs.readFile(path.resolve(__dirname,'../src/bikecraft/data/component_library.json')));
+  const generic = registry.presets.find(preset=>preset.id==='generic-battery');
+  const personal = {...generic,id:'battery-sample',revision:3,name:'Batteria campione',
+    parameters:{battery_length_mm:288,battery_width_mm:82,battery_height_mm:94},
+    evidence:Object.fromEntries(Object.keys(generic.evidence).map(key=>[key,
+      {basis:'measured',reference:'Campione con calibro',note:''}]))};
+  await openPanel(page,'panel-project','Enter');
+  await page.locator('#open-component-library').press('Enter');
+  const library = page.getByRole('dialog',{name:'Libreria parti'});
+  await library.locator('#library-fields:enabled').waitFor();
+  await library.locator('#library-family').selectOption('battery');
+  assert.equal(await library.getByRole('button',{name:'Verifica applicazione'}).isDisabled(),true);
+  assert.equal(await library.locator('#library-slot option').textContent(),'Usa questo preset nello studio motore e batteria.');
+  await library.locator('#library-file-details summary').press('Enter');
+  await library.locator('#library-file').setInputFiles({name:'batteries.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1,presets:[personal]}))});
+  await library.locator('#library-preset').selectOption(JSON.stringify([personal.id,personal.revision]));
+  await library.locator('#close-component-library').press('Enter');
+  await library.waitFor({state:'hidden'});
   const entry = page.locator('#open-power-unit');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   async function open() {
@@ -3954,8 +3973,19 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.equal(await save.isDisabled(),true);
   await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
   await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  const before = await saveStudy();
+  assert.equal('battery_preset' in before,false);
+  await dialog.getByText('Preset batteria',{exact:true}).press('Space');
+  const presetChoice = dialog.getByLabel('Batteria dalla libreria');
+  await presetChoice.selectOption(JSON.stringify([personal.id,personal.revision]));
+  const applyPreset = dialog.getByRole('button',{name:'Applica preset batteria'});
+  await applyPreset.press('Enter');
+  const bound = dialog.getByText('Preset applicato: Batteria campione, revisione 3.',{exact:true});
+  await bound.waitFor();
   const originalPose = await battery.getAttribute('points');
   const saved = await saveStudy();
+  assert.deepEqual(saved.configuration,{...before.configuration,...personal.parameters});
+  assert.deepEqual(saved.battery_preset,personal);
   assert.deepEqual(saved.document,rackBike.document);
   assert.equal(saved.study_document_version,1);
   assert.equal(saved.kind,'power_unit');
@@ -3978,6 +4008,18 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.equal(await mount.inputValue(),'rear_rack');
   assert.equal(await angle.inputValue(),'-25');
   assert.deepEqual(await saveStudy(),saved);
+  await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
+  await dialog.getByText('Preset batteria',{exact:true}).press('Enter');
+  await bound.waitFor();
+  await dialog.getByLabel('Larghezza batteria (mm)').fill('83');
+  assert.equal(await applyPreset.isDisabled(),true);
+  await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
+  await bound.waitFor({state:'hidden'});
+  assert.equal('battery_preset' in await saveStudy(),false);
+  await mount.selectOption('none');
+  await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
+  await battery.waitFor({state:'detached'});
+  assert.equal(await applyPreset.isDisabled(),true);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current.document);
   await assertNoHorizontalOverflow(page);
   await save.scrollIntoViewIfNeeded();

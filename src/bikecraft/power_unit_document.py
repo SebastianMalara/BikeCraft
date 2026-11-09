@@ -1,7 +1,7 @@
 """Portable inputs for the crank-referenced power-unit study."""
 from typing import Any, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from . import native_runtime
 from .assembly import AssemblyDocument, load_project
@@ -14,6 +14,7 @@ class PowerUnitStudyDocument(StrictModel):
     kind: Literal['power_unit']
     document: SpecDocument | AssemblyDocument
     configuration: dict[str, Any]
+    battery_preset: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator('study_document_version', mode='before')
     @classmethod
@@ -23,15 +24,32 @@ class PowerUnitStudyDocument(StrictModel):
         return value
 
 
-def create_power_unit_document(document, configuration=None):
+def _validated_battery(preset):
+    checked = native_runtime.run('component.validate', {'preset': preset})['preset']
+    if checked['family'] != 'battery':
+        raise ValueError('Expected a battery envelope preset')
+    return checked
+
+
+def _check_battery_binding(configuration, preset):
+    if configuration['battery_mount'] == 'none':
+        raise ValueError('A battery preset requires an active battery mount')
+    if any(configuration[key] != value for key, value in preset['parameters'].items()):
+        raise ValueError('Battery dimensions differ from the preset; remove the binding or reapply the preset')
+
+
+def create_power_unit_document(document, configuration=None, *, battery_preset=None):
     """Capture the frame or assembly and every resolved study parameter."""
     source = load_project(document)
     payload = {'document': source.model_dump(mode='json')}
     if configuration is not None:
         payload['configuration'] = configuration
     result = native_runtime.run('project.power_unit', payload)
-    return PowerUnitStudyDocument(study_document_version=1, kind='power_unit',
-                                  document=source, configuration=result['configuration'])
+    if battery_preset is not None:
+        battery_preset = _validated_battery(battery_preset)
+        _check_battery_binding(result['configuration'], battery_preset)
+    return PowerUnitStudyDocument(study_document_version=1, kind='power_unit', document=source,
+                                  configuration=result['configuration'], battery_preset=battery_preset)
 
 
 def load_power_unit_document(payload):
@@ -42,4 +60,20 @@ def load_power_unit_document(payload):
     })
     if set(source.configuration) != set(result['configuration']):
         raise ValueError('Power-unit study configuration must contain every resolved field')
+    if source.battery_preset is not None:
+        preset = _validated_battery(source.battery_preset)
+        _check_battery_binding(result['configuration'], preset)
+        source = source.model_copy(update={'battery_preset': preset})
     return source.model_copy(update={'configuration': result['configuration']}), result
+
+
+def apply_battery_preset(study, preset):
+    """Replace envelope dimensions in a validated portable study and solve the candidate."""
+    source, _ = load_power_unit_document(study)
+    battery = _validated_battery(preset)
+    configuration = {**source.configuration, **battery['parameters']}
+    _check_battery_binding(configuration, battery)
+    result = native_runtime.run('project.power_unit', {
+        'document': source.document.model_dump(mode='json'), 'configuration': configuration,
+    })
+    return source.model_copy(update={'configuration': result['configuration'], 'battery_preset': battery})

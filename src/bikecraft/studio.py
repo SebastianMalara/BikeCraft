@@ -385,11 +385,14 @@ def make_server(document, port, shared_archive_relay=None):
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
                     return
                 if self.path == "/api/power-unit-document":
-                    from .power_unit_document import create_power_unit_document, load_power_unit_document
+                    from .power_unit_document import apply_battery_preset, create_power_unit_document, load_power_unit_document
                     if set(payload) == {'study'}:
                         source, _ = load_power_unit_document(payload['study'])
-                    elif set(payload) == {'document', 'configuration'}:
-                        source = create_power_unit_document(payload['document'], payload['configuration'])
+                    elif set(payload) == {'study', 'preset'}:
+                        source = apply_battery_preset(payload['study'], payload['preset'])
+                    elif set(payload) in ({'document', 'configuration'}, {'document', 'configuration', 'battery_preset'}):
+                        source = create_power_unit_document(payload['document'], payload['configuration'],
+                                                            battery_preset=payload.get('battery_preset'))
                     else:
                         raise ValueError('Documento motore e batteria non valido.')
                     self.reply(200, {'study': source.model_dump(mode='json')})

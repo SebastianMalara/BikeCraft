@@ -308,6 +308,9 @@ def _main():
     p.add_argument('study', type=Path)
     p=sub.add_parser('power-unit-document-solve', help='Validate and solve a portable motor and battery study')
     p.add_argument('study', type=Path)
+    p=sub.add_parser('power-unit-document-apply-battery', help='Apply a reusable battery envelope to a portable study')
+    p.add_argument('study', type=Path)
+    p.add_argument('preset', type=Path)
     p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
@@ -997,6 +1000,10 @@ def _main():
         from .power_unit_document import load_power_unit_document
         source, solved = load_power_unit_document(json.loads(args.study.read_text()))
         result = source.model_dump(mode='json') if args.command.endswith('-load') else solved
+    elif args.command=='power-unit-document-apply-battery':
+        from .power_unit_document import apply_battery_preset
+        result = apply_battery_preset(json.loads(args.study.read_text()),
+                                      json.loads(args.preset.read_text())).model_dump(mode='json')
     elif args.command=='tandem-document-create':
         from .tandem_document import create_tandem_document
         configuration = json.loads(args.configuration.read_text()) if args.configuration else None

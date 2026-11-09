@@ -13,6 +13,12 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+pub(crate) const BATTERY_DIMENSIONS: [(&str, f64, f64); 3] = [
+    ("battery_length_mm", 80., 650.),
+    ("battery_width_mm", 25., 200.),
+    ("battery_height_mm", 25., 250.),
+];
+
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum DriveKind {
@@ -99,13 +105,21 @@ impl Configuration {
             ("output_x_mm", self.output_x_mm, -180., 180.),
             ("output_z_mm", self.output_z_mm, -180., 180.),
             ("output_chainline_mm", self.output_chainline_mm, 15., 120.),
-            ("battery_length_mm", self.battery_length_mm, 80., 650.),
-            ("battery_width_mm", self.battery_width_mm, 25., 200.),
-            ("battery_height_mm", self.battery_height_mm, 25., 250.),
             ("battery_station_pct", self.battery_station_pct, 0., 100.),
             ("battery_gap_mm", self.battery_gap_mm, 0., 120.),
             ("mount_tolerance_mm", self.mount_tolerance_mm, 0.05, 5.),
-        ] {
+        ]
+        .into_iter()
+        .chain(
+            BATTERY_DIMENSIONS
+                .into_iter()
+                .zip([
+                    self.battery_length_mm,
+                    self.battery_width_mm,
+                    self.battery_height_mm,
+                ])
+                .map(|((key, lo, hi), value)| (key, value, lo, hi)),
+        ) {
             if !(lo..=hi).contains(&value) {
                 return Err(CoreError::new(
                     "validation_error",

@@ -470,6 +470,13 @@ def power_unit_document_solve(study: dict) -> dict:
 
 
 @mcp.tool()
+def power_unit_document_apply_battery(study: dict, preset: dict) -> dict:
+    """Resolve a portable study with a validated battery preset, keeping the bike and mount pose."""
+    from .power_unit_document import apply_battery_preset
+    return apply_battery_preset(study, preset).model_dump(mode='json')
+
+
+@mcp.tool()
 async def tandem_build(document: dict, configuration: dict | None = None) -> dict:
     """Build a nominal tandem frame study with separate bodies in SolidCraft and STEP."""
     return await build_tandem(document, configuration)
