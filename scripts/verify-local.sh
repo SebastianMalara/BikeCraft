@@ -97,6 +97,7 @@ verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
 verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
 verify archive-encrypted-share "$node_bin" scripts/studio_archive_share_smoke.cjs
 verify shared-archive "$BIKECRAFT_PY312" scripts/studio_shared_archive_smoke.py
+verify public-archive "$BIKECRAFT_PY312" scripts/studio_public_archive_smoke.py
 verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
 kill "$studio" 2>/dev/null || true
 wait "$studio" 2>/dev/null || true

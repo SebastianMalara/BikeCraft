@@ -73,6 +73,10 @@ def test_invalid_project_oversize_and_capacity(relay,tmp_path,monkeypatch):
     monkeypatch.setattr(share_relay,'MAX_PUBLIC_SNAPSHOTS',1)
     source=Path('tests/fixtures/core_contract/v1/road.json')
     p=client.publish_public_project(origin,source,owner,'First',True)
+    equivalent = tmp_path/'equivalent.json'
+    equivalent.write_text(json.dumps(json.loads(source.read_text()), sort_keys=True, indent=2))
+    assert client.publish_public_project(origin,equivalent,owner,'First',True) == p
+    assert len(client.list_public_projects(origin)['snapshots']) == 1
     with pytest.raises(ValueError):client.publish_public_project(origin,source,owner,'Second',True)
     client.unpublish_public_project(p['url'],owner)
     client.publish_public_project(origin,source,owner,'Second',True)

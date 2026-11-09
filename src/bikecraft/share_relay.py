@@ -231,13 +231,26 @@ class RelayHandler(BaseHTTPRequestHandler):
             return self._respond(503)
         except (NativeCoreError,UnicodeError,ValueError,TypeError,KeyError,RecursionError,OSError,TimeoutError):
             return self._respond(400)
-        digest=hashlib.sha256(payload).hexdigest(); snapshot_id=secrets.token_hex(16); created=int(time.time())
+        digest = hashlib.sha256(payload).hexdigest()
         with _connect(self.server.database) as db:
             db.execute('BEGIN IMMEDIATE')
-            count,total=db.execute('SELECT COUNT(*),COALESCE(SUM(length(document)),0) FROM public_snapshots').fetchone()
-            if count>=MAX_PUBLIC_SNAPSHOTS or total+len(payload)>MAX_PUBLIC_BYTES:
-                return self._respond(507)
-            db.execute('INSERT INTO public_snapshots VALUES (?,?,?,?,?)',(snapshot_id,title,created,digest,payload))
+            previous = db.execute(
+                'SELECT id,created_at,document FROM public_snapshots WHERE title=? AND digest=? ORDER BY created_at,id LIMIT 1',
+                (title, digest),
+            ).fetchone()
+            if previous:
+                snapshot_id, created, stored = previous
+                if stored != payload:
+                    return self._respond(503)
+            else:
+                count, total = db.execute(
+                    'SELECT COUNT(*),COALESCE(SUM(length(document)),0) FROM public_snapshots',
+                ).fetchone()
+                if count >= MAX_PUBLIC_SNAPSHOTS or total + len(payload) > MAX_PUBLIC_BYTES:
+                    return self._respond(507)
+                snapshot_id, created = secrets.token_hex(16), int(time.time())
+                db.execute('INSERT INTO public_snapshots VALUES (?,?,?,?,?)',
+                           (snapshot_id, title, created, digest, payload))
         result={'id':snapshot_id,'title':title,'created_at':created,'sha256':digest,'bytes':len(payload)}
         return self._respond(201,json.dumps(result,ensure_ascii=False,separators=(',', ':')).encode('utf-8'),'application/json')
 

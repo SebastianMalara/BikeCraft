@@ -120,7 +120,12 @@ loopback del relay si applicano all'archivio.
 
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. L’archivio condiviso offre un ruolo di lettura comune e pubblicazione/revoca del proprietario; Studio può cercare e aprire copie dal relay scelto all’avvio; restano account individuali, ruoli granulari, pubblicazione remota da Studio e archivio pubblico. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archivio locale, condivisione privata
+cifrata, permessi di lettura revocabili per copia e un archivio pubblico
+facoltativo. Studio può cercare e aprire copie dal relay scelto all’avvio.
+Restano gli account individuali e i ruoli di pubblicazione per più
+proprietari. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md)
+rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
 
 ### Apertura da Studio
 
@@ -190,7 +195,9 @@ bikecraft public-unpublish URL_PUBBLICO --owner-token-file owner.token
 Il relay valida e normalizza il progetto con il motore nativo e salva uno
 snapshot JSON canonico separato, con SHA-256 verificato prima della consegna.
 Titolo e contenuto sono pubblici. L'archivio ammette al massimo 100 snapshot,
-512 kB ciascuno e 32 MiB complessivi. Il download controlla il documento e crea
+512 kB ciascuno e 32 MiB complessivi. Ripetere la pubblicazione con lo stesso
+titolo e contenuto canonico restituisce lo stesso snapshot finché è pubblicato.
+Il download controlla il documento e crea
 un file nuovo, senza sovrascriverne uno esistente. Revocare la pubblicazione
 blocca accesso ed elenco futuri; le copie già scaricate e i backup restano.
 Disabilitare la modalità pubblica nasconde le pubblicazioni esistenti senza
