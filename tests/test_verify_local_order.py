@@ -9,8 +9,9 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/verify-local.sh'
 
 
-@pytest.mark.parametrize('option,first', [([], 'python311'), (['--browser-first'], 'studio-ux')])
-def test_full_gate_and_failures(tmp_path, option, first):
+@pytest.mark.parametrize('browser_first', [False, True])
+def test_full_gate_and_failures(tmp_path, browser_first):
+    option = ['--browser-first'] if browser_first else []
     repo = tmp_path / 'repo'
     (repo / 'scripts').mkdir(parents=True)
     shutil.copy(SCRIPT, repo / 'scripts/verify-local.sh')
@@ -57,8 +58,20 @@ esac
     logs = sorted((repo/'build/local-verification').iterdir())
     assert len(logs) == 1 and (logs[0]/'PASSED').read_text().strip() == 'abc123'
     trace = (tmp_path/'trace').read_text().splitlines()
-    assert ('py311' if first == 'python311' else 'scripts/studio_ux_smoke.cjs') == trace[0]
-    assert len(trace) == 11
+    python_steps = ['py311', 'py312']
+    browser_steps = [
+        'scripts/studio_ux_smoke.cjs',
+        'scripts/studio_rear_review_smoke.cjs',
+        'scripts/studio_suspension_library_smoke.cjs',
+        'scripts/studio_frame_bag_library_smoke.cjs',
+        'scripts/studio_dropout_library_smoke.cjs',
+        'scripts/studio_bridge_library_smoke.cjs',
+        'scripts/studio_vendor_reference_smoke.cjs',
+        'scripts/studio_worker_recovery.cjs',
+        'scripts/studio_encrypted_share.cjs',
+        'scripts/wasm_parity.cjs',
+    ]
+    assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)
     shutil.rmtree(repo/'build')
     result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
     assert result.returncode != 0
