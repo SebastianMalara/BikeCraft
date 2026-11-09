@@ -148,3 +148,7 @@ storico senza guida compatibile mostra `missing_target`. Una versione precedente
 non conosce questa famiglia e può conservare un binding senza ripulirlo: se una
 guida viene eliminata e ricreata con lo stesso ID in quella versione, l'identità
 storica non è ricostruibile. Evita il riuso dell'ID dopo un downgrade.
+
+### Scatola movimento generica
+
+La famiglia `bb_shell` applica esclusivamente larghezza, diametro esterno e foro cilindrico della scatola telaio; `bb_bore: null` conserva il foro automatico (diametro esterno meno 4 mm). È un inviluppo assunto, senza filettatura CAD o dichiarazione di standard e compatibilità. La normale transazione geometrica verifica blocchi e dimensioni prima di applicare la modifica; gli altri parametri del telaio restano quelli del progetto. CLI e MCP usano gli stessi comandi di estrazione e applicazione della Libreria parti.

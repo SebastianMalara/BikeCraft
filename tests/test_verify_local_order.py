@@ -68,6 +68,7 @@ esac
         'scripts/studio_dropout_library_smoke.cjs',
         'scripts/studio_bridge_library_smoke.cjs',
         'scripts/studio_sleeve_library_smoke.cjs',
+        'scripts/studio_bb_shell_library_smoke.cjs',
         'scripts/studio_bottle_library_smoke.cjs',
         'scripts/studio_cable_guide_library_smoke.cjs',
         'scripts/studio_vendor_reference_smoke.cjs',

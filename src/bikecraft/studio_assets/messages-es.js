@@ -3561,4 +3561,11 @@ export const spanish = {
   "freecad.profile.frame_wheels_and_front_end": "cuadro, ruedas y conjunto delantero",
   "freecad.profile.frame_and_wheels": "cuadro y ruedas",
   "freecad.profile.frame": "cuadro",
+  "library.family.bb_shell": "Caja del pedalier",
+  "library.builtin.bbShell": "Caja de pedalier genérica",
+  "library.field.bb_width": "Ancho de la caja",
+  "library.field.bb_od": "Diámetro exterior",
+  "library.field.bb_bore": "Diámetro interior",
+  "library.bbShell.note": "Envolvente genérica sin rosca; el diámetro interior no indicado es el exterior menos 4 mm. Interfaz y compatibilidad sin verificar.",
+  "library.bbShell.warning": "Envolvente de caja genérica: rosca, interfaz y compatibilidad sin verificar.",
 };

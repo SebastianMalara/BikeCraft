@@ -3561,4 +3561,11 @@ export const german = {
   "freecad.profile.frame_wheels_and_front_end": "Rahmen, Laufräder und Vorderteil",
   "freecad.profile.frame_and_wheels": "Rahmen und Laufräder",
   "freecad.profile.frame": "Rahmen",
+  "library.family.bb_shell": "Tretlagergehäuse",
+  "library.builtin.bbShell": "Generisches Tretlagergehäuse",
+  "library.field.bb_width": "Gehäusebreite",
+  "library.field.bb_od": "Außendurchmesser",
+  "library.field.bb_bore": "Bohrung",
+  "library.bbShell.note": "Generische Hülle ohne Gewinde; eine nicht angegebene Bohrung entspricht dem Außendurchmesser minus 4 mm. Schnittstelle und Kompatibilität sind nicht geprüft.",
+  "library.bbShell.warning": "Generische Gehäusehülle: Gewinde, Schnittstelle und Kompatibilität sind nicht geprüft.",
 };

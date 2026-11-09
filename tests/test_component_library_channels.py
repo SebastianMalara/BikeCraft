@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 28
+    assert len(families) == 29
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -612,3 +612,48 @@ async def test_cable_guide_preset_cli_and_named_mcp(tmp_path):
     cli_result=cli('component-apply',project_path,preset_path,'--slot','cable_guide:guide-a','--document')
     assert cli_result.returncode==0,cli_result.stderr
     assert json.loads(cli_result.stdout)==result['document']
+
+
+@pytest.mark.asyncio
+async def test_bb_shell_preset_preserves_frame_and_respects_locks(tmp_path):
+    from bikecraft.reference_engine import execute as reference
+    item = copy.deepcopy(next(p for p in server.component_library()['presets'] if p['id'] == 'generic-bb-shell'))
+    item['parameters'] = {'bb_width':73, 'bb_od':42, 'bb_bore':38}
+    frame = server.project_new('road')['document']
+    original = copy.deepcopy(frame)
+    part, project = tmp_path/'part.json', tmp_path/'frame.json'
+    part.write_text(json.dumps(item)); project.write_text(json.dumps(frame))
+    output = cli('component-apply', project, part, '--slot', 'bb_shell')
+    assert output.returncode == 0, output.stderr
+    result = json.loads(output.stdout)
+    request = {'contract_version':1, 'operation':'component.apply', 'payload':{'document':frame,'slot':'bb_shell','preset':item}}
+    assert reference(request)['result'] == result
+    target = result['document']
+    for key, value in original['geometry'].items():
+        assert target['frame']['geometry'][key] == item['parameters'].get(key,value)
+    assert original == frame == json.loads(project.read_text())
+    assert target['component_presets']['bb_shell'] == item
+    reopened = native_runtime.run('document.normalize', {'document':target})['document']
+    assert server.component_presets_inspect(reopened)['bindings'][0]['status'] == 'matching'
+    assert server.component_preset_extract(reopened,'bb_shell','example','Example')['preset']['parameters'] == item['parameters']
+    assert server.component_preset_extract(server.component_preset_apply(frame,'bb_shell',
+        next(p for p in server.component_library()['presets'] if p['id']=='generic-bb-shell'))['document'],
+        'bb_shell','automatic','Automatic')['preset']['parameters']['bb_bore'] is None
+    env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply = await session.call_tool('component_preset_apply', request['payload'])
+            assert not reply.isError and decode_result(reply) == result
+    for constraints in ({'frame_locked':True},{'locked_fields':['bb_width']}):
+        locked = native_runtime.run('project.geometry',{'document':frame,'constraints':constraints})['document']
+        before = copy.deepcopy(locked)
+        request['payload']['document'] = locked
+        assert not native_runtime.execute(request)['ok']
+        assert not reference(request)['ok']
+        assert locked == before
+    invalid = copy.deepcopy(item)
+    invalid['parameters']['bb_bore'] = 42
+    request['payload'].update(document=frame,preset=invalid)
+    assert not native_runtime.execute(request)['ok'] and not reference(request)['ok']
+    assert frame == original

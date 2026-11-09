@@ -3561,4 +3561,11 @@ export const portuguese = {
   "freecad.profile.frame_wheels_and_front_end": "quadro, rodas e conjunto dianteiro",
   "freecad.profile.frame_and_wheels": "quadro e rodas",
   "freecad.profile.frame": "quadro",
+  "library.family.bb_shell": "Caixa do movimento pedaleiro",
+  "library.builtin.bbShell": "Caixa do movimento pedaleiro genérica",
+  "library.field.bb_width": "Largura da caixa",
+  "library.field.bb_od": "Diâmetro exterior",
+  "library.field.bb_bore": "Diâmetro interior",
+  "library.bbShell.note": "Invólucro genérico sem rosca; o diâmetro interior não indicado é o exterior menos 4 mm. Interface e compatibilidade não verificadas.",
+  "library.bbShell.warning": "Invólucro genérico da caixa: rosca, interface e compatibilidade não verificadas.",
 };

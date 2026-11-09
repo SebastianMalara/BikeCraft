@@ -26,7 +26,7 @@ def slot_family(slot):
     if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
     return SLOTS.get(slot)
 
-FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack'}
+FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack','bb_width','bb_od','bb_bore'}
 GROUPS={'fork':'front_end','suspension_fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
 
 
@@ -119,6 +119,8 @@ def validate_preset(value, *, allow_unsupported=False):
                 and 40 <= params['housing_width_mm'] <= 250
                 and 50 <= params['housing_height_mm'] <= 320):
             raise ValueError('Power-unit housing envelope dimensions are outside the study limits')
+    elif family=='bb_shell':
+        FrameSpec.model_validate(params)
     elif family=='battery':
         if not (80 <= params['battery_length_mm'] <= 650
                 and 25 <= params['battery_width_mm'] <= 200
@@ -193,6 +195,8 @@ def parameters(document,slot):
     elif family=='rear_derailleur':
         if document.drivetrain is None or document.drivetrain.rear_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.rear_derailleur.model_dump(mode='json')
+    elif family=='bb_shell':
+        data=document.frame.geometry.model_dump(mode='json')
     elif family=='seat_sleeve':
         sleeve=getattr(document.frame.geometry,slot)
         if sleeve is None: raise ValueError('Component slot is not present')
@@ -315,6 +319,7 @@ def apply(document,slot,preset):
                 if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
     if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
     family=preset['family'];group=GROUPS.get(family)
+    if family=='bb_shell': warnings.append('Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.')
     if family=='front_derailleur' and (doc.drivetrain is None or doc.drivetrain.front_derailleur is None):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
@@ -384,7 +389,7 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide','bb_shell'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     if family in ('pannier','frame_bag'):

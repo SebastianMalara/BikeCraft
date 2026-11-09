@@ -3561,4 +3561,11 @@ export const french = {
   "freecad.profile.frame_wheels_and_front_end": "cadre, roues et avant",
   "freecad.profile.frame_and_wheels": "cadre et roues",
   "freecad.profile.frame": "cadre",
+  "library.family.bb_shell": "Boîtier de pédalier",
+  "library.builtin.bbShell": "Boîtier de pédalier générique",
+  "library.field.bb_width": "Largeur du boîtier",
+  "library.field.bb_od": "Diamètre extérieur",
+  "library.field.bb_bore": "Alésage",
+  "library.bbShell.note": "Enveloppe générique sans filetage ; alésage non précisé égal au diamètre extérieur moins 4 mm. Interface et compatibilité non vérifiées.",
+  "library.bbShell.warning": "Enveloppe de boîtier générique : filetage, interface et compatibilité non vérifiés.",
 };

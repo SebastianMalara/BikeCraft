@@ -3561,4 +3561,11 @@ export const messages = {
   "freecad.profile.frame_wheels_and_front_end": {"it": "telaio, ruote e avantreno", "en": "frame, wheels and front end"},
   "freecad.profile.frame_and_wheels": {"it": "telaio e ruote", "en": "frame and wheels"},
   "freecad.profile.frame": {"it": "telaio", "en": "frame"},
+  "library.family.bb_shell": {"it": "Scatola movimento", "en": "Bottom bracket shell"},
+  "library.builtin.bbShell": {"it": "Scatola movimento generica", "en": "Generic bottom bracket shell"},
+  "library.field.bb_width": {"it": "Larghezza scatola", "en": "Shell width"},
+  "library.field.bb_od": {"it": "Diametro esterno", "en": "Outside diameter"},
+  "library.field.bb_bore": {"it": "Foro interno", "en": "Bore"},
+  "library.bbShell.note": {"it": "Inviluppo generico senza filettatura; foro automatico pari al diametro esterno meno 4 mm se non specificato. Interfaccia e compatibilità non verificate.", "en": "Generic unthreaded envelope; unspecified bore defaults to outside diameter minus 4 mm. Interface and compatibility are not verified."},
+  "library.bbShell.warning": {"it": "Scatola generica di ingombro: filettatura, interfaccia e compatibilità non verificate.", "en": "Generic shell envelope: thread, interface and compatibility are not verified."},
 };

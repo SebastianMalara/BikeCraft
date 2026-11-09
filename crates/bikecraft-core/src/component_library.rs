@@ -101,7 +101,14 @@ fn combined(base: Value, params: &Value, exclude_frame: bool) -> Value {
     }
     result
 }
-const FRAME_FIELDS: &[&str] = &["fork_length", "fork_offset", "lower_headset_stack"];
+const FRAME_FIELDS: &[&str] = &[
+    "fork_length",
+    "fork_offset",
+    "lower_headset_stack",
+    "bb_width",
+    "bb_od",
+    "bb_bore",
+];
 fn group(family: &str) -> Option<&'static str> {
     match family {
         "fork" | "suspension_fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
@@ -340,6 +347,9 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 }
             }
         }
+        "bb_shell" => {
+            model_error(models::frame_spec(&value["parameters"]))?;
+        }
         "battery" => {
             for (key, lo, hi) in crate::power_unit::BATTERY_DIMENSIONS {
                 if !params[key]
@@ -532,6 +542,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
         &document["drivetrain"]["rear_derailleur"]
+    } else if name == "bb_shell" {
+        &document["frame"]["geometry"]
     } else if name == "seat_sleeve" {
         &document["frame"]["geometry"][slot]
     } else if name == "stay_bridge" {
@@ -778,6 +790,9 @@ pub fn apply(
     }
     let family = preset["family"].as_str().unwrap();
     let g = group(family);
+    if family == "bb_shell" {
+        warnings.push("Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.");
+    }
     if family == "front_derailleur" && doc["drivetrain"]["front_derailleur"].is_null() {
         warnings.push(
             "Added generic front derailleur pose assumptions; mounting dimensions require review.",
@@ -943,7 +958,8 @@ pub fn apply(
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "cable_guide"
+    } else if family != "bb_shell"
+        && family != "cable_guide"
         && family != "bottle"
         && family != "frame_bag"
         && family != "frame_pump"

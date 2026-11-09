@@ -5,9 +5,9 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "cable_guide"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "cable_guide"]);
 const fields = new Set([
-  "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
+  "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
   "hub_old_mm", "axle_diameter_mm", "tire_basis", "measurement_reference", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm",
   "hub_diameter_mm", "suspension", "suspension_travel_mm", "fork_length", "fork_offset", "steerer_diameter_mm", "fork_blade_diameter_mm", "fork_hub_old_mm", "fork_axle_diameter_mm",
@@ -31,6 +31,7 @@ const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const slotName = id => id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.", "library.bbShell.warning"],
   ["Generic cable guide envelope only; mounting and compatibility are not verified.", "library.warning.cableGuide"],
   ["Generic bottle envelope only; mounting and compatibility are not verified.", "library.warning.bottle"],
   ["The overlapping wheel or tire preset binding will be replaced.", "library.warning.wheelBinding"],
@@ -137,7 +138,7 @@ function showValue(value, path) {
     const frameGeometry = path.startsWith("/frame/geometry/");
     const unit = path.endsWith("_deg") || (frameGeometry && path.endsWith("_angle")) ? "°"
       : path.endsWith("_rpm") ? " rpm"
-      : path.endsWith("_mm") || frameGeometry || /\/(fork_length|fork_offset|lower_headset_stack)$/.test(path) ? " mm" : "";
+      : path.endsWith("_mm") || frameGeometry || /\/(fork_length|fork_offset|lower_headset_stack|bb_width|bb_od|bb_bore)$/.test(path) ? " mm" : "";
     return number(value, 3) + unit;
   }
   if (Array.isArray(value)) {
@@ -164,7 +165,9 @@ function reviewRow(path, description, evidence) {
   if (evidence) {
     const source = document.createElement("small");
     const note = evidence.note === "Extracted from project; not independently verified."
-      ? text("library.evidenceExtracted") : evidence.note;
+      ? text("library.evidenceExtracted")
+      : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
+        ? text("library.bbShell.note") : evidence.note;
     source.textContent = [text("library.basis." + evidence.basis), evidence.reference, note].filter(Boolean).join(" · ");
     value.append(source);
   }
@@ -428,7 +431,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       status();
       const message = errorMessages.get(failure.message);
       const cable = cableError(failure.message);
-      error(message ? text(message) : cable.key ? text(cable.key, cable.values) : failure.message);
+      error(message ? text(message) : cable.key ? text(cable.key, cable.values) : failure.message?.startsWith("Locked geometry fields cannot change:") ? text("fit.locked") : failure.message);
       focus = byId("library-error");
     } finally {
       busy = false;
@@ -443,6 +446,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function displayName(preset, personal) {
     if (!personal && preset.id === "generic-tire-622" && preset.revision === 1) return text("library.builtin.tire");
+    if (!personal && preset.id === "generic-bb-shell" && preset.revision === 1) return text("library.builtin.bbShell");
     if (!personal && preset.id === "generic-power-housing" && preset.revision === 1) return text("library.builtin.powerHousing");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");

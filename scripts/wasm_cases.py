@@ -425,6 +425,15 @@ def main():
         else:
             target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
+    bb_preset = copy.deepcopy(next(p for p in library['presets'] if p['id']=='generic-bb-shell'))
+    bb_preset['parameters'].update(bb_width=73, bb_od=42, bb_bore=38)
+    add('library-bb-shell-explicit', 'component.apply', {'document':road,'slot':'bb_shell','preset':bb_preset})
+    locked_bb = copy.deepcopy(road)
+    locked_bb['constraints']['locked_fields'] = ['bb_width']
+    add('library-bb-shell-locked', 'component.apply', {'document':locked_bb,'slot':'bb_shell','preset':bb_preset})
+    invalid_bb = copy.deepcopy(bb_preset)
+    invalid_bb['parameters']['bb_bore'] = 42
+    add('library-bb-shell-invalid-bore', 'component.validate', {'preset':invalid_bb})
     sleeve_preset = next(p for p in library['presets'] if p['id']=='generic-seat-sleeve')
     sleeve_doc = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}})['result']['document']
     add('library-sleeve-preserve-placement','component.apply',{'document':sleeve_doc,'slot':'seat_sleeve_lower','preset':sleeve_preset})

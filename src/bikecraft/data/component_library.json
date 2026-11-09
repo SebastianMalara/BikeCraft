@@ -26,6 +26,19 @@
       "generator_version": "wheels-0.1.0"
     },
     {
+      "family": "bb_shell",
+      "label": "Scatola movimento",
+      "slots": [
+        "bb_shell"
+      ],
+      "parameter_fields": [
+        "bb_width",
+        "bb_od",
+        "bb_bore"
+      ],
+      "generator_version": "bb-shell-envelope-0.1.0"
+    },
+    {
       "family": "fork",
       "label": "Forcella",
       "slots": [
@@ -488,6 +501,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-bb-shell",
+      "revision": 1,
+      "name": "Scatola movimento generica",
+      "family": "bb_shell",
+      "generator_version": "bb-shell-envelope-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "bb_width": 68.0,
+        "bb_od": 40.0,
+        "bb_bore": null
+      },
+      "evidence": {
+        "/parameters/bb_width": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
+        },
+        "/parameters/bb_od": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
+        },
+        "/parameters/bb_bore": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         }
       }
     },
