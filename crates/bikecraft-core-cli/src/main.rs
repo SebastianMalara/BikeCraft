@@ -63,6 +63,55 @@ fn dxf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     )
 }
 
+fn bag_pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    if !payload
+        .as_object()
+        .is_some_and(|o| o.len() == 1 && o.contains_key("document"))
+    {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected only document",
+        ));
+    }
+    let request =
+        json!({"contract_version":1,"operation":"project.frame_bag_template","payload":payload});
+    let response = execute_json_bytes(&serde_json::to_vec(&request).unwrap(), resources);
+    if response["ok"] != true {
+        let e = &response["errors"][0];
+        return Err(CoreError::new(
+            e["code"].as_str().unwrap_or("geometry_error"),
+            e["path"].as_str().unwrap_or("/payload/document"),
+            e["message"]
+                .as_str()
+                .unwrap_or("Cannot generate bag template"),
+        ));
+    }
+    let result = &response["result"];
+    let sheet = bikecraft_sheet_pdf::Sheet {
+        svg: result["svg"].as_str().unwrap().to_string(),
+        page_mm: [
+            format!("{:.6}", result["width_mm"].as_f64().unwrap())
+                .parse()
+                .unwrap(),
+            format!("{:.6}", result["height_mm"].as_f64().unwrap())
+                .parse()
+                .unwrap(),
+        ],
+    };
+    let pdf = bikecraft_sheet_pdf::encode_bag_template(sheet).map_err(|_| {
+        CoreError::new(
+            "pdf_export_error",
+            "/payload/document",
+            "Bag PDF page must be between 100 and 2000 mm on each side.",
+        )
+    })?;
+    Ok(
+        json!({"content_type":"application/pdf", "filename":"frame-bag-template.pdf", "content_base64":STANDARD.encode(pdf), "width_mm":result["width_mm"], "height_mm":result["height_mm"], "scope":"nominal_outline"}),
+    )
+}
+
 fn pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use bikecraft_sheet_pdf::{Sheet, MAX_PAGES};
@@ -339,6 +388,7 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
             "studio.preview"
                 | "studio.sheet"
                 | "studio.pdf"
+                | "studio.frame_bag_pdf"
                 | "studio.dxf"
                 | "studio.raster"
                 | "studio.batch"
@@ -359,6 +409,7 @@ fn execute_host(input: &[u8], resources: &Resources) -> Value {
     }
     let render = match request["operation"].as_str() {
         Some("studio.pdf") => pdf_payload,
+        Some("studio.frame_bag_pdf") => bag_pdf_payload,
         Some("studio.dxf") => dxf_payload,
         Some("studio.raster") => raster_payload,
         Some("studio.batch") => batch_payload,

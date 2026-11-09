@@ -74,6 +74,7 @@ esac
         'scripts/studio_cage_library_smoke.cjs',
         'scripts/studio_boss_library_smoke.cjs',
         'scripts/studio_caliper_library_smoke.cjs',
+        'scripts/studio_bag_pdf_smoke.cjs',
         'scripts/studio_cable_guide_library_smoke.cjs',
         'scripts/studio_cable_port_library_smoke.cjs',
         'scripts/studio_cable_stop_library_smoke.cjs',

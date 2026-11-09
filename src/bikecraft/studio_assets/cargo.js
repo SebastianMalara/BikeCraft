@@ -31,7 +31,8 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
   };
   const summary = panel.querySelector("#cargo-summary");
   const bagTemplate = panel.querySelector("#frame-bag-template");
-  const exportButton = bagTemplate.querySelector("button");
+  const exportButton = bagTemplate.querySelector("#frame-bag-template-export");
+  const pdfButton = bagTemplate.querySelector("#frame-bag-pdf-export");
   const exportError = bagTemplate.querySelector('[role="alert"]');
   const panniersPanel = panel.querySelector("#panniers-panel");
   const panniersSummary = panel.querySelector("#panniers-summary");
@@ -65,6 +66,7 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
   function updateButtons() {
     bagTemplate.hidden = !solved?.frame_bag;
     exportButton.disabled = !ready || busy || exporting;
+    pdfButton.disabled = !ready || busy || exporting;
     for (const [kind, dialog] of Object.entries(dialogs)) {
       const enabled = ready && (kind === "frame_bag" || rack);
       entry[kind].disabled = !enabled;
@@ -204,21 +206,20 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
       save(kind, values);
     });
   }
-  exportButton.addEventListener("click", async () => {
-    exporting = true;
-    exportError.hidden = true;
-    updateButtons();
-    try {
-      await exportBag();
-    } catch (error) {
-      exportError.textContent = error.message;
-      exportError.hidden = false;
-    } finally {
-      exporting = false;
+  for (const [button, format] of [[exportButton, "svg"], [pdfButton, "pdf"]]) {
+    button.addEventListener("click", async () => {
+      exporting = true;
+      exportError.hidden = true;
       updateButtons();
-      if (document.activeElement === document.body && !bagTemplate.hidden && !exportButton.disabled) exportButton.focus();
-    }
-  });
+      try { await exportBag(format); }
+      catch (error) { exportError.textContent = error.message; exportError.hidden = false; }
+      finally {
+        exporting = false;
+        updateButtons();
+        if (document.activeElement === document.body && !bagTemplate.hidden && !button.disabled) button.focus();
+      }
+    });
+  }
   custom.addEventListener("change", toggleCustom);
   add.addEventListener("click", () => addVertex([0, 0]).focus());
 

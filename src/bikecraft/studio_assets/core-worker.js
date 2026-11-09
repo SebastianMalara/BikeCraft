@@ -83,6 +83,7 @@ async function fileEncoder() {
 async function exportFile(operation, payload) {
   const module = await fileEncoder();
   try {
+    if (operation === "studio.frame_bag_pdf") return module.encode_bag_pdf(JSON.stringify(payload.page));
     if (operation === "studio.gif") return module.encode_gif(JSON.stringify(payload.frames), JSON.stringify(payload.settings));
     if (operation === "studio.raster") return module.encode_raster(payload.svg, JSON.stringify(payload.settings));
     if (operation === "studio.dxf") {
@@ -98,7 +99,7 @@ async function exportFile(operation, payload) {
 
 async function preview({operation, payload, documentJson, view, resultOnly}, id) {
   if (documentJson !== undefined) return unwrap(engine.preview_switchable(documentJson, view));
-  if (["studio.pdf", "studio.raster", "studio.dxf", "studio.batch", "studio.gif"].includes(operation)) return exportFile(operation, payload);
+  if (["studio.pdf", "studio.frame_bag_pdf", "studio.raster", "studio.dxf", "studio.batch", "studio.gif"].includes(operation)) return exportFile(operation, payload);
   if (operation === "studio.construction_fields") return unwrap(engine.construction_fields());
   if (operation === "studio.construction") return unwrap(engine.construction(JSON.stringify(payload)));
   if (operation === "studio.rider_animation") return unwrap(engine.rider_animation(JSON.stringify(payload)));

@@ -77,3 +77,14 @@ l'ingombro nominale e serve a rilevare e confrontare le misure della borsa.
 Lo stesso export è disponibile con
 `bikecraft frame-bag-template progetto.json > sagoma.svg` e con il tool
 MCP `frame_bag_template`. Il documento resta invariato.
+
+La stessa sagoma è disponibile anche come **PDF 1:1** vettoriale: una pagina
+personalizzata fino a 2000 mm per lato, con lo stesso contorno SVG e riferimento
+da 100 mm. Stampare a dimensioni effettive e misurare il riferimento; per
+stampanti più piccole usare la funzione poster del lettore PDF. BikeCraft non
+suddivide automaticamente questa pagina in fogli. Se il limite PDF viene
+superato, esportare l'SVG. Sono dimensioni nominali della borsa, non una
+misurazione fisica né una verifica della stampa su carta.
+
+Da terminale usare `bikecraft frame-bag-template progetto.json --format pdf > sagoma.pdf`;
+in MCP usare `frame_bag_template_pdf`. L'esportazione non modifica il progetto.

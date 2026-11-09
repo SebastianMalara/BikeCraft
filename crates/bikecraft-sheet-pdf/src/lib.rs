@@ -78,6 +78,15 @@ fn page_error(index: usize, reason: impl std::fmt::Display) -> String {
 }
 
 pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
+    encode_bounded(sheets, 500.)
+}
+
+/// The bag template is already an exact-size SVG; retain that physical size.
+pub fn encode_bag_template(sheet: Sheet) -> Result<Vec<u8>, String> {
+    encode_bounded(&[sheet], 2000.)
+}
+
+fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
     if !(1..=MAX_PAGES).contains(&sheets.len()) {
         return Err(format!("Scegli da 1 a {MAX_PAGES} tavole per il PDF."));
     }
@@ -106,7 +115,9 @@ pub fn encode(sheets: &[Sheet]) -> Result<Vec<u8>, String> {
         if !root.has_tag_name(("http://www.w3.org/2000/svg", "svg"))
             || mm("width") != Some(width)
             || mm("height") != Some(height)
-            || [width, height].iter().any(|v| !(100. ..=500.).contains(v))
+            || [width, height]
+                .iter()
+                .any(|v| !(100. ..=max_mm).contains(v))
         {
             return Err(page_error(
                 i,
@@ -137,4 +148,31 @@ pub fn encode_pdf(sheets_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
     let sheets: Vec<Sheet> = serde_json::from_str(sheets_json)
         .map_err(|_| wasm_bindgen::JsValue::from_str("Elenco tavole PDF non valido."))?;
     encode(&sheets).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn encode_bag_pdf(sheet_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    let sheet: Sheet = serde_json::from_str(sheet_json)
+        .map_err(|_| wasm_bindgen::JsValue::from_str("Sagoma non valida."))?;
+    encode_bag_template(sheet).map_err(|e| wasm_bindgen::JsValue::from_str(&e))
+}
+
+#[cfg(test)]
+mod bag_bounds_tests {
+    use super::*;
+
+    fn page(width: f32) -> Sheet {
+        Sheet {
+            svg: format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}mm\" height=\"200mm\" viewBox=\"0 0 {width} 200\"><path d=\"M 0 20 h 100\"/></svg>"),
+            page_mm: [width, 200.],
+        }
+    }
+
+    #[test]
+    fn template_limit_does_not_widen_sheet_limit() {
+        assert!(encode(&[page(501.)]).is_err());
+        assert!(encode_bag_template(page(501.)).is_ok());
+        assert!(encode_bag_template(page(2001.)).is_err());
+    }
 }

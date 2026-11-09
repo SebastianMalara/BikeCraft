@@ -285,3 +285,59 @@ async def test_saved_frame_bag_template_has_physical_scale_and_matches_cli_and_m
         await session.initialize()
         response = await session.call_tool('frame_bag_template', {'document':document})
         assert not response.isError and decode_result(response) == result
+
+@pytest.mark.asyncio
+async def test_frame_bag_pdf_is_vector_custom_page_shared_by_cli_mcp(tmp_path):
+    import base64
+    import re
+    for name in ('road','gravel'):
+        frame=native_runtime.run('project.new',{'preset':name})['document']
+        document=native_runtime.run('assembly.cargo',{'document':frame,'changes':{'frame_bag':{}}})['document']
+        svg=native_runtime.run('project.frame_bag_template',{'document':document})
+        result=native_runtime.run('studio.frame_bag_pdf',{'document':document})
+        pdf=base64.b64decode(result['content_base64'],validate=True)
+        assert pdf.startswith(b'%PDF-') and b'/Subtype /Image' not in pdf
+        box=re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]',pdf)
+        assert box
+        assert [float(x)*25.4/72 for x in box.groups()]==pytest.approx([svg['width_mm'],svg['height_mm']],abs=0.01)
+        assert result['scope']=='nominal_outline'
+    source=tmp_path/'bag.json';source.write_text(json.dumps(document))
+    output=subprocess.check_output([sys.executable,'-m','bikecraft.cli','frame-bag-template',str(source),'--format','pdf'])
+    assert output==pdf
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response=await session.call_tool('frame_bag_template_pdf',{'document':document})
+        assert not response.isError and decode_result(response)==result
+    too_large=native_runtime.run('assembly.cargo',{'document':frame,'changes':{'frame_bag':{
+        'outline_mm':[[-1100,100],[1100,100],[1100,200],[-1100,200]]}}})['document']
+    assert native_runtime.run('project.frame_bag_template',{'document':too_large})['width_mm']>2000
+    with pytest.raises(native_runtime.NativeCoreError,match='between 100 and 2000'):
+        native_runtime.run('studio.frame_bag_pdf',{'document':too_large})
+
+
+def test_frame_bag_pdf_ruler_measures_100mm_independent_poppler(tmp_path):
+    import base64
+    import shutil
+    poppler=shutil.which('pdftoppm')
+    if not poppler: pytest.skip('Poppler is not installed')
+    frame=native_runtime.run('project.new',{'preset':'road'})['document']
+    document=native_runtime.run('assembly.cargo',{'document':frame,'changes':{'frame_bag':{}}})['document']
+    result=native_runtime.run('studio.frame_bag_pdf',{'document':document})
+    path=tmp_path/'bag.pdf';path.write_bytes(base64.b64decode(result['content_base64'],validate=True))
+    out=tmp_path/'bag';subprocess.run([poppler,'-r','254','-gray','-singlefile',str(path),str(out)],check=True,capture_output=True,timeout=30)
+    with out.with_suffix('.pgm').open('rb') as stream:
+        assert stream.readline().strip()==b'P5'
+        width,height=map(int,stream.readline().split())
+        assert stream.readline().strip()==b'255'
+        pixels=stream.read()
+    assert width==pytest.approx(result['width_mm']*10,abs=2)
+    assert height==pytest.approx(result['height_mm']*10,abs=2)
+    runs=[]
+    for y in range(height-300,height):
+        row=pixels[y*width:(y+1)*width]
+        start=None
+        for x,value in enumerate(row+b'\xff'):
+            if value<100 and start is None: start=x
+            elif value>=100 and start is not None: runs.append(x-start);start=None
+    assert any(997<=run<=1004 for run in runs)

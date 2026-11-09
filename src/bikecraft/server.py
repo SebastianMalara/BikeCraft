@@ -354,6 +354,16 @@ def frame_bag_template(document: dict) -> dict:
 
 
 @mcp.tool()
+def frame_bag_template_pdf(document: dict) -> dict:
+    """Export one vector PDF page at actual size; verify its 100 mm reference.
+
+    The nominal outline shares the SVG source. Use a printer's poster mode
+    for tiled paper; BikeCraft does not tile this PDF.
+    """
+    return native_runtime.run("studio.frame_bag_pdf", {"document": document})
+
+
+@mcp.tool()
 def assembly_cargo(document: dict, changes: dict | None) -> dict:
     """Edit and resolve a frame bag or rear-rack load envelope.
 

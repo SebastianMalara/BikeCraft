@@ -97,6 +97,7 @@ verify bottle-library "$node_bin" scripts/studio_bottle_library_smoke.cjs
 verify cage-library "$node_bin" scripts/studio_cage_library_smoke.cjs
 verify boss-library "$node_bin" scripts/studio_boss_library_smoke.cjs
 verify caliper-library "$node_bin" scripts/studio_caliper_library_smoke.cjs
+verify bag-pdf "$node_bin" scripts/studio_bag_pdf_smoke.cjs
 verify cable-guide-library "$node_bin" scripts/studio_cable_guide_library_smoke.cjs
 verify cable-port-library "$node_bin" scripts/studio_cable_port_library_smoke.cjs
 verify cable-stop-library "$node_bin" scripts/studio_cable_stop_library_smoke.cjs
