@@ -361,14 +361,95 @@ pub(crate) fn steering_sweep(
                 }
             }
         }
-        routes.push(json!({"id":route.id,"diameter_mm":route.diameter_mm,"moving_waypoints":indices,
+        let continuous = continuous_outer_envelope(
+            route,
+            indices,
+            guides,
+            origin,
+            axis,
+            study.from_deg,
+            study.to_deg,
+        )?;
+        routes.push(
+            json!({"id":route.id,"diameter_mm":route.diameter_mm,"moving_waypoints":indices,
             "feasible_pose_count":feasible,"failed_pose_count":poses.len() - feasible,
-            "sampled_envelope_mm":bounds.map(|[min,max]| json!({"min":min,"max":max})), "poses":poses}));
+            "sampled_envelope_mm":bounds.map(|[min,max]| json!({"min":min,"max":max})),
+            "continuous_outer_envelope_mm":continuous.map(|[min,max]| json!({"min":min,"max":max})),
+            "poses":poses}),
+        );
     }
     Ok(
         json!({"axis_origin_mm":origin,"axis":axis,"step_deg":spacing,
         "coverage":"sampled_poses_only","routes":routes}),
     )
+}
+
+/// Every feasible tangent arc lies in the triangle of its corner and two
+/// tangent points, hence in the convex hull of the original waypoints. The
+/// coordinate extrema of each rotated waypoint are exact sinusoidal extrema.
+fn continuous_outer_envelope(
+    route: &Route,
+    indices: &[usize],
+    guides: &[Value],
+    origin: Vector,
+    axis: Vector,
+    from_deg: f64,
+    to_deg: f64,
+) -> CoreResult<Option<[[f64; 3]; 2]>> {
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    let (from, to) = (from_deg.to_radians(), to_deg.to_radians());
+    for (index, waypoint) in route.waypoints.iter().enumerate() {
+        let point = match waypoint {
+            Waypoint::Position(point) => *point,
+            Waypoint::Guide(reference) => {
+                let Some(point) = guides
+                    .iter()
+                    .find(|g| g["id"] == reference.guide)
+                    .and_then(|g| g["channels"].get(usize::from(reference.channel - 1)))
+                    .map(|channel| &channel["center_mm"])
+                else {
+                    return Ok(None);
+                };
+                vector(point)?
+            }
+        };
+        if indices.contains(&(index + 1)) {
+            let delta = sub(point, origin);
+            let axial = scale(axis, dot(axis, delta));
+            let cos_coeff = sub(delta, axial);
+            let sin_coeff = cross(axis, delta);
+            let center = add(origin, axial);
+            for dimension in 0..3 {
+                let (a, b, c) = (
+                    cos_coeff[dimension],
+                    sin_coeff[dimension],
+                    center[dimension],
+                );
+                let value = |theta: f64| c + a * theta.cos() + b * theta.sin();
+                for theta in std::iter::once(from).chain(std::iter::once(to)).chain(
+                    (-2..=2)
+                        .map(|k| b.atan2(a) + f64::from(k) * PI)
+                        .filter(|theta| *theta >= from && *theta <= to),
+                ) {
+                    lo[dimension] = lo[dimension].min(value(theta));
+                    hi[dimension] = hi[dimension].max(value(theta));
+                }
+            }
+        } else {
+            for dimension in 0..3 {
+                lo[dimension] = lo[dimension].min(point[dimension]);
+                hi[dimension] = hi[dimension].max(point[dimension]);
+            }
+        }
+    }
+    // The solver accepts radius up to EPSILON above the exact available
+    // radius. Bound any tangent overrun by EPSILON * max waypoint span /
+    // (requested radius - EPSILON), even near a very sharp turn.
+    let span = distance(lo, hi);
+    let margin =
+        route.diameter_mm / 2. + EPSILON + 2. * EPSILON * span / (route.bend_radius_mm - EPSILON);
+    Ok(Some([lo.map(|v| v - margin), hi.map(|v| v + margin)]))
 }
 
 struct FixedBottle {

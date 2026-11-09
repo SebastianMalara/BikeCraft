@@ -63,3 +63,31 @@ guide, telaio, mani, deformazione e attrito restano esclusi. La richiesta è
 respinta prima del calcolo se il limite conservativo di lavoro supera un
 milione di valutazioni; ridurre percorsi, pose o borracce. Lo studio non cambia
 il progetto e il nuovo controllo parte disattivato.
+
+## Inviluppo esterno per tutti gli angoli
+
+Ogni percorso studiato include anche `continuous_outer_envelope_mm`, un
+parallelepipedo conservativo che contiene la guaina nominale di **ogni posa
+geometricamente fattibile** nell'intervallo dichiarato, inclusi gli angoli
+intermedi non campionati. È distinto da `sampled_envelope_mm` e può essere
+molto più ampio. Se un riferimento guida non è disponibile, il limite è
+assente oppure la richiesta viene respinta durante la risoluzione.
+
+Ogni punto solidale allo sterzo descrive una rotazione rigida: ciascuna
+coordinata è `c + a cos(θ) + b sin(θ)`. Si valutano estremi dell'intervallo
+e punti stazionari interni; i waypoint fissi restano invariati. L'inviluppo
+convesso dei waypoint contiene tutti i rettilinei. Per ogni arco tangente
+ammesso, minore di 180°, le due tangenti agli estremi e la loro corda formano
+un triangolo che contiene l'arco; i due punti di tangenza appartengono ai
+segmenti adiacenti, quindi anche il triangolo è nell'inviluppo dei waypoint.
+Allargando il parallelepipedo dei waypoint del raggio della guaina e di un
+margine numerico si ottiene il limite esterno, senza interpolare pose. Il margine
+in più copre anche la tolleranza del risolutore sul raggio: usando la diagonale
+del parallelepipedo dei waypoint come limite della lunghezza fra due punti,
+limita la possibile eccedenza dei punti di tangenza oltre i segmenti.
+
+È una garanzia di contenimento condizionata alla posa fattibile, non dimostra
+che esista una soluzione per ogni angolo o che la guaina mantenga lunghezza
+costante. Non è un volume occupato esatto e non dimostra assenza di collisioni,
+deformazioni o attrito. Gli esiti di fattibilità e interferenza delle singole
+pose rimangono campionati. [Prove](../../tests/test_cable_steering.py)

@@ -282,9 +282,41 @@ def steering_sweep(layout, solved, study, accessories=()):
                 feasible += 1
         routes.append({'id':route.id, 'diameter_mm':route.diameter_mm, 'moving_waypoints':indices,
                        'feasible_pose_count':feasible, 'failed_pose_count':len(poses) - feasible,
-                       'sampled_envelope_mm':bounds, 'poses':poses})
+                       'sampled_envelope_mm':bounds,
+                       'continuous_outer_envelope_mm':continuous_outer_envelope(route, indices, guides, origin, axis,
+                                                                                 study.from_deg, study.to_deg),
+                       'poses':poses})
     return {'axis_origin_mm':origin, 'axis':axis, 'step_deg':spacing,
             'coverage':'sampled_poses_only', 'routes':routes}
+
+
+def continuous_outer_envelope(route, indices, guides, origin, axis, from_deg, to_deg):
+    """Outer AABB for all feasible curves; it does not establish feasibility."""
+    lo, hi = [math.inf]*3, [-math.inf]*3
+    low, high = map(math.radians, (from_deg,to_deg))
+    for i, waypoint in enumerate(route.waypoints,1):
+        if isinstance(waypoint, GuidePoint):
+            guide = guides.get(waypoint.guide)
+            if guide is None or waypoint.channel > len(guide['channels']):
+                return None
+            point = guide['channels'][waypoint.channel-1]['center_mm']
+        else:
+            point = waypoint
+        if i in indices:
+            delta = sub(point,origin)
+            axial = scale(axis,dot(axis,delta))
+            cosine, sine, center = sub(delta,axial), cross(axis,delta), add(origin,axial)
+            for dimension,(a,b,c) in enumerate(zip(cosine,sine,center)):
+                candidates = [low,high]
+                candidates += [theta for k in range(-2,3)
+                               if low <= (theta := math.atan2(b,a)+k*math.pi) <= high]
+                values = [c+a*math.cos(theta)+b*math.sin(theta) for theta in candidates]
+                lo[dimension], hi[dimension] = min(lo[dimension],*values), max(hi[dimension],*values)
+        else:
+            lo,hi = list(map(min,lo,point)),list(map(max,hi,point))
+    span = math.dist(lo,hi)
+    margin = route.diameter_mm/2 + EPSILON + 2*EPSILON*span/(route.bend_radius_mm-EPSILON)
+    return {'min':[x-margin for x in lo], 'max':[x+margin for x in hi]}
 
 
 def bottle_clearances(result, route, bottles):

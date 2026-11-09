@@ -103,6 +103,8 @@ def test_failed_samples_are_excluded_from_bounds(engine):
     result, = response['result']['routes']
     assert result['feasible_pose_count'] == 0
     assert result['sampled_envelope_mm'] is None
+    # The outer bound is conditional and does not assert a feasible pose exists.
+    assert result['continuous_outer_envelope_mm'] is not None
     assert result['failed_pose_count'] == 2
 
 
@@ -140,6 +142,7 @@ async def test_cable_sweep_cli_and_mcp(tmp_path):
             result = await session.call_tool('project_cable_steering', payload)
             assert not result.isError, result
             assert json.loads(output) == decode_result(result)
+            assert all(route['continuous_outer_envelope_mm'] is not None for route in json.loads(output)['routes'])
 
 
 def bottle_study(engine):
@@ -261,3 +264,87 @@ def test_bottle_clearance_work_is_bounded(engine):
     assert not response['ok']
     assert response['errors'][0]['path'] == '/payload/configuration'
     assert '1000000' in response['errors'][0]['message']
+
+
+def test_continuous_waypoint_extremum_between_sampled_angles(engine):
+    document = json.loads(FIXTURE.read_text())['payload']['document']
+    route = document['cables']['routes'][0]
+    route['waypoints'] = [[385,100,555],[385,-500,555]]
+    document['cables'] = {'routes':[route]}
+    response = execute(engine,'project.cable_steering',document=document,
+        configuration={'moving_waypoints':{route['id']:[1]},'from_deg':-60,'to_deg':40,'step_deg':30})
+    assert response['ok'],response
+    result = response['result']['routes'][0]
+    assert result['continuous_outer_envelope_mm']['max'][1] == pytest.approx(100+route['diameter_mm']/2,abs=1e-4)
+    assert result['sampled_envelope_mm']['max'][1] < result['continuous_outer_envelope_mm']['max'][1]-1
+    assert result['continuous_outer_envelope_mm']['min'][1] == pytest.approx(-500-route['diameter_mm']/2,abs=1e-4)
+
+
+def test_continuous_bound_contains_dense_five_route_arcs(engine):
+    from bikecraft.cables import CableLayout, resolve_route
+    request = json.loads(FIXTURE.read_text())
+    payload = request['payload']
+    report = engine(request)
+    assert report['ok'],report
+    solved = execute(engine,'assembly.solve',document=payload['document'])
+    assert solved['ok'],solved
+    solved = solved['result']
+    origin,axis = solved['geometry']['points']['head_top'],solved['geometry']['steering_axis']
+    guides = {g['id']:g for g in solved['cables']['guides']}
+    layout = CableLayout.model_validate(payload['document']['cables'])
+    def rotated(p,angle):
+        v = [a-b for a,b in zip(p,origin)]
+        dot = sum(a*b for a,b in zip(axis,v))
+        cross = [axis[1]*v[2]-axis[2]*v[1],axis[2]*v[0]-axis[0]*v[2],axis[0]*v[1]-axis[1]*v[0]]
+        return [o+v0*math.cos(angle)+x*math.sin(angle)+a*dot*(1-math.cos(angle))
+                for o,v0,x,a in zip(origin,v,cross,axis)]
+    seen_arcs = 0
+    for route, row in zip(layout.routes,report['result']['routes']):
+        bounds = row['continuous_outer_envelope_mm']
+        assert bounds is not None
+        indices = payload['configuration']['moving_waypoints'][route.id]
+        for angle_deg in [(-60+i*.5) for i in range(241)]:
+            waypoints = list(route.waypoints)
+            for index in indices:
+                waypoints[index-1] = rotated(waypoints[index-1],math.radians(angle_deg))
+            resolved = resolve_route(route.model_copy(update={'waypoints':waypoints}),guides)
+            if resolved['status'] != 'feasible':
+                continue
+            for segment in resolved['segments']:
+                if segment['kind'] == 'arc':
+                    seen_arcs += 1
+                    center, normal, start = segment['center_mm'],segment['normal'],segment['start_mm']
+                    radial = [a-b for a,b in zip(start,center)]
+                    tangent = [normal[1]*radial[2]-normal[2]*radial[1],normal[2]*radial[0]-normal[0]*radial[2],normal[0]*radial[1]-normal[1]*radial[0]]
+                    points = [[c+r*math.cos(segment['angle_rad']*t/20)+q*math.sin(segment['angle_rad']*t/20)
+                               for c,r,q in zip(center,radial,tangent)] for t in range(21)]
+                else:
+                    points = [segment['start_mm'],segment['end_mm']]
+                for point in points:
+                    for coordinate,lower,upper in zip(point,bounds['min'],bounds['max']):
+                        assert lower <= coordinate-route.diameter_mm/2+1e-8
+                        assert coordinate+route.diameter_mm/2 <= upper+1e-8
+    assert seen_arcs > 1000
+
+
+def test_tangent_tolerance_overrun_is_enclosed(engine):
+    from bikecraft.cables import CableLayout, resolve_route
+    document = json.loads(FIXTURE.read_text())['payload']['document']
+    route = document['cables']['routes'][0]
+    route['waypoints'] = [[385,0,555],[1485,0,555],[385,11,555]]
+    turn = math.atan2(11,-1100)
+    available = 1100 / math.tan(turn/2)
+    route['bend_radius_mm'] = available + .5e-7
+    assert route['bend_radius_mm'] > 5
+    document['cables'] = {'routes':[route]}
+    response = execute(engine,'project.cable_steering',document=document,
+        configuration={'moving_waypoints':{route['id']:[1]},'from_deg':0,'to_deg':1})
+    assert response['ok'], response
+    row = response['result']['routes'][0]
+    assert row['poses'][0]['status'] == 'feasible'
+    route_model = CableLayout.model_validate(document['cables']).routes[0]
+    resolved = resolve_route(route_model,{})
+    arc = next(segment for segment in resolved['segments'] if segment['kind'] == 'arc')
+    # Feasibility tolerance permits this tangent point slightly beyond waypoint 1.
+    assert arc['start_mm'][0] < 385-1e-6
+    assert row['continuous_outer_envelope_mm']['min'][0] <= arc['start_mm'][0] - route['diameter_mm']/2
