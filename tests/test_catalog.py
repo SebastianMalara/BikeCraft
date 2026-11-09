@@ -43,7 +43,7 @@ def test_impossible_cuts_rejected(length,trim):
 
 def test_database_no_overwrite(tmp_path):
     path=tmp_path/'catalog.sqlite'; result=export_sqlite(path)
-    assert result['components']==38
+    assert result['components']==39
     with sqlite3.connect(path) as db:
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)

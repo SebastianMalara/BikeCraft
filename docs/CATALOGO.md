@@ -31,6 +31,16 @@ quote nominali, massa dichiarata e formati pneumatico indicati dal
 produttore. [Scheda SEIDO](https://www.seido-components.com/products/mgv-fork)
 · [Manuale, PDF p. 14](https://cdn.shopify.com/s/files/1/0560/1918/9819/files/Seido_Fork_Manual.pdf?v=1723802445#page=14)
 
+## Serie sterzo Cane Creek Hellbender 70
+
+Il record BAA1187R espone separatamente i riferimenti SHIS superiore
+ZS44/28.6 e inferiore EC44/40, i diametri nominali e gli stack da 8 e
+12 mm. Per l'EC44/40 Cane Creek indica anche una profondità di alesaggio
+di 15 mm. Questa quota riguarda la sede della calotta e si cerca
+separatamente dallo stack esterno. Il catalogo restituisce riferimenti
+nominali e le relative fonti. [Scheda Hellbender 70](https://www.canecreek.com/products/hellbender-70)
+· [Supporto EC44/40](https://support.canecreek.com/support/solutions/articles/62000202393-do-you-make-an-adapter-that-will-allow-me-to-use-a-tapered-fork-on-my-bike-)
+
 ## Rotori Shimano con quote dichiarate
 
 Quattro record `brake_rotor` distinguono RT-6B750 a sei fori e RT-CL750

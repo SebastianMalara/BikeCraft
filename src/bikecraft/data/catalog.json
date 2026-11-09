@@ -146,6 +146,18 @@
       "filename": "Pro5_PCD_Straight_Pull.pdf",
       "page_numbering": "PDF page 1 of 1",
       "redistribution": "Manufacturer drawing cited by link; no source PDF or CAD bundled"
+    },
+    {
+      "id": "cane-creek-hellbender-70",
+      "title": "Cane Creek Hellbender 70 product variants and specifications",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.canecreek.com/products/hellbender-70"
+    },
+    {
+      "id": "cane-creek-ec44-40-bore",
+      "title": "Cane Creek support: EC44/40 insertion bore depth",
+      "reviewed_on": "2026-11-09",
+      "url": "https://support.canecreek.com/support/solutions/articles/62000202393-do-you-make-an-adapter-that-will-allow-me-to-use-a-tapered-fork-on-my-bike-"
     }
   ],
   "tubes": [
@@ -1196,6 +1208,51 @@
       ],
       "compatibility_conditions": [
         "Consult the manufacturer for the exact configuration, spokes, axle, rotor, fork and installation."
+      ]
+    },
+    {
+      "id": "cane-creek-hellbender-70-baa1187r",
+      "kind": "headset",
+      "brand": "Cane Creek",
+      "name": "Hellbender 70 ZS44/28.6 | EC44/40, Red",
+      "sku": "BAA1187R",
+      "source_ids": ["cane-creek-hellbender-70", "cane-creek-ec44-40-bore"],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "upper_frame_bore_nominal": 44,
+        "lower_frame_bore_nominal": 44,
+        "upper_steerer_nominal": 28.6,
+        "crown_race_seat_nominal": 40,
+        "upper_bearing_od_nominal": 41,
+        "lower_bearing_od_nominal": 52,
+        "upper_stack_height": 8,
+        "lower_stack_height": 12,
+        "lower_insertion_bore_depth_required": 15
+      },
+      "interfaces": {
+        "upper_shis": "ZS44/28.6",
+        "lower_shis": "EC44/40"
+      },
+      "field_sources": {
+        "sku": ["cane-creek-hellbender-70"],
+        "dimensions_mm.upper_frame_bore_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.lower_frame_bore_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.upper_steerer_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.crown_race_seat_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.upper_bearing_od_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.lower_bearing_od_nominal": ["cane-creek-hellbender-70"],
+        "dimensions_mm.upper_stack_height": ["cane-creek-hellbender-70"],
+        "dimensions_mm.lower_stack_height": ["cane-creek-hellbender-70"],
+        "dimensions_mm.lower_insertion_bore_depth_required": ["cane-creek-ec44-40-bore"],
+        "interfaces.upper_shis": ["cane-creek-hellbender-70"],
+        "interfaces.lower_shis": ["cane-creek-hellbender-70"]
+      },
+      "compatibility_conditions": [
+        "The 15 mm lower bore depth is a requirement for the EC44/40 interface, separate from the 12 mm lower stack. Verify frame, fork and installation dimensions against the manufacturer instructions."
+      ],
+      "notes": [
+        "The published stack heights describe the named ZS upper and EC lower configuration. Fit, full cup shape and machining tolerances require additional data."
       ]
     }
   ],

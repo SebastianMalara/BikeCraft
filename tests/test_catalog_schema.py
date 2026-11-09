@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=15,tubes=23,sources=18)
+    assert catalog_validate(data)==dict(valid=True,components=16,tubes=23,sources=20)
     data['components'].clear()
-    assert len(load_catalog()['components'])==15
+    assert len(load_catalog()['components'])==16
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -59,6 +59,32 @@ def test_interface_text_search_never_certifies_fit():
     assert [r['id'] for r in result['records']]==['nordest-albarda3-m']
     assert result['compatibility']=='not_evaluated'
     assert search(interface='BSA 68',kind='fork')==[]
+
+
+@pytest.mark.asyncio
+async def test_headset_search_distinguishes_lower_stack_from_bore_depth():
+    dimension = {'name': 'lower_insertion_bore_depth_required', 'unit': 'mm', 'minimum': 15, 'maximum': 15}
+    filters = {'kind': 'headset', 'interface': 'EC44/40', 'geometry_quality': 'dimensioned',
+               'dimensions': [dimension]}
+    environment = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'catalog', '--kind', 'headset',
+        '--interface', 'EC44/40', '--geometry-quality', 'dimensioned',
+        '--dimension', json.dumps(dimension),
+    ], env=environment))
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'],
+                                                  env=environment)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = decode_result(await session.call_tool('catalog_search', filters))
+    assert result['records'] == cli
+    assert result['compatibility'] == 'not_evaluated'
+    headset, = cli
+    assert headset['sku'] == 'BAA1187R'
+    assert headset['dimensions_mm']['upper_stack_height'] == 8
+    assert headset['dimensions_mm']['lower_stack_height'] == 12
+    assert headset['dimensions_mm']['lower_insertion_bore_depth_required'] == 15
+    assert headset['field_sources']['dimensions_mm.lower_insertion_bore_depth_required'] == ['cane-creek-ec44-40-bore']
 
 
 @pytest.mark.asyncio

@@ -189,7 +189,20 @@ function promotedGeometryChanges(before, after) {
   ).map(([key, value]) => ({path: "/frame/geometry/" + key, before: value, after: updated[key]}));
 }
 
-const referenceFields = new Set(["drop_width", "spoke_hole_pcd_lhs_nds", "spoke_hole_pcd_rhs_ds", "flange_offset_lhs_nds", "flange_offset_rhs_ds", "mount_hole_spacing", "brake_reach", "rim_width_min", "rim_width_max", "axle_diameter", "axle_to_crown", "bb_drop", "bb_width", "bridge_thickness", "chainstay", "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset", "drop", "effective_top_tube", "handlebar_mount_outer_diameter", "head_length", "hub_spacing", "nominal_width", "offset", "plate_thickness", "reach", "rear_old", "reference_bb_od", "reference_bb_width", "rotor_diameter", "rotor_thickness", "seat_length", "seatpost", "stack", "stay_od", "stay_wall", "steerer_upper", "uncut_steerer", "wheelbase", "backsweep", "flare", "flare_out", "head", "plate_bend", "seat"]);
+const referenceFields = new Set([
+  "drop_width", "spoke_hole_pcd_lhs_nds", "spoke_hole_pcd_rhs_ds", "flange_offset_lhs_nds", "flange_offset_rhs_ds",
+  "mount_hole_spacing", "brake_reach", "rim_width_min", "rim_width_max", "axle_diameter",
+  "axle_to_crown", "bb_drop", "bb_width", "bridge_thickness", "chainstay",
+  "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset",
+  "drop", "effective_top_tube", "handlebar_mount_outer_diameter", "head_length", "hub_spacing",
+  "nominal_width", "offset", "plate_thickness", "reach", "rear_old",
+  "reference_bb_od", "reference_bb_width", "rotor_diameter", "rotor_thickness", "seat_length",
+  "seatpost", "stack", "stay_od", "stay_wall", "steerer_upper",
+  "uncut_steerer", "wheelbase", "backsweep", "flare", "flare_out",
+  "head", "plate_bend", "seat", "upper_frame_bore_nominal", "lower_frame_bore_nominal",
+  "upper_steerer_nominal", "crown_race_seat_nominal", "upper_bearing_od_nominal", "lower_bearing_od_nominal", "upper_stack_height",
+  "lower_stack_height", "lower_insertion_bore_depth_required", "upper_shis", "lower_shis",
+]);
 const referenceQualities = new Set(["metadata", "envelope", "dimensioned", "exact_asset"]);
 const referenceDimensionGroups = [["dimensions_mm", "mm"], ["angles_deg", "°"]];
 const referenceFieldName = field => referenceFields.has(field)
@@ -288,6 +301,7 @@ function bindVendorReferences(reload) {
       for (const [field, value] of Object.entries(row.interfaces ?? {})) {
         const dt = document.createElement("dt"), dd = document.createElement("dd");
         if (field === "rotor_mount") bindMessage(dt, "vendor.rotorMount");
+        else if (referenceFields.has(field)) bindMessage(dt, "vendor.field." + field);
         else bindMessage(dt, "vendor.fieldOther", () => ({field}));
         dd.textContent = value; dimensions.append(dt, dd);
       }

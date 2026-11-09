@@ -33,6 +33,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
                         'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
                         'bfs-jbypm3019':'dimensioned',
+                        'cane-creek-hellbender-70-baa1187r':'dimensioned',
                         'hope-pro5-front-100-cl-sp':'dimensioned', 'growtac-equal-flat-140-no-adapter-2022':'dimensioned', 'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
                         **{f'shimano-rt-{model}-{diameter}':'dimensioned'
                            for model in ('6b750','cl750') for diameter in (200,220)}}
