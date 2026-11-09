@@ -1,4 +1,5 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
+import asyncio
 import tempfile
 from typing import Annotated, Any, Literal
 from pathlib import Path
@@ -1605,6 +1606,13 @@ async def tube_interior_check_stations(bundle: str, role: Literal['top_tube','do
     """Check 1–8 sections independently; unverified sections are not measurements or a global minimum."""
     from .tube_interior import verify_tube_interior_stations
     return await verify_tube_interior_stations(Path(bundle),role,fractions)
+
+
+@mcp.tool()
+async def freecad_build(document: dict) -> dict:
+    """Build a native FreeCAD document from a standard frame or frame-and-wheels assembly."""
+    from .freecad_export import build_new_freecad
+    return await asyncio.to_thread(build_new_freecad, document, output_root())
 
 
 @mcp.tool()

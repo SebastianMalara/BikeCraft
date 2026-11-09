@@ -1,0 +1,103 @@
+"""Build an independently verified FreeCAD document from a BikeCraft revision."""
+from hashlib import sha256
+import json
+import math
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory, mkdtemp
+
+from .freecad_plan import make_freecad_plan
+from .freecad_runtime import run_freecad_script
+from .geometry import norm, sub, unit, cross
+
+
+def _revolution_expectations(body):
+    polygon = body['profile']
+    first_moment = sum((r0 + r1) * (s0 * r1 - s1 * r0) for
+                       (s0, r0), (s1, r1) in zip(polygon, polygon[1:] + polygon[:1]))
+    volume = abs(first_moment) * math.pi / 3
+    origin = body['start']
+    axis = unit(body['axis'] if 'axis' in body else sub(body['end'], origin))
+    lower, upper = [], []
+    for coordinate, component in zip(origin, axis):
+        radial_projection = math.sqrt(max(0, 1 - component ** 2))
+        lower.append(min(coordinate + component * s - radial_projection * r for s, r in polygon))
+        upper.append(max(coordinate + component * s + radial_projection * r for s, r in polygon))
+    return volume, [lower, upper]
+
+
+def _expected(body):
+    if body['kind'] == 'revolution':
+        return _revolution_expectations(body)
+    if body['kind'] == 'bb_shell':
+        width, diameter, bore = (body[key] for key in ('width', 'diameter', 'bore'))
+        radius = diameter / 2
+        volume = math.pi * width * (diameter ** 2 - bore ** 2) / 4
+        return volume, [[-radius, -width / 2, -radius], [radius, width / 2, radius]]
+    start, entry, exit, end = (body['samples'][index] for index in (0, 1, -2, -1))
+    first, last = sub(entry, start), sub(end, exit)
+    angle = math.atan2(norm(cross(first, last)), sum(a * b for a, b in zip(first, last)))
+    length = norm(first) + angle * body['radius'] + norm(last)
+    wall = body['wall']
+    return math.pi * length * wall * (body['diameter'] - wall), None
+
+
+def _assert_close(actual, expected, label, *, tolerance=1e-6):
+    if len(actual) != len(expected) or not all(
+        math.isclose(value, target, abs_tol=tolerance, rel_tol=0)
+        for value, target in zip(actual, expected)
+    ):
+        raise ValueError(f'FreeCAD measurement differs from BikeCraft: {label}')
+
+
+def _verify(plan, report):
+    if report['units'] != 'mm' or set(report['bodies']) != {body['name'] for body in plan['bodies']}:
+        raise ValueError('FreeCAD units or body inventory differ from BikeCraft.')
+    for body in plan['bodies']:
+        name = body['name']
+        actual = report['bodies'][name]
+        volume, bbox = _expected(body)
+        if not math.isclose(actual['volume_mm3'], volume, rel_tol=1e-6, abs_tol=1e-6):
+            raise ValueError(f'FreeCAD volume differs from BikeCraft: {name}')
+        if bbox is not None:
+            for measured, expected in zip(actual['bbox_mm'], bbox, strict=True):
+                _assert_close(measured, expected, name)
+    if report['datums'].keys() != plan['datums'].keys():
+        raise ValueError('FreeCAD mounting reference inventory differs from BikeCraft.')
+    for name, datum in plan['datums'].items():
+        for key in ('origin_mm', 'x_axis', 'z_axis'):
+            _assert_close(report['datums'][name][key], datum[key], f'{name} {key}')
+
+
+def build_freecad(document, destination):
+    """Write one verified FCStd atomically, failing if the destination exists."""
+    destination = Path(destination).absolute()
+    if destination.suffix.casefold() != '.fcstd':
+        raise ValueError('Choose an output filename ending in .FCStd.')
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f'Output already exists: {destination}')
+    plan = make_freecad_plan(document)
+    source_digest = sha256(json.dumps(document, sort_keys=True, separators=(',', ':'),
+                                      allow_nan=False).encode()).hexdigest()
+    with TemporaryDirectory(prefix='.bikecraft-freecad-', dir=destination.parent) as temporary:
+        temporary = Path(temporary)
+        input_path, output_path = temporary / 'plan.json', temporary / 'model.FCStd'
+        input_path.write_text(json.dumps(plan, allow_nan=False), encoding='utf-8')
+        result = run_freecad_script(Path(__file__).with_name('freecad_worker.py'),
+                                    [str(input_path), str(output_path)])
+        report = json.loads(result.stdout)
+        _verify(plan, report)
+        digest = sha256(output_path.read_bytes()).hexdigest()
+        os.link(output_path, destination)
+    return {**report, 'path': str(destination), 'sha256': digest, 'profile': plan['profile'],
+            'document_sha256': source_digest}
+
+
+def build_new_freecad(document, root):
+    root.mkdir(parents=True, exist_ok=True)
+    folder = Path(mkdtemp(prefix='freecad-', dir=root))
+    try:
+        return build_freecad(document, folder / 'model.FCStd')
+    except Exception:
+        folder.rmdir()
+        raise

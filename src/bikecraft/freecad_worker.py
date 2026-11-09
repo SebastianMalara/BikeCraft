@@ -1,0 +1,134 @@
+"""Generate and reopen an FCStd inside FreeCAD's headless Python runtime."""
+import json
+import math
+from pathlib import Path
+import sys
+
+import FreeCAD as App
+import Part
+
+
+V = App.Vector
+
+
+def _unit(vector):
+    return vector * (1 / vector.Length)
+
+
+def _revolution(body):
+    origin = V(*body['start'])
+    axis = _unit(V(*body['axis']) if 'axis' in body else V(*body['end']) - origin)
+    seed = V(1, 0, 0) if abs(axis.x) < .9 else V(0, 1, 0)
+    radial = _unit(seed - axis * seed.dot(axis))
+    points = [origin + axis * station + radial * radius for station, radius in body['profile']]
+    return Part.Face(Part.makePolygon([*points, points[0]])).revolve(origin, axis, 360)
+
+
+def _annulus(origin, direction, diameter, wall):
+    def disk(radius):
+        return Part.Face(Part.Wire([Part.makeCircle(radius, origin, direction)]))
+
+    return disk(diameter / 2).cut(disk(diameter / 2 - wall)).Faces[0]
+
+
+def _bent_tube(body):
+    samples = [V(*point) for point in body['samples']]
+    start, entry, exit, end = samples[0], samples[1], samples[-2], samples[-1]
+    incoming, outgoing = _unit(entry - start), _unit(end - exit)
+    normal = _unit(incoming.cross(outgoing))
+    angle = math.degrees(math.atan2(incoming.cross(outgoing).Length, incoming.dot(outgoing)))
+    center = entry + normal.cross(incoming) * body['radius']
+    diameter, wall = body['diameter'], body['wall']
+    first = _annulus(start, incoming, diameter, wall).extrude(entry - start)
+    middle = _annulus(entry, incoming, diameter, wall).revolve(center, normal, angle)
+    last = _annulus(exit, outgoing, diameter, wall).extrude(end - exit)
+    return first.fuse(middle).fuse(last).removeSplitter()
+
+
+def _bottom_bracket(document, body):
+    outer = document.addObject('Part::Cylinder', 'BBOuter')
+    bore = document.addObject('Part::Cylinder', 'BBBore')
+    outer.Label, bore.Label = 'BB outer cylinder (edit width)', 'BB bore cylinder'
+    outer.Radius, bore.Radius = body['diameter'] / 2, body['bore'] / 2
+    outer.Height = body['width']
+    for cylinder in (outer, bore):
+        cylinder.Placement.Rotation = App.Rotation(V(0, 0, 1), V(0, 1, 0))
+        cylinder.Visibility = False
+    outer.setExpression('Placement.Base.y', '-Height / 2')
+    bore.setExpression('Height', 'BBOuter.Height')
+    bore.setExpression('Placement.Base.y', 'BBOuter.Placement.Base.y')
+    shell = document.addObject('Part::Cut', 'BBShell')
+    shell.Base, shell.Tool = outer, bore
+    return shell
+
+
+def _datum(document, name, datum):
+    point = V(*datum['origin_mm'])
+    x, z = V(*datum['x_axis']), V(*datum['z_axis'])
+    reference = document.addObject('PartDesign::CoordinateSystem', 'Datum_' + name)
+    reference.Label = name
+    reference.Placement = App.Placement(point, App.Rotation(x, z.cross(x), z, 'ZXY'))
+    reference.Visibility = False
+    return reference.Name
+
+
+def _inspect(document, bodies, datums):
+    measurements = {}
+    for name, object_name in bodies.items():
+        shape = document.getObject(object_name).Shape
+        if len(shape.Solids) != 1 or not shape.isClosed() or not shape.isValid() or shape.Volume <= 0:
+            raise ValueError(f'{name}: expected one valid closed solid')
+        shape.check(True)
+        box = shape.optimalBoundingBox(False, False)
+        measurements[name] = {'object': object_name, 'volume_mm3': shape.Volume,
+                              'bbox_mm': [[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]]}
+    references = {}
+    for name, object_name in datums.items():
+        placement = document.getObject(object_name).Placement
+        references[name] = {'object': object_name, 'origin_mm': list(placement.Base),
+                            'x_axis': list(placement.Rotation.multVec(V(1, 0, 0))),
+                            'z_axis': list(placement.Rotation.multVec(V(0, 0, 1)))}
+    return measurements, references
+
+
+def build(plan, path):
+    if plan['version'] != 1 or plan['units'] != 'mm':
+        raise ValueError('Unsupported FreeCAD plan version or units')
+    document = App.newDocument('BikeCraft')
+    document.Label = plan['label']
+    bodies = {}
+    for body in plan['bodies']:
+        name = body['name']
+        if body['kind'] == 'bb_shell':
+            feature = _bottom_bracket(document, body)
+        else:
+            shape = {'revolution': _revolution, 'bent_tube': _bent_tube}[body['kind']](body)
+            feature = document.addObject('Part::Feature', name)
+            feature.Shape = shape
+        feature.Label = name
+        bodies[name] = feature.Name
+    datums = {name: _datum(document, name, datum) for name, datum in plan['datums'].items()}
+    document.recompute()
+    original = _inspect(document, bodies, datums)
+    document.saveAs(str(path))
+    App.closeDocument(document.Name)
+    reopened = App.openDocument(str(path))
+    try:
+        reopened.recompute()
+        measurements, references = _inspect(reopened, bodies, datums)
+        for name, body in measurements.items():
+            previous = original[0][name]
+            if not math.isclose(body['volume_mm3'], previous['volume_mm3'], rel_tol=1e-9):
+                raise ValueError(f'{name}: volume changed on native reopen')
+            if any(abs(actual - expected) > 1e-7 for current, saved in
+                   zip(body['bbox_mm'], previous['bbox_mm']) for actual, expected in zip(current, saved)):
+                raise ValueError(f'{name}: bounds changed on native reopen')
+        return {'freecad_version': '.'.join(App.Version()[:3]), 'units': 'mm',
+                'bodies': measurements, 'datums': references, 'editable_bb_width': 'BBOuter.Height'}
+    finally:
+        App.closeDocument(reopened.Name)
+
+
+if __name__ == '__main__':
+    source, destination = map(Path, sys.argv[1:])
+    print(json.dumps(build(json.loads(source.read_text()), destination), allow_nan=False))

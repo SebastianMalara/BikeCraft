@@ -14,6 +14,7 @@ from .presets import CSVImportPreset, save_preset, list_presets, import_with_pre
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
+from .freecad_runtime import FreeCADRuntimeError
 from .project_archive import ArchiveUnavailable, ProjectArchive
 from . import miters_cad, native_runtime
 
@@ -526,6 +527,9 @@ def _main():
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name == 'assembly-build': miter_options(p)
+    p=sub.add_parser('freecad-build', help='Generate and verify an editable native FreeCAD document')
+    p.add_argument('spec', type=Path)
+    p.add_argument('output', type=Path)
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')
     p.add_argument('request',type=Path); p.add_argument('--reference',action='store_true',help='Use the Python reference explicitly')
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
@@ -1156,6 +1160,9 @@ def _main():
         result=native_runtime.run('component.inspect',{'document':json.loads(args.spec.read_text())})
     elif args.command=='project-review':
         result=native_runtime.preview(json.loads(args.spec.read_text()))['project_review']
+    elif args.command=='freecad-build':
+        from .freecad_export import build_freecad
+        result=build_freecad(json.loads(args.spec.read_text()), args.output)
     elif args.command in ('assembly-solve','assembly-build'):
         payload=json.loads(args.spec.read_text())
         result=(native_runtime.run('assembly.solve',{'document':payload}) if args.command=='assembly-solve'
@@ -1258,6 +1265,9 @@ def main():
         raise SystemExit(2) from None
     except ArchiveUnavailable as exc:
         print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from None
+    except FreeCADRuntimeError as exc:
+        print(f'FreeCAD build failed: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
     except OSError as exc:
         print(f'File access failed: {exc}', file=sys.stderr)

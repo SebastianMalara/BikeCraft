@@ -1,0 +1,55 @@
+# Esportazione nativa FreeCAD
+
+BikeCraft usa FreeCAD in un processo Python locale per costruire un documento
+`.FCStd` dal progetto salvato. La generazione usa il motore BikeCraft per
+risolvere le quote e il kernel di FreeCAD per creare i corpi. Il percorso
+nativo usa il progetto JSON come sorgente. SolidCraft e STEP restano percorsi
+di esportazione distinti.
+
+## CLI e MCP
+
+```sh
+bikecraft freecad-build progetto.json telaio.FCStd
+```
+
+La cartella di destinazione deve esistere. Un file già presente viene
+conservato. MCP `freecad_build(document)` scrive in una nuova sottocartella
+dell’output BikeCraft. Entrambi restituiscono profilo, percorso, SHA-256
+dell’artefatto e del documento JSON serializzato, versione FreeCAD, volume e
+ingombri dei corpi, origine e orientamento dei riferimenti riaperti.
+
+Il percorso verificato usa FreeCAD 1.1.4 su macOS arm64. BikeCraft rileva il
+bundle standard oppure usa `BIKECRAFT_FREECAD_PYTHON` per selezionare
+l’interprete compatibile. Se serve, `BIKECRAFT_FREECAD_LIB_DIR` indica la
+cartella del modulo `FreeCAD`. Una configurazione assente o incompatibile
+produce un errore prima di pubblicare un artefatto. Le altre piattaforme
+richiedono una prova del proprio runtime.
+
+## Geometria ed editabilità
+
+- Il profilo telaio include tubi tondi standard, chainstay tubolari, sterzo,
+  scatola movimento con foro cilindrico e riferimenti principali. Conserva
+  i profili assiali dei tubi butted e usa raccordi analitici per le curve
+  standard risolte.
+- Il profilo assieme aggiunge cerchi, pneumatici e mozzi nominali sulle
+  posizioni risolte delle due ruote. Richieste con forcella o cockpit,
+  sella, trasmissione, freni o altri componenti montati vengono rifiutate
+  esplicitamente, come i telai con yoke, sezioni personalizzate, manicotti
+  o carro personalizzato. Aspetto e dati non geometrici restano nel progetto.
+- Nella scatola movimento i cilindri e il taglio sono oggetti nativi con
+  espressioni. In FreeCAD, modifica **BB outer cylinder (edit width) →
+  Height** e ricalcola. Il foro condivide l’altezza e la scatola resta
+  centrata su Y. Cambiare questa quota aggiorna la scatola nel file FreeCAD.
+  Gli altri solidi nominali sono oggetti `Part::Feature` separati e
+  posizionabili. I riferimenti sono sistemi di coordinate nativi.
+
+La verifica riapre il documento, controlla la topologia con FreeCAD e confronta
+volumi, ingombri dei corpi di rivoluzione e riferimenti con il piano risolto.
+Il caso telaio ha 9 corpi e il caso con ruote ne ha 15, entrambi con 6
+riferimenti. Il controllo di modifica ricalcola una scatola da 68 a 72 mm.
+I corpi restano nominali e separati. Accoppiamenti, sgolature, filettatura e
+resistenza richiedono una verifica distinta.
+
+```sh
+BIKECRAFT_FREECAD_INTEGRATION=1 pytest tests/test_freecad_export.py tests/test_freecad_runtime.py
+```
