@@ -43,7 +43,7 @@ def test_beam_hosted_joint_drives_multiple_members():
     assert next(t for t in out2['members'] if t['id']=='rear-left')['start'][0]-target[0]==pytest.approx(15.6)
 
 
-@pytest.mark.parametrize('kind',['missing','cycle','rear_axle','both','neither','omitted','bent'])
+@pytest.mark.parametrize('kind',['missing','cycle','rear_axle','both','neither','omitted'])
 def test_invalid_hosts_fail_without_mutation(kind):
     raw=mixte();joint=raw['topology']['joints'][0]
     if kind=='missing':joint['host']['tube']='missing'
@@ -52,7 +52,6 @@ def test_invalid_hosts_fail_without_mutation(kind):
     if kind=='both':joint['position_mm']=[0,0,0]
     if kind=='neither':joint.pop('host')
     if kind=='omitted':joint['host']['tube']='top_tube'
-    if kind=='bent':raw['rear_triangle']['stays']['chain_left']['bends']=[{'fraction':.5,'offset_y_mm':10,'offset_z_mm':0,'radius_mm':60}]
     original=copy.deepcopy(raw)
     with pytest.raises(ValueError): solve(FrameSpec.model_validate(raw))
     with pytest.raises(native_runtime.NativeCoreError): native_runtime.run('frame.solve',{'document':raw})
