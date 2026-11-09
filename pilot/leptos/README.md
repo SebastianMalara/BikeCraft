@@ -275,3 +275,29 @@ Questi inventari descrivono file e duplicazioni, non il costo o la produttività
 per riga. Il pilot non copre inferiore, selezione del progetto attivo, blocchi,
 salvataggio, cronologia Studio, altre lingue o recupero completo del Worker;
 lo screen reader non è stato provato. La prova è limitata al dialogo superiore.
+
+### Audit accessibilità comparato del manicotto
+
+Su base `bdde201`, Chrome locale 156 su macOS, il confronto dei due dialoghi
+verifica anche nome e descrizione accessibili, dialogo modale, navigazione Tab
+senza raggiungere i controlli sottostanti, `role=alert` e focus sull'errore.
+Passano tastiera, Escape, correzione, rimozione e reflow a 390 CSS px; passa
+anche Chrome con zoom reale 200% (720 CSS px). La seguente prova aggiunge testo
+radice al 200%, colori forzati e movimento ridotto emulati insieme a 390 px:
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/sleeve-compare.cjs --accessibility
+node pilot/leptos/sleeve-compare.cjs --zoom
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/sleeve-preferences.cjs
+```
+
+L'ultimo controllo imposta preferenze isolate già salvate: Studio applica lingua
+inglese e testo grande; il pilot resta italiano e non applica l'opzione Studio
+per il testo grande. Il pilot usa comunque unità relative e i controlli di zoom
+del browser. La mancata integrazione delle preferenze e delle altre lingue è
+una differenza concreta per l'adozione, oltre ai limiti funzionali sopra indicati.
+Il test ispeziona ruolo, testo e focus dell'errore, ma non prova cosa venga
+annunciato o se sia ripetuto da uno screen reader. Non è stata eseguita una
+verifica con screen reader né con axe-core (non disponibile nell'ambiente); i
+colori forzati sono emulati, non una prova con un tema di sistema reale. Questi
+controlli non equivalgono a una certificazione di accessibilità.

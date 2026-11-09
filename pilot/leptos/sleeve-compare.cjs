@@ -42,6 +42,15 @@ async function exercise(page,kind) {
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.id==='seat-sleeve-edit');
   await edit.press('Enter');await dialog.waitFor({state:'visible'});
+  assert.equal(await page.getByRole('dialog',{name:'Manicotto superiore del piantone'}).count(),1);
+  assert.equal(await dialog.evaluate(el=>el.matches(':modal')),true);
+  assert.equal(await dialog.getAttribute('aria-describedby'),'seat-sleeve-help');
+  assert.ok((await dialog.locator('#seat-sleeve-help').innerText()).length>0);
+  for(let i=0;i<12;i++) {
+    await page.keyboard.press('Tab');
+    assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement) || document.activeElement===document.body),true,'modal focus cannot reach background controls');
+  }
+  await dialog.locator('[name=length_mm]').focus();
   const fields=['length_mm','wall_mm','setback_mm','radial_gap_mm'];
   const semantics=await dialog.evaluate((el,fields)=>fields.map(name=>{
     const i=el.querySelector(`[name="${name}"]`);return {name,label:i.labels[0].textContent.trim(),type:i.type,min:i.min,max:i.max,step:i.step,required:i.required};
@@ -57,7 +66,7 @@ async function exercise(page,kind) {
   const advanced=dialog.locator('details');assert.equal(await advanced.evaluate(e=>e.open),false);
   await advanced.locator('summary').press('Enter');
   await get('length_mm').fill('300');await get('setback_mm').fill('300');await apply.press('Enter');
-  const alert=dialog.locator('#seat-sleeve-error');await alert.filter({hasText:'restare sopra la piega'}).waitFor();
+  const alert=dialog.locator('#seat-sleeve-error');assert.equal(await alert.getAttribute('role'),'alert');await alert.filter({hasText:'restare sopra la piega'}).waitFor();
   await page.waitForFunction(()=>document.activeElement?.id==='seat-sleeve-error');
   assert.equal(await page.locator('#drawing').innerHTML(),initialDrawing);
   fs.mkdirSync(artifacts,{recursive:true});
@@ -105,7 +114,7 @@ async function exercise(page,kind) {
   return {semantics,errorText,summary,original,added,edited,removed};
 }
 async function main() {
-  const zoom=process.argv.includes('--zoom'),viewports=zoom?[[720,500]]:[[1366,768],[390,844]];
+  const zoom=process.argv.includes('--zoom'),accessibility=process.argv.includes('--accessibility'),viewports=zoom?[[720,500]]:accessibility?[[390,844]]:[[1366,768],[390,844]];
   for(const [width,height] of viewports) {
     const results={};
     for(const kind of ['studio','pilot']) {
@@ -115,12 +124,13 @@ async function main() {
       try {
         const page=zoom?context.pages()[0]:await context.newPage();
         if(zoom){await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
+        if(accessibility) {await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.fontSize='200%';},{once:true}));}
         results[kind]=await exercise(page,kind);
         if(zoom)assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);
       } finally {await context.close();if(browser)await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}
     }
     assert.deepEqual(results.pilot,results.studio,'both panels must produce the same results and accessible field semantics');
   }
-  console.log(zoom?'Upper sleeve Studio/Leptos comparison passed at Chrome 200%.':'Upper sleeve Studio/Leptos comparison passed at desktop and 390 px.');
+  console.log(zoom?'Upper sleeve Studio/Leptos comparison passed at Chrome 200%.':accessibility?'Upper sleeve Studio/Leptos comparison passed at 390 px, 200% text, forced colors and reduced motion.':'Upper sleeve Studio/Leptos comparison passed at desktop and 390 px.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
