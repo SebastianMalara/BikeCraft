@@ -3256,6 +3256,7 @@ export const german = {
   "vendor.field.spoke_hole_pcd_rhs_ds": "Speichenlochkreis rechts (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flansch links ab Mitte (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flansch rechts ab Mitte (DS)",
+  "vendor.field.drop_width": "Breite an unteren Enden",
   "vendor.field.mount_hole_spacing": "Abstand der Befestigungsbohrungen",
   "vendor.field.brake_reach": "Angegebene Bremsenreichweite",
   "vendor.field.rim_width_min": "Minimale Felgenbreite",

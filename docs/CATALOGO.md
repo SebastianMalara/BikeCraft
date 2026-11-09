@@ -128,3 +128,14 @@ Il seed attuale non soddisfa ancora questa condizione: diverse fonti non hanno
 un hash registrato. Conservare il rapporto JSON con la revisione del catalogo.
 La verifica riguarda i byte locali, non dimostra che le quote siano trascritte
 correttamente, che una pagina web sia aggiornata o che esistano diritti d'uso.
+
+
+### Riferimenti del cockpit
+
+La scheda Comp Beacon 46 cm conserva la larghezza nominale 460 mm e la
+larghezza alle estremità inferiori 586 mm come quote distinte, secondo la
+[tavola Ritchey](https://cdn.sanity.io/files/pbcwwn3b/production/c219fe70604c31e208185c7196d140ff65f5f519.pdf#page=1).
+Questa non definisce un modello CAD completo. La scheda Tektro RL726 riporta
+unicamente il diametro nominale 26 mm del manubrio nella sede della leva;
+la geometria della leva e l'accoppiamento restano non verificati. Entrambe
+le schede sono classificate `metadata`, non come asset CAD esatti.

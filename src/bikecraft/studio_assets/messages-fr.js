@@ -3256,6 +3256,7 @@ export const french = {
   "vendor.field.spoke_hole_pcd_rhs_ds": "Cercle des trous de rayons droit (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flasque gauche depuis le centre (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flasque droit depuis le centre (DS)",
+  "vendor.field.drop_width": "Largeur aux extrémités basses",
   "vendor.field.mount_hole_spacing": "Entraxe des trous de fixation",
   "vendor.field.brake_reach": "Portée de frein déclarée",
   "vendor.field.rim_width_min": "Largeur minimale de jante",

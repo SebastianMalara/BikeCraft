@@ -3256,6 +3256,7 @@ export const portuguese = {
   "vendor.field.spoke_hole_pcd_rhs_ds": "PCD dos raios à direita (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flange esquerda ao centro (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flange direita ao centro (DS)",
+  "vendor.field.drop_width": "Largura nas extremidades inferiores",
   "vendor.field.mount_hole_spacing": "Distância entre furos de montagem",
   "vendor.field.brake_reach": "Alcance declarado do travão",
   "vendor.field.rim_width_min": "Largura mínima da jante",

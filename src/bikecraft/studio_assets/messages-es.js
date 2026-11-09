@@ -3256,6 +3256,7 @@ export const spanish = {
   "vendor.field.spoke_hole_pcd_rhs_ds": "PCD de radios derecha (DS)",
   "vendor.field.flange_offset_lhs_nds": "Brida izquierda desde el centro (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Brida derecha desde el centro (DS)",
+  "vendor.field.drop_width": "Anchura en extremos inferiores",
   "vendor.field.mount_hole_spacing": "Distancia entre orificios de montaje",
   "vendor.field.brake_reach": "Alcance declarado del freno",
   "vendor.field.rim_width_min": "Anchura mínima de la llanta",

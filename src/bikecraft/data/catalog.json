@@ -41,6 +41,16 @@
       "reviewed_on": "2026-10-28"
     },
     {
+      "id": "ritchey-beacon-drawing",
+      "url": "https://cdn.sanity.io/files/pbcwwn3b/production/c219fe70604c31e208185c7196d140ff65f5f519.pdf#page=1",
+      "title": "Ritchey Beacon product drawing, page 1",
+      "reviewed_on": "2026-11-09",
+      "sha256": "71a5eff40a33b09d20851a8196cc2f1920b38288c44d2e4c18793bed9308bba1",
+      "filename": "beacon-spec-diagram.pdf",
+      "page_numbering": "PDF page 1 of 1",
+      "redistribution": "Manufacturer drawing cited by link; no PDF or CAD bundled"
+    },
+    {
       "id": "tektro-cy2026-cyclocross",
       "url": "https://www.tektro.com/upload/Product/CY2026%20-%20Tektro.pdf#page=50",
       "title": "Tektro CY2026 catalog, Cyclocross, RL720 family (PDF page 50)",
@@ -673,12 +683,14 @@
       "brand": "Ritchey",
       "name": "Comp Beacon 46 cm",
       "source_ids": [
-        "ritchey-beacon"
+        "ritchey-beacon",
+        "ritchey-beacon-drawing"
       ],
       "geometry_status": "published_dimensions_only",
       "geometry_quality": "metadata",
       "field_sources": {
-        "dimensions_mm.nominal_width": ["ritchey-beacon"],
+        "dimensions_mm.nominal_width": ["ritchey-beacon", "ritchey-beacon-drawing"],
+        "dimensions_mm.drop_width": ["ritchey-beacon-drawing"],
         "dimensions_mm.clamp_diameter": ["ritchey-beacon"],
         "dimensions_mm.drop": ["ritchey-beacon"],
         "dimensions_mm.reach": ["ritchey-beacon"],
@@ -688,6 +700,7 @@
       },
       "dimensions_mm": {
         "nominal_width": 460,
+        "drop_width": 586,
         "clamp_diameter": 31.8,
         "drop": 80,
         "reach": 65
@@ -699,7 +712,8 @@
       },
       "material": "Double-butted 6061 aluminium",
       "notes": [
-        "Published 300 g mass is for 42 cm, not assigned to this 46 cm variant."
+        "The drawing marks the nominal width at the upper bends and the 586 mm drop width between its indicated lower endpoints; they are distinct references.",
+        "Published 300 g mass is for 42 cm, not assigned to this 46 cm variant. Complete bar shape, lever fit and CAD geometry are not established."
       ]
     },
     {

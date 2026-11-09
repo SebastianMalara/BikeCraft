@@ -35,7 +35,7 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=15,tubes=23,sources=15)
+    assert catalog_validate(data)==dict(valid=True,components=15,tubes=23,sources=16)
     data['components'].clear()
     assert len(load_catalog()['components'])==15
 
@@ -71,10 +71,11 @@ async def test_cockpit_catalog_references_declare_quality_in_cli_and_mcp():
         sys.executable, '-m', 'bikecraft.cli', 'catalog', 'RL726', '--kind', 'brake_lever',
         '--interface', 'top-mount', '--geometry-quality', 'metadata', '--dimension', json.dumps(dimension),
     ], env=environment))
-    beacon_filters = {'query':'Comp Beacon 46', 'kind':'handlebar', 'geometry_quality':'metadata'}
+    beacon_dimension = {'name':'drop_width', 'unit':'mm', 'minimum':586, 'maximum':586}
+    beacon_filters = {'query':'Comp Beacon 46', 'kind':'handlebar', 'geometry_quality':'metadata', 'dimensions':[beacon_dimension]}
     beacon_cli = json.loads(subprocess.check_output([
         sys.executable, '-m', 'bikecraft.cli', 'catalog', 'Comp Beacon 46', '--kind', 'handlebar',
-        '--geometry-quality', 'metadata',
+        '--geometry-quality', 'metadata', '--dimension', json.dumps(beacon_dimension),
     ], env=environment))
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
     async with stdio_client(server) as (read, write):
@@ -105,10 +106,15 @@ async def test_cockpit_catalog_references_declare_quality_in_cli_and_mcp():
     assert beacon['id'] == 'ritchey-comp-beacon-460'
     assert beacon['geometry_status'] == 'published_dimensions_only'
     assert beacon['geometry_quality'] == 'metadata' and 'asset' not in beacon
-    assert beacon['dimensions_mm'] == {'nominal_width':460, 'clamp_diameter':31.8, 'drop':80, 'reach':65}
+    assert beacon['dimensions_mm'] == {'nominal_width':460, 'drop_width':586, 'clamp_diameter':31.8, 'drop':80, 'reach':65}
     expected_fields = {f'{kind}.{key}' for kind in ('dimensions_mm', 'angles_deg') for key in beacon[kind]}
     assert set(beacon['field_sources']) == expected_fields
-    assert all(ids == ['ritchey-beacon'] for ids in beacon['field_sources'].values())
+    assert beacon['field_sources']['dimensions_mm.nominal_width'] == ['ritchey-beacon','ritchey-beacon-drawing']
+    assert beacon['field_sources']['dimensions_mm.drop_width'] == ['ritchey-beacon-drawing']
+    assert search('Comp Beacon 46', dimensions=[DimensionFilter(name='drop_width',unit='mm',minimum=586,maximum=586)]) == [beacon]
+    assert search('Comp Beacon 46', dimensions=[DimensionFilter(name='drop_width',unit='mm',minimum=587)]) == []
+    drawing, = [source for source in sources if source['id'] == 'ritchey-beacon-drawing']
+    assert drawing['sha256'] == '71a5eff40a33b09d20851a8196cc2f1920b38288c44d2e4c18793bed9308bba1'
 
 
 @pytest.mark.asyncio

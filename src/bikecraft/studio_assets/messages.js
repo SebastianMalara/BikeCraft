@@ -3256,6 +3256,7 @@ export const messages = {
   "vendor.field.spoke_hole_pcd_rhs_ds": {"it": "PCD fori raggi destra (DS)", "en": "Spoke hole PCD right (DS)"},
   "vendor.field.flange_offset_lhs_nds": {"it": "Flangia sinistra dal centro (NDS)", "en": "Left flange from centre (NDS)"},
   "vendor.field.flange_offset_rhs_ds": {"it": "Flangia destra dal centro (DS)", "en": "Right flange from centre (DS)"},
+  "vendor.field.drop_width": {"it": "Larghezza alle estremità inferiori", "en": "Width at lower ends"},
   "vendor.field.mount_hole_spacing": {"it": "Interasse fori di montaggio", "en": "Mounting hole spacing"},
   "vendor.field.brake_reach": {"it": "Sbraccio freno dichiarato", "en": "Declared brake reach"},
   "vendor.field.rim_width_min": {"it": "Larghezza cerchio minima", "en": "Minimum rim width"},
