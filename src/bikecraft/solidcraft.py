@@ -328,7 +328,7 @@ def compile_tandem(document, configuration=None):
         raise ValueError('Tandem CAD requires a native core with frame connectivity support')
     graph = tandem['frame_connectivity']
     if graph is None:
-        raise ValueError('Tandem CAD study supports only a straight standard diamond frame without custom tubes, sleeves or rear triangle')
+        raise ValueError('Tandem CAD study supports a straight diamond or supported step-through front without custom tubes, sleeves, rear triangle or unsupported hosts')
     frame_response, frame_digest = _native_resolve('frame.solve', raw)
     if digest != frame_digest:
         raise ValueError('Native engine changed between tandem and frame resolution')

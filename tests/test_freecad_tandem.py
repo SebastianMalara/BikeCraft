@@ -49,8 +49,9 @@ def test_tandem_plan_exact_inventory_datums_and_unsupported_frame(tmp_path):
     unsupported=copy.deepcopy(source)
     from bikecraft.assembly import load_project
     unsupported['document']=load_project(json.loads(Path('examples/step-through-study.json').read_text())).model_dump(mode='json')
+    unsupported['document']['geometry']['topology']['extra_tubes'][0]['end']['tube']='rear_axle'
     target=tmp_path/'unsupported.FCStd'
-    with pytest.raises(ValueError,match='straight standard diamond'):
+    with pytest.raises(ValueError,match='straight diamond or supported step-through'):
         build_freecad(unsupported,target)
     assert not target.exists() and list(tmp_path.iterdir())==[]
     existing=tmp_path/'existing.FCStd';existing.write_bytes(b'preserve')

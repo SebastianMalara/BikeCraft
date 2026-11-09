@@ -52,8 +52,11 @@ I foderi sono singoli elementi nel piano centrale, non una coppia destra/sinistr
 I corpi restano separati e sovrapposti, senza sgolature o saldature: non sono specificati
 forcellini, ruote, forcella, catene, giunzioni o idoneità strutturale. Il file CAD è uno
 studio fisso: per cambiare le dimensioni occorre rigenerarlo dal progetto. Sono accettati
-solo documenti telaio diamond standard con tubo sella rettilineo, senza sezioni personalizzate,
-tubi aggiuntivi, manicotti o carro esplicito; le altre forme vengono rifiutate. Il fascicolo
+telai diamond standard oppure step-through con tubo superiore omesso, tubo diagonale presente
+e almeno un tubo aggiuntivo rettilineo. Gli estremi aggiuntivi devono essere ospitati da
+tubo sella, diagonale, sterzo o scatola movimento. Entrambi richiedono tubo sella rettilineo,
+senza sezioni personalizzate, giunti nominali, manicotti o carro esplicito; le altre forme
+vengono rifiutate prima della scrittura. Il fascicolo
 verifica dimensioni e volumi nominali e la riapertura dei corpi nativi e STEP; non dimostra
 la costruibilità né la compatibilità fisica.
 
@@ -82,11 +85,11 @@ non provato.
 
 ### Documento portabile dello studio CAD
 
-Lo studio tandem salvato a diamante rigido è esportabile anche come documento
+Lo studio tandem salvato a diamante rigido o step-through nel perimetro sopra è esportabile come documento
 FreeCAD nativo con `bikecraft freecad-build examples/tandem-study-document.json tandem.FCStd`
 o con il tool MCP `freecad_build`. Include due scatole movimento e i tubi
-nominali risolti, come corpi separati; lo step-through resta fuori dal perimetro
-CAD. [Ambito, datum e verifica](freecad-export.md).
+nominali risolti, come corpi separati. La fixture `examples/tandem-step-through-study-document.json`
+include un traverso anteriore e può essere esportata anche con `bikecraft freecad-step`. [Ambito, datum e verifica](freecad-export.md).
 
 Il [documento tandem di esempio](../../examples/tandem-study-document.json)
 contiene in un solo JSON il telaio v1 normalizzato e tutte le 17 impostazioni

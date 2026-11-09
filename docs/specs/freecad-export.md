@@ -27,7 +27,8 @@ non certifica montaggio, resistenza o fabbricazione. CLI e MCP accettano
 il documento portabile dello studio. In Studio si esporta lo stesso documento
 dal dialogo cargo.
 
-Per lo studio tandem salvato a diamante rigido, senza tubi personalizzati,
+Per lo studio tandem salvato a diamante rigido o step-through nel perimetro
+[documentato](tandem-study.md), senza tubi personalizzati,
 manicotti o carro speciale, è disponibile anche:
 
 ```sh
@@ -40,8 +41,8 @@ standard del telaio sorgente sono sostituiti dalle due aste mediane tandem;
 l'asse posteriore e la seconda scatola usano i datum tandem risolti. Prima della
 scrittura l'inventario è confrontato con il piano SolidCraft. Il parametro
 `BBOuter.Height` rimane modificabile per la scatola anteriore; la seconda è un
-solido di studio, non collegato parametricamente. Lo step-through e le altre
-varianti non ammesse dal piano tandem sono rifiutati. Non sono modellati
+solido di studio, non collegato parametricamente. La fixture step-through contiene
+11 corpi separati incluso il traverso; le varianti fuori dal perimetro sono rifiutate. Non sono modellati
 saldature, ruote o giunzioni e il file non è una verifica costruttiva.
 
 ### STEP tramite FreeCAD

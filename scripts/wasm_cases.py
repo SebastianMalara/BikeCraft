@@ -147,10 +147,13 @@ def main():
         ('cargo-steering-invalid', road, 71, {}),
     ]:
         add(label, 'project.bakfiets', {'document':document, 'handlebar_deg':angle, 'configuration':options})
+    tandem_unsafe_host = copy.deepcopy(documents['step_through'])
+    tandem_unsafe_host['topology']['extra_tubes'][0]['end']['tube'] = 'rear_axle'
     for label, document, options in [
         ('tandem-standard', road, {}),
         ('tandem-mounted', assembly, {'stoker_bb_z_mm':26,'timing_captain_teeth':44}),
         ('tandem-step-through', documents['step_through'], {'boom_x_mm':780}),
+        ('tandem-step-through-unsupported-host', tandem_unsafe_host, {}),
         ('tandem-off-plane', road, {'timing_stoker_line_mm':49}),
         ('tandem-invalid', road, {'boom_x_mm':0}),
     ]:

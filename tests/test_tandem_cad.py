@@ -65,7 +65,7 @@ def test_nominal_tandem_body_endpoints_and_sections():
 def test_unsupported_bent_seat_is_rejected():
     document = json.loads(ROAD.read_text())
     document['geometry']['seat_bend_offset'] = 10
-    with pytest.raises(ValueError, match='straight standard diamond'):
+    with pytest.raises(ValueError, match='straight diamond or supported step-through'):
         compile_tandem(document)
 
 

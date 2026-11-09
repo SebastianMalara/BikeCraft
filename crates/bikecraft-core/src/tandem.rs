@@ -254,12 +254,34 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         let id = format!("extra_tube_{}", tube["id"].as_str().unwrap());
         paths.push(json!({"id":id,"points":[tube["start"],tube["end"]]}));
     }
-    // Only the nominal CAD profile has these exact body identities.
+    // The ordinary front frame stays unchanged in the tandem. An omitted
+    // top tube is supported only when every extra member references a host
+    // retained in that front frame; rear-axle hosts would otherwise point to
+    // the original bicycle axle, not the relocated tandem rear axle.
+    let step_through_front = spec.topology.as_ref().is_some_and(|topology| {
+        let value = serde_json::to_value(topology).expect("serializable topology");
+        topology.omit_top_tube
+            && !topology.omit_down_tube
+            && topology.joints.is_empty()
+            && !topology.extra_tubes.is_empty()
+            && value["extra_tubes"].as_array().is_some_and(|tubes| {
+                tubes.iter().all(|tube| {
+                    ["start", "end"].iter().all(|end| {
+                        matches!(
+                            tube[end]["tube"].as_str(),
+                            Some("seat_tube" | "down_tube" | "head_tube" | "bb_shell")
+                        )
+                    })
+                })
+            })
+    });
+    let original_diamond =
+        frame.get("extra_tubes").is_none() && frame["tubes"].get("top_tube").is_some();
+    // This graph is the nominal rear/station subgraph, not the full front frame.
     let frame_connectivity = if document.get("assembly_version").is_none()
         && frame["seat_curve"]["radius"].is_null()
         && [
             "tubing",
-            "extra_tubes",
             "rear_triangle",
             "seat_sleeve",
             "seat_sleeve_lower",
@@ -267,7 +289,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .iter()
         .all(|key| frame.get(*key).is_none())
         && spec.chainstay_layout == "tubular"
-        && frame["tubes"].get("top_tube").is_some()
+        && (original_diamond || step_through_front)
     {
         json!({
             "basis": "shared_nominal_centerline_datum",

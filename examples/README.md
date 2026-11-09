@@ -25,3 +25,5 @@ riguarda la connettività nominale. [Limiti](../docs/specs/beam-study.md#percors
 `mixte-hosted-joint-study.json` e `beam-hosted-joint-study.json`: due studi
 sintetici con nodo nominale sull'asse di un membro, senza affermazioni su
 saldatura, compatibilità o costruibilità.
+
+`tandem-step-through-study-document.json`: studio tandem portabile con frontale step-through e traverso nominale, esportabile in FCStd e STEP. Il sottografo tandem copre le due postazioni e il retrotreno, non certifica i giunti anteriori o la costruzione. [Perimetro](../docs/specs/tandem-study.md).

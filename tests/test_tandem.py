@@ -77,7 +77,7 @@ def test_invalid_dimensions_and_step_through_reference():
     result = run('project.tandem', payload(file=ROOT/'examples/step-through-study.json'))
     roles = {part['id'] for part in result['members']}
     assert {'boom','stoker-seat','extra_tube_traverso-basso'} <= roles and 'top_tube' not in roles
-    assert result['frame_connectivity'] is None
+    assert result['frame_connectivity'] is not None
 
 
 @pytest.mark.asyncio

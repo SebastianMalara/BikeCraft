@@ -108,6 +108,10 @@ def _tandem_freecad_plan(document):
     # The tandem rear end is formed by the two nominal centre-plane stays.
     removed = {'chainstay_left', 'chainstay_drive', 'seatstay_left', 'seatstay_drive'}
     plan['bodies'] = [body for body in plan['bodies'] if body['name'] not in removed]
+    # Align extra-member identities with the existing SolidCraft body names.
+    for body in plan['bodies']:
+        if body['name'].startswith('extra_'):
+            body['name'] = 'extra_tube_' + body['name'].removeprefix('extra_').replace('-', '_')
     _add_study_tubes(plan, solidcraft, (
         'tandem_boom', 'tandem_stoker_seat', 'tandem_stoker_top',
         'tandem_seat_stay', 'tandem_chain_stay', 'tandem_stoker_bb',
