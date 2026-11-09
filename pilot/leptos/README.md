@@ -511,15 +511,15 @@ Worker Studio. Le mediane dei tempi su 10 coppie sono in millisecondi.
 | Annullamento con progetto ripristinato | 38 | 23 |
 
 Nel caso standard il massimo di avvio è 899 ms a fronte di una mediana
-di 255 ms. Il campione e il carico variabile del Mac non permettono di
-attribuire al frontend la differenza di avvio. L'opzione ha richiesto
+di 255 ms. Con questo campione e il carico variabile del Mac, il
+contributo del frontend alla differenza di avvio resta indeterminato. L'opzione ha richiesto
 506.348 byte di risorse specifiche del pannello in ogni coppia.
 
 Nella sessione separata, con cinque coppie e isolamento tra origini,
 la stima mediana di Chrome per pagina e Worker associati è passata da
 10,99 a 11,67 MB all'avvio e da 12,26 a 12,56 MB dopo dieci modifiche
-annullate. Le cifre dipendono dalle regioni attribuite da Chrome e non
-misurano la memoria totale o di picco del processo.
+annullate. Le cifre dipendono dalle regioni attribuite da Chrome.
+Memoria totale e picco del processo sono fuori dal metodo di stima.
 
 La wheel della revisione `97cec5f` è stata verificata con tutte le sei
 lingue a 390 px, in inglese al 200%, con tastiera, blocco, recupero del
@@ -533,7 +533,8 @@ inferiore e come ripiego.
 Questo confronto riguarda un singolo pannello e mostra differenze
 di segno diverso nei tempi, oltre al costo aggiuntivo degli asset.
 Il passaggio predefinito a Leptos e l'estensione ad altri pannelli
-restano decisioni separate. La wheel ordinaria non include il pilota.
+restano decisioni separate. Il pacchetto sperimentale distribuisce il
+pilota separatamente.
 
 [Campioni dei tempi](evidence/embedded-comparison-1634a36.json) ·
 [Campioni della memoria](evidence/embedded-memory-1634a36.json)
