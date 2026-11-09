@@ -105,6 +105,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `freecad_build` | document | File nativo `.FCStd` verificato per telaio tubolare o assieme con ruote e avantreno nominale. [Perimetro e runtime](specs/freecad-export.md) |
+| `project_wizard` | action, draft, answers e move facoltativi | Avvio, ripresa, modifica e conferma della [bozza portabile](specs/project-wizard.md) |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
 | `tube_interior_check` | bundle, role, fraction opzionale | Sezione interna di un tubo tondo rastremato su copie temporanee del nativo e STEP; prova limitata alla stazione scelta. [Contratto](specs/advanced-tubing.md#sezione-interna-cad-su-copia) |

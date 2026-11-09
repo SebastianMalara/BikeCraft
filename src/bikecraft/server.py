@@ -1266,6 +1266,15 @@ def assembly_mass_properties(document: dict, changes: dict | None = None) -> dic
     return result
 
 @mcp.tool()
+def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
+                   draft: dict | None = None, answers: dict | None = None,
+                   move: Literal['stay', 'next', 'back'] = 'stay') -> dict:
+    """Start, inspect, update or confirm a portable new-project wizard draft."""
+    from .project_wizard import wizard_action
+    return wizard_action(action, draft, answers, move)
+
+
+@mcp.tool()
 def project_new(preset: str = "blank", name: str | None = None) -> dict:
     """Create a versioned project with explicit assumed provenance."""
     result = native_runtime.run("project.new", {"preset": preset, "name": name})
