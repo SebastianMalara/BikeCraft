@@ -263,7 +263,7 @@ sha256sum /tmp/bikecraft-linux-dist/*.whl
 ```
 
 Il builder verifica host e intestazione ELF, usa output Cargo privati e rifiuta
-sorgenti Git tracciate sporche o un cambio di commit durante la compilazione.
+sorgenti Git sporche, inclusi file non tracciati non ignorati, o un cambio di commit durante la compilazione. Il controllo viene ripetuto dopo Hatch prima di pubblicare la wheel.
 Il tag è `py3-none-linux_aarch64`: non dichiara compatibilità manylinux né una
 versione minima universale di glibc. Usare l'ambiente Linux di destinazione o
 uno compatibile; le dipendenze e librerie di sistema restano da verificare.

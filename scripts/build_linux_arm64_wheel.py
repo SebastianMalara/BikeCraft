@@ -33,8 +33,8 @@ def check_native(binary):
 def source_revision():
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
-    if git('status', '--porcelain', '--untracked-files=no'):
-        raise SystemExit('Linux wheel requires a clean tracked source tree')
+    if git('status', '--porcelain', '--untracked-files=normal'):
+        raise SystemExit('Linux wheel requires a clean source tree (including untracked files)')
     return git('rev-parse', 'HEAD')
 
 
@@ -59,10 +59,27 @@ def main():
         build_wasm(staging, target_dir=target)
         if source_revision() != revision:
             raise SystemExit('Source revision changed during Linux wheel build')
+        wheel_stage = workspace / 'wheel'
+        wheel_stage.mkdir()
         subprocess.run([sys.executable,'-m','hatchling','build','-t','wheel',
-                        '-d',str(args.out_dir.resolve())], cwd=ROOT, check=True,
+                        '-d',str(wheel_stage)], cwd=ROOT, check=True,
                        env={**os.environ,'HATCH_BUILD_HOOK_ENABLE_CUSTOM':'true',
                             'BIKECRAFT_WHEEL_RUNTIME':str(staging)})
+        if source_revision() != revision:
+            raise SystemExit('Source revision changed during Linux wheel build')
+        wheels = list(wheel_stage.glob('*.whl'))
+        if len(wheels) != 1:
+            raise SystemExit('Expected exactly one staged wheel')
+        destination = args.out_dir.resolve()
+        destination.mkdir(parents=True, exist_ok=True)
+        # Copy to a temporary sibling and atomically publish after all checks.
+        with tempfile.NamedTemporaryFile(prefix='.bikecraft-wheel-', dir=destination, delete=False) as temp:
+            temporary = Path(temp.name)
+        try:
+            shutil.copyfile(wheels[0], temporary)
+            os.replace(temporary, destination / wheels[0].name)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 if __name__ == '__main__':

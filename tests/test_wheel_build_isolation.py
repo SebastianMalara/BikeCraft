@@ -108,13 +108,29 @@ def test_linux_wheel_private_stage_and_revision_guard(monkeypatch, tmp_path):
         else:
             stage=Path(kwargs['env']['BIKECRAFT_WHEEL_RUNTIME']);assert (stage/'bikecraft-core-cli').read_text()=='native'
             assert (stage/'bikecraft_wasm_bg.wasm').read_text()=='matching wasm'
+            out=Path(command[command.index('-d')+1]); (out/'bikecraft-test.whl').write_text('new wheel')
     def wasm(stage,*,target_dir):
         assert target_dir==targets[-1] and target_dir != tmp_path/'foreign'
         (stage/'bikecraft_wasm_bg.wasm').write_text('matching wasm')
     monkeypatch.setattr(linux.subprocess,'run',run);monkeypatch.setattr(linux,'build_wasm',wasm)
     linux.main();assert not targets[0].exists()
+    artifact=tmp_path/'dist/bikecraft-test.whl';assert artifact.read_text()=='new wheel'
+    artifact.write_text('existing wheel')
+    revisions=iter(['revision-a','revision-a','revision-b']);monkeypatch.setattr(linux,'source_revision',lambda:next(revisions))
+    with pytest.raises(SystemExit,match='revision changed'):linux.main()
+    assert artifact.read_text()=='existing wheel'
+    calls=0
+    def dirty_after_hatch():
+        nonlocal calls
+        calls+=1
+        if calls==3: raise SystemExit('Linux wheel requires a clean source tree (including untracked files)')
+        return 'revision-a'
+    monkeypatch.setattr(linux,'source_revision',dirty_after_hatch)
+    with pytest.raises(SystemExit,match='clean source tree'):linux.main()
+    assert artifact.read_text()=='existing wheel'
     revisions=iter(['revision-a','revision-b']);monkeypatch.setattr(linux,'source_revision',lambda:next(revisions))
     with pytest.raises(SystemExit,match='revision changed'):linux.main()
+    assert artifact.read_text()=='existing wheel'
     monkeypatch.setattr(linux.platform,'machine',lambda:'x86_64')
     with pytest.raises(SystemExit):linux.main()
 
@@ -154,5 +170,6 @@ def test_linux_source_revision_requires_clean_tracked_tree(monkeypatch):
         return '' if command[1] == 'status' else 'a' * 40
     monkeypatch.setattr(linux.subprocess, 'check_output', clean)
     assert linux.source_revision() == 'a' * 40
-    monkeypatch.setattr(linux.subprocess, 'check_output', lambda *args, **kwargs: ' M source.rs')
-    with pytest.raises(SystemExit, match='clean tracked'): linux.source_revision()
+    for dirty in (' M source.rs', '?? src/extra.py'):
+        monkeypatch.setattr(linux.subprocess, 'check_output', lambda *args, **kwargs: dirty)
+        with pytest.raises(SystemExit, match='clean source tree'): linux.source_revision()
