@@ -70,8 +70,17 @@ posizioni e tempo inverso `1/F`. I casi alterati verificano il rifiuto di
 rapidi durante il taglio, modo errato, avanzamenti mancanti o invalidi, assi
 ulteriori, parole duplicate e programma incompleto.
 
-Questa prova controlla un contratto software ristretto: **non è LinuxCNC
-RS274**, non verifica l'accettazione da parte di un controller, cinematiche,
-accelerazioni, utensile, attrezzaggio o sicurezza. Un interprete LinuxCNC reale
-e una verifica macchina restano necessarie. La prova non riguarda il programma
-separato di foratura X/A/Z, che ha una sequenza differente.
+Per la foratura X/A/Z, lo stesso decoder controlla un ciclo distinto in
+`G94`. Verifica la pausa iniziale, la retrazione alla Z dichiarata prima
+di ogni indicizzazione X/A, la discesa solo in Z con avanzamento positivo
+e la retrazione prima di `M2`. I programmi CLI effettivi vengono confrontati
+con stazioni, orientamento, profondità e avanzamento calcolati separatamente
+dalla fixture e dal profilo macchina. La prova copre entrambi i riferimenti
+delle stazioni con il datum di foratura alle due estremità del tubo.
+Le mutazioni di sequenza vengono respinte dal decoder. Le mutazioni di
+quote o avanzamento che rispettano la sequenza falliscono il confronto
+con i valori indipendenti. [Prova](../../tests/test_cnc_reference_parser.py)
+
+Il decoder copre un sottoinsieme esplicito dei programmi emessi. Restano
+da verificare l’accettazione con un interprete LinuxCNC RS274 e il
+comportamento di macchina, accelerazioni, utensile, attrezzaggio e sicurezza.

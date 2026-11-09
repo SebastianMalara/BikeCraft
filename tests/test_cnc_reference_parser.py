@@ -1,13 +1,14 @@
 """Cross-check emitted X/A programs using a separate modal decoder."""
 from decimal import Decimal
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
-from cnc_reference_parser import ProgramError, decode
+from cnc_reference_parser import ProgramError, decode, decode_drill
 from bikecraft import native_runtime
 
 ROAD = Path('tests/fixtures/core_contract/v1/road.json')
@@ -89,3 +90,113 @@ def test_both_cli_ends_and_mutated_real_output(tmp_path):
             assert corrupted != text
             with pytest.raises(ProgramError):
                 decode(corrupted)
+
+
+DRILL_DOCUMENT = ROAD.with_name('cnc_boss_drill.json')
+DRILL_MACHINE = MACHINE.with_name('miter-cnc-drill-example.json')
+
+
+def top_tube_span(geometry):
+    # The fixture has a straight seat-tube chord and straight top tube.
+    assert geometry['seat_bend_offset'] == 0 and 'seat_tube' not in geometry['tube_overrides']
+    seat = math.radians(geometry['seat_angle'])
+    head = math.radians(geometry['head_angle'])
+    seat_joint = ((geometry['seat_length'] - geometry['seat_joint_inset']) * -math.cos(seat),
+                  (geometry['seat_length'] - geometry['seat_joint_inset']) * math.sin(seat))
+    head_joint = (geometry['reach'] + geometry['top_joint_inset'] * math.cos(head),
+                  geometry['stack'] - geometry['top_joint_inset'] * math.sin(head))
+    return math.dist(seat_joint, head_joint)
+
+
+def assert_fixture_drill(holes, expected, drill, section):
+    assert len(holes) == len(expected)
+    retract, surface = (Decimal(str(drill[key])) for key in ('retract_z_mm', 'surface_z_mm'))
+    radius, tool = section['width_mm'] / 2, drill['tool_diameter_mm'] / 2
+    # Along the outermost cutting-tool generator, solve the inner cylinder.
+    inner = radius - section['wall_mm']
+    inner_intersection = math.sqrt(inner**2 - tool**2)
+    for (x, a, z, f), (expected_x, expected_a, expected_z, expected_feed) in zip(holes, expected, strict=True):
+        assert float(x) == pytest.approx(expected_x, abs=5.1e-7, rel=0)
+        assert float(a) == pytest.approx(expected_a, abs=5.1e-7, rel=0)
+        assert (z, f) == (expected_z, expected_feed)
+        assert radius - inner_intersection < float(surface - z) < radius + inner_intersection
+    minutes = sum((retract - z) / feed for _, _, z, feed in holes)
+    assert minutes == sum((retract - z) / feed for _, _, z, feed in expected)
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('reference', ['start', 'end'])
+def test_actual_drill_cli_program_matches_independent_fixture(tmp_path, reverse, reference):
+    document = json.loads(DRILL_DOCUMENT.read_text())
+    machine = json.loads(DRILL_MACHINE.read_text())
+    geometry = document['frame']['geometry']
+    span = top_tube_span(geometry)
+    mount, = [row for row in document['accessories'] if row['tube'] == 'top_tube']
+    # Include a nonzero clock and work offset. Cover both mounting station
+    # references independently of the drilling datum and machine directions.
+    mount.update(clock_deg=30 if not reverse else -35, reference=reference)
+    machine.update(x_origin_mm=600 if reverse else 11, x_direction=-1 if reverse else 1,
+                   a_seam_deg=5, a_direction=-1 if reverse else 1)
+    drill = machine['drill']
+    drill.update(surface_z_mm=1.25, retract_z_mm=7.3, depth_mm=2, feed_mm_min=60.125)
+    document_path, profile = tmp_path / 'fixture.json', tmp_path / 'machine.json'
+    document_path.write_text(json.dumps(document))
+    profile.write_text(json.dumps(machine))
+    joints = ('top_head', 'top_seat') if reverse else ('top_seat', 'top_head')
+    program = subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'miter-cnc', str(document_path), joints[0],
+        '--end-joint', joints[1], '--machine', str(profile), '--format', 'drill-gcode',
+    ], text=True)
+
+    retract, surface, depth, feed = (Decimal(str(drill[key])) for key in
+                                    ('retract_z_mm', 'surface_z_mm', 'depth_mm', 'feed_mm_min'))
+    args = {'retract_z': retract, 'surface_z': surface}
+    # Boss clock starts at rider left, the top-tube wrap starts at projected
+    # up. For this forward-running planar tube, wrap clock is 90° minus
+    # boss clock. Choosing the other end keeps the same left/up directions.
+    expected_a = machine['a_seam_deg'] + machine['a_direction'] * (90 - mount['clock_deg'])
+    positions = [mount['distance_mm'] + i * mount['spacing_mm'] for i in range(mount['count'])]
+    if mount['reference'] == 'end':
+        positions = [span - distance for distance in positions]
+    if reverse:
+        positions = [span - position for position in positions]
+    expected = [(machine['x_origin_mm'] + machine['x_direction'] * station,
+                 expected_a, surface - depth, feed) for station in positions]
+    section = geometry['tube_overrides']['top_tube']['stations'][0]
+    holes = decode_drill(program, **args)
+    assert_fixture_drill(holes, expected, drill, section)
+
+    retract_block = f'G0 Z{retract:.6f}'
+    plunge_block = f'G1 Z{surface - depth:.6f} F{feed:.6f}'
+    for corrupt in (
+        program.replace('G94', 'G93', 1),
+        program.replace('G90', 'G91', 1),
+        program.replace('M0\n', '', 1),
+        program.replace(retract_block + '\nG0 X', 'G0 X', 1),
+        program.replace(plunge_block + '\n' + retract_block, plunge_block, 1),
+        program.replace(retract_block + '\nM2', 'M2'),
+        program.replace(retract_block, 'G0 Z2.000000', 1),
+        program.replace(plunge_block, 'G0 Z-0.750000', 1),
+        program.replace(plunge_block, 'G1 X1 Z-0.750000 F60.125000', 1),
+        program.replace(plunge_block, 'G1 Z-0.750000 F0', 1),
+        program.replace(plunge_block, 'G1 Z-0.750000', 1),
+        program.replace(plunge_block, 'G1 Z1.250000 F60.125000', 1),
+        program.replace('M2', 'M3\nM2', 1),
+    ):
+        assert corrupt != program
+        with pytest.raises(ProgramError):
+            decode_drill(corrupt, **args)
+
+    # Correctly ordered but geometrically wrong programs still fail the
+    # independent fixture comparison.
+    for old, new in (
+        (f'X{holes[0][0]:.6f}', 'X55.000000'),
+        (f'A{holes[0][1]:.6f}', 'A55.000000'),
+        (plunge_block, 'G1 Z-1.000000 F60.125000'),
+        (plunge_block, 'G1 Z-0.750000 F61.000000'),
+    ):
+        corrupt = program.replace(old, new, 1)
+        assert corrupt != program
+        decoded = decode_drill(corrupt, **args)
+        with pytest.raises(AssertionError):
+            assert_fixture_drill(decoded, expected, drill, section)
