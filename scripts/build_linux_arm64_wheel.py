@@ -41,11 +41,21 @@ def source_revision():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--runtime-only', action='store_true',
+                        help='Build from a committed snapshot without the Python reference adapter')
     args = parser.parse_args()
     if sys.platform != 'linux' or platform.machine() != 'aarch64':
         parser.error('this build requires a native Linux aarch64 host')
     if find_spec('hatchling') is None:
         parser.error('install hatchling in the Python environment running this script')
+
+    if args.runtime_only:
+        if args.out_dir.resolve() == (ROOT / 'dist').resolve():
+            parser.error('--runtime-only requires a separate --out-dir')
+        from runtime_only_wheel import build_runtime_only
+
+        build_runtime_only(ROOT, args.out_dir, NATIVE_TARGET, check_native)
+        return
     revision = source_revision()
     with tempfile.TemporaryDirectory(prefix='bikecraft-linux-wheel-') as directory:
         workspace = Path(directory)

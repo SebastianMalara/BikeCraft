@@ -173,3 +173,138 @@ def test_linux_source_revision_requires_clean_tracked_tree(monkeypatch):
     for dirty in (' M source.rs', '?? src/extra.py'):
         monkeypatch.setattr(linux.subprocess, 'check_output', lambda *args, **kwargs: dirty)
         with pytest.raises(SystemExit, match='clean source tree'): linux.source_revision()
+
+
+def test_runtime_only_snapshot_excludes_later_checkout_edits(monkeypatch, tmp_path):
+    import subprocess
+    import pytest
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from runtime_only_wheel import source_snapshot
+
+    root = tmp_path / 'repo'
+    root.mkdir()
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+
+    git('init')
+    git('config', 'user.email', 'test@example.invalid')
+    git('config', 'user.name', 'BikeCraft test')
+    file = root / 'Cargo.lock'
+    file.write_text('committed')
+    git('add', 'Cargo.lock')
+    git('commit', '-m', 'Fixture')
+    revision = git('rev-parse', 'HEAD')
+    snapshot = tmp_path / 'snapshot'
+    snapshot.mkdir()
+    assert source_snapshot(root, snapshot) == revision
+    file.write_text('edited after snapshot')
+    assert (snapshot / 'Cargo.lock').read_text() == 'committed'
+    assert not (snapshot / '.git').exists()
+    with pytest.raises(SystemExit, match='clean source tree'):
+        source_snapshot(root, snapshot)
+
+
+def test_runtime_only_build_id_artifact_validation_and_no_overwrite(monkeypatch, tmp_path):
+    import hashlib
+    import json
+    from zipfile import ZipFile
+
+    import pytest
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import runtime_only_wheel as pilot
+
+    staged = tmp_path / 'runtime'
+    staged.mkdir()
+    for name in pilot.ASSETS:
+        (staged / name).write_text(name)
+    revision = 'a' * 40
+    hashes = {name:'b'*64 for name in pilot.ORACLE_FILES}
+    manifest = pilot.write_manifest(staged, revision, '0.1.0', 'aarch64-apple-darwin', hashes)
+    data = (staged / pilot.MANIFEST).read_bytes()
+    inputs = {key:value for key,value in json.loads(data).items() if key != 'build_id'}
+    encoded = json.dumps(inputs, sort_keys=True, separators=(',', ':')).encode()
+    assert manifest['build_id'] == hashlib.sha256(encoded).hexdigest()
+    assert manifest == pilot.write_manifest(staged, revision, '0.1.0', 'aarch64-apple-darwin', hashes)
+    assert data == (staged / pilot.MANIFEST).read_bytes()
+    assert manifest['build_id'] != pilot.write_manifest(
+        staged, 'c'*40, '0.1.0', 'aarch64-apple-darwin', hashes)['build_id']
+    (staged / pilot.MANIFEST).write_bytes(data)
+
+    wheel = tmp_path / 'pilot.whl'
+    def archive(*, oracle=False, changed=False):
+        with ZipFile(wheel, 'w') as package:
+            for name, path in pilot.ASSETS.items():
+                package.writestr('bikecraft/' + path,
+                                 b'wrong' if changed and name == 'bikecraft_wasm.js' else (staged / name).read_bytes())
+            package.writestr('bikecraft/_native/' + pilot.MANIFEST, data)
+            if oracle:
+                package.writestr('bikecraft/reference_engine.py', 'excluded code')
+
+    archive()
+    pilot.validate_wheel(wheel, manifest, staged)
+    out = tmp_path / 'out'
+    pilot.publish(wheel, out)
+    original = (out / wheel.name).read_bytes()
+    archive(changed=True)
+    with pytest.raises(ValueError, match='asset differs'):
+        pilot.validate_wheel(wheel, manifest, staged)
+    with pytest.raises(FileExistsError):
+        pilot.publish(wheel, out)
+    assert (out / wheel.name).read_bytes() == original
+    assert list(out.iterdir()) == [out / wheel.name]
+    archive(oracle=True)
+    with pytest.raises(ValueError, match='includes the Python oracle'):
+        pilot.validate_wheel(wheel, manifest, staged)
+
+
+def test_runtime_only_build_uses_same_snapshot_for_all_artifacts(monkeypatch, tmp_path):
+    from zipfile import ZipFile
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import runtime_only_wheel as pilot
+
+    root = tmp_path / 'repo'
+    output = tmp_path / 'output'
+    captured = {}
+
+    def snapshot(repo, destination):
+        assert repo == root
+        captured['source'] = destination
+        package = destination / 'src/bikecraft'
+        package.mkdir(parents=True)
+        for name in pilot.ORACLE_FILES:
+            (package / name).write_text(name)
+        (destination / 'pyproject.toml').write_text('[project]\nversion = "0.1.0"\n')
+        return 'a' * 40
+
+    def run(command, *, cwd, check, env):
+        assert cwd == captured['source'] and check
+        assert all(not (cwd / 'src/bikecraft' / name).exists() for name in pilot.ORACLE_FILES)
+        if command[0] == 'cargo':
+            target = Path(command[command.index('--target-dir') + 1])
+            captured['target'] = target
+            binary = target / 'aarch64-apple-darwin/release/bikecraft-core-cli'
+            binary.parent.mkdir(parents=True)
+            binary.write_text('native')
+        else:
+            staging = Path(env['BIKECRAFT_WHEEL_RUNTIME'])
+            destination = Path(command[command.index('-d') + 1])
+            destination.mkdir()
+            with ZipFile(destination / 'pilot.whl', 'w') as package:
+                for name, path in pilot.ASSETS.items():
+                    package.write(staging / name, 'bikecraft/' + path)
+                package.write(staging / pilot.MANIFEST, 'bikecraft/_native/' + pilot.MANIFEST)
+
+    def wasm(staging, *, target_dir, source_root):
+        assert source_root == captured['source'] and target_dir == captured['target']
+        for name in pilot.ASSETS:
+            if name != 'bikecraft-core-cli':
+                (staging / name).write_text(name)
+
+    monkeypatch.setattr(pilot, 'source_snapshot', snapshot)
+    monkeypatch.setattr(pilot.subprocess, 'run', run)
+    monkeypatch.setattr(pilot, 'build_wasm', wasm)
+    pilot.build_runtime_only(root, output, 'aarch64-apple-darwin', lambda path: path.stat())
+    assert (output / 'pilot.whl').is_file()
+    assert not captured['source'].exists()

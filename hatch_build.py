@@ -24,6 +24,8 @@ class CustomBuildHook(BuildHookInterface):
         for name in ("bikecraft_wasm", "bikecraft_sheet_pdf"):
             for filename in (f"{name}.js", f"{name}_bg.wasm"):
                 destinations[filename] = f"bikecraft/studio_assets/wasm/{filename}"
+        if (staging / "runtime_build.json").is_file():
+            destinations["runtime_build.json"] = "bikecraft/_native/runtime_build.json"
         for filename, destination in destinations.items():
             source = staging / filename
             if not source.is_file():

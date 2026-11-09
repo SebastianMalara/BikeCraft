@@ -293,6 +293,35 @@ Questa procedura costruisce un candidato locale; la verifica reale su Debian,
 le sue librerie e le dipendenze nella wheelhouse è necessaria prima di
 attribuire supporto a quella piattaforma.
 
+### Wheel sperimentale senza solver Python di riferimento
+
+I builder locali per macOS arm64 e Linux aarch64 accettano
+`--runtime-only --out-dir CARTELLA`. Usare una cartella separata e
+priva di wheel. Il comando standard resta disponibile per rollback
+e confronto con il riferimento Python.
+
+La variante parte da un checkout pulito e usa una copia del commit
+per compilare il nativo e i due moduli WebAssembly nello stesso
+albero, con output Cargo privato. Dal pacchetto sperimentale sono
+esclusi `reference_engine.py` e `_reference_geometry.py`.
+Gli adattatori host Python rimangono nel pacchetto. La wheel ha
+lo stesso nome e tag della variante standard. Conservare le due
+varianti in cartelle distinte e scegliere per impronta SHA-256.
+
+Il manifesto `bikecraft/_native/runtime_build.json` contiene il
+commit completo, il target, la versione, gli hash dei cinque
+file nativi/WASM e quelli dei sorgenti Python esclusi. Il
+`build_id` è lo SHA-256 degli altri campi in JSON UTF-8, con chiavi
+ordinate e separatori `,` e `:` senza spazi. Il builder verifica
+il contenuto della wheel prima di pubblicarla e rifiuta la
+sovrascrittura. Il manifesto è incluso nel RECORD della wheel.
+
+Una futura distribuzione separata del riferimento dovrà confrontare
+questo identificativo completo con quello atteso prima di eseguire
+il solver. La variante corrente usa il checkout corrispondente per
+`core-run --reference` e restituisce `reference_unavailable` se il
+modulo manca.
+
 ### Matrice delle prove disponibili
 
 `scripts/core_readiness_matrix.py` riassume l'inventario e, quando disponibili,
