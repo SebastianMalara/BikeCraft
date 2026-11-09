@@ -328,7 +328,14 @@ const powerUnit = bindPowerUnit({
   },
 });
 const rider = bindRider({
-  entry: $("#open-rider"), dialog: $("#rider-dialog"), current: () => documentState, download,
+  entry: $("#open-rider"), viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
+  shoeControls: $("#drivetrain-shoe-controls"), current: () => documentState, download,
+  saveShoes: (onError) => {
+    const pedal_fit = pedalFit.changes(documentState.drivetrain.pedal_fit);
+    if (pedal_fit === undefined) return true;
+    return commitProjectEdit("project.geometry", {drivetrain_changes: {pedal_fit}},
+      {id:"rider.shoesSaved"}, undefined, onError, documentState);
+  },
   language: () => preferences.current().ui_language,
   request: async payload => {
     try {

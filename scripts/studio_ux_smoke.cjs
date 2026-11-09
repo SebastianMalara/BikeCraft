@@ -2130,6 +2130,75 @@ async function exerciseRiderPlayback(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),bike.document);
 }
 
+async function exerciseRiderView(page, label = "mobile") {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  const entry = page.getByRole('group',{name:'Viste del progetto'}).getByRole('button',{name:'Ciclista'});
+  const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
+  const shoes = dialog.getByText('Scarpe e tacchette',{exact:true});
+  const apply = dialog.getByRole('button',{name:'Salva scarpe e tacchette'});
+  const close = dialog.getByRole('button',{name:'Chiudi'});
+  await entry.press('Enter');
+  await shoes.press('Enter');
+  await dialog.getByText('Aggiungi una trasmissione per impostare scarpe e tacchette.').waitFor();
+  assert.equal(await apply.isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider-view');
+
+  await openPanel(page,'panel-drivetrain','Enter');
+  const original = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await entry.press('Enter');
+  await dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'}).waitFor();
+  await shoes.press('Enter');
+  const left = dialog.getByText('Piede sinistro',{exact:true});
+  const right = dialog.getByText('Piede destro',{exact:true});
+  await left.press('Enter');
+  await dialog.locator('#shoe-left-mounting').selectOption('clipless');
+  await dialog.locator('#shoe-left-length_mm').fill('298');
+  await dialog.locator('#shoe-left-fore_aft_mm').fill('299');
+  const sequence = await page.evaluate(() => window.__previewSequence);
+  await apply.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'shoe-left-fore_aft_mm');
+  assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
+  await dialog.locator('#shoe-left-fore_aft_mm').fill('91');
+  await dialog.locator('#shoe-left-advanced').locator('..').locator('summary').press('Enter');
+  await dialog.locator('#shoe-left-cleat_stack_mm').fill('7');
+  await right.press('Enter');
+  await dialog.locator('#shoe-right-mounting').selectOption('platform');
+  await dialog.locator('#shoe-right-length_mm').fill('283');
+  await left.press('Enter');
+  assert.equal(await dialog.locator('#shoe-left-length_mm').inputValue(),'298');
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await dialog.evaluate(node => { node.scrollTop = 0; });
+  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-rider-view-${label}.png`)});
+  const applied = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.getByText('Scarpe e tacchette salvate nel progetto.',{exact:true}).waitFor();
+  const {pedal_fit, ...drive} = applied.document.drivetrain;
+  assert.deepEqual(drive,original.document.drivetrain);
+  assert.deepEqual(applied.document.geometry,original.document.geometry);
+  assert.equal(applied.document.rider,undefined);
+  assert.equal(pedal_fit.left.cleat_stack_mm,7);
+  assert.equal(pedal_fit.right.length_mm,283);
+  await close.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider-view');
+  await page.locator('#drivetrain-pedals #shoe-left').waitFor({state:'attached'});
+  assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,
+    original.document);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:await fs.readFile(await file.path()),
+  }));
+  await entry.press('Enter');
+  await shoes.press('Enter');
+  await left.press('Enter');
+  assert.equal(await dialog.locator('#shoe-left-length_mm').inputValue(),'298');
+  await right.press('Enter');
+  assert.equal(await dialog.locator('#shoe-right-length_mm').inputValue(),'283');
+  await close.press('Enter');
+}
+
 async function exerciseRider(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
@@ -11016,6 +11085,7 @@ async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
+    : process.argv.includes('--rider-view-zoom') ? exerciseRiderView
     : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary
     : process.argv.includes('--rim-library-zoom') ? exerciseRimLibrary
     : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary
@@ -11052,6 +11122,25 @@ async function run() {
     return;
   }
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
+  if (process.argv.includes('--rider-view')) {
+    try {
+      for (const [label,width,height] of [['desktop',1440,1000],['mobile',390,844]]) {
+        const page = await browser.newPage({viewport:{width,height}});
+        const errors = [];
+        page.on('pageerror',error => errors.push(error.message));
+        await observePreview(page);
+        await page.goto(studioUrl.href);
+        await waitUntilReady(page);
+        await exerciseRiderView(page,label);
+        assert.deepEqual(errors,[]);
+        await page.close();
+        console.log(`Studio rider view passed at ${width} px.`);
+      }
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
   const pageErrors = [];
   try {
     if (process.argv.includes('--rear-chain-host-only')) {
@@ -11530,6 +11619,13 @@ async function run() {
     await waitUntilReady(riderPage);
     await exerciseRider(riderPage);
     await riderPage.close();
+    const riderViewPage = await browser.newPage({viewport:{width:390,height:844}});
+    riderViewPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(riderViewPage);
+    await riderViewPage.goto(studioUrl.href);
+    await waitUntilReady(riderViewPage);
+    await exerciseRiderView(riderViewPage);
+    await riderViewPage.close();
     const fitEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
     fitEnglishPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(fitEnglishPage);

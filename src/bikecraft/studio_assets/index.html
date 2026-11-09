@@ -128,6 +128,7 @@
             <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
             <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
+            <button id="open-rider-view" type="button" aria-haspopup="dialog" aria-controls="rider-dialog" disabled data-l10n="rider.view">Ciclista</button>
           </div>
           <div class="actions board-actions">
             <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
@@ -514,59 +515,61 @@
                     <summary data-l10n="drive.pedalDimensions">Dimensioni dei pedali</summary>
                     <div class="input-grid" id="drivetrain-pedal-dimensions"></div>
                   </details>
-                  <p data-l10n="drive.shoeHelp">Configura le scarpe separatamente. Le distanze si misurano lungo la suola a partire dal riferimento dell’asse del pedale.</p>
-                  <details class="advanced-controls" id="shoe-left" name="shoe-sides">
-                    <summary data-l10n="drive.leftFoot">Piede sinistro</summary>
-                    <label for="shoe-left-mounting" data-l10n="drive.leftShoe">Contatto scarpa sinistra</label>
-                    <select id="shoe-left-mounting">
-                      <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
-                      <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
-                      <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
-                    </select>
-                    <div id="shoe-left-editor" hidden>
-                      <div class="input-grid" id="shoe-left-main"></div>
-                      <div class="input-grid" id="shoe-left-position">
-                        <label><span id="shoe-left-reference-label" data-l10n="drive.reference">Riferimento misura</span>
-                          <select id="shoe-left-reference" aria-labelledby="shoe-left-reference-label">
-                            <option value="toe" data-l10n="drive.toe">Punta</option>
-                            <option value="heel" data-l10n="drive.heel">Tallone</option>
-                          </select>
-                        </label>
+                  <div id="drivetrain-shoe-controls">
+                    <p data-l10n="drive.shoeHelp">Configura le scarpe separatamente. Le distanze si misurano lungo la suola a partire dal riferimento dell’asse del pedale.</p>
+                    <details class="advanced-controls" id="shoe-left" name="shoe-sides">
+                      <summary data-l10n="drive.leftFoot">Piede sinistro</summary>
+                      <label for="shoe-left-mounting" data-l10n="drive.leftShoe">Contatto scarpa sinistra</label>
+                      <select id="shoe-left-mounting">
+                        <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
+                        <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
+                        <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
+                      </select>
+                      <div id="shoe-left-editor" hidden>
+                        <div class="input-grid" id="shoe-left-main"></div>
+                        <div class="input-grid" id="shoe-left-position">
+                          <label><span id="shoe-left-reference-label" data-l10n="drive.reference">Riferimento misura</span>
+                            <select id="shoe-left-reference" aria-labelledby="shoe-left-reference-label">
+                              <option value="toe" data-l10n="drive.toe">Punta</option>
+                              <option value="heel" data-l10n="drive.heel">Tallone</option>
+                            </select>
+                          </label>
+                        </div>
+                        <p id="shoe-left-result" role="status"></p>
+                        <details class="advanced-controls">
+                          <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
+                          <div class="input-grid" id="shoe-left-advanced"></div>
+                          <div class="input-grid" id="shoe-left-cleat"></div>
+                        </details>
                       </div>
-                      <p id="shoe-left-result" role="status"></p>
-                      <details class="advanced-controls">
-                        <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
-                        <div class="input-grid" id="shoe-left-advanced"></div>
-                        <div class="input-grid" id="shoe-left-cleat"></div>
-                      </details>
-                    </div>
-                  </details>
-                  <details class="advanced-controls" id="shoe-right" name="shoe-sides">
-                    <summary data-l10n="drive.rightFoot">Piede destro</summary>
-                    <label for="shoe-right-mounting" data-l10n="drive.rightShoe">Contatto scarpa destra</label>
-                    <select id="shoe-right-mounting">
-                      <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
-                      <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
-                      <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
-                    </select>
-                    <div id="shoe-right-editor" hidden>
-                      <div class="input-grid" id="shoe-right-main"></div>
-                      <div class="input-grid" id="shoe-right-position">
-                        <label><span id="shoe-right-reference-label" data-l10n="drive.reference">Riferimento misura</span>
-                          <select id="shoe-right-reference" aria-labelledby="shoe-right-reference-label">
-                            <option value="toe" data-l10n="drive.toe">Punta</option>
-                            <option value="heel" data-l10n="drive.heel">Tallone</option>
-                          </select>
-                        </label>
+                    </details>
+                    <details class="advanced-controls" id="shoe-right" name="shoe-sides">
+                      <summary data-l10n="drive.rightFoot">Piede destro</summary>
+                      <label for="shoe-right-mounting" data-l10n="drive.rightShoe">Contatto scarpa destra</label>
+                      <select id="shoe-right-mounting">
+                        <option value="none" data-l10n="drive.noShoe">Senza scarpa</option>
+                        <option value="platform" data-l10n="drive.platform">Su piattaforma</option>
+                        <option value="clipless" data-l10n="drive.clipless">Con tacchetta</option>
+                      </select>
+                      <div id="shoe-right-editor" hidden>
+                        <div class="input-grid" id="shoe-right-main"></div>
+                        <div class="input-grid" id="shoe-right-position">
+                          <label><span id="shoe-right-reference-label" data-l10n="drive.reference">Riferimento misura</span>
+                            <select id="shoe-right-reference" aria-labelledby="shoe-right-reference-label">
+                              <option value="toe" data-l10n="drive.toe">Punta</option>
+                              <option value="heel" data-l10n="drive.heel">Tallone</option>
+                            </select>
+                          </label>
+                        </div>
+                        <p id="shoe-right-result" role="status"></p>
+                        <details class="advanced-controls">
+                          <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
+                          <div class="input-grid" id="shoe-right-advanced"></div>
+                          <div class="input-grid" id="shoe-right-cleat"></div>
+                        </details>
                       </div>
-                      <p id="shoe-right-result" role="status"></p>
-                      <details class="advanced-controls">
-                        <summary data-l10n="drive.shoeEnvelope">Posa e ingombro</summary>
-                        <div class="input-grid" id="shoe-right-advanced"></div>
-                        <div class="input-grid" id="shoe-right-cleat"></div>
-                      </details>
-                    </div>
-                  </details>
+                    </details>
+                  </div>
                 </details>
                 <details id="drivetrain-advanced" class="advanced-controls">
                   <summary data-l10n="drive.advanced">Dimensioni e linea catena</summary>
@@ -2350,56 +2353,67 @@
     <p data-l10n="rider.help">Studio in vista laterale con la sella, la presa e i pedali del progetto. Sostituisci le misure di esempio con quelle del ciclista.</p>
     <p id="rider-status" role="status"></p>
     <p id="rider-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
-    <div id="rider-study" hidden>
-      <fieldset id="rider-controls">
-        <div class="input-grid">
-          <div>
-            <label for="rider-phase" data-l10n="rider.phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase" aria-live="off"></output>
-            <input id="rider-phase" type="range" min="0" max="360" step="any" value="0">
+    <div class="rider-workspace">
+      <div id="rider-study" hidden>
+        <fieldset id="rider-controls">
+          <div class="input-grid">
+            <div>
+              <label for="rider-phase" data-l10n="rider.phase">Fase pedivella destra</label> <output id="rider-phase-value" for="rider-phase" aria-live="off"></output>
+              <input id="rider-phase" type="range" min="0" max="360" step="any" value="0">
+            </div>
+            <div>
+              <label for="rider-torso" data-l10n="rider.torso">Inclinazione busto</label> <output id="rider-torso-value" for="rider-torso"></output>
+              <input id="rider-torso" type="range" min="0" max="100" step="any" value="40">
+            </div>
           </div>
-          <div>
-            <label for="rider-torso" data-l10n="rider.torso">Inclinazione busto</label> <output id="rider-torso-value" for="rider-torso"></output>
-            <input id="rider-torso" type="range" min="0" max="100" step="any" value="40">
+          <details class="advanced-controls">
+            <summary data-l10n="rider.body">Misure e riferimenti del ciclista</summary>
+            <div id="rider-body-fields" class="input-grid"></div>
+          </details>
+          <details class="advanced-controls">
+            <summary data-l10n="rider.foot">Piedi e variazione durante il giro</summary>
+            <div id="rider-foot-fields" class="input-grid"></div>
+            <label data-l10n="rider.pitch" class="choice"><input id="rider-variable-pitch" type="checkbox"> Varia l’inclinazione del piede</label>
+            <p data-l10n="rider.pitchHelp">Due angoli del piede riferiti alla fase della pedivella di quel lato. Punta alta con angolo positivo.</p>
+            <div id="rider-pitch-fields" class="input-grid" hidden></div>
+          </details>
+        </fieldset>
+        <section id="rider-result" aria-label="Risultato della posa" data-l10n-aria-label="rider.result" hidden>
+          <div class="rider-playback">
+            <button id="rider-play" type="button" data-l10n="rider.play">Riproduci un giro</button>
+            <button id="rider-cycle-export" type="button" data-l10n="rider.cycleExport">Scarica giro JSON</button>
           </div>
-        </div>
-        <details class="advanced-controls">
-          <summary data-l10n="rider.body">Misure e riferimenti del ciclista</summary>
-          <div id="rider-body-fields" class="input-grid"></div>
-        </details>
-        <details class="advanced-controls">
-          <summary data-l10n="rider.foot">Piedi e variazione durante il giro</summary>
-          <div id="rider-foot-fields" class="input-grid"></div>
-          <label data-l10n="rider.pitch" class="choice"><input id="rider-variable-pitch" type="checkbox"> Varia l’inclinazione del piede</label>
-          <p data-l10n="rider.pitchHelp">Due angoli del piede riferiti alla fase della pedivella di quel lato. Punta alta con angolo positivo.</p>
-          <div id="rider-pitch-fields" class="input-grid" hidden></div>
-        </details>
-      </fieldset>
-      <section id="rider-result" aria-label="Risultato della posa" data-l10n-aria-label="rider.result" hidden>
-        <div class="rider-playback">
-          <button id="rider-play" type="button" data-l10n="rider.play">Riproduci un giro</button>
-          <button id="rider-cycle-export" type="button" data-l10n="rider.cycleExport">Scarica giro JSON</button>
-        </div>
-        <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
-        <p class="rider-legend"><span data-l10n="rider.legendRight">Destra · linea continua</span><span data-l10n="rider.legendLeft">Sinistra · tratteggio</span></p>
-        <dl id="rider-metrics"></dl>
-        <p id="rider-cycle"></p>
-        <details class="advanced-controls">
-          <summary data-l10n="rider.gif">GIF della pedalata</summary>
-          <p data-l10n="rider.gifHelp">Un giro dalla fase corrente, con inquadratura laterale fissa.</p>
-          <form id="rider-gif-form">
-            <fieldset id="rider-gif-controls">
-              <div class="input-grid">
-                <label data-l10n="steering.frames">Fotogrammi<input id="rider-gif-frames" type="number" min="2" max="48" step="1" value="36" required></label>
-                <label data-l10n="steering.width">Larghezza (px)<input id="rider-gif-width" type="number" min="160" max="1200" step="1" value="640" required></label>
-                <label data-l10n="steering.delay">Intervallo (ms)<input id="rider-gif-delay" type="number" min="20" max="5000" step="10" value="140" required></label>
-              </div>
-              <label data-l10n="rider.repeat" class="choice"><input id="rider-gif-repeat" type="checkbox" checked> Ripeti il giro</label>
-              <button id="rider-gif-download" type="submit" data-l10n="rider.gifDownload">Scarica GIF</button>
-            </fieldset>
-          </form>
-          <p id="rider-gif-status" role="status"></p>
-        </details>
-      </section>
+          <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
+          <p class="rider-legend"><span data-l10n="rider.legendRight">Destra · linea continua</span><span data-l10n="rider.legendLeft">Sinistra · tratteggio</span></p>
+          <dl id="rider-metrics"></dl>
+          <p id="rider-cycle"></p>
+          <details class="advanced-controls">
+            <summary data-l10n="rider.gif">GIF della pedalata</summary>
+            <p data-l10n="rider.gifHelp">Un giro dalla fase corrente, con inquadratura laterale fissa.</p>
+            <form id="rider-gif-form">
+              <fieldset id="rider-gif-controls">
+                <div class="input-grid">
+                  <label data-l10n="steering.frames">Fotogrammi<input id="rider-gif-frames" type="number" min="2" max="48" step="1" value="36" required></label>
+                  <label data-l10n="steering.width">Larghezza (px)<input id="rider-gif-width" type="number" min="160" max="1200" step="1" value="640" required></label>
+                  <label data-l10n="steering.delay">Intervallo (ms)<input id="rider-gif-delay" type="number" min="20" max="5000" step="10" value="140" required></label>
+                </div>
+                <label data-l10n="rider.repeat" class="choice"><input id="rider-gif-repeat" type="checkbox" checked> Ripeti il giro</label>
+                <button id="rider-gif-download" type="submit" data-l10n="rider.gifDownload">Scarica GIF</button>
+              </fieldset>
+            </form>
+            <p id="rider-gif-status" role="status"></p>
+          </details>
+        </section>
+      </div>
+      <details id="rider-shoes" class="advanced-controls" hidden>
+        <summary data-l10n="rider.shoes">Scarpe e tacchette</summary>
+        <p id="rider-shoes-setup" data-l10n="rider.shoesSetup">Aggiungi una trasmissione per impostare scarpe e tacchette.</p>
+        <fieldset id="rider-shoes-form" hidden>
+          <div id="rider-shoes-slot"></div>
+          <button id="rider-shoes-save" type="button" data-l10n="rider.shoesSave">Salva scarpe e tacchette</button>
+          <p id="rider-shoes-status" role="status"></p>
+        </fieldset>
+      </details>
     </div>
     <div class="actions">
       <button id="rider-close" type="button" data-l10n="common.close">Chiudi</button>

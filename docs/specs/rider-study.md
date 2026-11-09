@@ -37,3 +37,22 @@ bikecraft rider progetto-con-rider.json --remove > progetto-senza-rider.json
 `project_rider(document, configuration, phase_deg, include_frames)` restituisce lo studio. Con `include_frames=true`, `cycle.frames` include il giro e `cycle.direction` indica l’ordine. La configurazione è facoltativa e i campi omessi usano i valori di esempio. Omettere l’intero oggetto per usare la configurazione già salvata nel progetto. `assembly_rider(document, configuration)` salva il modello di studio e restituisce il documento aggiornato. Passare `null` per rimuoverlo.
 
 Le lunghezze sono in mm, gli angoli in gradi. Il rapporto indica i campi della configurazione con i valori effettivi e distingue `mounted_shoe` da `nominal_foot`. [Prove indipendenti](../../tests/test_rider.py)
+
+## Vista Ciclista in Studio
+
+**Ciclista** si apre dalla barra delle viste. La posa laterale usa i punti
+di contatto del progetto. Le misure di studio e i valori di esempio restano
+distinti dalle impostazioni salvate. Su uno schermo ampio il disegno affianca
+le misure. Su uno schermo stretto i gruppi si dispongono in una colonna.
+
+**Scarpe e tacchette** riusa i due editor della trasmissione e resta chiuso
+all'apertura. Serve una trasmissione anche se mancano altri componenti per
+calcolare la postura. **Salva scarpe e tacchette** applica solo le due
+impostazioni delle scarpe, con un'unica azione annullabile. Passare da un
+piede all'altro conserva i campi. Un valore non valido riapre il gruppo
+necessario e porta il focus sul campo. Alla chiusura il focus torna al
+comando usato per entrare e il disegno principale resta sulla stessa vista.
+
+Prove browser a 1440 e 390 px e in Chrome al 200% con tastiera, recupero,
+annulla/ripeti e salvataggio/riapertura del progetto. Screen reader da
+verificare.

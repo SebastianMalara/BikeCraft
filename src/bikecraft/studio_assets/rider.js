@@ -98,8 +98,12 @@ function fieldGroup(container, definitions) {
   }));
 }
 
-export function bindRider({entry, dialog, current, language, request, requestAnimation, save, download}) {
+export function bindRider({
+  entry, viewEntry, dialog, shoeControls, current, language, request, requestAnimation, save, saveShoes, download,
+}) {
   const get = id => dialog.querySelector("#rider-" + id);
+  const shoeHome = shoeControls.parentElement;
+  let opener = entry;
   const phase = get("phase");
   const torso = get("torso");
   const variable = get("variable-pitch");
@@ -118,7 +122,8 @@ export function bindRider({entry, dialog, current, language, request, requestAni
   let timer;
 
   function sync() {
-    entry.disabled = !ready || exporting;
+    entry.disabled = viewEntry.disabled = !ready || exporting;
+    get("shoes-form").disabled = saving || exporting || !ready;
     get("controls").disabled = saving || exporting;
     get("close").disabled = saving;
     const usable = ready && report?.status === "ready" && !saving && !loading && !exporting;
@@ -331,7 +336,16 @@ export function bindRider({entry, dialog, current, language, request, requestAni
     timer = setTimeout(() => calculate({configuration,phase_deg:phase.valueAsNumber}, revision), 100);
   }
 
-  entry.addEventListener("click", () => {
+  function open(event) {
+    opener = event.currentTarget;
+    const dedicated = opener === viewEntry;
+    dialog.toggleAttribute("data-rider-view", dedicated);
+    const equipped = Boolean(current()?.drivetrain);
+    get("shoes").hidden = !dedicated;
+    get("shoes-setup").hidden = equipped;
+    get("shoes-form").hidden = !equipped;
+    if (dedicated && equipped) get("shoes-slot").append(shoeControls);
+    bindMessage(get("shoes-status"), undefined);
     initialized = false;
     saved = false;
     report = undefined;
@@ -345,6 +359,33 @@ export function bindRider({entry, dialog, current, language, request, requestAni
     dialog.showModal();
     sync();
     void calculate({}, ++ticket);
+  }
+  entry.addEventListener("click", open);
+  viewEntry.addEventListener("click", open);
+  shoeControls.addEventListener("input", () => bindMessage(get("shoes-status"), undefined));
+  get("shoes-save").addEventListener("click", async () => {
+    const invalid = shoeControls.querySelector("input:invalid");
+    if (invalid) {
+      for (let details = invalid.closest("details"); details && details !== get("shoes");
+        details = details.parentElement.closest("details")) {
+        details.open = true;
+      }
+      invalid.reportValidity();
+      return;
+    }
+    saving = true;
+    message();
+    sync();
+    let applied;
+    try {
+      applied = await saveShoes(error => message(error.message, true));
+      if (applied) bindMessage(get("shoes-status"), "rider.shoesSaved");
+    } finally {
+      saving = false;
+      sync();
+      if (document.activeElement === dialog || document.activeElement === document.body) get("shoes-save").focus();
+    }
+    if (applied) schedule();
   });
   get("controls").addEventListener("input", schedule);
   get("play").addEventListener("click", async () => {
@@ -396,7 +437,7 @@ export function bindRider({entry, dialog, current, language, request, requestAni
       if (active() && (document.activeElement === dialog || !dialog.contains(document.activeElement))) {
         get("gif-download").focus();
       }
-      if (!dialog.open && document.activeElement === document.body && !entry.disabled) entry.focus();
+      if (!dialog.open && document.activeElement === document.body && !opener.disabled) opener.focus();
     }
   });
   get("download").addEventListener("click", () => {
@@ -427,8 +468,9 @@ export function bindRider({entry, dialog, current, language, request, requestAni
     ticket++;
     clearTimeout(timer);
     clearPlayback();
-    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
-      entry.focus();
+    if (shoeControls.parentElement !== shoeHome) shoeHome.append(shoeControls);
+    if (!opener.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+      opener.focus();
     }
   });
   return {dialog, setReady(value) { ready = value; sync(); }};
