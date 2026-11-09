@@ -45,3 +45,50 @@ se quella faccia manchi nella sua topologia o soltanto nell'estrattore. Non
 sostituire le verifiche di completezza dei bordi con il solo valore del raggio.
 Restano non dimostrati lo spessore minimo globale, il raggio reale dell'intero
 pezzo, la validità tra sezioni del loft e la resistenza strutturale.
+
+# Testimone indipendente: sezione ovale diritta
+
+Questa procedura osserva una sezione, senza modificare `tube_interior_check`.
+La fixture usa un tubo orizzontale ovale diritto 36 × 26 mm, parametro parete
+0,8 mm e rollio 15°, senza attribuzione a un produttore. Il modello costruisce
+due ellissi nominali con semiassi rispettivamente 18 e 13 mm, 17,2 e 12,2 mm.
+La differenza fra semiassi non è lo spessore minimo normale dell'anello.
+
+Dal checkout, con dipendenze BikeCraft, core nativo e `solidcraft-cli`:
+
+```sh
+PYTHONPATH=src python docs/harnesses/curved-section-generate.py --oval
+PYTHONPATH=src python docs/harnesses/oval-section-solidcraft.py CARTELLA
+```
+
+Sostituire `CARTELLA` con quella stampata dal primo comando. Il secondo apre
+il CAD nativo e lo STEP, divide ciascuna copia in memoria a metà lunghezza e
+salva risposte e misure in `build/oval-witness/solidcraft.json`; non salva i
+modelli dopo il taglio. Nella prova locale ogni metà esponeva otto bordi del
+piano. Per ognuno il tool `measure` ha restituito soltanto `length_mm`: non ha
+esposto tipo ellisse, centro, semiassi o orientamento. Di conseguenza non è
+possibile riusare il controllo rigoroso delle sezioni circolari.
+
+Per una prova distinta dello STEP con FreeCAD 1.1.4 su macOS:
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/curved-section-freecad.py CARTELLA build/oval-witness/freecad.json --oval
+```
+
+Lo script verifica forma e dimensioni della fixture, seleziona il solido 4
+(non è un identificatore generale STEP) e divide ex novo il modello importato.
+Riporta facce, normali e 129 campioni per bordo. Nella prova locale entrambe le
+metà erano valide, ciascuna con una faccia piana e due contorni. I bordi erano
+**BSpline**, non ellissi esatte. Nei campioni gli estremi lungo gli assi della
+sezione erano ±18 e ±13 mm all'esterno, ±17,2 e ±12,2 mm all'interno. Il massimo
+residuo dell'equazione ellittica nominale era circa 1,66 × 10⁻⁶; l'area FreeCAD
+era 75,900894 mm² contro 75,900879 mm² nominali.
+
+I campioni non costituiscono un limite tra punti né provano l'esattezza delle
+curve o la parete minima del solido. Per mostrare la differenza tra misure,
+una ricerca numerica campionata dal punto esterno a parametro 45° alla curva
+ellittica interna nominale dà circa 0,78922 mm, pur essendo la differenza fra
+semiassi 0,8 mm. Non è una certificazione dello spessore minimo normale o globale.
