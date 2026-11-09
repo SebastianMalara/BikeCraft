@@ -25,4 +25,19 @@ Il campo facoltativo `geometry.topology` conserva `omit_top_tube` e `extra_tubes
 
 Passa `changes: {topology: …}` a `project_geometry` via MCP. `changes: {topology: null}` ripristina la configurazione standard. Il comando CLI `geometry` usa la stessa operazione. Gli ospiti aggiuntivi si indicano con il loro ID. I nomi degli ospiti standard sono riservati e i membri vengono risolti dopo i loro ospiti. Il documento e i risultati mantengono l’ordine di inserimento. Un attacco a un tubo assente, un ciclo, due punti coincidenti o uno spessore incompatibile fanno fallire la modifica senza sostituire il progetto valido. Il blocco telaio si applica anche alla topologia.
 
-P81 è parziale. Restano tubi aggiunti curvi o a sezione variabile, attacchi ai forcellini, mixte, altre rimozioni e confronto diretto con BikeCAD Pro. [Tubi aggiuntivi in BikeCAD](https://www.bikecad.ca/extra_tubes) · [Telaio step-through](https://www.bikecad.ca/step_through_frame) · [Telaio mixte](https://www.bikecad.ca/mixte)
+P81 è parziale. Restano tubi aggiunti curvi o a sezione variabile, attacchi fisici ai forcellini, giunzioni mixte, altre rimozioni e confronto diretto con BikeCAD Pro. [Tubi aggiuntivi in BikeCAD](https://www.bikecad.ca/extra_tubes) · [Telaio step-through](https://www.bikecad.ca/step_through_frame) · [Telaio mixte](https://www.bikecad.ca/mixte)
+
+### Mixte nominale con longheroni continui
+
+La [fixture mixte](../../examples/mixte-study.json) omette l'orizzontale
+standard e collega con due tubi cavi rettilinei il 45% dell'asse sterzo ai due
+estremi dell'asse posteriore nominale. Il nuovo ospite `rear_axle` è il segmento
+trasversale centrato sull'asse ruota: frazione 0 a destra (−Y), 0,5 al centro
+e 1 a sinistra (+Y), con lunghezza pari a `rear_old`. È un riferimento
+geometrico, non la superficie o un attacco misurato dei forcellini.
+
+I due longheroni sono corpi distinti con estremità piane. Sono verificati
+centri, lunghezze e volumi nominali, e riapertura del CAD nativo e STEP; non
+sono modellati tagli, giunzioni, saldature, collegamento al tubo sella o
+verifiche di spazio ruota e resistenza. La fixture è di studio, non una
+specifica per costruire il telaio. [Test](../../tests/test_frame_topology.py)

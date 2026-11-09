@@ -1,6 +1,6 @@
 import {bindMessage, localizedOption, plural, text} from "./i18n.js";
 
-const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube"];
+const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle"];
 
 export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   const form = dialog.querySelector("form");
@@ -53,7 +53,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
       const ownId = field.closest(".tube-row").dataset.extraTubeId;
       field.replaceChildren();
       for (const host of hosts) {
-        const option = localizedOption("tube.role." + host, host);
+        const option = localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : "tube.role." + host, host);
         option.disabled = host === "top_tube" && omit.checked;
         field.add(option);
       }

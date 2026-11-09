@@ -222,3 +222,79 @@ async def test_braced_diamond_real_cad_roundtrip(tmp_path):
                         '--out', str(mesh), '--quiet'], check=True, timeout=60)
         objects = {line[2:].strip() for line in mesh.read_text().splitlines() if line.startswith('o ')}
         assert {'top_tube', 'down_tube', 'extra_tube_traverso_diamante'} <= objects
+
+
+MIXTE = FIXTURE.with_name('mixte-study.json')
+
+
+@pytest.mark.parametrize('old', [120, 142, 170])
+def test_mixte_rails_follow_independent_rear_axle_datums_in_both_engines(old):
+    document = json.loads(MIXTE.read_text())
+    document['rear_old'] = old
+    spec = FrameSpec.model_validate(document)
+    python = solve(spec)
+    native = native_runtime.run('frame.solve', {'document': document})
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    rear = python['points']['rear_axle']
+    bottom, top = (python['points'][key] for key in ('head_bottom', 'head_top'))
+    front = [a + .45 * (b - a) for a, b in zip(bottom, top)]
+    for sign, py, rs in zip((-1, 1), python['extra_tubes'], native['extra_tubes']):
+        assert py['start'] == pytest.approx(front)
+        assert py['end'] == pytest.approx([rear[0], sign * old / 2, rear[2]])
+        assert rs['start'] == pytest.approx(py['start'])
+        assert rs['end'] == pytest.approx(py['end'])
+        length = math.dist(front, [rear[0], sign * old / 2, rear[2]])
+        assert py['length_mm'] == pytest.approx(length)
+        assert py['volume_mm3'] == pytest.approx(math.pi * (8**2 - 7.2**2) * length)
+    assert 'top_tube' not in python['tubes']
+    plan = compile_frame(spec)
+    assert {cmd['params'].get('body_name') for cmd in plan['commands']} >= {
+        'extra_tube_longherone_destro', 'extra_tube_longherone_sinistro'}
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_mixte_rails_real_cad_and_step_roundtrip(tmp_path):
+    spec = FrameSpec.model_validate_json(MIXTE.read_text())
+    result = await build_frame(spec, root=tmp_path)
+    folder = Path(result['directory'])
+    frame = solve(spec)
+    rear = frame['points']['rear_axle']
+    h0, h1 = (frame['points'][key] for key in ('head_bottom', 'head_top'))
+    front = [a + .45 * (b - a) for a, b in zip(h0, h1)]
+    validation = json.loads((folder / 'validation.json').read_text())
+    for side, sign in [('destro', -1), ('sinistro', 1)]:
+        name = 'extra_tube_longherone_' + side
+        measure = json.loads((folder / (name + '-measure.json')).read_text())
+        end = [rear[0], sign * spec.rear_old / 2, rear[2]]
+        length = math.dist(front, end)
+        expected = math.pi * (8**2 - 7.2**2) * length
+        assert measure['total']['volume_mm3'] == pytest.approx(expected, rel=.001)
+        body, = measure['bodies']
+        assert body['center_of_mass'] == pytest.approx([(a + b) / 2 for a, b in zip(front, end)], abs=.001)
+        for axis in range(3):
+            unit = (end[axis] - front[axis]) / length
+            radius_extent = 8 * math.sqrt(1 - unit * unit)
+            assert body['bbox']['min'][axis] == pytest.approx(min(front[axis], end[axis]) - radius_extent, abs=.01)
+            assert body['bbox']['max'][axis] == pytest.approx(max(front[axis], end[axis]) + radius_extent, abs=.01)
+        for stage in ('native_roundtrip', 'step_roundtrip'):
+            row, = [row for row in validation[stage]['body_checks'] if row['body'] == name]
+            assert row['closed'] and row['passed']
+
+
+@pytest.mark.asyncio
+async def test_mixte_mcp_roundtrip_preserves_both_rails():
+    env = {**os.environ, 'PYTHONPATH': str(FIXTURE.parents[1] / 'src')}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    fixture = json.loads(MIXTE.read_text())
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            request = {'contract_version': 1, 'operation': 'frame.solve', 'payload': {'document': fixture}}
+            response = await session.call_tool('core_execute', {'request': request})
+            assert not response.isError
+            solved = decode_result(response)
+            assert solved['ok']
+            rails = solved['result']['extra_tubes']
+            assert len(rails) == 2
+            assert [r['end'][1] for r in rails] == pytest.approx([-fixture.get('rear_old', 142)/2, fixture.get('rear_old', 142)/2])

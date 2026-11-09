@@ -7616,12 +7616,14 @@ async function exerciseFrameTopology(page) {
   await end.selectOption('seat_tube');
   await apply.press('Enter');
   await dialog.getByRole('alert').filter({hasText:'due tubi presenti e diversi'}).waitFor();
-  await end.selectOption('down_tube');
+  await end.selectOption('rear_axle');
   assert.equal(await dialog.getByRole('alert').count(),0);
+  assert.match(await dialog.textContent(), /0% destra, 100% sinistra/);
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-frame-topology-mobile.png')});
   const edited = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(edited.effective_geometry.topology.omit_top_tube,true);
+  assert.equal(edited.effective_geometry.topology.extra_tubes[0].end.tube,'rear_axle');
   assert.equal(edited.metrics.standover_mm,null);
   const drawing = page.locator('#drawing');
   const standard = drawing.locator('[data-tube="top_tube"]');
@@ -7640,6 +7642,7 @@ async function exerciseFrameTopology(page) {
   assert.equal(await extra.count(),1);
   await openPanel(page,'panel-tubes','Enter');
   await entry.press('Enter');
+  assert.equal(await dialog.getByLabel('Attacco finale').inputValue(), 'rear_axle');
   await dialog.getByRole('button',{name:'Rimuovi aggiuntivo-1'}).press('Enter');
   await omit.press('Space');
   await editAndReadPreview(page, () => apply.press('Enter'));

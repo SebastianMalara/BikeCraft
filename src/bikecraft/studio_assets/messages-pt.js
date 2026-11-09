@@ -2824,7 +2824,7 @@ export const portuguese = {
   "tube.sectionPosition": "Posição ao longo do tubo",
   "topology.title": "Topologia do quadro",
   "topology.configure": "Configurar topologia",
-  "topology.help": "Posicione tubos retos ao longo dos eixos dos tubos de suporte. Um tubo adicionado também pode servir de suporte. Meça de 0% na fixação inicial a 100% na fixação final.",
+  "topology.help": "Posicione tubos retos ao longo dos eixos dos tubos de suporte. Um tubo adicionado também pode servir de suporte. Meça de 0% na fixação inicial a 100% na fixação final. Eixo traseiro: 0% à direita, 100% à esquerda (largura nominal).",
   "topology.add": "Adicionar tubo",
   "topology.origin": "Onde começa a medição?",
   "topology.originHelp": "O tubo diagonal e o tubo do selim começam no movimento pedaleiro. O tubo da direção começa no bordo inferior e o tubo superior na união com o tubo do selim.",

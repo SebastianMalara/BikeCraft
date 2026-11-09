@@ -1,0 +1,40 @@
+{
+  "name": "Mixte nominale di studio",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": true,
+    "extra_tubes": [
+      {
+        "id": "longherone-destro",
+        "start": {
+          "tube": "head_tube",
+          "fraction": 0.45
+        },
+        "end": {
+          "tube": "rear_axle",
+          "fraction": 0.0
+        },
+        "diameter_mm": 16,
+        "wall_mm": 0.8
+      },
+      {
+        "id": "longherone-sinistro",
+        "start": {
+          "tube": "head_tube",
+          "fraction": 0.45
+        },
+        "end": {
+          "tube": "rear_axle",
+          "fraction": 1.0
+        },
+        "diameter_mm": 16,
+        "wall_mm": 0.8
+      }
+    ]
+  }
+}

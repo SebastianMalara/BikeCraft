@@ -2824,7 +2824,7 @@ export const messages = {
   "tube.sectionPosition": {"it": "Posizione lungo il tubo", "en": "Position along tube"},
   "topology.title": {"it": "Topologia del telaio", "en": "Frame topology"},
   "topology.configure": {"it": "Configura topologia", "en": "Configure topology"},
-  "topology.help": {"it": "Posiziona tubi dritti lungo gli assi dei tubi ospiti. Puoi usare un altro tubo aggiuntivo come ospite. La posizione va dallo 0% all’attacco iniziale al 100% all’attacco finale.", "en": "Place straight tubes along the host tube axes. Another added tube can serve as a host. Measure from 0% at its start anchor to 100% at its end anchor."},
+  "topology.help": {"it": "Posiziona tubi dritti lungo gli assi dei tubi ospiti. Puoi usare un altro tubo aggiuntivo come ospite. La posizione va dallo 0% all’attacco iniziale al 100% all’attacco finale. Per l’asse posteriore: 0% destra, 100% sinistra (OLD nominale).", "en": "Place straight tubes along the host tube axes. Another added tube can serve as a host. Measure from 0% at its start anchor to 100% at its end anchor. For the rear axle: 0% right, 100% left (nominal OLD)."},
   "topology.add": {"it": "Aggiungi tubo", "en": "Add tube"},
   "topology.origin": {"it": "Da dove parte la misura?", "en": "Where does the measurement start?"},
   "topology.originHelp": {"it": "Obliquo e piantone partono dal movimento, lo sterzo dal bordo inferiore e l’orizzontale dal giunto sul piantone.", "en": "The down tube and seat tube start at the bottom bracket, the head tube at its lower edge and the top tube at the seat tube joint."},

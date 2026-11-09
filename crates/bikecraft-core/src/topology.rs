@@ -4,7 +4,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const STANDARD_HOSTS: [&str; 4] = ["seat_tube", "head_tube", "top_tube", "down_tube"];
+const STANDARD_HOSTS: [&str; 5] = [
+    "seat_tube",
+    "head_tube",
+    "top_tube",
+    "down_tube",
+    "rear_axle",
+];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +120,20 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
+                if anchor.tube == "rear_axle" {
+                    let rear = frame["points"]["rear_axle"]
+                        .as_array()
+                        .ok_or_else(|| CoreError::geometry("Missing rear axle"))?;
+                    return Ok([
+                        rear[0]
+                            .as_f64()
+                            .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
+                        spec.rear_old * (anchor.fraction - 0.5),
+                        rear[2]
+                            .as_f64()
+                            .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
+                    ]);
+                }
                 if let Some(&(start, end)) = axes.get(anchor.tube.as_str()) {
                     return Ok(std::array::from_fn(|i| {
                         start[i] + (end[i] - start[i]) * anchor.fraction
