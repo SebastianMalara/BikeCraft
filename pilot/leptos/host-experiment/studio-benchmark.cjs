@@ -78,6 +78,14 @@ async function measure(browser, embedded, sample) {
     page.on('request', request => requests.push(new URL(request.url()).pathname));
     await page.addInitScript(() => {
       document.addEventListener('bikecraft:preview', event => { window.__sleeveBenchmarkPreview = event.detail; });
+      // Main-thread blocking (long tasks, >50 ms) and slow interactions (Event Timing, >=16 ms).
+      window.__fluidity = {long: [], events: []};
+      try {
+        new PerformanceObserver(list => { for (const entry of list.getEntries()) window.__fluidity.long.push([entry.startTime, entry.duration]); })
+          .observe({type: 'longtask', buffered: true});
+        new PerformanceObserver(list => { for (const entry of list.getEntries()) if (entry.interactionId) window.__fluidity.events.push([entry.startTime, entry.duration]); })
+          .observe({type: 'event', durationThreshold: 16, buffered: true});
+      } catch (error) { window.__fluidity.unsupported = String(error); }
     });
     const snapshot = () => page.evaluate(() => {
       const {document: project, svg} = window.__sleeveBenchmarkPreview;
@@ -90,6 +98,7 @@ async function measure(browser, embedded, sample) {
     const studio_ready_ms = elapsed(startup);
     if (embedded) await page.waitForFunction(() => document.documentElement.dataset.leptosSleeve === 'ready');
     const editor_ready_ms = elapsed(startup);
+    const readyAt = await page.evaluate(() => performance.now());
     const initial_memory = memory ? await measureMemory(page) : null;
     const initial = await snapshot();
     assert.equal(initial.project.geometry[sleeveKey] ?? null, null, 'initial sleeve must be absent');
@@ -158,6 +167,19 @@ async function measure(browser, embedded, sample) {
     const after_memory = memory ? await measureMemory(page) : null;
     const flat = (prefix, value) => Object.fromEntries(Object.entries(value)
       .filter(([key]) => key !== 'parts').map(([key, bytes]) => [prefix + '_' + key, bytes]));
+    await page.waitForTimeout(200);
+    const fluidity = await page.evaluate(ready => {
+      const f = window.__fluidity;
+      if (f.unsupported) throw new Error('Long task or Event Timing unsupported: ' + f.unsupported);
+      const sum = list => list.reduce((total, [, duration]) => total + duration, 0);
+      const startup = f.long.filter(([start]) => start < ready), flow = f.long.filter(([start]) => start >= ready);
+      const events = f.events.filter(([start]) => start >= ready);
+      return {
+        startup_long_task_count: startup.length, startup_long_task_ms: sum(startup),
+        flow_long_task_count: flow.length, flow_long_task_ms: sum(flow),
+        flow_slow_interaction_count: events.length, flow_max_interaction_ms: Math.max(0, ...events.map(([, duration]) => duration)),
+      };
+    }, readyAt);
     const pilot_transfer_bytes = await page.evaluate(assets => performance.getEntriesByType('resource')
       .filter(item => assets.includes(new URL(item.name).pathname))
       .reduce((sum, item) => sum + item.transferSize, 0), pilotAssets);
@@ -169,7 +191,7 @@ async function measure(browser, embedded, sample) {
       sample, kind: embedded ? 'leptos' : 'standard',
       breakdown: memory ? {initial: initial_memory.parts, after_ten_edit_undo: after_memory.parts} : undefined,
       metrics: memory ? {...flat('initial', initial_memory), ...flat('after', after_memory)} :
-        {studio_ready_ms, editor_ready_ms, open_ms, invalid_ms, apply_ms, undo_ms, pilot_transfer_bytes},
+        {studio_ready_ms, editor_ready_ms, open_ms, invalid_ms, apply_ms, undo_ms, ...fluidity, pilot_transfer_bytes},
       outputs: Object.fromEntries(Object.entries({initial, accepted, restored})
         .map(([phase, result]) => [phase, sha(JSON.stringify(result))])),
     };
@@ -208,7 +230,7 @@ async function measure(browser, embedded, sample) {
   }
   // Paired Leptos − standard difference per sample (rows are pushed standard/leptos in either order).
   const paired = {};
-  if (memory) for (const metric of Object.keys(rows[0].metrics)) {
+  for (const metric of Object.keys(rows[0].metrics)) {
     const differences = [];
     for (let n = 1; n <= samples; n++) {
       const pair = rows.filter(row => row.sample === n);
@@ -221,7 +243,7 @@ async function measure(browser, embedded, sample) {
     mode: memory ? 'memory' : 'timing',
     sleeve: lower ? 'lower' : 'upper',
     scope: memory ? 'Chromium measureUserAgentSpecificMemory estimate for the page and associated workers, not total OS memory. Bytes are split only by the attribution Chromium reports: page (Window only), worker (core-worker.js only), mixed (several scopes) and unattributed; a worker figure is what Chromium attributes, not the Worker total. Fresh browser per sample, initial and after ten edit/undo cycles. Transfer bytes are not memory.' :
-      'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
+      'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Long tasks (>50 ms) and Event Timing interactions (>=16 ms) are counted from the first paint-ready mark; startup ones are kept apart; both include automation effects and are not a frame-rate or INP score. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
     conditions: {
       revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
       dirty: !!execFileSync('git', ['status', '--porcelain'], {cwd: root, encoding: 'utf8'}).trim(),
@@ -239,7 +261,7 @@ async function measure(browser, embedded, sample) {
       viewport: [1366, 768], locale: 'it-IT', order: 'alternating per pair',
       ...(memory ? {browser_flag: 'ForceEagerMeasureMemory'} : {}),
     },
-    summary, ...(memory ? {paired_leptos_minus_standard: paired} : {}), rows,
+    summary, paired_leptos_minus_standard: paired, rows,
   };
   const suffix = lower ? '-lower' : '';
   const out = path.join(root, 'build/leptos-pilot', memory ? `embedded-memory${suffix}.json` : `embedded-comparison${suffix}.json`);
