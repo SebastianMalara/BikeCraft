@@ -1360,6 +1360,12 @@ def main():
         previews.append({'label':f'rear-gap-{label}-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'), 'reference_engine':'rust-native'})
     annotated = by_label['drawing-annotations']['result']['document']
+    review_document = copy.deepcopy(documents['assembly_flat'])
+    review_document['fenders'] = {'rear':{'fixed_inner_radius_mm':320}}
+    review_document['rack'] = {'deck_height_mm':315}
+    review_document['accessories'] = [{'id':'cage','count':1,'equipment':'cage'}]
+    previews.append({'label':'project-review-side','document':review_document,'view':'side',
+                     'reference':native_preview(review_document,'side'), 'reference_engine':'rust-native'})
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
                      'reference':native_preview(annotated,'side'), 'reference_engine':'rust-native'})
     painted = by_label['appearance-assembly']['result']['document']

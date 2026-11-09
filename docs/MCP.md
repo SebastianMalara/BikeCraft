@@ -32,6 +32,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `catalog_sources` | nessuno | Fonti e criteri di cura |
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |
 | `geometry_import_csv` | testo CSV, mappa colonne, riga, separatore | Spec, campi importati e default espliciti |
+| `project_review` | document | Elenca gli stessi controlli da rivedere mostrati in Studio, con codici e riferimenti stabili. [Perimetro](specs/studio-ux.md#controlli-di-studio-da-cli-e-mcp) |
 | `project_archive_save` | document | Archiviazione locale idempotente, con nome, tipo, data e identificatore della revisione. [Contratto](specs/project-archive.md) |
 | `project_archive_list` | query, limit, before facoltativi | Metadati filtrati per nome, dal più recente, con cursore per la pagina successiva. |
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
@@ -40,7 +41,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_task_change_stem` | document, parameters, context, archive facoltativo | Propone il cambio di attacco manubrio e verifica lunghezza, angolo e spostamento del morsetto. |
 | `project_task_check_cage` | document, parameters, context, archive facoltativo | Verifica l’allineamento nominale di un portaborraccia rispetto agli attacchi. |
 | `project_task_import_yoke` | document, parameters, step_base64, context, archive facoltativo | Importa e misura uno yoke STEP in SolidCraft isolato. |
-| `project_task_mount_supplied_accessory` | document, kind, parameters, target, step_base64 | Verifica quote e hash di una gabbia o di un adattatore STEP fornito, lo posiziona in uno studio CAD separato e conserva il file sorgente. [Contratto](harnesses/project-tasks.md#gabbia-o-adattatore-step-fornito-dallutente) |
+| `project_task_mount_supplied_accessory` | document, kind, parameters, target, step_base64, corridor_check facoltativo | Verifica quote e hash di una gabbia o di un adattatore STEP fornito, lo posiziona in uno studio CAD separato e conserva il file sorgente. Può verificare il cilindro di approccio nominale di un boss dichiarato. [Contratto](harnesses/project-tasks.md#gabbia-o-adattatore-step-fornito-dallutente) |
 | `project_task_mount_supplied_yoke` | document, parameters, target, step_base64, chainring_id, check_rear_tire, check_crank_arms, check_crank_sweep e check_chainstay_crank_sweep facoltativi | Verifica e posiziona uno STEP fornito. Può confrontarlo con la corona dichiarata, lo pneumatico posteriore e le pedivelle modellate nella posa salvata o sul giro completo. Il giro può essere confrontato anche con i foderi bassi espliciti. [Contratto](harnesses/project-tasks.md#yoke-step-fornito-dallutente) |
 | `project_task_mount_catalog_reference` | document, component_id, target facoltativo | Inserisce uno STEP del catalogo in una copia CAD allineata al datum. Restituisce STEP, SolidCraft, rapporto e licenza. [Contratto](harnesses/project-tasks.md#riferimento-step-del-catalogo) |
 | `project_task_get` | revision, include_step facoltativo | Riapre un rapporto di task e può restituire lo STEP originale. [Contratto](harnesses/project-tasks.md) |

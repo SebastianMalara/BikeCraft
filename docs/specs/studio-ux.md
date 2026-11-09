@@ -962,3 +962,19 @@ dei controlli da rivedere mantiene testo e icona proporzionati. I pulsanti
 mantengono i nomi accessibili e le icone decorative restano nascoste
 all’albero di accessibilità. Il test verifica scala, persistenza, focus e
 reflow a 390, 720 e 1366 CSS px e con zoom Chrome effettivo al 200%.
+
+### Controlli di Studio da CLI e MCP
+
+`bikecraft project-review progetto.json` e il tool MCP `project_review`
+restituiscono lo stesso rapporto dell’anteprima di Studio. Il rapporto è
+di sola lettura. Ogni voce ha un codice `kind` e, quando serve, un
+`subject` che identifica il lato, il fodero o l’attacco. Studio traduce
+i codici e mantiene le azioni per raggiungere il controllo.
+
+Il rapporto copre il diametro dell’asse forcella mancante, i boss della
+gabbia, le sovrapposizioni nominali già mostrate per parafanghi,
+portapacchi, foderi e trasmissione e la sovrapposizione in vista laterale con la
+ruota posteriore. Un elenco vuoto indica l’assenza di rilievi in questo
+insieme di controlli. La parità del rapporto viene verificata fra nativo e
+WebAssembly. Il riferimento Python storico resta fuori da questo nuovo
+contratto di presentazione.

@@ -1162,6 +1162,12 @@ def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "sid
 
 
 @mcp.tool()
+def project_review(document: dict) -> dict:
+    """Return Studio's read-only review findings for the saved project. An empty list is not a fit check."""
+    return native_runtime.preview(document)["project_review"]
+
+
+@mcp.tool()
 def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side",
                     chainline: Literal["active", "mean"] | None = None) -> dict:
     """Render the project as SVG. The top view can include the active or mean chainline."""

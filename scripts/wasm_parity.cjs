@@ -330,7 +330,10 @@ async function main() {
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
       if (!r.ok || r.engine?.id !== 'rust-wasm' || r.contract_version !== 1) throw Error(`${c.label}: invalid preview envelope`);
-      const actual={...r.result}, expected={...c.reference}; delete actual.svg; delete expected.svg; compare(actual,expected,[c.label]);
+      const actual={...r.result}, expected={...c.reference}; delete actual.svg; delete expected.svg;
+      // Studio's review report is compared with the native presentation engine.
+      if (c.reference_engine === 'python-reference') delete actual.project_review;
+      compare(actual,expected,[c.label]);
     }
     for (let i=0;i<cases.sheets.length;i++) {
       const c=cases.sheets[i], actual=result.sheets[i], expected=structuredClone(c.native);

@@ -3285,40 +3285,29 @@ function syncBoardMetrics(result) {
 }
 
 function syncProjectChecks(result, reset) {
-  const checks = [];
-  if (result.front_hub_fit === "matched_old_only") {
-    checks.push({label:"projectChecks.axle", target:"#front-end-fork_axle_diameter_mm"});
-  }
-  for (const [side, fender] of Object.entries(result.fenders?.sides ?? {})) {
-    if (fender.shell_clearance.status === "overlap") {
-      checks.push({label:"projectChecks.fender", part:"fender." + side, target:"#fender-" + side});
+  const checks = (result.project_review?.findings ?? []).flatMap(({kind, subject}) => {
+    switch (kind) {
+      case "fork_axle_diameter_missing":
+        return [{label:"projectChecks.axle", target:"#front-end-fork_axle_diameter_mm"}];
+      case "fender_tire_overlap":
+        return [{label:"projectChecks.fender", part:"fender." + subject, target:"#fender-" + subject}];
+      case "rack_overlap":
+        return [{label:"projectChecks.rack", target:"#rack-open"}];
+      case "cage_boss_count":
+      case "cage_boss_misalignment":
+        return [{
+          label:kind === "cage_boss_count" ? "projectChecks.cageNeedsBosses" : "projectChecks.cageMisaligned",
+          mountId:subject,
+          target:`#accessory-list button[data-mount="${CSS.escape(subject)}"]`,
+        }];
+      case "stay_drivetrain_overlap":
+        return [{label:"projectChecks.rearDrivetrain", part:"rear.part." + subject, stay:subject}];
+      case "rear_wheel_side_overlap":
+        return [{label:"projectChecks.rearGap", part:rearGapBodies.get(subject), target:"#field-rear_wheel_gap"}];
+      default:
+        return [];
     }
-  }
-  if (Object.values(result.rack?.clearance ?? {}).some(row => row.status === "overlap")) {
-    checks.push({label:"projectChecks.rack", target:"#rack-open"});
-  }
-  for (const mount of result.accessories?.mounts ?? []) {
-    if (mount.equipment_status !== "incompatible") continue;
-    checks.push({
-      label:mount.bosses.length < 2 ? "projectChecks.cageNeedsBosses" : "projectChecks.cageMisaligned",
-      mountId:mount.id,
-      target:`#accessory-list button[data-mount="${CSS.escape(mount.id)}"]`,
-    });
-  }
-  const drivetrainEnvelopes = new Set(["chainring_pitch_proxy", "crank_proxy", "crank_sweep",
-    "sprocket_outer_envelope", "chainring_bolt_sweep"]);
-  const stayIds = new Set(["chain_left", "chain_drive", "seat_left", "seat_drive"]);
-  const affectedStays = new Set((result.rear_triangle?.clearance?.rows ?? [])
-    .filter(row => row.status === "overlap" && drivetrainEnvelopes.has(row.target_kind) && stayIds.has(row.stay_id))
-    .map(row => row.stay_id));
-  for (const stay of affectedStays) {
-    checks.push({label:"projectChecks.rearDrivetrain", part:"rear.part." + stay, stay});
-  }
-  const rearGap = result.controls.rear_wheel_gap_detail;
-  const limitingBody = rearGapBodies.get(rearGap?.limiting_body);
-  if (limitingBody && rearGap.rear_wheel_gap_mm < -(rearGap.outline_error_bound_mm ?? 0)) {
-    checks.push({label:"projectChecks.rearGap", part:limitingBody, target:"#field-rear_wheel_gap"});
-  }
+  });
   projectChecks.hidden = reviewProjectChecks.hidden = checks.length === 0;
   if (reset || projectChecks.hidden) projectChecks.open = false;
   if (projectChecks.hidden && document.activeElement === reviewProjectChecks) $("#status").focus({preventScroll:true});

@@ -2144,7 +2144,80 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["project_review"] = project_review(&result);
     Ok(result)
+}
+
+fn project_review(preview: &Value) -> Value {
+    let mut findings = Vec::new();
+    if preview["front_hub_fit"] == "matched_old_only" {
+        findings.push(json!({"kind":"fork_axle_diameter_missing"}));
+    }
+    if let Some(sides) = preview["fenders"]["sides"].as_object() {
+        for (side, fender) in sides {
+            if fender["shell_clearance"]["status"] == "overlap" {
+                findings.push(json!({"kind":"fender_tire_overlap","subject":side}));
+            }
+        }
+    }
+    if preview["rack"]["clearance"]
+        .as_object()
+        .is_some_and(|rows| rows.values().any(|row| row["status"] == "overlap"))
+    {
+        findings.push(json!({"kind":"rack_overlap"}));
+    }
+    if let Some(mounts) = preview["accessories"]["mounts"].as_array() {
+        for mount in mounts
+            .iter()
+            .filter(|mount| mount["equipment_status"] == "incompatible")
+        {
+            let kind = if mount["bosses"]
+                .as_array()
+                .is_some_and(|bosses| bosses.len() < 2)
+            {
+                "cage_boss_count"
+            } else {
+                "cage_boss_misalignment"
+            };
+            findings.push(json!({"kind":kind,"subject":mount["id"]}));
+        }
+    }
+    if let Some(rows) = preview["rear_triangle"]["clearance"]["rows"].as_array() {
+        let mut affected = Vec::new();
+        for row in rows {
+            let stay = row["stay_id"].as_str().unwrap_or_default();
+            let target = row["target_kind"].as_str().unwrap_or_default();
+            if row["status"] == "overlap"
+                && matches!(
+                    stay,
+                    "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
+                )
+                && matches!(
+                    target,
+                    "chainring_pitch_proxy"
+                        | "crank_proxy"
+                        | "crank_sweep"
+                        | "sprocket_outer_envelope"
+                        | "chainring_bolt_sweep"
+                )
+                && !affected.contains(&stay)
+            {
+                affected.push(stay);
+                findings.push(json!({"kind":"stay_drivetrain_overlap","subject":stay}));
+            }
+        }
+    }
+    let gap = &preview["controls"]["rear_wheel_gap_detail"];
+    if let Some(body @ ("seat_tube" | "bb_shell")) = gap["limiting_body"].as_str() {
+        let error_bound = gap["outline_error_bound_mm"].as_f64().unwrap_or(0.);
+        if gap["rear_wheel_gap_mm"]
+            .as_f64()
+            .is_some_and(|gap| gap < -error_bound)
+        {
+            findings.push(json!({"kind":"rear_wheel_side_overlap","subject":body}));
+        }
+    }
+    json!({"scope":"nominal_study_model","findings":findings})
 }
 
 #[cfg(test)]

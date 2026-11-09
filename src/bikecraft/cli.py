@@ -395,6 +395,8 @@ def _main():
     p=sub.add_parser('mass-properties',help='Add or edit declared mass records')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
+    p=sub.add_parser('project-review',help='List the same study-model findings shown in Studio')
+    p.add_argument('spec',type=Path)
     p=sub.add_parser('front-stack-check',help='Report axial steerer reach and request missing headset measurements')
     p.add_argument('spec',type=Path)
     p.add_argument('--measurements',type=json.loads,help='JSON with measured lower/upper headset stack and available steerer')
@@ -851,6 +853,8 @@ def _main():
         if args.document: result=result['document']
     elif args.command=='component-inspect':
         result=native_runtime.run('component.inspect',{'document':json.loads(args.spec.read_text())})
+    elif args.command=='project-review':
+        result=native_runtime.preview(json.loads(args.spec.read_text()))['project_review']
     elif args.command in ('assembly-solve','assembly-build'):
         payload=json.loads(args.spec.read_text())
         result=(native_runtime.run('assembly.solve',{'document':payload}) if args.command=='assembly-solve'
