@@ -76,6 +76,11 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#38**. La wheel installata offline verifica lo scambio cifrato tra Studio, CLI e MCP, con prove di chiave errata e file alterato. Il rapporto registra gli esiti senza credenziali. [Prove](core-wasm-studio.md)
 - **#3**. CLI e MCP verificano una stazione interna dichiarata su copie temporanee di un tubo tondo rettilineo rastremato in SolidCraft e STEP. La prova misura i due lati della sezione e verifica che il fascicolo originale resti invariato. Lo spessore minimo globale resta aperto. [Contratto](advanced-tubing.md)
 
+- **#3**. Per due contorni ellittici concentrici il motore calcola il minimo in una sezione piana. Il minimo sul tratto richiede una sezione costante su un percorso piano. Restano fuori loft CAD e parete normale alla superficie 3D. [Contratto](advanced-tubing.md)
+- **#6**. Il preset generico per la forcella sospesa trasferisce corsa e quote e conserva la compressione se valida. La proposta segnala la sostituzione del binding forcella. I cataloghi e i preset di studio hanno rapporti di copertura distinti. [Libreria](component-library.md) · [Catalogo](../CATALOGO.md)
+- **#11 e #14**. Il controllo facoltativo della capsula distingue cilindro e calotte sull’accessorio fornito. Il Flat Mount posteriore ha prove CAD separate per quota A e spessore presso le sedi rondella. Sono controlli su modelli e datumi dichiarati. [Accessori](accessory-mounts.md) · [Freni](disc-brake-assembly.md)
+- **#18**. Il riepilogo Studio porta agli ingombri del fodero o ponticello interessato da sovrapposizioni con lo pneumatico posteriore. Il controllo usa l’inviluppo nominale già calcolato. [Flusso](studio-ux.md#sovrapposizioni-nominali-tra-gomma-e-carro)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
