@@ -31,6 +31,43 @@ def checks(result):
     return {row['id']: row for row in result['checks']}
 
 
+def test_published_uci_thresholds_and_source_by_edition():
+    # Primary Part I editions E0226 and E0726, pp. 73–75 and 81–82.
+    limits = {
+        'overall_length': ('1.3.012', 'mm', None, 1850),
+        'overall_width': ('1.3.012', 'mm', None, 500),
+        'saddle_tip_x': ('1.3.013', 'mm', None, 0),
+        'saddle_angle': ('1.3.014', 'deg', -9, 9),
+        'bb_height': ('1.3.015', 'mm', 240, 300),
+        'front_center': ('1.3.016', 'mm', 540, 650),
+        'rear_center': ('1.3.016', 'mm', 350, 500),
+        'fork_inside': ('1.3.017', 'mm', None, 115),
+        'rear_triangle_inside': ('1.3.017', 'mm', None, 145),
+        'front_diameter': ('1.3.018', 'mm', 550, 700),
+        'rear_diameter': ('1.3.018', 'mm', 550, 700),
+        'front_rim_height': ('1.3.018', 'mm', None, 65),
+        'rear_rim_height': ('1.3.018', 'mm', None, 65),
+        'bar_width': ('1.3.022', 'mm', 400, None),
+        'hood_inner_gap': ('1.3.022', 'mm', 280, None),
+        'lever_angle': ('1.3.022', 'deg', None, 10),
+    }
+    spokes = {
+        'front_spoke_count': ('1.3.018', 'count', 12, None),
+        'rear_spoke_count': ('1.3.018', 'count', 12, None),
+        'front_spoke_section_max': ('1.3.018', 'mm', None, 10),
+        'rear_spoke_section_max': ('1.3.018', 'mm', None, 10),
+    }
+    for profile, date, filename, expected in (
+        (PROFILE, '2026-02-01', '1-GEN-20260201-E.pdf', limits),
+        (OCTOBER_PROFILE, '2026-10-19', '1-GEN-20261019-E.pdf', {**limits, **spokes}),
+    ):
+        result = report(fixture(), profile=profile)
+        assert (result['profile'], result['edition'], result['event']) == (profile, date, 'road_mass_start')
+        assert result['source'].endswith('/' + filename)
+        assert {key: (row['article'], row['unit'], row['min'], row['max'])
+                for key, row in checks(result).items()} == expected
+
+
 def test_grounded_axes_and_mounted_tires():
     document = fixture(FIXTURES / 'assembly_flat.json')
     wheels = document['wheels']
