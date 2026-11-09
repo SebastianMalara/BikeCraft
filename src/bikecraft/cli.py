@@ -155,7 +155,7 @@ def _main():
     p.add_argument('manifest',type=Path)
     p=sub.add_parser('sheet-batch',help='Export one drawing per project in a ZIP archive')
     p.add_argument('source',type=Path,help='JSON manifest or folder of project JSON files')
-    p.add_argument('--format',choices=['svg','pdf'],default='svg')
+    p.add_argument('--format',choices=['svg','pdf','pdf-a4'],default='svg')
     p.add_argument('--view',choices=['side','top','cockpit'],help='Drawing view for folder input')
     p.add_argument('--paper',choices=['a4','a3','letter'],help='Sheet format for folder input')
     p.add_argument('--orientation',choices=['landscape','portrait'],help='Sheet orientation for folder input')
@@ -501,7 +501,7 @@ def _main():
     p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,required=True)
     p=sub.add_parser('frame-bag-template',help='Export the saved nominal frame bag outline at 1:1')
     p.add_argument('spec',type=Path)
-    p.add_argument('--format',choices=['svg','pdf'],default='svg')
+    p.add_argument('--format',choices=['svg','pdf','pdf-a4'],default='svg')
     p=sub.add_parser('cables',help='Edit cable fittings and centerlines')
     p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('rack',help='Edit or remove a rear rack')
@@ -839,8 +839,11 @@ def _main():
                                    args.uncertainty_mm, args.evidence)
     elif args.command=='frame-bag-template':
         document=json.loads(args.spec.read_text())
-        if args.format=='pdf': _write_binary(native_runtime.run('studio.frame_bag_pdf',{'document':document}))
-        else: print(native_runtime.run('project.frame_bag_template',{'document':document})['svg'])
+        if args.format == 'svg':
+            print(native_runtime.run('project.frame_bag_template', {'document': document})['svg'])
+        else:
+            paper = 'a4' if args.format == 'pdf-a4' else 'full'
+            _write_binary(native_runtime.run('studio.frame_bag_pdf', {'document': document, 'paper': paper}))
         return
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]

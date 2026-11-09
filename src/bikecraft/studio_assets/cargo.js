@@ -32,6 +32,7 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
   const summary = panel.querySelector("#cargo-summary");
   const bagTemplate = panel.querySelector("#frame-bag-template");
   const exportButton = bagTemplate.querySelector("#frame-bag-template-export");
+  const pdfPaper = bagTemplate.querySelector("#frame-bag-pdf-paper");
   const pdfButton = bagTemplate.querySelector("#frame-bag-pdf-export");
   const exportError = bagTemplate.querySelector('[role="alert"]');
   const panniersPanel = panel.querySelector("#panniers-panel");
@@ -67,6 +68,7 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
     bagTemplate.hidden = !solved?.frame_bag;
     exportButton.disabled = !ready || busy || exporting;
     pdfButton.disabled = !ready || busy || exporting;
+    pdfPaper.disabled = pdfButton.disabled;
     for (const [kind, dialog] of Object.entries(dialogs)) {
       const enabled = ready && (kind === "frame_bag" || rack);
       entry[kind].disabled = !enabled;
@@ -211,7 +213,7 @@ export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
       exporting = true;
       exportError.hidden = true;
       updateButtons();
-      try { await exportBag(format); }
+      try { await exportBag(format, format === "pdf" && pdfPaper.value === "a4"); }
       catch (error) { exportError.textContent = error.message; exportError.hidden = false; }
       finally {
         exporting = false;

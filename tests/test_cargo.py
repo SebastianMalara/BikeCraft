@@ -309,6 +309,21 @@ async def test_frame_bag_pdf_is_vector_custom_page_shared_by_cli_mcp(tmp_path):
         await session.initialize()
         response=await session.call_tool('frame_bag_template_pdf',{'document':document})
         assert not response.isError and decode_result(response)==result
+        tiled = native_runtime.run('studio.frame_bag_pdf', {'document': document, 'paper': 'a4'})
+        response = await session.call_tool('frame_bag_template_pdf', {'document': document, 'paper': 'a4'})
+        assert not response.isError and decode_result(response) == tiled
+    a4_pdf = base64.b64decode(tiled['content_base64'], validate=True)
+    assert b'/Subtype /Image' not in a4_pdf
+    assert tiled['pages'] == tiled['rows'] * tiled['columns'] > 1
+    assert [tiled['width_mm'], tiled['height_mm'], tiled['overlap_mm']] == [210, 297, 10]
+    boxes = re.findall(rb'/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]', a4_pdf)
+    assert len(boxes) == tiled['pages']
+    for box in boxes:
+        assert [float(x) * 25.4 / 72 for x in box] == pytest.approx([210, 297], abs=0.01)
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'frame-bag-template', str(source), '--format', 'pdf-a4']
+    assert subprocess.check_output(cli) == a4_pdf
+    with pytest.raises(native_runtime.NativeCoreError, match='Expected full or a4'):
+        native_runtime.run('studio.frame_bag_pdf', {'document': document, 'paper': 'letter'})
     too_large=native_runtime.run('assembly.cargo',{'document':frame,'changes':{'frame_bag':{
         'outline_mm':[[-1100,100],[1100,100],[1100,200],[-1100,200]]}}})['document']
     assert native_runtime.run('project.frame_bag_template',{'document':too_large})['width_mm']>2000

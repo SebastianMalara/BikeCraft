@@ -83,7 +83,7 @@ async function fileEncoder() {
 async function exportFile(operation, payload) {
   const module = await fileEncoder();
   try {
-    if (operation === "studio.frame_bag_pdf") return module.encode_bag_pdf(JSON.stringify(payload.page));
+    if (operation === "studio.frame_bag_pdf") return module.encode_bag_pdf(JSON.stringify(payload.page), payload.a4 === true);
     if (operation === "studio.gif") return module.encode_gif(JSON.stringify(payload.frames), JSON.stringify(payload.settings));
     if (operation === "studio.raster") return module.encode_raster(payload.svg, JSON.stringify(payload.settings));
     if (operation === "studio.dxf") {

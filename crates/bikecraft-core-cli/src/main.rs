@@ -65,18 +65,35 @@ fn dxf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
 
 fn bag_pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    if !payload
-        .as_object()
-        .is_some_and(|o| o.len() == 1 && o.contains_key("document"))
-    {
+    let Some(fields) = payload.as_object() else {
         return Err(CoreError::new(
             "validation_error",
             "/payload",
-            "Expected only document",
+            "Expected document and optional paper",
+        ));
+    };
+    if fields.keys().any(|key| key != "document" && key != "paper") {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected document and optional paper",
         ));
     }
-    let request =
-        json!({"contract_version":1,"operation":"project.frame_bag_template","payload":payload});
+    let document = fields
+        .get("document")
+        .ok_or_else(|| CoreError::new("validation_error", "/payload/document", "Field required"))?;
+    let a4 = match fields.get("paper").map(Value::as_str) {
+        None | Some(Some("full")) => false,
+        Some(Some("a4")) => true,
+        _ => {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/paper",
+                "Expected full or a4",
+            ))
+        }
+    };
+    let request = json!({"contract_version":1,"operation":"project.frame_bag_template","payload":{"document":document}});
     let response = execute_json_bytes(&serde_json::to_vec(&request).unwrap(), resources);
     if response["ok"] != true {
         let e = &response["errors"][0];
@@ -100,6 +117,16 @@ fn bag_pdf_payload(payload: &Value, resources: &Resources) -> CoreResult<Value> 
                 .unwrap(),
         ],
     };
+    if a4 {
+        let (pdf, [columns, rows]) = bikecraft_sheet_pdf::encode_bag_a4(&sheet)
+            .map_err(|message| CoreError::new("pdf_export_error", "/payload/document", message))?;
+        return Ok(json!({
+            "content_type":"application/pdf", "filename":"frame-bag-template-a4.pdf",
+            "content_base64":STANDARD.encode(pdf), "width_mm":210, "height_mm":297,
+            "pages":columns * rows, "columns":columns, "rows":rows, "overlap_mm":10,
+            "scope":"nominal_outline",
+        }));
+    }
     let pdf = bikecraft_sheet_pdf::encode_bag_template(sheet).map_err(|_| {
         CoreError::new(
             "pdf_export_error",

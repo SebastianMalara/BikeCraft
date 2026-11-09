@@ -1056,8 +1056,13 @@
       <p id="rack-load-hint" data-l10n="cargo.load.requiresRack">Configura un portapacchi per aggiungere il carico.</p>
       <div id="cargo-summary" hidden></div>
       <div id="frame-bag-template" hidden>
+        <label for="frame-bag-pdf-paper" data-l10n="cargo.bag.pdfPaper">Formato PDF</label>
+        <select id="frame-bag-pdf-paper">
+          <option value="full" data-l10n="cargo.bag.pdfFull">Pagina unica</option>
+          <option value="a4" data-l10n="cargo.bag.pdfA4">Fogli A4 da unire</option>
+        </select>
         <button id="frame-bag-pdf-export" type="button" aria-describedby="frame-bag-pdf-help" data-l10n="cargo.bag.pdfExport">Scarica PDF 1:1</button>
-        <p id="frame-bag-pdf-help" data-l10n="cargo.bag.pdfHelp">Pagina personalizzata; stampa al 100% e controlla il segmento da 100 mm. Per più fogli usa la funzione poster del lettore PDF.</p>
+        <p id="frame-bag-pdf-help" data-l10n="cargo.bag.pdfHelp">Stampa al 100% e misura il segmento da 100 mm. Nei fogli A4 allinea le croci delle pagine vicine.</p>
         <button id="frame-bag-template-export" type="button" aria-describedby="frame-bag-template-help" data-l10n="cargo.bag.templateExport">Scarica sagoma SVG 1:1</button>
         <p id="frame-bag-template-help" data-l10n="cargo.bag.templateHelp">Esporta la sagoma salvata. Stampa al 100% e verifica il segmento da 100 mm. Il contorno descrive l’ingombro nominale della borsa.</p>
         <p id="frame-bag-template-error" class="dialog-error" role="alert" hidden></p>

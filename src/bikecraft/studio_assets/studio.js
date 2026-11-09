@@ -672,7 +672,7 @@ const cargo = bindCargo({
   dialogs: {frame_bag: $("#frame-bag-dialog"), rack_load: $("#rack-load-dialog")},
   apply: (changes, onSuccess, onError) => commitProjectEdit(
     "assembly.cargo", {changes}, {id:"cargo.updated"}, onSuccess, onError),
-  exportBag: async (format) => {
+  exportBag: async (format, a4) => {
     const document = documentState;
     try {
       const result = await core.request(++revision, {
@@ -680,10 +680,10 @@ const cargo = bindCargo({
       });
       if (document !== documentState) throw new Error(text("frameEvidence.projectChanged"));
       if (format === "pdf") {
-        if ([result.width_mm, result.height_mm].some(value => value < 100 || value > 2000)) throw new Error(text("cargo.bag.pdfTooLarge"));
-        const pdf = await core.request(++revision, {operation:"studio.frame_bag_pdf", payload:{page:{svg:result.svg,page_mm:[Number(result.width_mm.toFixed(6)),Number(result.height_mm.toFixed(6))]}}, resultOnly:true});
+        if (!a4 && [result.width_mm, result.height_mm].some(value => value < 100 || value > 2000)) throw new Error(text("cargo.bag.pdfTooLarge"));
+        const pdf = await core.request(++revision, {operation:"studio.frame_bag_pdf", payload:{a4,page:{svg:result.svg,page_mm:[Number(result.width_mm.toFixed(6)),Number(result.height_mm.toFixed(6))]}}, resultOnly:true});
         if (document !== documentState) throw new Error(text("frameEvidence.projectChanged"));
-        download(pdf, "application/pdf", "sagoma-borsa.pdf");
+        download(pdf, "application/pdf", a4 ? "sagoma-borsa-a4.pdf" : "sagoma-borsa.pdf");
       } else download(result.svg, "image/svg+xml", "sagoma-borsa.svg");
     } catch (error) {
       onExportCoreError(error);

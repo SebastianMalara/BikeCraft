@@ -354,13 +354,13 @@ def frame_bag_template(document: dict) -> dict:
 
 
 @mcp.tool()
-def frame_bag_template_pdf(document: dict) -> dict:
-    """Export one vector PDF page at actual size; verify its 100 mm reference.
+def frame_bag_template_pdf(document: dict, paper: Literal["full", "a4"] = "full") -> dict:
+    """Export the nominal bag outline as a vector PDF at actual size.
 
-    The nominal outline shares the SVG source. Use a printer's poster mode
-    for tiled paper; BikeCraft does not tile this PDF.
+    Select a4 for numbered A4 pages with 10 mm overlap and registration
+    marks, or full for a single custom page. Check the 100 mm scale bar.
     """
-    return native_runtime.run("studio.frame_bag_pdf", {"document": document})
+    return native_runtime.run("studio.frame_bag_pdf", {"document": document, "paper": paper})
 
 
 @mcp.tool()

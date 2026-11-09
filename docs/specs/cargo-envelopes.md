@@ -81,10 +81,22 @@ MCP `frame_bag_template`. Il documento resta invariato.
 La stessa sagoma è disponibile anche come **PDF 1:1** vettoriale: una pagina
 personalizzata fino a 2000 mm per lato, con lo stesso contorno SVG e riferimento
 da 100 mm. Stampare a dimensioni effettive e misurare il riferimento; per
-stampanti più piccole usare la funzione poster del lettore PDF. BikeCraft non
-suddivide automaticamente questa pagina in fogli. Se il limite PDF viene
-superato, esportare l'SVG. Sono dimensioni nominali della borsa, non una
+stampanti A4 scegliere l'impaginazione descritta qui sotto. Se il limite
+della pagina unica viene superato, usare i fogli A4 o esportare l'SVG. Sono dimensioni nominali della borsa, non una
 misurazione fisica né una verifica della stampa su carta.
 
 Da terminale usare `bikecraft frame-bag-template progetto.json --format pdf > sagoma.pdf`;
 in MCP usare `frame_bag_template_pdf`. L'esportazione non modifica il progetto.
+
+Per una stampante A4, in Studio seleziona **Fogli A4 da unire** nel formato
+PDF. Le pagine sono numerate per riga e colonna, con un margine da 12 mm
+intorno al disegno e 10 mm di sovrapposizione. Stampa al 100% e misura
+il segmento da 100 mm su ogni foglio. Rifila i margini che coprono
+l'area utile e fai coincidere le croci dei fogli adiacenti. L'impaginazione
+si ferma a 20 fogli. Oltre questo limite puoi usare il PDF a pagina unica,
+nei suoi limiti di dimensione, oppure l'SVG.
+
+Da terminale usa `bikecraft frame-bag-template progetto.json --format pdf-a4`.
+Nel tool MCP `frame_bag_template_pdf` passa `paper: "a4"` per ottenere anche
+numero di fogli, righe, colonne e sovrapposizione. L'opzione predefinita
+rimane la pagina unica.

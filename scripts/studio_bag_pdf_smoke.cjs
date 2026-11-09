@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* A boss preset addresses one existing mount and preserves installation. */
+/* Full-page and tiled bag PDFs use the saved outline at actual size. */
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
@@ -41,8 +41,27 @@ async function exercise(page) {
   const code="import base64,json,sys;from bikecraft.native_runtime import run;sys.stdout.buffer.write(base64.b64decode(run('studio.frame_bag_pdf',{'document':json.load(sys.stdin)})['content_base64']))";
   const native=execFileSync(python,['-c',code],{input:JSON.stringify(before)});
   assert.deepEqual(bytes,native);
+  const paper=page.getByLabel('Formato PDF');
+  await page.locator('#frame-bag-pdf-paper:enabled').waitFor();
+  await paper.selectOption('a4');
+  assert.equal(await paper.inputValue(),'a4');
+  const a4Result=Promise.race([
+    page.waitForEvent('download', {timeout:10000}),
+    page.locator('#frame-bag-template-error:visible').waitFor({timeout:10000}).then(async () => {
+      throw new Error(await page.locator('#frame-bag-template-error').textContent());
+    }),
+  ]);
+  const [a4]=await Promise.all([a4Result,button.click()]);
+  assert.equal(a4.suggestedFilename(),'sagoma-borsa-a4.pdf');
+  const a4Bytes=fs.readFileSync(await a4.path());
+  const a4Code=code.replace("'document':json.load(sys.stdin)","'document':json.load(sys.stdin),'paper':'a4'");
+  const a4Native=execFileSync(python,['-c',a4Code],{input:JSON.stringify(before)});
+  assert.deepEqual(a4Bytes,a4Native);
+  await page.locator('#frame-bag-pdf-paper:enabled').waitFor();
+  await paper.selectOption('full');
+  assert.equal(await paper.inputValue(),'full');
   assert.deepEqual(await page.evaluate(() => window.__preview.document),before);
-  const [svg]=await Promise.all([page.waitForEvent('download'),page.locator('#frame-bag-template-export').press('Enter')]);
+  const [svg]=await Promise.all([page.waitForEvent('download'),page.locator('#frame-bag-template-export').click()]);
   assert.match(fs.readFileSync(await svg.path(),'utf8'),/id="scale-check"[^>]+ h 100 /);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth));
   await load(project(true));
