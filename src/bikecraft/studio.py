@@ -277,6 +277,9 @@ def make_server(document, port):
             elif self.path == "/api/project":
                 try:
                     self.reply(200, {"token": token, "tubes": catalog["tubes"],
+                                     "catalog_references": {"components": catalog["components"], "sources": [
+                                         {"id": source["id"], "title": source["title"], "url": source.get("url")}
+                                         for source in catalog["sources"]]},
                                      "presets": native_runtime.run("project.presets", {})["presets"],
                                      **preview(document), **resource_metadata})
                 except native_runtime.NativeCoreUnavailable:

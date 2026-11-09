@@ -456,6 +456,7 @@ const frameAppearance = bindFrameAppearance({
 });
 const componentLibrary = bindComponentLibrary({
   currentDocument: () => documentState,
+  reloadReferences: async () => (await api("/api/project")).catalog_references,
   request: async (operation, payload) => {
     try {
       return await core.request(++revision, {operation, payload, resultOnly: true});
@@ -4796,6 +4797,7 @@ async function startCore(resume) {
       }
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
+    componentLibrary.setReferences(bootstrap.catalog_references);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
     if (!documentState) {
       const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});

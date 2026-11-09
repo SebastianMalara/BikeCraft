@@ -1,5 +1,5 @@
 import {CoreUnavailableError} from "./core-client.js";
-import {localizedOption, number, plural, text} from "./i18n.js";
+import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
@@ -166,8 +166,103 @@ function promotedGeometryChanges(before, after) {
   ).map(([key, value]) => ({path: "/frame/geometry/" + key, before: value, after: updated[key]}));
 }
 
-export function bindComponentLibrary({currentDocument, request, applyDocument, download}) {
+const referenceFields = new Set(["axle_diameter", "axle_to_crown", "bb_drop", "bb_width", "bridge_thickness", "chainstay", "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset", "drop", "effective_top_tube", "handlebar_mount_outer_diameter", "head_length", "hub_spacing", "nominal_width", "offset", "plate_thickness", "reach", "rear_old", "reference_bb_od", "reference_bb_width", "rotor_diameter", "rotor_thickness", "seat_length", "seatpost", "stack", "stay_od", "stay_wall", "steerer_upper", "uncut_steerer", "wheelbase", "backsweep", "flare", "flare_out", "head", "plate_bend", "seat"]);
+const referenceQualities = new Set(["metadata", "envelope", "dimensioned", "exact_asset"]);
+
+function bindVendorReferences(reload) {
+  const input = document.getElementById("vendor-search");
+  const status = document.getElementById("vendor-status");
+  const list = document.getElementById("vendor-results");
+  const retry = document.getElementById("vendor-retry");
+  let data;
+  function render() {
+    list.replaceChildren();
+    retry.hidden = Boolean(data);
+    if (!data) { bindMessage(status, "vendor.unavailable"); return; }
+    const term = input.value.trim().toLocaleLowerCase(document.documentElement.lang);
+    const matches = data.components.filter(row => (row.brand + " " + row.name).toLocaleLowerCase(document.documentElement.lang).includes(term));
+    bindMessage(status, matches.length ? "vendor.count" : "vendor.empty", () => ({count:number(matches.length, 0)}));
+    const sourceById = new Map(data.sources.map(source => [source.id, source]));
+    for (const row of matches) {
+      const item = document.createElement("li");
+      const heading = document.createElement("h4");
+      heading.textContent = row.brand + " · " + row.name;
+      const quality = document.createElement("p");
+      const qualityLabel = document.createElement("span");
+      bindMessage(qualityLabel, "vendor.quality." + (referenceQualities.has(row.geometry_quality) ? row.geometry_quality : "unspecified"));
+      quality.append(qualityLabel);
+      const dimensions = document.createElement("dl");
+      for (const [group, unit] of [["dimensions_mm", "mm"], ["angles_deg", "°"]]) {
+        for (const [field, value] of Object.entries(row[group] ?? {})) {
+          const dt = document.createElement("dt");
+          if (referenceFields.has(field)) bindMessage(dt, "vendor.field." + field);
+          else bindMessage(dt, "vendor.fieldOther", () => ({field}));
+          const dd = document.createElement("dd");
+          dd.textContent = number(value, 3) + " " + unit;
+          const refs = row.field_sources?.[group + "." + field];
+          if (Array.isArray(refs) && refs.length) {
+            const note = document.createElement("small");
+            const titles = refs.map(id => sourceById.get(id)?.title).filter(Boolean).join(", ");
+            if (titles) { bindMessage(note, "vendor.fieldSource", () => ({source:titles})); dd.append(document.createTextNode(" "), note); }
+          }
+          dimensions.append(dt, dd);
+        }
+      }
+      if (Number.isFinite(row.mass_g)) {
+        const dt = document.createElement("dt"), dd = document.createElement("dd");
+        bindMessage(dt, "vendor.mass"); dd.textContent = number(row.mass_g, 3) + " g"; dimensions.append(dt, dd);
+      }
+      if (Array.isArray(row.envelope_mm)) {
+        const dt = document.createElement("dt"), dd = document.createElement("dd");
+        bindMessage(dt, "vendor.envelope"); dd.textContent = row.envelope_mm.map(value => number(value, 3)).join(" × ") + " mm"; dimensions.append(dt, dd);
+      }
+      for (const [field, value] of Object.entries(row.interfaces ?? {})) {
+        const dt = document.createElement("dt"), dd = document.createElement("dd");
+        if (field === "rotor_mount") bindMessage(dt, "vendor.rotorMount");
+        else bindMessage(dt, "vendor.fieldOther", () => ({field}));
+        dd.textContent = value; dimensions.append(dt, dd);
+      }
+      const sources = document.createElement("p");
+      const label = document.createElement("span"); bindMessage(label, "vendor.sources"); sources.append(label, document.createTextNode(" "));
+      row.source_ids.forEach((id,index) => {
+        const source = sourceById.get(id); if (!source) return;
+        if (index) sources.append(document.createTextNode(" · "));
+        let url;
+        try { url = new URL(source.url); } catch {}
+        if (url?.protocol === "https:" && url.hostname && !url.username && !url.password) {
+          const link = document.createElement("a"); link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = source.title; sources.append(link);
+        } else sources.append(document.createTextNode(source.title));
+      });
+      item.append(heading,quality,dimensions,sources); list.append(item);
+    }
+  }
+  input.addEventListener("input", render);
+  retry.addEventListener("click", async () => {
+    retry.disabled = true;
+    try { set(await reload()); } catch { set(undefined); }
+    finally { retry.disabled = false; (data ? input : retry).focus(); }
+  });
+  function set(value) {
+    const ids = Array.isArray(value?.sources) ? new Set(value.sources.map(source => source?.id)) : new Set();
+    const valid = value && Array.isArray(value.components) && Array.isArray(value.sources)
+      && ids.size === value.sources.length
+      && value.sources.every(s => s && typeof s.id === "string" && typeof s.title === "string" && (s.url == null || typeof s.url === "string"))
+      && value.components.every(row => row && typeof row.brand === "string" && typeof row.name === "string" && Array.isArray(row.source_ids)
+        && (row.geometry_quality == null || referenceQualities.has(row.geometry_quality))
+        && (row.mass_g == null || Number.isFinite(row.mass_g))
+        && (row.envelope_mm == null || (Array.isArray(row.envelope_mm) && row.envelope_mm.length === 3 && row.envelope_mm.every(Number.isFinite)))
+        && (row.interfaces == null || (typeof row.interfaces === "object" && !Array.isArray(row.interfaces) && Object.values(row.interfaces).every(v => typeof v === "string")))
+        && row.source_ids.every(id => typeof id === "string" && ids.has(id)) && ["dimensions_mm","angles_deg"].every(group =>
+          row[group] == null || (typeof row[group] === "object" && !Array.isArray(row[group]) && Object.values(row[group]).every(Number.isFinite))));
+    data = valid ? value : undefined;
+    render();
+  }
+  return set;
+}
+
+export function bindComponentLibrary({currentDocument, request, applyDocument, download, reloadReferences}) {
   const byId = (id) => document.getElementById(id);
+  const setReferences = bindVendorReferences(reloadReferences);
   const dialog = byId("component-library");
   const open = byId("open-component-library");
   const controls = byId("library-fields");
@@ -545,7 +640,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   });
 
   return {
-    dialog,
+    dialog, setReferences,
     setReady(ready) {
       projectReady = ready;
       open.disabled = !ready;

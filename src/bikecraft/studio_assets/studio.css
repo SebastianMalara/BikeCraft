@@ -266,6 +266,12 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .library-entry { margin-top: 12px; }
 #component-library { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 #component-library .library-grid { margin: 8px 0; }
+#vendor-search { display: block; max-width: 100%; }
+#vendor-results { list-style: none; padding: 0; }
+#vendor-results li { border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
+#vendor-results h4 { margin: 0; }
+#vendor-results dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px 8px; }
+#vendor-results dd { margin: 0; }
 #component-library .advanced-controls { margin-top: 12px; }
 #library-status:empty { display: none; }
 #library-binding { padding: 8px; background: #f1f6ef; border-radius: 6px; }

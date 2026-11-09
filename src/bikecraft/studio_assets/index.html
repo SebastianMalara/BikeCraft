@@ -1449,6 +1449,15 @@
   <dialog id="component-library" aria-labelledby="component-library-title">
     <h2 id="component-library-title" data-l10n="inspector.library">Libreria parti</h2>
     <p data-l10n="library.intro">Le parti personali sono salvate in questo browser. Per portarle altrove, esporta la libreria in JSON.</p>
+    <details id="vendor-references" class="advanced-controls">
+      <summary data-l10n="vendor.title">Riferimenti commerciali · sola lettura</summary>
+      <p data-l10n="vendor.scope">Quote dichiarate dalle fonti; nessuna applicazione o compatibilità verificata. I link si aprono solo su richiesta.</p>
+      <label for="vendor-search" data-l10n="vendor.search">Cerca marca o modello</label>
+      <input id="vendor-search" type="search" autocomplete="off" aria-describedby="vendor-status">
+      <p id="vendor-status" role="status" aria-live="polite"></p>
+      <button id="vendor-retry" type="button" hidden data-l10n="vendor.retry">Riprova dal servizio locale</button>
+      <ul id="vendor-results"></ul>
+    </details>
     <p id="library-storage-note" class="discard-notice" role="status" hidden></p>
     <button id="library-export-original" type="button" hidden data-l10n="library.exportOriginal">Esporta copia originale</button>
     <p id="library-status" role="status" tabindex="-1"></p>
