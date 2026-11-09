@@ -11478,6 +11478,14 @@ async function run() {
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
 
+    const independentSeatFitPage = await browser.newPage({viewport: {width: 390, height: 844}});
+    independentSeatFitPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(independentSeatFitPage);
+    await independentSeatFitPage.goto(studioUrl.href);
+    await waitUntilReady(independentSeatFitPage);
+    await exerciseIndependentSeatFit(independentSeatFitPage);
+    await independentSeatFitPage.close();
+
     const pedalFitPage = await browser.newPage({viewport: {width: 390, height: 844}});
     pedalFitPage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(pedalFitPage);
