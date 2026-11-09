@@ -687,6 +687,13 @@ def main():
         'mounted_clearance': {'include_frame_bag': True, 'left': {'hand_radius_mm': 70, 'lever': {
             'start_offset_mm': [0, 0, -110], 'end_offset_mm': [0, 0, -190], 'radius_mm': 8}}},
     })
+    cockpit_with_pump = seat_control_step('steering-fixed-frame-pump', 'assembly.pump', {
+        'document': narrow_cockpit, 'changes': {'reference': 'end', 'distance_mm': 10}})
+    for label, document in [('frame-pump', cockpit_with_pump), ('without-pump', narrow_cockpit)]:
+        add('steering-mounted-' + label, 'project.steering', {
+            'document': document, 'analysis': 'mounted', 'angle_deg': 13, 'step_deg': 35,
+            'mounted_clearance': {'include_frame_pump': True, 'left': {'hand_radius_mm': 30}},
+        })
     step_cockpit = seat_control_step('steering-step-through-cockpit', 'assembly.front_end', {
         'document': documents['step_through']})
     add('steering-mounted-step-through', 'project.steering', {
