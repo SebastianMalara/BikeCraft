@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify offline editing, legacy reopens and host imports in an installed wheel."""
+import argparse
 import asyncio
 import hashlib
 import json
@@ -87,18 +88,23 @@ def compare_preview(native, witness, label):
             )
 
 
-def check_legacy(cli, working, env, witnesses):
+async def check_legacy(cli, working, env, witnesses, session):
     results = []
     for witness in witnesses:
         name = witness["name"]
         request = preview_request(witness["source"], "side", "installed-wheel-" + name)
-        native = native_preview(cli, working, env, request)["result"]
+        cli_reply = native_preview(cli, working, env, request)
+        response = await asyncio.wait_for(session.call_tool("core_execute", {"request":request}), timeout=20)
+        assert not response.isError, f"{name}: MCP preview failed"
+        assert decode_result(response) == cli_reply, f"{name}: CLI and MCP responses differ"
+        native = cli_reply["result"]
         compare_preview(native, witness, name)
-        results.append({"fixture": name, "wheelbase_mm": native["metrics"]["wheelbase"]})
+        results.append({"fixture": name, "wheelbase_mm": native["metrics"]["wheelbase"],
+                        "cli_mcp_equal": True})
     return results
 
 
-def check_imports(cli, working, env, witnesses):
+async def check_imports(cli, working, env, witnesses, session):
     root = SCRIPTS.parent
     results = []
     for witness in witnesses:
@@ -113,11 +119,32 @@ def check_imports(cli, working, env, witnesses):
             [cli, "import-" + kind, source, *options, "--document"],
             cwd=working, env=env, text=True, timeout=20,
         ))
+        source_text = source.read_text(encoding="utf-8")
+        if kind == "bcad":
+            response = await asyncio.wait_for(session.call_tool("geometry_import_bcad", {
+                "bcad_text":source_text, "preset":witness["preset"]}), timeout=20)
+            assert not response.isError, "BCAD MCP import failed"
+            mcp_document = decode_result(response)["document"]
+        else:
+            preset = json.loads((root / witness["preset"]).read_text(encoding="utf-8"))
+            saved = await asyncio.wait_for(session.call_tool("import_preset_save", {"preset":preset}), timeout=20)
+            assert not saved.isError, "CSV MCP preset save failed"
+            identifier = decode_result(saved)["id"]
+            response = await asyncio.wait_for(session.call_tool("geometry_import_preset", {
+                "csv_text":source_text, "preset_id":identifier, "rows":[1]}), timeout=20)
+            assert not response.isError, "CSV MCP import failed"
+            mcp_document = decode_result(response)["results"][0]["document"]
+        assert mcp_document == imported, f"{kind}: CLI and MCP imported documents differ"
         request = preview_request(imported, "side", "installed-wheel-import-" + kind)
-        native = native_preview(cli, working, env, request)["result"]
+        cli_reply = native_preview(cli, working, env, request)
+        preview = await asyncio.wait_for(session.call_tool("core_execute", {"request":request}), timeout=20)
+        assert not preview.isError, f"{kind}: MCP preview failed"
+        assert decode_result(preview) == cli_reply, f"{kind}: CLI and MCP previews differ"
+        native = cli_reply["result"]
         compare_preview(native, witness, kind)
         results.append({
             "format": kind,
+            "cli_mcp_import_and_preview_equal": True,
             "source_sha256": witness["sha256"],
             "origin_format": native["document"]["origin_format"],
             "reach_reference": native["document"]["evidence"]["reach"]["reference"],
@@ -130,17 +157,34 @@ def check_imports(cli, working, env, witnesses):
 async def check_hosts(cli, mcp, working, env, witness):
     request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
     cli_reply = native_preview(cli, working, env, request)
-    parameters = StdioServerParameters(command=str(mcp), cwd=str(working), env=env)
+    mcp_env = {**env, "BIKECRAFT_PRESET_DIR":str(working / "mcp-presets")}
+    parameters = StdioServerParameters(command=str(mcp), cwd=str(working), env=mcp_env)
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await asyncio.wait_for(session.initialize(), timeout=15)
             mcp_reply = decode_result(await asyncio.wait_for(
                 session.call_tool("core_execute", {"request": request}), timeout=20))
+            legacy = await check_legacy(cli, working, env, witness["legacy"], session)
+            imports = await check_imports(cli, working, env, witness["imports"], session)
 
     assert cli_reply == mcp_reply, "Installed CLI and MCP responses differ"
+    assert {row["fixture"] for row in legacy} == {
+        "legacy_road.json", "step-through-study.json", "assembly_flat.json"
+    } and len(legacy) == 3, "Incomplete legacy replay witnesses"
+    assert {row["format"] for row in imports} == {"bcad", "csv"} and len(imports) == 2, \
+        "Incomplete import replay witnesses"
     native = cli_reply["result"]
     compare_preview(native, witness, "Offline-edited project")
-    print(json.dumps({
+    package = Path(native_runtime.__file__).resolve().parent
+    runtime_files = {
+        "native":package / "_native" / "bikecraft-core-cli",
+        **{name:package / "studio_assets" / "wasm" / name for name in (
+            "bikecraft_wasm.js", "bikecraft_wasm_bg.wasm",
+            "bikecraft_sheet_pdf.js", "bikecraft_sheet_pdf_bg.wasm")},
+    }
+    return {
+        "schema_version": 1,
+        "runtime_sha256": {name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in runtime_files.items()},
         "engine": cli_reply["engine"],
         "catalog_sha256": cli_reply["host_adapter"]["catalog_sha256"],
         "document_sha256": hashlib.sha256(json.dumps(
@@ -148,12 +192,40 @@ async def check_hosts(cli, mcp, working, env, witness):
         "reach_mm": native["controls"]["reach"],
         "stack_mm": native["controls"]["stack"],
         "wheelbase_mm": native["metrics"]["wheelbase"],
-        "legacy_browser_reopens": check_legacy(cli, working, env, witness["legacy"]),
-        "host_import_replays": check_imports(cli, working, env, witness["imports"]),
-    }, indent=2))
+        "legacy_browser_reopens": legacy,
+        "host_import_replays": imports,
+        "comparison_scope": {
+            "cli_mcp_preview": "exact native response envelope for each listed fixture",
+            "browser_preview": ["document", "controls.reach", "controls.stack", "metrics.wheelbase"],
+            "host_import": "exact CLI/MCP imported document for each listed input and preset",
+            "host_import_implementation": "Python host adapters",
+            "limits": ["Only the listed legacy and import fixtures are covered.",
+                       "Browser comparison does not compare every preview field or every operation.",
+                       "This report does not establish readiness to remove the Python reference solver."],
+        },
+    }
+
+
+def write_report(path, data):
+    # Publish only a completed report, preserving an older one on failure.
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=".wheel-evidence-", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path, help="Write the completed machine-readable JSON report")
+    args = parser.parse_args()
     env = {key: value for key, value in os.environ.items()
            if key not in {"PYTHONPATH", "PYTHONHOME", "BIKECRAFT_CORE_BINARY"}}
     os.environ.pop("BIKECRAFT_CORE_BINARY", None)
@@ -161,7 +233,11 @@ async def main():
     with tempfile.TemporaryDirectory(prefix="bikecraft-installed-wheel-") as directory:
         working = Path(directory)
         witness = await check_studio(cli, working, env)
-        await check_hosts(cli, mcp, working, env, witness)
+        report = await check_hosts(cli, mcp, working, env, witness)
+    encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.report:
+        write_report(args.report, encoded)
+    print(encoded, end="")
 
 
 if __name__ == "__main__":

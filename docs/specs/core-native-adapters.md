@@ -47,7 +47,8 @@ fuori dal checkout, con Node.js e Playwright disponibili, esegui:
 ```sh
 cd /tmp
 NODE_PATH=/percorso/node_modules BIKECRAFT_BROWSER_CHANNEL=chrome \
-  /percorso/ambiente-wheel/bin/python -I /percorso/BikeCraft/scripts/verify_installed_wheel.py
+  /percorso/ambiente-wheel/bin/python -I /percorso/BikeCraft/scripts/verify_installed_wheel.py \
+  --report /percorso/esistente/installed-wheel-report.json
 ```
 
 Lo script avvia Studio dal pacchetto installato su una porta locale libera e
@@ -57,10 +58,18 @@ passa a `bikecraft core-run` e al server `bikecraft-mcp` via stdio, con
 l’operazione `studio.preview`. Le due risposte native devono coincidere.
 Il documento, il reach, lo stack e l’interasse vengono confrontati anche
 con l’anteprima del Worker. Il rapporto riporta le misure e le impronte del
-documento e del catalogo.
+documento e del catalogo. L'opzione `--report` salva il JSON completo solo al
+termine della verifica, con le impronte SHA-256 del binario nativo e dei quattro
+file WASM installati e i limiti espliciti dei confronti.
 
-Questa prova usa il binario incluso nella wheel e verifica un progetto di
-riferimento. Il confronto completo delle operazioni e delle viste rimane
+La verifica ripete il confronto CLI/MCP anche per tre progetti precedenti
+e per un BCAD e un CSV: gli importatori host forniscono lo stesso documento
+alla CLI e a MCP; il browser confronta il documento e le tre misure sopra.
+Il preset MCP del CSV usa una cartella temporanea isolata. Il rapporto
+indica i singoli casi verificati, non la compatibilità di ogni progetto.
+
+Questa prova usa il binario incluso nella wheel. Il confronto delle altre
+operazioni e viste rimane
 nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).
 
 ### Confronto dell’ingombro della wheel

@@ -56,9 +56,10 @@ radice, un telaio step-through con traverso e un assemblaggio v1 con
 ruote e manubrio flat. `scripts/verify_installed_wheel.py` esegue la
 stessa prova sugli asset della wheel e confronta documento salvato,
 reach, stack e interasse con l’anteprima Rust nativa delle fixture
-originali. Il confronto MCP riguarda il progetto modificato nella
-prova offline, mentre questa prova di riapertura riguarda solo i
-progetti JSON locali.
+originali. Per ciascuna fixture la CLI e MCP ricevono la stessa richiesta
+di anteprima e restituiscono l’envelope nativo identico; con Studio si
+confrontano il documento completo e i tre valori indicati. La riapertura
+riguarda soltanto queste fixture JSON locali.
 
 La prova separata `hostImportReplay` usa gli endpoint HTTP locali per
 un BCAD 15.0 e per la seconda riga di un CSV con preset di mappatura v1.
@@ -67,10 +68,13 @@ l’origine del documento e la provenienza delle quote. Il parser è un
 adattatore Python dell’host. Dopo l’anteprima d’importazione il browser
 passa offline, conferma il documento normalizzato con il Worker WASM,
 lo salva e lo riapre senza richieste. Dalla wheel installata, le CLI
-`import-bcad` e `import-csv` rileggono gli stessi file. L’anteprima Rust
-nativa confronta il documento completo, reach, stack e interasse con
-quelli di Studio. La prova riguarda questi formati e preset, mentre
-le build CAD restano una verifica host separata.
+`import-bcad` e `import-csv` rileggono gli stessi file. Gli strumenti MCP
+di importazione ricevono gli stessi byte e il medesimo preset; il preset
+CSV viene registrato in una cartella temporanea isolata. Il documento
+importato coincide con la CLI e l’anteprima MCP coincide con l’envelope
+CLI. Con Studio si confrontano documento completo, reach, stack e interasse.
+La prova riguarda questi due file e preset; gli importatori restano
+adattatori host Python e le build CAD una verifica separata.
 
 Il [report registrato](../research/core-wasm-baseline.json), rigenerabile in `build/wasm/parity-report.json`, conserva versioni, revisione e stato del checkout, impronte degli asset e degli input, campioni e ambiente. Le misure comprendono inizializzazione del modulo e del motore, p95 di solve e preview a caldo, dimensione dei corpi scaricati e memoria lineare WASM. Non rappresentano memoria totale del browser, rendering o latenza percepita dell'interfaccia; non dimostrano un'accelerazione rispetto a Python.
 
