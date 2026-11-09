@@ -342,3 +342,59 @@ async def test_post_mount_lateral_cli_matches_real_mcp_stdio():
             response = await session.call_tool(tool.name, payload)
             assert not response.isError
             assert decode_result(response) == result
+
+
+@pytest.mark.parametrize('hub,offset,uncertainty,bounds,status', [
+    ('10x135_qr', 15.5, .2, [15.3, 15.7], 'within'),
+    ('12x135_thru_axle', 15.3, 0, [15.3, 15.7], 'within'),
+    ('10x135_thru_bolt', 15.7, 0, [15.3, 15.7], 'within'),
+    ('12x142', 19, .2, [18.8, 19.2], 'within'),
+    ('12x142', 19.15, .1, [18.8, 19.2], 'unknown'),
+    ('12x142', 19.31, .1, [18.8, 19.2], 'outside'),
+    ('12x142', -19, 0, [18.8, 19.2], 'outside'),
+    ('12x148_boost', 19, .2, None, 'unknown'),
+])
+def test_zipp_rear_rotor_seat_uses_exact_drawing_rows(hub, offset, uncertainty, bounds, status):
+    from bikecraft.brake_evidence import zipp_rear_rotor_seat
+
+    result = zipp_rear_rotor_seat('zipp_rear_iso_6_bolt', hub, offset, uncertainty, 'bench dimension D')
+    assert result['status'] == status
+    assert result['published_range_mm'] == bounds
+    assert result['applicable'] is (bounds is not None)
+    assert {k: result['source'][k] for k in ('document', 'revision', 'page', 'dimension')} == {
+        'document': 'GEN.0000000007844', 'revision': 'J', 'page': 121, 'dimension': 'D'}
+
+
+def test_zipp_rear_rotor_seat_requires_selection_and_evidence():
+    from bikecraft.brake_evidence import zipp_rear_rotor_seat
+
+    assert zipp_rear_rotor_seat('center_lock', '12x142', 19, 0, 'bench')['status'] == 'unknown'
+    assert zipp_rear_rotor_seat('zipp_rear_iso_6_bolt', '12x142', 19, 0)['status'] == 'unknown'
+    with pytest.raises(ValueError):
+        zipp_rear_rotor_seat('zipp_rear_iso_6_bolt', '12x142', 19, -1, 'bench')
+
+
+@pytest.mark.asyncio
+async def test_zipp_rear_rotor_seat_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    payload = {'configuration': 'zipp_rear_iso_6_bolt', 'hub_standard': '12x142',
+               'offset_mm': 19.1, 'uncertainty_mm': .1, 'evidence': 'bench datum D'}
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-zipp-rotor-seat-check']
+    for field, value in payload.items():
+        args.extend(['--' + field.replace('_', '-'), str(value)])
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['measurement']['interval_mm'] == [19, 19.2]
+    assert result['status'] == 'within'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tool = next(t for t in (await session.list_tools()).tools if t.name == 'brake_zipp_rotor_seat_check')
+            assert payload.keys() <= tool.inputSchema['properties'].keys()
+            response = await session.call_tool(tool.name, payload)
+            assert not response.isError
+            assert decode_result(response) == result

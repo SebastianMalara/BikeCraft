@@ -18,7 +18,7 @@ from .solidcraft import compile_frame, build_frame, build_assembly, build_power_
 from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
-    is_fork_hole_dimensions, post_mount_complete_thread_depth, post_mount_lateral_datum,
+    is_fork_hole_dimensions, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -774,6 +774,19 @@ def brake_post_mount_lateral_check(configuration: str | None = None, hub_standar
     positive on the side shown in section Y-Y. The result is not a fit verdict.
     """
     return post_mount_lateral_datum(configuration, hub_standard, offset_mm, uncertainty_mm, evidence)
+
+
+@mcp.tool()
+def brake_zipp_rotor_seat_check(configuration: str | None = None, hub_standard: str | None = None,
+                               offset_mm: StrictFloat | None = None, uncertainty_mm: StrictFloat | None = None,
+                               evidence: str | None = None) -> dict:
+    """Compare Zipp rear six-bolt hub dimension D with the published tolerance.
+
+    Select zipp_rear_iso_6_bolt and the exact hub row. Measure from the
+    brake-side dropout contact face to the rotor seating face, positive
+    inward. This is a dimensional comparison of the hub face only.
+    """
+    return zipp_rear_rotor_seat(configuration, hub_standard, offset_mm, uncertainty_mm, evidence)
 
 
 @mcp.tool()

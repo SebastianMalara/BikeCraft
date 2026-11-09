@@ -129,6 +129,37 @@ in una fascia ± per X. Il tool MCP
 Piano del rotore, assi dei fori, superfici, adattatore e
 compatibilità richiedono verifiche distinte.
 
+### Faccia di appoggio del rotore sui mozzi posteriori Zipp a sei viti
+
+`brake-zipp-rotor-seat-check` confronta la quota D del disegno
+*Zipp Hubs with ISO 6 Bolt Disc Brake Mount — Rear Hub Specifications*,
+SRAM GEN.0000000007844 Rev J (2026), pagina 121. D è la distanza
+lungo l’asse dalla faccia di battuta del mozzo lato disco sul
+forcellino alla faccia del mozzo su cui appoggia il rotore,
+positiva verso il centro del mozzo.
+[Disegno SRAM/Zipp](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=121)
+Il PDF consultato ha SHA-256
+`1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a`.
+
+Seleziona `zipp_rear_iso_6_bolt` e la riga esatta. La quota
+è 15,5 ± 0,2 mm per `10x135_qr`, `12x135_thru_axle` e
+`10x135_thru_bolt`, e 19,0 ± 0,2 mm per `12x142`.
+Il risultato confronta l’intero intervallo misurato con
+i limiti pubblicati. Non deduce il modello o la riga
+dall’OLD. In MCP usa `brake_zipp_rotor_seat_check`.
+
+```sh
+bikecraft brake-zipp-rotor-seat-check --configuration zipp_rear_iso_6_bolt \
+  --hub-standard 12x142 --offset-mm 19.1 --uncertainty-mm 0.1 \
+  --evidence 'Distanza assiale tra battuta mozzo e appoggio rotore'
+```
+
+La quota è complementare alla posizione laterale
+dell’attacco sul telaio. Riguarda la faccia di appoggio
+del rotore, non il piano mediano della pista frenante.
+Altri mozzi, Center Lock, orientamento delle superfici
+e allineamento della pinza restano fuori dal controllo.
+
 ### Fori dell’attacco IS della forcella secondo SRAM
 
 Il disegno SRAM *International Standard Fork Mount* a pagina 129

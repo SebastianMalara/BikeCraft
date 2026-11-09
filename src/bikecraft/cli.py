@@ -359,6 +359,10 @@ def _main():
     p.add_argument('--configuration', help='Select sram_rear_post_mount')
     p.add_argument('--hub-standard', help='Select 10x135_qr, 12x142, 12x148_boost or 12x157_super_boost')
     p.add_argument('--offset-mm', type=float); p.add_argument('--uncertainty-mm', type=float); p.add_argument('--evidence')
+    p=sub.add_parser('brake-zipp-rotor-seat-check', help='Compare Zipp rear ISO six-bolt rotor seating face with the drawing')
+    p.add_argument('--configuration', help='Select zipp_rear_iso_6_bolt')
+    p.add_argument('--hub-standard', help='Select 10x135_qr, 12x135_thru_axle, 12x142 or 10x135_thru_bolt')
+    p.add_argument('--offset-mm', type=float); p.add_argument('--uncertainty-mm', type=float); p.add_argument('--evidence')
     p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
@@ -587,6 +591,10 @@ def _main():
         from .brake_evidence import post_mount_lateral_datum
         result=post_mount_lateral_datum(args.configuration, args.hub_standard, args.offset_mm,
                                        args.uncertainty_mm, args.evidence)
+    elif args.command=='brake-zipp-rotor-seat-check':
+        from .brake_evidence import zipp_rear_rotor_seat
+        result=zipp_rear_rotor_seat(args.configuration, args.hub_standard, args.offset_mm,
+                                   args.uncertainty_mm, args.evidence)
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']

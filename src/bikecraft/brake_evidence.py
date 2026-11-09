@@ -55,6 +55,27 @@ IS_FORK_SOURCE = {
 IS_FORK_CONFIGURATION = 'sram_is_fork_mount'
 
 
+ZIPP_ROTOR_SEAT_SOURCE = {
+    'manufacturer': 'SRAM / Zipp',
+    'title': '2024 Road Components Frame Fit Specifications',
+    'document': 'GEN.0000000007844',
+    'revision': 'J',
+    'year': 2026,
+    'page': 121,
+    'figure': 'Zipp Hubs with ISO 6 Bolt Disc Brake Mount — Rear Hub Specifications',
+    'dimension': 'D',
+    'url': 'https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=121',
+    'pdf_sha256': '1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a',
+}
+ZIPP_ROTOR_SEAT_CONFIGURATION = 'zipp_rear_iso_6_bolt'
+ZIPP_ROTOR_SEAT_NOMINAL_MM = {
+    '10x135_qr': Decimal('15.5'),
+    '12x135_thru_axle': Decimal('15.5'),
+    '12x142': Decimal('19.0'),
+    '10x135_thru_bolt': Decimal('15.5'),
+}
+
+
 class ForkMountDimension(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -262,4 +283,31 @@ def post_mount_lateral_datum(configuration=None, hub_standard=None, offset_mm=No
         'status': status,
         'scope': ('Comparison with a published nominal location only. This does not evaluate the drawing’s '
                   'geometric tolerances, rotor plane, hole axes, mounting faces, adapter or fit.'),
+    }
+
+
+def zipp_rear_rotor_seat(configuration=None, hub_standard=None, offset_mm=None, uncertainty_mm=None, evidence=None):
+    """Compare measured hub dimension D with the selected Zipp rear ISO six-bolt drawing row."""
+    interval = _measurement_interval('offset_mm', offset_mm, uncertainty_mm, evidence, signed=True)
+    applicable = configuration == ZIPP_ROTOR_SEAT_CONFIGURATION and hub_standard in ZIPP_ROTOR_SEAT_NOMINAL_MM
+    nominal = ZIPP_ROTOR_SEAT_NOMINAL_MM[hub_standard] if applicable else None
+    tolerance = Decimal('0.2')
+    bounds = (nominal - tolerance, nominal + tolerance) if nominal is not None else None
+    return {
+        'check': 'zipp_rear_iso_6_bolt_rotor_seat',
+        'source': ZIPP_ROTOR_SEAT_SOURCE.copy(),
+        'configuration': configuration,
+        'supported_configuration': ZIPP_ROTOR_SEAT_CONFIGURATION,
+        'hub_standard': hub_standard,
+        'supported_hub_standards': list(ZIPP_ROTOR_SEAT_NOMINAL_MM),
+        'applicable': applicable,
+        'datum': ('Axial distance D from the brake-side hub endcap dropout-contact plane to the '
+                  'six-bolt rotor seating face, positive toward the hub centre.'),
+        'published_nominal_mm': float(nominal) if nominal is not None else None,
+        'published_range_mm': list(map(float, bounds)) if bounds is not None else None,
+        'measurement': {'offset_mm': offset_mm, 'uncertainty_mm': uncertainty_mm, 'evidence': evidence,
+                        'interval_mm': list(map(float, interval)) if interval is not None else None},
+        'status': _classification(interval, evidence, *bounds) if bounds is not None else 'unknown',
+        'scope': ('Comparison of the declared hub rotor seating face only. Rotor braking-track centre plane, '
+                  'caliper alignment, mounting tolerance stack-up and installation fit are outside this check.'),
     }
