@@ -32,7 +32,17 @@
       "id": "seido-mgv410",
       "url": "https://www.seido-components.com/products/mgv-fork",
       "title": "SEIDO MGV 410 fork",
-      "reviewed_on": "2026-10-28"
+      "reviewed_on": "2026-11-09"
+    },
+    {
+      "id": "seido-mgv410-manual",
+      "url": "https://cdn.shopify.com/s/files/1/0560/1918/9819/files/Seido_Fork_Manual.pdf?v=1723802445#page=14",
+      "title": "SEIDO Fork instruction manual, MGV specification (printed page 13)",
+      "reviewed_on": "2026-11-09",
+      "sha256": "1f653b94ce5c4f0b4bcfcd82a98504bea06e26aa97bf53b96f7c501a07d56997",
+      "filename": "Seido_Fork_Manual.pdf",
+      "page_numbering": "1-based PDF page 14 of 16",
+      "redistribution": "Manufacturer manual cited by link; PDF not bundled"
     },
     {
       "id": "ritchey-beacon",
@@ -656,9 +666,23 @@
       "brand": "SEIDO",
       "name": "MGV 410",
       "source_ids": [
-        "seido-mgv410"
+        "seido-mgv410",
+        "seido-mgv410-manual"
       ],
       "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "field_sources": {
+        "dimensions_mm.axle_to_crown": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.offset": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.steerer_upper": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.crown_race_seat": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.uncut_steerer": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.crown_width": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.hub_spacing": ["seido-mgv410", "seido-mgv410-manual"],
+        "dimensions_mm.axle_diameter": ["seido-mgv410", "seido-mgv410-manual"],
+        "mass_g": ["seido-mgv410", "seido-mgv410-manual"],
+        "clearance_claims": ["seido-mgv410", "seido-mgv410-manual"]
+      },
       "dimensions_mm": {
         "axle_to_crown": 410,
         "offset": 53,
@@ -675,6 +699,9 @@
       "clearance_claims": [
         "58-622",
         "64-584"
+      ],
+      "notes": [
+        "crown_width is the published fork crown diameter, not blade spacing."
       ]
     },
     {

@@ -31,10 +31,27 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     declared = {component.id:component.geometry_quality for component in parsed.components
                 if component.geometry_quality is not None}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
+                        'seido-mgv410':'dimensioned',
                         'hope-pro5-front-100-cl-sp':'dimensioned', 'growtac-equal-flat-140-no-adapter-2022':'dimensioned', 'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
                         **{f'shimano-rt-{model}-{diameter}':'dimensioned'
                            for model in ('6b750','cl750') for diameter in (200,220)}}
     assert load_catalog() == before
+
+
+def test_seido_fork_dimensions_reference_the_published_manual():
+    catalog = Catalog.model_validate(load_catalog())
+    fork = next(component for component in catalog.components if component.id == 'seido-mgv410')
+    manual = next(source for source in catalog.sources if source.id == 'seido-mgv410-manual')
+    assert manual.url.endswith('#page=14')
+    assert manual.sha256 is not None
+    assert fork.geometry_quality == 'dimensioned'
+    assert fork.asset is None
+    assert fork.dimensions_mm == {
+        'axle_to_crown': 410, 'offset': 53, 'steerer_upper': 28.6, 'crown_race_seat': 40,
+        'uncut_steerer': 300, 'crown_width': 57, 'hub_spacing': 100, 'axle_diameter': 12,
+    }
+    assert all(manual.id in fork.field_sources[f'dimensions_mm.{key}'] for key in fork.dimensions_mm)
+    assert manual.id in fork.field_sources['mass_g']
 
 
 def test_quality_evidence_and_field_sources():

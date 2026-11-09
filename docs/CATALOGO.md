@@ -21,6 +21,16 @@ Il database iniziale è piccolo e verificabile: 26 record, 7 fonti. Il JSON vers
 
 L’agente può occuparsi di ricerca, estrazione, confronto e preparazione del record. Le dimensioni mancanti o contraddittorie restano visibili, invece di essere inventate per completare il modello.
 
+## Forcella SEIDO MGV410
+
+Il record `dimensioned` collega ciascuna delle otto quote alla scheda del
+produttore e alla tabella MGV del manuale. Il campo storico `crown_width`
+indica il diametro esterno della corona della forcella. Il manuale è
+identificato dal suo SHA-256 e rimane una fonte citata. Il record espone
+quote nominali, massa dichiarata e formati pneumatico indicati dal
+produttore. [Scheda SEIDO](https://www.seido-components.com/products/mgv-fork)
+· [Manuale, PDF p. 14](https://cdn.shopify.com/s/files/1/0560/1918/9819/files/Seido_Fork_Manual.pdf?v=1723802445#page=14)
+
 ## Rotori Shimano con quote dichiarate
 
 Quattro record `brake_rotor` distinguono RT-6B750 a sei fori e RT-CL750
