@@ -17,7 +17,8 @@ from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, output_root
 from .build_jobs import BuildJobs
 from .brake_evidence import (
-    BoltProjection, CompleteThreadDepth, flat_mount_bolt_projection, post_mount_complete_thread_depth,
+    BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
+    is_fork_hole_dimensions, post_mount_complete_thread_depth,
 )
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
@@ -727,6 +728,18 @@ def brake_post_mount_thread_check(configuration: str | None = None, boss_1: Comp
     The result screens that dimension only and does not modify the project.
     """
     return post_mount_complete_thread_depth(configuration, boss_1, boss_2)
+
+
+@mcp.tool()
+def brake_is_fork_hole_check(configuration: str | None = None, spacing: ForkMountDimension | None = None,
+                             upper_bore: ForkMountDimension | None = None,
+                             lower_bore: ForkMountDimension | None = None) -> dict:
+    """Compare declared centre spacing and both bore diameters for the SRAM IS fork mount.
+
+    Select sram_is_fork_mount explicitly. Supply measurements, symmetric uncertainty
+    and evidence. The check covers the three dimensions only.
+    """
+    return is_fork_hole_dimensions(configuration, spacing, upper_bore, lower_bore)
 
 
 @mcp.tool()

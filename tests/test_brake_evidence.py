@@ -199,3 +199,75 @@ async def test_post_mount_cli_matches_real_mcp_stdio():
                 'configuration': configuration, 'boss_1': bosses[0], 'boss_2': bosses[1],
             })
             assert decode_result(response) == result
+
+
+@pytest.mark.parametrize('configuration,spacing,upper,lower,statuses', [
+    ('sram_is_fork_mount', (51, .10), (6.2, .15), (6.35, 0), ('within', 'within', 'within', 'within')),
+    ('sram_is_fork_mount', (50.90, 0), (6.05, 0), (6.35, 0), ('within', 'within', 'within', 'within')),
+    ('sram_is_fork_mount', (51.10, 0), (6.3, .06), (6.2, .1), ('within', 'unknown', 'within', 'unknown')),
+    ('sram_is_fork_mount', (51.12, .01), None, (6.2, .1), ('outside', 'unknown', 'within', 'outside')),
+    ('sram_is_fork_mount', None, (6.01, .03), (6.2, .1), ('unknown', 'outside', 'within', 'outside')),
+    ('sram_is_fork_mount', (51, .01), (6.2, .1), (6.40, .04), ('within', 'within', 'outside', 'outside')),
+    ('sram_is_fork_mount', (51, None), (6.2, .1), None, ('unknown', 'within', 'unknown', 'unknown')),
+    ('rear_is', (51, .10), (6.2, .15), (6.35, 0), ('unknown', 'unknown', 'unknown', 'unknown')),
+    (None, (51, .10), (6.2, .15), (6.35, 0), ('unknown', 'unknown', 'unknown', 'unknown')),
+])
+def test_is_fork_hole_dimensions(configuration, spacing, upper, lower, statuses):
+    from bikecraft.brake_evidence import ForkMountDimension, is_fork_hole_dimensions
+
+    def declared(values):
+        if values is None:
+            return None
+        return ForkMountDimension(value_mm=values[0], uncertainty_mm=values[1], evidence='bench gauge')
+
+    result = is_fork_hole_dimensions(configuration, declared(spacing), declared(upper), declared(lower))
+    assert result['applicable'] is (configuration == 'sram_is_fork_mount')
+    assert (*[row['status'] for row in result['dimensions'].values()], result['status']) == statuses
+    assert result['source']['document'] == 'GEN.0000000007996'
+    assert result['source']['revision'] == 'C' and result['source']['page'] == 129
+    assert result['dimensions']['spacing']['published_range_mm'] == [50.90, 51.10]
+    for bore in ('upper_bore', 'lower_bore'):
+        assert result['dimensions'][bore]['published_range_mm'] == [6.05, 6.35]
+
+
+@pytest.mark.parametrize('measurement', [
+    {'value_mm': True}, {'value_mm': -1}, {'value_mm': 0}, {'value_mm': float('inf')},
+    {'value_mm': 6.2, 'uncertainty_mm': 7}, {'value_mm': 6.2, 'evidence': ' '},
+    {'uncertainty_mm': 0}, {'diameter_mm': 6.2},
+])
+def test_is_fork_rejects_invalid_measurements(measurement):
+    from bikecraft.brake_evidence import ForkMountDimension, is_fork_hole_dimensions
+
+    with pytest.raises(ValueError):
+        is_fork_hole_dimensions('sram_is_fork_mount', lower_bore=ForkMountDimension.model_validate(measurement))
+
+
+@pytest.mark.asyncio
+async def test_is_fork_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    configuration = 'sram_is_fork_mount'
+    dimensions = {
+        'spacing': {'value_mm': 51, 'uncertainty_mm': .10, 'evidence': 'bench centre spacing'},
+        'upper_bore': {'value_mm': 6.2, 'uncertainty_mm': .15, 'evidence': 'upper bore gauge'},
+        'lower_bore': {'value_mm': 6.36, 'uncertainty_mm': 0, 'evidence': 'lower bore gauge'},
+    }
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-is-fork-hole-check', '--configuration', configuration]
+    for name, measurement in dimensions.items():
+        args.extend(['--' + name.replace('_', '-'), json.dumps(measurement)])
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['status'] == 'outside'
+    assert result['dimensions']['spacing']['measurement']['interval_mm'] == [50.90, 51.10]
+    assert result['dimensions']['upper_bore']['status'] == 'within'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tool = next(t for t in (await session.list_tools()).tools if t.name == 'brake_is_fork_hole_check')
+            assert {'configuration', *dimensions} <= tool.inputSchema['properties'].keys()
+            response = await session.call_tool(tool.name, {'configuration': configuration, **dimensions})
+            assert not response.isError
+            assert decode_result(response) == result

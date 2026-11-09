@@ -40,6 +40,23 @@ POST_MOUNT_CONFIGURATION = 'sram_rear_post_mount'
 POST_MOUNT_MIN_DEPTH_MM = 12.0
 
 
+IS_FORK_SOURCE = {
+    **POST_MOUNT_SOURCE,
+    'page': 129,
+    'figure': 'International Standard Fork Mount',
+    'url': SOURCE['url'] + '#page=129',
+}
+IS_FORK_CONFIGURATION = 'sram_is_fork_mount'
+
+
+class ForkMountDimension(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    value_mm: StrictFloat | None = Field(default=None, description='Measured centre spacing or bore diameter in mm.')
+    uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
+    evidence: str | None = Field(default=None, description='Description identifying the measurement and setup.')
+
+
 class BoltProjection(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -91,7 +108,7 @@ def _classification(interval, evidence, minimum, maximum=None):
     return 'unknown'
 
 
-def _pair_status(results):
+def _overall_status(results):
     states = {result['status'] for result in results.values()}
     if 'outside' in states:
         return 'outside'
@@ -141,7 +158,7 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
                   'to the threaded bolt tip, positive toward the caliper, with the bolt seated in the declared FD0 hardware stack.'),
         'published_range_mm': [5.0, 7.0],
         'bolts': bolts,
-        'status': _pair_status(bolts),
+        'status': _overall_status(bolts),
         'scope': ('Comparison of user-declared projection intervals only. Usable thread engagement, bottoming, '
                   'clamping, compatibility and installation safety are outside this check.'),
     }
@@ -171,7 +188,40 @@ def post_mount_complete_thread_depth(configuration=None, boss_1=None, boss_2=Non
         'datum': ('Axial span of continuous complete internal thread in each rear frame boss, '
                   'excluding chamfer and incomplete thread runout.'),
         'bosses': bosses,
-        'status': _pair_status(bosses),
+        'status': _overall_status(bosses),
         'scope': ('Comparison of user-declared complete thread depth intervals only. Drilled hole depth, thread form, '
                   'bolt engagement, bottoming, torque, geometry, compatibility and installation safety are outside this check.'),
+    }
+
+
+def is_fork_hole_dimensions(configuration=None, spacing=None, upper_bore=None, lower_bore=None):
+    """Compare three declared dimensions of the IS fork mount with SRAM's drawing."""
+    applicable = configuration == IS_FORK_CONFIGURATION
+    dimensions = {}
+    bore_range = (Decimal('6.05'), Decimal('6.35'))
+    for name, measurement, bounds, datum in (
+        ('spacing', spacing, (Decimal('50.90'), Decimal('51.10')),
+         'Centre-to-centre spacing of the upper and lower bolt holes in the fork-side mounting view.'),
+        ('upper_bore', upper_bore, bore_range, 'Diameter across the upper bolt bore normal to its axis.'),
+        ('lower_bore', lower_bore, bore_range, 'Diameter across the lower bolt bore normal to its axis.'),
+    ):
+        measured = (measurement or ForkMountDimension()).model_dump()
+        interval = _measurement_interval('value_mm', **measured)
+        status = _classification(interval, measured['evidence'], *bounds) if applicable else 'unknown'
+        dimensions[name] = {
+            'datum': datum,
+            'published_range_mm': list(map(float, bounds)),
+            'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
+            'status': status,
+        }
+    return {
+        'check': 'sram_is_fork_hole_dimensions',
+        'source': IS_FORK_SOURCE.copy(),
+        'configuration': configuration,
+        'supported_configuration': IS_FORK_CONFIGURATION,
+        'applicable': applicable,
+        'dimensions': dimensions,
+        'status': _overall_status(dimensions),
+        'scope': ('Comparison of declared hole spacing and bore diameters only. Axle-relative position, axes, '
+                  'mount faces, adapter, rotor and caliper clearance, and installation safety are outside this check.'),
     }

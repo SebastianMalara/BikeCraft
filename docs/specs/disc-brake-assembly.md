@@ -98,6 +98,38 @@ Il controllo riguarda la profondità di filetto completo dichiarata.
 Profondità di foratura, forma del filetto, ingaggio della vite, coppia,
 posizione dei fori e compatibilità richiedono verifiche distinte.
 
+### Fori dell’attacco IS della forcella secondo SRAM
+
+Il disegno SRAM *International Standard Fork Mount* a pagina 129
+delle *2024 MTB Components Frame Fit Specifications*,
+GEN.0000000007996 Rev C (2026), indica 51 ± 0,10 mm tra i centri e
+Ø6,2 ± 0,15 mm per ciascuno dei due fori.
+[Disegno del produttore](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=129).
+Il PDF consultato ha SHA-256
+`3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b`.
+
+Seleziona `sram_is_fork_mount`. Dichiara l’interasse nella vista
+laterale dell’attacco e il diametro di ogni foro nella sezione
+normale al proprio asse, con incertezza simmetrica ed evidenza.
+
+```sh
+bikecraft brake-is-fork-hole-check --configuration sram_is_fork_mount \
+  --spacing '{"value_mm":51,"uncertainty_mm":0.05,"evidence":"Interasse al banco"}' \
+  --upper-bore '{"value_mm":6.2,"uncertainty_mm":0.05,"evidence":"Calibro foro superiore"}' \
+  --lower-bore '{"value_mm":6.2,"uncertainty_mm":0.05,"evidence":"Calibro foro inferiore"}'
+```
+
+Il tool MCP `brake_is_fork_hole_check` accetta `configuration`,
+`spacing`, `upper_bore` e `lower_bore`. Gli estremi pubblicati sono
+inclusi. Una misura è `within` se tutto il suo intervallo rientra
+nei limiti, `outside` se l’intervallo è interamente fuori e
+`unknown` se attraversa un limite o mancano dati. Il risultato
+complessivo è `outside` se almeno una misura è fuori e `within`
+se tutte e tre rientrano. Una configurazione diversa resta
+`unknown`. Posizione rispetto all’asse ruota, orientamento dei
+fori, facce di montaggio, adattatore, spazio della pinza e
+compatibilità richiedono verifiche separate.
+
 ## Freni a pattino
 
 In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.

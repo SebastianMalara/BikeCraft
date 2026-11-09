@@ -346,6 +346,10 @@ def _main():
     p.add_argument('--configuration', help='Select sram_rear_post_mount for the rear frame bosses')
     p.add_argument('--boss-1', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
     p.add_argument('--boss-2', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
+    p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
+    p.add_argument('--configuration', help='Select sram_is_fork_mount')
+    for dimension in ('spacing', 'upper-bore', 'lower-bore'):
+        p.add_argument('--' + dimension, type=json.loads, help='JSON with value_mm, uncertainty_mm and evidence')
     p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
@@ -553,6 +557,11 @@ def _main():
         first = CompleteThreadDepth.model_validate(args.boss_1) if args.boss_1 is not None else None
         second = CompleteThreadDepth.model_validate(args.boss_2) if args.boss_2 is not None else None
         result=post_mount_complete_thread_depth(args.configuration, first, second)
+    elif args.command=='brake-is-fork-hole-check':
+        from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
+        dimensions = [ForkMountDimension.model_validate(value) if value is not None else None
+                      for value in (args.spacing, args.upper_bore, args.lower_bore)]
+        result=is_fork_hole_dimensions(args.configuration, *dimensions)
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
