@@ -7587,6 +7587,43 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseRearDerailleurLibrary(page) {
+  const python=process.env.BIKECRAFT_PYTHON || 'python3';
+  const fixture=JSON.parse(execFileSync(python,['-c',
+    "import json; from bikecraft import native_runtime; from bikecraft.specifications import from_geometry; from bikecraft.models import FrameSpec; d=from_geometry(FrameSpec()).model_dump(mode='json'); print(json.dumps(native_runtime.run('assembly.drivetrain',{'document':d,'changes':{'chain_pitch_mm':15,'selected_cog':2,'rear_derailleur':{'pitch_gap_mm':12,'guide_angle_deg':-15,'cage_angle_deg':48,'cage_length_mm':90}}})['document']))"],{encoding:'utf8'}));
+  const input=page.locator('#file');
+  const original=await editAndReadPreview(page,()=>input.setInputFiles({name:'cambio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))}));
+  await openPanel(page,'panel-project','Enter');await page.locator('#open-component-library').press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Libreria parti'});await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('rear_derailleur');
+  assert.equal(await dialog.locator('#library-slot-label').isVisible(),false);
+  const choice=dialog.locator('#library-preset');
+  const registry=JSON.parse(await fs.readFile(path.resolve(__dirname,'../src/bikecraft/data/component_library.json')));
+  const bad=structuredClone(registry.presets.find(({id})=>id==='generic-rear-derailleur'));
+  Object.assign(bad,{id:'cambio-corto',name:'Cambio corto'});bad.parameters.cage_length_mm=25;
+  await dialog.locator('#library-file-details summary').press('Enter');
+  await dialog.locator('#library-file').setInputFiles({name:'cambi.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1,presets:[bad]}))});
+  await choice.selectOption(JSON.stringify([bad.id,1]));
+  const verify=dialog.getByRole('button',{name:'Verifica applicazione'});
+  const apply=dialog.getByRole('button',{name:'Applica al progetto'});
+  await verify.press('Enter');
+  await dialog.locator('#library-error').filter({hasText:'Le circonferenze primitive delle pulegge'}).waitFor();
+  assert.equal(await apply.isVisible(),false);assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  await choice.selectOption(JSON.stringify(['generic-rear-derailleur',1]));await verify.press('Enter');await apply.waitFor();
+  await dialog.getByText('Inviluppo generico del deragliatore. Verifica montaggio, funzionamento e compatibilità sul componente.',{exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(),/Lunghezza gabbia/);await assertNoHorizontalOverflow(page);
+  const mounted=await editAndReadPreview(page,()=>apply.press('Enter'));await dialog.waitFor({state:'hidden'});
+  for(const key of ['pitch_gap_mm','guide_angle_deg','cage_angle_deg'])
+    assert.equal(mounted.document.drivetrain.rear_derailleur[key],original.document.drivetrain.rear_derailleur[key]);
+  assert.equal(mounted.document.drivetrain.chain_pitch_mm,15);assert.equal(mounted.document.drivetrain.selected_cog,2);
+  assert.equal(mounted.document.drivetrain.rear_derailleur.cage_length_mm,75);
+  assert.equal(mounted.document.component_presets.rear_derailleur.id,'generic-rear-derailleur');
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened=await editAndReadPreview(page,async()=>input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exercisePannierLibrary(page, missingRack=false) {
   const fixtures=path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const frame=JSON.parse(await fs.readFile(path.join(fixtures,'road.json')));
@@ -9508,6 +9545,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const derailleurLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    derailleurLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(derailleurLibraryPage);
+    await derailleurLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(derailleurLibraryPage);
+    await exerciseRearDerailleurLibrary(derailleurLibraryPage);
+    await derailleurLibraryPage.close();
     const pannierMissingRackPage = await browser.newPage({viewport:{width:390,height:844}});
     pannierMissingRackPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(pannierMissingRackPage);

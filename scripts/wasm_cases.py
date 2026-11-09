@@ -245,6 +245,19 @@ def main():
     slots = {row['family']: row['slots'][0] for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
+    derailleur_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rear-derailleur')
+    installed_derailleur = execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{
+        'document':road, 'changes':{'chain_pitch_mm':15,'selected_cog':2,'rear_derailleur':{
+            'pitch_gap_mm':12,'guide_angle_deg':-15,'cage_angle_deg':48}}}})
+    if not installed_derailleur['ok']:
+        raise RuntimeError('Rear derailleur installation witness could not be created')
+    derailleur_doc = installed_derailleur['result']['document']
+    add('library-rear-derailleur-preserve-pose', 'component.apply',
+        {'document':derailleur_doc,'slot':'rear_derailleur','preset':derailleur_preset})
+    short_derailleur = copy.deepcopy(derailleur_preset)
+    short_derailleur['parameters']['cage_length_mm'] = 25
+    add('library-rear-derailleur-overlap', 'component.apply',
+        {'document':derailleur_doc,'slot':'rear_derailleur','preset':short_derailleur})
     pannier_rack = execute({'contract_version':1, 'operation':'assembly.rack', 'payload':{
         'document':road, 'changes':{}}})
     if not pannier_rack['ok']:

@@ -76,7 +76,7 @@ fn group(family: &str) -> Option<&'static str> {
     match family {
         "fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
         "seatpost" | "saddle" => Some("seating"),
-        "crankset" | "cassette" | "pedals" => Some("drivetrain"),
+        "crankset" | "cassette" | "pedals" | "rear_derailleur" => Some("drivetrain"),
         _ => None,
     }
 }
@@ -258,6 +258,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             }
             model_error(models::frame_spec(&Value::Object(frame)))?;
         }
+        "rear_derailleur" => {
+            let mut drive = json!(Drivetrain::default());
+            drive["rear_derailleur"] = value["parameters"].clone();
+            let drive: Drivetrain = parse(drive)?;
+            model_error(drive.validate())?;
+        }
         "pannier" => {
             let cargo: crate::cargo::Cargo = parse(json!({"pannier_left":value["parameters"]}))?;
             model_error(cargo.validate())?;
@@ -382,6 +388,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
     let name = row["family"].as_str().unwrap();
     let data = if name == "wheel" {
         &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else if name == "rear_derailleur" {
+        &document["drivetrain"]["rear_derailleur"]
     } else if name == "pannier" {
         &document["cargo"][slot]
     } else if name == "rear_rack" {
@@ -594,6 +602,11 @@ pub fn apply(
     }
     let family = preset["family"].as_str().unwrap();
     let g = group(family);
+    if family == "rear_derailleur" && doc["drivetrain"]["rear_derailleur"].is_null() {
+        warnings.push(
+            "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
+        );
+    }
     if family == "pannier" && doc["rack"].is_null() {
         return error("Rack cargo requires a configured rear rack.");
     }
@@ -677,6 +690,22 @@ pub fn apply(
     } else if family == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         edits["brake_changes"] = json!({(side): component.clone()});
+    } else if family == "rear_derailleur" {
+        let pitch = doc["drivetrain"]["chain_pitch_mm"].as_f64().unwrap();
+        let radius = |key: &str| {
+            pitch / (2. * (std::f64::consts::PI / component[key].as_f64().unwrap()).sin())
+        };
+        if component["cage_length_mm"].as_f64().unwrap()
+            <= radius("guide_teeth") + radius("tension_teeth") + 1e-8
+        {
+            return error("Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.");
+        }
+        let mut pose = doc["drivetrain"]["rear_derailleur"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        pose.extend(component.clone());
+        edits["drivetrain_changes"] = json!({"rear_derailleur":pose});
     } else if family == "rim_brake_pad" {
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
@@ -723,6 +752,9 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "rear_derailleur" {
+        warnings.push("Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.");
     }
     if family == "disc_brake" {
         warnings.push("Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.");

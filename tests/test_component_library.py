@@ -503,3 +503,55 @@ def test_pannier_preset_requires_rack_and_rejects_invalid_atomically(engine):
         call(engine,'component.validate',{'preset':bad},ok=False)
         call(engine,'component.apply',{'document':rack,'slot':'pannier_right','preset':bad},ok=False)
         assert rack==before
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rear_derailleur_preset_preserves_pose_gears_and_evidence(engine):
+    target=call(engine,'assembly.drivetrain',{'document':frame(),'changes':{
+        'chain_pitch_mm':15,'selected_cog':2,'rear_derailleur':{'pitch_gap_mm':12,
+        'guide_angle_deg':-15,'cage_angle_deg':48,'cage_length_mm':90,'guide_teeth':12,'tension_teeth':12}}})['document']
+    before=copy.deepcopy(target);item=preset('rear_derailleur')
+    item['evidence']['/parameters/cage_length_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':target,'slot':'rear_derailleur','preset':item})
+    assert target==before
+    doc=result['document']; old=target['drivetrain']; drive=doc['drivetrain']
+    for key in ('pitch_gap_mm','guide_angle_deg','cage_angle_deg'):
+        assert drive['rear_derailleur'][key]==old['rear_derailleur'][key]
+    for key in ('chain_pitch_mm','selected_cog','selected_chainring','cassette','chainrings'):
+        assert drive[key]==old[key]
+    assert {k:drive['rear_derailleur'][k] for k in item['parameters']}==item['parameters']
+    assert 'Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    copied=call(engine,'component.extract',{'document':doc,'slot':'rear_derailleur','id':'copy','name':'Copy'})['preset']
+    assert copied['evidence']['/parameters/cage_length_mm']['reference']=='caliper'
+    modified=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'rear_derailleur':{
+        **drive['rear_derailleur'],'cage_length_mm':80}}})['document']
+    assert call(engine,'component.inspect',{'document':modified})['bindings'][0]['status']=='modified'
+    copied=call(engine,'component.extract',{'document':modified,'slot':'rear_derailleur','id':'changed','name':'Changed'})['preset']
+    assert copied['evidence']['/parameters/cage_length_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':modified})['document']['component_presets']==modified['component_presets']
+    solved=call(engine,'assembly.solve',{'document':doc})
+    assert {'derailleur_cage','derailleur_guide','derailleur_tension'} <= {p['id'] for p in solved['drivetrain']['primitives']}
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rear_derailleur_preset_rejects_touching_pulleys_at_installed_pitch(engine):
+    import math
+    source=frame();saved=copy.deepcopy(source);item=preset('rear_derailleur')
+    installed=call(engine,'component.apply',{'document':source,'slot':'rear_derailleur','preset':item})
+    assert source==saved
+    assert 'Added generic rear derailleur pose assumptions; mounting dimensions require review.' in installed['warnings']
+    target=call(engine,'assembly.drivetrain',{'document':source,'changes':{'chain_pitch_mm':15,
+        'rear_derailleur':{'pitch_gap_mm':12,'guide_angle_deg':-15,'cage_angle_deg':48}}})['document']
+    before=copy.deepcopy(target);bad=copy.deepcopy(item)
+    # Both 11-tooth pitch radii are p/(2 sin(pi/11)); equality is contact.
+    bad['parameters']['cage_length_mm']=15/math.sin(math.pi/11)
+    call(engine,'component.validate',{'preset':bad})
+    errors=call(engine,'component.apply',{'document':target,'slot':'rear_derailleur','preset':bad},ok=False)
+    assert any('pulley pitch circles overlap or touch' in row['message'] for row in errors)
+    assert target==before
+    good=copy.deepcopy(bad);good['parameters']['cage_length_mm']+=.01
+    call(engine,'component.apply',{'document':target,'slot':'rear_derailleur','preset':good})
+    for changes in ({'cage_length_mm':24},{'guide_teeth':11.5},{'tension_teeth':True}):
+        invalid=copy.deepcopy(item);invalid['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':invalid},ok=False)

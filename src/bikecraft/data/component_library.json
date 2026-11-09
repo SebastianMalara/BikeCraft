@@ -241,6 +241,19 @@
         "height_mm"
       ],
       "generator_version": "cargo-0.2.0"
+    },
+    {
+      "family": "rear_derailleur",
+      "label": "Deragliatore posteriore",
+      "slots": [
+        "rear_derailleur"
+      ],
+      "parameter_fields": [
+        "cage_length_mm",
+        "guide_teeth",
+        "tension_teeth"
+      ],
+      "generator_version": "drivetrain-0.1.0"
     }
   ],
   "presets": [
@@ -1225,6 +1238,37 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rear-derailleur",
+      "revision": 1,
+      "name": "Deragliatore posteriore generico",
+      "family": "rear_derailleur",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "cage_length_mm": 75.0,
+        "guide_teeth": 11,
+        "tension_teeth": 11
+      },
+      "evidence": {
+        "/parameters/cage_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/guide_teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/tension_teeth": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
