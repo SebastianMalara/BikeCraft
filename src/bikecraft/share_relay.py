@@ -25,6 +25,8 @@ MAX_SHARES = 1000
 MAX_STORED_BYTES = 64 * 1024 * 1024
 MIN_TTL, MAX_TTL, DEFAULT_TTL = 60, 604800, 86400
 _ID = re.compile(r'/v1/shares/([0-9a-f]{32})\Z')
+_ARCHIVE_ID = re.compile(r'/v1/archive/([0-9a-f]{32})\Z')
+MAX_ARCHIVE_TITLE = 120
 
 
 def _owner_token(path: Path) -> str:
@@ -52,14 +54,21 @@ class ShareRelay(HTTPServer):
     """Single-request-at-a-time server: limits worker and connection resources."""
     allow_reuse_address = True
 
-    def __init__(self, database: Path, owner_token_file: Path, port: int):
+    def __init__(self, database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None):
         self.owner_token = _owner_token(Path(owner_token_file))
+        self.archive_token = _owner_token(Path(archive_token_file)) if archive_token_file else None
+        if self.archive_token and hmac.compare_digest(self.archive_token, self.owner_token):
+            raise ValueError('Archive and owner credentials must be different')
         self.database = Path(database)
         fd = os.open(self.database, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600) if not self.database.exists() else None
         if fd is not None:
             os.close(fd)
         with _connect(self.database) as db:
             db.execute('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, token_hash BLOB NOT NULL, expires_at INTEGER NOT NULL, envelope BLOB NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS archive (share_id TEXT PRIMARY KEY, title TEXT NOT NULL)')
+            if self.archive_token and db.execute('SELECT 1 FROM shares WHERE token_hash=?',
+                    (hashlib.sha256(self.archive_token.encode('ascii')).digest(),)).fetchone():
+                raise ValueError('Archive credential must differ from existing read credentials')
         super().__init__(('127.0.0.1', port), RelayHandler)
 
     def get_request(self):
@@ -109,11 +118,17 @@ class RelayHandler(BaseHTTPRequestHandler):
     def _owner(self) -> bool:
         return hmac.compare_digest(self._token(), self.server.owner_token)
 
+    def _archive(self) -> bool:
+        token = self._token()
+        return bool(self.server.archive_token and token and hmac.compare_digest(token, self.server.archive_token))
+
     def _empty_request(self) -> bool:
         lengths = self.headers.get_all('Content-Length', [])
         return not self.headers.get_all('Transfer-Encoding', []) and (not lengths or lengths == ['0'])
 
     def do_POST(self):
+        if _ARCHIVE_ID.fullmatch(self.path):
+            return self._index_share()
         if self.path != '/v1/shares' or not self._owner():
             return self._respond(404)
         if self.headers.get_all('Transfer-Encoding', []):
@@ -144,9 +159,12 @@ class RelayHandler(BaseHTTPRequestHandler):
             return self._respond(400)
         now = int(time.time())
         share_id, token = secrets.token_hex(16), _key_text(secrets.token_bytes(32))
+        while hmac.compare_digest(token, self.server.owner_token) or (self.server.archive_token and hmac.compare_digest(token, self.server.archive_token)):
+            token = _key_text(secrets.token_bytes(32))
         token_hash = hashlib.sha256(token.encode('ascii')).digest()
         with _connect(self.server.database) as db:
             db.execute('BEGIN IMMEDIATE')
+            db.execute('DELETE FROM archive WHERE share_id IN (SELECT id FROM shares WHERE expires_at <= ?)', (now,))
             db.execute('DELETE FROM shares WHERE expires_at <= ?', (now,))
             count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(length(envelope)), 0) FROM shares').fetchone()
             if count >= MAX_SHARES or size + length > MAX_STORED_BYTES:
@@ -155,35 +173,78 @@ class RelayHandler(BaseHTTPRequestHandler):
         body = json.dumps({'id':share_id, 'read_token':token, 'expires_at':now + ttl}, separators=(',', ':')).encode('ascii')
         return self._respond(201, body, 'application/json')
 
+    def _index_share(self):
+        match = _ARCHIVE_ID.fullmatch(self.path)
+        if not self.server.archive_token or not self._owner():
+            return self._respond(404)
+        if self.headers.get_all('Transfer-Encoding', []) or self.headers.get_all('Expect', []):
+            return self._respond(400)
+        lengths = self.headers.get_all('Content-Length', [])
+        if len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,4}', lengths[0]) or int(lengths[0]) > 1024:
+            return self._respond(400)
+        if self.headers.get_all('Content-Type', []) != ['application/json']:
+            return self._respond(415)
+        try:
+            length = int(lengths[0])
+            raw = self.rfile.read(length)
+            data = json.loads(raw.decode('utf-8')) if len(raw) == length else None
+            title = data.get('title') if isinstance(data, dict) and set(data) == {'title'} else None
+            if (not isinstance(title, str) or not title.strip() or len(title) > MAX_ARCHIVE_TITLE
+                    or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in title)):
+                return self._respond(400)
+        except (UnicodeError, ValueError, OSError, TimeoutError):
+            return self._respond(400)
+        with _connect(self.server.database) as db:
+            row = db.execute('SELECT 1 FROM shares WHERE id=? AND expires_at>?', (match[1], int(time.time()))).fetchone()
+            if not row:
+                return self._respond(404)
+            db.execute('INSERT OR REPLACE INTO archive (share_id,title) VALUES (?,?)', (match[1], title))
+        return self._respond(204)
+
     def do_GET(self):
+        if self.path == '/v1/archive':
+            if not self._archive() or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                rows = db.execute('SELECT s.id,a.title,s.expires_at FROM archive a JOIN shares s ON s.id=a.share_id WHERE s.expires_at>? ORDER BY s.id', (int(time.time()),)).fetchall()
+            body = json.dumps({'shares':[{'id':i,'title':t,'expires_at':expiry} for i,t,expiry in rows]}, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+            return self._respond(200, body, 'application/json')
         match = _ID.fullmatch(self.path)
         token = self._token()
         if not match or not token or not self._empty_request():
             return self._respond(404)
         with _connect(self.server.database) as db:
-            row = db.execute('SELECT token_hash, expires_at, envelope FROM shares WHERE id = ?', (match[1],)).fetchone()
+            row = db.execute('SELECT s.token_hash,s.expires_at,s.envelope,EXISTS(SELECT 1 FROM archive a WHERE a.share_id=s.id) FROM shares s WHERE s.id=?', (match[1],)).fetchone()
         supplied_hash = hashlib.sha256(token.encode('ascii')).digest()
         expected_hash = row[0] if row else bytes(32)
         valid = hmac.compare_digest(supplied_hash, expected_hash)
-        if not row or not valid or row[1] <= int(time.time()):
+        if not row or not (valid or (row[3] and self._archive())) or row[1] <= int(time.time()):
             return self._respond(404)
         return self._respond(200, row[2], 'application/octet-stream')
 
     def do_DELETE(self):
+        archive_match = _ARCHIVE_ID.fullmatch(self.path)
+        if archive_match:
+            if not self.server.archive_token or not self._owner() or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                db.execute('DELETE FROM archive WHERE share_id=?', (archive_match[1],))
+            return self._respond(204)
         match = _ID.fullmatch(self.path)
         if not match or not self._owner() or not self._empty_request():
             return self._respond(404)
         with _connect(self.server.database) as db:
+            db.execute('DELETE FROM archive WHERE share_id = ?', (match[1],))
             db.execute('DELETE FROM shares WHERE id = ?', (match[1],))
         return self._respond(204)
 
 
-def create_share_relay(database: Path, owner_token_file: Path, port: int) -> ShareRelay:
+def create_share_relay(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None) -> ShareRelay:
     """Create the local relay without starting its blocking serve loop."""
-    return ShareRelay(database, owner_token_file, port)
+    return ShareRelay(database, owner_token_file, port, archive_token_file)
 
 
-def serve_shared_projects(database: Path, owner_token_file: Path, port: int) -> None:
+def serve_shared_projects(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None) -> None:
     """Serve until interrupted; bind only localhost, even behind a TLS proxy."""
-    with create_share_relay(database, owner_token_file, port) as server:
+    with create_share_relay(database, owner_token_file, port, archive_token_file) as server:
         server.serve_forever()

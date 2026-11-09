@@ -155,3 +155,47 @@ def fetch_share(url: str, token_file: Path, destination: Path) -> None:
 def revoke_share(url: str, owner_file: Path) -> None:
     target = _url(url, resource=True)
     _request(target, 'DELETE', target.path, read_token(owner_file), 204)
+
+
+def index_share(url: str, owner_file: Path, title: str) -> None:
+    """Explicitly disclose a title in the optional shared archive."""
+    target = _url(url, resource=True)
+    if (not isinstance(title, str) or not title.strip() or len(title) > 120
+            or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in title)):
+        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
+    body = json.dumps({'title':title}, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    _request(target, 'POST', '/v1/archive/' + target.path.rsplit('/',1)[1], read_token(owner_file),
+             204, data=body, extra={'Content-Type':'application/json'})
+
+
+def unindex_share(url: str, owner_file: Path) -> None:
+    """Remove the title and archive-wide access, retaining individual share access."""
+    target = _url(url, resource=True)
+    _request(target, 'DELETE', '/v1/archive/' + target.path.rsplit('/',1)[1], read_token(owner_file), 204)
+
+
+def search_shared_archive(origin: str, token_file: Path, query: str = '') -> dict:
+    """Search explicitly indexed public-to-archive metadata without decrypting projects."""
+    target = _url(origin, resource=False)
+    if not isinstance(query, str) or len(query) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
+        raise ValueError('Ricerca non valida.')
+    raw = _request(target, 'GET', '/v1/archive', read_token(token_file), 200,
+                   limit=1024 * 1024, content_type='application/json')
+    try:
+        value = json.loads(raw)
+        rows = value['shares']
+        if not isinstance(rows, list) or len(rows) > 1000:
+            raise ValueError
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != {'id','title','expires_at'}
+                    or not isinstance(row['id'],str) or not _ID.fullmatch(row['id'])
+                    or not isinstance(row['title'],str) or not row['title'].strip()
+                    or len(row['title']) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in row['title'])
+                    or type(row['expires_at']) is not int or row['expires_at'] <= 0):
+                raise ValueError
+        needle = query.casefold()
+        return {'shares':[{'url':target._replace(path='/v1/shares/'+row['id']).geturl(),
+                           'title':row['title'],'expires_at':row['expires_at']}
+                          for row in rows if needle in row['title'].casefold()]}
+    except (TypeError, KeyError, ValueError, UnicodeError) as exc:
+        raise ValueError('Il servizio ha restituito un archivio non valido.') from exc

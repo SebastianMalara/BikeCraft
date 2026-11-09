@@ -251,12 +251,13 @@ def _main():
     share_open.add_argument('share', type=Path)
     share_open.add_argument('--key-file', type=Path, required=True)
     share_open.add_argument('--output', type=Path, help='Write a new private JSON file after authentication')
-    share_token=sub.add_parser('share-token', help='Create a private relay owner token file')
+    share_token=sub.add_parser('share-token', help='Create a private relay credential file')
     share_token.add_argument('output', type=Path)
     share_serve=sub.add_parser('share-serve', help='Run an encrypted-share relay on local loopback')
     share_serve.add_argument('database', type=Path)
     share_serve.add_argument('--owner-token-file', type=Path, required=True)
     share_serve.add_argument('--port', type=int, default=8775)
+    share_serve.add_argument('--archive-token-file', type=Path, help='Enable a separately credentialed shared archive')
     share_publish=sub.add_parser('share-publish', help='Publish an already encrypted share to a relay')
     share_publish.add_argument('origin')
     share_publish.add_argument('share', type=Path)
@@ -270,6 +271,17 @@ def _main():
     share_revoke=sub.add_parser('share-revoke', help='Revoke future downloads of a relay share')
     share_revoke.add_argument('url')
     share_revoke.add_argument('--owner-token-file', type=Path, required=True)
+    archive_index=sub.add_parser('share-index', help='Explicitly expose a share title to the shared archive')
+    archive_index.add_argument('url')
+    archive_index.add_argument('--owner-token-file', type=Path, required=True)
+    archive_index.add_argument('--title', required=True)
+    archive_unindex=sub.add_parser('share-unindex', help='Remove a share from the shared archive')
+    archive_unindex.add_argument('url')
+    archive_unindex.add_argument('--owner-token-file', type=Path, required=True)
+    archive_search=sub.add_parser('share-search', help='Search explicitly indexed relay shares')
+    archive_search.add_argument('origin')
+    archive_search.add_argument('--archive-token-file', type=Path, required=True)
+    archive_search.add_argument('--query', default='')
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -899,7 +911,7 @@ def _main():
     elif args.command == 'share-serve':
         from .share_relay import serve_shared_projects
 
-        serve_shared_projects(args.database, args.owner_token_file, args.port)
+        serve_shared_projects(args.database, args.owner_token_file, args.port, args.archive_token_file)
         return
     elif args.command == 'share-publish':
         from .share_relay_client import publish_share
@@ -915,6 +927,17 @@ def _main():
 
         revoke_share(args.url, args.owner_token_file)
         return
+    elif args.command == 'share-index':
+        from .share_relay_client import index_share
+        index_share(args.url, args.owner_token_file, args.title)
+        return
+    elif args.command == 'share-unindex':
+        from .share_relay_client import unindex_share
+        unindex_share(args.url, args.owner_token_file)
+        return
+    elif args.command == 'share-search':
+        from .share_relay_client import search_shared_archive
+        result = search_shared_archive(args.origin, args.archive_token_file, args.query)
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':

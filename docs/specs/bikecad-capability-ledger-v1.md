@@ -100,6 +100,6 @@ Il conteggio riguarda le 90 voci della roadmap. Le prove di equivalenza Pro (3 s
 | P85 | BC-021 | Applicare colori, decal e loghi | Disponibile | Colori per parte, testo e loghi vettoriali sulla laterale. [frame-appearance.md](frame-appearance.md) |
 | P86 | BC-021 | Salvare e riapplicare template separati | Disponibile | Template separati, esportabili e applicabili al progetto compatibile. [project-templates.md](project-templates.md) |
 | P87 | BC-021 | Impostare lingua, font e preferenze | Disponibile | Sei lingue, preferenze di vista e testo e scelta del carattere per il cartiglio. [studio-preferences.md](studio-preferences.md) |
-| P88 | BC-021 | Pubblicare o riaprire progetti dall’archivio | Parziale | Archivio locale e condivisione privata cifrata. Restano pubblicazione in un archivio condiviso e permessi. [project-archive.md](project-archive.md) |
+| P88 | BC-021 | Pubblicare o riaprire progetti dall’archivio | Parziale | Archivio locale e relay cifrato con archivio condiviso esplicito e credenziale di lettura separata. Restano account individuali, ruoli granulari e interfaccia Studio remota. [project-archive.md](project-archive.md) |
 | P89 | BC-022 | Controllare regole geometriche UCI | Disponibile | Confronti dimensionali nei profili strada di febbraio e ottobre 2026, con origine delle misure. [uci-checks.md](uci-checks.md) |
 | P90 | BC-022 | Produrre G-code per lavorare i tubi | Parziale | G-code X/A e foratura X/A/Z per simulazione, provati in LinuxCNC. Resta l’uso produttivo su macchina. [miter-cnc.md](miter-cnc.md) |

@@ -80,6 +80,44 @@ e dimensione della busta non ne autenticano il contenuto; l'autenticazione avvie
 quando viene aperta con la chiave. Indirizzo e invio sono scelti esplicitamente
 dal chiamante; le stesse restrizioni HTTPS e loopback della CLI si applicano a MCP.
 
+## Archivio condiviso facoltativo
+
+Il proprietario può abilitare un archivio di soli titoli esplicitamente
+pubblicati. Genera un token **diverso** dal token proprietario e conservalo
+separatamente. Il relay respinge un token archivio uguale a quello proprietario
+o a un token di lettura già presente. Senza il token archivio il servizio resta
+disabilitato e le condivisioni esistenti non diventano visibili.
+
+```sh
+bikecraft share-token archivio.token
+bikecraft share-serve shares.sqlite --owner-token-file owner.token --archive-token-file archivio.token
+bikecraft share-index URL_RICEVUTO --owner-token-file owner.token --title "Telaio urbano"
+bikecraft share-search http://127.0.0.1:8775 --archive-token-file archivio.token --query urbano
+bikecraft share-fetch URL_DAL_RISULTATO ricevuto.bikecraft-share --read-token-file archivio.token
+bikecraft share-unindex URL_RICEVUTO --owner-token-file owner.token
+```
+
+L'indicizzazione è una decisione esplicita e modificabile del proprietario per
+ciascuna condivisione già pubblicata. Il titolo (massimo 120 caratteri), l'ID e
+la scadenza sono visibili **in chiaro** a tutti i possessori del token archivio;
+non inserirvi dati riservati. La ricerca filtra i titoli localmente nel client.
+Il token archivio consente anche di scaricare tutte e sole le copie indicizzate:
+non concede pubblicazione o revoca. La chiave di decifratura resta separata e va
+consegnata fuori dal relay. Il proprietario può rimuovere una voce dall'archivio
+senza revocare il token individuale, oppure revocare completamente la copia.
+Scadenza e revoca impediscono elenco e download successivi; non ritirano file o
+chiavi già distribuiti. La rotazione del token archivio richiede il riavvio del
+relay con un nuovo file; titoli già indicizzati rimangono visibili al nuovo token.
+Il database e i suoi backup contengono i titoli anche dopo la disabilitazione
+finché non vengono rimossi; i log del proxy vanno configurati separatamente.
+
+MCP offre `project_share_index`, `project_share_search` e
+`project_share_unindex`; `project_share_fetch` accetta il percorso del token
+archivio per le voci indicizzate. I percorsi si riferiscono al computer del
+server MCP. Nessuna di queste operazioni invia una chiave o rende pubblica una
+copia senza l'azione esplicita del proprietario. Gli stessi limiti HTTPS e
+loopback del relay si applicano all'archivio.
+
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. Restano archivio pubblico, account e permessi di pubblicazione. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. L’archivio condiviso offre un ruolo di lettura comune e pubblicazione/revoca del proprietario; restano account individuali, ruoli granulari, interfaccia Studio dell’archivio remoto e pubblicazione pubblica. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)

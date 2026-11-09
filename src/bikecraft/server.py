@@ -142,6 +142,38 @@ def project_share_revoke(url: RelayText, owner_token_path: RelayText) -> dict:
 
 
 @mcp.tool()
+def project_share_index(url: RelayText, owner_token_path: RelayText, title: RelayText) -> dict:
+    """Explicitly disclose this share's title to holders of the archive credential."""
+    from .share_relay_client import index_share
+    try:
+        index_share(_relay_url(url), _relay_path(owner_token_path), title)
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+    return {'indexed': True}
+
+
+@mcp.tool()
+def project_share_unindex(url: RelayText, owner_token_path: RelayText) -> dict:
+    """Remove archive discovery and archive-wide access without revoking the individual link."""
+    from .share_relay_client import unindex_share
+    try:
+        unindex_share(_relay_url(url), _relay_path(owner_token_path))
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+    return {'indexed': False}
+
+
+@mcp.tool()
+def project_share_search(origin: RelayText, archive_token_path: RelayText, query: RelayText = '') -> dict:
+    """Search explicitly shared archive titles with the separate archive credential."""
+    from .share_relay_client import search_shared_archive
+    try:
+        return search_shared_archive(_relay_url(origin), _relay_path(archive_token_path), query)
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+
+
+@mcp.tool()
 def build_job_start(document: dict, idempotency_key: str | None = None, source_job_id: str | None = None,
                     miter_joints: MiterJoints | None = None, study: dict | None = None) -> dict:
     """Start persistent CAD. A frame-only study can use kind tandem or bakfiets with configuration and cargo handlebar_deg."""
