@@ -96,12 +96,72 @@ def test_cage_ring_obstructions_bound_independent_wall_and_axial_witnesses(core)
         assert pair['upper_mm'] == pytest.approx(exact, abs=2e-7)
 
 
+def rack_tool_fixture(core):
+    document = core('project.new', {'preset':'road'})['document']
+    return core('assembly.accessories', {'document':document, 'mounts':[
+        {'id':'seat', 'tube':'seat_tube', 'count':1, 'distance_mm':460, 'clock_deg':0, 'equipment':'bosses'},
+    ]})['document']
+
+
+def test_rack_tool_obstructions_use_finite_rods_and_oriented_deck(core):
+    document = rack_tool_fixture(core)
+    config = {'tool_radius_mm':2, 'approach_length_mm':80, 'include_rear_rack':True}
+    absent, = core('project.boss_access', {'document':document, 'configuration':config})['rows']
+    assert absent['rear_rack_status'] == 'not_evaluated' and absent['rear_rack_pairs'] == []
+
+    for changes, blocked in [
+        ({'deck_offset_mm':150, 'deck_height_mm':370, 'deck_thickness_mm':16}, 'deck'),
+        ({'deck_offset_mm':200, 'deck_height_mm':380, 'deck_length_mm':350,
+          'upper_fraction':.08, 'rod_diameter_mm':18}, 'upper_left'),
+    ]:
+        equipped = core('assembly.rack', {'document':document, 'changes':changes})['document']
+        original = copy.deepcopy(equipped)
+        request = {'document':equipped, 'configuration':config}
+        result = core('project.boss_access', request)
+        assert result['scope'] == 'modeled_bottle_and_rear_rack_pairs'
+        row, = result['rows']
+        assert row['rear_rack_status'] == 'pairs_evaluated'
+        parts = {p['id']: p for p in core('assembly.solve', {'document':equipped})['rack']['primitives']}
+        pairs = {p['part_id']: p for p in row['rear_rack_pairs']}
+        assert pairs.keys() == parts.keys() == {'deck', 'upper_left', 'lower_left', 'upper_drive', 'lower_drive'}
+        assert {key for key, pair in pairs.items() if pair['status'] == 'overlap'} == {blocked}
+        assert all(pair['status'] == 'separated' for key, pair in pairs.items() if key != blocked)
+        hit, part = pairs[blocked], parts[blocked]
+        witness = hit['witness_center_mm']
+        assert witness[::2] == pytest.approx(row['face_mm'][::2])
+        assert 0 <= witness[1] - row['face_mm'][1] <= 80
+
+        if blocked == 'deck':
+            relative = [p - c for p, c in zip(witness, part['center_mm'])]
+            face_gaps = [size / 2 - abs(sum(a * b for a, b in zip(relative, part[f'{axis}_axis'])))
+                         for axis, size in zip('xyz', part['dimensions_mm'])]
+            # The normal of the nearest face has no Y component, so this
+            # penetration is also maximal anywhere on the lateral approach.
+            assert min(face_gaps) == face_gaps[2] > 0 and part['z_axis'][1] == 0
+            exact = -face_gaps[2] - config['tool_radius_mm']
+            assert hit['lower_mm'] <= exact <= hit['upper_mm']
+        else:
+            start, end = part['start_mm'], part['end_mm']
+            axis = [(b-a) / math.dist(start, end) for a, b in zip(start, end)]
+            offset = [p - a for p, a in zip(witness, start)]
+            axial = sum(a * b for a, b in zip(axis, offset))
+            radial = math.dist(offset, [axial * a for a in axis])
+            assert 0 < axial < math.dist(start, end) and radial < part['diameter_mm'] / 2
+        assert equipped == original
+        legacy = core('project.boss_access', {'document':equipped, 'configuration':{
+            'tool_radius_mm':2, 'approach_length_mm':80}})
+        assert legacy == core('project.boss_access', {'document':equipped, 'configuration':{
+            **config, 'include_rear_rack':False}})
+        assert 'rear_rack_pairs' not in legacy['rows'][0]
+
+
 @pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1},
     {'tool_radius_mm':5,'approach_length_mm':100,'include_frame_tubes':1},
     {'tool_radius_mm':5,'approach_length_mm':100,'include_seat_tube':1},
-    {'tool_radius_mm':5,'approach_length_mm':100,'include_cage_rings':1}])
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_cage_rings':1},
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_rear_rack':1}])
 def test_invalid_tool_geometry_is_rejected(core, configuration):
     doc = fixture(core)
     original = copy.deepcopy(doc)
@@ -110,13 +170,19 @@ def test_invalid_tool_geometry_is_rejected(core, configuration):
 
 
 @pytest.mark.asyncio
-async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
+@pytest.mark.parametrize('rack', [False, True], ids=['bottle', 'rack'])
+async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path, rack):
     def ref(operation, payload):
         response = reference_engine.execute({'contract_version':1,'operation':operation,'payload':payload})
         assert response['ok'], response
         return response['result']
     document = fixture(ref)
-    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True, 'include_seat_tube':True, 'include_cage_rings':True}
+    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True,
+                     'include_seat_tube':True, 'include_cage_rings':True}
+    if rack:
+        document = ref('assembly.rack', {'document':rack_tool_fixture(ref), 'changes':{
+            'deck_offset_mm':150, 'deck_height_mm':370, 'deck_thickness_mm':16}})['document']
+        configuration['include_rear_rack'] = True
     project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
     project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
@@ -128,7 +194,10 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
             await session.initialize()
             result = await session.call_tool('project_boss_access', {'document':document, 'configuration':configuration})
             assert not result.isError
-            assert json.loads(output) == decode_result(result)
+            report = json.loads(output)
+            assert report == decode_result(result)
+            if rack:
+                assert report['rows'][0]['rear_rack_pairs'][0]['status'] == 'overlap'
 
 
 def test_tangent_is_indeterminate_in_both_engines():

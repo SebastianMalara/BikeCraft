@@ -11,6 +11,18 @@ fn norm(v: Vector) -> f64 {
     distance(v, [0.; 3])
 }
 
+pub(crate) fn box_distance(
+    point: Vector,
+    center: Vector,
+    axes: [Vector; 3],
+    dimensions: Vector,
+) -> f64 {
+    let delta = sub(point, center);
+    let d = [0, 1, 2].map(|i| dot(delta, axes[i]).abs() - dimensions[i] / 2.);
+    let outside = d.map(|v| v.max(0.));
+    outside[0].hypot(outside[1]).hypot(outside[2]) + d[0].max(d[1]).max(d[2]).min(0.)
+}
+
 pub(crate) fn elliptical_prism(
     start: Vector,
     end: Vector,

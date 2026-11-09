@@ -1,7 +1,7 @@
-use super::{box_prism, compact, dot, n, sub, wheel_clearance, within, RackDeck};
+use super::{box_prism, compact, n, sub, wheel_clearance, within, RackDeck};
 use crate::{
-    interfaces::{add, scale, vector, Vector},
-    steering::{prism_clearance, status, Prism},
+    interfaces::{add, scale, vector},
+    steering::{front_clearance::box_distance, prism_clearance, status, Prism},
     CoreError, CoreResult,
 };
 use serde::{Deserialize, Serialize};
@@ -88,13 +88,6 @@ impl Pannier {
             "clearance":clearance,"shoe_sweep":shoe_sweep,"primitives":[body]}),
         )
     }
-}
-
-fn box_distance(point: Vector, center: Vector, axes: [Vector; 3], dimensions: Vector) -> f64 {
-    let delta = sub(point, center);
-    let d = [0, 1, 2].map(|i| dot(delta, axes[i]).abs() - dimensions[i] / 2.);
-    let outside = d.map(|v| v.max(0.));
-    outside[0].hypot(outside[1]).hypot(outside[2]) + d[0].max(d[1]).max(d[2]).min(0.)
 }
 
 fn shoe_sweep(drivetrain: &Value, side: &str, body: &Value) -> CoreResult<Value> {

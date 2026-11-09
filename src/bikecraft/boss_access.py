@@ -2,7 +2,7 @@
 import math
 
 from pydantic import Field
-from .front_clearance import FixedTube, capsule_distance, cylinder_distance
+from .front_clearance import FixedTube, box_distance, capsule_distance, cylinder_distance
 from .geometry import add, norm, scale, sub
 from .models import StrictModel
 from .steering import classify
@@ -14,6 +14,7 @@ class BossAccessConfiguration(StrictModel):
     include_frame_tubes: bool = Field(default=False, strict=True)
     include_seat_tube: bool = Field(default=False, strict=True)
     include_cage_rings: bool = Field(default=False, strict=True)
+    include_rear_rack: bool = Field(default=False, strict=True)
 
 
 def _ring_distance(point, ring):
@@ -24,6 +25,20 @@ def _ring_distance(point, ring):
     r = max(ring['inner_radius_mm'] - radial, radial - ring['outer_radius_mm'])
     z = abs(axial) - ring['thickness_mm'] / 2
     return math.hypot(max(r, 0), max(z, 0)) + min(max(r, z), 0)
+
+
+def _rack_parts(solved):
+    for part in (solved.get('rack') or {}).get('primitives', []):
+        if part['kind'] == 'oriented_box':
+            axes = [part[f'{axis}_axis'] for axis in 'xyz']
+            yield part['id'], box_distance, (part['center_mm'], axes, part['dimensions_mm'])
+        elif part['kind'] == 'cylinder':
+            start = part['start_mm']
+            delta = sub(part['end_mm'], start)
+            length = norm(delta)
+            yield part['id'], cylinder_distance, (start, scale(delta, 1 / length), length, part['diameter_mm'] / 2)
+        else:
+            raise ValueError('Unsupported rear rack obstruction primitive')
 
 
 def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
@@ -46,6 +61,7 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
         delta = sub(part['end_mm'], start)
         length = norm(delta)
         bottles.append((part['id'], start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
+    rack_parts = list(_rack_parts(solved)) if config.include_rear_rack else []
     numeric_margin_mm = 1e-7
     rows = []
     for mount in solved.get('accessories', {}).get('mounts', []):
@@ -90,6 +106,13 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
                     for ring in rings
                 ]
                 row['cage_rail_pairs'] = rails
+            if config.include_rear_rack:
+                row['rear_rack_status'] = 'pairs_evaluated' if rack_parts else 'not_evaluated'
+                row['rear_rack_pairs'] = [
+                    {'part_id': identifier, **bounds([distance(point, *args) - config.tool_radius_mm
+                                                     for point in points])}
+                    for identifier, distance, args in rack_parts
+                ]
             rows.append(row)
     scope = {
         (True, True): 'modeled_bottle_frame_tube_and_cage_ring_pairs',
@@ -97,4 +120,6 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
         (False, True): 'modeled_bottle_and_cage_ring_pairs',
         (False, False): 'modeled_bottle_pairs_only',
     }[config.include_frame_tubes or config.include_seat_tube, config.include_cage_rings]
+    if config.include_rear_rack:
+        scope = scope.removesuffix('_only').removesuffix('_pairs') + '_and_rear_rack_pairs'
     return {'scope': scope, 'rows': rows}

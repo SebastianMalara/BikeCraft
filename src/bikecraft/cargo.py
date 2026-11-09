@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import Field, model_validator
 
 from .accessories import dot, seat_segments
-from .front_clearance import cylinder_distance
+from .front_clearance import box_distance, cylinder_distance
 from .geometry import add, norm, scale, sub, unit
 from .models import StrictModel
 from .rack import fender_distance
@@ -264,12 +264,6 @@ def wheel_clearance(prism, wheel, fenders):
         clearance['rear_fender'] = compact(prism_clearance(prism, lambda p: fender_distance(
             p, shell['center_mm'], shell['profile_mm'], start, sweep), .5), 'fender_shell')
     return clearance
-
-
-def box_distance(point, center, axes, dimensions):
-    delta = sub(point, center)
-    distances = [abs(dot(delta, axis)) - size / 2 for axis, size in zip(axes, dimensions)]
-    return math.hypot(*(max(0., value) for value in distances)) + min(0., max(distances))
 
 
 def shoe_sweep(drivetrain, side, body):

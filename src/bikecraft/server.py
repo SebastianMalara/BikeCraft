@@ -551,8 +551,9 @@ def project_boss_access(document: dict, configuration: dict) -> dict:
     host. Set include_seat_tube=true for a straight or modeled custom seat tube;
     an unsupported standard bent seat is reported as not evaluated. Set
     include_cage_rings=true for modeled cage annuli. Cage rails without
-    modeled fastener openings stay not evaluated. Results apply to reported
-    study pairs at the saved pose.
+    modeled fastener openings stay not evaluated. Set include_rear_rack=true
+    to include the modeled rear rack deck and rods as obstructions. Results
+    apply to reported study pairs at the saved pose.
     """
     return native_runtime.run("project.boss_access", {"document": document, "configuration": configuration})
 

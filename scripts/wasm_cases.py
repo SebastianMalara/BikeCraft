@@ -780,6 +780,18 @@ def main():
                                    'bottle_height_mm':190, 'bottle_offset_mm':-41.8}]})
     add('boss-tool-cage-ring-pairs', 'project.boss_access', {'document':ring_mount, 'configuration':{
         'tool_radius_mm':2, 'approach_length_mm':32, 'include_cage_rings':True}})
+    rack_mount = seat_control_step('boss-tool-rack-boss', 'assembly.accessories', {
+        'document':road, 'mounts':[{'id':'seat', 'tube':'seat_tube', 'count':1, 'distance_mm':460,
+                                   'clock_deg':0, 'equipment':'bosses'}]})
+    for label, changes in [
+        ('deck', {'deck_offset_mm':150, 'deck_height_mm':370, 'deck_thickness_mm':16}),
+        ('rod', {'deck_offset_mm':200, 'deck_height_mm':380, 'deck_length_mm':350,
+                 'upper_fraction':.08, 'rod_diameter_mm':18}),
+    ]:
+        rack_tool = seat_control_step(f'boss-tool-rack-{label}-assembly', 'assembly.rack',
+                                      {'document':rack_mount, 'changes':changes})
+        add(f'boss-tool-rack-{label}-pairs', 'project.boss_access', {'document':rack_tool, 'configuration':{
+            'tool_radius_mm':2, 'approach_length_mm':80, 'include_rear_rack':True}})
     mounted_tool = seat_control_step('boss-tool-frame-assembly', 'assembly.accessories', {
         'document':road, 'mounts':[{'id':'tool','tube':'down_tube','distance_mm':400,
                                   'clock_deg':90,'count':1,'equipment':'bosses'}]})

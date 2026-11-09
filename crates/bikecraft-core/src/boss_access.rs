@@ -1,9 +1,9 @@
 //! A declared tool capsule against modeled obstructions at the saved pose.
 use crate::{
-    interfaces::{add, distance, scale, vector},
+    interfaces::{add, distance, scale, vector, Vector},
     steering::{
         capsule_distance,
-        front_clearance::{cylinder_distance, FixedTube},
+        front_clearance::{box_distance, cylinder_distance, FixedTube},
         status,
     },
     CoreError, CoreResult,
@@ -28,6 +28,69 @@ impl CageRing<'_> {
         let r = (self.inner - radial).max(radial - self.outer);
         let z = axial.abs() - self.half;
         r.max(0.).hypot(z.max(0.)) + r.max(z).min(0.)
+    }
+}
+
+enum RackPart {
+    Deck {
+        center: Vector,
+        axes: [Vector; 3],
+        dimensions: Vector,
+    },
+    Rod {
+        start: Vector,
+        axis: Vector,
+        length: f64,
+        radius: f64,
+    },
+}
+
+impl RackPart {
+    fn parse(part: &Value) -> CoreResult<Self> {
+        match part["kind"].as_str() {
+            Some("oriented_box") => Ok(Self::Deck {
+                center: vector(&part["center_mm"])?,
+                axes: [
+                    vector(&part["x_axis"])?,
+                    vector(&part["y_axis"])?,
+                    vector(&part["z_axis"])?,
+                ],
+                dimensions: vector(&part["dimensions_mm"])?,
+            }),
+            Some("cylinder") => {
+                let start = vector(&part["start_mm"])?;
+                let delta = add(vector(&part["end_mm"])?, scale(start, -1.));
+                let length = distance(delta, [0.; 3]);
+                let diameter = part["diameter_mm"]
+                    .as_f64()
+                    .ok_or_else(|| CoreError::geometry("Missing rack rod diameter"))?;
+                Ok(Self::Rod {
+                    start,
+                    axis: scale(delta, 1. / length),
+                    length,
+                    radius: diameter / 2.,
+                })
+            }
+            _ => Err(CoreError::geometry(
+                "Unsupported rear rack obstruction primitive",
+            )),
+        }
+    }
+
+    fn signed_distance(&self, point: Vector) -> f64 {
+        match *self {
+            Self::Deck {
+                center,
+                axes,
+                dimensions,
+            } => box_distance(point, center, axes, dimensions),
+            Self::Rod {
+                start,
+                axis,
+                length,
+                radius,
+            } => cylinder_distance(point, start, axis, length, radius),
+        }
     }
 }
 
@@ -72,6 +135,7 @@ pub(crate) fn analyze(
     let include_frame_tubes = flag("include_frame_tubes")?;
     let include_seat_tube = flag("include_seat_tube")?;
     let include_cage_rings = flag("include_cage_rings")?;
+    let include_rear_rack = flag("include_rear_rack")?;
     let seat = match seat_diameter {
         Some(diameter) => FixedTube::seat(&solved["geometry"], diameter)?,
         None => None,
@@ -92,6 +156,7 @@ pub(crate) fn analyze(
                     | "include_frame_tubes"
                     | "include_seat_tube"
                     | "include_cage_rings"
+                    | "include_rear_rack"
             )
         })
     {
@@ -144,6 +209,16 @@ pub(crate) fn analyze(
             }
         }
     }
+    let rack_parts = if include_rear_rack {
+        solved["rack"]["primitives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|part| Ok((&part["id"], RackPart::parse(part)?)))
+            .collect::<CoreResult<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
     let mut rows = Vec::new();
     for mount in solved["accessories"]["mounts"]
         .as_array()
@@ -240,6 +315,24 @@ pub(crate) fn analyze(
                 row["cage_ring_pairs"] = json!(ring_pairs);
                 row["cage_rail_pairs"] = json!(rails);
             }
+            if include_rear_rack {
+                let mut rack_pairs = Vec::new();
+                for (id, part) in &rack_parts {
+                    let samples: Vec<_> = points
+                        .iter()
+                        .map(|&point| part.signed_distance(point) - tool_radius_mm)
+                        .collect();
+                    let (lower, upper, witness) = bounds(&samples)?;
+                    rack_pairs.push(json!({"part_id":id, "lower_mm":lower, "upper_mm":upper,
+                        "status":status(lower,upper), "witness_center_mm":witness}));
+                }
+                row["rear_rack_status"] = json!(if rack_pairs.is_empty() {
+                    "not_evaluated"
+                } else {
+                    "pairs_evaluated"
+                });
+                row["rear_rack_pairs"] = json!(rack_pairs);
+            }
             rows.push(row);
         }
     }
@@ -248,6 +341,14 @@ pub(crate) fn analyze(
         (true, false) => "modeled_bottle_and_frame_tube_pairs",
         (false, true) => "modeled_bottle_and_cage_ring_pairs",
         (false, false) => "modeled_bottle_pairs_only",
+    };
+    let scope = if include_rear_rack {
+        format!(
+            "{}_and_rear_rack_pairs",
+            scope.trim_end_matches("_only").trim_end_matches("_pairs")
+        )
+    } else {
+        scope.to_owned()
     };
     Ok(json!({"scope":scope, "rows":rows}))
 }

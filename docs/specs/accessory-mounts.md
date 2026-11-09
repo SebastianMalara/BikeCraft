@@ -35,6 +35,20 @@ richieste precedenti rimangono invariati. Il controllo riguarda soltanto la
 capsula e il piantone nominali alla posa salvata, non la compatibilità fisica
 della vite o l'accesso a componenti e utensili non modellati.
 
+### Ostacoli del portapacchi
+
+Con `include_rear_rack: true`, `rear_rack_pairs` confronta la capsula del
+boss con il parallelepipedo orientato della piattaforma e i quattro cilindri
+finiti delle aste del portapacchi alla posa salvata. Gli stessi limiti dei
+confronti con le borracce valgono per ciascuna coppia. Senza portapacchi il
+rapporto restituisce `rear_rack_status: not_evaluated` e nessuna coppia.
+Le prove geometriche includono un centro utensile interno alla piattaforma
+e un centro utensile interno a un’asta, in due configurazioni separate.
+Il portapacchi è un ostacolo per la bulloneria dei boss accessori. I suoi
+punti di ancoraggio descrivono posizioni di studio, mentre assi dei fori,
+ingombri dei propri fissaggi e accessibilità fisica richiedono altre quote.
+L’opzione è disponibile via CLI e MCP.
+
 ### Anelli della gabbia nominale
 
 Con `include_cage_rings: true`, lo stesso comando CLI e tool MCP
@@ -52,7 +66,7 @@ Il binario pieno del modello non rappresenta i fori per la bulloneria.
 dall’inviluppo non basta a dimostrare l’accesso all’attacco.
 La prova distingue la sovrapposizione con un anello e la separazione
 dal secondo con distanze indipendenti. L’opzione è disattivata per
-impostazione predefinita. Foderi, portapacchi, viti, utensile reale e
+impostazione predefinita. Foderi, viti, utensile reale e
 accessibilità di montaggio restano verifiche separate.
 
 ### Esperimento CAD: gabbia e corridoio cilindrico

@@ -26,6 +26,12 @@ def capsule_distance(start, end, radius):
     return distance
 
 
+def box_distance(point, center, axes, dimensions):
+    delta = sub(point, center)
+    distances = [abs(dot(delta, axis)) - size / 2 for axis, size in zip(axes, dimensions)]
+    return math.hypot(*(max(0., value) for value in distances)) + min(0., max(distances))
+
+
 def cylinder_distance(point, start, axis, length, radius):
     v = sub(point, start)
     longitudinal = dot(v, axis)
