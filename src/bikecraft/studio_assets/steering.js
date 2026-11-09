@@ -237,7 +237,7 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
         }
         return;
       }
-      payload.mounted_clearance = {...prepared.payload, include_frame_tubes:true, include_frame_bag:true};
+      payload.mounted_clearance = {...prepared.payload, include_frame_tubes:true, include_frame_bag:true, include_frame_pump:true};
     }
     if (withSweep) payload.step_deg = step.valueAsNumber;
     sweep.disabled = withSweep;

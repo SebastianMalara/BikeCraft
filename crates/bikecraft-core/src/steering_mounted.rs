@@ -36,6 +36,8 @@ struct Configuration {
     include_frame_tubes: bool,
     #[serde(default)]
     include_frame_bag: bool,
+    #[serde(default)]
+    include_frame_pump: bool,
 }
 
 struct Capsule {
@@ -103,7 +105,11 @@ fn capsules(solved: &Value, config: Configuration) -> CoreResult<Vec<Capsule>> {
     Ok(shapes)
 }
 
-fn bottles<'a>(solved: &'a Value, document: &Value) -> CoreResult<Vec<Bottle<'a>>> {
+fn bottles<'a>(
+    solved: &'a Value,
+    document: &Value,
+    include_pump: bool,
+) -> CoreResult<Vec<Bottle<'a>>> {
     let fixed_ids: Vec<_> = document["accessories"]
         .as_array()
         .into_iter()
@@ -116,7 +122,7 @@ fn bottles<'a>(solved: &'a Value, document: &Value) -> CoreResult<Vec<Bottle<'a>
         })
         .filter_map(|m| m["id"].as_str())
         .collect();
-    solved["accessories"]["primitives"]
+    let mut parts: Vec<_> = solved["accessories"]["primitives"]
         .as_array()
         .into_iter()
         .flatten()
@@ -138,7 +144,26 @@ fn bottles<'a>(solved: &'a Value, document: &Value) -> CoreResult<Vec<Bottle<'a>
                 radius: p["diameter_mm"].as_f64().unwrap() / 2.,
             })
         })
-        .collect()
+        .collect::<CoreResult<_>>()?;
+    if include_pump {
+        for p in solved["pump"]["primitives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let start = vector(&p["start_mm"])?;
+            let delta = sub(vector(&p["end_mm"])?, start);
+            let length = distance(delta, [0.; 3]);
+            parts.push(Bottle {
+                id: "frame_pump",
+                start,
+                axis: scale(delta, 1. / length),
+                length,
+                radius: p["diameter_mm"].as_f64().unwrap() / 2.,
+            });
+        }
+    }
+    Ok(parts)
 }
 
 pub(crate) fn analyze(
@@ -161,8 +186,9 @@ pub(crate) fn analyze(
         Vec::new()
     };
     let include_frame_bag = config.include_frame_bag;
+    let include_frame_pump = config.include_frame_pump;
     let shapes = capsules(solved, config)?;
-    let bottles = bottles(solved, document)?;
+    let bottles = bottles(solved, document, include_frame_pump)?;
     let bag_value = &solved["cargo"]["frame_bag"]["primitives"][0];
     let bag = if include_frame_bag && bag_value.is_object() {
         Some(Prism::parse(bag_value)?)
@@ -223,10 +249,30 @@ pub(crate) fn analyze(
                 }
                 let lower = best - length / (2. * f64::from(segments)) - EPSILON;
                 let upper = best + EPSILON;
-                pairs.insert(format!("{}:{}", shape.id, bottle.id), json!({
+                let key = format!("{}:{}", shape.id, bottle.id);
+                if bottle.id == "frame_pump" {
+                    if let Some(previous) = pairs.get_mut(&key) {
+                        let old_lower = previous["lower_mm"].as_f64().unwrap();
+                        let old_upper = previous["upper_mm"].as_f64().unwrap();
+                        if upper < old_upper {
+                            previous["witness_center_mm"] = json!(witness);
+                        }
+                        let lo = lower.min(old_lower);
+                        let hi = upper.min(old_upper);
+                        previous["lower_mm"] = json!(lo);
+                        previous["upper_mm"] = json!(hi);
+                        previous["status"] = json!(status(lo, hi));
+                        continue;
+                    }
+                }
+                let mut row = json!({
                     "moving_id":shape.id, "fixed_id":bottle.id, "lower_mm":lower, "upper_mm":upper,
                     "status":status(lower, upper), "witness_center_mm":witness, "witness_radius_mm":shape.radius,
-                }));
+                });
+                if bottle.id == "frame_pump" {
+                    row["fixed_basis"] = json!("installed_cylinders");
+                }
+                pairs.insert(key, row);
             }
         }
         pairs

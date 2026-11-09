@@ -452,3 +452,79 @@ def test_frame_bag_clearance_cli(tmp_path):
                              '--analysis', 'mounted', '--mounted-clearance', str(controls)],
                             capture_output=True, text=True, check=True)
     assert json.loads(result.stdout)['mounted_clearances']['hand_left:frame_bag']['fixed_basis'] == 'extruded_outline'
+
+
+def test_mounted_frame_pump_witness_and_sweep(core):
+    doc = core('assembly.front_end', {'document': frame(core), 'changes': {'handlebar_width_mm': 220}})['document']
+    doc = core('assembly.pump', {'document': doc, 'changes': {'reference': 'end', 'distance_mm': 10}})['document']
+    solved = core('assembly.solve', {'document': doc})
+    pump = solved['pump']['primitives']
+    hand = solved['front_end']['datums']['hand_left']
+    barrel = next(p for p in pump if p['id'] == 'barrel')
+    center = [(a + b)/2 for a,b in zip(barrel['start_mm'], barrel['end_mm'])]
+    target = subtract(center, hand)
+    # The declared lever crosses the barrel axis. Its 8 mm spherical witness
+    # has strictly negative clearance, independently of the solver's bounds.
+    start, end = target.copy(), target.copy()
+    start[0] -= 2
+    end[0] += 2
+    config = {'include_frame_pump': True, 'left': {'lever': {
+        'start_offset_mm': start, 'end_offset_mm': end, 'radius_mm': 8}}}
+    req = {'document': doc, 'analysis': 'mounted', 'mounted_clearance': config}
+    report = core('project.steering', {**req, 'step_deg': 35})
+    row = report['mounted_clearances']['lever_left:frame_pump']
+    assert row['fixed_basis'] == 'installed_cylinders'
+    assert row['status'] == 'overlap' and row['upper_mm'] < 0
+    witness = row['witness_center_mm']
+    # Independently verify the returned sphere intersects a finite installed cylinder.
+    def cylinder_sdf(part):
+        base, end = part['start_mm'], part['end_mm']
+        axis = subtract(end, base)
+        length = math.dist(base, end)
+        axis = [v / length for v in axis]
+        v = subtract(witness, base)
+        axial = dot(v, axis)
+        radial = math.sqrt(sum((a - axial*b)**2 for a, b in zip(v, axis))) - part['diameter_mm']/2
+        cap = max(-axial, axial-length)
+        return math.hypot(max(radial, 0), max(cap, 0)) + min(max(radial, cap), 0)
+    assert min(cylinder_sdf(part) for part in pump) < row['witness_radius_mm']
+    assert report['sweep']['mounted_clearances']['lever_left:frame_pump']['status'] == 'overlap'
+    off_grid = core('project.steering', {**req, 'angle_deg': 13})
+    assert report['sweep']['mounted_clearances']['lever_left:frame_pump']['lower_mm'] <= off_grid['mounted_clearances']['lever_left:frame_pump']['upper_mm']
+    req['mounted_clearance']['include_frame_pump'] = False
+    assert 'lever_left:frame_pump' not in core('project.steering', req)['mounted_clearances']
+    clear = core('project.steering', {'document': doc, 'analysis': 'mounted',
+        'mounted_clearance': {'include_frame_pump': True, 'left': {'hand_radius_mm': 5}}})
+    assert clear['mounted_clearances']['hand_left:frame_pump']['status'] == 'separated'
+    without = core('assembly.pump', {'document': doc, 'changes': None})['document']
+    absent = core('project.steering', {'document': without, 'analysis': 'mounted',
+        'mounted_clearance': {'include_frame_pump': True, 'left': {'hand_radius_mm': 5}}})
+    assert 'hand_left:frame_pump' not in absent['mounted_clearances']
+
+
+@pytest.mark.asyncio
+async def test_pump_steering_cli_mcp(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+    doc = native_runtime.run('assembly.front_end', {'document': frame(native_runtime.run)})['document']
+    doc = native_runtime.run('assembly.pump', {'document': doc, 'changes': {}})['document']
+    config = {'include_frame_pump': True, 'left': {'hand_radius_mm': 30}}
+    project, controls = tmp_path/'project.json', tmp_path/'controls.json'
+    project.write_text(json.dumps(doc))
+    controls.write_text(json.dumps(config))
+    cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'steering', str(project),
+                          '--analysis', 'mounted', '--mounted-clearance', str(controls)],
+                         capture_output=True, text=True, check=True)
+    expected = json.loads(cli.stdout)
+    assert expected['mounted_clearances']['hand_left:frame_pump']['fixed_basis'] == 'installed_cylinders'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=dict(os.environ))
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = await session.call_tool('project_steering', {'document': doc, 'analysis': 'mounted', 'mounted_clearance': config})
+            assert not result.isError
+            assert decode_result(result) == expected

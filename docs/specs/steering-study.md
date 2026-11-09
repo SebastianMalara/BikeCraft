@@ -85,3 +85,12 @@ Per la gomma il raggio `R` è la distanza dell’asse ruota dall’asse sterzo p
 Il limite vale anche per distanze con segno negative. Fuori dai solidi, lo spostamento di Hausdorff della gomma limita la variazione della distanza. Se il punto dell’obliquo è interno a una delle pose, la sua distanza radiale dall’asse sterzo è al massimo `R`; ruotandolo inversamente si ottiene lo stesso limite di spostamento e si applica la proprietà 1-Lipschitz della distanza con segno. La compressione non cambia il raggio dall’asse. `separated` richiede limite inferiore positivo, `overlap` un testimone negativo, altrimenti il risultato è `indeterminate`: campioni tutti separati non bastano. Un limite largo non prova collisione né sicurezza.
 
 Il rapporto include separatamente la coppia corona–gomma sull’intera corsa: entrambe le parti ruotano rigidamente insieme, quindi il suo limite non dipende dall’angolo di sterzo. Le stime riguardano soltanto gli inviluppi modellati di gomma, obliquo e corona; parafanghi, foderi, accessori, deformazione, giochi e contatti reali non sono valutati. [Prove](../../tests/test_fork_steering_envelope.py)
+
+Se è configurata una pompa telaio, Studio include anche la coppia `frame_pump`.
+In CLI e MCP abilitala con `include_frame_pump: true` in `mounted_clearance`.
+Il controllo usa l'unione dei cinque cilindri nominali della pompa alla compressione
+installata; la riga riporta `fixed_basis: installed_cylinders`. Gli stessi limiti
+sulla capsula e tra le pose si applicano a ogni cilindro, e il minimo conserva
+un testimone di sovrapposizione. L'assenza della riga significa che la pompa non
+è configurata o l'opzione è disattivata, non che sia libera. Supporti, fascette,
+deformazioni, movimenti delle dita e funzionamento della pompa non sono modellati.

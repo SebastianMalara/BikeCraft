@@ -32,6 +32,7 @@ class MountedClearance(BaseModel):
     right: Side | None = None
     include_frame_tubes: bool = False
     include_frame_bag: bool = False
+    include_frame_pump: bool = False
 
 
 def analyze(solved, document, angle, step, tolerance, config, head_diameters):
@@ -72,6 +73,13 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
             length = norm(delta)
             bottles.append((part['id'], start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
 
+    if config.include_frame_pump:
+        for part in (solved.get('pump') or {}).get('primitives', []):
+            start = part['start_mm']
+            delta = sub(part['end_mm'], start)
+            length = norm(delta)
+            bottles.append(('frame_pump', start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
+
     tubes = FixedTube.frame(solved['geometry'], head_diameters) if config.include_frame_tubes else {}
     bag = (solved.get('cargo') or {}).get('frame_bag') if config.include_frame_bag else None
     bag = bag['primitives'][0] if bag else None
@@ -106,9 +114,16 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
 
                 best, witness = min(((clearance(point), point) for point in points), key=lambda row: row[0])
                 lower, upper = best - length / (2 * segments) - EPSILON, best + EPSILON
-                rows[f'{shape}:{bottle}'] = {
+                key = f'{shape}:{bottle}'
+                previous = rows.get(key) if bottle == 'frame_pump' else None
+                if previous:
+                    if previous['upper_mm'] <= upper:
+                        witness = previous['witness_center_mm']
+                    lower, upper = min(lower, previous['lower_mm']), min(upper, previous['upper_mm'])
+                rows[key] = {
                     'moving_id': shape, 'fixed_id': bottle, 'lower_mm': lower, 'upper_mm': upper,
                     'status': classify(lower, upper), 'witness_center_mm': witness, 'witness_radius_mm': radius,
+                    **({'fixed_basis': 'installed_cylinders'} if bottle == 'frame_pump' else {}),
                 }
         return rows
 
