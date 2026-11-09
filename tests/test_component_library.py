@@ -457,3 +457,49 @@ def test_rim_pad_preset_preserves_rear_bridge_hardware(engine):
     after=call(engine,'assembly.solve',{'document':result})['brakes']['sides']['rear']
     assert before['mount_center_mm']==after['mount_center_mm']
     assert before['bridge_mount']==after['bridge_mount']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('slot,other',[('pannier_left','pannier_right'),('pannier_right','pannier_left')])
+def test_pannier_preset_preserves_position_and_other_cargo(engine,slot,other):
+    rack=call(engine,'assembly.rack',{'document':frame(),'changes':{'deck_height_mm':400}})['document']
+    target=call(engine,'assembly.cargo',{'document':rack,'changes':{
+        slot:{'length_mm':280,'width_mm':120,'height_mm':320,'offset_mm':25,'drop_mm':35,'rail_gap_mm':18},
+        other:{'offset_mm':-30},'rack_load':{'height_mm':100}}})['document']
+    before=copy.deepcopy(target);item=preset('pannier')
+    item['evidence']['/parameters/width_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':target,'slot':slot,'preset':item})
+    assert target==before
+    doc=result['document']; pannier=doc['cargo'][slot]
+    for key in ('offset_mm','drop_mm','rail_gap_mm'): assert pannier[key]==target['cargo'][slot][key]
+    assert doc['cargo'][other]==target['cargo'][other] and doc['cargo']['rack_load']==target['cargo']['rack_load']
+    assert doc['rack']==target['rack']
+    assert {k:pannier[k] for k in item['parameters']}==item['parameters']
+    assert 'Generic pannier envelope only; mounting, load capacity and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':doc,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert extracted['evidence']['/parameters/width_mm']['reference']=='caliper'
+    modified=call(engine,'assembly.cargo',{'document':doc,'changes':{slot:{'width_mm':130}}})['document']
+    assert call(engine,'component.inspect',{'document':modified})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':modified,'slot':slot,'id':'changed','name':'Changed'})['preset']
+    assert extracted['evidence']['/parameters/width_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':modified})['document']['component_presets']==modified['component_presets']
+    solved=call(engine,'assembly.solve',{'document':doc})
+    assert any(part['id'].startswith(slot) for part in solved['cargo']['primitives'])
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_pannier_preset_requires_rack_and_rejects_invalid_atomically(engine):
+    source=frame();before=copy.deepcopy(source);item=preset('pannier')
+    errors=call(engine,'component.apply',{'document':source,'slot':'pannier_left','preset':item},ok=False)
+    assert any('requires a configured rear rack' in error['message'] for error in errors)
+    assert source==before
+    rack=call(engine,'assembly.rack',{'document':source,'changes':{}})['document']
+    installed=call(engine,'component.apply',{'document':rack,'slot':'pannier_left','preset':item})
+    assert 'Added generic pannier installation assumptions; mounting dimensions require review.' in installed['warnings']
+    before=copy.deepcopy(rack)
+    for changes in ({'length_mm':79},{'width_mm':True},{'height_mm':451}):
+        bad=copy.deepcopy(item);bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+        call(engine,'component.apply',{'document':rack,'slot':'pannier_right','preset':bad},ok=False)
+        assert rack==before

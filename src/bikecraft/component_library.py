@@ -88,6 +88,9 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='pannier':
+        from .cargo import Pannier
+        Pannier.model_validate(params)
     elif family=='rear_rack':
         from .rack import RearRack
         RearRack.model_validate(params)
@@ -122,6 +125,10 @@ def parameters(document,slot):
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=SLOTS[slot]
     if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    elif family=='pannier':
+        pannier=getattr(document.cargo,slot) if document.cargo else None
+        if pannier is None: raise ValueError('Component slot is not present')
+        data=pannier.model_dump(mode='json')
     elif family=='rear_rack':
         if document.rack is None: raise ValueError('Component slot is not present')
         data=document.rack.model_dump(mode='json')
@@ -213,6 +220,10 @@ def apply(document,slot,preset):
                 if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
     if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
     family=preset['family'];group=GROUPS.get(family)
+    if family=='pannier' and doc.rack is None:
+        raise ValueError('Rack cargo requires a configured rear rack.')
+    if family=='pannier' and (not doc.cargo or getattr(doc.cargo,slot) is None):
+        warnings.append('Added generic pannier installation assumptions; mounting dimensions require review.')
     if family=='rear_rack' and doc.rack is None:
         warnings.append('Added generic rack installation assumptions; mounting dimensions require review.')
     if family=='fender' and (not doc.fenders or getattr(doc.fenders,slot.removeprefix('fender_')) is None):
@@ -238,9 +249,15 @@ def apply(document,slot,preset):
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
+    if family=='pannier':
+        from .cargo import apply_cargo
+        from .assembly import resolve_assembly
+        cargo=apply_cargo(doc.cargo,{slot:group_changes})
+        doc=doc.model_copy(update={'cargo':cargo})
+        resolve_assembly(doc)
     if family=='rear_rack':
         from .rack import RearRack
         from .assembly import resolve_assembly
@@ -276,6 +293,7 @@ def apply(document,slot,preset):
     if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family=='fender': warnings.append('Generic fender shell only; mounting and compatibility are not verified.')
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')
+    if family=='pannier': warnings.append('Generic pannier envelope only; mounting, load capacity and compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')
     def diff(a,b,path=''):

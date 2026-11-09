@@ -227,6 +227,20 @@
         "pad_length_mm"
       ],
       "generator_version": "brakes-0.1.0"
+    },
+    {
+      "family": "pannier",
+      "label": "Borsa laterale",
+      "slots": [
+        "pannier_left",
+        "pannier_right"
+      ],
+      "parameter_fields": [
+        "length_mm",
+        "width_mm",
+        "height_mm"
+      ],
+      "generator_version": "cargo-0.2.0"
     }
   ],
   "presets": [
@@ -1180,6 +1194,37 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/pad_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-pannier",
+      "revision": 1,
+      "name": "Borsa laterale generica",
+      "family": "pannier",
+      "generator_version": "cargo-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 260.0,
+        "width_mm": 110.0,
+        "height_mm": 300.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/height_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."

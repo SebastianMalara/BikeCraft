@@ -7587,6 +7587,46 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exercisePannierLibrary(page, missingRack=false) {
+  const fixtures=path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const frame=JSON.parse(await fs.readFile(path.join(fixtures,'road.json')));
+  const {wheels}=JSON.parse(await fs.readFile(path.join(fixtures,'assembly_flat.json')));
+  const cargo={pannier_left:{length_mm:280,width_mm:120,height_mm:320,offset_mm:25,drop_mm:35,rail_gap_mm:18},
+    pannier_right:{offset_mm:-30},rack_load:{height_mm:100}};
+  const input=page.locator('#file');
+  const document=missingRack ? {assembly_version:1,frame,wheels} : {assembly_version:1,frame,wheels,rack:{},cargo};
+  const original=await editAndReadPreview(page,()=>input.setInputFiles({name:'borse.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(document))}));
+  await openPanel(page,'panel-project','Enter');await page.locator('#open-component-library').press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Libreria parti'});await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('pannier');await dialog.locator('#library-slot').selectOption('pannier_left');
+  await dialog.locator('#library-preset').selectOption(JSON.stringify(['generic-pannier',1]));
+  const verify=dialog.getByRole('button',{name:'Verifica applicazione'});
+  const apply=dialog.getByRole('button',{name:'Applica al progetto'});
+  await verify.press('Enter');
+  if(missingRack) {
+    await dialog.locator('#library-error').filter({hasText:'Configura un portapacchi posteriore'}).waitFor();
+    assert.equal(await apply.isVisible(),false);
+    assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+    await assertNoHorizontalOverflow(page);
+    return;
+  }
+  await apply.waitFor();
+  await dialog.getByText('Inviluppo generico della borsa. Verifica montaggio, portata e compatibilità sul componente.',{exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(),/Larghezza/);
+  await assertNoHorizontalOverflow(page);
+  const mounted=await editAndReadPreview(page,()=>apply.press('Enter'));await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.cargo.pannier_right,original.document.cargo.pannier_right);
+  assert.deepEqual(mounted.document.cargo.rack_load,original.document.cargo.rack_load);
+  for(const key of ['offset_mm','drop_mm','rail_gap_mm'])
+    assert.equal(mounted.document.cargo.pannier_left[key],original.document.cargo.pannier_left[key]);
+  assert.equal(mounted.document.cargo.pannier_left.width_mm,110);
+  assert.equal(mounted.document.component_presets.pannier_left.id,'generic-pannier');
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened=await editAndReadPreview(page,async()=>input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseRimPadLibrary(page) {
   const fixtures=path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const frame=JSON.parse(await fs.readFile(path.join(fixtures,'road.json')));
@@ -9439,6 +9479,20 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const pannierMissingRackPage = await browser.newPage({viewport:{width:390,height:844}});
+    pannierMissingRackPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(pannierMissingRackPage);
+    await pannierMissingRackPage.goto(studioUrl.href);
+    await waitUntilReady(pannierMissingRackPage);
+    await exercisePannierLibrary(pannierMissingRackPage,true);
+    await pannierMissingRackPage.close();
+    const pannierLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    pannierLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(pannierLibraryPage);
+    await pannierLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(pannierLibraryPage);
+    await exercisePannierLibrary(pannierLibraryPage);
+    await pannierLibraryPage.close();
     const rimPadLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     rimPadLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(rimPadLibraryPage);

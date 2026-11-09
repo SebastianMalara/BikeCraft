@@ -258,6 +258,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             }
             model_error(models::frame_spec(&Value::Object(frame)))?;
         }
+        "pannier" => {
+            let cargo: crate::cargo::Cargo = parse(json!({"pannier_left":value["parameters"]}))?;
+            model_error(cargo.validate())?;
+        }
         "rear_rack" => {
             let rack: crate::rack::RearRack = parse(value["parameters"].clone())?;
             model_error(rack.validate())?;
@@ -378,6 +382,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
     let name = row["family"].as_str().unwrap();
     let data = if name == "wheel" {
         &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else if name == "pannier" {
+        &document["cargo"][slot]
     } else if name == "rear_rack" {
         &document["rack"]
     } else if name == "fender" {
@@ -588,6 +594,14 @@ pub fn apply(
     }
     let family = preset["family"].as_str().unwrap();
     let g = group(family);
+    if family == "pannier" && doc["rack"].is_null() {
+        return error("Rack cargo requires a configured rear rack.");
+    }
+    if family == "pannier" && doc["cargo"][slot].is_null() {
+        warnings.push(
+            "Added generic pannier installation assumptions; mounting dimensions require review.",
+        );
+    }
     if family == "rear_rack" && doc["rack"].is_null() {
         warnings.push(
             "Added generic rack installation assumptions; mounting dimensions require review.",
@@ -667,10 +681,16 @@ pub fn apply(
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "frame_pump" && family != "fender" && family != "rear_rack" {
+    } else if family != "frame_pump"
+        && family != "fender"
+        && family != "rear_rack"
+        && family != "pannier"
+    {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "rear_rack" {
+    doc = if family == "pannier" {
+        assembly::set_cargo(&doc, &json!({(slot): component.clone()}), resources)?
+    } else if family == "rear_rack" {
         assembly::set_rack(&doc, &Value::Object(component.clone()), resources)?
     } else if family == "fender" {
         assembly::set_fenders(
@@ -717,6 +737,9 @@ pub fn apply(
     }
     if family == "fender" {
         warnings.push("Generic fender shell only; mounting and compatibility are not verified.");
+    }
+    if family == "pannier" {
+        warnings.push("Generic pannier envelope only; mounting, load capacity and compatibility are not verified.");
     }
     if family == "rear_rack" {
         warnings.push("Generic rack envelope only; mounting, load capacity and compatibility are not verified.");

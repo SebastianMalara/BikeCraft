@@ -4,7 +4,7 @@ import {localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear"]);
+const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -20,6 +20,7 @@ const fields = new Set([
   "rear_tire_height", "rear_tire_width", "brakes", "pad_height_mm", "pad_length_mm", "rotor_diameter_mm", "rotor_thickness_mm", "track_width_mm",
   "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
+  "cargo", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
   "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
   "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
@@ -27,6 +28,8 @@ const fields = new Set([
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Added generic pannier installation assumptions; mounting dimensions require review.", "library.warning.pannierDefaults"],
+  ["Generic pannier envelope only; mounting, load capacity and compatibility are not verified.", "library.warning.pannier"],
   ["Added generic rim brake installation assumptions; mounting dimensions require review.", "library.warning.rimPadDefaults"],
   ["Generic rim brake pad envelopes only; mounting and compatibility are not verified.", "library.warning.rimPad"],
   ["Added generic rack installation assumptions; mounting dimensions require review.", "library.warning.rackDefaults"],
@@ -47,6 +50,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Rack cargo requires a configured rear rack.", "library.error.pannierRack"],
   ["Remove the existing disc brake before applying a rim brake pad preset.", "library.error.rimPadDisc"],
   ["Component slot is not a rim brake", "library.error.rimPadSlot"],
   ["Rear rack support needs a nonzero length.", "library.error.rackSupport"],

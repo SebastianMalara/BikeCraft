@@ -245,10 +245,15 @@ def main():
     slots = {row['family']: row['slots'][0] for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
+    pannier_rack = execute({'contract_version':1, 'operation':'assembly.rack', 'payload':{
+        'document':road, 'changes':{}}})
+    if not pannier_rack['ok']:
+        raise RuntimeError('Pannier rack witness could not be created')
     for preset in library['presets']:
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
-        add('library-apply-' + preset['id'], 'component.apply', {'document':road, 'slot':slot, 'preset':preset})
+        target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
+        add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
     pump_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-frame-pump')
     pump_installed = execute({'contract_version':1, 'operation':'assembly.pump', 'payload':{
         'document':road, 'changes':{'tube':'down_tube','reference':'end','distance_mm':35,
@@ -262,6 +267,16 @@ def main():
     short_pump['parameters']['travel_mm'] = 10
     add('library-pump-incompatible-compression', 'component.apply',
         {'document':pump_document, 'slot':'frame_pump', 'preset':short_pump})
+    pannier_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-pannier')
+    pannier_installed = execute({'contract_version':1, 'operation':'assembly.cargo', 'payload':{
+        'document':pannier_rack['result']['document'], 'changes':{'pannier_left':{
+            'offset_mm':25,'drop_mm':35,'rail_gap_mm':18},'pannier_right':{'offset_mm':-30}}}})
+    if not pannier_installed['ok']:
+        raise RuntimeError('Pannier installation witness could not be created')
+    add('library-pannier-preserve-installation', 'component.apply',
+        {'document':pannier_installed['result']['document'], 'slot':'pannier_left', 'preset':pannier_preset})
+    add('library-pannier-requires-rack', 'component.apply',
+        {'document':road, 'slot':'pannier_right', 'preset':pannier_preset})
     rim_pad_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rim-brake-pads')
     installed_rim = execute({'contract_version':1, 'operation':'assembly.brakes', 'payload':{
         'document':road, 'changes':{'rear':{'kind':'rim','mount_family':'cantilever','angle_deg':75,
