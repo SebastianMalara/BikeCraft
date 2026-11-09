@@ -63,6 +63,48 @@ Questa prova usa il binario incluso nella wheel e verifica un progetto di
 riferimento. Il confronto completo delle operazioni e delle viste rimane
 nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).
 
+### Confronto dell’ingombro della wheel
+
+Dallo stesso checkout, crea la wheel Python di riferimento senza il runtime
+compilato e la wheel locale macOS arm64:
+
+```sh
+env -u HATCH_BUILD_HOOK_ENABLE_CUSTOM -u BIKECRAFT_WHEEL_RUNTIME \
+  python -m hatchling build -t wheel -d build/footprint/reference
+python scripts/build_macos_wheel.py --out-dir build/footprint/runtime
+python -m venv build/footprint/reference-venv
+python -m venv build/footprint/runtime-venv
+build/footprint/reference-venv/bin/python -m pip install build/footprint/reference/*.whl
+build/footprint/runtime-venv/bin/python -m pip install build/footprint/runtime/*.whl
+python scripts/benchmark_wheel_footprint.py \
+  --reference-wheel build/footprint/reference/*.whl \
+  --reference-python build/footprint/reference-venv/bin/python \
+  --runtime-wheel build/footprint/runtime/*.whl \
+  --runtime-python build/footprint/runtime-venv/bin/python \
+  > build/footprint/report.json
+```
+
+Lo script confronta byte e impronte degli archivi, verifica i file installati
+contro le rispettive wheel e controlla che i file comuni sotto `bikecraft`
+siano identici. Le sole aggiunte al pacchetto devono essere il core nativo e
+le quattro risorse WebAssembly. Per confermare quale motore viene usato,
+risolve la stessa fixture strada con `core-run --reference` nella wheel
+Python e `core-run` nella wheel macOS, confrontando catalogo e interasse.
+
+L’ingombro installato è la somma dei byte logici dei file del pacchetto
+`bikecraft`. Esclude dipendenze, bytecode Python e allocazione del file
+system. La wheel Python è il controllo per il motore di riferimento. I due
+pacchetti conservano lo stesso codice Python e la wheel Python non fornisce
+lo Studio offline completo. Questo confronto non misura l’effetto di una
+futura rimozione del riferimento né la latenza dell’interfaccia.
+
+Su macOS 26.6.2 arm64, con Python 3.12.13 e due installazioni pulite da
+`96db40d978dae6869e0bb8300a334b2ca4d48a6d`, la wheel di riferimento misura
+2.552.796 byte compressi e 8.398.628 byte installati. La wheel con runtime
+misura 11.370.829 byte compressi e 31.864.760 byte installati. Il runtime
+aggiunge 8.818.033 byte all’archivio e 23.466.132 byte installati. I due solve
+riportano lo stesso catalogo e un interasse di 983,828889485799 mm.
+
 ## CAD e verifiche
 
 Il compilatore CAD consuma geometria, profili e pose risolti dal core nativo; l'adapter traduce questi dati in comandi SolidCraft. Il campo additivo `study_proxies` espone i riferimenti e le sezioni semplificate del carro per evitare un secondo solver nell'adapter. I tubi catalogati, gli inviluppi di forcella/cockpit, le ruote e i proxy rimangono modelli di studio: non certificano saldature, sgolature, giochi, compatibilità o produzione.
