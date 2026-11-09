@@ -8149,6 +8149,91 @@ async function exerciseMiters(page) {
   assert.equal(request.document.geometry.tube_overrides.top_tube.stations[0].kind, 'oval');
 }
 
+async function exerciseOvalLateralWallBound(page, layout) {
+  const fixture = JSON.parse(await fs.readFile(path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json'), 'utf8'));
+  const stock = (kind, sizes, bends = []) => ({
+    source:'Synthetic wall-distance witness', stock_length_mm:900, trim_start_mm:40, roll_deg:12, bends,
+    stations:sizes.map(([s_mm, width_mm, height_mm]) => ({s_mm, kind, width_mm, height_mm, wall_mm:1})),
+  });
+  fixture.geometry.tube_overrides = {
+    down_tube:stock('oval', [[0, 28, 27.95], [900, 190, 189.95]]),
+    top_tube:stock('round', [[0, 28, 28], [900, 60, 60]]),
+    seat_tube:stock('oval', [[0, 36, 26], [900, 40, 30]], [{fraction:.5, offset_mm:12, radius_mm:70}]),
+  };
+  const result = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'oval-wall-distance.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture)),
+  }));
+  const labels = {
+    en:'Lower bound on the distance between side walls in the theoretical 3D model',
+    it:'Limite inferiore della distanza tra pareti laterali nel modello 3D teorico',
+    de:'Untere Grenze des Abstands zwischen den Seitenwänden im theoretischen 3D-Modell',
+    es:'Límite inferior de la distancia entre paredes laterales en el modelo 3D teórico',
+    fr:'Borne inférieure de la distance entre les parois latérales du modèle 3D théorique',
+    pt:'Limite inferior da distância entre paredes laterais no modelo 3D teórico',
+  };
+  const language = async value => {
+    await page.locator('#open-preferences').press('Enter');
+    await page.locator('#preferences-ui-language').selectOption(value);
+    await page.locator('#preferences-save').press('Enter');
+    await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  };
+  await language('en');
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const member = page.getByRole('combobox', {name:'Frame tube', exact:true});
+  const section = page.locator('#tube-section-inspector');
+  const summary = section.locator('summary');
+  const bound = section.locator('#tube-lateral-wall-bound');
+  const sectionWall = section.locator('#tube-wall-bound');
+  assert.equal(await section.evaluate(el => el.open), false);
+  await member.selectOption('down_tube');
+  assert.equal(await member.inputValue(), 'down_tube');
+  await summary.press('Space');
+  const raw = result.tubing.down_tube.minimum_lateral_wall_bound_mm;
+  assert.ok(raw > .9945 && raw < .995, 'fixture must detect upward rounding');
+  await section.getByText(labels.en + ' · 0.994 mm', {exact:true}).waitFor();
+  assert.match(await sectionWall.textContent(), /^Cross-section wall lower bound/);
+  await page.keyboard.press('Tab');
+  const station = section.getByRole('combobox', {name:'Position along tube'});
+  assert.equal(await station.evaluate(el => el === document.activeElement), true);
+  await station.selectOption('1');
+  assert.equal(await section.locator('#tube-section-station').inputValue(), '1');
+  assert.equal(await bound.textContent(), labels.en + ' · 0.994 mm');
+  await summary.press('Enter');
+  assert.equal(await bound.isHidden(), true);
+  assert.equal(await summary.evaluate(el => el === document.activeElement), true);
+  await summary.press('Enter');
+  assert.equal(await section.locator('#tube-section-station').inputValue(), '1');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  assert.equal(await section.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+
+  if (layout === 'desktop') {
+    for (const locale of ['it','de','es','fr','pt','en']) {
+      await language(locale);
+      const formatted = new Intl.NumberFormat(locale, {maximumFractionDigits:3}).format(.994);
+      await section.getByText(labels[locale] + ' · ' + formatted + ' mm', {exact:true}).waitFor();
+      assert.equal(await section.locator('#tube-section-station').inputValue(), '1');
+    }
+  }
+
+  await member.selectOption('top_tube');
+  assert.equal(await member.inputValue(), 'top_tube');
+  assert.equal(await bound.isHidden(), true);
+  await section.getByText(/^Minimum distance between walls in the theoretical 3D geometry/).waitFor();
+  await member.selectOption('seat_tube');
+  assert.equal(await member.inputValue(), 'seat_tube');
+  assert.equal(await bound.isHidden(), true);
+  await section.getByText(/^Cross-section wall lower bound/).waitFor();
+  await member.selectOption('down_tube');
+  await section.getByText(labels.en + ' · 0.994 mm', {exact:true}).waitFor();
+  assert.equal(await section.locator('#tube-section-station').inputValue(), '1');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), result.document);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+  assert.equal(await section.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  if (layout !== 'reflow') {
+    await section.screenshot({path:path.join(artifacts, `bikecraft-ux-oval-wall-${layout}.png`)});
+  }
+}
+
 async function exerciseTubingEnglish(page) {
   const file = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page,() => page.locator('#file').setInputFiles(file));
@@ -10496,7 +10581,8 @@ async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
-    : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary : null;
+    : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary
+    : process.argv.includes('--oval-lateral-wall-zoom') ? exerciseOvalLateralWallBound : null;
   if (zoomStudy) {
     const profile = await fs.mkdtemp(path.join(artifacts,'studio-zoom-chrome-'));
     let chrome;
@@ -10555,6 +10641,7 @@ async function run() {
       : process.argv.includes('--boss-access-only') ? exerciseBossAccess
       : process.argv.includes('--tire-library-only') ? exerciseTireLibrary
       : process.argv.includes('--cargo-only') ? exerciseCargo
+      : process.argv.includes('--oval-lateral-wall-only') ? exerciseOvalLateralWallBound
       : process.argv.includes('--tubing-english-only') ? exerciseTubingEnglish
       : process.argv.includes('--session-comparison-only') ? exerciseSessionComparison
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;

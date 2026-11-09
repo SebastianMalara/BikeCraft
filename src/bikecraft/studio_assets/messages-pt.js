@@ -3047,6 +3047,7 @@ export const portuguese = {
   "tube.wallStation": "Espessura mínima na secção selecionada · {wall}",
   "tube.wallConstant": "Espessura mínima em cada secção ao longo do tubo · {wall}",
   "tube.wallLateral": "Distância mínima entre as paredes na geometria 3D teórica · {wall}",
+  "tube.wallLateralBound": "Limite inferior da distância entre paredes laterais no modelo 3D teórico · {bound}",
   "tube.wallBound": "Limite inferior da espessura da secção · {bound}",
   "tube.sectionDims": "Secção {width} × {height}",
   "tube.aeroDims": "Diâmetro traseiro {width} · Corda {height}",

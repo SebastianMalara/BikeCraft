@@ -68,8 +68,10 @@ interamente ricavato dal grezzo, `frame.solve` espone anche
 `minimum_lateral_wall_bound_mm` in CLI, MCP e WASM. È un limite inferiore
 continuo della distanza 3D fra le superfici laterali analitiche prima delle
 lavorazioni, esclusi gli anelli terminali. Il campo è `null` fuori da
-questo ambito o se la pendenza non è finita. Il campo del minimo esatto
-laterale continua a riguardare solo il tubo tondo.
+questo ambito o se la pendenza non è finita. In Studio il limite compare
+nel dettaglio **Sezione del tubo** accanto alle misure in sezione,
+arrotondato per difetto al millesimo di millimetro. Il campo del minimo
+esatto laterale continua a riguardare solo il tubo tondo.
 
 Sia `b` il limite inferiore in sezione e `L` la maggiore pendenza assoluta
 di uno dei due semiassi interni negli intervalli del grezzo che toccano il

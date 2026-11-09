@@ -3047,6 +3047,7 @@ export const german = {
   "tube.wallStation": "Kleinste Wandstärke im ausgewählten Querschnitt · {wall}",
   "tube.wallConstant": "Kleinste Wandstärke in jedem Querschnitt entlang des Rohrs · {wall}",
   "tube.wallLateral": "Kleinster Abstand zwischen den Wänden in der theoretischen 3D-Geometrie · {wall}",
+  "tube.wallLateralBound": "Untere Grenze des Abstands zwischen den Seitenwänden im theoretischen 3D-Modell · {bound}",
   "tube.wallBound": "Untere Grenze der Wandstärke im Querschnitt · {bound}",
   "tube.sectionDims": "Querschnitt {width} × {height}",
   "tube.aeroDims": "Hinterer Durchmesser {width} · Sehne {height}",

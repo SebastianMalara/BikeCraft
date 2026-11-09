@@ -3047,6 +3047,7 @@ export const messages = {
   "tube.wallStation": {"it": "Parete minima nella sezione selezionata · {wall}", "en": "Minimum wall in the selected cross-section · {wall}"},
   "tube.wallConstant": {"it": "Parete minima in ciascuna sezione del tratto · {wall}", "en": "Minimum wall in each cross-section along the tube · {wall}"},
   "tube.wallLateral": {"it": "Distanza minima tra le pareti nella geometria 3D teorica · {wall}", "en": "Minimum distance between walls in the theoretical 3D geometry · {wall}"},
+  "tube.wallLateralBound": {"it": "Limite inferiore della distanza tra pareti laterali nel modello 3D teorico · {bound}", "en": "Lower bound on the distance between side walls in the theoretical 3D model · {bound}"},
   "tube.wallBound": {"it": "Limite inferiore della parete in sezione · {bound}", "en": "Cross-section wall lower bound · {bound}"},
   "tube.sectionDims": {"it": "Sezione {width} × {height}", "en": "Section {width} × {height}"},
   "tube.aeroDims": {"it": "Diametro posteriore {width} · Corda {height}", "en": "Rear diameter {width} · Chord {height}"},

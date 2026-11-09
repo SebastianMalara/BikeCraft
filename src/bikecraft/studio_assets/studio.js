@@ -2703,6 +2703,13 @@ function formatTubeWallMinimum(value) {
   return value < 0.001 ? "< " + number(0.001, 3) + " mm" : "≈ " + number(value, 3) + " mm";
 }
 
+function formatTubeLateralWallBound(value) {
+  const thousandths = Math.floor(value * 1000);
+  // Multiplication can round up to an integer at the display threshold.
+  const roundedDown = thousandths / 1000 > value ? thousandths - 1 : thousandths;
+  return number(roundedDown / 1000, 3) + " mm";
+}
+
 function drawTubeSection() {
   const tube = selectedTube();
   const sample = tube?.stations?.[tubeSectionStation.value];
@@ -2782,6 +2789,12 @@ function syncTubeInspector(reset = false) {
       bound:bound < 0.001 ? "< " + number(0.001, 3) + " mm" : number(Math.floor(bound * 1000) / 1000, 3) + " mm",
     }));
   }
+  const lateralWallBound = $("#tube-lateral-wall-bound");
+  const lateralBound = resolved?.minimum_lateral_wall_bound_mm;
+  lateralWallBound.hidden = !Number.isFinite(lateralBound);
+  bindMessage(lateralWallBound, lateralWallBound.hidden ? null : "tube.wallLateralBound", () => ({
+    bound:formatTubeLateralWallBound(lateralBound),
+  }));
   tubeSection.hidden = !samples.length;
   tubeSectionStation.replaceChildren(...samples.map((sample, index) => {
     const id = index === 0 ? "tube.stationStart" : index === samples.length - 1 ? "tube.stationEnd" : "tube.stationOption";
