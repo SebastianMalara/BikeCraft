@@ -6285,10 +6285,12 @@ async function exerciseDrawingView(page) {
   await controls.getByRole('button',{name:'Aumenta zoom'}).press('Enter');
   const zoomed = await measure();
   near(zoomed.scale,base.scale*1.25);
+  await board.scrollIntoViewIfNeeded();
   const point = await svg.evaluate(el=>{
     const screen = new DOMPoint(120,-250).matrixTransform(el.getScreenCTM());
     return [screen.x,screen.y];
   });
+  assert.ok(await board.evaluate((el,[x,y])=>el.contains(document.elementFromPoint(x,y)),point));
   await page.mouse.move(...point);
   await page.keyboard.down('Alt');
   await page.mouse.wheel(0,-150);
@@ -6301,6 +6303,7 @@ async function exerciseDrawingView(page) {
   assert.ok(Math.hypot(reprojected[0]-point[0],reprojected[1]-point[1])<2);
   const pan = controls.getByRole('button',{name:'Sposta vista'});
   await pan.press('Enter');
+  await board.scrollIntoViewIfNeeded();
   const beforePan = await measure();
   const box = await board.boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
@@ -11158,6 +11161,7 @@ async function run() {
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--hosted-joint-only') ? exerciseHostedJoint
+      : process.argv.includes('--drawing-view-only') ? exerciseDrawingView
       : process.argv.includes('--project-wizard-only') ? exerciseProjectWizard
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
