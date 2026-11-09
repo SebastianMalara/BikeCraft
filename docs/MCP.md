@@ -41,6 +41,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_task_mount_catalog_reference` | document, component_id, target facoltativo | Inserisce uno STEP del catalogo in una copia CAD allineata al datum. Restituisce STEP, SolidCraft, rapporto e licenza. [Contratto](harnesses/project-tasks.md#riferimento-step-del-catalogo) |
 | `project_task_get` | revision, include_step facoltativo | Riapre un rapporto di task e può restituire lo STEP originale. [Contratto](harnesses/project-tasks.md) |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note, livrea o impostazioni del ciclista. [Contratto](specs/project-templates.md) |
+| `project_evidence` | document, changes | Sostituisce le evidenze delle quote numeriche di telaio indicate, con modifica atomica. [Contratto](SPECIFICATIONS.md#aggiornare-le-fonti-delle-quote) |
 | `project_template_apply` | document, template | Progetto aggiornato con un solo gruppo sostituito e convalidato. |
 | `project_rider` | document, configuration, phase_deg e include_frames opzionali | Calcola la postura sagittale e gli intervalli angolari campionati. Con `include_frames=true` restituisce anche le 72 pose ordinate del giro. [Studio](specs/rider-study.md) |
 | `assembly_rider` | document, configuration | Salva le impostazioni del manichino nel documento, oppure le rimuove con `null`. [Studio](specs/rider-study.md) |

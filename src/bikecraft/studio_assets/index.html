@@ -2178,6 +2178,34 @@
       </div>
     </form>
   </dialog>
+  <button id="open-frame-evidence" type="button" disabled data-l10n="frameEvidence.title">Fonti delle quote</button>
+  <dialog id="frame-evidence-dialog" aria-labelledby="frame-evidence-heading">
+    <form novalidate>
+      <h2 id="frame-evidence-heading" data-l10n="frameEvidence.title">Fonti delle quote</h2>
+      <p data-l10n="frameEvidence.help">Aggiorna le fonti delle quote del telaio. I valori geometrici restano invariati.</p>
+      <fieldset id="frame-evidence-controls">
+        <label data-l10n="frameEvidence.field">Quota<select id="frame-evidence-field"></select></label>
+        <label data-l10n="frameEvidence.basis">Provenienza
+          <select id="frame-evidence-basis">
+            <option value="assumed" data-l10n="comparison.evidenceBasis.assumed">Assunta</option>
+            <option value="declared" data-l10n="comparison.evidenceBasis.declared">Dichiarata</option>
+            <option value="measured" data-l10n="comparison.evidenceBasis.measured">Misurata</option>
+            <option value="imported" data-l10n="comparison.evidenceBasis.imported">Importata</option>
+            <option value="catalog" data-l10n="comparison.evidenceBasis.catalog">Catalogo</option>
+          </select>
+        </label>
+        <label data-l10n="frameEvidence.reference">Riferimento della fonte
+          <input id="frame-evidence-reference" type="text" aria-describedby="frame-evidence-error">
+        </label>
+        <label data-l10n="frameEvidence.note">Nota<textarea id="frame-evidence-note" rows="3"></textarea></label>
+      </fieldset>
+      <p id="frame-evidence-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="frame-evidence-cancel" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="frame-evidence-save" class="primary" type="submit" disabled data-l10n="frameEvidence.save">Salva fonti</button>
+      </div>
+    </form>
+  </dialog>
   <button id="open-project-archive" type="button" disabled data-l10n="inspector.archive">Archivio progetti</button>
   <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
     <h2 id="archive-heading" data-l10n="inspector.archive">Archivio progetti</h2>

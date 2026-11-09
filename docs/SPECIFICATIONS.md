@@ -39,6 +39,12 @@ Il riferimento è una dichiarazione, non una validazione automatica della fonte.
 
 L’importatore CSV conserva il suo vecchio risultato `spec` e aggiunge `document`. Le quote importate registrano hash SHA-256 del testo, indice riga (zero-based dopo l’intestazione) e colonna. I default rimangono `assumed` anche dopo salvataggio e riapertura.
 
+## Aggiornare le fonti delle quote
+
+In Studio apri **Progetto → Fonti delle quote**. Seleziona una quota numerica del telaio e aggiorna provenienza, riferimento e nota. Puoi passare a un’altra quota prima di salvare. Le quote misurate, importate e di catalogo richiedono un riferimento. **Salva fonti** applica tutte le modifiche in un solo passaggio di annullamento. Le quote, i vincoli e i componenti conservano i valori precedenti.
+
+`bikecraft frame-evidence progetto.json fonti.json` scrive il progetto aggiornato su stdout. `project_evidence(document, changes)` restituisce il documento aggiornato via MCP. Il motore accetta un oggetto come `{"reach":{"basis":"measured","reference":"Banco 17","note":"Misura tra i riferimenti del telaio"}}`. Ogni voce sostituisce l’intero record per quella quota. Un riferimento omesso diventa nullo e una nota omessa diventa vuota. La transazione respinge campi sconosciuti e valori opzionali non presenti nel progetto.
+
 ## MCP e build
 
 - `spec_normalize(payload)` valida telai e assiemi. Restituisce il documento normalizzato, i campi assunti e le avvertenze, e indica se ha migrato un telaio legacy.

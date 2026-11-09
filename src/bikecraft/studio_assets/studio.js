@@ -37,6 +37,7 @@ import {bindSeatSleeve} from "./seat-sleeve.js";
 import {bindProjectArchive} from "./project-archive.js";
 import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
+import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
 import {bindMassSupport} from "./mass-support.js";
 
@@ -377,7 +378,7 @@ const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
 const projectPanel = disclosure("panel-project", "panel.project", "file");
 projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
-projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState,
@@ -431,6 +432,12 @@ const projectTemplates = bindProjectTemplates({
     status({id:template.kind === "visibility" ? "template.visibilityApplied" : "template.sheetApplied"});
   },
   download,
+});
+const frameEvidence = bindFrameEvidence({
+  entry: $("#open-frame-evidence"), dialog: $("#frame-evidence-dialog"),
+  current: () => documentState, fieldLabel,
+  apply: (base, changes, success, failure) => commitProjectEdit(
+    "project.evidence", {changes}, {id:"frameEvidence.saved"}, success, failure, base),
 });
 const frameAppearance = bindFrameAppearance({
   entry: $("#open-frame-appearance"), dialog: $("#appearance-dialog"),
@@ -2999,6 +3006,7 @@ function syncControls() {
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
+  frameEvidence.setReady(ready);
   projectTemplates.setReady(ready);
   projectArchive.setReady(ready);
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
@@ -3558,7 +3566,13 @@ function scheduleUpdate(changed, control = null) {
   }
 }
 
-async function commitProjectEdit(operation, changes, message, onSuccess, onError) {
+async function commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument) {
+  if (expectedDocument && documentState !== expectedDocument) {
+    const message = text("frameEvidence.projectChanged");
+    status(message, true);
+    onError?.(new Error(message));
+    return false;
+  }
   replacing = true;
   syncControls();
   status({id: "project.updating"});
@@ -3575,7 +3589,7 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     succeeded = true;
   } catch (error) {
     if (error instanceof CoreUnavailableError) {
-      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError));
+      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument));
     } else {
       const seatingEdit = operation === "assembly.seating" || changes.seating_changes;
       const message = seatingEdit ? seatingErrorMessage(error)

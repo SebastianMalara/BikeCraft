@@ -291,6 +291,12 @@ def project_appearance(document: dict, appearance: dict) -> dict:
 
 
 @mcp.tool()
+def project_evidence(document: dict, changes: dict) -> dict:
+    """Replace evidence for explicitly named numeric frame dimensions. The project geometry is preserved."""
+    return native_runtime.run("project.evidence", {"document": document, "changes": changes})
+
+
+@mcp.tool()
 def project_power_unit(document: dict, configuration: dict | None = None) -> dict:
     """Study a crank-referenced motor or gearbox, battery, and declared mount points."""
     payload = {"document": document}

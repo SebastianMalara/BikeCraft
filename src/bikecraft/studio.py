@@ -30,6 +30,7 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 ASSETS = {
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
+    "/frame-evidence.js": ("frame-evidence.js", "text/javascript; charset=utf-8"),
     "/messages.js": ("messages.js", "text/javascript; charset=utf-8"),
     "/messages-de.js": ("messages-de.js", "text/javascript; charset=utf-8"),
     "/messages-es.js": ("messages-es.js", "text/javascript; charset=utf-8"),

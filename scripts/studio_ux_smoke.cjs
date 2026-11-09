@@ -5828,6 +5828,57 @@ async function exerciseDrawingComparison(page) {
   await page.keyboard.press('Escape');
 }
 
+async function exerciseFrameEvidence(page) {
+  const pathToProject = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const input = page.locator('#file');
+  const original = await editAndReadPreview(page, () => input.setInputFiles(pathToProject));
+  await openPanel(page, 'panel-project', 'Enter');
+  const entry = page.getByRole('button', {name:'Fonti delle quote',exact:true});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Fonti delle quote'});
+  const field = dialog.locator('#frame-evidence-field');
+  const basis = dialog.locator('#frame-evidence-basis');
+  const reference = dialog.locator('#frame-evidence-reference');
+  const note = dialog.locator('#frame-evidence-note');
+  const save = dialog.getByRole('button', {name:'Salva fonti'});
+  assert.equal(await field.evaluate(node => node === document.activeElement),true);
+  assert.equal(await save.isDisabled(),true);
+  await field.selectOption('reach');
+  await basis.selectOption('measured');
+  await save.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Indica la fonte'}).waitFor();
+  assert.equal(await reference.evaluate(node => node === document.activeElement),true);
+  assert.equal(await reference.getAttribute('aria-invalid'),'true');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+  await reference.fill('Banco misure · scheda 17');
+  await note.fill('Riferimenti verificati');
+  await field.selectOption('stack');
+  await basis.selectOption('catalog');
+  await reference.fill('Scheda telaio · revisione 2');
+  await field.selectOption('reach');
+  assert.equal(await reference.inputValue(),'Banco misure · scheda 17');
+  assert.equal(await note.inputValue(),'Riferimenti verificati');
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1),true);
+
+  const updated = await editAndReadPreview(page, () => save.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement),true);
+  assert.deepEqual(updated.document, {...original.document,frame:{...original.document.frame,
+    evidence:{...original.document.frame.evidence,
+      reach:{basis:'measured',reference:'Banco misure · scheda 17',note:'Riferimenti verificati'},
+      stack:{basis:'catalog',reference:'Scheda telaio · revisione 2',note:original.document.frame.evidence.stack.note},
+    },
+  }});
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document,original.document);
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document,updated.document);
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,updated.document);
+}
+
 async function exerciseComparisonEvidence(page) {
   const referencePath = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   const current = JSON.parse(await fs.readFile(referencePath,'utf8'));
@@ -8976,6 +9027,13 @@ async function run() {
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
     await comparisonPage.close();
+    const frameEvidencePage = await browser.newPage({viewport:{width:390,height:844}});
+    frameEvidencePage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(frameEvidencePage);
+    await frameEvidencePage.goto(studioUrl.href);
+    await waitUntilReady(frameEvidencePage);
+    await exerciseFrameEvidence(frameEvidencePage);
+    await frameEvidencePage.close();
     const comparisonEvidence = await browser.newPage({viewport:{width:390,height:844}});
     comparisonEvidence.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(comparisonEvidence);
