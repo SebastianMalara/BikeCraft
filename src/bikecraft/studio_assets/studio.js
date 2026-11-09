@@ -488,7 +488,7 @@ const frameTopology = bindFrameTopology({
 });
 const frameConnectivity = bindFrameConnectivity({
   details: $("#connectivity-details"), button: $("#connectivity-run"),
-  status: $("#connectivity-status"), result: $("#connectivity-result"),
+  status: $("#connectivity-status"), progress: $("#connectivity-progress"), result: $("#connectivity-result"),
   heading: $("#connectivity-heading"), groups: $("#connectivity-groups"),
   anchors: $("#connectivity-anchors"), envelopes: $("#connectivity-envelopes"),
   current: () => documentState,

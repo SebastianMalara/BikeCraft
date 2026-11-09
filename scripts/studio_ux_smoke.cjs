@@ -36,6 +36,7 @@ async function observePreview(page) {
       window.Worker = class extends NativeWorker {
         postMessage(packet, ...options) {
           if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
+          if (packet.payload?.operation === 'frame.connectivity') window.__connectivityCalls = (window.__connectivityCalls || 0) + 1;
           if (packet.payload?.operation === 'frame.connectivity' && window.__failConnectivity) window.__failConnectivityId = packet.id;
           if (packet.payload?.operation === 'frame.miter') window.__miterPayload = packet.payload.payload;
           if (packet.payload?.operation === 'studio.rider_animation') {
@@ -8039,10 +8040,17 @@ async function exerciseFrameConnectivity(page) {
   const details = page.locator('#connectivity-details');
   assert.equal(await details.evaluate(el => el.open), false);
   await details.locator(':scope > summary').press('Enter');
-  await page.evaluate(() => { window.__failConnectivity = true; });
+  await page.evaluate(() => {
+    window.__connectivityLiveChanges = [];
+    new MutationObserver(() => window.__connectivityLiveChanges.push(document.querySelector('#connectivity-status').textContent)).observe(
+      document.querySelector('#connectivity-status'), {childList:true,characterData:true,subtree:true});
+    window.__failConnectivity = true;
+  });
   await page.locator('#connectivity-run').press('Enter');
   await page.locator('#connectivity-status').filter({hasText:'Impossibile calcolare'}).waitFor();
-  assert.equal(await page.locator('#connectivity-status').evaluate(el => document.activeElement === el), true);
+  assert.equal(await page.locator('#connectivity-run').evaluate(el => document.activeElement === el), true);
+  const announcements = await page.evaluate(() => window.__connectivityLiveChanges.filter(Boolean));
+  assert.deepEqual(announcements, ['Impossibile calcolare il rapporto. Riprova.']);
   await page.evaluate(() => { window.__failConnectivity = false; });
   await page.locator('#connectivity-run').press('Enter');
   await page.locator('#connectivity-result').waitFor();
@@ -8052,6 +8060,59 @@ async function exerciseFrameConnectivity(page) {
   assert.match(await page.locator('#connectivity-groups').innerText(), /proxy semplificato/);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loaded.document);
   await assertNoHorizontalOverflow(page);
+
+  // A slow success still focuses the result if the user stays on the button.
+  await page.evaluate(() => { window.__holdCore = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.locator('#connectivity-heading').evaluate(el => document.activeElement === el), true);
+
+  // An in-flight request keeps its button focusable but cannot be submitted twice.
+  await page.evaluate(() => { window.__holdCore = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  assert.equal(await page.locator('#connectivity-progress').isVisible(), true);
+  assert.equal(await page.locator('#connectivity-run').getAttribute('aria-busy'), 'true');
+  assert.equal(await page.locator('#connectivity-run').getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('#connectivity-run').evaluate(el => document.activeElement === el), true);
+  const count = await page.evaluate(() => window.__connectivityCalls);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.__connectivityCalls), count);
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => document.activeElement.id);
+  assert.notEqual(focused, 'connectivity-run');
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), focused);
+  assert.equal(await page.locator('#connectivity-progress').isHidden(), true);
+  assert.equal(await page.locator('#connectivity-run').getAttribute('aria-busy'), 'false');
+  assert.deepEqual(await page.evaluate(() => window.__connectivityLiveChanges.filter(Boolean)), announcements);
+
+  // Returning to the button after moving away does not authorize a focus jump.
+  await page.evaluate(() => { window.__holdCore = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator('#connectivity-run').evaluate(el => document.activeElement === el), true);
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.locator('#connectivity-run').evaluate(el => document.activeElement === el), true);
+
+  // Error is announced once even when the user has moved to another control.
+  await page.evaluate(() => { window.__holdCore = true; window.__failConnectivity = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  await page.keyboard.press('Tab');
+  const errorFocus = await page.evaluate(() => document.activeElement.id);
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); window.__failConnectivity = false; });
+  await page.locator('#connectivity-status').filter({hasText:'Impossibile calcolare'}).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), errorFocus);
+  assert.deepEqual(await page.evaluate(() => window.__connectivityLiveChanges.filter(Boolean)), [...announcements, ...announcements]);
+  await page.locator('#connectivity-run').press('Enter');
+  await page.locator('#connectivity-result').waitFor();
 
   // A delayed old result must not reappear when a new project is opened.
   await page.evaluate(() => { window.__holdCore = true; });

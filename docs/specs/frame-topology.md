@@ -100,9 +100,9 @@ nominali**, poi scegli **Mostra rapporto**. Il rapporto si calcola su
 richiesta e lascia intatto il progetto. Il risultato separa i gruppi nominali
 dagli ancoraggi a riferimenti astratti e segnala gli elementi semplificati.
 Quando cambia l’anteprima valida, il rapporto precedente viene nascosto.
-In caso di errore, la stessa sezione offre **Riprova**.
+Durante il calcolo compare uno stato visibile; il comando resta raggiungibile ma non avvia richieste duplicate. In caso di errore, la stessa sezione annuncia lo stato e offre **Riprova**. Il risultato riceve il focus solo se l’utente è rimasto sul comando; chi si è spostato conserva il focus.
 
-La prova browser copre gruppi isolati e riconnessi, errore e riprova, focus
+La prova browser copre risposte veloci e ritardate, focus mantenuto o spostato, errore annunciato una sola volta, gruppi isolati e riconnessi, errore e riprova, focus
 da tastiera, riapertura con una risposta precedente ancora in volo e documento
 invariato a 390, 720 e 1366 CSS px e in Chrome al 200%. Resta da provare
 il flusso con screen reader.

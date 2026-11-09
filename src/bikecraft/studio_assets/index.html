@@ -275,7 +275,8 @@
                 <summary data-l10n="connectivity.title">Collegamenti nominali</summary>
                 <p data-l10n="connectivity.scope">Il rapporto considera solo i collegamenti dichiarati tra membri del telaio. I datum astratti non collegano materiale; i foderi proxy sono semplificati. Non verifica contatto, separazione fisica, saldature o resistenza. Ruote, forcella e altri componenti sono esclusi.</p>
                 <button id="connectivity-run" type="button" disabled data-l10n="connectivity.run">Mostra rapporto</button>
-                <p id="connectivity-status" role="status" aria-live="polite" tabindex="-1"></p>
+                <p id="connectivity-progress" aria-hidden="true" hidden data-l10n="connectivity.working">Calcolo del rapporto…</p>
+                <p id="connectivity-status" role="status" aria-live="polite"></p>
                 <section id="connectivity-result" hidden aria-labelledby="connectivity-heading">
                   <h4 id="connectivity-heading" tabindex="-1" data-l10n="connectivity.result">Gruppi nominali</h4>
                   <ol id="connectivity-groups"></ol>

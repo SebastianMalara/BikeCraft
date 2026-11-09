@@ -2,8 +2,15 @@ import {bindMessage} from "./i18n.js";
 
 // A report is valid only for the preview that initiated it, even on reopening
 // an identical document. Abstract datum anchors never create graph edges.
-export function bindFrameConnectivity({details, button, status, result, heading, groups, anchors, envelopes, current, request, onError}) {
-  let generation = 0, ready = false, pending = false;
+export function bindFrameConnectivity({details, button, status, progress, result, heading, groups, anchors, envelopes, current, request, onError}) {
+  let generation = 0, ready = false, pending = false, focusMoved = false;
+  const syncButton = () => {
+    button.disabled = !ready;
+    button.setAttribute("aria-disabled", String(pending));
+    button.setAttribute("aria-busy", String(pending));
+    progress.hidden = !pending;
+  };
+  button.addEventListener("focusout", () => { if (pending) focusMoved = true; });
   const labels = {
     bb_shell:"shop.memberLabels.bb_shell", seat_tube:"shop.memberLabels.seat_tube",
     head_tube:"shop.memberLabels.head_tube", top_tube:"tube.role.top_tube", down_tube:"tube.role.down_tube",
@@ -30,17 +37,18 @@ export function bindFrameConnectivity({details, button, status, result, heading,
     result.hidden = true;
     bindMessage(status, null);
     bindMessage(button, "connectivity.run");
-    button.disabled = !ready;
+    syncButton();
   };
   details.addEventListener("toggle", () => { if (!details.open) reset(); });
   button.addEventListener("click", async () => {
     if (!ready || pending) return;
     const ticket = ++generation;
     const snapshot = JSON.stringify(current());
+    focusMoved = document.activeElement !== button;
     pending = true;
     result.hidden = true;
-    button.disabled = true;
-    bindMessage(status, "connectivity.working");
+    bindMessage(status, null);
+    syncButton();
     try {
       const report = await request(JSON.parse(snapshot));
       if (ticket !== generation || snapshot !== JSON.stringify(current()) || !details.open) return;
@@ -74,22 +82,21 @@ export function bindFrameConnectivity({details, button, status, result, heading,
       if (ids) bindMessage(envelopes, "connectivity.envelopes", {ids});
       bindMessage(status, null);
       result.hidden = false;
-      heading.focus();
+      if (!focusMoved && document.activeElement === button) heading.focus();
     } catch (error) {
       if (ticket !== generation || snapshot !== JSON.stringify(current()) || !details.open) return;
       onError(error);
       bindMessage(status, "connectivity.failed");
       bindMessage(button, "connectivity.retry");
-      status.focus();
     } finally {
-      if (ticket === generation) { pending = false; button.disabled = !ready; }
+      if (ticket === generation) { pending = false; syncButton(); }
     }
   });
   return {
     sync: reset,
     setReady(value) {
       if (ready && !value) { ready = value; reset(); }
-      else { ready = value; button.disabled = !ready || pending; }
+      else { ready = value; syncButton(); }
     },
   };
 }
