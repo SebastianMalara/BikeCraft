@@ -19,7 +19,10 @@ def relay(tmp_path):
     owner = _key_text(secrets.token_bytes(32))
     keyfile = tmp_path/'owner'
     keyfile.write_text(owner + '\n')
-    server = share_relay.create_share_relay(tmp_path/'relay.sqlite', keyfile, 0)
+    try:
+        server = share_relay.create_share_relay(tmp_path/'relay.sqlite', keyfile, 0)
+    except PermissionError:
+        pytest.skip('Needs local HTTP loopback bind permission')
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server, owner

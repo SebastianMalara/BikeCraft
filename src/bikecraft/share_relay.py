@@ -1,8 +1,9 @@
 """Optional localhost-only relay for opaque, authenticated encrypted shares.
 
 Run behind an HTTPS reverse proxy for any remote access. The relay never sees
-project decryption keys. It retains ciphertext until expiry or owner deletion;
-backups, database journals and upstream proxy logs need separate operational care.
+project decryption keys. Downloads stop at expiry or owner deletion. Expired
+rows are pruned on the next accepted upload. Backups, database journals and
+upstream proxy logs need separate operational care.
 """
 from __future__ import annotations
 

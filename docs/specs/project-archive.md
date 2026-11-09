@@ -33,6 +33,29 @@ L’esportazione e l’apertura con `--output` creano file con permessi 0600 su 
 
 Il formato v1 contiene i byte ASCII `BikeCraft share v1\n`, con LF finale, 12 byte casuali di nonce e il cifrato AES-256-GCM con tag da 16 byte. L’intestazione è autenticata come dato associato. La chiave è generata da 32 byte casuali e rappresentata in base64url senza padding. Il JSON UTF-8 è limitato a 512.000 byte. Prima di passare il contenuto al parser del progetto, l’apertura autentica tutto il cifrato. Sono verificati file alterati, chiave errata, output esistenti, interscambio CLI/MCP e WebCrypto in entrambi i sensi. [API AES-GCM](https://cryptography.io/en/stable/hazmat/primitives/aead/) · [Web Cryptography API](https://www.w3.org/TR/webcrypto-1/#aes-gcm)
 
+## Relay privato facoltativo
+
+Il relay distribuisce la stessa busta cifrata usata per lo scambio offline. Avvialo in un terminale dopo aver creato il token proprietario. Conserva quel token sulla macchina amministrativa.
+
+```sh
+bikecraft share-token owner.token
+bikecraft share-serve shares.sqlite --owner-token-file owner.token
+```
+
+Il relay ascolta su `127.0.0.1:8775`. Per usarlo da un’altra macchina, esponilo con un reverse proxy HTTPS con limiti su richieste e connessioni e senza registrare l’header di autorizzazione. Il client ammette HTTP solo su un indirizzo IP di loopback e invia i token nell’header `Authorization`. [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)
+
+```sh
+bikecraft share-export bici.json progetto.bikecraft-share --key-file chiave.txt
+bikecraft share-publish http://127.0.0.1:8775 progetto.bikecraft-share --owner-token-file owner.token --read-token-file lettura.token --ttl 3600
+bikecraft share-fetch URL_RICEVUTO ricevuto.bikecraft-share --read-token-file lettura.token
+bikecraft share-open ricevuto.bikecraft-share --key-file chiave.txt --output bici-ricevuta.json
+bikecraft share-revoke URL_RICEVUTO --owner-token-file owner.token
+```
+
+`share-publish` restituisce l’URL e la scadenza in secondi Unix e salva il token di lettura in un file nuovo. Consegna al destinatario l’URL e il token di lettura. Invia la chiave di decifratura separatamente. Il relay vede soltanto la busta cifrata e conserva l’hash del token di lettura. La durata può essere impostata tra 60 secondi e 7 giorni. Il valore predefinito è 24 ore. Il relay ammette al massimo 1.000 condivisioni e 64 MiB complessivi di buste.
+
+Scadenza e revoca bloccano i download successivi. Una copia già scaricata resta apribile con la chiave. Le righe scadute vengono rimosse al successivo caricamento accettato. La gestione di copie di sicurezza, file di journal e log del proxy dipende da chi opera il relay.
+
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura e condivisione del JSON per revisione e scambio cifrato offline. Restano un archivio pubblico online, collegamenti remoti, account e permessi di pubblicazione. Il registro dei confronti diretti rimane a 1/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente. Restano archivio pubblico, account e permessi di pubblicazione. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)

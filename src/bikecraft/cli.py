@@ -245,6 +245,25 @@ def _main():
     share_open.add_argument('share', type=Path)
     share_open.add_argument('--key-file', type=Path, required=True)
     share_open.add_argument('--output', type=Path, help='Write a new private JSON file after authentication')
+    share_token=sub.add_parser('share-token', help='Create a private relay owner token file')
+    share_token.add_argument('output', type=Path)
+    share_serve=sub.add_parser('share-serve', help='Run an encrypted-share relay on local loopback')
+    share_serve.add_argument('database', type=Path)
+    share_serve.add_argument('--owner-token-file', type=Path, required=True)
+    share_serve.add_argument('--port', type=int, default=8775)
+    share_publish=sub.add_parser('share-publish', help='Publish an already encrypted share to a relay')
+    share_publish.add_argument('origin')
+    share_publish.add_argument('share', type=Path)
+    share_publish.add_argument('--owner-token-file', type=Path, required=True)
+    share_publish.add_argument('--read-token-file', type=Path, required=True)
+    share_publish.add_argument('--ttl', type=int, default=86400)
+    share_fetch=sub.add_parser('share-fetch', help='Fetch encrypted bytes from a relay')
+    share_fetch.add_argument('url')
+    share_fetch.add_argument('destination', type=Path)
+    share_fetch.add_argument('--read-token-file', type=Path, required=True)
+    share_revoke=sub.add_parser('share-revoke', help='Revoke future downloads of a relay share')
+    share_revoke.add_argument('url')
+    share_revoke.add_argument('--owner-token-file', type=Path, required=True)
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -657,6 +676,30 @@ def _main():
         if args.output is not None:
             write_opened_project(result, args.output)
             return
+    elif args.command == 'share-token':
+        from .share_relay_client import generate_token
+
+        generate_token(args.output)
+        return
+    elif args.command == 'share-serve':
+        from .share_relay import serve_shared_projects
+
+        serve_shared_projects(args.database, args.owner_token_file, args.port)
+        return
+    elif args.command == 'share-publish':
+        from .share_relay_client import publish_share
+
+        result = publish_share(args.origin, args.share, args.owner_token_file, args.read_token_file, args.ttl)
+    elif args.command == 'share-fetch':
+        from .share_relay_client import fetch_share
+
+        fetch_share(args.url, args.read_token_file, args.destination)
+        return
+    elif args.command == 'share-revoke':
+        from .share_relay_client import revoke_share
+
+        revoke_share(args.url, args.owner_token_file)
+        return
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':
