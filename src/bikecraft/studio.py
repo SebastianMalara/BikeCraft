@@ -39,6 +39,7 @@ ASSETS = {
     "/messages-fr.js": ("messages-fr.js", "text/javascript; charset=utf-8"),
     "/messages-pt.js": ("messages-pt.js", "text/javascript; charset=utf-8"),
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
+    "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
@@ -369,7 +370,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 "/api/public-archive/publish", "/api/public-archive/unpublish",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
                 "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build",
-                "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end",
+                "/api/new", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
                 "/api/beam-document", "/api/beam-build",
             }:
@@ -570,6 +571,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     options = {key:payload[key] for key in ('miter_joints','study') if key in payload}
                     self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'),
                                                         source_job_id=payload.get('source_job_id'), **options)))
+                    return
+                if self.path == "/api/project-wizard":
+                    if set(payload) - {'action', 'draft', 'answers', 'move'} or 'action' not in payload:
+                        raise ValueError('Richiesta della procedura guidata non valida.')
+                    from .project_wizard import wizard_action
+                    self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
+                                                  answers=payload.get('answers'), move=payload.get('move', 'stay')))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),

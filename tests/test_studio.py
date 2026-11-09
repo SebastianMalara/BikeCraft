@@ -791,3 +791,41 @@ def test_real_freecad_studio_download(studio, tmp_path, monkeypatch, fixture, pr
     status, _, data = request(studio,'GET',result['download'],raw_response=True)
     assert status == 200 and data.startswith(b'PK') and hashlib.sha256(data).hexdigest() == result['sha256']
     assert request(studio,'GET','/api/project')[1]['document'] == initial['document']
+
+
+def test_wizard_route_requires_session_and_keeps_open_project(studio):
+    _, initial=request(studio,'GET','/api/project'); token=initial['token']
+    assert request(studio,'POST','/api/project-wizard',{'action':'start'})[0]==403
+    status, start=request(studio,'POST','/api/project-wizard',{'action':'start'},token)
+    assert status==200 and start['draft']['step']=='preset'
+    status, updated=request(studio,'POST','/api/project-wizard',{'action':'update','draft':start['draft'],
+        'answers':{'preset':'gravel','name':'Test'},'move':'next'},token)
+    assert status==200 and updated['draft']['step']=='wheels'
+    status, invalid=request(studio,'POST','/api/project-wizard',{'action':'resume','draft':{'wizard_version':2}},token)
+    assert status==422 and 'error' in invalid
+    assert request(studio,'POST','/api/project-wizard',{'action':'start','unexpected':True},token)[0]==422
+    _, after=request(studio,'GET','/api/project')
+    assert after['document']==initial['document']
+
+
+@pytest.mark.asyncio
+async def test_wizard_draft_interchange_http_and_mcp(studio):
+    import os,sys
+    from mcp import ClientSession,StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+    _,initial=request(studio,'GET','/api/project');token=initial['token']
+    _,started=request(studio,'POST','/api/project-wizard',{'action':'start'},token)
+    _,from_http=request(studio,'POST','/api/project-wizard',{'action':'update','draft':started['draft'],
+        'answers':{'preset':'gravel','name':'Interchange'},'move':'next'},token)
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        resumed=await session.call_tool('project_wizard',{'action':'resume','draft':from_http['draft']})
+        assert not resumed.isError and decode_result(resumed)==from_http
+        moved=await session.call_tool('project_wizard',{'action':'update','draft':from_http['draft'],
+            'answers':{'wheel_format':'650b'},'move':'next'})
+        assert not moved.isError
+        from_mcp=decode_result(moved)
+    status,reopened=request(studio,'POST','/api/project-wizard',{'action':'resume','draft':from_mcp['draft']},token)
+    assert status==200 and reopened==from_mcp and reopened['summary']['front_bsd_mm']==584

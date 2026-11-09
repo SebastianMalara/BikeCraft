@@ -3,6 +3,7 @@ import {bindQuickDrivetrain} from "./quick-drivetrain.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
+import {bindProjectWizard} from "./project-wizard.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
@@ -3257,7 +3258,7 @@ async function api(path, payload) {
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
-      || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
+      || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document", "/api/project-wizard"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (path === "/api/beam-build" || path === "/api/freecad-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
@@ -4311,6 +4312,16 @@ function newProjectError(message = "") {
   error.textContent = message;
   error.hidden = !message;
 }
+
+bindProjectWizard({
+  entry: $("#start-project-wizard"), initialDialog: newDialog, dialog: $("#project-wizard"),
+  request: payload => api('/api/project-wizard', payload),
+  presets: () => [...newPreset.options], current: () => documentState, isDirty: () => dirty,
+  returnFocus: () => $("#new").focus(), download,
+  replace: (document, dialog, reportError) => replaceProject(
+    (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
+    {unsaved:true, message:{id:"project.created"}, dialog, reportError}),
+});
 
 $("#new").addEventListener("click", () => {
   newForm.reset();

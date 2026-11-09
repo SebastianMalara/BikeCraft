@@ -1254,3 +1254,13 @@ campi XYZ. L'aiuto distingue la connessione nominale da un attacco fisico.
 Un ciclo viene respinto mantenendo aperto il dialogo per correggerlo. Provati
 apertura e salvataggio, recupero, tastiera, desktop, 390/720 px e zoom Chrome
 al 200%; screen reader non verificato.
+
+### Nuovo progetto guidato
+
+Il pulsante **Procedura guidata** nel dialogo **Nuovo progetto** lascia
+intatta la creazione diretta. I quattro passaggi ammettono valori proposti,
+ritorno e salto; il dettaglio chiuso per la bozza usa il formato condiviso
+con MCP. Import o servizio non validi mostrano l'errore e consentono il
+recupero. Riepilogo e conferma precedono la sostituzione; una conferma
+separata protegge modifiche non salvate. Tastiera, desktop, 390/720 px e zoom
+Chrome al 200% verificati; screen reader non verificato.

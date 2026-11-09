@@ -8928,6 +8928,97 @@ async function exerciseIndependentSeatFit(page) {
   assert.deepEqual(reopened.document.seating.independent_fit_datum,changed.document.seating.independent_fit_datum);
 }
 
+async function exerciseProjectWizard(page) {
+  await editAndReadPreview(page,()=>page.locator('#field-reach').fill('400'));
+  const original=await page.evaluate(()=>window.__lastPreview.document);
+  await page.locator('#new').press('Enter');
+  const direct=page.locator('#new-project'); await direct.waitFor();
+  assert.equal(await direct.locator('#create-project').isVisible(),true);
+  await page.route('**/api/project-wizard',route=>route.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await direct.locator('#start-project-wizard').press('Enter');
+  const dialog=page.locator('#project-wizard'); await dialog.waitFor();
+  await dialog.locator('#wizard-error').filter({hasText:'non disponibile'}).waitFor();
+  await dialog.locator('#wizard-retry').press('Enter');
+  await dialog.locator('#wizard-preset-choice').waitFor({state:'visible'});
+  await dialog.locator('#wizard-name').fill('Viaggio di prova');
+  await dialog.locator('#wizard-preset-choice').selectOption('gravel');
+  await dialog.locator('#wizard-draft-options > summary').press('Enter');
+  const [draftFile]=await Promise.all([page.waitForEvent('download'),dialog.locator('#wizard-export').press('Enter')]);
+  assert.equal(draftFile.suggestedFilename(),'bikecraft-wizard-draft.json');
+  const draftBytes=await fs.readFile(await draftFile.path()),draft=JSON.parse(draftBytes);
+  assert.equal(draft.answers.preset,'gravel'); assert.equal(draft.answers.name,'Viaggio di prova');
+  const input=dialog.locator('#wizard-import');
+  await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await dialog.locator('#wizard-error').filter({hasText:'Bozza non valida'}).waitFor();
+  await page.waitForFunction(()=>document.activeElement?.id==='wizard-error');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original);
+  const resumed=page.waitForResponse(response=>response.url().endsWith('/api/project-wizard') && response.request().postDataJSON()?.action==='resume');
+  await input.setInputFiles({name:'draft.json',mimeType:'application/json',buffer:draftBytes});
+  await resumed;
+  await page.waitForFunction(()=>!document.querySelector('#wizard-next').disabled);
+  await dialog.locator('#wizard-error').waitFor({state:'hidden'});
+  await dialog.locator('#wizard-next').press('Enter');
+  await dialog.locator('#wizard-wheel-format').waitFor({state:'visible'});
+  await dialog.locator('#wizard-wheel-format').selectOption('650b');
+  await dialog.locator('#wizard-next').press('Enter');
+  await dialog.locator('#wizard-reach').waitFor({state:'visible'});
+  await dialog.locator('#wizard-reach').fill('99');
+  await dialog.locator('#wizard-back').press('Enter');
+  await dialog.locator('#wizard-wheel-format').waitFor({state:'visible'});
+  await dialog.locator('#wizard-next').press('Enter');
+  await dialog.locator('#wizard-reach').waitFor({state:'visible'});
+  await dialog.locator('#wizard-reach').fill('410'); await dialog.locator('#wizard-stack').fill('590');
+  await dialog.locator('#wizard-next').press('Enter');
+  await dialog.locator('#wizard-review').waitFor({state:'visible'});
+  assert.match(await dialog.locator('#wizard-summary').innerText(),/584/);
+  assert.match(await dialog.locator('#wizard-summary').innerText(),/410/);
+  assert.equal(await dialog.locator('#wizard-discard').isVisible(),true);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true, 'wizard dialog must not overflow horizontally');
+  await dialog.locator('#wizard-back').press('Enter');
+  await dialog.locator('#wizard-reach').waitFor({state:'visible'});
+  assert.equal(await dialog.locator('#wizard-reach').inputValue(),'410');
+  await dialog.locator('#wizard-next').press('Enter');
+  await dialog.locator('#wizard-review').waitFor({state:'visible'});
+  page.once('dialog',d=>d.dismiss()); await dialog.locator('#wizard-confirm').press('Enter');
+  assert.equal(await dialog.isVisible(),true);assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original);
+  page.once('dialog',d=>d.accept());
+  await dialog.locator('#wizard-confirm').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await waitUntilReady(page);
+  const created=await page.evaluate(()=>window.__lastPreview);
+  assert.equal(created.document.geometry.name,'Viaggio di prova');
+  assert.equal(created.document.geometry.front_bsd,584);assert.equal(created.document.geometry.reach,410);
+  await page.locator('#new').press('Enter');await direct.locator('#start-project-wizard').press('Enter');
+  await dialog.locator('#wizard-preset-choice').waitFor({state:'visible'});
+  await dialog.locator('#wizard-skip').press('Enter'); await dialog.locator('#wizard-wheel-format').waitFor({state:'visible'});
+  await dialog.locator('#wizard-skip').press('Enter'); await dialog.locator('#wizard-reach').waitFor({state:'visible'});
+  await dialog.locator('#wizard-skip').press('Enter'); await dialog.locator('#wizard-review').waitFor({state:'visible'});
+  await dialog.locator('#wizard-cancel').press('Enter'); await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement?.id==='new');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),created.document);
+  let release, started;
+  const begun=new Promise(resolve=>{started=resolve;}), held=new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/project-wizard',async route=>{started();await held;await route.continue();},{times:1});
+  await page.locator('#new').press('Enter');await direct.locator('#start-project-wizard').press('Enter');
+  await begun;await dialog.locator('#wizard-cancel').press('Enter');await dialog.waitFor({state:'hidden'});
+  await page.locator('#new').press('Enter');await direct.locator('#start-project-wizard').press('Enter');
+  await dialog.locator('#wizard-preset-choice').waitFor({state:'visible'});
+  await dialog.locator('#wizard-name').fill('Bozza recente');
+  const late=page.waitForResponse(response=>response.url().endsWith('/api/project-wizard'));
+  release();await late;await page.waitForTimeout(100);
+  assert.equal(await dialog.locator('#wizard-name').inputValue(),'Bozza recente');
+  await dialog.locator('#wizard-cancel').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#new').press('Enter');
+  await direct.locator('#new-name').fill('Creazione diretta');
+  await direct.locator('#new-preset').selectOption('road');
+  await direct.locator('#create-project').press('Enter');
+  await direct.waitFor({state:'hidden'});
+  await waitUntilReady(page);
+  assert.equal(await page.locator('#field-name').inputValue(),'Creazione diretta');
+}
+
 async function exerciseRelativeJointLoop(page) {
   const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/relative-joint-loop-study.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -10972,6 +11063,7 @@ async function run() {
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--hosted-joint-only') ? exerciseHostedJoint
+      : process.argv.includes('--project-wizard-only') ? exerciseProjectWizard
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-bucket-only') ? exerciseBakfietsStudyDocument

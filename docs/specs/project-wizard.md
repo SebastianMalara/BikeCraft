@@ -20,3 +20,18 @@ MCP espone `project_wizard` con quattro azioni:
 Le risposte passano per `project.new` e per la transazione geometrica
 ordinaria. Un dato invalido lascia utilizzabile l’ultima bozza valida. Il
 file JSON della bozza si può trasferire fra client e server MCP.
+
+## Studio
+
+Da **Nuovo progetto**, **Procedura guidata** apre quattro passaggi: preset e
+nome, formato ruote, reach e stack facoltativi, riepilogo. **Salta** avanza
+con i valori già proposti; **Indietro** conserva le risposte già registrate.
+**Avanti** o **Salva bozza** registra i valori del passaggio corrente; tornare
+indietro senza farlo lascia invariati i valori registrati. Il dettaglio
+**Bozza della procedura** salva o riapre lo stesso JSON accettato da MCP.
+Un file non valido lascia disponibile la bozza corrente.
+
+La procedura non cambia il progetto finché non si conferma il riepilogo.
+Se il progetto corrente ha modifiche non salvate, la conferma chiede
+esplicitamente se scartarle; annullare conserva progetto e cronologia.
+La creazione diretta resta disponibile nel dialogo iniziale.
