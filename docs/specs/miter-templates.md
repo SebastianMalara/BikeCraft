@@ -107,6 +107,14 @@ Una prova riproducibile usa Poppler per rasterizzare il riferimento su A4, A3 e 
 
 Per una verifica indipendente del contorno, un grezzo di prova tondo Ø35 × 1 mm incontra lo sterzo cilindrico Ø52 mm del progetto Strada. Un test legge il DXF metrico esportato e il PDF reso da Poppler, poi confronta quattro posizioni delle tracce interna ed esterna con l’intersezione analitica dei due cilindri ricavata dalle quote del progetto. Controlla anche sviluppo π × 35 mm e righello da 100 mm; quando disponibile, ezdxf riapre e controlla separatamente il DXF. Un’altra prova confronta le coordinate del CSV di attrezzaggio con formule indipendenti per asse posteriore, movimento e supporti dello sterzo. [Prove e calcolo](../../tests/test_miter_independent_cad_geometry.py)
 
+Su macOS è disponibile anche un [controllo facoltativo della catena CUPS](../../scripts/check_cups_miter_scale.py), eseguibile dopo l’installazione e la compilazione del core:
+
+```sh
+PYTHONPATH=src .venv/bin/python scripts/check_cups_miter_scale.py
+```
+
+Richiede `cupsfilter`, il filtro macOS `cgpdftops` e Ghostscript (`gs`). Genera il PDF A4 dello studio Strada, lo passa **solo al filtro locale** senza code, driver o stampanti, quindi rasterizza il PostScript a 254 dpi. Confronta il righello nominale da 100 mm con dimensioni effettive e con il controllo negativo `fit-to-page`. In una prova il tratto scuro, inclusi i bordi, misura 1004 pixel (100,4 mm) con scala 1,000 e 946 pixel (94,6 mm) con scala 0,943. I log, le immagini raster e il JSON vengono salvati in una cartella temporanea nuova; `--output-parent` permette di scegliere una cartella esistente in cui crearla. Filtri diversi o mancanti danno errore esplicito: questi valori riguardano la catena software osservata, non una stampante reale. La misura del righello su carta rimane aperta.
+
 Per controllare una stampante, esporta la dima PDF, stampa sul formato scelto usando **dimensioni effettive / 100%**, disattiva «adatta alla pagina» e misura il righello da 100 mm su ogni foglio con uno strumento adatto. Registra formato, stampante, impostazione di scala, strumento, lunghezza misurata e scarto rispetto a 100 mm. Per dime su più fogli allinea le croci: i 15 mm indicano la sovrapposizione delle aree utili, non dei fogli interi. In orizzontale i margini laterali di 12 mm portano a 39 mm la sovrapposizione dei fogli interi; in verticale entrano anche i margini superiore e inferiore. Controlla la sovrapposizione e le croci di allineamento; ripeti la verifica dopo ogni cambio di stampante o impostazioni. Se la misura non è adeguata alle tolleranze richieste, correggi la stampa e ripeti la misura prima dell’uso. I controlli digitali non sono una misura su carta né una qualifica dell’attrezzaggio fisico.
 
 ## Limiti e verifica
