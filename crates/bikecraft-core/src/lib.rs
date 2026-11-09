@@ -446,12 +446,23 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::load_document(document)?["geometry"].clone()
             };
             let spec = models::frame_spec(&geometry)?;
-            geometry::solve(&spec, resources)?;
+            geometry::solve_connectivity(&spec, resources)?;
             connectivity::report(&spec)
         }
         "frame.solve" | "frame.interfaces" => {
             let doc = documents::load_document(object_member(p, "document")?)?;
             let spec = models::frame_spec(&doc["geometry"])?;
+            if spec
+                .topology
+                .as_ref()
+                .is_some_and(|topology| topology.omit_seat_tube)
+            {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/document/geometry/topology/omit_seat_tube",
+                    "Seat-tube-less topology is supported only by frame.connectivity and project.connectivity",
+                ));
+            }
             if operation == "frame.solve" {
                 geometry::solve(&spec, resources)
             } else {
@@ -466,6 +477,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 documents::load_document(document)?["geometry"].clone()
             };
             let spec = models::frame_spec(&geometry)?;
+            if spec
+                .topology
+                .as_ref()
+                .is_some_and(|topology| topology.omit_seat_tube)
+            {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/document/geometry/topology/omit_seat_tube",
+                    "Seat-tube-less topology is supported only by frame.connectivity and project.connectivity",
+                ));
+            }
             if operation == "frame.workshop" {
                 let setup = match p.get("setup") {
                     None => workshop::Setup::default(),

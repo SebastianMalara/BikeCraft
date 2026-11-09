@@ -156,11 +156,16 @@ invariati.
 | Interfacce motore documentate | Soddisfatto nello studio nominale | [Gruppo motore](power-unit-study.md): asse pedivelle, uscita, batteria e confronto dei punti dichiarati | Staffe, forature e montaggio di prodotto restano fuori |
 | Una fixture completa per ciascuna topologia supportata | Aperto | Le fixture nominali coprono tutte le topologie supportate: gli studi salvati e le varianti del documento telaio elencati sopra | «Completa» include assiemi e interfacce costruttive non ancora integrati. Non viene ridefinita come «nominale» per chiudere il criterio |
 
-Il telaio ordinario **senza piantone materiale** resta invece fuori: il
-documento telaio assume il piantone per datum, quote e membri, e richiederebbe
-un nuovo documento o un piantone proxy. Non è stato forzato un proxy; il caso
-scelto è la giunzione dichiarata fra membri personalizzati, già rappresentabile
-senza cambiare la geometria.
+Il telaio **senza piantone materiale** ha ora un contratto minimo additivo:
+`geometry.topology.omit_seat_tube` con `omit_top_tube: true`, senza ospiti
+materiali sul piantone. È supportato solo da `frame.connectivity` e
+`project.connectivity`; fit/apply, geometria, viste e build falliscono
+esplicitamente, mentre normalize/compare conservano il flag senza creare un
+piantone. La
+fixture `seat-tube-less-connectivity-study.json` usa membri reali e mantiene
+separati la retta di assetto e i datum `seat_top`; non introduce un tubo proxy,
+un bordo o una saldatura. Le operazioni ordinarie e il documento generale
+versionato restano fuori da questa consegna.
 
 In sintesi: **non manca una fixture nominale per una topologia già supportata**
 e aggiungerne un'altra non chiuderebbe il quarto criterio. Restano aperti il

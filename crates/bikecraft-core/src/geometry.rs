@@ -123,7 +123,33 @@ pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
 }
 
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
+    solve_with_seat_policy(spec, resources, false)
+}
+
+/// The connectivity report may inspect a frame whose seat tube is a datum
+/// only. Every ordinary geometry channel must use `solve` and reject it.
+pub fn solve_connectivity(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
+    solve_with_seat_policy(spec, resources, true)
+}
+
+fn solve_with_seat_policy(
+    spec: &FrameSpec,
+    resources: &Resources,
+    allow_seatless: bool,
+) -> CoreResult<Value> {
     spec.validate()?;
+    if !allow_seatless
+        && spec
+            .topology
+            .as_ref()
+            .is_some_and(|topology| topology.omit_seat_tube)
+    {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/document/geometry/topology/omit_seat_tube",
+            "Seat-tube-less topology is supported only by frame.connectivity and project.connectivity",
+        ));
+    }
     let ha = spec.head_angle.to_radians();
     let u = [-ha.cos(), 0., ha.sin()];
     let f = [ha.sin(), 0., ha.cos()];

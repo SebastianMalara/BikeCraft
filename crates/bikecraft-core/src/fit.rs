@@ -1,5 +1,7 @@
 //! User-defined affine fit schemes and explicit, solver-checked applications.
-use crate::{assembly, interfaces::vector, rider, CoreError, CoreResult, Resources};
+use crate::{
+    assembly, documents, interfaces::vector, models, rider, CoreError, CoreResult, Resources,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -339,6 +341,23 @@ pub(crate) fn study(
     apply: bool,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    let geometry = if document.get("assembly_version").is_some() {
+        assembly::effective_geometry(document)?
+    } else {
+        documents::load_document(document)?["geometry"].clone()
+    };
+    let spec = models::frame_spec(&geometry)?;
+    if spec
+        .topology
+        .as_ref()
+        .is_some_and(|topology| topology.omit_seat_tube)
+    {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/document/geometry/topology/omit_seat_tube",
+            "Seat-tube-less topology is supported only by frame.connectivity and project.connectivity",
+        ));
+    }
     let scheme = Scheme::read(payload.get("scheme"))?;
     let readings = read_measurements(&scheme, payload.get("measurements"))?;
     let selected = if apply {

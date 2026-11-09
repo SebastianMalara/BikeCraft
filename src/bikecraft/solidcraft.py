@@ -148,6 +148,8 @@ def _native_resolve(operation, document, **options):
 
 
 def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, miter_joints=None):
+    if spec.topology and spec.topology.omit_seat_tube:
+        raise ValueError('Seat-tube-less topology is supported only by frame.connectivity and project.connectivity')
     document = document or from_geometry(spec, origin_format='legacy_v0.1')
     if document.geometry != spec:
         raise ValueError('Document geometry does not match the requested build')

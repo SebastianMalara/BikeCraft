@@ -46,6 +46,7 @@ class NominalJoint(StrictModel):
 class FrameTopology(StrictModel):
     omit_top_tube: bool = Field(default=False, strict=True)
     omit_down_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+    omit_seat_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=8)
     joints: list[NominalJoint] = Field(default_factory=list, max_length=8, exclude_if=lambda value: not value)
 
@@ -57,16 +58,21 @@ class FrameTopology(StrictModel):
         ids = {tube.id for tube in self.extra_tubes}
         if ids & STANDARD_HOSTS or len(ids) != len(self.extra_tubes):
             raise ValueError('Extra tube IDs must be unique lowercase slugs')
+        if self.omit_seat_tube and not self.omit_top_tube:
+            raise ValueError('A seat-tube-less topology requires omitting the top tube')
         for tube in self.extra_tubes:
             hosts = {tube.start.tube, tube.end.tube}
             if len(hosts) != 2 or tube.wall_mm * 2 >= tube.diameter_mm:
                 raise ValueError('Invalid extra tube section or identical host tubes')
             if (self.omit_top_tube and 'top_tube' in hosts) or (self.omit_down_tube and 'down_tube' in hosts):
                 raise ValueError('Extra tube requires an available host and a fraction from 0 to 1')
+            if self.omit_seat_tube and hosts & {'seat_tube', 'rear_seat_left', 'rear_seat_drive'}:
+                raise ValueError('Seat-tube-less topology cannot host material members on the omitted seat tube')
         for joint in self.joints:
             if joint.host and (joint.host.tube not in (STANDARD_HOSTS - {'rear_axle'}) | ids
                     or (self.omit_top_tube and joint.host.tube == 'top_tube')
-                    or (self.omit_down_tube and joint.host.tube == 'down_tube')):
+                    or (self.omit_down_tube and joint.host.tube == 'down_tube')
+                    or (self.omit_seat_tube and joint.host.tube == 'seat_tube')):
                 raise ValueError('Hosted joint requires an available modeled member')
         self.resolution_order()
         return self

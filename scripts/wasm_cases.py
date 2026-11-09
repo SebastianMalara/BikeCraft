@@ -36,6 +36,7 @@ def main():
     documents['relative_joint_loop'] = json.loads((ROOT / 'examples/relative-joint-loop-study.json').read_text())
     documents['custom_joint_frame'] = json.loads((ROOT / 'examples/custom-joint-frame-study.json').read_text())
     documents['datum_joint_single'] = json.loads((ROOT / 'examples/datum-joint-single-member-study.json').read_text())
+    seatless = json.loads((ROOT / 'examples/seat-tube-less-connectivity-study.json').read_text())
     independent_fit = json.loads((ROOT / 'examples/independent-seat-fit-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
@@ -62,6 +63,7 @@ def main():
         'explicit-rear': json.loads((FIXTURES / 'rear_miters.json').read_text()),
         'open-branched': documents['open_branched_study'],
         'nominal-joint-loop': documents['nominal_joint_loop'],
+        'seatless': seatless,
     }.items():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
     rear_host = documents['rear_chain_braced']
@@ -174,6 +176,20 @@ def main():
         {'kind':'frame','document':documents['custom_joint_frame']})
     add('project-connectivity-datum-joint-single', 'project.connectivity',
         {'kind':'frame','document':documents['datum_joint_single']})
+    add('project-connectivity-seatless', 'project.connectivity',
+        {'kind':'frame','document':seatless})
+    for label, operation, payload in (
+        ('studio-preview-seatless', 'studio.preview', {'document':seatless,'view':'side'}),
+        ('studio-sheet-seatless', 'studio.sheet',
+         {'document':seatless,'view':'side','settings':{}}),
+        ('studio-dxf-seatless', 'studio.dxf', {'document':seatless,'view':'side'}),
+        ('project-power-unit-seatless', 'project.power_unit',
+         {'document':seatless,'configuration':{}}),
+        ('project-fit-seatless', 'project.fit', {'document':seatless}),
+        ('project-fit-apply-seatless', 'project.fit.apply',
+         {'document':seatless,'target':'saddle_height'}),
+    ):
+        add(label, operation, payload)
     for kind, name in [('bakfiets','bakfiets'), ('tandem','tandem'), ('power_unit','power-unit')]:
         portable = json.loads((ROOT / f'examples/{name}-study-document.json').read_text())
         options = {key:portable[key] for key in ('document','configuration','handlebar_deg') if key in portable}

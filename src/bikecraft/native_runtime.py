@@ -126,7 +126,15 @@ def run(operation, payload):
     return response["result"]
 
 
+def _reject_seatless_visual(document):
+    geometry = document.get('geometry') if isinstance(document, dict) else None
+    topology = geometry.get('topology') if isinstance(geometry, dict) else None
+    if isinstance(topology, dict) and topology.get('omit_seat_tube'):
+        raise ValueError('Seat-tube-less topology is supported only by frame.connectivity and project.connectivity')
+
+
 def preview(document, view="side", *, chainline=None):
+    _reject_seatless_visual(document)
     payload = {"document": document, "view": view}
     if chainline is not None:
         payload["chainline"] = chainline
@@ -140,10 +148,12 @@ def require_sheet_template(template):
 
 
 def drawing_sheet(document, view="side", **settings):
+    _reject_seatless_visual(document)
     return run("studio.sheet", {"document":document, "view":view, "settings":settings})
 
 
 def drawing_dxf(document, view="side"):
+    _reject_seatless_visual(document)
     return run("studio.dxf", {"document": document, "view": view})
 
 

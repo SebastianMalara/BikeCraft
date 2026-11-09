@@ -28,26 +28,32 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
     }
     add(&mut members, "bb_shell", "BB_shell_PROXY", "study_proxy");
     add(&mut members, "head_tube", "Head_tube_PROXY", "study_proxy");
-    add(
-        &mut members,
-        "seat_tube",
-        if spec.tube_overrides.contains_key("seat_tube") {
-            "seat_tube_CUSTOM"
-        } else {
-            "Bent_seat_tube_PROXY"
-        },
-        if spec.tube_overrides.contains_key("seat_tube") {
-            "custom_tube"
-        } else {
-            "study_proxy"
-        },
-    );
-    link(
-        &mut links,
-        "bb_shell",
-        "seat_tube",
-        "nominal_frame_junction",
-    );
+    let omit_seat_tube = spec
+        .topology
+        .as_ref()
+        .is_some_and(|topology| topology.omit_seat_tube);
+    if !omit_seat_tube {
+        add(
+            &mut members,
+            "seat_tube",
+            if spec.tube_overrides.contains_key("seat_tube") {
+                "seat_tube_CUSTOM"
+            } else {
+                "Bent_seat_tube_PROXY"
+            },
+            if spec.tube_overrides.contains_key("seat_tube") {
+                "custom_tube"
+            } else {
+                "study_proxy"
+            },
+        );
+        link(
+            &mut links,
+            "bb_shell",
+            "seat_tube",
+            "nominal_frame_junction",
+        );
+    }
     for (id, present, a, b) in [
         ("top_tube", spec.has_top_tube(), "seat_tube", "head_tube"),
         ("down_tube", spec.has_down_tube(), "bb_shell", "head_tube"),
@@ -71,7 +77,7 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
         (&spec.seat_sleeve, "seat_sleeve"),
         (&spec.seat_sleeve_lower, "seat_sleeve_lower"),
     ] {
-        if field.is_some() {
+        if !omit_seat_tube && field.is_some() {
             add(&mut members, id, id, "modeled_sleeve");
             link(&mut links, id, "seat_tube", "nominal_host");
         }
@@ -146,7 +152,9 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
             ("seat_drive", "Drive_seatstay_PROXY", "seat_tube"),
         ] {
             add(&mut members, id, body, "simplified_rear_stay_proxy");
-            if id != "chain_drive" || spec.chainstay_layout != "legacy_yoke" {
+            if !(omit_seat_tube && id.starts_with("seat_"))
+                && (id != "chain_drive" || spec.chainstay_layout != "legacy_yoke")
+            {
                 link(&mut links, id, host, "nominal_proxy_mount");
             }
             anchors.push(json!({"member":id,"endpoint":"rear","host":"rear_axle","host_kind":"abstract_datum","fraction":null}));

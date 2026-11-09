@@ -77,6 +77,36 @@ I rinforzi della fixture sono grezzi che possono intersecare altri corpi;
 non sono verificate giunzioni, accessibilità, resistenza o costruibilità.
 Non è un telaio beam né un grafo generale completo.
 
+### Telaio senza piantone materiale: solo connettività
+
+Il campo additivo `geometry.topology.omit_seat_tube` dichiara un telaio senza
+tubo del piantone materiale. Richiede `omit_top_tube: true` e rifiuta gli
+ospiti materiali `seat_tube`, `rear_seat_left` e `rear_seat_drive`, oltre a
+manicotti, carro dichiarato e override del piantone. La retta di assetto e i
+datum `seat_top` restano riferimenti: non vengono creati un tubo, un bordo o
+una saldatura.
+
+Sono supportati solo `frame.connectivity` e `project.connectivity` (CLI, MCP e
+core). La guardia è nel solver geometrico comune: `frame.solve`,
+`frame.interfaces`, `frame.workshop`, `frame.miter`, `project.geometry`,
+`assembly.solve`, `studio.preview`, `studio.sheet`, `studio.dxf`, disegno e
+build/FreeCAD rifiutano il documento con un errore esplicito, perché manca la
+geometria ordinaria. Anche `project.fit` e `project.fit.apply` sono rifiutati:
+leggerebbero o applicherebbero quote su una geometria che il contratto non
+fornisce.
+
+Sono ammesse le operazioni puramente documentali che non risolvono la
+geometria: `document.normalize` e `document.compare` conservano il flag e non
+creano un piantone; annotazioni, aspetto ed evidenze restano modifiche del
+documento e non producono un corpo. Gli import non introducono un tubo
+materiale. `graph` e i campi legacy restano invariati. La fixture
+[`seat-tube-less-connectivity-study.json`](../../examples/seat-tube-less-connectivity-study.json)
+ha membri reali collegati fra movimento, sterzo e tubi personalizzati; il
+grafo resta `nominal_disconnected` per i foderi alti proxy, che non vengono
+ricollegati con archi inventati. La prova è in `tests/test_seat_tube_less.py`.
+Il contratto è minimo: un documento generale versionato per tutte le operazioni
+resta fuori da questa consegna.
+
 ### Telaio aperto con asta ramificata
 
 La [fixture aperta ramificata](../../examples/open-branched-frame-study.json)

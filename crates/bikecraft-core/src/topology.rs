@@ -77,6 +77,8 @@ pub struct FrameTopology {
     pub omit_top_tube: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub omit_down_tube: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub omit_seat_tube: bool,
     pub extra_tubes: Vec<ExtraTube>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub joints: Vec<NominalJoint>,
@@ -84,6 +86,11 @@ pub struct FrameTopology {
 
 impl FrameTopology {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if self.omit_seat_tube && !self.omit_top_tube {
+            return Err(CoreError::validation(
+                "A seat-tube-less topology requires omitting the top tube",
+            ));
+        }
         if self.extra_tubes.len() > 8 {
             return Err(CoreError::validation(
                 "At most eight extra tubes are supported",
@@ -113,6 +120,7 @@ impl FrameTopology {
                         || !(0. ..=1.).contains(&host.fraction)
                         || (self.omit_top_tube && host.tube == "top_tube")
                         || (self.omit_down_tube && host.tube == "down_tube")
+                        || (self.omit_seat_tube && host.tube == "seat_tube")
                 })
                 || !joint_ids.insert(joint.id.as_str())
             {
@@ -149,6 +157,11 @@ impl FrameTopology {
                 if !(0. ..=1.).contains(&anchor.fraction)
                     || (self.omit_top_tube && anchor.tube == "top_tube")
                     || (self.omit_down_tube && anchor.tube == "down_tube")
+                    || (self.omit_seat_tube
+                        && matches!(
+                            anchor.tube.as_str(),
+                            "seat_tube" | "rear_seat_left" | "rear_seat_drive"
+                        ))
                 {
                     return Err(CoreError::validation(
                         "Extra tube requires an available host and a fraction from 0 to 1",
