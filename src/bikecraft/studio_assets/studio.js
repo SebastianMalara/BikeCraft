@@ -378,7 +378,11 @@ const seatingInspector = disclosure("panel-seating", "panel.seating", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "drivetrain");
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
 const projectPanel = disclosure("panel-project", "panel.project", "file");
-projectPanel.append($("label[for='field-name']"), nameInput, $("#project-checks"), $("#component-library-entry"));
+const projectChecks = $("#project-checks");
+const projectChecksTitle = $("#project-checks-title");
+const reviewProjectChecks = $("#review-project-checks");
+reviewProjectChecks.addEventListener("click", () => revealControl(projectChecksTitle, true));
+projectPanel.append($("label[for='field-name']"), nameInput, projectChecks, $("#component-library-entry"));
 projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
@@ -3290,10 +3294,17 @@ function syncProjectChecks(result, reset) {
   if (Object.values(result.rack?.clearance ?? {}).some(row => row.status === "overlap")) {
     checks.push({label:"projectChecks.rack", target:"#rack-open"});
   }
-  const details = $("#project-checks");
-  details.hidden = checks.length === 0;
-  if (reset || details.hidden) details.open = false;
-  bindMessage($("#project-checks-title"), "projectChecks.title", () => ({count:number(checks.length)}));
+  const rearGap = result.controls.rear_wheel_gap_detail;
+  const limitingBody = rearGapBodies.get(rearGap?.limiting_body);
+  if (limitingBody && rearGap.rear_wheel_gap_mm < -(rearGap.outline_error_bound_mm ?? 0)) {
+    checks.push({label:"projectChecks.rearGap", part:limitingBody, target:"#field-rear_wheel_gap"});
+  }
+  projectChecks.hidden = reviewProjectChecks.hidden = checks.length === 0;
+  if (reset || projectChecks.hidden) projectChecks.open = false;
+  if (projectChecks.hidden && document.activeElement === reviewProjectChecks) $("#status").focus({preventScroll:true});
+  const count = () => ({count:number(checks.length)});
+  bindMessage(projectChecksTitle, "projectChecks.title", count);
+  bindMessage($("#review-project-checks-label"), "projectChecks.title", count);
   $("#project-checks-list").replaceChildren(...checks.map(({label, part, target}) => {
     const row = document.createElement("li");
     const button = document.createElement("button");

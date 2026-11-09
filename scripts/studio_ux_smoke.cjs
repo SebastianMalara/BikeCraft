@@ -2928,7 +2928,9 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
 async function exerciseProjectChecks(page) {
   const checks = page.locator('#project-checks');
   const summary = checks.locator('summary');
+  const review = page.locator('#review-project-checks');
   assert.equal(await checks.isHidden(), true);
+  assert.equal(await review.isHidden(), true);
   const fixture = path.join(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json');
   const sample = JSON.parse(await fs.readFile(fixture, 'utf8'));
   sample.fenders = {rear:{fixed_inner_radius_mm:320}};
@@ -2936,9 +2938,15 @@ async function exerciseProjectChecks(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'checks.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(sample)),
   }));
-  await openPanel(page, 'panel-project', 'Enter');
+  if (await page.locator('#panel-geometry').getAttribute('open') === null) {
+    await openPanel(page, 'panel-geometry', 'Enter');
+  }
+  await assertOpenPanel(page, 'panel-geometry');
+  assert.equal(await review.innerText(), 'Controlli da rivedere (3)');
+  await review.press('Space');
+  await assertOpenPanel(page, 'panel-project');
+  assert.equal(await summary.evaluate(el => el === document.activeElement), true);
   assert.equal(await summary.innerText(), 'Controlli da rivedere (3)');
-  await summary.press('Enter');
   await checks.getByRole('button', {name:'Diametro asse forcella da specificare'}).press('Enter');
   const axle = page.locator('#front-end-fork_axle_diameter_mm');
   assert.equal(await axle.evaluate(el => el === document.activeElement), true);
@@ -2960,6 +2968,7 @@ async function exerciseProjectChecks(page) {
   const corrected = await editAndReadPreview(page, () => editor.getByRole('button', {name:'Salva parafango'}).press('Enter'));
   await openPanel(page, 'panel-project', 'Enter');
   assert.equal(await summary.innerText(), 'Controlli da rivedere (1)');
+  assert.equal(await review.innerText(), 'Controlli da rivedere (1)');
   const saved = page.waitForEvent('download');
   await page.locator('#save').press('Enter');
   const file = await saved;
@@ -2968,6 +2977,24 @@ async function exerciseProjectChecks(page) {
     name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
   }));
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), corrected.document);
+
+  delete sample.fenders;
+  delete sample.rack;
+  sample.front_end.fork_axle_diameter_mm = sample.wheels.front.axle_diameter_mm;
+  sample.wheels.rear.tire_height_mm = 100;
+  const overlapping = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'rear-overlap.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(sample)),
+  }));
+  assert.ok(overlapping.controls.rear_wheel_gap < 0);
+  await review.press('Enter');
+  const rearOverlap = checks.getByRole('button', {name:/Sovrapposizione in vista laterale con la ruota posteriore/});
+  await rearOverlap.press('Enter');
+  const gap = page.locator('#field-rear_wheel_gap');
+  assert.equal(await gap.evaluate(el => el === document.activeElement), true);
+  const cleared = await editAndReadPreview(page, () => page.locator('#field-chainstay').fill('480'));
+  assert.ok(cleared.controls.rear_wheel_gap > 0);
+  assert.equal(await review.isHidden(), true);
+  assert.equal(await checks.isHidden(), true);
   await assertNoHorizontalOverflow(page);
 }
 

@@ -878,7 +878,9 @@ In **Guide e percorsi cavi**, **Studia sterzata guaine** apre uno studio tempora
 
 ### Controlli da rivedere
 
-In **Progetto**, il dettaglio inizialmente chiuso appare quando l’ultima anteprima valida segnala un diametro asse forcella mancante oppure una sovrapposizione nel modello di parafango o portapacchi. Il riepilogo conta le voci. Ogni comando apre la sezione pertinente e porta il focus alla quota o al pulsante di configurazione. Dopo una correzione il conteggio si aggiorna, e il dettaglio sparisce quando queste voci sono risolte. Le voci sono derivate dall’anteprima e non vengono salvate nel progetto. Il riepilogo copre i controlli elencati e le geometrie nominali dello studio.
+Accanto allo stato del progetto, **Controlli da rivedere** appare solo se l’ultima anteprima valida ha voci aperte. Attivarlo apre **Progetto**, espande il dettaglio e porta il focus al riepilogo. Le righe rimandano al diametro asse forcella mancante, alle sovrapposizioni nel modello di parafango o portapacchi e alle sovrapposizioni laterali tra ruota posteriore e piantone o scatola movimento. La riga della ruota si attiva se il valore negativo supera l’eventuale scostamento del contorno dichiarato dal motore. Ogni comando porta il focus alla quota o al pulsante pertinente. Il conteggio segue le correzioni e sparisce quando le voci sono risolte. La lista si ricava dall’anteprima e rimane separata dal JSON di progetto. I controlli riguardano le geometrie nominali elencate. [Distanza ruota–piantone](rear-wheel-gap.md)
+
+Il test browser apre il dettaglio dal comando con Spazio, raggiunge le quote con Invio e verifica che il conteggio si aggiorni dopo le correzioni. Verifica anche il focus, il salvataggio e la riapertura del progetto. Provato a 390, 720 e 1366 px e in Chrome al 200%. La verifica con screen reader rimane aperta.
 
 La prova in browser parte da tre voci, naviga da tastiera ai tre controlli, corregge asse e parafango, poi salva e riapre il progetto. Verificati 390, 720 e 1366 px e Chrome con zoom reale al 200% (720 px CSS, DPR 2). Lo screen reader resta da verificare.
 

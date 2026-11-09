@@ -31,6 +31,9 @@
     <symbol id="icon-cube" viewBox="0 0 24 24">
       <path d="m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5M3 7l9 5v10"/>
     </symbol>
+    <symbol id="icon-review" viewBox="0 0 24 24">
+      <path d="M12 3 2 21h20L12 3zm0 6v5m0 3v.5"/>
+    </symbol>
     <symbol id="icon-retry" viewBox="0 0 24 24">
       <path d="M4 4v5h5M4 9a8 8 0 1 1 0 6"/>
     </symbol>
@@ -99,6 +102,7 @@
     <div class="project-feedback">
       <p id="status" role="status" aria-live="polite" tabindex="-1" data-l10n="core.loading">Caricamento del motore di calcolo…</p>
       <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
+      <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
     </div>
     <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden data-l10n-aria-label="build.feedback">
       <p id="build-status" class="build-status" role="status" aria-live="polite" tabindex="-1"></p>
@@ -2225,7 +2229,7 @@
   <button id="open-frame-evidence" type="button" disabled data-l10n="frameEvidence.title">Fonti delle quote</button>
   <details id="project-checks" class="advanced-controls" hidden>
     <summary id="project-checks-title"></summary>
-    <p data-l10n="projectChecks.scope">Risultati dell’ultima anteprima valida per asse forcella, parafanghi e portapacchi. Sono controlli sul modello di studio.</p>
+    <p data-l10n="projectChecks.scope">Risultati dell’ultima anteprima valida per asse forcella, parafanghi, portapacchi e distanza laterale ruota–piantone. Sono controlli sul modello di studio.</p>
     <ul id="project-checks-list"></ul>
   </details>
   <dialog id="frame-evidence-dialog" aria-labelledby="frame-evidence-heading">
