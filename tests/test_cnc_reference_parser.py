@@ -2,7 +2,10 @@
 from decimal import Decimal
 import json
 import math
+import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 
@@ -200,3 +203,62 @@ def test_actual_drill_cli_program_matches_independent_fixture(tmp_path, reverse,
         decoded = decode_drill(corrupt, **args)
         with pytest.raises(AssertionError):
             assert_fixture_drill(decoded, expected, drill, section)
+
+
+def assert_canonical_moves(program, trace):
+    position = dict.fromkeys('XYZA', Decimal(0))
+    expected = []
+    for line in program.splitlines():
+        if line.startswith(('G0 ', 'G1 ')):
+            position.update((axis, Decimal(value)) for axis, value in re.findall(r'([XYZA])([-0-9.]+)', line))
+            expected.append(('TRAVERSE' if line.startswith('G0 ') else 'FEED', tuple(position.values())))
+    observed = re.findall(r'STRAIGHT_(TRAVERSE|FEED)\(([^)]+)\)', trace)
+    assert len(observed) == len(expected)
+    assert trace.index('PROGRAM_STOP()') < trace.index('STRAIGHT_TRAVERSE(') < trace.index('PROGRAM_END()')
+    assert 'START_SPINDLE_TURNING' not in trace
+    # LinuxCNC 2.9.4 prints its canonical coordinates with four decimals.
+    tolerance = Decimal('0.00005')
+    for (kind, payload), (expected_kind, target) in zip(observed, expected, strict=True):
+        assert kind == expected_kind
+        actual_position = tuple(map(Decimal, payload.split(',')))[:4]
+        assert all(abs(actual - planned) <= tolerance
+                   for actual, planned in zip(actual_position, target, strict=True))
+    return len(observed)
+
+
+def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
+    interpreter = os.environ.get('BIKECRAFT_RS274') or shutil.which('rs274')
+    if not interpreter:
+        pytest.skip('LinuxCNC standalone rs274 is optional')
+    pair = tmp_path/'paired-profile.json'
+    pair.write_text(json.dumps({**json.loads(MACHINE.read_text()), 'x_range_mm':[-30,500]}))
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'miter-cnc']
+    paired = [str(ROAD.with_name('dropout_miters.json')), 'chain_left_bb', '--end-joint', 'chain_left_dropout']
+    cases = [
+        ('top-head', [str(ROAD), 'top_head'], MACHINE, 'gcode', 721),
+        ('down-bb', [str(ROAD), 'down_bb'], MACHINE, 'gcode', 721),
+        ('chain-start', paired, pair, 'gcode', 721),
+        ('chain-end', paired, pair, 'end-gcode', 721),
+        ('top-drill', [str(DRILL_DOCUMENT), 'top_seat', '--end-joint', 'top_head'],
+         DRILL_MACHINE, 'drill-gcode', 7),
+    ]
+    for name, inputs, profile, format, movements in cases:
+        program = subprocess.check_output([*cli, *inputs, '--machine', str(profile), '--format', format], text=True)
+        source = tmp_path/f'{name}.ngc'
+        source.write_text(program)
+        output = subprocess.run([interpreter, '-g', '-n', '2', str(source)], cwd=tmp_path,
+                                text=True, capture_output=True, timeout=20)
+        assert output.returncode == 0, output.stderr
+        assert assert_canonical_moves(program, output.stdout) == movements
+        if name == 'top-drill':
+            assert output.stdout.count('SET_FEED_RATE(60.0000)') == 2
+
+    source = tmp_path/'missing-inverse-feed.ngc'
+    top = (tmp_path/'top-head.ngc').read_text()
+    bad, count = re.subn(r'(?m)^(G1 X[^\n]+) F[0-9.]+$', r'\1', top, count=1)
+    assert count == 1
+    source.write_text(bad)
+    output = subprocess.run([interpreter, '-g', '-n', '2', str(source)], cwd=tmp_path,
+                            text=True, capture_output=True, timeout=20)
+    assert output.returncode != 0
+    assert 'F word missing with inverse time' in output.stderr

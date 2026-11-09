@@ -81,6 +81,19 @@ Le mutazioni di sequenza vengono respinte dal decoder. Le mutazioni di
 quote o avanzamento che rispettano la sequenza falliscono il confronto
 con i valori indipendenti. [Prova](../../tests/test_cnc_reference_parser.py)
 
-Il decoder copre un sottoinsieme esplicito dei programmi emessi. Restano
-da verificare l’accettazione con un interprete LinuxCNC RS274 e il
-comportamento di macchina, accelerazioni, utensile, attrezzaggio e sicurezza.
+Il decoder copre un sottoinsieme esplicito dei programmi emessi.
+
+### Prova con LinuxCNC RS274
+
+L’interprete autonomo di LinuxCNC 2.9.4, pacchetto Debian arm64
+`1:2.9.4-2+deb13u1`, ha interpretato cinque programmi sintetici
+generati dalla CLI. La prova copre due sgolature anteriori, le due
+estremità del fodero sinistro e la foratura di due attacchi. Confronta
+ordine e destinazioni X/Y/Z/A di 2.891 movimenti della traccia canonica
+entro 0,00005 mm o gradi, la precisione di stampa della traccia. Verifica
+l’arresto iniziale, la fine programma e il rifiuto di un tratto G93
+senza avanzamento. Il test usa `rs274` nel percorso di sistema o
+`BIKECRAFT_RS274` se impostato. [Interprete autonomo LinuxCNC](https://linuxcnc.org/docs/stable/html/code/rs274.html) · [Pacchetto Debian](https://packages.debian.org/trixie/linuxcnc-uspace)
+
+La prova riguarda l’interpretazione in modalità batch. Accelerazioni,
+utensile, attrezzaggio, controller reale e sicurezza restano da verificare.
