@@ -476,3 +476,20 @@ in inglese. La prova con Worker sospeso è un test controllato, non una prova
 con screen reader. Questi comandi sono opt-in:
 richiedono il build Leptos separato e non fanno parte del gate ordinario; il
 witness della guardia, che non richiede Leptos, è invece nel gate ordinario.
+
+### Confronto nello Studio integrato
+
+Avvia il server sorgente del pilota dopo aver compilato WASM di Studio e
+Leptos. Il confronto apre lo stesso Studio con e senza l'opzione del manicotto,
+alterna l'ordine e verifica progetto e SVG identici dopo modifica e annullamento.
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-benchmark.cjs
+```
+
+Per la misura di memoria, separata dai tempi, riavvia il server del pilota
+con `--memory-isolation` ed esegui lo stesso comando con `--memory`.
+Le stime Chromium includono la pagina e i Worker associati, quando l'API
+è disponibile. I campioni e le impronte degli asset sono sotto
+`build/leptos-pilot/`. Queste misure riguardano un solo pannello e non
+quantificano memoria del processo, uso prolungato o accessibilità assistiva.
