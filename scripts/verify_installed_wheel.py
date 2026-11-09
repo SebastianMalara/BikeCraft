@@ -304,6 +304,21 @@ def runtime_build_evidence(package, runtime_sha256):
     return manifest
 
 
+def installed_runtime_evidence():
+    package = Path(native_runtime.__file__).resolve().parent
+    runtime_files = {
+        "native":package / "_native" / "bikecraft-core-cli",
+        **{name:package / "studio_assets" / "wasm" / name for name in (
+            "bikecraft_wasm.js", "bikecraft_wasm_bg.wasm",
+            "bikecraft_sheet_pdf.js", "bikecraft_sheet_pdf_bg.wasm")},
+    }
+    runtime_sha256 = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in runtime_files.items()}
+    build = runtime_build_evidence(package, {
+        path.relative_to(package).as_posix(): runtime_sha256[name] for name, path in runtime_files.items()
+    })
+    return runtime_sha256, build
+
+
 async def check_hosts(cli, mcp, working, env, witness):
     request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
     cli_reply = native_preview(cli, working, env, request)
@@ -328,17 +343,7 @@ async def check_hosts(cli, mcp, working, env, witness):
         "Incomplete import replay witnesses"
     native = cli_reply["result"]
     compare_preview(native, witness, "Offline-edited project")
-    package = Path(native_runtime.__file__).resolve().parent
-    runtime_files = {
-        "native":package / "_native" / "bikecraft-core-cli",
-        **{name:package / "studio_assets" / "wasm" / name for name in (
-            "bikecraft_wasm.js", "bikecraft_wasm_bg.wasm",
-            "bikecraft_sheet_pdf.js", "bikecraft_sheet_pdf_bg.wasm")},
-    }
-    runtime_sha256 = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in runtime_files.items()}
-    build = runtime_build_evidence(package, {
-        path.relative_to(package).as_posix(): runtime_sha256[name] for name, path in runtime_files.items()
-    })
+    runtime_sha256, build = installed_runtime_evidence()
     return {
         "schema_version": 1,
         "runtime_sha256": runtime_sha256,
@@ -369,6 +374,97 @@ async def check_hosts(cli, mcp, working, env, witness):
     }
 
 
+def check_cad_bundle(result, output, native_sha256):
+    folder = Path(result["directory"]).resolve()
+    assert result["status"] == "complete" and folder.parent == output.resolve()
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["engine"]["id"] == "rust-native" and manifest["binary_sha256"] == native_sha256
+    backend = manifest["solidcraft_backend"]
+    assert backend["version"] and re.fullmatch(r"[0-9a-f]{64}", backend["sha256"])
+    artifacts = manifest["artifacts"]
+    assert {"frame.solidcraft", "frame.step", "validation.json"} <= artifacts.keys()
+    for name, recorded in artifacts.items():
+        assert name == Path(name).name
+        data = (folder / name).read_bytes()
+        assert len(data) == recorded["bytes"] > 0
+        assert hashlib.sha256(data).hexdigest() == recorded["sha256"]
+    assert hashlib.sha256((folder / "document.json").read_bytes()).hexdigest() == manifest["document_sha256"]
+
+    validation = json.loads((folder / "validation.json").read_text())
+    roundtrips = {}
+    for kind in ("native", "step"):
+        reopened = validation[f"{kind}_roundtrip"]
+        bodies = reopened["body_checks"]
+        assert reopened["units"] == "mm" and len(bodies) == result["body_count"] > 0
+        assert all(body["closed"] is True and body["passed"] is True for body in bodies)
+        measured = (folder / f"{kind}-measurements.json").read_bytes()
+        assert len(json.loads(measured)["bodies"]) == len(bodies)
+        roundtrips[kind] = {"verified_closed_bodies": len(bodies),
+                            "measurements_sha256": hashlib.sha256(measured).hexdigest()}
+    return {"document_sha256": manifest["document_sha256"], "solidcraft_backend": backend,
+            "artifacts": artifacts, "roundtrips": roundtrips}
+
+
+async def check_installed_cad(cli, mcp, working, env):
+    fixture = SCRIPTS.parent / "tests/fixtures/core_contract/v1/road.json"
+    frame = working / "road.json"
+    frame.write_bytes(fixture.read_bytes())
+    spec = json.loads(frame.read_text())["geometry"]
+    runtime_sha256, build = installed_runtime_evidence()
+    report = {"schema_version": 1, "native_sha256": runtime_sha256["native"]}
+    if build is not None:
+        report["runtime_build"] = build
+        oracle_files = ("_reference_assembly.py", "_reference_geometry.py", "reference_engine.py")
+        sources = build.get("reference_source_sha256", {})
+        if set(sources) == set(oracle_files):
+            assert all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in sources.values())
+            package = Path(native_runtime.__file__).resolve().parent
+            record = wheel_integrity.installed_record()
+            for name in oracle_files:
+                assert not (package / name).exists() and f"bikecraft/{name}" not in record
+            report["omitted_reference_modules"] = list(oracle_files)
+
+    output = working / "cad"
+    env = {**env, "BIKECRAFT_OUTPUT_DIR": str(output)}
+    run = subprocess.run([cli, "build", frame], cwd=working, env=env, check=True,
+                         stdout=subprocess.PIPE, text=True, timeout=330)
+    report["cli_frame"] = check_cad_bundle(json.loads(run.stdout), output, report["native_sha256"])
+    params = StdioServerParameters(command=str(mcp), cwd=str(working), env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await asyncio.wait_for(session.initialize(), timeout=15)
+            mounted = decode_result(await asyncio.wait_for(session.call_tool("assembly_front_end", {
+                "document": json.loads(frame.read_text()), "changes": {"handlebar_kind": "drop"},
+            }), timeout=20))
+            assembly = decode_result(await asyncio.wait_for(session.call_tool(
+                "assembly_build", {"document": mounted["document"]}), timeout=330))
+    report["mcp_assembly"] = check_cad_bundle(assembly, output, report["native_sha256"])
+
+    missing_output = working / "missing-cad"
+    empty_path = working / "empty-path"
+    empty_path.mkdir()
+    missing_env = {**env, "BIKECRAFT_OUTPUT_DIR": str(missing_output), "PATH": str(empty_path),
+                   "BIKECRAFT_SOLIDCRAFT_CLI": ""}
+    params = StdioServerParameters(command=str(mcp), cwd=str(working), env=missing_env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await asyncio.wait_for(session.initialize(), timeout=15)
+            error = await asyncio.wait_for(session.call_tool("frame_build", {"spec": spec}), timeout=20)
+    assert error.isError
+    statuses = list(missing_output.glob("frame-*/status.json"))
+    assert len(statuses) == 1
+    status, = statuses
+    messages = [part.text for part in error.content if part.type == "text"]
+    expected = f"solidcraft-cli not found; plan preserved in {status.parent.resolve()}"
+    assert any(expected in message for message in messages), messages
+    assert json.loads(status.read_text()) == {"status": "failed", "reason": "solidcraft-cli not found"}
+    assert json.loads((status.parent / "plan.json").read_text())["commands"]
+    assert not list(status.parent.glob("frame.*"))
+    report["missing_solidcraft"] = {"channel": "MCP", "failed": True, "plan_preserved": True}
+    report["scope"] = "One installed CLI frame and one installed MCP assembly CAD build; temporary artifacts are removed."
+    return report
+
+
 def write_report(path, data):
     # Publish only a completed report, preserving an older one on failure.
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
@@ -388,6 +484,7 @@ def write_report(path, data):
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="Write the completed machine-readable JSON report")
+    parser.add_argument("--cad-only", action="store_true", help="Run the installed CAD witness instead of the browser replay")
     args = parser.parse_args()
     env = {key: value for key, value in os.environ.items()
            if key not in {"PYTHONPATH", "PYTHONHOME", "BIKECRAFT_CORE_BINARY"}}
@@ -395,8 +492,11 @@ async def main():
     cli, mcp = installed_entry_points()
     with tempfile.TemporaryDirectory(prefix="bikecraft-installed-wheel-") as directory:
         working = Path(directory)
-        witness = await check_studio(cli, working, env)
-        report = await check_hosts(cli, mcp, working, env, witness)
+        if args.cad_only:
+            report = await check_installed_cad(cli, mcp, working, env)
+        else:
+            witness = await check_studio(cli, working, env)
+            report = await check_hosts(cli, mcp, working, env, witness)
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.report:
         write_report(args.report, encoded)

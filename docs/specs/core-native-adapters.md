@@ -85,6 +85,28 @@ Questa prova usa il binario incluso nella wheel. Il confronto delle altre
 operazioni e viste rimane
 nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).
 
+### Verifica CAD dalla wheel installata
+
+Da una cartella esterna al checkout, usa la stessa installazione in ambiente
+isolato. Occorre `solidcraft-cli` nel `PATH` o indicato con
+`BIKECRAFT_SOLIDCRAFT_CLI`. La prova CAD è separata dal replay nel browser.
+
+```sh
+cd /tmp
+/percorso/ambiente-wheel/bin/python -I /percorso/BikeCraft/scripts/verify_installed_wheel.py \
+  --cad-only --report /percorso/esistente/installed-cad-report.json
+```
+
+La CLI installata costruisce un telaio strada e MCP stdio costruisce un
+assieme con cockpit drop. Il verificatore controlla le impronte degli
+artefatti, l’identità del motore incluso e gli esiti di riapertura nativa e
+STEP. Un secondo processo MCP senza SolidCraft deve indicare dove è stato
+conservato il piano e lasciare il lavoro in stato di errore senza file CAD.
+Se il manifesto dichiara l’esclusione dei tre moduli Python di riferimento,
+la prova ne verifica l’assenza nei file installati e nel RECORD.
+Il rapporto copre queste due geometrie e registra l’impronta del backend
+SolidCraft effettivamente usato.
+
 ### Confronto dell’ingombro della wheel
 
 Dallo stesso checkout, crea la wheel Python di riferimento senza il runtime
