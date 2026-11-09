@@ -90,6 +90,10 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#14**. La quota laterale C è misurata dalla battuta lato freno ai centri delle cave Flat Mount. I datumi CAD e il rapporto MCP concordano sui provini. Il riferimento riguarda il telaio, mentre la posizione del rotore dipende dal mozzo. [Contratto](disc-brake-assembly.md)
 - **#38**. Il replay offline di un assieme storico prova blocco, modifica, riapertura ed evidenze. Il caso verifica lo stesso documento in Studio, CLI e MCP. [Flusso](core-wasm-studio.md)
 
+- **#6**. Il catalogo registra l’interasse Growtac EQUAL Flat Mount dichiarato nella scheda del 2022 per la configurazione illustrata da 140 mm senza adattatore. Il riferimento è ricercabile per quota e non deduce un montaggio. [Catalogo](../CATALOGO.md)
+- **#11**. La sagoma automatica della borsa può usare una percentuale dell’area laterale disponibile dopo il margine. Studio, CLI e MCP condividono il modello e mantengono larghezza, posa e luce distinte. [Contratto](cargo-envelopes.md#area-della-sagoma-automatica)
+- **#22**. Il profilo UCI del 19 ottobre 2026 aggiunge le misure dichiarate dei raggi per ruota. Riguarda il sottoinsieme numerico documentato per strada con partenza in gruppo. [Regole UCI](uci-checks.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
