@@ -66,9 +66,23 @@ con le mezzerie dei tubi e, per le due scatole del movimento, con il centro
 assiale del corpo. I foderi condividono il riferimento astratto
 `rear_axle`, senza un corpo asse o forcellino. I nomi dei corpi in
 `members` corrispondono alle verifiche di riapertura in `validation.json`.
-Il sottografo non estende la prova al triangolo anteriore o ai giunti fisici.
+Il sottografo di postazioni non estende la prova ai giunti fisici.
 
-Il file salvato `examples/tandem-step-through-study-document.json` è letto anche da `bikecraft project-connectivity` e da MCP `project_connectivity`: la prova `tests/test_tandem_step_through.py` confronta CLI, MCP, core nativo e file riaperto con `tandem-document-load`, e rifiuta un `kind` diverso. Il grafo coincide con lo scheletro tandem nominale e **non** contiene il traverso basso né altri membri del triangolo anteriore: la sua assenza è la limitazione dichiarata, non una prova di scollegamento.
+Il campo **additivo** `front_frame` (con `front_frame_shared_cad_bodies`) è il grafo
+nominale del frontale effettivamente risolto, prodotto dallo stesso codice di
+`frame_connectivity`/`bikecraft connectivity`, senza i foderi proxy sostituiti dai
+membri tandem. Vale per il diamante e per lo step-through con tubi aggiuntivi
+ancorati a `seat_tube`, `down_tube`, `head_tube`, `bb_shell` (e `top_tube` solo se
+presente), senza giunti né `omit_down_tube`. Nello step-through il tubo orizzontale
+non compare: nessun top tube fantasma. I campi esistenti (`basis`, `anchors_mm`,
+`abstract_anchors`, `members`) sono invariati. `BB_shell_PROXY` e `Bent_seat_tube_PROXY`
+sono i corpi condivisi tra frontale e postazioni; i datum come `rear_axle` restano
+astratti e un ospite `rear_axle` o un telaio con giunti restituisce `null`, mentre
+ospiti non validi sono rifiutati dal core. Un collegamento nominale non è un giunto
+fisico né una prova di saldatura o resistenza. `tests/test_tandem_front_frame.py`
+confronta le membership del grafo con quelle dei corpi SolidCraft e FreeCAD.
+
+Il file salvato `examples/tandem-step-through-study-document.json` è letto anche da `bikecraft project-connectivity` e da MCP `project_connectivity`: la prova `tests/test_tandem_step_through.py` confronta CLI, MCP, core nativo e file riaperto con `tandem-document-load`, e rifiuta un `kind` diverso. I membri di postazione coincidono con lo scheletro tandem nominale; il traverso basso e il resto del frontale sono nel campo additivo `front_frame`, senza top tube.
 
 Lo stesso sottografo è restituito come `frame_connectivity` da
 `bikecraft tandem` senza `--build`, da MCP `project_tandem` e dal core WASM.

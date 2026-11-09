@@ -94,8 +94,9 @@ def test_real_freecad_and_step_reopen_preserve_step_through(tmp_path):
 async def test_step_through_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
     """Saved step-through file -> generic project-connectivity on CLI and MCP.
 
-    The tandem subgraph is the shared nominal tandem skeleton; it deliberately
-    does not model the front triangle, so the low cross tube is not a member.
+    The station subgraph (`members`) is the shared tandem skeleton and stays
+    free of front-frame bodies; the resolved front frame, with the low cross
+    tube and no top tube, is the additive `front_frame` graph.
     """
     source=fixture();env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
     saved=tmp_path/'step-through-study.json';saved.write_text(json.dumps(source))
@@ -103,7 +104,9 @@ async def test_step_through_saved_study_connectivity_cli_mcp_and_reopen(tmp_path
         **{key:source[key] for key in ('document','configuration','handlebar_deg') if key in source}})
     assert expected['state']=='available'
     members=expected['graph']['members']
-    assert 'top_tube' not in members and 'traverso-basso' not in json.dumps(expected['graph'])
+    assert 'top_tube' not in members and 'extra_tube_traverso-basso' not in members
+    front=expected['graph']['front_frame']
+    assert {m['id'] for m in front['members']}=={'bb_shell','seat_tube','head_tube','down_tube','extra_tube_traverso-basso'}
     assert members['tandem_boom']==['captain_bb','stoker_bb']
     assert expected['graph']['abstract_anchors']==['rear_axle']
     def cli(path,*options):

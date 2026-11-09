@@ -4,6 +4,16 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
+    build(spec, true)
+}
+
+/// The resolved front frame only: the same graph as `report`, without the
+/// simplified rear-stay proxies that a tandem replaces with its own members.
+pub fn front_report(spec: &FrameSpec) -> CoreResult<Value> {
+    build(spec, false)
+}
+
+fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
     spec.validate()?;
     let mut members = BTreeMap::<String, Value>::new();
     let mut links = BTreeSet::<(String, String, String)>::new();
@@ -66,7 +76,9 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
             link(&mut links, id, "seat_tube", "nominal_host");
         }
     }
-    if let Some(rear) = &spec.rear_triangle {
+    if !rear_proxies {
+        // Tandem rear end: stays are the tandem's own members, not proxies.
+    } else if let Some(rear) = &spec.rear_triangle {
         for side in ["left", "drive"] {
             let id = format!("rear_dropout_{side}");
             add(&mut members, &id, &id, "declared_rear_geometry");

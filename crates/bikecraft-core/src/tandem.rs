@@ -1,6 +1,6 @@
 //! Two-station tandem study with independent timing and final-drive circuits.
 use crate::{
-    assembly, documents,
+    assembly, connectivity, documents,
     drivetrain::{open_loop_length, pitch_radius},
     geometry::{self, add, scale, sub, unit},
     interfaces::{vector, Vector},
@@ -254,30 +254,34 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         let id = format!("extra_tube_{}", tube["id"].as_str().unwrap());
         paths.push(json!({"id":id,"points":[tube["start"],tube["end"]]}));
     }
-    // The ordinary front frame stays unchanged in the tandem. An omitted
-    // top tube is supported only when every extra member references a host
-    // retained in that front frame; rear-axle hosts would otherwise point to
-    // the original bicycle axle, not the relocated tandem rear axle.
-    let step_through_front = spec.topology.as_ref().is_some_and(|topology| {
-        let value = serde_json::to_value(topology).expect("serializable topology");
-        topology.omit_top_tube
-            && !topology.omit_down_tube
-            && topology.joints.is_empty()
-            && !topology.extra_tubes.is_empty()
-            && value["extra_tubes"].as_array().is_some_and(|tubes| {
-                tubes.iter().all(|tube| {
+    // The ordinary front frame stays unchanged in the tandem. Extra members
+    // are supported only when every endpoint references a host retained in
+    // that front frame; rear-axle hosts would otherwise point to the original
+    // bicycle axle, not the relocated tandem rear axle. An omitted top tube
+    // (step-through) needs at least one extra member, and is never recreated.
+    let front_supported = match spec.topology.as_ref() {
+        None => frame.get("extra_tubes").is_none() && frame["tubes"].get("top_tube").is_some(),
+        Some(topology) => {
+            let value = serde_json::to_value(topology).expect("serializable topology");
+            let tubes = value["extra_tubes"].as_array().cloned().unwrap_or_default();
+            let top_retained = !topology.omit_top_tube;
+            !topology.omit_down_tube
+                && topology.joints.is_empty()
+                && (top_retained || !tubes.is_empty())
+                && frame["tubes"].get("top_tube").is_some() == top_retained
+                && tubes.iter().all(|tube| {
                     ["start", "end"].iter().all(|end| {
-                        matches!(
-                            tube[end]["tube"].as_str(),
-                            Some("seat_tube" | "down_tube" | "head_tube" | "bb_shell")
-                        )
+                        match tube[end]["tube"].as_str() {
+                            Some("seat_tube" | "down_tube" | "head_tube" | "bb_shell") => true,
+                            Some("top_tube") => top_retained,
+                            _ => false,
+                        }
                     })
                 })
-            })
-    });
-    let original_diamond =
-        frame.get("extra_tubes").is_none() && frame["tubes"].get("top_tube").is_some();
-    // This graph is the nominal rear/station subgraph, not the full front frame.
+        }
+    };
+    // `members`/`anchors_mm` stay the nominal rear/station subgraph. The
+    // additive `front_frame` is the resolved front-frame member graph.
     let frame_connectivity = if document.get("assembly_version").is_none()
         && frame["seat_curve"]["radius"].is_null()
         && [
@@ -289,7 +293,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .iter()
         .all(|key| frame.get(*key).is_none())
         && spec.chainstay_layout == "tubular"
-        && (original_diamond || step_through_front)
+        && front_supported
     {
         json!({
             "basis": "shared_nominal_centerline_datum",
@@ -308,6 +312,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "tandem_seat_stay": ["stoker_seat_top", "rear_axle"],
                 "tandem_chain_stay": ["stoker_bb", "rear_axle"],
             },
+            "front_frame": connectivity::front_report(&spec)?,
+            "front_frame_shared_cad_bodies": ["BB_shell_PROXY", "Bent_seat_tube_PROXY"],
         })
     } else {
         Value::Null
