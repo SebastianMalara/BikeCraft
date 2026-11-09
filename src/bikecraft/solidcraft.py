@@ -401,18 +401,34 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     geometry = copy.deepcopy(frame_response['result'])
     plan = _compile_frame(spec, geometry, frame_response, digest, look=raw.get('appearance'))
     neutral, pose = study['neutral'], study['pose']
-    middle, front = neutral['middle_bottom_mm'], neutral['front_bottom_mm']
+    anchors = {key: neutral[f'{key}_mm'] for key in
+               ('middle_bottom', 'middle_top', 'front_bottom', 'front_top')}
+    middle, front = anchors['middle_bottom'], anchors['front_bottom']
+    frame_sections = {
+        'front_head': ('front_bottom', 'front_top', 44., 2.),
+        'upper_boom': ('middle_top', 'front_top', 38., 1.2),
+        'lower_boom': ('middle_bottom', 'front_bottom', 44., 1.5),
+    }
+    plan['bakfiets_frame_connectivity'] = {
+        'basis': 'shared_nominal_centerline_datum',
+        'anchors_mm': anchors,
+        'members': {
+            'Head_tube_PROXY': ['middle_bottom', 'middle_top'],
+            **{f'bakfiets_{role}': [start, end]
+               for role, (start, end, _, _) in frame_sections.items()},
+        },
+    }
     sections = {
-        # Hypothetical structure between the two separately resolved axes.
-        'front_head': (front, neutral['front_top_mm'], 44., 2.),
-        'upper_boom': (neutral['middle_top_mm'], neutral['front_top_mm'], 38., 1.2),
-        'lower_boom': (middle, front, 44., 1.5),
+        role: (anchors[start], anchors[end], diameter, wall)
+        for role, (start, end, diameter, wall) in frame_sections.items()
+    }
+    sections.update({
         # Cylinders join solved pivot centers; physical joints are not modeled.
         'input_arm': (middle, study['input_pin_mm'], 14., 1.5),
         'output_arm': (front, pose['fork_pin_mm'], 14., 1.5),
         'tie_rod': (study['input_pin_mm'], pose['fork_pin_mm'], 12., 1.),
         'fork_proxy': (neutral['fork_crown_mm'], pose['front_axle_mm'], 28.6, 1.2),
-    }
+    })
     for role, (start, end, diameter, wall) in sections.items():
         length = norm(sub(end, start))
         if not math.isfinite(length) or length <= 1e-6:

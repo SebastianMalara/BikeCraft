@@ -56,6 +56,14 @@ finecorsa, ruota, cassone o giunto strutturale è modellato. Il fascicolo confro
 quote, volumi e riapertura dei corpi nativi e STEP; non certifica interferenze,
 resistenza, cinematica sotto carico o idoneità alla costruzione.
 
+Nel `plan.json` della stessa build, `bakfiets_frame_connectivity` collega i due
+canotti e i due tubi di collegamento attraverso quattro riferimenti nominali
+sulle mezzerie, in millimetri. Le chiavi di `members` sono i nomi dei corpi
+verificati alla riapertura nel `validation.json`. I riferimenti descrivono il
+sottografo fisso tra i due sterzi e rimangono uguali cambiando la posa.
+Rinvio, forcella e cassone sono esclusi. I nodi condivisi rappresentano
+coincidenza delle mezzerie, senza descrivere giunti fisici.
+
 ### Documento portabile dello studio CAD
 
 Il [documento di esempio](../../examples/bakfiets-study-document.json) riunisce un telaio, la configurazione completa normalizzata e la posa del manubrio esplicita. L'envelope versione 1 è distinto dai progetti telaio e assieme; il profilo CAD `nominal-long-john-v1` identifica lo studio nominale descritto sopra. Il caricamento rifiuta configurazioni incomplete, valori non validi e pose non risolte, senza sostituire valori mancanti con nuovi default.

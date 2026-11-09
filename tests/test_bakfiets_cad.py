@@ -39,6 +39,34 @@ def test_long_john_frame_pose_datums_and_volumes():
     assert {'Head_tube_PROXY', 'bakfiets_front_head', 'bakfiets_tie_rod', 'extra_tube_traverso_basso'} <= names
 
 
+def assert_fixed_frame_graph(plan):
+    graph = plan['bakfiets_frame_connectivity']
+    assert graph['basis'] == 'shared_nominal_centerline_datum'
+    assert graph['members'] == {
+        'Head_tube_PROXY': ['middle_bottom', 'middle_top'],
+        'bakfiets_front_head': ['front_bottom', 'front_top'],
+        'bakfiets_upper_boom': ['middle_top', 'front_top'],
+        'bakfiets_lower_boom': ['middle_bottom', 'front_bottom'],
+    }
+    anchors = graph['anchors_mm']
+    assert set(anchors) == {'middle_bottom', 'middle_top', 'front_bottom', 'front_top'}
+    assert anchors['middle_bottom'] == plan['geometry']['points']['head_bottom']
+    assert anchors['middle_top'] == plan['geometry']['points']['head_top']
+    for member, (start, end) in graph['members'].items():
+        if member != 'Head_tube_PROXY':
+            tube = plan['geometry']['tubes'][member]
+            assert (anchors[start], anchors[end]) == (tube['start'], tube['end'])
+
+
+def test_fixed_frame_graph_is_independent_of_steering_and_bucket():
+    straight = compile_bakfiets(DOC, CONFIG, 0)
+    steered = compile_bakfiets(DOC, CONFIG, 32, bucket_wall_mm=5)
+    assert_fixed_frame_graph(straight)
+    assert_fixed_frame_graph(steered)
+    assert straight['bakfiets_frame_connectivity'] == steered['bakfiets_frame_connectivity']
+    assert straight['geometry']['tubes']['bakfiets_tie_rod'] != steered['geometry']['tubes']['bakfiets_tie_rod']
+
+
 def test_assembly_is_rejected_rather_than_silently_dropping_components():
     assembly = json.loads((ROOT/'tests/fixtures/core_contract/v1/assembly_flat.json').read_text())
     with pytest.raises(ValueError, match='frame document, not an assembly'):
@@ -56,11 +84,15 @@ async def test_cad_native_and_step_roundtrip(tmp_path):
     from bikecraft.solidcraft import build_bakfiets
     result = await build_bakfiets(DOC, CONFIG, 32, root=tmp_path)
     folder = Path(result['directory'])
+    plan = json.loads((folder/'plan.json').read_text())
+    assert_fixed_frame_graph(plan)
     checks = json.loads((folder/'validation.json').read_text())
     assert {f'bakfiets_{name}' for name in ('front_head','upper_boom','lower_boom','input_arm','output_arm','tie_rod','fork_proxy')} <= {row['body'] for row in checks['tube_checks']}
     assert all(row['passed'] for row in checks['tube_checks'])
     for key in ('native_roundtrip','step_roundtrip'):
-        assert all(row['passed'] for row in checks[key]['body_checks'])
+        bodies = {row['body'] for row in checks[key]['body_checks'] if row['passed']}
+        assert len(bodies) == len(checks[key]['body_checks'])
+        assert set(plan['bakfiets_frame_connectivity']['members']) <= bodies
     assert Path(result['native']).stat().st_size and Path(result['step']).stat().st_size
 
 
@@ -78,4 +110,6 @@ async def test_mcp_build(tmp_path):
             assert 'bakfiets_build' in {tool.name for tool in (await session.list_tools()).tools}
             result = await session.call_tool('bakfiets_build', {'document':DOC,'configuration':CONFIG,'handlebar_deg':32})
             assert not result.isError
-            assert decode_result(result)['status'] == 'complete'
+            report = decode_result(result)
+            assert report['status'] == 'complete'
+            assert_fixed_frame_graph(json.loads((Path(report['directory'])/'plan.json').read_text()))
