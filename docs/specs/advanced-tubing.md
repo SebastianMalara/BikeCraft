@@ -63,6 +63,25 @@ in `frame.solve` tramite CLI e MCP. Per tubi curvi o sezioni diverse è
 `null` e Studio mostra la misura in sezione, se disponibile. Il calcolo
 descrive la geometria analitica prima delle lavorazioni.
 
+Per un tubo ovale diritto nel piano, a rotazione di sezione costante e
+interamente ricavato dal grezzo, `frame.solve` espone anche
+`minimum_lateral_wall_bound_mm` in CLI, MCP e WASM. È un limite inferiore
+continuo della distanza 3D fra le superfici laterali analitiche prima delle
+lavorazioni, esclusi gli anelli terminali. Il campo è `null` fuori da
+questo ambito o se la pendenza non è finita. Il campo del minimo esatto
+laterale continua a riguardare solo il tubo tondo.
+
+Sia `b` il limite inferiore in sezione e `L` la maggiore pendenza assoluta
+di uno dei due semiassi interni negli intervalli del grezzo che toccano il
+taglio. A parità di angolo parametrico, il punto interno si sposta nel
+piano della sezione di al più `L·d` fra due stazioni a distanza `d`. Per
+qualsiasi punto esterno e interno a quelle stazioni, la distanza nel piano
+è quindi almeno `max(0, b − L·d)`. Combinando le componenti ortogonali e
+minimizzando rispetto a `d ≥ 0`, si ottiene `b / √(1 + L²)`. Per
+un'ellisse costante il limite coincide con il minimo esatto in sezione,
+raggiunto alla stessa stazione. Il risultato analitico non valuta la
+validità del loft o del file STEP.
+
 Nella prova sul tubo tondo rastremato con parete variabile, FreeCAD misura
 0,699860042 mm fra le superfici coniche dello STEP. I punti più vicini
 sono a stazioni diverse, separate da 0,013994 mm, e la misura coincide

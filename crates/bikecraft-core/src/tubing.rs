@@ -514,6 +514,47 @@ fn minimum_section_wall(stations: &[Value]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+fn straight_oval_lateral_wall_bound(
+    stock: &TubeOverride,
+    length: f64,
+    sectional_bound: f64,
+    exact_section: Option<f64>,
+) -> Option<f64> {
+    if !stock.bends.is_empty() || stock.stations[0].kind != "oval" {
+        return None;
+    }
+    if let Some(gap) = exact_section {
+        return Some(gap);
+    }
+    let (cut_start, cut_end) = if stock.reverse {
+        (
+            stock.stock_length_mm - (stock.trim_start_mm + length),
+            stock.stock_length_mm - stock.trim_start_mm,
+        )
+    } else {
+        (stock.trim_start_mm, stock.trim_start_mm + length)
+    };
+    // Pairing equal azimuths bounds the inner ellipse's displacement by
+    // its fastest semiaxis. Use source knots to avoid differencing short,
+    // interpolated intervals at a cut boundary.
+    let slope = stock
+        .stations
+        .windows(2)
+        .filter(|pair| pair[0].s_mm <= cut_end && pair[1].s_mm >= cut_start)
+        .map(|pair| {
+            let (a, b) = (&pair[0], &pair[1]);
+            let wall_delta = b.wall_mm - a.wall_mm;
+            let u = ((b.width_mm - a.width_mm) / 2. - wall_delta).abs();
+            let v = ((b.height_mm - a.height_mm) / 2. - wall_delta).abs();
+            u.max(v) / (b.s_mm - a.s_mm)
+        })
+        .fold(0., f64::max);
+    // Minimize hypot(d, max(0, sectional_bound - slope*d)) over d >= 0.
+    slope
+        .is_finite()
+        .then(|| sectional_bound / 1.0_f64.hypot(slope))
+}
+
 fn straight_round_lateral_wall(stations: &[Value]) -> Option<f64> {
     let mut outer = Vec::with_capacity(stations.len());
     let mut inner = Vec::with_capacity(stations.len());
@@ -641,6 +682,8 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     } else {
         None
     };
+    let lateral_wall_bound = minimum_wall
+        .and_then(|bound| straight_oval_lateral_wall_bound(stock, length, bound, exact_wall));
     let integrand = |s: f64| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
         let x = segments
@@ -671,7 +714,7 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     }
     let path_values:Vec<Value>=segments.iter().map(|x|{if let Some(c)=x.center{json!({"kind":"arc","start_mm":x.start,"end_mm":x.end,"center_mm":c,"normal":x.axis,"radius_mm":x.radius,"angle_rad":x.angle,"s0_mm":x.s0,"s1_mm":x.s1})}else{json!({"kind":"line","start_mm":x.start,"end_mm":x.end,"s0_mm":x.s0,"s1_mm":x.s1})}}).collect();
     Ok(
-        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"minimum_lateral_wall_mm":lateral_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
+        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"minimum_lateral_wall_mm":lateral_wall,"minimum_lateral_wall_bound_mm":lateral_wall_bound,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
     )
 }
 

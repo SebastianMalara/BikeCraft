@@ -240,6 +240,31 @@ def _minimum_section_wall(stations):
     return min(bound(a['section'], b['section']) for a, b in zip(stations, stations[1:]))
 
 
+def _straight_oval_lateral_wall_bound(stock, length, sectional_bound, exact_section):
+    if stock.bends or stock.stations[0].kind != 'oval':
+        return None
+    if exact_section is not None:
+        return exact_section
+    cut_end = stock.trim_start_mm + length
+    if stock.reverse:
+        cut_start = stock.stock_length_mm - cut_end
+        cut_end = stock.stock_length_mm - stock.trim_start_mm
+    else:
+        cut_start = stock.trim_start_mm
+
+    # Equal azimuths bound displacement by the fastest inner semiaxis.
+    # Use source knots even for intervals only partially inside the cut.
+    slope = 0.
+    for a, b in zip(stock.stations, stock.stations[1:]):
+        if a.s_mm <= cut_end and b.s_mm >= cut_start:
+            wall_delta = b.wall_mm - a.wall_mm
+            u = abs((b.width_mm - a.width_mm) / 2 - wall_delta)
+            v = abs((b.height_mm - a.height_mm) / 2 - wall_delta)
+            slope = max(slope, max(u, v) / (b.s_mm - a.s_mm))
+    # Minimize hypot(d, max(0, sectional_bound - slope*d)) over d >= 0.
+    return sectional_bound / math.hypot(1, slope) if math.isfinite(slope) else None
+
+
 def _straight_round_lateral_wall(stations):
     outer, inner = [], []
     for station in stations:
@@ -310,7 +335,9 @@ def resolve_tube(stock: TubeOverride,start,end):
         n=8; step=(b-a)/n
         volume+=step/3*sum((1 if i in (0,n) else 4 if i%2 else 2)*integrand(a+i*step) for i in range(n+1))
     exact_wall = None
+    minimum_wall = None
     if within_stock and envelope['reason'] != 'non_planar_path':
+        minimum_wall = _minimum_section_wall(material_sections)
         shapes = [station['section'] for station in material_sections]
         if (shapes and all(section['kind'] in ('round', 'oval') and 'minimum_wall_exact_mm' in section
                            and all(section[k] == shapes[0][k] for k in ('kind', 'width_mm', 'height_mm', 'wall_mm'))
@@ -320,7 +347,8 @@ def resolve_tube(stock: TubeOverride,start,end):
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
             'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
-            'minimum_section_wall_bound_mm':_minimum_section_wall(material_sections) if within_stock and envelope['reason'] != 'non_planar_path' else None,
+            'minimum_section_wall_bound_mm':minimum_wall,
+            'minimum_lateral_wall_bound_mm':_straight_oval_lateral_wall_bound(stock, length, minimum_wall, exact_wall) if minimum_wall is not None else None,
             'minimum_lateral_wall_mm':_straight_round_lateral_wall(material_sections) if within_stock and not stock.bends else None,
             'minimum_section_wall_exact_mm':exact_wall,'warnings':['Generic study section; no vendor or manufacturing qualification.',
               'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',

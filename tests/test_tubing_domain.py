@@ -34,6 +34,7 @@ def test_native_reference_two_bend_tube_and_seat_axis(kind):
     assert b['continuous_envelope'] == a['continuous_envelope'] == {
         'status':'separated','method':'monotone_planar_sweep','reason':None,
     }
+    assert b['minimum_lateral_wall_bound_mm'] is a['minimum_lateral_wall_bound_mm'] is None
     assert b['minimum_section_wall_bound_mm'] == pytest.approx(a['minimum_section_wall_bound_mm'])
     assert 0 < b['minimum_section_wall_bound_mm'] <= min(s['section']['wall_mm'] for s in b['stations'])
     ref_axis=frame_interfaces(spec)['datums']['seatpost_axis']['z_axis']
@@ -51,14 +52,18 @@ def test_section_wall_lower_bound_on_trimmed_taper():
                {'s_mm':160,'kind':'oval','width_mm':30,'height_mm':30,'wall_mm':2},
            ]}
     model = TubeOverride.model_validate(raw)
-    tube = resolve_tube(model,[0,0,0],[70,0,0])
-    assert [station['stock_s_mm'] for station in tube['stations']] == [130,60]
-    assert tube['minimum_section_wall_bound_mm'] == pytest.approx(1 * 20 / 50)
+    tube = resolve_tube(model,[0,0,0],[69,0,0])
+    assert [station['stock_s_mm'] for station in tube['stations']] == [130,61]
+    assert tube['minimum_section_wall_bound_mm'] == pytest.approx(1.01 * 20.1 / 49.8)
+    # In this interval the width semiaxis shrinks by 10 mm and the wall
+    # thickens by 1 mm over 100 mm of stock.
+    assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx((1.01 * 20.1 / 49.8) / math.hypot(1, .11))
     assert tube['continuous_envelope']['status'] == 'separated'
     spatial = resolve_tube(model,[0,0,0],[70,2,0])
     assert spatial['continuous_envelope']['status'] == 'inconclusive'
     assert spatial['continuous_envelope']['reason'] == 'non_planar_path'
     assert spatial['minimum_section_wall_bound_mm'] is None
+    assert spatial['minimum_lateral_wall_bound_mm'] is None
 
 
 @pytest.mark.parametrize('reverse', [False, True])
@@ -76,6 +81,79 @@ def test_straight_round_lateral_wall_matches_a_perpendicular_to_the_cone(reverse
         tube = result['tubing']['down_tube']
         assert tube['minimum_section_wall_bound_mm'] == pytest.approx(.7)
         assert tube['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
+        assert tube['minimum_lateral_wall_bound_mm'] is None
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_trimmed_oval_bound_accounts_for_cross_station_distance(reverse):
+    from bikecraft.tubing import TubeOverride, resolve_tube
+
+    # The steep first span is outside this cut in both orientations.
+    item = stock()
+    item.update(stock_length_mm=120, trim_start_mm=10 if reverse else 30, reverse=reverse)
+    item['stations'] = [
+        dict(s_mm=s, kind='oval', width_mm=width, height_mm=width - .2, wall_mm=1)
+        for s, width in [(0, 100), (20, 40), (120, 90)]
+    ]
+    tube = resolve_tube(TubeOverride.model_validate(item), [0, 0, 0], [80, 0, 0])
+    same_plane_bound = 44.8 / 45
+    assert tube['minimum_section_wall_bound_mm'] == pytest.approx(same_plane_bound)
+    assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx(same_plane_bound / math.hypot(1, .25))
+    # Independent pair of surface points at positive major-axis vertices.
+    # Project the outer vertex at stock station 60 onto the inner meridian.
+    offset = .25 / (1 + .25**2)
+    outer_u = (40 + .5 * (60 - 20)) / 2
+    inner_u = (40 + .5 * (60 + offset - 20)) / 2 - 1
+    pair_distance = math.hypot(offset, outer_u - inner_u)
+    assert tube['minimum_lateral_wall_bound_mm'] < pair_distance < same_plane_bound
+    assert tube['minimum_lateral_wall_mm'] is None
+
+
+@pytest.mark.asyncio
+async def test_oval_lateral_bound_through_native_cli_and_mcp(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    item = stock()
+    item.update(stock_length_mm=900, reverse=False)
+    item['stations'] = [
+        dict(s_mm=s, kind='oval', width_mm=28 + .18*s, height_mm=27.95 + .18*s, wall_mm=1)
+        for s in (0, 900)
+    ]
+    spec = FrameSpec(tube_overrides={'down_tube': item})
+    fixture = tmp_path / 'oval.json'
+    fixture.write_text(spec.model_dump_json())
+    cli = json.loads(subprocess.check_output(
+        [sys.executable, '-m', 'bikecraft.cli', 'solve', str(fixture)], text=True))
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=dict(os.environ))
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            mcp = decode_result(await session.call_tool('frame_solve', {'spec': spec.model_dump(mode='json')}))
+
+    expected = (35.15 / 35.2) / math.hypot(1, .09)
+    for result in (solve(spec), cli, mcp):
+        tube = result['tubing']['down_tube']
+        assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx(expected, abs=1e-10)
+        assert tube['minimum_lateral_wall_mm'] is None
+
+
+def test_constant_straight_oval_uses_exact_section_gap_for_3d_bound():
+    item = stock()
+    for station in item['stations']:
+        station.update(width_mm=36, height_mm=26, wall_mm=.8)
+    spec = FrameSpec(tube_overrides={'down_tube': item})
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    for result in (solve(spec), native):
+        tube = result['tubing']['down_tube']
+        assert tube['minimum_lateral_wall_bound_mm'] == tube['minimum_section_wall_exact_mm']
+        assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx(.78895, abs=2e-6)
+        assert tube['minimum_lateral_wall_mm'] is None
 
 
 def test_lateral_wall_omits_curves_and_non_circular_sections():

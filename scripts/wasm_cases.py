@@ -1225,6 +1225,11 @@ def main():
         (0,28,28,1.4,0), (450,46,46,.7,0), (900,64,64,1.2,0),
     ], stock_length=900, trim_start_mm=40, reverse=True)}
     add('tubing-straight-round-lateral-wall', 'frame.solve', {'document':round_wall_document})
+    oval_wall_document = copy.deepcopy(road)
+    oval_wall_document['geometry']['tube_overrides'] = {'down_tube': tubing_stock('oval', [
+        (0,28,27.95,1,0), (900,190,189.95,1,0),
+    ], stock_length=900, trim_start_mm=40, roll_deg=12)}
+    add('tubing-straight-oval-lateral-wall-bound', 'frame.solve', {'document':oval_wall_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1375,6 +1380,10 @@ def main():
     lateral = by_label['tubing-straight-round-lateral-wall']['result']['tubing']['down_tube']['minimum_lateral_wall_mm']
     if abs(lateral - .7 / (1 + .02**2)**.5) > 1e-9:
         raise RuntimeError('The global lateral wall differs from the independent cone distance')
+    oval = by_label['tubing-straight-oval-lateral-wall-bound']['result']['tubing']['down_tube']
+    if (oval['minimum_lateral_wall_mm'] is not None
+            or abs(oval['minimum_lateral_wall_bound_mm'] - (35.15 / 35.2) / (1 + .09**2)**.5) > 1e-9):
+        raise RuntimeError('The straight oval bound differs from the stock witness')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')
