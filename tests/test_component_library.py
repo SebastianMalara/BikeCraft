@@ -299,3 +299,44 @@ def test_frame_pump_preset_validation_and_atomic_rejection(engine):
         call(engine,'component.validate',{'preset':bad},ok=False)
     missing=copy.deepcopy(item);missing['evidence'].pop('/parameters/travel_mm')
     call(engine,'component.validate',{'preset':missing},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('slot,side,other',[('fender_front','front','rear'),('fender_rear','rear','front')])
+def test_fender_preset_preserves_mount_and_opposite_side(engine,slot,side,other):
+    document=call(engine,'assembly.fenders',{'document':frame(),'changes':{
+        side:{'start_deg':-15,'sweep_deg':90,'gap_mm':7,'fixed_inner_radius_mm':330,
+              'inner_width_mm':50,'stay':{'angle_deg':40,'eyelet_x_mm':7}},
+        other:{'start_deg':20,'gap_mm':8}}})['document']
+    before=copy.deepcopy(document); item=preset('fender')
+    item['evidence']['/parameters/inner_width_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':document,'slot':slot,'preset':item})
+    updated=result['document']; assert document==before
+    installed=updated['fenders'][side]; previous=document['fenders'][side]
+    for key in ('start_deg','gap_mm','fixed_inner_radius_mm','stay'):
+        assert installed[key]==previous[key]
+    assert updated['fenders'][other]==document['fenders'][other]
+    assert {key:installed[key] for key in item['parameters']}==item['parameters']
+    assert 'Generic fender shell only; mounting and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':updated})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':updated,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert extracted['evidence']['/parameters/inner_width_mm']['reference']=='caliper'
+    changed=call(engine,'assembly.fenders',{'document':updated,'changes':{side:{'inner_width_mm':65}}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':changed,'slot':slot,'id':'changed','name':'Changed'})['preset']
+    assert extracted['evidence']['/parameters/inner_width_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':changed})['document']['component_presets']==changed['component_presets']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_fender_preset_defaults_and_invalid_geometry(engine):
+    item=preset('fender');source=frame(); before=copy.deepcopy(source)
+    result=call(engine,'component.apply',{'document':source,'slot':'fender_rear','preset':item})
+    assert source==before
+    assert result['document']['fenders']['rear']['gap_mm']==10
+    assert 'Added generic fender installation assumptions; mounting dimensions require review.' in result['warnings']
+    for changes in ({'sweep_deg':10},{'inner_width_mm':True},{'lip_depth_mm':46},{'thickness_mm':0}):
+        bad=copy.deepcopy(item);bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+        call(engine,'component.apply',{'document':source,'slot':'fender_front','preset':bad},ok=False)
+        assert source==before

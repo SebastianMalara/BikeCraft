@@ -185,6 +185,21 @@
         "barrel_diameter_mm"
       ],
       "generator_version": "pump-0.1.0"
+    },
+    {
+      "family": "fender",
+      "label": "Parafango",
+      "slots": [
+        "fender_front",
+        "fender_rear"
+      ],
+      "parameter_fields": [
+        "sweep_deg",
+        "inner_width_mm",
+        "lip_depth_mm",
+        "thickness_mm"
+      ],
+      "generator_version": "fenders-0.1.0"
     }
   ],
   "presets": [
@@ -1039,6 +1054,43 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/barrel_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-fender",
+      "revision": 1,
+      "name": "Parafango generico",
+      "family": "fender",
+      "generator_version": "fenders-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "sweep_deg": 150.0,
+        "inner_width_mm": 60.0,
+        "lip_depth_mm": 12.0,
+        "thickness_mm": 1.5
+      },
+      "evidence": {
+        "/parameters/sweep_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/inner_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/lip_depth_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/thickness_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."

@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 12
+    assert len(families) == 13
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -38,7 +38,7 @@ def test_registry_presets_validate_across_channels():
                            'payload': {'preset': preset}})
         assert checked['ok'] and checked['result']['preset'] == preset
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
-                if preset['family'] == 'wheel' else 'brake_front' if preset['family'] == 'disc_brake' else preset['family'])
+                if preset['family'] == 'wheel' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else preset['family'])
         project = server.project_new('gravel')['document']
         mounted = server.component_preset_apply(project, slot, preset)['document']
         extracted = server.component_preset_extract(mounted, slot, 'roundtrip', 'Round trip')['preset']
@@ -159,3 +159,30 @@ def test_disc_preset_flows_into_existing_3d_brake_plan():
     assert plan['assembly']['brakes']['sides']['rear']['fit'] == 'not_evaluated'
     assert any(part['id'] == 'rear_rotor' for part in plan['assembly']['brakes']['primitives'])
     assert 'brakes_rear_rotor' in json.dumps(plan['commands'])
+
+
+@pytest.mark.asyncio
+async def test_fender_preset_roundtrip_through_cli_and_mcp(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,
+                           args=['-m', 'bikecraft.server'], env=env)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            async def call(name, payload):
+                result = await session.call_tool(name, payload)
+                assert not result.isError, result
+                return decode_result(result)
+            item = next(p for p in (await call('component_library', {}))['presets'] if p['family'] == 'fender')
+            frame = (await call('project_new', {'preset':'road'}))['document']
+            target = (await call('assembly_fenders', {'document':frame, 'changes':{
+                'rear':{'start_deg':-15,'sweep_deg':90,'gap_mm':7,'stay':{'angle_deg':40}}}}))['document']
+            applied = await call('component_preset_apply', {'document':target,'slot':'fender_rear','preset':item})
+            doc = applied['document']
+            assert doc['fenders']['rear']['stay'] == target['fenders']['rear']['stay']
+            assert doc['fenders']['rear']['gap_mm'] == 7
+            assert (await call('component_presets_inspect', {'document':doc}))['bindings'][0]['status']=='matching'
+    project = tmp_path/'project.json'; project.write_text(json.dumps(target))
+    preset_path = tmp_path/'fender.json'; preset_path.write_text(json.dumps(item))
+    result = cli('component-apply', project, preset_path, '--slot', 'fender_rear', '--document')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == doc

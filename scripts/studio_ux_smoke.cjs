@@ -7512,6 +7512,56 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseFenderLibrary(page) {
+  const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
+  const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
+  const {wheels} = JSON.parse(await fs.readFile(path.join(fixtures, 'assembly_flat.json')));
+  const fenders = {front:{start_deg:20,gap_mm:8}, rear:{start_deg:-15,sweep_deg:90,gap_mm:7,
+    fixed_inner_radius_mm:330,inner_width_mm:50,stay:{angle_deg:40,eyelet_x_mm:7}}};
+  const input = page.locator('#file');
+  const original = await editAndReadPreview(page, () => input.setInputFiles({
+    name:'parafanghi.json', mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({assembly_version:1,frame,wheels,fenders})),
+  }));
+  await openPanel(page, 'panel-project', 'Enter');
+  await page.locator('#open-component-library').press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('fender');
+  await dialog.locator('#library-slot').selectOption('fender_rear');
+  const choice = dialog.locator('#library-preset');
+  const registry = JSON.parse(await fs.readFile(path.resolve(__dirname, '../src/bikecraft/data/component_library.json')));
+  const short = structuredClone(registry.presets.find(({id}) => id === 'generic-fender'));
+  Object.assign(short, {id:'parafango-breve',name:'Parafango breve'});
+  short.parameters.sweep_deg = 20;
+  await dialog.locator('#library-file-details summary').press('Enter');
+  await dialog.locator('#library-file').setInputFiles({name:'parafanghi.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1,presets:[short]}))});
+  await choice.selectOption(JSON.stringify([short.id,1]));
+  const verify = dialog.getByRole('button', {name:'Verifica applicazione'});
+  const apply = dialog.getByRole('button', {name:'Applica al progetto'});
+  await verify.press('Enter');
+  await dialog.locator('#library-error').filter({hasText:'L’asta non raggiunge il parafango.'}).waitFor();
+  assert.equal(await apply.isVisible(), false);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
+  await choice.selectOption(JSON.stringify(['generic-fender',1]));
+  await verify.press('Enter');
+  await apply.waitFor();
+  await dialog.getByText('Guscio generico del parafango. Verifica montaggio e compatibilità sul componente.', {exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(), /Larghezza interna/);
+  await assertNoHorizontalOverflow(page);
+  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.fenders.front, original.document.fenders.front);
+  for (const key of ['start_deg','gap_mm','fixed_inner_radius_mm','stay'])
+    assert.deepEqual(mounted.document.fenders.rear[key], original.document.fenders.rear[key]);
+  assert.equal(mounted.document.fenders.rear.sweep_deg,150);
+  assert.equal(mounted.document.component_presets.fender_rear.id,'generic-fender');
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document, mounted.document);
+}
+
 async function exercisePumpLibrary(page) {
   const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
   const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
@@ -9237,6 +9287,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const fenderLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    fenderLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(fenderLibraryPage);
+    await fenderLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(fenderLibraryPage);
+    await exerciseFenderLibrary(fenderLibraryPage);
+    await fenderLibraryPage.close();
     const pumpLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     pumpLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(pumpLibraryPage);

@@ -260,6 +260,19 @@ def main():
     short_pump['parameters']['travel_mm'] = 10
     add('library-pump-incompatible-compression', 'component.apply',
         {'document':pump_document, 'slot':'frame_pump', 'preset':short_pump})
+    fender_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-fender')
+    installed_fender = execute({'contract_version':1, 'operation':'assembly.fenders', 'payload':{
+        'document':road, 'changes':{'rear':{'start_deg':-15, 'sweep_deg':90, 'gap_mm':7,
+                                           'stay':{'angle_deg':40}}, 'front':{'gap_mm':8}}}})
+    if not installed_fender['ok']:
+        raise RuntimeError('Fender installation witness could not be created')
+    fender_doc = installed_fender['result']['document']
+    add('library-fender-preserve-installation', 'component.apply',
+        {'document':fender_doc, 'slot':'fender_rear', 'preset':fender_preset})
+    short_fender = copy.deepcopy(fender_preset)
+    short_fender['parameters']['sweep_deg'] = 20
+    add('library-fender-incompatible-stay', 'component.apply',
+        {'document':fender_doc, 'slot':'fender_rear', 'preset':short_fender})
     disc_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-disc-brake-160')
     brake_result = execute({'contract_version':1, 'operation':'assembly.brakes',
                             'payload':{'document':road, 'changes':{'rear':{
