@@ -22,7 +22,7 @@ rimane separato e conserva **3 confronti su 90**.
 ## Come leggere il rapporto
 
 - **Operazione verificata**: un'operazione circoscritta ha un confronto ripetibile con un risultato BikeCAD identificato, con versione, input, convenzioni e tolleranza dichiarati. Non estende la conclusione ad altre operazioni o configurazioni.
-- **Parziale**: esiste almeno una capacità BikeCraft pertinente, ma mancano parte del flusso, varianti o confronto necessario per dichiarare l'equivalenza.
+- **Parziale**: esiste almeno una capacità BikeCraft pertinente e restano da coprire parti del flusso o varianti. Il confronto diretto ha uno stato separato.
 - **Assente**: la capacità indicata è ancora da realizzare secondo la matrice tecnica. Non implica che ogni possibile prerequisito sia assente.
 - **Non verificata**: non esiste qui prova sufficiente per decidere l'equivalenza. Può applicarsi anche a una funzione implementata.
 
