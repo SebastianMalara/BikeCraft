@@ -11,12 +11,16 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
   const panel=document.createElement('div');
   const cancel=document.createElement('button');cancel.type='button';bindMessage(cancel,'common.cancel');
   dialog.append(label,panel,cancel);document.body.append(dialog);
-  let bridge, listener, unavailableClose=false;
+  let bridge, listener, unavailableClose=false, restoreFocus;
   function close() {if(dialog.open) { dialog.close();cleanup(); }}
   function cleanup() {
     bridge?.dispose();bridge=undefined;listener=undefined;
     delete window.__hostSleeveSubmit;
-    if(unavailableClose) {unavailableClose=false;onUnavailable();} else entry.focus();
+    if(unavailableClose) {unavailableClose=false;onUnavailable();}
+    else if(entry.disabled) {
+      restoreFocus=entry.closest('details')?.querySelector(':scope > summary');
+      restoreFocus?.focus();
+    } else entry.focus();
   }
   dialog.addEventListener('close',()=>{if(!dialog.open && bridge)cleanup();});
   cancel.addEventListener('click',close);
@@ -47,11 +51,23 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
           return result;
         }};
       bridge=mountSleeveBridge(host,{
-        render:(state,ui)=>host_sync(JSON.stringify(state),ui.busy),
+        render:(state,ui)=>{
+          dialog.setAttribute('aria-busy',String(ui.busy));
+          // Move focus before disabling its control. Do this synchronously so a
+          // later user focus change is never overridden by a queued callback.
+          if(ui.busy && dialog.open) {
+            const active=document.activeElement;
+            const fields=dialog.querySelector('fieldset');
+            const apply=dialog.querySelector('[type=submit]');
+            const remove=dialog.querySelector('#host-sleeve-remove');
+            if(fields?.contains(active) || active===apply || active===remove) cancel.focus();
+          }
+          host_sync(JSON.stringify(state),ui.busy);
+        },
         error:message=>{host_error(message);queueMicrotask(()=>{if(dialog.open)dialog.querySelector('#host-sleeve-error')?.focus();});},
         accepted:()=>close(),dispose:()=>host_unmount(),
       });
-      window.__hostSleeveSubmit=value=>{void bridge.commit(value);};
+      window.__hostSleeveSubmit=value=>{host_error('');void bridge.commit(value);};
       dialog.querySelector('form').addEventListener('invalid',event=>{
         const details=event.target.closest('details');if(details)details.open=true;
       },true);
@@ -67,5 +83,11 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
     }
   };
   entry.addEventListener('click',intercept,true);
-  return {notify(){listener?.(snapshot());}};
+  return {notify(){
+    if(restoreFocus && !entry.disabled) {
+      if(document.activeElement===restoreFocus)entry.focus();
+      restoreFocus=undefined;
+    }
+    listener?.(snapshot());
+  }};
 }

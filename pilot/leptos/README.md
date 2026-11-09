@@ -538,3 +538,25 @@ pilota separatamente.
 
 [Campioni dei tempi](evidence/embedded-comparison-1634a36.json) ·
 [Campioni della memoria](evidence/embedded-memory-1634a36.json)
+
+### Confronto accessibile durante una richiesta
+
+Con il server pilota avviato, eseguire:
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/accessibility.cjs
+```
+
+Il confronto usa i dialoghi standard e Leptos in italiano e inglese a 390 CSS
+px, con testo grande, colori forzati e movimento ridotto emulati. Interroga l'albero accessibile di Chrome per nome e
+descrizione del dialogo, ruolo e testo dell'errore, nome e disponibilità di
+Annulla e stato occupato del dialogo Leptos. Una risposta Worker trattenuta
+verifica da tastiera Annulla ed Escape, nessuna modifica tardiva, ritorno del
+focus e nessuno spostamento se l'utente ha già scelto un altro controllo. Nel
+dialogo standard Annulla ed Escape restano disabilitati durante la richiesta;
+nel pilot Annulla rimane disponibile. Un nuovo invio cancella il vecchio errore.
+Le schermate inglesi sono scritte in `build/leptos-pilot/accessibility-*-en-busy.png`.
+
+Questa prova misura semantica e focus del browser e non dimostra cosa annunci
+uno screen reader; non sono stati usati VoiceOver o altri screen reader. Gli
+asset compilati Leptos rimangono un prerequisito solo per la prova opt-in.
