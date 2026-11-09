@@ -331,6 +331,9 @@ def _main():
     p=sub.add_parser('power-unit-document-apply-battery', help='Apply a reusable battery envelope to a portable study')
     p.add_argument('study', type=Path)
     p.add_argument('preset', type=Path)
+    p=sub.add_parser('power-unit-document-apply-housing', help='Apply a reusable nominal housing envelope to a portable study')
+    p.add_argument('study', type=Path)
+    p.add_argument('preset', type=Path)
     p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
@@ -1054,6 +1057,10 @@ def _main():
     elif args.command=='power-unit-document-apply-battery':
         from .power_unit_document import apply_battery_preset
         result = apply_battery_preset(json.loads(args.study.read_text()),
+                                      json.loads(args.preset.read_text())).model_dump(mode='json')
+    elif args.command=='power-unit-document-apply-housing':
+        from .power_unit_document import apply_housing_preset
+        result = apply_housing_preset(json.loads(args.study.read_text()),
                                       json.loads(args.preset.read_text())).model_dump(mode='json')
     elif args.command=='tandem-document-create':
         from .tandem_document import create_tandem_document

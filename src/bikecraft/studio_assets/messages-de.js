@@ -3526,4 +3526,10 @@ export const german = {
   "library.cableGuide.choose": "Führung auswählen",
   "library.cableGuide.noTarget": "Zuerst eine externe Kabelführung einrichten",
   "library.warning.cableGuide": "Generischer Hüllkörper. Montage und Kompatibilität prüfen.",
+  "library.family.power_housing": "Motor- oder Getriebegehäuse",
+  "library.builtin.powerHousing": "Generisches Motor- oder Getriebegehäuse",
+  "power.housingPreset.title": "Gehäusevorgabe",
+  "power.housingPreset.help": "Ersetzt nur die Maße des generischen Gehäuses; Mechanismus, Befestigungen und Kompatibilität werden nicht geprüft.",
+  "power.housingPreset.choose": "Gehäuse aus der Bibliothek",
+  "power.housingPreset.apply": "Gehäuse anwenden",
 };

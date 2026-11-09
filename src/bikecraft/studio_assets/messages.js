@@ -3526,4 +3526,10 @@ export const messages = {
   "library.cableGuide.choose": {"it": "Scegli una guida", "en": "Choose a guide"},
   "library.cableGuide.noTarget": {"it": "Configura prima una guida cavo esterna", "en": "First configure an external cable guide"},
   "library.warning.cableGuide": {"it": "Inviluppo generico. Verifica montaggio e compatibilità.", "en": "Generic envelope. Check mounting and compatibility."},
+  "library.family.power_housing": {"it": "Involucro motore o cambio", "en": "Motor or gearbox housing"},
+  "library.builtin.powerHousing": {"it": "Involucro generico motore o cambio", "en": "Generic motor or gearbox housing"},
+  "power.housingPreset.title": {"it": "Preset involucro", "en": "Housing preset"},
+  "power.housingPreset.help": {"it": "Sostituisce solo le dimensioni dell’involucro generico; non verifica meccanismo, attacchi o compatibilità.", "en": "Replaces only the generic housing dimensions; mechanism, mounts and compatibility are not verified."},
+  "power.housingPreset.choose": {"it": "Involucro dalla libreria", "en": "Housing from library"},
+  "power.housingPreset.apply": {"it": "Applica involucro", "en": "Apply housing"},
 };

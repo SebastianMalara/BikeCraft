@@ -314,6 +314,7 @@ const powerUnit = bindPowerUnit({
   entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
   validateStudy: payload => api("/api/power-unit-document", payload),
   batteryPresets: () => componentLibrary.studyPresets("battery"),
+  housingPresets: () => componentLibrary.studyPresets("power_housing"),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.power_unit", payload, resultOnly:true});

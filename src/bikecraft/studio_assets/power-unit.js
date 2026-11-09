@@ -71,11 +71,12 @@ function draw(svg, result) {
   svg.replaceChildren(...nodes);
 }
 
-export function bindPowerUnit({entry, dialog, currentDocument, request, download, validateStudy, batteryPresets}) {
+export function bindPowerUnit({entry, dialog, currentDocument, request, download, validateStudy, batteryPresets, housingPresets}) {
   const get = id => dialog.querySelector("#power-unit-" + id);
   const form = dialog.querySelector("form");
   const presetSelect = get("preset");
   const presets = new Map();
+  const housingSelect = get("housing-preset"), housingChoices = new Map();
   const presetKey = ({id, revision}) => JSON.stringify([id, revision]);
   const fields = new Map([...form.querySelectorAll("[data-power-field]")].map(input=>[input.dataset.powerField,input]));
   for (const [group,items] of [["housing",dimensions],["battery",battery]]) {
@@ -95,7 +96,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   let ticket = 0;
   let snapshot, projectAtOpen;
   let portable = false;
-  let configuration, batteryPreset;
+  let configuration, batteryPreset, housingPreset;
   let stale = true;
 
   function sync() {
@@ -104,6 +105,8 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     get("export").disabled = !configuration || pending || stale;
     get("study-save").disabled = get("export").disabled;
     presetSelect.disabled = pending || !presets.size;
+    housingSelect.disabled = pending || !housingChoices.size;
+    get("housing-preset-apply").disabled = !configuration || stale || pending || !housingChoices.has(housingSelect.value);
     get("preset-apply").disabled = !configuration || stale || pending || !presets.has(presetSelect.value)
       || configuration.battery_mount === "none";
     bindMessage(get("status"), pending ? "special.power.pending" : !ready ? "special.waiting" : "");
@@ -149,6 +152,10 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       Object.entries(batteryPreset.parameters).some(([key,value]) => configuration[key] !== value))) {
       batteryPreset = undefined;
     }
+    if (housingPreset && Object.entries(housingPreset.parameters).some(([key,value]) => configuration[key] !== value)) housingPreset = undefined;
+    bindMessage(get("housing-preset-status"), housingPreset ? "power.batteryPreset.bound" : "", () => ({
+      name:housingPreset.name, revision:number(housingPreset.revision, 0),
+    }));
     bindMessage(get("preset-status"), batteryPreset ? "power.batteryPreset.bound" : "", () => ({
       name:batteryPreset.name, revision:number(batteryPreset.revision, 0),
     }));
@@ -169,7 +176,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     try {
       const result = await request({document:snapshot,...(options ? {configuration:options} : {})});
       if (mine !== ticket || !dialog.open) return;
-      if (clearBatteryPreset) batteryPreset = undefined;
+      if (clearBatteryPreset) batteryPreset = housingPreset = undefined;
       present(result, populate);
       if (populate && [dialog,document.body,get("calculate")].includes(document.activeElement)) fields.get("kind").focus();
     } catch (error) {
@@ -186,7 +193,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     calculate(configuration ? formConfiguration() : undefined,!configuration);
   });
   form.addEventListener("input",event=>{
-    if (event.target.type === "file" || event.target === presetSelect) return;
+    if (event.target.type === "file" || event.target === presetSelect || event.target === housingSelect) return;
     stale = true;
     bindMessage(get("error"), "");
     if (!get("result").hidden) bindMessage(get("freshness"), "special.stale");
@@ -233,6 +240,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       projectAtOpen = main;
       portable = true;
       batteryPreset = study.battery_preset;
+      housingPreset = study.housing_preset;
       const frame = snapshot.frame ?? snapshot;
       bindMessage(get("study-source"), "power.study.loaded", {name:frame.geometry.name});
       present(result, true);
@@ -250,10 +258,52 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     bindMessage(get("error"), "");
     sync();
     try {
-      const {study} = await validateStudy({document:snapshot, configuration, battery_preset:batteryPreset});
+      const {study} = await validateStudy({document:snapshot, configuration, battery_preset:batteryPreset, housing_preset:housingPreset});
       if (active()) download(JSON.stringify(study,null,2)+"\n","application/json","bikecraft-power-unit-study.json");
     } catch (error) {
       if (active()) studyError(error);
+    } finally {
+      if (mine === ticket) { pending = false; sync(); }
+    }
+  });
+  get("housing-presets").addEventListener("toggle", async () => {
+    if (!dialog.open || !get("housing-presets").open) return;
+    try {
+      const available = await housingPresets();
+      if (!dialog.open || !get("housing-presets").open) return;
+      const preferred = housingPreset ? presetKey(housingPreset) : housingSelect.value;
+      housingChoices.clear();
+      for (const preset of available) housingChoices.set(presetKey(preset), preset);
+      housingSelect.replaceChildren(...available.map(preset => localizedOption("library.itemRevision", presetKey(preset), () => ({
+        name:preset.id === "generic-power-housing" && preset.revision === 1 ? text("library.builtin.powerHousing") : preset.name,
+        revision:number(preset.revision, 0),
+      }))));
+      if (housingChoices.has(preferred)) housingSelect.value = preferred;
+      sync();
+    } catch (error) {
+      if (dialog.open && get("housing-presets").open) studyError(error);
+    }
+  });
+  housingSelect.addEventListener("change", sync);
+  get("housing-preset-apply").addEventListener("click", async () => {
+    const preset = housingChoices.get(housingSelect.value);
+    if (!preset || pending || stale || !configuration) return;
+    const mine = ++ticket, main = currentDocument();
+    const active = () => mine === ticket && dialog.open && main === currentDocument();
+    pending = true;
+    bindMessage(get("error"), "");
+    sync();
+    try {
+      const {study} = await validateStudy({study:{study_document_version:1, kind:"power_unit", document:snapshot,
+        configuration, battery_preset:batteryPreset, housing_preset:housingPreset}, housing_preset:preset});
+      if (!active()) return;
+      const result = await request({document:study.document, configuration:study.configuration});
+      if (!active()) return;
+      batteryPreset = study.battery_preset;
+      housingPreset = study.housing_preset;
+      present(result, true);
+    } catch {
+      if (active()) bindMessage(get("error"), "power.batteryPreset.invalid");
     } finally {
       if (mine === ticket) { pending = false; sync(); }
     }
@@ -288,12 +338,13 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     try {
       const {study} = await validateStudy({study:{
         study_document_version:1, kind:"power_unit", document:snapshot,
-        configuration, battery_preset:batteryPreset,
+        configuration, battery_preset:batteryPreset, housing_preset:housingPreset,
       }, preset});
       if (!active()) return;
       const result = await request({document:study.document, configuration:study.configuration});
       if (!active()) return;
       batteryPreset = study.battery_preset;
+      housingPreset = study.housing_preset;
       present(result, true);
     } catch {
       if (active()) bindMessage(get("error"), "power.batteryPreset.invalid");
@@ -311,7 +362,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     pending = false;
     const main = currentDocument();
     if (portable || snapshot !== main) {
-      configuration = batteryPreset = undefined;
+      configuration = batteryPreset = housingPreset = undefined;
       for (const input of fields.values()) input.disabled = true;
     }
     snapshot = projectAtOpen = main;

@@ -16,6 +16,8 @@ class PowerUnitStudyDocument(StrictModel):
     configuration: dict[str, Any]
     battery_preset: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
 
+    housing_preset: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
+
     @field_validator('study_document_version', mode='before')
     @classmethod
     def strict_version(cls, value):
@@ -38,7 +40,19 @@ def _check_battery_binding(configuration, preset):
         raise ValueError('Battery dimensions differ from the preset; remove the binding or reapply the preset')
 
 
-def create_power_unit_document(document, configuration=None, *, battery_preset=None):
+def _validated_housing(preset):
+    checked = native_runtime.run('component.validate', {'preset': preset})['preset']
+    if checked['family'] != 'power_housing':
+        raise ValueError('Expected a power-unit housing envelope preset')
+    return checked
+
+
+def _check_housing_binding(configuration, preset):
+    if any(configuration[key] != value for key, value in preset['parameters'].items()):
+        raise ValueError('Housing dimensions differ from the preset; remove the binding or reapply the preset')
+
+
+def create_power_unit_document(document, configuration=None, *, battery_preset=None, housing_preset=None):
     """Capture the frame or assembly and every resolved study parameter."""
     source = load_project(document)
     payload = {'document': source.model_dump(mode='json')}
@@ -48,8 +62,12 @@ def create_power_unit_document(document, configuration=None, *, battery_preset=N
     if battery_preset is not None:
         battery_preset = _validated_battery(battery_preset)
         _check_battery_binding(result['configuration'], battery_preset)
+    if housing_preset is not None:
+        housing_preset = _validated_housing(housing_preset)
+        _check_housing_binding(result['configuration'], housing_preset)
     return PowerUnitStudyDocument(study_document_version=1, kind='power_unit', document=source,
-                                  configuration=result['configuration'], battery_preset=battery_preset)
+                                  configuration=result['configuration'], battery_preset=battery_preset,
+                                  housing_preset=housing_preset)
 
 
 def load_power_unit_document(payload):
@@ -64,6 +82,10 @@ def load_power_unit_document(payload):
         preset = _validated_battery(source.battery_preset)
         _check_battery_binding(result['configuration'], preset)
         source = source.model_copy(update={'battery_preset': preset})
+    if source.housing_preset is not None:
+        preset = _validated_housing(source.housing_preset)
+        _check_housing_binding(result['configuration'], preset)
+        source = source.model_copy(update={'housing_preset': preset})
     return source.model_copy(update={'configuration': result['configuration']}), result
 
 
@@ -77,3 +99,14 @@ def apply_battery_preset(study, preset):
         'document': source.document.model_dump(mode='json'), 'configuration': configuration,
     })
     return source.model_copy(update={'configuration': result['configuration'], 'battery_preset': battery})
+
+
+def apply_housing_preset(study, preset):
+    """Replace only the nominal housing envelope in a validated portable study."""
+    source, _ = load_power_unit_document(study)
+    housing = _validated_housing(preset)
+    configuration = {**source.configuration, **housing['parameters']}
+    result = native_runtime.run('project.power_unit', {
+        'document': source.document.model_dump(mode='json'), 'configuration': configuration,
+    })
+    return source.model_copy(update={'configuration': result['configuration'], 'housing_preset': housing})

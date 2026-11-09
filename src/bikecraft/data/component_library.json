@@ -359,6 +359,18 @@
       "study_slot": "power_unit:battery"
     },
     {
+      "family": "power_housing",
+      "label": "Involucro motore o cambio",
+      "slots": [],
+      "parameter_fields": [
+        "housing_length_mm",
+        "housing_width_mm",
+        "housing_height_mm"
+      ],
+      "generator_version": "power-unit-envelope-0.1.0",
+      "study_slot": "power_unit:housing"
+    },
+    {
       "family": "tire",
       "label": "Pneumatico",
       "slots": [
@@ -1645,6 +1657,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic battery packaging envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-power-housing",
+      "revision": 1,
+      "name": "Involucro generico motore o cambio",
+      "family": "power_housing",
+      "generator_version": "power-unit-envelope-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "housing_length_mm": 225.0,
+        "housing_width_mm": 118.0,
+        "housing_height_mm": 136.0
+      },
+      "evidence": {
+        "/parameters/housing_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
+        },
+        "/parameters/housing_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
+        },
+        "/parameters/housing_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic housing envelope only; mounting, mechanism and compatibility are not verified."
         }
       }
     },

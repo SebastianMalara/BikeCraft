@@ -95,7 +95,7 @@ async function assertNoHorizontalOverflow(page) {
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth,
   }));
-  assert.equal(width, viewport);
+  assert.ok(width <= viewport, `Horizontal overflow: ${width} > ${viewport}`);
 }
 
 async function exerciseForkSuspension(page, capture = false) {
@@ -4045,9 +4045,15 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   await applyPreset.press('Enter');
   const bound = dialog.getByText('Preset applicato: Batteria campione, revisione 3.',{exact:true});
   await bound.waitFor();
+  await dialog.getByText('Preset involucro',{exact:true}).press('Space');
+  const housingChoice = dialog.getByLabel('Involucro dalla libreria');
+  await housingChoice.selectOption(JSON.stringify(['generic-power-housing',1]));
+  await dialog.getByRole('button',{name:'Applica involucro'}).press('Enter');
+  await dialog.getByText('Preset applicato: Involucro generico motore o cambio, revisione 1.',{exact:true}).waitFor();
   const originalPose = await battery.getAttribute('points');
   const saved = await saveStudy();
-  assert.deepEqual(saved.configuration,{...before.configuration,...personal.parameters});
+  assert.deepEqual(saved.configuration,{...before.configuration,...personal.parameters,...saved.housing_preset.parameters});
+  assert.equal(saved.housing_preset.family,'power_housing');
   assert.deepEqual(saved.battery_preset,personal);
   assert.deepEqual(saved.document,rackBike.document);
   assert.equal(saved.study_document_version,1);
@@ -4071,6 +4077,13 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.equal(await mount.inputValue(),'rear_rack');
   assert.equal(await angle.inputValue(),'-25');
   assert.deepEqual(await saveStudy(),saved);
+  await dialog.getByText('Corpo e uscita',{exact:true}).press('Enter');
+  await dialog.getByLabel('Larghezza corpo (mm)').fill('119');
+  await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
+  await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  const editedHousing = await saveStudy();
+  assert.equal('housing_preset' in editedHousing, false);
+  assert.deepEqual(editedHousing.battery_preset, personal);
   await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
   await dialog.getByText('Preset batteria',{exact:true}).press('Enter');
   await bound.waitFor();

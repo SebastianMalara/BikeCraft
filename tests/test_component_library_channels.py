@@ -30,16 +30,16 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 27
+    assert len(families) == 28
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
         checked = execute({'contract_version': 1, 'operation': 'component.validate',
                            'payload': {'preset': preset}})
         assert checked['ok'] and checked['result']['preset'] == preset
-        if preset['family'] == 'battery':
-            study_family = next(row for row in registry['families'] if row['family'] == 'battery')
-            assert not study_family['slots'] and study_family['study_slot'] == 'power_unit:battery'
+        if preset['family'] in ('battery', 'power_housing'):
+            study_family = next(row for row in registry['families'] if row['family'] == preset['family'])
+            assert not study_family['slots'] and study_family['study_slot'] == ('power_unit:battery' if preset['family'] == 'battery' else 'power_unit:housing')
             continue
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
                 if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else preset['family'])

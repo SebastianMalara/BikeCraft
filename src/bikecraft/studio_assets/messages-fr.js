@@ -3526,4 +3526,10 @@ export const french = {
   "library.cableGuide.choose": "Choisir un guide",
   "library.cableGuide.noTarget": "Configurer d’abord un guide-câble externe",
   "library.warning.cableGuide": "Enveloppe générique. Vérifier le montage et la compatibilité.",
+  "library.family.power_housing": "Carter de moteur ou de boîte de vitesses",
+  "library.builtin.powerHousing": "Carter générique de moteur ou de boîte de vitesses",
+  "power.housingPreset.title": "Préréglage du carter",
+  "power.housingPreset.help": "Remplace uniquement les dimensions du carter générique ; mécanisme, fixations et compatibilité ne sont pas vérifiés.",
+  "power.housingPreset.choose": "Carter de la bibliothèque",
+  "power.housingPreset.apply": "Appliquer le carter",
 };

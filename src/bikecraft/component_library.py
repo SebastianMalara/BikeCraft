@@ -114,6 +114,11 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='power_housing':
+        if not (60 <= params['housing_length_mm'] <= 500
+                and 40 <= params['housing_width_mm'] <= 250
+                and 50 <= params['housing_height_mm'] <= 320):
+            raise ValueError('Power-unit housing envelope dimensions are outside the study limits')
     elif family=='battery':
         if not (80 <= params['battery_length_mm'] <= 650
                 and 25 <= params['battery_width_mm'] <= 200

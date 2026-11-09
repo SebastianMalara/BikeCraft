@@ -392,6 +392,11 @@ def main():
         raise RuntimeError('Pannier rack witness could not be created')
     for preset in library['presets']:
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
+        if preset['family'] == 'power_housing':
+            invalid_housing = copy.deepcopy(preset)
+            invalid_housing['parameters']['housing_length_mm'] = 501
+            add('library-invalid-power-housing', 'component.validate', {'preset':invalid_housing})
+            continue
         if preset['family'] == 'battery':
             invalid_battery = copy.deepcopy(preset)
             invalid_battery['parameters']['battery_length_mm'] = 651

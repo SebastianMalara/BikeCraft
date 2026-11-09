@@ -212,3 +212,48 @@ async def test_battery_preset_reuses_catalog_and_preserves_portable_pose(tmp_pat
             assert (await session.call_tool('power_unit_document_apply_battery',
                                             {'study':portable,'preset':wrong})).isError
             assert (await session.call_tool('power_unit_document_load',{'study':inconsistent})).isError
+
+
+@pytest.mark.asyncio
+async def test_housing_preset_portable_cli_mcp_and_validation(tmp_path):
+    from bikecraft.power_unit_document import create_power_unit_document, load_power_unit_document
+    from bikecraft.reference_engine import execute as reference_execute
+    registry = run('component.library', {})
+    preset = next(item for item in registry['presets'] if item['id'] == 'generic-power-housing')
+    preset = {**preset, 'id':'housing-example', 'parameters':{
+        'housing_length_mm':245, 'housing_width_mm':125, 'housing_height_mm':142}}
+    battery = next(item for item in registry['presets'] if item['id'] == 'generic-battery')
+    from bikecraft.power_unit_document import apply_battery_preset
+    portable = create_power_unit_document(DOCUMENT, {'kind':'gearbox', 'rotation_deg':31,
+        'housing_center_x_mm':22, 'battery_mount':'downtube_outer', 'source':'Declared datum',
+        'mount_pairs':[{'unit_mm':[20,35,-10], 'frame_mm':[10,35,20]},
+                       {'unit_mm':[-32,35,15], 'frame_mm':[-15,35,-32]}]}).model_dump(mode='json')
+    portable = apply_battery_preset(portable, battery).model_dump(mode='json')
+    study_file, preset_file = tmp_path/'study.json', tmp_path/'housing.json'
+    study_file.write_text(json.dumps(portable)); preset_file.write_text(json.dumps(preset))
+    env = {**os.environ, 'PYTHONPATH':str(ROOT/'src')}
+    def cli(*args):
+        return subprocess.run([sys.executable,'-m','bikecraft.cli',*map(str,args)],capture_output=True,text=True,env=env)
+    result = cli('power-unit-document-apply-housing',study_file,preset_file)
+    assert result.returncode == 0, result.stderr
+    applied = json.loads(result.stdout)
+    assert applied == {**portable, 'configuration':{**portable['configuration'],**preset['parameters']}, 'housing_preset':preset}
+    assert json.loads(study_file.read_text()) == portable
+    assert load_power_unit_document(applied)[0].model_dump(mode='json') == applied
+    bad = {**preset, 'parameters':{**preset['parameters'], 'housing_width_mm':251}}
+    for item in (preset,bad):
+        request={'contract_version':1,'operation':'component.validate','payload':{'preset':item}}
+        assert execute(request)['ok'] == reference_execute(request)['ok'] == (item is preset)
+    preset_file.write_text(json.dumps(bad))
+    assert cli('power-unit-document-apply-housing',study_file,preset_file).returncode == 2
+    assert json.loads(study_file.read_text()) == portable
+    stale={**applied,'configuration':{**applied['configuration'],'housing_width_mm':126}}
+    with pytest.raises(ValueError,match='Housing dimensions differ'):
+        load_power_unit_document(stale)
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            result = await session.call_tool('power_unit_document_apply_housing',{'study':portable,'preset':preset})
+            assert not result.isError and decode_result(result) == applied
+            assert (await session.call_tool('power_unit_document_apply_housing',{'study':portable,'preset':battery})).isError

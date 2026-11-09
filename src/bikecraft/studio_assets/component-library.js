@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "tire", "tire_front", "tire_rear", "cable_guide"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "cable_guide"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -443,6 +443,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function displayName(preset, personal) {
     if (!personal && preset.id === "generic-tire-622" && preset.revision === 1) return text("library.builtin.tire");
+    if (!personal && preset.id === "generic-power-housing" && preset.revision === 1) return text("library.builtin.powerHousing");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
@@ -461,7 +462,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
         text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
       : text("library.noMatches");
     const binding = bindings.get(slot.value);
-    byId("library-save-target").textContent = family.value === "battery"
+    byId("library-save-target").textContent = (family.value === "battery" || family.value === "power_housing")
       ? text("library.battery.studyTarget") : text("library.saveTarget", {destination:slotName(slot.value)});
     const bound = byId("library-binding");
     bound.hidden = !binding;

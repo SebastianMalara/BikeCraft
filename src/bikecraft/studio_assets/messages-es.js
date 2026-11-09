@@ -3526,4 +3526,10 @@ export const spanish = {
   "library.cableGuide.choose": "Elegir una guía",
   "library.cableGuide.noTarget": "Configurar primero una guía de cable externa",
   "library.warning.cableGuide": "Envolvente genérica. Comprobar montaje y compatibilidad.",
+  "library.family.power_housing": "Carcasa de motor o caja de cambios",
+  "library.builtin.powerHousing": "Carcasa genérica de motor o caja de cambios",
+  "power.housingPreset.title": "Preajuste de carcasa",
+  "power.housingPreset.help": "Solo sustituye las dimensiones de la carcasa genérica; no verifica el mecanismo, los anclajes ni la compatibilidad.",
+  "power.housingPreset.choose": "Carcasa de la biblioteca",
+  "power.housingPreset.apply": "Aplicar carcasa",
 };

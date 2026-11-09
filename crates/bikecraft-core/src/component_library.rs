@@ -324,6 +324,22 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "power_housing" => {
+            for (key, lo, hi) in [
+                ("housing_length_mm", 60., 500.),
+                ("housing_width_mm", 40., 250.),
+                ("housing_height_mm", 50., 320.),
+            ] {
+                if !params[key]
+                    .as_f64()
+                    .is_some_and(|value| (lo..=hi).contains(&value))
+                {
+                    return error(
+                        "Power-unit housing envelope dimensions are outside the study limits",
+                    );
+                }
+            }
+        }
         "battery" => {
             for (key, lo, hi) in crate::power_unit::BATTERY_DIMENSIONS {
                 if !params[key]

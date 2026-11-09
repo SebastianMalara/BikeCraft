@@ -549,6 +549,13 @@ def power_unit_document_apply_battery(study: dict, preset: dict) -> dict:
 
 
 @mcp.tool()
+def power_unit_document_apply_housing(study: dict, preset: dict) -> dict:
+    """Apply nominal housing envelope dimensions, preserving the study pose and mounts."""
+    from .power_unit_document import apply_housing_preset
+    return apply_housing_preset(study, preset).model_dump(mode='json')
+
+
+@mcp.tool()
 async def tandem_build(document: dict, configuration: dict | None = None) -> dict:
     """Build a nominal tandem frame study with separate bodies in SolidCraft and STEP."""
     return await build_tandem(document, configuration)

@@ -3526,4 +3526,10 @@ export const portuguese = {
   "library.cableGuide.choose": "Escolher uma guia",
   "library.cableGuide.noTarget": "Configure primeiro uma guia de cabo externa",
   "library.warning.cableGuide": "Invólucro genérico. Verifique a montagem e a compatibilidade.",
+  "library.family.power_housing": "Invólucro de motor ou caixa de velocidades",
+  "library.builtin.powerHousing": "Invólucro genérico de motor ou caixa de velocidades",
+  "power.housingPreset.title": "Predefinição do invólucro",
+  "power.housingPreset.help": "Substitui apenas as dimensões do invólucro genérico; não verifica o mecanismo, as fixações ou a compatibilidade.",
+  "power.housingPreset.choose": "Invólucro da biblioteca",
+  "power.housingPreset.apply": "Aplicar invólucro",
 };
