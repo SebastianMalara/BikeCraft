@@ -1063,3 +1063,9 @@ sagoma** nell’editor borsa e salvare la sagoma personalizzata prima di
 riprovare. Il contorno salvato rimane uguale e il tubo assente viene
 escluso dalle verifiche di luce.
 [Contratto](frame-topology.md)
+
+Nei nuovi attacchi, nelle guide e nella pompa, i selettori escludono i
+tubi rimossi. Se il tubo proposto in precedenza è assente, l’editor propone
+il piantone. La posizione resta modificabile prima del salvataggio. Questo
+riguarda il riferimento nominale dell’attacco, senza verifica del montaggio
+fisico.

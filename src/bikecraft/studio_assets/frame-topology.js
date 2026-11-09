@@ -2,6 +2,12 @@ import {bindMessage, localizedOption, plural, text} from "./i18n.js";
 
 const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle", "bb_shell"];
 
+export function isTubeOmitted(project, tube) {
+  const topology = (project.frame ?? project).geometry?.topology;
+  return (tube === "top_tube" && Boolean(topology?.omit_top_tube))
+    || (tube === "down_tube" && Boolean(topology?.omit_down_tube));
+}
+
 export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   const form = dialog.querySelector("form");
   const omit = form.elements.omit;

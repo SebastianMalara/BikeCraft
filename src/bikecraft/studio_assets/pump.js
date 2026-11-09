@@ -1,4 +1,5 @@
 import {bindMessage, number, text} from "./i18n.js";
+import {isTubeOmitted} from "./frame-topology.js";
 
 const defaults = {
   tube: "top_tube", reference: "start", distance_mm: 40, offset_mm: 6,
@@ -10,6 +11,7 @@ const stages = ["installed", "extended", "travel"];
 export function bindPump({panel, dialog, apply}) {
   const form = dialog.querySelector("form");
   const field = (name) => form.elements.namedItem(name);
+  const tube = field("tube");
   const get = (name) => dialog.querySelector("#pump-" + name);
   const entry = panel.querySelector("#pump-open");
   const summary = panel.querySelector("#pump-summary");
@@ -49,6 +51,7 @@ export function bindPump({panel, dialog, apply}) {
       if (typeof fallback === "boolean") field(key).checked = value;
       else field(key).value = value;
     }
+    if (!saved && tube.selectedOptions[0]?.disabled) tube.value = "seat_tube";
     details.open = false;
     get("remove").hidden = !saved;
     showError();
@@ -101,6 +104,7 @@ export function bindPump({panel, dialog, apply}) {
     },
     sync(project, report) {
       saved = project.pump;
+      for (const option of tube.options) option.disabled = isTubeOmitted(project, option.value);
       bindMessage(entry, saved ? "pump.edit" : "pump.configure");
       summary.hidden = !report;
       if (!report) return;

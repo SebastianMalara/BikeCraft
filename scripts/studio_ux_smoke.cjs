@@ -7917,6 +7917,48 @@ async function exerciseOptionalDownTube(page) {
   await assertNoHorizontalOverflow(page);
 }
 
+async function exerciseAvailableTubeHosts(page) {
+  const fixture = path.resolve(__dirname,'../examples/no-downtube-study.json');
+  const source = JSON.parse(await fs.readFile(fixture,'utf8'));
+  source.topology.omit_top_tube = true;
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'open-tubes.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(source)),
+  }));
+  assert.equal(loaded.effective_geometry.topology.omit_down_tube,true);
+  assert.equal(loaded.effective_geometry.topology.omit_top_tube,true);
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+
+  await page.locator('#accessory-new').press('Enter');
+  const accessory = page.locator('#accessory-dialog');
+  const accessoryTube = accessory.locator('[name="tube"]');
+  assert.equal(await accessoryTube.inputValue(),'seat_tube');
+  assert.equal(await accessoryTube.locator('option[value="down_tube"]').evaluate(option => option.disabled),true);
+  assert.equal(await accessoryTube.locator('option[value="top_tube"]').evaluate(option => option.disabled),true);
+  assert.equal(await accessory.locator('[name="clock_deg"]').inputValue(),'-90');
+  const withAccessory = await editAndReadPreview(page, () => accessory.locator('#accessory-save').press('Enter'));
+  assert.equal(withAccessory.document.accessories[0].tube,'seat_tube');
+
+  await page.locator('#cable-panel > summary').press('Enter');
+  await page.locator('#cable-guide-new').press('Enter');
+  const guide = page.locator('#cable-guide-dialog');
+  const guideTube = guide.locator('[name="tube"]');
+  assert.equal(await guideTube.inputValue(),'seat_tube');
+  assert.equal(await guideTube.locator('option[value="down_tube"], option[value="top_tube"]').count(),0);
+  const withGuide = await editAndReadPreview(page, () => guide.getByRole('button',{name:'Salva guida'}).press('Enter'));
+  assert.equal(withGuide.document.cables.guides[0].tube,'seat_tube');
+
+  await page.locator('#pump-open').press('Enter');
+  const pump = page.locator('#pump-dialog');
+  const pumpTube = pump.locator('[name="tube"]');
+  assert.equal(await pumpTube.inputValue(),'seat_tube');
+  assert.equal(await pumpTube.locator('option[value="down_tube"]').evaluate(option => option.disabled),true);
+  assert.equal(await pumpTube.locator('option[value="top_tube"]').evaluate(option => option.disabled),true);
+  const withPump = await editAndReadPreview(page, () => pump.locator('#pump-save').press('Enter'));
+  assert.equal(withPump.document.pump.tube,'seat_tube');
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseChainedTopology(page) {
   await page.evaluate(() => localStorage.setItem('bikecraft:preferences:v1',
     JSON.stringify({preferences_version:1, ui_language:'de'})));
@@ -9907,6 +9949,13 @@ async function run() {
     await openDownPage.goto(studioUrl.href);
     await waitUntilReady(openDownPage);
     await exerciseOptionalDownTube(openDownPage);
+    const availableTubePage = await browser.newPage({viewport:{width:390,height:844}});
+    availableTubePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(availableTubePage);
+    await availableTubePage.goto(studioUrl.href);
+    await waitUntilReady(availableTubePage);
+    await exerciseAvailableTubeHosts(availableTubePage);
+    await availableTubePage.close();
     await openDownPage.close();
     const chainedTopologyPage = await browser.newPage({viewport:{width:390,height:844}});
     chainedTopologyPage.on('pageerror', error => pageErrors.push(error.message));

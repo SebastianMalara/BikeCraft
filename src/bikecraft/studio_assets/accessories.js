@@ -1,4 +1,5 @@
 import {bindMessage, number, text} from "./i18n.js";
+import {isTubeOmitted} from "./frame-topology.js";
 
 const defaults = {
   tube: "down_tube", equipment: "bottle", count: 2, reference: "start",
@@ -27,17 +28,17 @@ export function bindAccessories({panel, dialog, apply}) {
 
   function syncFields() {
     const isFork = tube.value.startsWith("fork_");
-    const needsFork = isFork && tube.selectedOptions[0].disabled;
+    const unavailable = tube.selectedOptions[0]?.disabled;
     bindMessage(get("datum"), "attachment.datumSummary", () => ({
       datum:text("attachment.datum." + (isFork ? "fork" : tube.value)),
       orientation:text("attachment.orientation"),
-      extra:needsFork ? " " + text("attachment.needsFork") : "",
+      extra:isFork && unavailable ? " " + text("attachment.needsFork") : "",
     }));
     field("spacing_mm").disabled = count.value === "1";
     for (const name of ["bottle_diameter_mm", "bottle_height_mm", "bottle_offset_mm"]) {
       field(name).disabled = equipment.value === "bosses";
     }
-    save.disabled = busy || !ready || needsFork;
+    save.disabled = busy || !ready || unavailable;
     remove.disabled = busy || !ready;
   }
 
@@ -59,6 +60,10 @@ export function bindAccessories({panel, dialog, apply}) {
     const mount = mounts.find((value) => value.id === id);
     bindMessage(editorTitle, mount ? "attachment.edit" : "attachment.new", {id:mount?.id});
     for (const [name, fallback] of Object.entries(defaults)) field(name).value = mount?.[name] ?? fallback;
+    if (!mount && tube.selectedOptions[0]?.disabled) {
+      tube.value = "seat_tube";
+      field("clock_deg").value = orientation[tube.value];
+    }
     previousTube = tube.value;
     remove.hidden = !mount;
     dialog.querySelector("details").open = false;
@@ -131,7 +136,8 @@ export function bindAccessories({panel, dialog, apply}) {
     sync(project, report) {
       mounts = project.accessories ?? [];
       for (const option of tube.options) {
-        if (option.value.startsWith("fork_")) option.disabled = !project.front_end;
+        option.disabled = isTubeOmitted(project, option.value) ||
+          (option.value.startsWith("fork_") && !project.front_end);
       }
       list.replaceChildren(...mounts.map((mount) => {
         const row = document.createElement("li");

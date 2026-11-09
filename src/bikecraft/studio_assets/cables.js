@@ -1,4 +1,5 @@
 import {bindMessage, number, text} from "./i18n.js";
+import {isTubeOmitted} from "./frame-topology.js";
 
 const tubes = ["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive"];
 const purposes = ["other", "front_shift", "rear_shift", "dropper", "rear_brake", "front_brake"];
@@ -49,7 +50,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
   const dialogs = {guides: guideDialog, routes: routeDialog};
   const entries = {guides: panel.querySelector("#cable-guide-new"), routes: panel.querySelector("#cable-route-new")};
   let layout = {guides: [], routes: []};
-  let rear = false;
+  let availableTubes = tubes.filter(name => name.endsWith("_tube"));
   let ready = false;
   let busy = false;
   let activeId;
@@ -180,10 +181,11 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     dialog.querySelector("details").open = false;
     dialog.querySelector("[data-cable-remove]").hidden = !item;
     const form = dialog.querySelector("form");
-    const defaults = kind === "guides" ? guideDefaults : routeDefaults;
+    const defaultGuideTube = availableTubes.includes(guideDefaults.tube) ? guideDefaults.tube : "seat_tube";
+    const defaults = kind === "guides" ? {...guideDefaults, tube:defaultGuideTube} : routeDefaults;
     if (kind === "guides") {
-      options(form.elements.tube, Object.fromEntries(tubes.filter(name => rear || name.endsWith("_tube"))
-        .map(name => [name, text("cables.tube." + name)])), item?.tube ?? guideDefaults.tube);
+      options(form.elements.tube, Object.fromEntries(availableTubes.map(name => [name, text("cables.tube." + name)])),
+        item?.tube ?? defaultGuideTube);
     } else {
       options(form.elements.purpose, Object.fromEntries(purposes.map(name => [name, text("cables.purpose." + name)])),
         item?.purpose ?? routeDefaults.purpose);
@@ -288,7 +290,8 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     },
     sync(project, report) {
       layout = project.cables ?? {guides: [], routes: []};
-      rear = !!project.frame?.geometry?.rear_triangle;
+      const rear = Boolean(project.frame?.geometry?.rear_triangle);
+      availableTubes = tubes.filter(name => (rear || name.endsWith("_tube")) && !isTubeOmitted(project, name));
       list.replaceChildren();
       items = new Map();
       for (const guide of layout.guides) {
