@@ -46,9 +46,22 @@ volume prossimo a `16π` mm³ (tolleranza 0,02 mm³); per l'altro verifica una l
 di 9 mm con un calcolo indipendente. I cilindri esistono solo nella sessione
 di prova e non modificano i file pubblicati.
 
-È un esperimento riproducibile, non una funzione di controllo nel job accessorio:
-il cilindro non include le semisfere della capsula di `project.boss_access`, e
-non è associato a un boss o utensile reale. La prova non verifica accessibilità
-fisica, fissaggi o resistenza. Mancano il collegamento a un boss scelto e la
-validazione della posa prima di poter confrontare la capsula nominale con una
-gabbia STEP tramite l'interfaccia pubblica.
+Il job di posizionamento di un accessorio STEP può eseguire facoltativamente
+un controllo dello stesso tipo su un boss del progetto. Per la CLI aggiungi
+`--boss-cylinder controllo.json` a `mount-accessory`; in MCP passa lo stesso
+oggetto come `corridor_check` a `project_task_mount_supplied_accessory`:
+
+```json
+{"mount_id":"water", "boss_index":1, "tool_radius_mm":2, "approach_length_mm":40}
+```
+
+L'identificativo e l'indice individuano esattamente un boss esistente; la sua
+faccia e il suo verso sono risolti da `project.boss_access`. Un boss assente o
+una posa non valida bloccano la richiesta. Il rapporto `boss_cylinder_clearance`
+confronta il solo solido STEP posizionato con un cilindro finito dalla faccia
+verso l'esterno; indica i datum usati e la direzione di inserimento opposta.
+Il cilindro non include le semisfere della capsula di `project.boss_access`.
+Un'interrogazione CAD non verificabile restituisce `unknown`; contatto o quasi
+contatto non vengono dichiarati separati. Il controllo è facoltativo e il
+cilindro temporaneo non entra nei file CAD. Non verifica accessibilità fisica,
+altri ostacoli, forma reale dell'utensile, fissaggi o resistenza.

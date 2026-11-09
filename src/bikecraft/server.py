@@ -22,7 +22,7 @@ from .brake_evidence import (
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
-from .project_tasks import CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
+from .project_tasks import AccessoryCorridorCheck, CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
 from .reference_mount import (
     AccessoryKind, ReferenceTarget, mount_catalog_reference, mount_supplied_accessory, mount_supplied_yoke,
 )
@@ -635,7 +635,7 @@ async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImpor
 @mcp.tool()
 async def project_task_mount_supplied_accessory(document: dict, kind: AccessoryKind,
                                                 parameters: SuppliedStep, target: AssetDatum,
-                                                step_base64: str) -> dict:
+                                                step_base64: str, corridor_check: AccessoryCorridorCheck | None = None) -> dict:
     """Measure and position a supplied cage or adapter STEP in a separate CAD study.
 
     Requires one closed solid in millimetres, matching hash and declared XYZ
@@ -643,7 +643,7 @@ async def project_task_mount_supplied_accessory(document: dict, kind: AccessoryK
     alongside the reopened native and STEP study. Placement does not modify
     the project or establish fit, bolt access or strength.
     """
-    return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64))
+    return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64), corridor_check)
 
 
 @mcp.tool()

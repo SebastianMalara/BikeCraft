@@ -15,7 +15,7 @@ from mcp.client.stdio import stdio_client
 
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
-from .project_tasks import SuppliedStep, YokeImport, _measure_supplied_step, _normalize
+from .project_tasks import AccessoryCorridorCheck, SuppliedStep, YokeImport, _measure_supplied_step, _normalize
 from .rear_clearance import crank_sweep_envelope
 from .interfaces import Datum, PlacementRequest
 from . import native_runtime
@@ -95,7 +95,8 @@ async def _check_clearance(call, reference, envelope, scope):
 
 
 async def _insert_reference(executable, folder, baseline, asset_path, asset_name, matrix,
-                            chainring=None, rear_tire=None, cranks=None, crank_sweeps=None, chainstay_sweeps=None):
+                            chainring=None, rear_tire=None, cranks=None, crank_sweeps=None, chainstay_sweeps=None,
+                            accessory_corridor=None):
     server = StdioServerParameters(command=executable, args=['mcp', '--headless', '--allow-path', str(folder)])
     native = folder / 'output' / 'reference.solidcraft'
     step = folder / 'output' / 'reference.step'
@@ -139,7 +140,7 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                     raise BuildValidationError('The STEP study did not reopen with the expected number of bodies.')
                 evidence = {'original_bodies': len(retained), 'reference_bodies': len(imported),
                             'native_reopened': True, 'step_reopened': True}
-                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps)):
+                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps, accessory_corridor)):
                     return evidence
                 reference = imported[0]['name']
                 names = [body['name'] for body in placed['bodies']]
@@ -187,6 +188,25 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                         report['envelope'] = cylinder
                         reports[body] = report
                     return reports
+
+                if accessory_corridor is not None:
+                    scope = ('Supplied STEP solid versus the declared finite cylindrical approach only; '
+                             'capsule end caps, other obstacles, real tool shape and physical access are not checked.')
+                    name = 'BikeCraft_tool_cylinder_' + uuid4().hex
+                    check = _classify_clearance({}, reference, name, scope)
+                    if identifiable and names.count(reference) == 1:
+                        try:
+                            cylinder = accessory_corridor['cylinder']
+                            created = await call('execute', {'command':'solid.cylinder', 'params':{
+                                'diameter':2*cylinder['radius_mm'], 'height':cylinder['length_mm'],
+                                'base':cylinder['start_mm'], 'axis':cylinder['axis'],
+                                'operation':'new', 'body_name':name}})
+                            if created.get('created_bodies') == [name]:
+                                check = await _check_clearance(call, reference, name, scope)
+                        except Exception:
+                            pass
+                    check.update(accessory_corridor)
+                    evidence['boss_cylinder_clearance'] = check
 
                 if chainring is not None:
                     evidence['chainring_envelope'] = (await check_temporary_cylinder(chainring, _CHAINRING_SCOPE))[reference]
@@ -327,11 +347,36 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
 
 
 async def mount_supplied_accessory(document: dict, kind: AccessoryKind, parameters: SuppliedStep,
-                                   target: AssetDatum, data: bytes) -> dict:
+                                   target: AssetDatum, data: bytes,
+                                   corridor_check: AccessoryCorridorCheck | None = None) -> dict:
     """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
     if kind not in ('cage', 'adapter'):
         raise ValueError('An accessory STEP kind must be cage or adapter.')
     original = _normalize(document)
+    corridor = None
+    if corridor_check is not None:
+        configuration = {'tool_radius_mm':corridor_check.tool_radius_mm,
+                         'approach_length_mm':corridor_check.approach_length_mm}
+        report = native_runtime.run('project.boss_access', {'document':original, 'configuration':configuration})
+        matches = [row for row in report['rows'] if row['mount_id'] == corridor_check.mount_id
+                   and row['boss_index'] == corridor_check.boss_index]
+        if len(matches) != 1:
+            raise ValueError('The requested boss must exist exactly once in the saved project.')
+        row = matches[0]
+        capsule = row['corridor']
+        start, end, direction = capsule.get('start_mm'), capsule.get('end_mm'), row.get('insertion_direction')
+        if any(not isinstance(v, (list, tuple)) or len(v) != 3 or
+               any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in v)
+               for v in (start, end, direction)):
+            raise ValueError('The requested boss has no valid resolved approach pose.')
+        length = math.dist(start, end)
+        if (not math.isfinite(length) or length <= 0 or
+            any(not math.isclose(direction[i], (start[i]-end[i])/length, abs_tol=1e-8, rel_tol=0) for i in range(3))):
+            raise ValueError('The requested boss has no valid resolved approach pose.')
+        corridor = {'mount_id':row['mount_id'], 'boss_index':row['boss_index'],
+                    'insertion_direction':row['insertion_direction'],
+                    'cylinder':{'start_mm':start, 'axis':[(b-a)/length for a,b in zip(start,end,strict=True)],
+                                'length_mm':length, 'radius_mm':capsule['radius_mm']}}
     measurement = await _measure_supplied_step(parameters, data, 'supplied accessory')
     if measurement['status'] != 'passed':
         raise ValueError('The supplied accessory dimensions exceed the declared tolerance.')
@@ -341,7 +386,7 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
     matrix = [value for row in placement['matrix4x4'][:3] for value in row]
     return await _publish_supplied_reference(
         load_project(original), data, kind, measurement, placement, target, matrix,
-        retain_source=True,
+        retain_source=True, accessory_corridor=corridor,
     )
 
 

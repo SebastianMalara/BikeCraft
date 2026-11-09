@@ -11,7 +11,7 @@ from typing import Annotated
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from pydantic import Field, StrictFloat, StringConstraints
+from pydantic import Field, StrictFloat, StrictInt, StringConstraints
 
 from . import native_runtime
 from .asset_verification import verify_asset_bytes
@@ -38,6 +38,13 @@ class StemChange(StrictModel):
 
 class CageCheck(StrictModel):
     mount_id: Note
+
+
+class AccessoryCorridorCheck(StrictModel):
+    mount_id: Note
+    boss_index: StrictInt = Field(ge=1, le=3)
+    tool_radius_mm: StrictFloat = Field(ge=1, le=30)
+    approach_length_mm: StrictFloat = Field(ge=5, le=300)
 
 
 class SuppliedStep(StrictModel):

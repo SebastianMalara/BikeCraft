@@ -430,6 +430,7 @@ def _main():
     yoke = sub.add_parser('mount-yoke', help='Verify and position a supplied yoke STEP as a separate CAD reference')
     accessory = sub.add_parser('mount-accessory', help='Verify and position a supplied cage or adapter STEP')
     accessory.add_argument('kind', choices=('cage', 'adapter'))
+    accessory.add_argument('--boss-cylinder', type=Path, help='Optional named boss and finite cylindrical approach JSON')
     for mount_parser in (yoke, accessory):
         mount_parser.add_argument('spec', type=Path)
         mount_parser.add_argument('step', type=Path)
@@ -874,7 +875,7 @@ def _main():
     elif args.command in ('mount-yoke', 'mount-accessory'):
         from .asset_verification import MAX_ASSET_BYTES
         from .catalog_schema import AssetDatum
-        from .project_tasks import SuppliedStep, YokeImport
+        from .project_tasks import AccessoryCorridorCheck, SuppliedStep, YokeImport
         from .reference_mount import mount_supplied_accessory, mount_supplied_yoke
         parameter_model = SuppliedStep if args.command == 'mount-accessory' else YokeImport
         parameters = parameter_model.model_validate_json(args.parameters.read_text())
@@ -883,7 +884,8 @@ def _main():
             data = stream.read(MAX_ASSET_BYTES + 1)
         document = json.loads(args.spec.read_text())
         if args.command == 'mount-accessory':
-            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data))
+            corridor = AccessoryCorridorCheck.model_validate_json(args.boss_cylinder.read_text()) if args.boss_cylinder else None
+            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data, corridor))
         else:
             result = asyncio.run(mount_supplied_yoke(
                 document, parameters, target, data, args.chainring_id,

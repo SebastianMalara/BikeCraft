@@ -4,17 +4,21 @@ This is not the capsule used by project.boss_access and is not a physical access
 claim. The source is an original synthetic U-section exported to STEP here.
 """
 import hashlib
+import base64
 import json
 import math
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
 from bikecraft.reference_mount import _check_clearance, mount_supplied_accessory
+from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 from test_project_tasks import call, command
 
@@ -75,3 +79,87 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
             assert separated['status'] == 'separated'
             # Closest to the inner edge y=124, not either vertical side.
             assert separated['distance_mm'] == pytest.approx(135 - 124 - 2, abs=1e-5)
+
+    # Resolve a real modeled boss, then align the synthetic cage so that the
+    # boss cylinder crosses its side; move it into the U opening for separation.
+    from bikecraft.project_tasks import AccessoryCorridorCheck
+    assembly = native_runtime.run('assembly.accessories', {'document':document, 'mounts':[
+        {'id':'water', 'tube':'down_tube', 'equipment':'bosses'}]})['document']
+    config = AccessoryCorridorCheck(mount_id='water', boss_index=1, tool_radius_mm=2, approach_length_mm=40)
+    boss = native_runtime.run('project.boss_access', {'document':assembly, 'configuration':{
+        'tool_radius_mm':2, 'approach_length_mm':40}})['rows'][0]
+    start, end = boss['corridor']['start_mm'], boss['corridor']['end_mm']
+    z = [(b-a)/40 for a,b in zip(start,end,strict=True)]
+    x = [0.,1.,0.]
+    y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]]
+    def datum(local_x):
+        origin = [start[i] + 20*z[i] - local_x*x[i] - 15*y[i] for i in range(3)]
+        return AssetDatum.model_validate({'origin_mm':origin, 'x_axis':x, 'y_axis':y, 'z_axis':z})
+    for local_x, status in [(2,'envelope_overlap'), (20,'separated')]:
+        result = await mount_supplied_accessory(assembly, 'cage', parameters, datum(local_x), data, config)
+        evidence = result['evidence']['boss_cylinder_clearance']
+        assert evidence['status'] == status
+        assert evidence['mount_id'] == 'water' and evidence['boss_index'] == 1
+        assert evidence['cylinder']['start_mm'] == pytest.approx(start)
+        assert evidence['insertion_direction'] == pytest.approx(boss['insertion_direction'])
+        assert evidence['cylinder']['length_mm'] == pytest.approx(40)
+        assert evidence['cylinder']['radius_mm'] == 2
+        assert result['evidence']['native_reopened'] and result['evidence']['step_reopened']
+        with __import__('zipfile').ZipFile(result['native']) as archive:
+            assert archive.read(f'blobs/{hashlib.sha256(data).hexdigest()}.step') == data
+        async with stdio_client(server) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                for artifact in ('native', 'step'):
+                    await call(session, 'open', path=result[artifact])
+                    bodies = (await call(session, 'inspect_design', measure=False, sketches=False))['bodies']
+                    assert len(bodies) == result['evidence']['original_bodies'] + 1
+                    assert not any(body['name'].startswith('BikeCraft_tool_cylinder_') for body in bodies)
+    # The named MCP route accepts exactly the same declared boss and pose.
+    mcp = StdioServerParameters(command=__import__('sys').executable, args=['-m','bikecraft.server'],
+                                env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
+    async with stdio_client(mcp) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            answer = await session.call_tool('project_task_mount_supplied_accessory', {
+                'document':assembly, 'kind':'cage', 'parameters':parameters.model_dump(mode='json'),
+                'target':datum(20).model_dump(mode='json'), 'step_base64':base64.b64encode(data).decode(),
+                'corridor_check':config.model_dump(mode='json')})
+            assert not answer.isError
+            assert decode_result(answer)['evidence']['boss_cylinder_clearance']['status'] == 'separated'
+    for name, value in [('project',assembly), ('parameters',parameters.model_dump(mode='json')),
+                        ('target',datum(2).model_dump(mode='json')), ('corridor',config.model_dump(mode='json'))]:
+        (tmp_path/f'{name}.json').write_text(json.dumps(value))
+    cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'mount-accessory', 'cage',
+        str(tmp_path/'project.json'), str(source), '--parameters', str(tmp_path/'parameters.json'),
+        '--target', str(tmp_path/'target.json'), '--boss-cylinder', str(tmp_path/'corridor.json')],
+        check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
+    assert json.loads(cli.stdout)['evidence']['boss_cylinder_clearance']['status'] == 'envelope_overlap'
+
+
+@pytest.mark.asyncio
+async def test_missing_boss_is_rejected_before_inspecting_asset(monkeypatch):
+    from bikecraft.catalog_schema import AssetDatum
+    from bikecraft.project_tasks import AccessoryCorridorCheck, SuppliedStep
+    import bikecraft.reference_mount as module
+    document = native_runtime.run('project.new', {'preset':'road'})['document']
+    datum = {'origin_mm':[0,0,0], 'x_axis':[1,0,0], 'y_axis':[0,1,0], 'z_axis':[0,0,1]}
+    parameters = SuppliedStep.model_validate({'metadata':{'sha256':'0'*64, 'unit':'mm',
+        'license_id':'CC0-1.0', 'rights_source_id':'test', 'attribution':'test', 'datum':datum},
+        'expected_size_mm':[40,30,4], 'size_tolerance_mm':.01})
+    async def unexpected(*args):
+        pytest.fail('Asset measurement must not run for a missing boss')
+    monkeypatch.setattr(module, '_measure_supplied_step', unexpected)
+    with pytest.raises(ValueError, match='boss must exist'):
+        await module.mount_supplied_accessory(document, 'cage', parameters, AssetDatum.model_validate(datum), b'',
+            AccessoryCorridorCheck(mount_id='absent', boss_index=1, tool_radius_mm=2, approach_length_mm=40))
+
+    def unresolved(operation, payload):
+        if operation == 'document.normalize':
+            return {'document':document}
+        return {'rows':[{'mount_id':'water', 'boss_index':1, 'insertion_direction':[0,0,-1],
+                         'corridor':{'start_mm':[0,0,0], 'end_mm':[0,0,0], 'radius_mm':2}}]}
+    monkeypatch.setattr(module.native_runtime, 'run', unresolved)
+    with pytest.raises(ValueError, match='no valid resolved approach pose'):
+        await module.mount_supplied_accessory(document, 'cage', parameters, AssetDatum.model_validate(datum), b'',
+            AccessoryCorridorCheck(mount_id='water', boss_index=1, tool_radius_mm=2, approach_length_mm=40))
