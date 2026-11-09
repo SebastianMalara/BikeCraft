@@ -49,6 +49,16 @@ un build, server o test pilota fallito impedisce il marker `PASSED`. Il confront
 usa colori forzati e testo grande emulati, non dimostra annunci di uno screen
 reader né sostituisce la verifica di zoom reale. La funzione rimane opt-in.
 
+### Manicotti del piantone nel pilot Leptos
+
+Nello Studio opt-in Leptos, i due pulsanti esistenti aprono lo stesso editor per
+il manicotto scelto; titolo, aiuto e riferimento distinguono sommità del
+piantone e centro del movimento. Restano disponibili errore e recupero, lock,
+annullamento, cronologia e salvataggio dello Studio. Senza opt-in, o se il
+pilot non è disponibile, entrambi usano l'editor standard. Il confronto mirato
+verifica tastiera, stato, riapertura e documenti equivalenti a 1366 e 390 CSS px
+e con zoom Chrome reale 200%; non è una prova con screen reader.
+
 ### Sterzo conico
 
 Nel gruppo **Tubi e costruzione**, le quote base e foro restano in **Sterzo e giunzioni**. Il diametro esterno in sommità è in **Conicità dello sterzo**, inizialmente chiuso. Il campo vuoto ripristina il cilindro e il testo del controllo esplicita il foro costante. La modifica aggiorna il contorno laterale. Un valore incompatibile riapre il dettaglio, evidenzia il campo e conserva il progetto precedente fino alla correzione. La dima distingue i diametri del progetto da quelli di prova. Il percorso di verifica copre tastiera, reflow, errore, recupero, salvataggio e riapertura.

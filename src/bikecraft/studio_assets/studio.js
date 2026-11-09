@@ -5242,43 +5242,46 @@ retryCore.addEventListener("click", () => {
 });
 startCore();
 
-// Explicit, source-pilot-only opt-in. Ordinary Studio and installed wheels do
-// not supply this module and keep their existing editor.
+// Explicit opt-in for the source pilot or optional pilot wheel. Ordinary
+// Studio and ordinary installed wheels keep their existing editor.
 if (new URLSearchParams(location.search).get("leptos_sleeve") === "1") {
   let observedDocument, observedGeneration, hostRevision = 0, ownEdit = false;
-  const snapshot = () => {
+  const snapshot = key => {
     if (observedDocument !== documentState || observedGeneration !== projectGeneration) {
       observedDocument = documentState; observedGeneration = projectGeneration; hostRevision++;
     }
     return {revision:String(hostRevision),
       ready:Boolean(documentState && coreState === "ready" && previewState === "ready" &&
-        !frameFieldLocked("seat_sleeve") && (!replacing || ownEdit && replacing === 1)),
-      value:lastResult?.effective_geometry?.seat_sleeve ?? null};
+        !frameFieldLocked(key) && (!replacing || ownEdit && replacing === 1)),
+      value:lastResult?.effective_geometry?.[key] ?? null};
   };
   const sleeveErrors = new Map([
     ["Seat sleeve dimensions are out of bounds", "sleeve.dimensions"],
     ["Seat sleeve requires a circular seat tube section", "sleeve.roundOnly"],
     ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
+    ["Seat sleeve must stay on the lower straight segment", "sleeve.lowerFit"],
     ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
   ]);
-  const commit = async (value, expected, signal) => {
+  const commit = async (key, value, expected, signal) => {
+    if (!['seat_sleeve', 'seat_sleeve_lower'].includes(key)) return {ok:false};
     const initial = documentState, generation = projectGeneration;
-    if (!snapshot().ready || snapshot().revision !== expected || signal.aborted) return {ok:false};
+    if (!snapshot(key).ready || snapshot(key).revision !== expected || signal.aborted) return {ok:false};
     let failure;
     const guard = {signal, isCurrent:() => documentState === initial && projectGeneration === generation &&
-      coreState === "ready" && !frameFieldLocked("seat_sleeve") && replacing <= 1};
+      coreState === "ready" && !frameFieldLocked(key) && replacing <= 1};
     ownEdit = true;
     try {
-      const ok = await commitProjectEdit("project.geometry", {changes:{seat_sleeve:value}},
+      const ok = await commitProjectEdit("project.geometry", {changes:{[key]:value}},
         {id:"sleeve.updated"}, undefined, error => {failure=error;}, initial, guard);
       experimentalSleeve?.notify();
-      if (ok) return {ok:true, revision:snapshot().revision};
+      if (ok) return {ok:true, revision:snapshot(key).revision};
       const id = sleeveErrors.get(failure?.message);
       return {ok:false, unavailable:coreState !== "ready", message:id ? text(id) : failure?.message || text("sleeve.notApplied")};
     } finally { ownEdit = false; }
   };
   import("/studio-sleeve-experiment.js").then(({installStudioSleeve}) => installStudioSleeve({
-    entry:$("#seat-sleeve-edit"), snapshot, commit,
+    entries:[{entry:$("#seat-sleeve-edit"),key:"seat_sleeve"},
+      {entry:$("#seat-sleeve-edit-lower"),key:"seat_sleeve_lower"}], snapshot, commit,
     onUnavailable:() => { if (!retryCore.hidden) retryCore.focus(); },
   })).then(adapter => { experimentalSleeve = adapter; document.documentElement.dataset.leptosSleeve = "ready"; }).catch(() => {
     document.documentElement.dataset.leptosSleeve = "unavailable";

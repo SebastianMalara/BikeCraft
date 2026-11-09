@@ -52,7 +52,16 @@ const locales=['it','en','de','es','fr','pt'];
     await entry.press('Enter');await dialog.waitFor();assert.equal(await dialog.getByRole('heading',{name:'Upper seat tube sleeve'}).count(),1);
     await dialog.getByRole('button',{name:'Cancel'}).press('Enter');await dialog.waitFor({state:'hidden'});
   }
-  await page.locator('#lock-frame').press('Enter');await page.waitForFunction(()=>document.querySelector('#lock-frame').getAttribute('aria-pressed')==='true');assert.equal(await entry.isDisabled(),true);
+  const lowerLabels=await page.evaluate(async()=>{const {text}=await import('/i18n.js');return Object.fromEntries(['sleeve.titleLower','sleeve.helpLower','sleeve.datumLower','sleeve.lowerFit'].map(k=>[k,text(k)]));});
+  const lowerEntry=page.locator('#seat-sleeve-edit-lower');await lowerEntry.press('Enter');await dialog.waitFor();
+  assert.equal(await dialog.getByRole('heading',{name:lowerLabels['sleeve.titleLower']}).count(),1);
+  assert.equal(await dialog.locator('#host-sleeve-help').innerText(),lowerLabels['sleeve.helpLower']);
+  await dialog.getByText(labels['sleeve.position'],{exact:true}).press('Enter');
+  assert.equal(await dialog.locator('[name=setback_mm]').evaluate(e=>e.labels[0].innerText),lowerLabels['sleeve.datumLower']);
+  await dialog.locator('[name=length_mm]').fill('300');await dialog.locator('[name=setback_mm]').fill('300');
+  await dialog.getByRole('button',{name:labels['sleeve.apply']}).press('Enter');await dialog.getByRole('alert').filter({hasText:lowerLabels['sleeve.lowerFit']}).waitFor();
+  await dialog.getByRole('button',{name:labels['common.cancel']}).press('Enter');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement?.id==='seat-sleeve-edit-lower');
+  await page.locator('#lock-frame').press('Enter');await page.waitForFunction(()=>document.querySelector('#lock-frame').getAttribute('aria-pressed')==='true');assert.equal(await entry.isDisabled(),true);assert.equal(await lowerEntry.isDisabled(),true);
   if(lang==='it' && !zoom) {
     await page.locator('#lock-frame').press('Enter');await page.waitForFunction(()=>document.querySelector('#lock-frame').getAttribute('aria-pressed')==='false');
     await page.locator('#open-preferences').press('Enter');await page.locator('#preferences-ui-language').selectOption('en');await page.locator('#preferences-save').press('Enter');
@@ -60,8 +69,8 @@ const locales=['it','en','de','es','fr','pt'];
     assert.equal(await dialog.getByRole('heading',{name:'Upper seat tube sleeve'}).count(),1);
     assert.equal(await dialog.getByRole('button',{name:'Apply sleeve'}).count(),1);
     await dialog.getByRole('button',{name:'Cancel'}).press('Enter');await dialog.waitFor({state:'hidden'});
-    await page.locator('#seat-sleeve-edit-lower').press('Enter');const standard=page.locator('#seat-sleeve-dialog');await standard.waitFor();
-    assert.equal(await standard.getByRole('heading',{name:'Lower seat tube sleeve'}).count(),1);
+    await page.locator('#seat-sleeve-edit-lower').press('Enter');const lower=page.locator('dialog.leptos-sleeve-dialog');await lower.waitFor();
+    assert.equal(await lower.getByRole('heading',{name:'Lower seat tube sleeve'}).count(),1);
   }
   assert.deepEqual(errors,[]);await context.close();console.log(`Localized Leptos sleeve ${lang}: ${zoom?'200%':'390px'} passed.`);
  }}finally{if(browser)await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}

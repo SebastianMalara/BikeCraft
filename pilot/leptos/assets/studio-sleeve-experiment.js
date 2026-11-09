@@ -1,9 +1,9 @@
-// Source-pilot-only adapter. Studio owns its project, Worker and history.
+// Opt-in pilot adapter. Studio owns its project, Worker and history.
 import init, {host_mount,host_sync,host_error,host_unmount} from '/pilot-generated.js';
 import {mountSleeveBridge} from '/host-sleeve-bridge.mjs';
 import {bindMessage} from '/i18n.js';
 
-export async function installStudioSleeve({entry, snapshot, commit, onUnavailable}) {
+export async function installStudioSleeve({entries, snapshot, commit, onUnavailable}) {
   await init();
   const dialog=document.createElement('dialog');dialog.className='leptos-sleeve-dialog';
   dialog.setAttribute('aria-labelledby','host-sleeve-title');
@@ -11,16 +11,18 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
   const panel=document.createElement('div');
   const cancel=document.createElement('button');cancel.type='button';bindMessage(cancel,'common.cancel');
   dialog.append(label,panel,cancel);document.body.append(dialog);
-  let bridge, listener, unavailableClose=false, restoreFocus;
+  let bridge, listener, unavailableClose=false, restoreFocus, restoreEntry, activeEntry, activeKey;
   function close() {if(dialog.open) { dialog.close();cleanup(); }}
   function cleanup() {
     bridge?.dispose();bridge=undefined;listener=undefined;
     delete window.__hostSleeveSubmit;
     if(unavailableClose) {unavailableClose=false;onUnavailable();}
-    else if(entry.disabled) {
-      restoreFocus=entry.closest('details')?.querySelector(':scope > summary');
+    else if(activeEntry?.disabled) {
+      restoreEntry=activeEntry;
+      restoreFocus=activeEntry.closest('details')?.querySelector(':scope > summary');
       restoreFocus?.focus();
-    } else entry.focus();
+    } else activeEntry?.focus();
+    activeEntry=undefined;activeKey=undefined;
   }
   dialog.addEventListener('close',()=>{if(!dialog.open && bridge)cleanup();});
   cancel.addEventListener('click',close);
@@ -28,6 +30,11 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
   const intercept=event=>{
     event.stopImmediatePropagation();event.preventDefault();
     if(dialog.open)return;
+    const entry=event.currentTarget;
+    const key=entries.find(item=>item.entry===entry)?.key;
+    if(!key)return;
+    activeEntry=entry;activeKey=key;
+    const side=key==='seat_sleeve_lower'?'Lower':'Upper';
     try {
       host_mount(panel);
       const actions=panel.querySelector('.actions');actions.insertBefore(cancel,actions.querySelector('[type=submit]'));
@@ -35,18 +42,18 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
       const help=panel.querySelector('#host-sleeve-title + p');help.id='host-sleeve-help';
       dialog.setAttribute('aria-describedby',help.id);
       const bindings=[
-        ['#host-sleeve-title','sleeve.titleUpper'],['#host-sleeve-help','sleeve.helpUpper'],
+        ['#host-sleeve-title','sleeve.title'+side],['#host-sleeve-help','sleeve.help'+side],
         ['[name=length_mm]','sleeve.length',true],['[name=wall_mm]','sleeve.wall',true],
-        ['details summary','sleeve.position'],['[name=setback_mm]','sleeve.datumUpper',true],
+        ['details summary','sleeve.position'],['[name=setback_mm]','sleeve.datum'+side,true],
         ['[name=radial_gap_mm]','sleeve.gap',true],['button[type=submit]','sleeve.apply'],
         ['#host-sleeve-remove','sleeve.remove'],
       ];
       for(const [selector,key,parent] of bindings) {
         const node=panel.querySelector(selector);bindMessage(parent ? node.parentElement : node,key);
       }
-      const host={snapshot,subscribe(fn){listener=fn;return ()=>{listener=undefined;};},
+      const host={snapshot:()=>snapshot(key),subscribe(fn){listener=fn;return ()=>{listener=undefined;};},
         async commit(value,expected,signal) {
-          const result=await commit(value,expected,signal);
+          const result=await commit(key,value,expected,signal);
           if(result.unavailable && dialog.open) { unavailableClose=true;close(); }
           return result;
         }};
@@ -82,12 +89,12 @@ export async function installStudioSleeve({entry, snapshot, commit, onUnavailabl
       entry.removeEventListener('click',intercept,true);entry.click();
     }
   };
-  entry.addEventListener('click',intercept,true);
+  for(const {entry} of entries)entry.addEventListener('click',intercept,true);
   return {notify(){
-    if(restoreFocus && !entry.disabled) {
-      if(document.activeElement===restoreFocus)entry.focus();
-      restoreFocus=undefined;
+    if(restoreFocus && !restoreEntry.disabled) {
+      if(document.activeElement===restoreFocus)restoreEntry.focus();
+      restoreFocus=undefined;restoreEntry=undefined;
     }
-    listener?.(snapshot());
+    if(listener)listener(snapshot(activeKey));
   }};
 }

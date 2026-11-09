@@ -326,14 +326,11 @@ durante una richiesta, cambio documento e smontaggio. La prova usa un host
 finto, quindi non dimostra ancora recupero o comportamento transazionale di
 Studio.
 
-Per l'integrazione effettiva occorrono: collegare un componente Leptos montabile
-al controller e a `commitProjectEdit`, usando il documento atteso e i lock reali;
-gestire retry del Worker e cambio progetto senza callback obsolete; riusare
-localizzazione, focus e preferenze; mantenere editor inferiore e fallback JS;
-includere e verificare gli asset nella wheel installata. Verificare con Studio
-reale modifica, annullamento/ripristino, salvataggio/riapertura, lock, errori e
-recupero Worker, cambio progetto e smontaggio durante richieste, tastiera,
-reflow e lingue. Non viene affermata parità o idoneità alla migrazione.
+L'integrazione opt-in nello Studio, descritta più avanti, collega il componente
+a `commitProjectEdit`, usa lock e documento reali, mantiene il fallback JS e
+verifica i percorsi principali; questa prova con host fittizio resta distinta
+e non dimostra da sola il comportamento dello Studio. Non viene affermata
+parità o idoneità alla migrazione.
 
 ### Componente Leptos collegato a un host fittizio
 
@@ -435,11 +432,12 @@ usato nello Studio si collega a questa API.
 
 Dopo il build esplicito del pilot (`python pilot/leptos/build.py`) avviare il
 server sorgente `python pilot/leptos/serve.py` e aprire
-`http://127.0.0.1:8776/?leptos_sleeve=1`. Il pulsante esistente del
-manicotto superiore apre un dialogo sperimentale Leptos nella lingua corrente
-di Studio (italiano, inglese, tedesco, spagnolo, francese o portoghese); quello
-inferiore continua a usare l'editor Studio. Il progetto, i lock, il Worker e
-la cronologia restano quelli di Studio. Annullando si scarta anche una risposta
+`http://127.0.0.1:8776/?leptos_sleeve=1`. I pulsanti esistenti dei manicotti
+superiore e inferiore aprono lo stesso dialogo sperimentale Leptos nella lingua
+corrente di Studio (italiano, inglese, tedesco, spagnolo, francese o portoghese).
+Il riferimento dell'inferiore è il centro del movimento; quello del superiore è
+la sommità del piantone. Il progetto, i lock, il Worker e la cronologia restano
+quelli di Studio. Annullando si scarta anche una risposta
 ancora in arrivo; se il Worker si interrompe, il dialogo si chiude e **Riprova**
 riavvia il motore senza riapplicare automaticamente la modifica.
 
@@ -450,6 +448,8 @@ avviato normalmente non espongono le risorse del pilot.
 
 ```sh
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-browser.cjs
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/both-sleeves.cjs
+node pilot/leptos/host-experiment/both-sleeves.cjs --zoom
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-browser.cjs --large-text
 node pilot/leptos/host-experiment/studio-browser.cjs --zoom
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-fallback.cjs
@@ -470,7 +470,8 @@ reinstallare la wheel nella copia temporanea. Controlla risposta 503, avviso e
 apertura dell'editor standard.
 
 Le prove coprono modifica, annulla, errore, richiesta sospesa, recovery, lock,
-undo/redo, salvataggio/riapertura, rimozione e editor inferiore; anche fallback,
+undo/redo, salvataggio/riapertura, rimozione selettiva e confronto dei due
+manicotti tra editor standard e Leptos; anche fallback,
 390 CSS px, preferenza testo grande, sei lingue e zoom Chrome reale 200%
 in inglese. La prova con Worker sospeso è un test controllato, non una prova
 con screen reader. Questi comandi sono opt-in:

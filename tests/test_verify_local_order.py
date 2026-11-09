@@ -101,6 +101,7 @@ esac
             'pilot/leptos/host-experiment/accessibility.cjs',
             'pilot/leptos/host-experiment/studio-locales.cjs',
             'pilot/leptos/host-experiment/studio-browser.cjs',
+            'pilot/leptos/host-experiment/both-sleeves.cjs',
             'pilot/leptos/host-experiment/studio-fallback.cjs',
         ]
     assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)

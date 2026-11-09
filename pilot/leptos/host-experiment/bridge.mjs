@@ -1,4 +1,4 @@
-// Host-owned upper-sleeve experiment. This module owns no project or Worker.
+// Host-owned sleeve experiment. This module owns no project or Worker.
 // A revision identifies the whole host document, not merely the sleeve.
 export function mountSleeveBridge(host, view) {
   let current = null, pending = null, disposed = false, generation = 0, abort = null;

@@ -143,6 +143,7 @@ if (( with_leptos )); then
   verify leptos-accessibility "$node_bin" pilot/leptos/host-experiment/accessibility.cjs
   verify leptos-locales "$node_bin" pilot/leptos/host-experiment/studio-locales.cjs
   verify leptos-studio "$node_bin" pilot/leptos/host-experiment/studio-browser.cjs
+  verify leptos-both-sleeves "$node_bin" pilot/leptos/host-experiment/both-sleeves.cjs
   verify leptos-fallback "$node_bin" pilot/leptos/host-experiment/studio-fallback.cjs
   kill "$studio" 2>/dev/null || true
   wait "$studio" 2>/dev/null || true

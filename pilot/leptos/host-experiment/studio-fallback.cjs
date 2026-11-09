@@ -12,7 +12,9 @@ const base=process.env.BIKECRAFT_PILOT_URL||'http://127.0.0.1:8776';
   if(mode!=='normal')await page.waitForFunction(()=>document.documentElement.dataset.leptosSleeve==='unavailable');
   await page.locator('#panel-tubes > summary').press('Enter');await page.locator('#tube-member').selectOption('seat_tube');
   await page.locator('#seat-sleeve-entry > summary').press('Enter');await page.locator('#seat-sleeve-edit').press('Enter');
-  await page.locator('#seat-sleeve-dialog').waitFor();assert.equal(await page.locator('#host-sleeve-form').count(),0);
+  const standard=page.locator('#seat-sleeve-dialog');await standard.waitFor();assert.equal(await page.locator('#host-sleeve-form').count(),0);
+  await page.keyboard.press('Escape');await standard.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement?.id==='seat-sleeve-edit');
+  await page.locator('#seat-sleeve-edit-lower').press('Enter');await standard.waitFor();assert.equal(await page.locator('#host-sleeve-form').count(),0);
   if(mode!=='normal'){assert.equal(loaded.length,1);const notice=await page.locator('#seat-sleeve-entry').innerText();assert.match(notice,mode==='missing'?/editor standard/:/standard editor/);}else assert.equal(loaded.length,0);
   await context.close();console.log(`Studio standard fallback: ${mode} passed.`);
  }}finally{await browser.close();}
