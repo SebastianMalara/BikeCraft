@@ -67,3 +67,30 @@ radiali terminali. Non dimostra la parete fra le estremità, la geometria
 normale alla superficie, né la validità di tubi curvi o loft ovali. L'area
 faccia restituita dal backend è registrata separatamente e non usata come
 prova: in una fixture era 110,306 mm² contro 115,597 mm² calcolati dai raggi.
+
+### Sezione interna CAD su copia
+
+Dopo una generazione verificata, `bikecraft tube-interior-check CARTELLA --tube
+top_tube --fraction 0.25` (o MCP `tube_interior_check`) controlla una singola
+sezione perpendicolare interna, al 5–95% della lunghezza sviluppata del tubo.
+Sono ammessi solo tubi tondi personalizzati rettilinei a rastremazione esterna
+lineare, senza tagli o asole; scegliere `top_tube`, `down_tube` o `seat_tube`.
+Il fascicolo sorgente, il suo manifesto e i corpi riaperti devono superare i
+controlli d'integrità e provenire dallo stesso backend CAD. Le impronte non sono
+una firma che attesti chi ha prodotto il fascicolo.
+
+La verifica copia nativo e STEP in una cartella temporanea, apre ogni copia in
+un processo CAD isolato e divide il corpo sul piano scelto; non modifica né salva
+il fascicolo originale. Entrambe le metà devono essere chiuse e avere una shell.
+Su ciascuna, i due bordi circolari della sezione sono controllati su centro,
+asse, raggio e copertura completa, con tolleranza 0,001 mm per raggio; lo
+spessore radiale nominale riportato è quindi verificato entro 0,002 mm. I due
+lati sono controllati con normali opposte. Eventuali errori o avvisi del taglio
+rendono la prova non valida. L'area restituita dal backend è riportata solo come
+dato diagnostico e non usata come prova, data la discrepanza già osservata.
+
+È una prova alla sola stazione scelta e dopo un taglio temporaneo del kernel:
+non certifica la parete minima fra le stazioni, i raccordi curvi o ovali, la
+parete normale alla superficie, l'assenza generale di auto-intersezioni o la
+resistenza. Se il taglio non è verificabile il controllo fallisce, senza
+sostituire un risultato stimato.

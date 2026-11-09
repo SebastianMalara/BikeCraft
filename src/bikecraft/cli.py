@@ -193,6 +193,10 @@ def _main():
     p.add_argument('--chainline', choices=['active', 'mean'], help='Include chainline dimensions in a top SVG')
     p.add_argument('--format',choices=['svg','dxf','png','jpg','bmp'],default='svg')
     p.add_argument('--width-px',type=int,help='Raster image width (default 1600)')
+    p=sub.add_parser('tube-interior-check',help='Verify a tapered tube section on temporary CAD copies')
+    p.add_argument('bundle',type=Path)
+    p.add_argument('--tube',choices=['top_tube','down_tube','seat_tube'],required=True)
+    p.add_argument('--fraction',type=float,default=.5)
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
     p=sub.add_parser('new',help='Create a generic project as JSON')
@@ -467,6 +471,10 @@ def _main():
         from .reference_engine import operation_schemas
         print(json.dumps({'contract_version':1,'request':CoreRequest.model_json_schema(),
                           'response':CoreResponse.model_json_schema(),'operations':operation_schemas()},indent=2))
+        return
+    if args.command=='tube-interior-check':
+        from .tube_interior import verify_tube_interior
+        print(json.dumps(asyncio.run(verify_tube_interior(args.bundle,args.tube,args.fraction)),indent=2,allow_nan=False))
         return
     if args.command=='studio':
         from .studio import serve

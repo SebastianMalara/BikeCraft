@@ -123,6 +123,9 @@ async def test_end_section_witness_rejects_missing_or_wrong_rim():
         return {'items':[measurements[args['items'][0]['index']]]}
     result = await verify_round_end_sections(call,'test',tube)
     assert [row['wall_mm'] for row in result] == pytest.approx([1,2])
+    # A split can expose exact circular arcs rather than whole circles.
+    measurements[0]['round'] = 'arc'
+    assert (await verify_round_end_sections(call,'test',tube))[0]['passed']
     measurements[0]['radius'] += .2
     with pytest.raises(ValueError,match='not the expected circle'):
         await verify_round_end_sections(call,'test',tube)

@@ -1137,6 +1137,14 @@ def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
     return {'view':view,'svg':native_runtime.preview(document.model_dump(mode='json'),view)['svg']}
 
 @mcp.tool()
+async def tube_interior_check(bundle: str, role: Literal['top_tube','down_tube','seat_tube'],
+                              fraction: float = .5) -> dict:
+    """Check one section of a verified CAD bundle using isolated native and STEP copies."""
+    from .tube_interior import verify_tube_interior
+    return await verify_tube_interior(Path(bundle),role,fraction)
+
+
+@mcp.tool()
 async def assembly_build(document: AssemblyDocument, miter_joints: MiterJoints | None = None) -> dict:
     """Export a new SolidCraft and STEP assembly with dimensional checks."""
     return await build_assembly(document, miter_joints=miter_joints)

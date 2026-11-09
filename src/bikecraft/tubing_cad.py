@@ -261,7 +261,7 @@ async def verify_round_end_sections(call, body, tube):
                 result = await call('measure', {'items':[{'type':'edge','body':body,
                                                           'index':edge['index'],'point':edge['mid']}]})
                 item = result['items'][0]
-                if (item.get('round') != 'circle' or abs(item['radius']-radius) > tolerance
+                if (item.get('round') not in ('circle', 'arc') or abs(item['radius']-radius) > tolerance
                         or norm(sub(item['center'],center)) > tolerance
                         or abs(norm(item['axis'])-1) > 1e-6
                         or abs(dot(item['axis'],axis)) < 1-1e-6):
