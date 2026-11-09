@@ -46,6 +46,10 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 
 ## Ultimi incrementi verificabili in BikeCraft
 
+- **#18.** L’audit axe ha passato 22 stati. Chrome al 200% ha verificato il raddoppio di testo e icona del pulsante campione, senza scorrimento orizzontale. Il rapporto dei collegamenti è stato provato da tastiera e con Orca nelle condizioni documentate. [Prove di accessibilità](studio-ux.md#riscontro-dopo-la-correzione-degli-annunci)
+- **#21.** Studio apre una finestra del disegno in sola lettura che segue vista, zoom e revisione dell’istanza di origine. La prova Chrome usa due progetti separati e verifica blocco, chiusura e ripristino. [Vista separata](studio-preferences.md)
+- **#14.** Il controllo Post Mount verifica anche il filetto completo dei due fori anteriori dichiarati, minimo 12 mm per foro per la configurazione SRAM della forcella. [Freni a disco](disc-brake-assembly.md)
+
 - **#6.** La libreria salva e riapplica un preset per la coppia di piastre forcellino posteriore. Copia lunghezza, altezza e spessore. Asse, slider e riferimenti di montaggio restano quelli del progetto ricevente. [Libreria componenti](component-library.md)
 - **#14.** CLI e MCP controllano la profondità del filetto completo di entrambi i fori anteriori Flat Mount con staffa. Lo studio anteriore Flat Thru distingue la larghezza totale della cava dalla distanza fra le pareti. Le misure devono essere dichiarate con il relativo intervallo. [Freni a disco](disc-brake-assembly.md)
 - **#20.** Un tubo aggiuntivo può usare come riferimento la mezzeria nominale di un fodero basso sinistro dichiarato e diritto. Una fixture con due tubi principali assenti verifica un telaio aperto, con un secondo rinforzo che dipende dal primo. [Fixture](../../examples/open-branched-frame-study.json)
