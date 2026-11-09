@@ -182,3 +182,93 @@ def section_envelope(tube):
                     lower[axis] = min(lower[axis], value)
                     upper[axis] = max(upper[axis], value)
     return {'min': lower, 'max': upper}
+
+
+async def verify_round_end_sections(call, body, tube):
+    """Check the two planar annuli of a straight tapered round CAD body.
+
+    Uses the backend's exact planar faces and measured circular edges. This is
+    only an end-section witness; it does not certify the surfaces between ends.
+    """
+    from .geometry import cross, norm, sub, unit
+
+    if round_taper_profile(tube) is None:
+        raise ValueError('End-section checks require straight round tapered stock')
+    start, end = tube['path']['points']
+    axis = unit(sub(end, start))
+    # The datum need only be perpendicular; it defines angular coordinates.
+    basis = unit(cross(axis, [0., 1., 0.] if abs(axis[1]) < .9 else [1., 0., 0.]))
+    other = cross(axis, basis)
+    tolerance = .001
+    topology = await call('body_topology', {'body':body, 'faces':'all'})
+
+    def dot(a, b):
+        return sum(x*y for x,y in zip(a,b))
+
+    def matches(point, center, radius):
+        delta = sub(point,center)
+        return abs(dot(delta,axis)) <= tolerance and abs(norm(delta)-radius) <= tolerance
+
+    def angular_coverage(edges, center):
+        spans = []
+        for edge in edges:
+            def angle(point):
+                delta = sub(point,center)
+                return math.atan2(dot(delta,other), dot(delta,basis)) % math.tau
+            a,m,b = (angle(edge[key]) for key in ('start','mid','end'))
+            forward = (b-a) % math.tau
+            if forward < 1e-9 and abs((m-a) % math.tau) > 1e-6:
+                spans.append((0.,math.tau))
+                continue
+            if (m-a) % math.tau > forward + 1e-8:
+                a,b = b,a
+                forward = (b-a) % math.tau
+            last = a + forward
+            spans.append((a,min(last,math.tau)))
+            if last > math.tau:
+                spans.append((0.,last-math.tau))
+        spans.sort()
+        covered = 0.
+        for lo,hi in spans:
+            if lo > covered + 1e-5:
+                return False
+            covered = max(covered,hi)
+        return covered >= math.tau-1e-5
+
+    reports = []
+    for index, (center, station, sign) in enumerate(zip((start,end),
+            (tube['stations'][0],tube['stations'][-1]),(-1.,1.))):
+        section = station['section']
+        outer = section['width_mm']/2
+        inner = outer-section['wall_mm']
+        expected_area = math.pi*(outer*outer-inner*inner)
+        faces = [face for face in topology['faces'] if face.get('exact') is True
+                 and face.get('plane_normal') is not None
+                 and dot(face['plane_normal'],axis)*sign > 1-1e-6
+                 and norm(sub(face['centroid'],center)) <= tolerance
+                 and abs(dot(sub(face['point'],center),axis)) <= tolerance
+                 and inner-tolerance <= norm(sub(face['point'],center)) <= outer+tolerance
+                 and face['area'] > 0]
+        if len(faces) != 1:
+            raise ValueError(f'{body}: end {index} lacks the expected planar annulus')
+        radii_report = []
+        for radius in (inner,outer):
+            edges = [edge for edge in topology['edges']
+                     if all(matches(edge[key],center,radius) for key in ('start','mid','end'))]
+            if not edges or not angular_coverage(edges,center):
+                raise ValueError(f'{body}: end {index} lacks a complete matching rim')
+            for edge in edges:
+                result = await call('measure', {'items':[{'type':'edge','body':body,
+                                                          'index':edge['index'],'point':edge['mid']}]})
+                item = result['items'][0]
+                if (item.get('round') != 'circle' or abs(item['radius']-radius) > tolerance
+                        or norm(sub(item['center'],center)) > tolerance
+                        or abs(norm(item['axis'])-1) > 1e-6
+                        or abs(dot(item['axis'],axis)) < 1-1e-6):
+                    raise ValueError(f'{body}: end {index} rim is not the expected circle')
+            radii_report.append(radius)
+        reports.append({'end':index,'center_mm':center,'inner_radius_mm':radii_report[0],
+                        'outer_radius_mm':radii_report[1], 'wall_mm':outer-inner,
+                        'analytic_section_area_mm2':expected_area, 'measured_face_area_mm2':faces[0]['area'],
+                        'tolerance_mm':tolerance,'passed':True})
+    return reports

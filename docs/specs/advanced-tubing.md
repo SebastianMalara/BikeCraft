@@ -56,3 +56,14 @@ Le sezioni arrotondate usano quattro linee e quattro archi esatti per ogni conto
 Il loft conserva i cambi di pendenza dello spessore con intervalli uniti e seleziona esplicitamente la regione anulare. I profili vengono costruiti in coordinate locali e collocati con un unico movimento rigido; le revisioni a topologia invariata conservano e verificano gli identificativi delle feature, incluso il movimento. Le verifiche confrontano volumi e ingombri, richiedono corpo chiuso con una sola shell e riaprono i file nativi e STEP. Una sola shell è una condizione necessaria, non una prova completa della forma interna. Per esempio, un ovale cavo rastremato ha prodotto 20734,342 mm³ nativi e 20734,340 mm³ in STEP, contro 20734,512 mm³ analitici. Un rettangolo arrotondato diritto con spessore variabile ha prodotto 99303,949 mm³ contro 99309,702 mm³ analitici; un profilo aero rastremato ha prodotto 19339,904 mm³ contro 19344,772 mm³ integrati indipendentemente. Questi casi isolati non certificano tutte le curve o la fabbricabilità. Le verifiche automatiche sono in [test indipendenti](../../tests/test_advanced_tubing_acceptance.py) e [test CAD](../../tests/test_tubing_cad.py).
 
 L’esempio [advanced-tubing.json](../../examples/advanced-tubing.json) è riapribile nello Studio. La prova reale browser–HTTP–CAD ha generato e revisionato nove solidi, preservando le nove feature produttrici e i file della sorgente byte per byte; orientamento dell’orizzontale 30°→45° e dell’obliquo 0°→10°. I tre tubi custom hanno superato il controllo di volume entro lo 0,1%, insieme alle riaperture native e STEP.
+
+Per i tubi tondi rettilinei con diametro esterno rastremato linearmente e
+senza sgolature o aperture cavo, il fascicolo CAD verifica anche entrambe le
+sezioni terminali prima del salvataggio e dopo la riapertura nativa e STEP.
+Riconosce la faccia piana e controlla che i bordi interni ed esterni siano
+cerchi completi sul centro e asse attesi; misura ogni arco e confronta i raggi
+con le stazioni tagliate entro 0,001 mm. Il rapporto registra gli spessori
+radiali terminali. Non dimostra la parete fra le estremità, la geometria
+normale alla superficie, né la validità di tubi curvi o loft ovali. L'area
+faccia restituita dal backend è registrata separatamente e non usata come
+prova: in una fixture era 110,306 mm² contro 115,597 mm² calcolati dai raggi.

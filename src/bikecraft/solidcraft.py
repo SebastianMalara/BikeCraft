@@ -1176,6 +1176,14 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                 'relative_error':relative_error,'tolerance':.001,'closed':True,'passed':True})
                     checks.extend(validate_custom_tubes(plan['geometry'], measurements, excluded=miter_cuts))
+                    round_end_tubes = {tubing_cad.body_name(role):tube
+                        for role,tube in (plan['geometry'].get('tubing') or {}).items()
+                        if role not in miter_cuts and role not in plan.get('cable_port_cuts', {})
+                        and tubing_cad.round_taper_profile(tube) is not None}
+                    for check in checks:
+                        if check['body'] in round_end_tubes:
+                            check['round_end_sections'] = await tubing_cad.verify_round_end_sections(
+                                call, check['body'], round_end_tubes[check['body']])
                     sleeves = set(('seat_sleeve', 'seat_sleeve_lower')).intersection(plan['geometry'])
                     for name in sorted(sleeves):
                         checks.append(validate_seat_sleeve(name, plan['geometry'][name], measurements))
@@ -1232,6 +1240,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             single_shell_bodies=single_shell_bodies, miter_bounds=miter_bounds,
                             volume_proofs=volume_proofs)
                         for check in roundtrip['body_checks']:
+                            if check['body'] in round_end_tubes:
+                                check['round_end_sections'] = await tubing_cad.verify_round_end_sections(
+                                    call, check['step_body'], round_end_tubes[check['body']])
                             miters = miter_cuts.get(check['body'])
                             if miters:
                                 topology = await miters_cad.topology_for_cuts(call, check['step_body'], miters)
