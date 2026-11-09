@@ -376,6 +376,9 @@ def _main():
     p=sub.add_parser('mass-properties',help='Add or edit declared mass records')
     p.add_argument('spec',type=Path)
     p.add_argument('--changes',type=json.loads,default={})
+    p=sub.add_parser('front-stack-check',help='Report axial steerer reach and request missing headset measurements')
+    p.add_argument('spec',type=Path)
+    p.add_argument('--measurements',type=json.loads,help='JSON with measured lower/upper headset stack and available steerer')
     p=sub.add_parser('geometry',help='Edit geometry and persistent constraints atomically')
     p.add_argument('spec',type=Path)
     p.add_argument('--mode')
@@ -570,6 +573,10 @@ def _main():
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']
+    elif args.command=='front-stack-check':
+        from .front_stack import FrontStackMeasurements, check_front_stack
+        measurements = FrontStackMeasurements.model_validate(args.measurements) if args.measurements is not None else None
+        result = check_front_stack(json.loads(args.spec.read_text()), measurements)
     elif args.command=='geometry':
         payload = {'document':json.loads(args.spec.read_text()),'changes':args.changes,
                    'mode':args.mode,'values':args.values,'constraints':args.constraints}

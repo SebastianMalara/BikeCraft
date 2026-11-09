@@ -21,6 +21,7 @@ from .brake_evidence import (
     is_fork_hole_dimensions, post_mount_complete_thread_depth,
 )
 from .project_archive import ProjectArchive
+from .front_stack import FrontStackMeasurements, check_front_stack
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
 from .reference_mount import ReferenceTarget, mount_catalog_reference, mount_supplied_yoke
 from . import native_runtime
@@ -558,6 +559,16 @@ def component_asset_verify(content_base64: str, metadata: dict) -> dict:
     from .asset_verification import verify_asset_bytes
     data = _supplied_bytes(content_base64)
     return verify_asset_bytes(data, metadata)
+
+
+@mcp.tool()
+def front_stack_check(document: dict, measurements: FrontStackMeasurements | None = None) -> dict:
+    """Report axial steerer reach to the modeled stem top and request missing measurements.
+
+    Declare the two actual headset stacks and the available steerer measured
+    from the crown-race seat to its end. The report does not set a cut length.
+    """
+    return check_front_stack(document, measurements)
 
 
 @mcp.tool()

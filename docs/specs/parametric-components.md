@@ -55,6 +55,47 @@ Nella prima PR gli assi e la posa del telaio provengono da `geometry.solve()`. L
 
 A valle della posa in coordinate telaio, si calcola l'assetto a terra dalle due circonferenze esterne risolte. Si applica l'assetto all'intero assieme e si registra il sistema di coordinate della vista o dell'export. Per la prima PR usare la posa telaio come default CAD, conservando la possibilità di una vista a terra. Le viste tecniche con BB come origine e le quote a terra devono essere identificabili.
 
+### Sviluppo assiale fino alla sommità dell’attacco
+
+Con forcella e cockpit montati, `bikecraft front-stack-check progetto.json`
+e MCP `front_stack_check` riportano la distanza assiale nominale
+dalla sede della pista inferiore alla sommità del morsetto
+dell’attacco. Il rapporto usa i datum e i solidi risolti. Tiene
+separati i valori del modello dalle misure reali.
+
+```sh
+bikecraft front-stack-check progetto.json \
+  --measurements '{"lower_headset_stack_mm":11,"upper_headset_stack_mm":8,"available_steerer_mm":239}'
+```
+
+Misura lungo l’asse sterzo. Lo stack inferiore va dalla sede
+della pista alla faccia inferiore del tubo sterzo, quello
+superiore dalla faccia superiore del tubo alla sommità del
+coperchio montato. La lunghezza disponibile va dalla stessa sede
+inferiore alla punta del cannotto reale. Le misure di esempio
+sono sintetiche. Se manca una misura, `measurements_requested`
+la identifica e l’esito resta `unknown`. I valori del modello
+possono essere ipotesi, anche se numerici. Lo studio confronta
+la lunghezza disponibile con gli stack misurati e le lunghezze
+del tubo sterzo, dei distanziali sotto l’attacco e del morsetto
+prese dal progetto. Non modifica il progetto.
+
+La prova geometrica usa un assieme gravel generico con i
+valori 410 mm asse-corona e 53 mm di offset pubblicati per
+SEIDO MGV 410. Il modello interpreta 410 mm come distanza
+rettilinea. Aggiunge attacco generico da 40 mm a +6° e
+30 mm di distanziali sotto l’attacco. L’anteprima risolve
+242 mm fino alla sommità del morsetto con gli stack nominali
+12 e 10 mm. La prova CAD riapre il nativo e lo STEP e misura
+gli inviluppi cilindrici di attacco e distanziale. Gli stack
+di un Cane Creek ZS specifico rimangono misure richieste.
+La lunghezza cannotto pubblicata da SEIDO non entra nel
+calcolo senza un datum di misura dichiarato. Il rapporto
+non fornisce una quota di taglio né verifica serraggio, precarico,
+profilo rastremato, compatibilità o confronto fotografico.
+[Scheda SEIDO](https://www.seido-components.com/products/mgv-fork) ·
+[Prova](../../tests/test_front_stack.py)
+
 ### Coordinate pilotanti del manubrio
 
 Con forcella e cockpit montati, **Geometria telaio → Posizione → Modalità e quote calcolate → Manubrio dal BB** usa il centro del morsetto manubrio come riferimento. X è verso l’anteriore, Z verso l’alto nel riferimento telaio, con origine al centro del BB. Le due quote restano fisse al variare dell’angolo sterzo, dell’altezza della serie sterzo superiore, degli spessori e della posa dell’attacco. Il core sottrae l’offset del morsetto dalle coordinate impostate e ricava reach e stack.
