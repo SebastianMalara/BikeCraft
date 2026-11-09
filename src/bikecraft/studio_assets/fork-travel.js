@@ -53,14 +53,28 @@ function scene(svg, report) {
   };
 }
 
-export function bindForkTravel({entry, dialog, current, request}) {
+export function bindForkTravel({entry, dialog, current, request, requestDomain}) {
   const get = (name) => dialog.querySelector("#fork-travel-" + name);
   const slider = get("slider");
   const play = get("play");
   const form = get("form");
   const status = get("status");
   const retry = get("retry");
-  let report, drawPose, playback, paused = false, sequence = 0;
+  const domain = id => dialog.querySelector("#fork-domain-" + id);
+  const domainForm = domain("form"), domainStatus = domain("status"), domainResult = domain("result");
+  let report, drawPose, playback, paused = false, sequence = 0, domainSequence = 0;
+  let busy = false, queuedFixed = false, domainSnapshot, fixedSnapshot;
+  function syncBusy() {
+    get("run").disabled = busy;
+    domain("run").disabled = busy;
+    retry.disabled = busy;
+  }
+  function invalidateDomain(message = "") {
+    domainSequence++;
+    domainResult.hidden = true;
+    domainStatus.textContent = message ? text(message) : "";
+    domainSnapshot = undefined;
+  }
 
   function select(index) {
     slider.value = index;
@@ -86,17 +100,20 @@ export function bindForkTravel({entry, dialog, current, request}) {
   }
 
   async function run() {
+    if (busy) { queuedFixed = true; return; }
     stop();
     const previous = report?.samples[slider.valueAsNumber]?.compression_mm;
     const ticket = ++sequence;
-    get("run").disabled = true;
+    fixedSnapshot = JSON.stringify(current());
+    busy = true;
+    syncBusy();
     retry.hidden = true;
     get("result").hidden = true;
     status.textContent = text("fork-travel.calculating");
     try {
       const next = await request({document: current(), max_step_mm: get("step").valueAsNumber,
         tolerance_mm: get("tolerance").valueAsNumber, steering_angle_deg:get("angle").valueAsNumber});
-      if (ticket !== sequence || !dialog.open) return;
+      if (ticket !== sequence || !dialog.open || fixedSnapshot !== JSON.stringify(current())) return;
       report = next;
       drawPose = scene(get("plot"), report);
       get("profile").hidden = report.down_tube.basis === "straight_ellipse";
@@ -135,9 +152,62 @@ export function bindForkTravel({entry, dialog, current, request}) {
       status.textContent = error.message;
       retry.hidden = false;
     } finally {
-      if (ticket === sequence) get("run").disabled = false;
+      busy = false;
+      syncBusy();
+      if (queuedFixed && dialog.open) { queuedFixed = false; run(); }
     }
   }
+
+  async function runDomain() {
+    if (busy || !domainForm.reportValidity()) return;
+    const from = domain("from").valueAsNumber, to = domain("to").valueAsNumber;
+    if (from >= to) {
+      domainStatus.textContent = text("forkDomain.badRange");
+      domain("from").focus();
+      return;
+    }
+    invalidateDomain();
+    const ticket = ++domainSequence;
+    const project = structuredClone(current());
+    domainSnapshot = JSON.stringify(project);
+    busy = true;
+    syncBusy();
+    domainStatus.textContent = text("forkDomain.calculating");
+    try {
+      const result = await requestDomain({document:project, from_deg:from, to_deg:to,
+        max_step_deg:domain("angle-step").valueAsNumber, max_step_mm:domain("travel-step").valueAsNumber,
+        tolerance_mm:domain("tolerance").valueAsNumber});
+      if (ticket !== domainSequence || !dialog.open || domainSnapshot !== JSON.stringify(current())) return;
+      domain("interval").textContent = text("forkDomain.interval", {from:number(result.from_deg),
+        to:number(result.to_deg), travel:number(result.travel_mm)});
+      const rows = [["tire_to_down_tube", result.tire_to_down_tube], ["crown_to_tire", result.crown_to_tire]];
+      domain("summary").replaceChildren(...rows.map(([pair, row]) => {
+        const item = document.createElement("li");
+        item.textContent = text("steering.poseRow", {part:text("steering.part." + pair), range:formatClearanceRange(row)});
+        return item;
+      }));
+      const worst = result.tire_to_down_tube;
+      domain("worst").textContent = text("forkDomain.worst", {angle:number(worst.worst_angle_deg),
+        compression:number(worst.worst_compression_mm)});
+      domainResult.hidden = false;
+      domainStatus.textContent = text("forkDomain.complete", {count:number(result.angles.length * result.compression_samples_mm.length, 0)});
+    } catch (error) {
+      if (ticket !== domainSequence || !dialog.open) return;
+      domainStatus.textContent = error.message?.includes("exceeds 256 poses")
+        ? text("forkDomain.tooMany") : text("forkDomain.failed");
+    } finally {
+      busy = false;
+      syncBusy();
+      if (queuedFixed && dialog.open) { queuedFixed = false; run(); }
+    }
+  }
+  domainForm.addEventListener("submit", event => { event.preventDefault(); runDomain(); });
+  domainForm.addEventListener("input", () => invalidateDomain("forkDomain.changed"));
+  form.addEventListener("input", () => {
+    sequence++;
+    stop();
+    status.textContent = text("forkDomain.changed");
+  });
 
   slider.addEventListener("input", () => {
     stop();
@@ -158,7 +228,11 @@ export function bindForkTravel({entry, dialog, current, request}) {
   });
   entry.addEventListener("click", () => {
     report = undefined;
+    get("result").hidden = true;
+    retry.hidden = true;
     get("settings").open = false;
+    get("domain").open = false;
+    invalidateDomain();
     dialog.showModal();
     get("title").focus();
     if (form.checkValidity()) run();
@@ -176,11 +250,23 @@ export function bindForkTravel({entry, dialog, current, request}) {
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     sequence++;
+    invalidateDomain();
+    queuedFixed = false;
+    fixedSnapshot = undefined;
     stop();
+    if (!entry.disabled) entry.focus();
   });
   return {
     setReady(ready) {
+      if (dialog.open && domainSnapshot && domainSnapshot !== JSON.stringify(current())) invalidateDomain("forkDomain.projectChanged");
+      if (dialog.open && fixedSnapshot && fixedSnapshot !== JSON.stringify(current())) {
+        sequence++;
+        fixedSnapshot = undefined;
+        stop();
+        status.textContent = text("forkDomain.projectChanged");
+      }
       entry.hidden = !current()?.front_end?.suspension;
       entry.disabled = !ready || entry.hidden;
     },

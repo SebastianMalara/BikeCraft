@@ -1137,6 +1137,27 @@
         <button id="fork-travel-run" type="submit" data-l10n="fork-travel.run">Ricalcola</button>
       </form>
     </details>
+    <details class="advanced-controls" id="fork-travel-domain">
+      <summary data-l10n="forkDomain.heading">Intervallo di sterzo e compressione</summary>
+      <p data-l10n="forkDomain.help">Verifica l’intera corsa su un intervallo di angoli, separatamente dal risultato a sterzo fisso.</p>
+      <form id="fork-domain-form">
+        <div class="input-grid">
+          <label data-l10n="forkDomain.from">Da (°)<input id="fork-domain-from" type="number" min="-110" max="110" step="any" value="-30" required></label>
+          <label data-l10n="forkDomain.to">A (°)<input id="fork-domain-to" type="number" min="-110" max="110" step="any" value="30" required></label>
+          <label data-l10n="forkDomain.angleStep">Passo angolare massimo (°)<input id="fork-domain-angle-step" type="number" min="5" max="35" step="any" value="15" required></label>
+          <label data-l10n="forkDomain.travelStep">Passo massimo di compressione (mm)<input id="fork-domain-travel-step" type="number" min="2.5" max="25" step="any" value="10" required></label>
+          <label data-l10n="fork-travel.tolerance">Tolleranza richiesta (mm)<input id="fork-domain-tolerance" type="number" min="0.2" max="5" step="any" value="1" required></label>
+        </div>
+        <button id="fork-domain-run" type="submit" data-l10n="forkDomain.run">Analizza intervallo</button>
+      </form>
+      <p id="fork-domain-status" role="status"></p>
+      <section id="fork-domain-result" hidden>
+        <h3 data-l10n="forkDomain.result">Esito su sterzo e compressione</h3>
+        <p id="fork-domain-interval"></p><ul id="fork-domain-summary"></ul>
+        <p id="fork-domain-worst"></p>
+      </section>
+      <p data-l10n="forkDomain.scope">Solo gomma, obliquo e corona modellati. Parafanghi, foderi, accessori, deformazioni e contatti reali non sono valutati.</p>
+    </details>
     <p data-l10n="fork-travel.scope">Gli ingombri sono quelli del progetto. Ricalcola per verificare un altro angolo di sterzo.</p>
     <div class="actions">
       <button id="fork-travel-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>

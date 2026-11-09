@@ -1060,6 +1060,14 @@ forkTravelEntry.type = "button";
 bindMessage(forkTravelEntry, "front.travelStudy");
 const forkTravel = bindForkTravel({
   entry: forkTravelEntry, dialog: $("#fork-travel-dialog"), current: () => documentState,
+  requestDomain: async (payload) => {
+    try {
+      return await core.request(++revision, {operation: "project.fork_steering_envelope", payload, resultOnly: true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.fork_travel", payload, resultOnly: true});
