@@ -1,6 +1,6 @@
 # Topologia del telaio e tubi aggiuntivi
 
-In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, foderi dichiarati diritti, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite; per ogni fodero dichiarato è richiesto un asse diritto. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
+In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, foderi dichiarati, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue la lunghezza sviluppata dell’asse risolto dell’ospite, inclusi gli archi dei foderi dichiarati. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
 
 Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per dimostrare che l’ordine dei membri non governa la risoluzione. [Progetto concatenato](../../examples/chained-reinforcement-study.json)
 
@@ -141,14 +141,15 @@ che questa nuova operazione richiede il core nativo o WASM.
 ### Asse di un fodero dichiarato
 
 L'ospite `rear_chain_left` richiede un carro dichiarato con fodero basso
-sinistro diritto; 0 è il suo inizio presso il movimento, 1 la sua estremità
+sinistro; 0 è il suo inizio presso il movimento, 1 la sua estremità
 presso il forcellino. La frazione segue la centrolinea nominale del corpo
 modellato, non la superficie, un contatto fisico o una saldatura. La rimozione
-del carro e l'introduzione di pieghe richiedono prima di riassegnare l'ospite.
+del carro richiede di riassegnare prima l’ospite. Una modifica delle pieghe
+sposta l’attacco lungo l’asse sviluppato del fodero.
 `rear_axle` resta disponibile come riferimento astratto distinto.
 
 Sono disponibili anche `rear_chain_drive`, `rear_seat_left` e `rear_seat_drive`:
-ciascuno richiede il proprio fodero dichiarato rettilineo. Per i foderi alti,
+ciascuno richiede il proprio fodero dichiarato. Per i foderi alti,
 0 è l'estremità presso il piantone e 1 quella presso il forcellino. Il rapporto
 di connettività registra l'attacco nominale al corpo corrispondente. La
 [fixture mixte bilaterale](../../examples/mixte-rear-stay-study.json) collega
@@ -267,7 +268,7 @@ I tubi che usano `joint:nodo` seguono quella posizione quando cambia l'ospite.
 La dichiarazione connette nominalmente il membro e i tubi nel rapporto di
 connettività; il nodo resta sulla centrolinea e non prova contatto, taglio o
 saldatura. Non è ammesso `rear_axle`, che resta un datum astratto. Gli ospiti
-posteriori devono essere foderi dichiarati diritti; ospiti mancanti, omessi
+posteriori devono essere foderi dichiarati; ospiti mancanti, omessi
 o dipendenze cicliche sono respinti atomicamente.
 
 La [fixture mixte](../../examples/mixte-hosted-joint-study.json) collega due
@@ -276,7 +277,12 @@ fa seguire due tubi allo stesso nodo sul tubo portante; il controllo del
 percorso beam usa quella connessione. Entrambe sono state costruite in CAD e
 riaperte in nativo e STEP. Un [testimone FreeCAD](../harnesses/hosted-joint-freecad.py)
 misura indipendentemente cilindri e sovrapposizioni grezze; queste non sono
-giunti realizzati. Il grafo resta limitato agli ospiti supportati e non è
+giunti realizzati. La [fixture con fodero curvo](../../examples/mixte-curved-host-study.json)
+collega due membri alla metà sviluppata del fodero basso sinistro, in un
+raccordo tridimensionale. Le prove misurano il punto con una rotazione
+indipendente attorno all’asse dell’arco e verificano il collegamento nel
+grafo nominale. La build del provino riapre nativo e STEP e verifica
+ingombri e volumi dei membri aggiuntivi. Il grafo resta limitato agli ospiti supportati e non è
 ancora un grafo generale di giunzioni fisiche.
 
 Su macOS con FreeCAD installato, dopo la build sostituire `CARTELLA` con la

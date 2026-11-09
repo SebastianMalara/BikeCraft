@@ -91,6 +91,9 @@ def main():
         {'fraction':.5, 'offset_y_mm':10, 'offset_z_mm':0, 'radius_mm':60},
     ]
     add('rear-chain-host-bent', 'frame.solve', {'document':bent_rear_host})
+    curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
+    add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
+    add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
@@ -1529,8 +1532,8 @@ def main():
         expected_link = {f'extra_tube_longherone-{side}', f'rear_chain_{side}'}
         if not any({link['a'], link['b']} == expected_link for link in mixte_links):
             raise RuntimeError('The mixte is missing its declared rear host on the ' + side + ' side')
-    if any(by_label[label]['ok'] for label in ('rear-chain-host-missing','rear-chain-host-bent')):
-        raise RuntimeError('The rear-chain host accepted missing or bent geometry')
+    if by_label['rear-chain-host-missing']['ok'] or not by_label['rear-chain-host-bent']['ok']:
+        raise RuntimeError('Rear-chain host must reject missing geometry and follow declared bends')
     if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:
         raise RuntimeError('Removing the down tube accepted an automatic frame bag')
     for label in ('library-suspension-preserve', 'library-suspension-extract', 'library-suspension-replace-binding'):

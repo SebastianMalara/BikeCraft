@@ -260,22 +260,14 @@ impl FrameTopology {
                     "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"
                 ) {
                     let stay = anchor.tube.strip_prefix("rear_").expect("known host");
-                    let segments = frame["rear_triangle"]["stays"][stay]["segments"]
-                        .as_array()
-                        .filter(|s| s.len() == 1 && s[0]["kind"] == "line")
-                        .ok_or_else(|| {
-                            CoreError::geometry(if anchor.tube == "rear_chain_left" {
-                                "rear_chain_left requires a declared straight left chainstay"
-                                    .to_string()
-                            } else {
-                                format!("{} requires a declared straight stay", anchor.tube)
-                            })
-                        })?;
-                    let start = crate::interfaces::vector(&segments[0]["start_mm"])?;
-                    let end = crate::interfaces::vector(&segments[0]["end_mm"])?;
-                    return Ok(std::array::from_fn(|i| {
-                        start[i] + (end[i] - start[i]) * anchor.fraction
-                    }));
+                    let resolved = &frame["rear_triangle"]["stays"][stay];
+                    if resolved.is_null() {
+                        return Err(CoreError::geometry(format!(
+                            "{} requires a declared stay",
+                            anchor.tube
+                        )));
+                    }
+                    return crate::rear_triangle::centerline_point(resolved, anchor.fraction);
                 }
                 if anchor.tube == "bb_shell" {
                     let bb = frame["points"]["bb"]

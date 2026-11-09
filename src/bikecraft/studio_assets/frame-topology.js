@@ -72,7 +72,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
         const rear = host.startsWith("rear_chain_") || host.startsWith("rear_seat_");
         const value = "member:" + host;
         const option = rear && host !== "rear_chain_left"
-          ? localizedOption("topology.straightRearHost", value, {member:text("rear.part." + host.slice(5))})
+          ? localizedOption("topology.rearStayHost", value, {member:text("rear.part." + host.slice(5))})
           : hosts.includes(host)
             ? localizedOption(host === "bb_shell" ? "topology.bbShellAxis" : host === "rear_chain_left" ? "topology.rearChainHost" : "tube.role." + host, value)
             : localizedOption("topology.tube", value, {id:host});
@@ -93,7 +93,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
       field.replaceChildren();
       for (const host of hosts) {
         const rear = host.startsWith("rear_chain_") || host.startsWith("rear_seat_");
-        const option = rear && host !== "rear_chain_left" ? localizedOption("topology.straightRearHost", host, {member:text("rear.part." + host.slice(5))}) : localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : host === "bb_shell" ? "topology.bbShellAxis" : host === "rear_chain_left" ? "topology.rearChainHost" : "tube.role." + host, host);
+        const option = rear && host !== "rear_chain_left" ? localizedOption("topology.rearStayHost", host, {member:text("rear.part." + host.slice(5))}) : localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : host === "bb_shell" ? "topology.bbShellAxis" : host === "rear_chain_left" ? "topology.rearChainHost" : "tube.role." + host, host);
         option.disabled = (host === "top_tube" && omit.checked) || (host === "down_tube" && omitDown.checked) || (rear && !rearHostAvailable(host));
         field.add(option);
       }

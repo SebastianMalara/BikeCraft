@@ -809,6 +809,60 @@ fn circular_path(segments: &[Segment], diameter: f64, wall: f64) -> CoreResult<V
     )
 }
 
+/// Resolve an attachment on the developed centerline, not its endpoint chord.
+pub(crate) fn centerline_point(stay: &Value, fraction: f64) -> CoreResult<P> {
+    use crate::interfaces::vector;
+    let number = |value: &Value| {
+        value
+            .as_f64()
+            .ok_or_else(|| CoreError::geometry("Missing resolved stay station"))
+    };
+    let length = number(&stay["length_mm"])?;
+    let station = fraction * length;
+    let segment = stay["segments"]
+        .as_array()
+        .and_then(|segments| {
+            segments
+                .iter()
+                .find(|segment| segment["s1_mm"].as_f64().is_some_and(|end| station <= end))
+        })
+        .ok_or_else(|| CoreError::geometry("Missing resolved stay segment"))?;
+    let (s0, s1) = (number(&segment["s0_mm"])?, number(&segment["s1_mm"])?);
+    let arc = segment["kind"] == "arc";
+    let piece = Segment {
+        start: vector(&segment["start_mm"])?,
+        end: vector(&segment["end_mm"])?,
+        s0,
+        s1,
+        center: if arc {
+            Some(vector(&segment["center_mm"])?)
+        } else {
+            None
+        },
+        normal: if arc {
+            vector(&segment["normal"])?
+        } else {
+            [0.; 3]
+        },
+        radius: if arc {
+            number(&segment["radius_mm"])?
+        } else {
+            0.
+        },
+        angle: if arc {
+            number(&segment["angle_rad"])?
+        } else {
+            0.
+        },
+    };
+    let local = if s0 == 0. && s1 == length {
+        fraction
+    } else {
+        ((station - s0) / (s1 - s0)).clamp(0., 1.)
+    };
+    Ok(piece.point(local))
+}
+
 fn point_from_dropout(segments: &[Segment], distance: f64) -> CoreResult<P> {
     let station = segments.last().unwrap().s1 - distance;
     if distance <= 0. || station <= 0. {

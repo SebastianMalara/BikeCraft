@@ -623,17 +623,10 @@ def test_declared_straight_rear_chain_host_and_atomic_rejection(fraction):
                for link in graph['connections'])
     assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
     missing = copy.deepcopy(document); missing.pop('rear_triangle')
-    with pytest.raises(ValueError, match='declared straight left chainstay'):
+    with pytest.raises(ValueError, match='requires a declared stay'):
         solve(FrameSpec.model_validate(missing))
-    with pytest.raises(native_runtime.NativeCoreError, match='declared straight left chainstay'):
+    with pytest.raises(native_runtime.NativeCoreError, match='requires a declared stay'):
         native_runtime.run('frame.solve', {'document': missing})
-    bent = copy.deepcopy(document)
-    bent['rear_triangle']['stays']['chain_left']['bends'] = [
-        {'fraction':.5, 'offset_y_mm':10, 'offset_z_mm':0, 'radius_mm':60}]
-    with pytest.raises(ValueError, match='declared straight left chainstay'):
-        solve(FrameSpec.model_validate(bent))
-    with pytest.raises(native_runtime.NativeCoreError, match='declared straight left chainstay'):
-        native_runtime.run('frame.solve', {'document': bent})
 
 
 @pytest.mark.asyncio
@@ -689,7 +682,7 @@ async def test_rear_host_edit_through_cli_and_mcp(tmp_path):
         assert not rejected.isError
         value = decode_result(rejected)
         assert not value['ok'] and 'result' not in value
-        assert 'declared straight left chainstay' in value['errors'][0]['message']
+        assert 'rear_chain_left requires a declared stay' in value['errors'][0]['message']
 
 OPEN_BRANCHED = FIXTURE.with_name('open-branched-frame-study.json')
 
@@ -778,6 +771,7 @@ async def test_open_branched_fixture_cad_native_and_step(tmp_path):
         assert checks and all(check['closed'] and check['passed'] for check in checks)
 
 MIXTE_REAR = FIXTURE.with_name('mixte-rear-stay-study.json')
+CURVED_MIXTE = FIXTURE.with_name('mixte-curved-host-study.json')
 
 
 @pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
@@ -794,29 +788,72 @@ def test_declared_straight_stay_hosts_follow_member_and_reject_changes(stay, fra
     assert native['extra_tubes'][0]['end'] == pytest.approx(expected)
     graph = native_runtime.run('frame.connectivity', {'document':raw})
     assert any({edge['a'],edge['b']} == {'extra_tube_longherone-left','rear_'+stay} for edge in graph['connections'])
-    for change in ('missing','bent'):
-        invalid = copy.deepcopy(raw)
-        if change == 'missing': invalid.pop('rear_triangle')
-        else: invalid['rear_triangle']['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':0,'radius_mm':60}]
-        with pytest.raises(ValueError,match='requires a declared straight'):
-            solve(FrameSpec.model_validate(invalid))
-        with pytest.raises(native_runtime.NativeCoreError,match='requires a declared straight'):
-            native_runtime.run('frame.solve', {'document':invalid})
+    invalid = copy.deepcopy(raw)
+    invalid.pop('rear_triangle')
+    with pytest.raises(ValueError,match='requires a declared stay'):
+        solve(FrameSpec.model_validate(invalid))
+    with pytest.raises(native_runtime.NativeCoreError,match='requires a declared stay'):
+        native_runtime.run('frame.solve', {'document':invalid})
+
+
+def _arc_station(stay, fraction):
+    station = stay['length_mm'] * fraction
+    arc = next(piece for piece in stay['segments'] if piece['kind'] == 'arc' and piece['s0_mm'] < station < piece['s1_mm'])
+    center = arc['center_mm']
+    x,y,z = [p-c for p,c in zip(arc['start_mm'],center)]
+    nx,ny,nz = arc['normal']
+    angle = (station-arc['s0_mm'])/arc['radius_mm']
+    cross = [ny*z-nz*y,nz*x-nx*z,nx*y-ny*x]
+    return [c + r*math.cos(angle) + q*math.sin(angle) for c,r,q in zip(center,(x,y,z),cross)]
 
 
 @pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
-def test_rear_stay_host_edit_rejects_bend_atomically(stay):
+def test_rear_stay_host_edit_follows_bend_and_rejects_removal_atomically(stay):
     from bikecraft.specifications import from_geometry
     raw = json.loads(MIXTE_REAR.read_text())
     raw['topology']['extra_tubes'] = raw['topology']['extra_tubes'][:1]
-    raw['topology']['extra_tubes'][0]['end']['tube'] = 'rear_'+stay
+    rear = copy.deepcopy(raw['rear_triangle'])
+    rear['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':14,'radius_mm':60}]
+    raw['topology']['extra_tubes'][0]['end'] = {'tube':'rear_'+stay,'fraction':.5}
+    curved = solve(FrameSpec.model_validate({**raw, 'rear_triangle':rear}))
+    resolved_stay = curved['rear_triangle']['stays'][stay]
+    arc = next(piece for piece in resolved_stay['segments'] if piece['kind'] == 'arc')
+    fraction = (arc['s0_mm'] + arc['s1_mm']) / (2*resolved_stay['length_mm'])
+    raw['topology']['extra_tubes'][0]['end']['fraction'] = fraction
     document = from_geometry(FrameSpec.model_validate(raw), origin_format='legacy_v0.1').model_dump(mode='json',exclude_none=True)
     before = copy.deepcopy(document)
-    rear = copy.deepcopy(document['geometry']['rear_triangle'])
-    rear['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':0,'radius_mm':60}]
-    with pytest.raises(native_runtime.NativeCoreError,match='requires a declared straight'):
-        native_runtime.run('project.geometry', {'document':document,'changes':{'rear_triangle':rear}})
+    changed = native_runtime.run('project.geometry', {'document':document,'changes':{'rear_triangle':rear}})['document']
+    native = native_runtime.run('frame.solve', {'document':changed})
+    expected = _arc_station(resolved_stay, fraction)
+    assert native['extra_tubes'][0]['end'] == pytest.approx(expected, abs=1e-8)
+    raw['rear_triangle'] = rear
+    assert solve(FrameSpec.model_validate(raw))['extra_tubes'][0]['end'] == pytest.approx(expected, abs=1e-8)
+    with pytest.raises(native_runtime.NativeCoreError,match='requires a declared stay'):
+        native_runtime.run('project.geometry', {'document':changed,'changes':{'rear_triangle':None}})
     assert document == before
+
+
+@pytest.mark.asyncio
+async def test_curved_mixte_hosted_joint_cli_mcp(tmp_path):
+    fixture = CURVED_MIXTE
+    raw = json.loads(fixture.read_text())
+    frame = solve(FrameSpec.model_validate(raw))
+    expected = _arc_station(frame['rear_triangle']['stays']['chain_left'], .5)
+    env = {**os.environ, 'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli = json.loads(subprocess.check_output([
+        sys.executable,'-m','bikecraft.cli','solve',str(fixture),
+    ], env=env, text=True))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (rx,tx):
+        async with ClientSession(rx,tx) as session:
+            await session.initialize()
+            report = decode_result(await session.call_tool('frame_solve',{'spec':raw}))
+    for solved in (frame,cli,report):
+        members = {member['id']:member for member in solved['extra_tubes']}
+        for member in ('longherone-left','cross-left'):
+            assert members[member]['end'] == pytest.approx(expected, abs=1e-8)
+    graph = native_runtime.run('frame.connectivity', {'document':raw})
+    assert any({link['a'],link['b']} == {'extra_tube_cross-left','rear_chain_left'}
+               and link['basis'] == 'declared_hosted_joint:joint:mixte-left' for link in graph['connections'])
 
 
 @pytest.mark.asyncio
@@ -839,8 +876,9 @@ async def test_mixte_two_sided_stay_hosts_cli_mcp_atomic(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
-async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path):
-    spec=FrameSpec.model_validate_json(MIXTE_REAR.read_text()); frame=solve(spec)
+@pytest.mark.parametrize('fixture', [MIXTE_REAR, CURVED_MIXTE], ids=['straight','curved'])
+async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path, fixture):
+    spec=FrameSpec.model_validate_json(fixture.read_text()); frame=solve(spec)
     study=await build_frame(spec,root=tmp_path); folder=Path(study['directory'])
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
     assert {'rear_chain_left','rear_chain_drive','extra_tube_longherone_left','extra_tube_longherone_drive'} <= bodies.keys()

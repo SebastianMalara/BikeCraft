@@ -9126,7 +9126,7 @@ async function exerciseRelativeJointLoop(page) {
 }
 
 async function exerciseHostedJoint(page) {
-  const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-hosted-joint-study.json')));
+  const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-curved-host-study.json')));
   await openPanel(page,'panel-tubes','Enter');
   const detail=page.locator('#topology-details');
   if (!await detail.evaluate(el=>el.open)) await detail.locator(':scope > summary').press('Enter');
@@ -9135,16 +9135,19 @@ async function exerciseHostedJoint(page) {
   if (!await joints.evaluate(el=>el.open)) await joints.locator('summary').press('Enter');
   const row=dialog.locator('[data-joint-id="mixte-left"]'), reference=row.locator('[name="reference"]');
   assert.equal(await reference.inputValue(),'member:rear_chain_left');
-  assert.equal(await row.locator('[name="joint_fraction"]').inputValue(),'65');
+  const curved = reference.locator('option[value="member:rear_chain_left"]');
+  assert.equal(await curved.evaluate(option => option.disabled),false);
+  assert.match(await curved.innerText(), /sviluppo asse nominale/);
+  assert.equal(await row.locator('[name="joint_fraction"]').inputValue(),'50');
   await reference.selectOption('member:cross-left');
   await dialog.getByRole('button',{name:'Applica topologia'}).press('Enter');
   await dialog.locator('#topology-error').waitFor({state:'visible'});
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),loaded.document);
   await reference.selectOption('member:rear_chain_left');
-  await row.locator('[name="joint_fraction"]').fill('50');
+  await row.locator('[name="joint_fraction"]').fill('52');
   const changed=await editAndReadPreview(page,()=>dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
-  assert.deepEqual(changed.document.geometry.topology.joints[0].host,{tube:'rear_chain_left',fraction:.5});
-  await assertNoHorizontalOverflow(page);
+  assert.deepEqual(changed.document.geometry.topology.joints[0].host,{tube:'rear_chain_left',fraction:.52});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const buffer=await fs.readFile(await file.path());
   const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'hosted.json',mimeType:'application/json',buffer}));
@@ -9169,7 +9172,7 @@ async function exerciseRearChainHost(page) {
   const endpoint = dialog.locator('[name="end_tube"]');
   assert.equal(await endpoint.inputValue(),'rear_chain_left');
   assert.equal(await endpoint.locator('option[value="rear_chain_left"]').evaluate(option => option.disabled),false);
-  assert.match(await endpoint.locator('option[value="rear_chain_left"]').innerText(), /asse nominale diritto/);
+  assert.match(await endpoint.locator('option[value="rear_chain_left"]').innerText(), /sviluppo asse nominale/);
   await endpoint.selectOption('rear_axle');
   const old = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
   assert.equal(old.document.geometry.topology.extra_tubes[0].end.tube,'rear_axle');
@@ -9190,7 +9193,7 @@ async function exerciseRearChainHost(page) {
   for (const host of ['rear_chain_left','rear_chain_drive','rear_seat_left','rear_seat_drive']) {
     const option = ends.first().locator(`option[value="${host}"]`);
     assert.equal(await option.evaluate(el => el.disabled), false);
-    assert.match(await option.innerText(), /asse nominale diritto/);
+    assert.match(await option.innerText(), /sviluppo asse nominale/);
   }
   await ends.nth(1).selectOption('rear_seat_drive');
   const changed = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
@@ -11093,7 +11096,8 @@ async function run() {
     : process.argv.includes('--rim-library-zoom') ? exerciseRimLibrary
     : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary
     : process.argv.includes('--oval-lateral-wall-zoom') ? exerciseOvalLateralWallBound
-    : process.argv.includes('--tubing-english-zoom') ? exerciseTubingEnglish : null;
+    : process.argv.includes('--tubing-english-zoom') ? exerciseTubingEnglish
+    : process.argv.includes('--hosted-joint-zoom') ? exerciseHostedJoint : null;
   if (zoomStudy) {
     const profile = await fs.mkdtemp(path.join(artifacts,'studio-zoom-chrome-'));
     let chrome;

@@ -106,12 +106,14 @@ def resolve_extra_tubes(topology, geometry, spec):
             joint = joints[anchor.tube]
             return position(joint.host) if joint.host else [a+b for a,b in zip(geometry['points'][joint.reference], joint.position_mm)]
         if anchor.tube in {'rear_chain_left', 'rear_chain_drive', 'rear_seat_left', 'rear_seat_drive'}:
-            stay = geometry.get('rear_triangle', {}).get('stays', {}).get(anchor.tube.removeprefix('rear_'))
-            segments = stay.get('segments', []) if stay else []
-            if len(segments) != 1 or segments[0]['kind'] != 'line':
-                raise ValueError('rear_chain_left requires a declared straight left chainstay' if anchor.tube == 'rear_chain_left' else f'{anchor.tube} requires a declared straight stay')
-            segment = segments[0]
-            return [a + (b-a)*anchor.fraction for a, b in zip(segment['start_mm'], segment['end_mm'])]
+            stay = (geometry.get('rear_triangle') or {}).get('stays', {}).get(anchor.tube.removeprefix('rear_'))
+            if stay is None:
+                raise ValueError(f'{anchor.tube} requires a declared stay')
+            segments = stay['segments']
+            if len(segments) == 1 and segments[0]['kind'] == 'line':
+                segment = segments[0]
+                return [a + (b-a)*anchor.fraction for a, b in zip(segment['start_mm'], segment['end_mm'])]
+            return _at(segments, stay['length_mm'] * anchor.fraction)[0]
         if anchor.tube == 'bb_shell':
             bb = geometry['points']['bb']
             return [bb[0], spec.bb_width * (anchor.fraction - .5), bb[2]]
