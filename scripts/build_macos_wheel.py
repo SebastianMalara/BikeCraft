@@ -35,11 +35,19 @@ def main():
     parser.add_argument("--out-dir", type=Path, default=ROOT / "dist")
     parser.add_argument('--runtime-only', action='store_true',
                         help='Build from a committed snapshot without the Python reference adapter')
+    parser.add_argument('--with-leptos', action='store_true',
+                        help='Build the opt-in Leptos pilot from this checkout and include it in the wheel')
     args = parser.parse_args()
     if sys.platform != "darwin" or platform.machine() != "arm64":
         parser.error("this build requires a native macOS arm64 host")
     if find_spec("hatchling") is None:
         parser.error("install hatchling in the Python environment running this script")
+
+    if args.with_leptos and args.runtime_only:
+        parser.error('--with-leptos requires the standard runtime wheel')
+    if args.with_leptos and (args.out_dir.resolve() == (ROOT / 'dist').resolve()
+                            or any(args.out_dir.glob('bikecraft-*.whl'))):
+        parser.error('--with-leptos requires a separate --out-dir without an existing BikeCraft wheel')
 
     if args.runtime_only:
         if args.out_dir.resolve() == (ROOT / 'dist').resolve():
@@ -64,10 +72,17 @@ def main():
         check_native(binary)
         shutil.copy2(binary, staging)
         build_wasm(staging, target_dir=target)
+        wheel_env = {**os.environ, "HATCH_BUILD_HOOK_ENABLE_CUSTOM": "true",
+                     "BIKECRAFT_WHEEL_RUNTIME": str(staging)}
+        wheel_env.pop("BIKECRAFT_WHEEL_LEPTOS", None)
+        if args.with_leptos:
+            pilot = workspace / "pilot"
+            subprocess.run([sys.executable, str(ROOT / "pilot/leptos/build.py"),
+                            "--target-dir", str(workspace / "pilot-target"), "--out-dir", str(pilot)],
+                           cwd=ROOT, check=True)
+            wheel_env["BIKECRAFT_WHEEL_LEPTOS"] = str(pilot)
         subprocess.run([sys.executable, "-m", "hatchling", "build", "-t", "wheel",
-                        "-d", str(args.out_dir.resolve())], cwd=ROOT, check=True,
-                       env={**os.environ, "HATCH_BUILD_HOOK_ENABLE_CUSTOM": "true",
-                            "BIKECRAFT_WHEEL_RUNTIME": str(staging)})
+                        "-d", str(args.out_dir.resolve())], cwd=ROOT, check=True, env=wheel_env)
 
 
 if __name__ == "__main__":

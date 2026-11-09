@@ -338,7 +338,17 @@ reflow e lingue. Non viene affermata parità o idoneità alla migrazione.
 ### Wheel runtime sperimentale con pilot
 
 Il normale build non include il pilot e non richiede strumenti Rust aggiuntivi.
-Per una wheel runtime **separata e sperimentale**, compilare prima il pilot con
+Per costruire una wheel sperimentale macOS arm64 dallo stesso checkout:
+
+```sh
+python scripts/build_macos_wheel.py --with-leptos --out-dir build/pilot-wheel
+```
+
+Il comando prepara core nativo, WASM Studio e pilot in directory private
+e scrive la wheel sperimentale in una destinazione separata, priva di wheel BikeCraft.
+
+Per confezionare invece una wheel **separata e sperimentale** da asset già
+compilati, preparare prima il pilot con
 `python pilot/leptos/build.py`; quindi attivare l'hook runtime esistente e
 passare la directory dei suoi due file già generati:
 
