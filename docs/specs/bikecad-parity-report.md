@@ -12,8 +12,8 @@ disponibili. Il confronto diretto con Pro arricchisce l’evidenza quando è
 possibile. L’accettazione tecnica delle issue segue i loro criteri.
 
 Sul [campione documentato di 46 scenari](progress-scorecard.md#come-leggere-la-tabella),
-**40** risultano verificati nel dominio BikeCraft, **5** parziali e **1** non
-disponibile nel perimetro indicato. I canali e i limiti sono espliciti per
+**41** risultano verificati nel dominio BikeCraft e **5** parziali nel
+perimetro indicato. I canali e i limiti sono espliciti per
 riga. Il campione include funzioni proprie di BikeCraft e va letto come
 misura operativa del campione. La soglia del progetto Leptos richiede un
 perimetro di copertura rappresentativo concordato. Il [registro diretto](bikecad-parity-ledger-v1.md)

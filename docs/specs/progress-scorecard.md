@@ -11,7 +11,7 @@ Il rapporto raggruppa 22 famiglie BC. In ciascuna è presente almeno una capacit
 ## Come leggere la tabella
 
 Per la roadmap la capacità BikeCraft è la misura primaria. La colonna
-**Dominio BikeCraft** contiene **40 V, 5 P e 1 N**. Le prove Studio e MCP si
+**Dominio BikeCraft** contiene **41 V e 5 P**. Le prove Studio e MCP si
 leggono per canale. Il registro dei confronti diretti rimane un indicatore
 separato.
 
@@ -44,8 +44,8 @@ Le colonne Studio e MCP riguardano **il caso descritto nella riga**, non l'inter
 | S15 · BC-015 | Calcolare massa e baricentro con basi, mancanti e limiti dichiarati | V | V | V | ? | [Testimoni](../../tests/test_mass_bounds.py) · [contratto](mass-bom.md) · tolleranze dichiarabili per coordinate degli assi e raggi effettivi. |
 | S16 · BC-016 | Applicare formule Fit Advisor e modello completo del rider | P | P | P | ? | [Fit assistito](fit-advisor.md): formule affini, stime dichiarate e quote di sella, cockpit e pedivella. Lo [studio sagittale](rider-study.md) verifica appoggi e movimento delle gambe. Resta l’anatomia completa. |
 | S17 · BC-010 | Trovare il minimo delle interferenze lungo uno sweep di sterzo | P | P | P | ? | [Contratto](steering-study.md). Disponibili le coppie per scarpa, pneumatico, corona e obliquo; restano gli altri componenti. |
-| S18 · BC-017 | Confrontare due configurazioni e quote cambiate | P | ? | V | ? | [Confronto documenti](../../tests/test_core_contract.py); la vista grafica e il pacchetto tavole completo restano aperti. |
-| S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | N | N | N | ? | [Roadmap](bikecad-pro-roadmap.md): nessuna fixture completa dichiarata. |
+| S18 · BC-017 | Confrontare due configurazioni e quote cambiate | V | V | V | ? | [Confronto revisioni](drawing-comparison.md): sovrapposizione laterale, differenze numeriche e CSV. |
+| S19 · BC-020 | Progettare e verificare una topologia cargo o tandem dedicata | P | P | P | ? | [Cargo](bakfiets-study.md) · [Tandem](tandem-study.md): studi nominali e fixture, con assiemi speciali completi ancora da integrare. |
 | S20 · BC-022 | Validare un postprocessor e generare CNC di produzione | P | P | P | ? | [Simulazione CNC](miter-cnc.md) di un’estremità tonda. Per la produzione restano il ciclo macchina e la verifica dell’attrezzaggio. |
 | S21 · BC-012 | Calcolare il carro da gap laterale con piantone curvo, anche a sezione variabile | V | V | V | ? | [Contratto](rear-wheel-gap.md) · [CLI/MCP](../../tests/test_rear_gap_channels.py); ramo posteriore, profili tondi, ovali, rettangolari e aero. Confronto numerico Pro ancora da verificare. |
 | S22 · BC-012/016 | Mantenere altezza radiale sella al variare delle regolazioni | V | V | V | ? | [Contratto](seating-assembly.md#quote-pilotanti-persistenti); riferimento dichiarato e target a piena estensione. |
