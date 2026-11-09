@@ -5139,7 +5139,7 @@ startCore();
 
 // Explicit, source-pilot-only opt-in. Ordinary Studio and installed wheels do
 // not supply this module and keep their existing editor.
-if (new URLSearchParams(location.search).get("leptos_sleeve") === "1" && preferences.current().ui_language === "it") {
+if (new URLSearchParams(location.search).get("leptos_sleeve") === "1") {
   let observedDocument, observedGeneration, hostRevision = 0, ownEdit = false;
   const snapshot = () => {
     if (observedDocument !== documentState || observedGeneration !== projectGeneration) {
@@ -5169,17 +5169,17 @@ if (new URLSearchParams(location.search).get("leptos_sleeve") === "1" && prefere
       experimentalSleeve?.notify();
       if (ok) return {ok:true, revision:snapshot().revision};
       const id = sleeveErrors.get(failure?.message);
-      return {ok:false, unavailable:coreState !== "ready", message:id ? text(id) : failure?.message || "Modifica non applicata."};
+      return {ok:false, unavailable:coreState !== "ready", message:id ? text(id) : failure?.message || text("sleeve.notApplied")};
     } finally { ownEdit = false; }
   };
   import("/studio-sleeve-experiment.js").then(({installStudioSleeve}) => installStudioSleeve({
-    entry:$("#seat-sleeve-edit"), snapshot, commit, language:() => preferences.current().ui_language,
+    entry:$("#seat-sleeve-edit"), snapshot, commit,
     onUnavailable:() => { if (!retryCore.hidden) retryCore.focus(); },
   })).then(adapter => { experimentalSleeve = adapter; document.documentElement.dataset.leptosSleeve = "ready"; }).catch(() => {
     document.documentElement.dataset.leptosSleeve = "unavailable";
     const notice = document.createElement("p");
     notice.className = "dialog-error";
-    notice.textContent = "Editor sperimentale non disponibile; resta attivo l’editor standard.";
+    bindMessage(notice, "sleeve.pilotUnavailable");
     $("#seat-sleeve-entry").append(notice);
   });
 }

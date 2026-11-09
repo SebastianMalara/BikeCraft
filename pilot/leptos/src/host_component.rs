@@ -79,9 +79,11 @@ fn HostSleeve() -> impl IntoView {
             <label>"Distanza dalla sommità (mm)"<input name="setback_mm" type="number" min="0" max="300" step="any" required=true prop:value=move || p.setback.get() on:input:target=move |e|p.setback.set(e.target().value())/></label>
             <label>"Gioco radiale (mm)"<input name="radial_gap_mm" type="number" min="0" max="5" step="any" required=true prop:value=move || p.gap.get() on:input:target=move |e|p.gap.set(e.target().value())/></label>
           </div></details>
-          <button type="submit">"Applica manicotto"</button>
-          <button id="host-sleeve-remove" type="button" hidden=move || !p.present.get() on:click=move |_|host_submit("null")>"Rimuovi manicotto"</button>
         </fieldset>
+        <div class="actions">
+          <button id="host-sleeve-remove" type="button" hidden=move || !p.present.get() disabled=move || !p.ready.get() || p.busy.get() on:click=move |_|host_submit("null")>"Rimuovi manicotto"</button>
+          <button class="primary" type="submit" disabled=move || !p.ready.get() || p.busy.get()>"Applica manicotto"</button>
+        </div>
       </form>
     </section> }
 }

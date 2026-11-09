@@ -1,14 +1,15 @@
 // Source-pilot-only adapter. Studio owns its project, Worker and history.
-import init, {host_mount,host_sync,host_error,host_accepted,host_unmount} from '/pilot-generated.js';
+import init, {host_mount,host_sync,host_error,host_unmount} from '/pilot-generated.js';
 import {mountSleeveBridge} from '/host-sleeve-bridge.mjs';
+import {bindMessage} from '/i18n.js';
 
-export async function installStudioSleeve({entry, snapshot, commit, language, onUnavailable}) {
+export async function installStudioSleeve({entry, snapshot, commit, onUnavailable}) {
   await init();
   const dialog=document.createElement('dialog');dialog.className='leptos-sleeve-dialog';
   dialog.setAttribute('aria-labelledby','host-sleeve-title');
-  const label=document.createElement('p');label.textContent='Editor sperimentale Leptos';
+  const label=document.createElement('p');bindMessage(label,'sleeve.pilot');
   const panel=document.createElement('div');
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';
+  const cancel=document.createElement('button');cancel.type='button';bindMessage(cancel,'common.cancel');
   dialog.append(label,panel,cancel);document.body.append(dialog);
   let bridge, listener, unavailableClose=false;
   function close() {if(dialog.open) { dialog.close();cleanup(); }}
@@ -21,12 +22,24 @@ export async function installStudioSleeve({entry, snapshot, commit, language, on
   cancel.addEventListener('click',close);
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
   const intercept=event=>{
-    // Other Studio languages retain the original localized editor.
-    if(language()!=='it')return;
     event.stopImmediatePropagation();event.preventDefault();
     if(dialog.open)return;
     try {
       host_mount(panel);
+      const actions=panel.querySelector('.actions');actions.insertBefore(cancel,actions.querySelector('[type=submit]'));
+      bindMessage(cancel,'common.cancel');
+      const help=panel.querySelector('#host-sleeve-title + p');help.id='host-sleeve-help';
+      dialog.setAttribute('aria-describedby',help.id);
+      const bindings=[
+        ['#host-sleeve-title','sleeve.titleUpper'],['#host-sleeve-help','sleeve.helpUpper'],
+        ['[name=length_mm]','sleeve.length',true],['[name=wall_mm]','sleeve.wall',true],
+        ['details summary','sleeve.position'],['[name=setback_mm]','sleeve.datumUpper',true],
+        ['[name=radial_gap_mm]','sleeve.gap',true],['button[type=submit]','sleeve.apply'],
+        ['#host-sleeve-remove','sleeve.remove'],
+      ];
+      for(const [selector,key,parent] of bindings) {
+        const node=panel.querySelector(selector);bindMessage(parent ? node.parentElement : node,key);
+      }
       const host={snapshot,subscribe(fn){listener=fn;return ()=>{listener=undefined;};},
         async commit(value,expected,signal) {
           const result=await commit(value,expected,signal);
@@ -36,7 +49,7 @@ export async function installStudioSleeve({entry, snapshot, commit, language, on
       bridge=mountSleeveBridge(host,{
         render:(state,ui)=>host_sync(JSON.stringify(state),ui.busy),
         error:message=>{host_error(message);queueMicrotask(()=>{if(dialog.open)dialog.querySelector('#host-sleeve-error')?.focus();});},
-        accepted:()=>{host_accepted();close();},dispose:()=>host_unmount(),
+        accepted:()=>close(),dispose:()=>host_unmount(),
       });
       window.__hostSleeveSubmit=value=>{void bridge.commit(value);};
       dialog.querySelector('form').addEventListener('invalid',event=>{
@@ -49,10 +62,10 @@ export async function installStudioSleeve({entry, snapshot, commit, language, on
       bridge?.dispose();bridge=undefined;host_unmount();delete window.__hostSleeveSubmit;
       // Let the existing editor handle the same click after a failed mount.
       const notice=document.createElement('p');notice.className='dialog-error';
-      notice.textContent='Editor sperimentale non disponibile; resta attivo l’editor standard.';entry.after(notice);
+      bindMessage(notice,'sleeve.pilotUnavailable');entry.after(notice);
       entry.removeEventListener('click',intercept,true);entry.click();
     }
   };
   entry.addEventListener('click',intercept,true);
-  return {notify(){if(dialog.open && language()!=='it')close();else listener?.(snapshot());}};
+  return {notify(){listener?.(snapshot());}};
 }

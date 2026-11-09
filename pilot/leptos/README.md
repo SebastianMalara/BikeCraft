@@ -435,16 +435,16 @@ usato nello Studio si collega a questa API.
 
 Dopo il build esplicito del pilot (`python pilot/leptos/build.py`) avviare il
 server sorgente `python pilot/leptos/serve.py` e aprire
-`http://127.0.0.1:8776/?leptos_sleeve=1`. Con interfaccia italiana, il pulsante
-esistente del manicotto superiore apre un dialogo sperimentale Leptos; quello
+`http://127.0.0.1:8776/?leptos_sleeve=1`. Il pulsante esistente del
+manicotto superiore apre un dialogo sperimentale Leptos nella lingua corrente
+di Studio (italiano, inglese, tedesco, spagnolo, francese o portoghese); quello
 inferiore continua a usare l'editor Studio. Il progetto, i lock, il Worker e
 la cronologia restano quelli di Studio. Annullando si scarta anche una risposta
 ancora in arrivo; se il Worker si interrompe, il dialogo si chiude e **Riprova**
 riavvia il motore senza riapplicare automaticamente la modifica.
 
 L'indirizzo senza opzione non carica il pilot. Se il caricamento fallisce resta
-l'editor standard con un avviso; nelle altre lingue si usa l'editor standard
-localizzato. La wheel sperimentale opt-in supporta lo stesso percorso tramite
+l'editor standard con un avviso localizzato. La wheel sperimentale opt-in supporta lo stesso percorso tramite
 `python -m bikecraft.leptos_pilot --studio`; la wheel ordinaria e lo Studio
 avviato normalmente non espongono le risorse del pilot.
 
@@ -453,6 +453,8 @@ BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-browse
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-browser.cjs --large-text
 node pilot/leptos/host-experiment/studio-browser.cjs --zoom
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-fallback.cjs
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-locales.cjs
+node pilot/leptos/host-experiment/studio-locales.cjs --zoom
 ```
 
 Per provare nel browser il rifiuto di un file realmente alterato, usare soltanto
@@ -469,8 +471,8 @@ apertura dell'editor standard.
 
 Le prove coprono modifica, annulla, errore, richiesta sospesa, recovery, lock,
 undo/redo, salvataggio/riapertura, rimozione e editor inferiore; anche fallback,
-390 CSS px, preferenza testo grande e zoom Chrome reale 200%. La prova con
-Worker sospeso è un test
-controllato, non una prova con screen reader. Questi comandi sono opt-in:
+390 CSS px, preferenza testo grande, sei lingue e zoom Chrome reale 200%
+in inglese. La prova con Worker sospeso è un test controllato, non una prova
+con screen reader. Questi comandi sono opt-in:
 richiedono il build Leptos separato e non fanno parte del gate ordinario; il
 witness della guardia, che non richiede Leptos, è invece nel gate ordinario.
