@@ -4492,6 +4492,8 @@ async function exerciseBakfietsStudyDocument(page) {
   await input.setInputFiles({name:'cargo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
   await dialog.locator('#bakfiets-study-source').filter({hasText:'Telaio dello studio caricato'}).waitFor();
   assert.equal(await dialog.locator('#bakfiets-angle').inputValue(),'32');
+  await dialog.locator('#bakfiets-connectivity > summary').press('Enter');
+  assert.equal(await dialog.locator('#bakfiets-connectivity-members dt').count(),4);
   if (physical) assert.match(await dialog.locator('#bakfiets-bucket-profile').innerText(), /cassone aperto nominale.*5 mm/);
   assert.equal(await dialog.locator('#bakfiets-error').innerText(),'');
   const [file]=await Promise.all([page.waitForEvent('download'),dialog.locator('#bakfiets-study-save').press('Enter')]);
@@ -4521,7 +4523,7 @@ async function exerciseBakfietsStudyDocument(page) {
   assert.deepEqual(restored.document,current);
 }
 
-async function exerciseBakfiets(page) {
+async function exerciseBakfiets(page, layout = 'mobile') {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
   const details = page.getByText('Cargo a passo lungo',{exact:true});
@@ -4537,7 +4539,27 @@ async function exerciseBakfiets(page) {
   assert.equal(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
   assert.equal(await plot.getAttribute('aria-label'),'Pianta della cinematica cargo');
   const neutral = await plot.locator('.tie-rod').getAttribute('points');
-  await angle.fill('71');
+  const connections = dialog.locator('#bakfiets-connectivity');
+  const summary = connections.locator('summary');
+  const members = connections.locator('#bakfiets-connectivity-members');
+  assert.equal(await connections.evaluate(el => el.open),false);
+  await summary.press('Enter');
+  await members.waitFor();
+  assert.equal(await members.locator('dt').count(),4);
+  assert.match(await members.innerText(),/Tubo di collegamento superiore.*Sommità del canotto intermedio.*Sommità del canotto anteriore/s);
+  const fixedGraph = await members.innerText();
+  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+  // Invalidate the result without shifting focus to the input.
+  await angle.evaluate(el => {
+    el.value = '71';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  assert.equal(await members.isVisible(),false);
+  assert.match(await connections.innerText(),/Risultato precedente/);
+  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+  await summary.press('Space');
+  assert.equal(await connections.evaluate(el => el.open),false);
+  await summary.press('Space');
   assert.equal(await angle.evaluate(el=>el.validity.rangeOverflow),true);
   assert.equal(await save.isDisabled(),true);
   await angle.fill('30');
@@ -4545,8 +4567,12 @@ async function exerciseBakfiets(page) {
   await dialog.getByText('Posa risolta.',{exact:true}).waitFor();
   assert.notEqual(await dialog.locator('#bakfiets-fork-angle').innerText(),'0°');
   assert.notEqual(await plot.locator('.tie-rod').getAttribute('points'),neutral);
+  assert.equal(await members.innerText(),fixedGraph);
+  assert.equal(await connections.evaluate(el => el.open),true);
   await assertNoHorizontalOverflow(page);
-  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-bakfiets-mobile.png')});
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
+  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-bakfiets-${layout}.png`)});
+  await connections.screenshot({path:path.join(artifacts,`bikecraft-ux-bakfiets-connections-${layout}.png`)});
   await dialog.getByLabel('Vista dello studio').selectOption('side');
   assert.equal(await plot.getAttribute('aria-label'),'Profilo laterale dello studio cargo');
   assert.equal(await plot.locator('.ground').count(),1);
@@ -4561,6 +4587,7 @@ async function exerciseBakfiets(page) {
   await solve.press('Enter');
   await dialog.getByText(/Posa irraggiungibile/).waitFor();
   assert.equal(await plot.locator('.tie-rod').count(),0);
+  assert.equal(await members.innerText(),fixedGraph);
   await dialog.getByLabel('Leva manubrio (mm)').fill('75');
   await dialog.getByLabel('Leva forcella (mm)').fill('75');
   await angle.fill('20');
@@ -11162,6 +11189,7 @@ async function run() {
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
+    : process.argv.includes('--bakfiets-zoom') ? exerciseBakfiets
     : process.argv.includes('--dropout-link-zoom') ? exerciseDropoutLink
     : process.argv.includes('--rider-view-zoom') ? exerciseRiderView
     : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary

@@ -70,6 +70,15 @@ WASM. È disponibile anche se la posa dello sterzo non si risolve, perché
 usa solo i riferimenti fissi. Il compilatore CAD usa gli stessi dati per
 posizionare i tubi di collegamento e il canotto anteriore.
 
+In Studio, apri **Collegamenti nominali** nel risultato cargo per leggere i
+quattro membri e i loro riferimenti. Il dettaglio è inizialmente chiuso e
+usa il risultato già calcolato. Durante una modifica conserva apertura e
+focus sul riepilogo e sostituisce le righe precedenti con un avviso fino al
+ricalcolo. I riferimenti fissi sono consultabili anche quando la posa dello
+sterzo è irraggiungibile. Verificati tastiera, recupero e riapertura di uno
+studio a 1366 e 390 CSS px e in reflow a 720 px. A zoom reale Chrome 200%
+sono verificati dettaglio, focus e ricalcolo. Screen reader non provato.
+
 ### Documento portabile dello studio CAD
 
 Il [documento di esempio](../../examples/bakfiets-study-document.json) riunisce un telaio, la configurazione completa normalizzata e la posa del manubrio esplicita. L'envelope versione 1 è distinto dai progetti telaio e assieme; il profilo CAD `nominal-long-john-v1` identifica lo studio nominale descritto sopra. Il caricamento rifiuta configurazioni incomplete, valori non validi e pose non risolte, senza sostituire valori mancanti con nuovi default.
