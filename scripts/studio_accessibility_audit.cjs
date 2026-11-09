@@ -36,27 +36,69 @@ async function main() {
       await page.waitForFunction(()=>!document.querySelector('#save').disabled);
       await page.addScriptTag({path:axePath});
       const record = async surface => reports.push(await audit(page,surface,width,browser));
+      const open = async (entry, dialog) => {
+        await page.locator(entry).press('Enter');
+        await page.locator(dialog + '[open]').waitFor();
+      };
+      const close = async dialog => {
+        await page.keyboard.press('Escape');
+        await page.locator(dialog).waitFor({state:'hidden'});
+      };
+      const recordDialog = async (entry, dialog, surface) => {
+        await open(entry, dialog);
+        await record(surface);
+        await close(dialog);
+      };
       await record('editor');
-      await page.locator('#open-preferences').press('Enter');
-      const preferences = page.locator('#preferences-dialog');
-      await preferences.waitFor();
+      await open('#open-preferences','#preferences-dialog');
       await record('preferences');
-      await preferences.locator('#preferences-sheet > summary').press('Enter');
+      await page.locator('#preferences-sheet > summary').press('Enter');
       await record('preferences-sheet');
-      await page.keyboard.press('Escape');
-      await preferences.waitFor({state:'hidden'});
-      await page.locator('#open-drawing-export').press('Enter');
-      const drawing = page.locator('#drawing-export-dialog');
-      await drawing.waitFor();
-      await record('drawing-export');
-      await page.keyboard.press('Escape');
-      await drawing.waitFor({state:'hidden'});
+      await close('#preferences-dialog');
+      await recordDialog('#open-drawing-export','#drawing-export-dialog','drawing-export');
+      await recordDialog('#open-sheet','#sheet-dialog','sheet');
+
       await page.locator('#file').setInputFiles(fixture);
       const review = page.locator('#review-project-checks');
       await review.waitFor();
       await review.press('Enter');
       await page.locator('#project-checks[open]').waitFor();
       await record('review');
+      await open('#open-component-library','#component-library');
+      await page.locator('#library-fields:not([disabled])').waitFor();
+      await record('component-library');
+      await close('#component-library');
+      await page.route('**/api/archive/list', route => route.fulfill({json:{
+        entries:[{name:'Studio audit',kind:'frame',archived_at:'2026-11-01T12:00:00Z',revision:'a'.repeat(64)}],
+        next_before:null,
+      }}));
+      await open('#open-project-archive','#project-archive-dialog');
+      await page.locator('#archive-list .archive-row').waitFor();
+      await record('archive');
+      await close('#project-archive-dialog');
+      await page.locator('#panel-tubes > summary').press('Enter');
+      await open('#open-workshop','#workshop-dialog');
+      await page.locator('#workshop-fixture-results').waitFor();
+      await record('workshop');
+      await close('#workshop-dialog');
+
+      // Exercise the actual viewer using a deterministic preview response.
+      await page.route('**/api/build/start', route => route.fulfill({json:{
+        job_id:'a11y-mesh',status:'complete',input_sha256:'a'.repeat(64),attempt:1,body_count:1,
+        download:{mesh:'/download/a11y-mesh/mesh'},
+      }}));
+      const mesh = 'o top_tube\nv -40 -10 -10\nv 40 -10 -10\nv 0 10 40\nvn 0 -1 0\nf 1//1 2//1 3//1\n';
+      await page.route('**/download/a11y-mesh/mesh', route => route.fulfill({body:mesh,contentType:'text/plain'}));
+      await page.locator('#build').press('Enter');
+      await page.locator('#open-cad-preview').waitFor();
+      await open('#open-cad-preview','#cad-preview-dialog');
+      await page.locator('#cad-preview-measure').waitFor();
+      await record('cad');
+      await page.locator('#cad-preview-section > summary').press('Enter');
+      await page.locator('#cad-preview-section-enabled').press('Space');
+      await page.locator('#cad-preview-measure > summary').press('Enter');
+      await record('cad-tools');
+      await close('#cad-preview-dialog');
       await page.close();
     }
   } finally {

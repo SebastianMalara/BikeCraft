@@ -997,7 +997,8 @@ BIKECRAFT_AXE_PATH=/percorso/axe.min.js node scripts/studio_accessibility_audit.
 
 Il rapporto `studio-accessibility.json` va nella cartella
 `BIKECRAFT_UX_ARTIFACTS` o in `/tmp`. L’audit ha trovato zero violazioni
-automatiche in dieci stati di editor, preferenze, export e riepilogo a
-390 e 1366 CSS px dopo le correzioni. Le verifiche manuali di contrasto
+automatiche nei 22 stati a 390 e 1366 CSS px. Include editor, preferenze,
+export, riepilogo, tavola, libreria, archivio, officina e visore CAD.
+Archivio e trasporto della mesh usano risposte di prova. Le verifiche manuali di contrasto
 segnalate dal motore e le prove con screen reader restano distinte.
 [Motore di audit](https://github.com/dequelabs/axe-core)
