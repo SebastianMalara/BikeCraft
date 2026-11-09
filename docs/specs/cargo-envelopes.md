@@ -25,3 +25,20 @@ SolidCraft e STEP includono borsa nel triangolo, carico sulla piattaforma e bors
 Via CLI, `bikecraft cargo progetto.json --changes '{"frame_bag":{"width_mm":68}}'`. Il tool MCP `assembly_cargo` accetta `document` e `changes`. Le chiavi `frame_bag`, `rack_load`, `pannier_left` e `pannier_right` aggiornano la rispettiva parte. Le borse laterali usano anche `rail_gap_mm` e `drop_mm`. `outline_mm: null` ripristina la sagoma automatica. Il valore `null` rimuove la parte o, a livello di `changes`, tutti gli ingombri. Rimuovere carico e borse laterali prima di rimuovere il portapacchi.
 
 P34 resta parziale. La guida pubblica BikeCAD descrive un caso distinto di verifica del volume esterno di una valigia da viaggio. Il registro dei confronti diretti resta a **1/90**. [Prove](../../tests/test_cargo.py) · [Guida BikeCAD sulle valigie](https://www.bikecad.ca/boxes) · [Registro](bikecad-parity-ledger-v1.md)
+
+### Area della sagoma automatica
+
+Per una borsa con contorno automatico, `area_percent` è facoltativo e va da
+1 a 100. Il riferimento è l’area laterale della sagoma generata **dopo** il
+margine rispetto al telaio. Il motore riduce il contorno con un fattore
+lineare pari alla radice quadrata della frazione, attorno alla media dei
+vertici. Larghezza e spostamenti restano indipendenti. Per esempio,
+`area_percent: 75` genera il 75% di quell’area, non il 75% di ciascuna
+dimensione. Impostare `null` ripristina la sagoma automatica intera.
+
+Studio mostra il campo in **Posizione e sagoma** e lo disattiva quando si
+usa una sagoma personalizzata. Il rapporto fornisce `side_area_mm2`,
+`available_side_area_mm2` e `generated_side_area_percent`; per una
+sagoma personalizzata gli ultimi due valori non sono disponibili. Il
+controllo di posizione e interferenze resta separato. L’area descrive
+il contorno nominale e non misura un volume o una borsa commerciale.

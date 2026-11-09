@@ -853,7 +853,9 @@
         <div class="input-grid">
           <label data-l10n="cargo.field.forward">Spostamento avanti (mm)<input name="offset_x_mm" type="number" min="-300" max="300" step="any" required></label>
           <label data-l10n="cargo.bag.up">Spostamento in alto (mm)<input name="offset_z_mm" type="number" min="-300" max="300" step="any" required></label>
+          <label data-l10n="cargo.bag.areaPercent">Area della sagoma utile (%)<input name="area_percent" type="number" min="1" max="100" step="any" aria-describedby="bag-area-help"></label>
         </div>
+        <p id="bag-area-help" data-l10n="cargo.bag.areaHelp">Solo per la sagoma automatica, dopo il margine. Campo vuoto = 100%.</p>
         <label class="cargo-checkbox" data-l10n="cargo.bag.custom"><input id="bag-custom" type="checkbox"> Usa una sagoma personalizzata</label>
         <p id="bag-custom-hint" data-l10n="cargo.bag.customHint">Salva prima la sagoma generata, poi riapri la borsa per modificarne i vertici.</p>
         <div id="bag-points-panel" hidden>

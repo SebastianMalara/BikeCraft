@@ -1,12 +1,17 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from bikecraft import native_runtime, reference_engine
 from bikecraft.accessories import dot
 from bikecraft.geometry import sub
+from bikecraft.solidcraft import decode_result
 
 
 @pytest.fixture(params=[reference_engine.execute, native_runtime.execute], ids=['reference', 'native'])
@@ -47,6 +52,62 @@ def test_generated_bag_clearance(core):
     after = solve(core, changed)['cargo']['frame_bag']
     assert after['primitives'][0]['outline_mm'] != bag['primitives'][0]['outline_mm']
     assert changed['cargo'] == document['cargo']
+
+
+def outline_area(outline):
+    return abs(sum(x1 * z2 - x2 * z1 for (x1, z1), (x2, z2)
+                   in zip(outline, outline[1:] + outline[:1]))) / 2
+
+
+def test_generated_bag_area_is_an_area_ratio_after_inset(core):
+    frame = core('project.new', {'preset':'road'})['document']
+    full = edit(core, frame, {'frame_bag':{'gap_mm':14, 'width_mm':67}})
+    assert 'area_percent' not in full['cargo']['frame_bag']
+    full_bag = solve(core, full)['cargo']['frame_bag']
+    source = full_bag['primitives'][0]['outline_mm']
+    scaled = edit(core, full, {'frame_bag':{'area_percent':75, 'offset_x_mm':10, 'offset_z_mm':-4}})
+    bag = solve(core, scaled)['cargo']['frame_bag']
+    outline = bag['primitives'][0]['outline_mm']
+    assert bag['available_side_area_mm2'] == pytest.approx(outline_area(source))
+    assert bag['side_area_mm2'] == pytest.approx(outline_area(outline))
+    assert outline_area(outline) / outline_area(source) == pytest.approx(.75)
+    assert bag['generated_side_area_percent'] == pytest.approx(75)
+    assert bag['primitives'][0]['height_mm'] == 67
+    changed = core('project.geometry', {'document':scaled, 'changes':{'reach':410}})['document']
+    changed_bag = solve(core, changed)['cargo']['frame_bag']
+    assert changed_bag['available_side_area_mm2'] != pytest.approx(bag['available_side_area_mm2'])
+    assert changed_bag['generated_side_area_percent'] == pytest.approx(75)
+    triangle = [[75,145],[145,275],[-10,280]]
+    edit(core, scaled, {'frame_bag':{'outline_mm':triangle}}, error='cannot use an area percentage')
+    custom = edit(core, scaled, {'frame_bag':{'outline_mm':triangle, 'area_percent':None}})
+    custom_bag = solve(core, custom)['cargo']['frame_bag']
+    assert custom_bag['generated_side_area_percent'] is None
+    assert custom_bag['available_side_area_mm2'] is None
+    assert custom_bag['side_area_mm2'] == pytest.approx(outline_area(triangle))
+    reset = edit(core, scaled, {'frame_bag':{'area_percent':None, 'offset_x_mm':0, 'offset_z_mm':0}})
+    assert reset == full
+    assert solve(core, reset)['cargo']['frame_bag'] == full_bag
+
+
+@pytest.mark.asyncio
+async def test_frame_bag_area_in_cli_and_mcp():
+    fixture = Path(__file__).parent / 'fixtures/core_contract/v1/road.json'
+    document = json.loads(fixture.read_text())
+    changes = {'frame_bag':{'area_percent':80}}
+    cli = subprocess.check_output([sys.executable,'-m','bikecraft.cli','cargo',str(fixture),
+                                   '--changes',json.dumps(changes)])
+    expected = json.loads(cli)
+    expected_bag = native_runtime.run('assembly.solve', {'document':expected})['cargo']['frame_bag']
+    server = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=os.environ.copy())
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.call_tool('assembly_cargo', {'document':document,'changes':changes})
+            assert not result.isError
+            actual = decode_result(result)
+    assert actual['document'] == expected
+    assert actual['cargo']['frame_bag'] == expected_bag
+    assert expected_bag['generated_side_area_percent'] == pytest.approx(80)
 
 
 def test_custom_bag_and_bottles(core):
@@ -170,7 +231,10 @@ async def test_cargo_solidcraft_and_step(tmp_path):
 
     frame = native_runtime.run('project.new', {'preset':'road'})['document']
     frame = native_runtime.run('assembly.rack', {'document':frame, 'changes':{'deck_pitch_deg':7}})['document']
-    doc = edit(native_runtime.run, frame, {'frame_bag':{},'rack_load':{},'pannier_left':{},'pannier_right':{}})
+    full = edit(native_runtime.run, frame, {'frame_bag':{}})
+    outline = native_runtime.preview(full)['cargo']['frame_bag']['primitives'][0]['outline_mm']
+    doc = edit(native_runtime.run, full, {'frame_bag':{'area_percent':75},'rack_load':{},
+                                           'pannier_left':{},'pannier_right':{}})
     for view in ('side','top'):
         svg = native_runtime.preview(doc, view)['svg']
         assert all(f'data-cargo="{part}"' in svg for part in ('frame_bag','rack_load','pannier_left','pannier_right'))
@@ -179,4 +243,7 @@ async def test_cargo_solidcraft_and_step(tmp_path):
     checks = json.loads((folder / 'validation.json').read_text())
     assert {c['body'] for c in checks['cargo_checks']} == {'cargo_frame_bag','cargo_rack_load','cargo_pannier_left','cargo_pannier_right'}
     assert all(row['passed'] for row in checks['cargo_checks'])
+    bag = next(row for row in checks['cargo_checks'] if row['body'] == 'cargo_frame_bag')
+    assert bag['expected_volume_mm3'] == pytest.approx(outline_area(outline) * .75 * 64, rel=1e-9)
+    assert bag['relative_volume_error'] < 1e-6
     assert all(row['passed'] and row['closed'] for row in checks['step_roundtrip']['body_checks'])

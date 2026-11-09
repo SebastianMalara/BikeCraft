@@ -39,9 +39,12 @@ class FrameBag(StrictModel):
     offset_x_mm: float = Field(default=0, ge=-300, le=300, strict=True)
     offset_z_mm: float = Field(default=0, ge=-300, le=300, strict=True)
     outline_mm: list[tuple[Coordinate, Coordinate]] | None = Field(default=None, min_length=3, max_length=12)
+    area_percent: float | None = Field(default=None, ge=1, le=100, strict=True, exclude_if=lambda value: value is None)
 
     @model_validator(mode='after')
     def validate_outline(self):
+        if self.outline_mm is not None and self.area_percent is not None:
+            raise ValueError('A custom frame bag outline cannot use an area percentage.')
         if self.outline_mm is not None and not convex(self.outline_mm):
             raise ValueError('Frame bag outline must be a strictly convex polygon.')
         return self
@@ -160,6 +163,10 @@ def tube_clearance(prism, role, radius, geometry):
     return cylinder(prism, start, end, radius)
 
 
+def polygon_area(outline):
+    return abs(sum(side(b, outline[0], a) for a, b in edges(outline))) / 2
+
+
 def resolve_bag(bag, geometry, spec, accessories):
     points = geometry['points']
     reference = [[points[name][0], points[name][2]] for name in
@@ -182,6 +189,16 @@ def resolve_bag(bag, geometry, spec, accessories):
             raise ValueError('The requested inset leaves no frame bag outline.')
     else:
         outline = bag.outline_mm
+    available_side_area = polygon_area(outline) if auto else None
+    if bag.area_percent is not None and bag.area_percent < 100:
+        center_x = sum(x for x, _ in outline) / len(outline)
+        center_z = sum(z for _, z in outline) / len(outline)
+        factor = math.sqrt(bag.area_percent / 100)
+        outline = [[center_x + (x - center_x) * factor, center_z + (z - center_z) * factor]
+                   for x, z in outline]
+        if not convex(outline):
+            raise ValueError('The requested inset leaves no frame bag outline.')
+    side_area = polygon_area(outline)
     outline = [[x + bag.offset_x_mm, z + bag.offset_z_mm] for x, z in outline]
     placement = 'inside_reference' if all(side(p, a, b) >= -EPSILON for p in outline for a, b in edges(reference)) else 'extends_beyond_reference'
     # The X/Z frame coordinates form a right-handed basis with -Y as extrusion axis.
@@ -195,6 +212,8 @@ def resolve_bag(bag, geometry, spec, accessories):
         if body['kind'] == 'cylinder' and body['id'].endswith('_bottle'):
             clearance[body['id']] = cylinder(prism, body['start_mm'], body['end_mm'], body['diameter_mm'] / 2)
     return {'outline_basis': 'generated' if auto else 'custom', 'placement': placement,
+            'side_area_mm2': side_area, 'available_side_area_mm2': available_side_area,
+            'generated_side_area_percent': 100 * side_area / available_side_area if auto else None,
             'clearance': clearance, 'primitives': [prism]}
 
 

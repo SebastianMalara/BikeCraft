@@ -37,6 +37,8 @@ struct FrameBag {
     offset_x_mm: f64,
     offset_z_mm: f64,
     outline_mm: Option<Vec<Point>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    area_percent: Option<f64>,
 }
 
 impl Default for FrameBag {
@@ -47,6 +49,7 @@ impl Default for FrameBag {
             offset_x_mm: 0.,
             offset_z_mm: 0.,
             outline_mm: None,
+            area_percent: None,
         }
     }
 }
@@ -106,10 +109,16 @@ impl Cargo {
                 (b.gap_mm, 0., 60.),
                 (b.offset_x_mm, -300., 300.),
                 (b.offset_z_mm, -300., 300.),
+                (b.area_percent.unwrap_or(100.), 1., 100.),
             ]) {
                 return Err(CoreError::validation("Invalid frame bag dimensions."));
             }
             if let Some(outline) = &b.outline_mm {
+                if b.area_percent.is_some() {
+                    return Err(CoreError::validation(
+                        "A custom frame bag outline cannot use an area percentage.",
+                    ));
+                }
                 if !(3..=12).contains(&outline.len())
                     || outline
                         .iter()
@@ -364,6 +373,14 @@ pub(crate) fn tube_clearance(
     cylinder(prism, vector(start)?, vector(end)?, radius)
 }
 
+fn polygon_area(outline: &[Point]) -> f64 {
+    edges(outline)
+        .map(|(a, b)| side(b, outline[0], a))
+        .sum::<f64>()
+        .abs()
+        / 2.
+}
+
 fn resolve_bag(
     bag: &FrameBag,
     geometry: &Value,
@@ -416,6 +433,23 @@ fn resolve_bag(
             ));
         }
     }
+    let available_side_area = auto.then(|| polygon_area(&outline));
+    if let Some(percent) = bag.area_percent.filter(|percent| *percent < 100.) {
+        let count = outline.len() as f64;
+        let center_x = outline.iter().map(|point| point[0]).sum::<f64>() / count;
+        let center_z = outline.iter().map(|point| point[1]).sum::<f64>() / count;
+        let factor = (percent / 100.).sqrt();
+        for [x, z] in &mut outline {
+            *x = center_x + (*x - center_x) * factor;
+            *z = center_z + (*z - center_z) * factor;
+        }
+        if !convex(&outline) {
+            return Err(CoreError::geometry(
+                "The requested inset leaves no frame bag outline.",
+            ));
+        }
+    }
+    let side_area = polygon_area(&outline);
     for p in &mut outline {
         p[0] += bag.offset_x_mm;
         p[1] += bag.offset_z_mm;
@@ -466,6 +500,8 @@ fn resolve_bag(
     }
     Ok(
         json!({"outline_basis":if auto{"generated"}else{"custom"},"placement":if inside{"inside_reference"}else{"extends_beyond_reference"},
+        "side_area_mm2":side_area,"available_side_area_mm2":available_side_area,
+        "generated_side_area_percent":available_side_area.map(|area| 100. * side_area / area),
         "clearance":clearance,"primitives":[{"id":"frame_bag","kind":"extruded_outline","origin_mm":prism.origin,
         "x_axis":prism.axes[0],"y_axis":prism.axes[1],"z_axis":prism.axes[2],"outline_mm":prism.outline,"height_mm":prism.height}]}),
     )

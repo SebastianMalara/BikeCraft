@@ -634,6 +634,9 @@ def main():
     add('fender-missed-arc', 'assembly.fenders', {'document': wider,
         'changes': {'front': {'stay': {'angle_deg': -80}}}})
     bag = seat_control_step('cargo-generated-bag', 'assembly.cargo', {'document': road, 'changes': {'frame_bag': {}}})
+    resized_bag = seat_control_step('cargo-generated-bag-area', 'assembly.cargo', {
+        'document':bag, 'changes':{'frame_bag':{'area_percent':75}}})
+    add('cargo-generated-bag-area-solve', 'assembly.solve', {'document':resized_bag})
     seat_control_step('cargo-bag-overlap', 'assembly.cargo', {'document': bag, 'changes': {
         'frame_bag': {'offset_z_mm': -24}}})
     rack_for_load = seat_control_step('cargo-rack-datum', 'assembly.rack', {'document': road, 'changes': {'deck_pitch_deg': 7}})

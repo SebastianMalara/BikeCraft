@@ -47,6 +47,7 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
   const hint = panel.querySelector("#rack-load-hint");
   const bagDialog = dialogs.frame_bag;
   const points = bagDialog.querySelector("#bag-points");
+  const area = bagDialog.querySelector('[name="area_percent"]');
   const custom = bagDialog.querySelector("#bag-custom");
   const pointPanel = bagDialog.querySelector("#bag-points-panel");
   const customHint = bagDialog.querySelector("#bag-custom-hint");
@@ -99,6 +100,7 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
   function toggleCustom() {
     pointPanel.hidden = !custom.checked;
     bagDialog.querySelector('[name="gap_mm"]').disabled = custom.checked;
+    area.disabled = custom.checked;
     for (const input of points.querySelectorAll("input")) input.disabled = !custom.checked;
   }
 
@@ -133,6 +135,7 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
       dialog.querySelector("[data-cargo-copy]").hidden = !saved[mirror[kind]];
     }
     if (kind === "frame_bag") {
+      area.value = saved.frame_bag?.area_percent ?? "";
       const original = saved.frame_bag?.outline_mm;
       const resolved = solved?.frame_bag?.primitives[0].outline_mm;
       const outline = original ?? resolved?.map(([x, z]) => [
@@ -190,6 +193,7 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
       if (kind === "frame_bag") {
         values.outline_mm = custom.checked ? [...points.children].map(row =>
           [...row.querySelectorAll("input")].map(input => input.valueAsNumber)) : null;
+        values.area_percent = custom.checked || area.value === "" ? null : area.valueAsNumber;
       }
       save(kind, values);
     });
@@ -213,6 +217,7 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
       list.append(item);
     }
     container.append(heading, note, list);
+    return note;
   }
 
   return {
@@ -231,9 +236,16 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
       bindMessage(entry.rack_load, saved.rack_load ? "cargo.load.edit" : "cargo.load.configure");
       summary.hidden = !report;
       summary.replaceChildren();
-      if (report?.frame_bag) renderPart(summary, "cargo.bag.title",
-        report.frame_bag.placement === "inside_reference" ? "cargo.bag.inside" : "cargo.bag.outside",
-        report.frame_bag.clearance);
+      if (report?.frame_bag) {
+        const bag = report.frame_bag;
+        const status = renderPart(summary, "cargo.bag.title",
+          bag.placement === "inside_reference" ? "cargo.bag.inside" : "cargo.bag.outside", bag.clearance);
+        const coverage = document.createElement("p");
+        bindMessage(coverage, Number.isFinite(bag.generated_side_area_percent) ? "cargo.bag.generatedArea" : "cargo.bag.customArea", () => ({
+          area:number(bag.side_area_mm2 / 100, 1), percent:number(bag.generated_side_area_percent, 2),
+        }));
+        status.after(coverage);
+      }
       if (report?.rack_load) renderPart(summary, "cargo.load.title",
         {contained:"cargo.load.contained", no_contact:"cargo.load.noContact", overhang:"cargo.load.overhang"}[report.rack_load.support],
         report.rack_load.clearance, () => ({coverage:number(report.rack_load.deck_coverage_fraction * 100, 1) + "%"}));
