@@ -61,6 +61,34 @@ def test_section_wall_lower_bound_on_trimmed_taper():
     assert spatial['minimum_section_wall_bound_mm'] is None
 
 
+@pytest.mark.parametrize('reverse', [False, True])
+def test_straight_round_lateral_wall_matches_a_perpendicular_to_the_cone(reverse):
+    # The smallest inner radius deficit is at an interior station. Its
+    # perpendicular to the outer cone ends inside the cut in either direction.
+    item = {**stock('round'), 'reverse':reverse, 'stock_length_mm':900}
+    for station, position, wall in zip(item['stations'], (0, 450, 900), (1.4, .7, 1.2)):
+        diameter = 28 + .04 * position
+        station.update(s_mm=position, width_mm=diameter, height_mm=diameter, wall_mm=wall)
+    spec = FrameSpec(tube_overrides={'down_tube':item})
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    expected = .7 / math.hypot(1, .02)
+    for result in (solve(spec), native):
+        tube = result['tubing']['down_tube']
+        assert tube['minimum_section_wall_bound_mm'] == pytest.approx(.7)
+        assert tube['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
+
+
+def test_lateral_wall_omits_curves_and_non_circular_sections():
+    spec = FrameSpec(tube_overrides={
+        'top_tube':stock('oval'),
+        'seat_tube':stock('round', [{'fraction':.5, 'offset_mm':15, 'radius_mm':70}]),
+    })
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    for result in (solve(spec), native):
+        for tube in result['tubing'].values():
+            assert tube['minimum_lateral_wall_mm'] is None
+
+
 def test_tube_override_edit_lock_and_legacy_normalization():
     doc=from_geometry(FrameSpec()).model_dump(mode='json')
     assert 'tube_overrides' not in doc['geometry']

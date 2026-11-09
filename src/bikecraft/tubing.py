@@ -240,6 +240,32 @@ def _minimum_section_wall(stations):
     return min(bound(a['section'], b['section']) for a, b in zip(stations, stations[1:]))
 
 
+def _straight_round_lateral_wall(stations):
+    outer, inner = [], []
+    for station in stations:
+        section = station['section']
+        if section['kind'] != 'round' or section['width_mm'] != section['height_mm']:
+            return None
+        radius = section['width_mm'] / 2
+        outer.append((station['s_mm'], radius, 0.))
+        inner.append((station['s_mm'], radius - section['wall_mm'], 0.))
+
+    def distance(point, start, end):
+        segment = _sub(end, start)
+        offset = _sub(point, start)
+        length = math.hypot(segment[0], segment[1])
+        direction = (segment[0] / length, segment[1] / length, 0.)
+        projection = min(length, max(0., _dot(offset, direction)))
+        delta = _sub(offset, _mul(direction, projection))
+        return math.hypot(delta[0], delta[1])
+
+    # Coaxial surface points are nearest at the same azimuth. In that
+    # meridian, the disjoint polylines are closest at a vertex of either one.
+    return min(distance(point, a, b)
+               for source, target in ((outer, inner), (inner, outer))
+               for point in source for a, b in zip(target, target[1:]))
+
+
 def resolve_tube(stock: TubeOverride,start,end):
     points,segments,length=_path(start,end,stock.bends)
     if stock.trim_start_mm+length > stock.stock_length_mm+1e-8: raise ValueError('Tube stock is too short for the curved cut')
@@ -295,6 +321,7 @@ def resolve_tube(stock: TubeOverride,start,end):
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
             'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
             'minimum_section_wall_bound_mm':_minimum_section_wall(material_sections) if within_stock and envelope['reason'] != 'non_planar_path' else None,
+            'minimum_lateral_wall_mm':_straight_round_lateral_wall(material_sections) if within_stock and not stock.bends else None,
             'minimum_section_wall_exact_mm':exact_wall,'warnings':['Generic study section; no vendor or manufacturing qualification.',
               'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',
               'Rendered contours and curved loft planes are sampled approximations.']}

@@ -50,6 +50,26 @@ il percorso è piano; altrimenti è `null`. Le quote puntuali delle singole
 sezioni restano disponibili anche per un profilo variabile, quando il piano è
 valido. Questi valori riguardano le sezioni analitiche, non la parete normale
 alla superficie 3D, il loft CAD o un minimo del solido dopo auto-intersezione.
+
+Per un tubo personalizzato diritto e perfettamente tondo,
+`minimum_lateral_wall_mm` riporta la distanza minima 3D fra le pareti
+laterali analitiche, esclusi gli anelli terminali. Considera tutto il
+tratto tagliato anche con più stazioni di diametro o parete, rifilo e
+inversione del grezzo. Le due superfici coassiali raggiungono la distanza
+minima alla stessa posizione angolare. Nel piano meridiano diventano due
+polilinee disgiunte, la cui minima distanza si trova proiettando i vertici
+di ciascuna sui segmenti dell’altra. Il valore è disponibile in Studio e
+in `frame.solve` tramite CLI e MCP. Per tubi curvi o sezioni diverse è
+`null` e Studio mostra la misura in sezione, se disponibile. Il calcolo
+descrive la geometria analitica prima delle lavorazioni.
+
+Nella prova sul tubo tondo rastremato con parete variabile, FreeCAD misura
+0,699860042 mm fra le superfici coniche dello STEP. I punti più vicini
+sono a stazioni diverse, separate da 0,013994 mm, e la misura coincide
+con il calcolo analitico a meno di 0,000001 mm. Il solido importato è
+chiuso e supera il controllo di validità base. Il controllo esteso BOP
+segnala curve sulla superficie non valide su spigoli e facce. La misura
+è un riscontro della distanza e non certifica la topologia STEP.
 Le prove confrontano il risultato con una minimizzazione numerica indipendente,
 inclusi ellisse ruotata, tubo curvo e scambio degli assi. Per una fixture
 ovale curva esportata in STEP, una misura indipendente FreeCAD dei due

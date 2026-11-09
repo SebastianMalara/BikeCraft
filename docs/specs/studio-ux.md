@@ -1092,8 +1092,11 @@ conserva la parete nominale e aggiunge il minimo analitico della sezione
 selezionata quando è disponibile. Per un tratto piano a sezione costante
 un’unica riga espone il minimo valido in ciascuna sezione. Se il valore
 sull’intero tratto manca, resta disponibile l’eventuale limite inferiore.
-La misura è arrotondata e si riferisce ai contorni del modello nel piano
-della sezione. Cambiare stazione o lingua conserva la geometria del progetto.
+Le misure sono arrotondate. Per un tubo tondo diritto, la stessa riga mostra
+la distanza minima nella geometria teorica 3D, distinta dalla misura nella
+sezione selezionata. Il dato compare solo aprendo il dettaglio. Cambiare
+stazione o lingua conserva la geometria del progetto. Verificati tastiera,
+390 e 720 px, desktop e zoom Chrome reale al 200%. Screen reader da verificare.
 [Calcolo e perimetro](advanced-tubing.md)
 
 ### Accesso nominale ai boss

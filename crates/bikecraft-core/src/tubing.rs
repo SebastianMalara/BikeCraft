@@ -514,6 +514,39 @@ fn minimum_section_wall(stations: &[Value]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+fn straight_round_lateral_wall(stations: &[Value]) -> Option<f64> {
+    let mut outer = Vec::with_capacity(stations.len());
+    let mut inner = Vec::with_capacity(stations.len());
+    for station in stations {
+        let section = &station["section"];
+        if section["kind"] != "round" || section["width_mm"] != section["height_mm"] {
+            return None;
+        }
+        let position = station["s_mm"].as_f64()?;
+        let radius = section["width_mm"].as_f64()? / 2.;
+        outer.push([position, radius, 0.]);
+        inner.push([position, radius - section["wall_mm"].as_f64()?, 0.]);
+    }
+
+    // Coaxial surfaces attain their closest pair at the same azimuth. In
+    // this meridian the disjoint polylines are closest at a vertex of either.
+    let mut minimum = f64::INFINITY;
+    for (source, target) in [(&outer, &inner), (&inner, &outer)] {
+        for &point in source {
+            for pair in target.windows(2) {
+                let segment = sub(pair[1], pair[0]);
+                let offset = sub(point, pair[0]);
+                let length = segment[0].hypot(segment[1]);
+                let direction = [segment[0] / length, segment[1] / length, 0.];
+                let projection = dot(offset, direction).clamp(0., length);
+                let delta = sub(offset, mul(direction, projection));
+                minimum = minimum.min(delta[0].hypot(delta[1]));
+            }
+        }
+    }
+    Some(minimum)
+}
+
 pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     stock.validate()?;
     let (points, segments, length) = path(start, end, &stock.bends)?;
@@ -586,6 +619,11 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .collect::<CoreResult<Vec<_>>>()?;
     let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
         .then(|| minimum_section_wall(&station_values));
+    let lateral_wall = if within_stock && stock.bends.is_empty() {
+        straight_round_lateral_wall(&station_values)
+    } else {
+        None
+    };
     let exact_wall = if within_stock && envelope["reason"] != "non_planar_path" {
         let first = &station_values[0]["section"];
         let fields = ["kind", "width_mm", "height_mm", "wall_mm"];
@@ -633,7 +671,7 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     }
     let path_values:Vec<Value>=segments.iter().map(|x|{if let Some(c)=x.center{json!({"kind":"arc","start_mm":x.start,"end_mm":x.end,"center_mm":c,"normal":x.axis,"radius_mm":x.radius,"angle_rad":x.angle,"s0_mm":x.s0,"s1_mm":x.s1})}else{json!({"kind":"line","start_mm":x.start,"end_mm":x.end,"s0_mm":x.s0,"s1_mm":x.s1})}}).collect();
     Ok(
-        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
+        json!({"path":{"points":points,"segments":path_values,"length_mm":length},"stations":station_values,"sections":section_values,"volume_mm3":volume,"volume_method":"composite Simpson integration of section area and curved-centroid Jacobian","volume_error_bound_mm3":null,"trim_start_mm":stock.trim_start_mm,"trim_end_mm":stock.stock_length_mm-stock.trim_start_mm-length,"source":stock.source,"self_intersection_status":"not_certified","continuous_envelope":envelope,"minimum_section_wall_bound_mm":minimum_wall,"minimum_section_wall_exact_mm":exact_wall,"minimum_lateral_wall_mm":lateral_wall,"warnings":["Generic study section; no vendor or manufacturing qualification.","The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.","Rendered contours and curved loft planes are sampled approximations."]}),
     )
 }
 

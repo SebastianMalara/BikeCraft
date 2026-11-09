@@ -8039,6 +8039,29 @@ async function exerciseTubingEnglish(page) {
   const reinforced = await editAndReadPreview(page,() => apply.press('Enter'));
   assert.equal(reinforced.document.geometry.topology.extra_tubes[0].id,'aggiuntivo-1');
   await topology.getByText(/1 extra tube/).waitFor();
+
+  const round = JSON.parse(await fs.readFile(file,'utf8'));
+  round.geometry.tube_overrides = {top_tube:{
+    stock_length_mm:900, trim_start_mm:40, reverse:true,
+    source:'Synthetic tapered tube',
+    stations:[[0,28,1.4],[450,91,.7],[900,154,1.2]].map(([s, diameter, wall]) => ({
+      s_mm:s, kind:'round', width_mm:diameter, height_mm:diameter, wall_mm:wall,
+    })),
+  }};
+  page.once('dialog', dialog => dialog.accept());
+  const roundPreview = await editAndReadPreview(page,() => page.locator('#file').setInputFiles({
+    name:'round-wall.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(round)),
+  }));
+  const roundTube = roundPreview.tubing.top_tube;
+  assert.ok(Math.abs(roundTube.minimum_lateral_wall_mm - .7 / Math.hypot(1,.07)) < 1e-9);
+  if (!await page.locator('#panel-tubes').evaluate(panel => panel.open)) {
+    await openPanel(page,'panel-tubes','Enter');
+  }
+  await page.getByRole('combobox',{name:'Frame tube',exact:true}).selectOption('top_tube');
+  const sectionSummary = section.locator(':scope > summary');
+  if (!await section.evaluate(element => element.open)) await sectionSummary.press('Enter');
+  await section.getByText('Minimum distance between walls in the theoretical 3D geometry · ≈ 0.698 mm').waitFor();
+  await assertNoHorizontalOverflow(page);
 }
 
 async function exerciseFrameTopology(page) {
@@ -10208,6 +10231,7 @@ async function run() {
       : process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--boss-access-only') ? exerciseBossAccess
       : process.argv.includes('--cargo-only') ? exerciseCargo
+      : process.argv.includes('--tubing-english-only') ? exerciseTubingEnglish
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;
     if (focusedStudy) {
       for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {

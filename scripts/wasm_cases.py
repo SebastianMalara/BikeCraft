@@ -1187,6 +1187,11 @@ def main():
                                     'changes': {'frame_bag': {'gap_mm': 10, 'width_mm': 58}}})
     add('cargo-shaped-resolve', 'assembly.solve', {'document': shaped_bag})
     add('tubing-solve', 'frame.solve', {'document':tubing_document})
+    round_wall_document = copy.deepcopy(road)
+    round_wall_document['geometry']['tube_overrides'] = {'down_tube': tubing_stock('round', [
+        (0,28,28,1.4,0), (450,46,46,.7,0), (900,64,64,1.2,0),
+    ], stock_length=900, trim_start_mm=40, reverse=True)}
+    add('tubing-straight-round-lateral-wall', 'frame.solve', {'document':round_wall_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1320,6 +1325,9 @@ def main():
     if not legacy_cases['legacy-road-miter-pdf']['result']['template_export']['content_base64']:
         raise RuntimeError('The legacy miter PDF is empty')
     by_label = {case['label']:case['native'] for case in requests}
+    lateral = by_label['tubing-straight-round-lateral-wall']['result']['tubing']['down_tube']['minimum_lateral_wall_mm']
+    if abs(lateral - .7 / (1 + .02**2)**.5) > 1e-9:
+        raise RuntimeError('The global lateral wall differs from the independent cone distance')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

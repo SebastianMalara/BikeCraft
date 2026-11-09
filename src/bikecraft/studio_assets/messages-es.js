@@ -3006,6 +3006,7 @@ export const spanish = {
   "tube.envelopeUncertain": "La comprobación de autointersecciones es indeterminada.",
   "tube.wallStation": "Espesor mínimo en la sección seleccionada · {wall}",
   "tube.wallConstant": "Espesor mínimo en cada sección a lo largo del tubo · {wall}",
+  "tube.wallLateral": "Distancia mínima entre las paredes en la geometría 3D teórica · {wall}",
   "tube.wallBound": "Límite inferior del espesor en sección · {bound}",
   "tube.sectionDims": "Sección {width} × {height}",
   "tube.aeroDims": "Diámetro trasero {width} · Cuerda {height}",

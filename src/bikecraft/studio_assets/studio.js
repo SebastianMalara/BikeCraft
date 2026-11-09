@@ -2719,9 +2719,13 @@ function syncTubeInspector(reset = false) {
   bindMessage(envelope, resolved?.continuous_envelope?.status === "separated"
     ? "tube.envelopeSeparated" : "tube.envelopeUncertain");
   const wall = $("#tube-wall-bound");
+  const lateralWall = resolved?.minimum_lateral_wall_mm;
   const minimum = resolved?.minimum_section_wall_exact_mm;
   const bound = resolved?.minimum_section_wall_bound_mm;
-  if (Number.isFinite(minimum)) {
+  if (Number.isFinite(lateralWall)) {
+    wall.hidden = false;
+    bindMessage(wall, "tube.wallLateral", () => ({wall:formatTubeWallMinimum(lateralWall)}));
+  } else if (Number.isFinite(minimum)) {
     wall.hidden = false;
     bindMessage(wall, "tube.wallConstant", () => ({wall:formatTubeWallMinimum(minimum)}));
   } else {
