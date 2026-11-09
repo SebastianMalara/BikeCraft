@@ -345,6 +345,42 @@ M2
         check_full_precision_xa(short_and_rotary, motions, {**machine, 'a_max_deg_min':899.9})
 
 
+def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
+    python = os.environ.get('BIKECRAFT_LINUXCNC_SIMULATOR')
+    if not python:
+        pytest.skip('LinuxCNC virtual XYZA planner is optional')
+    witness = Path(__file__).with_name('linuxcnc_planner_witness.py').read_text()
+    for name, program, machine, _ in linuxcnc_program_cases(tmp_path):
+        if name not in {'chain-start', 'top-drill'}:
+            continue
+        result = subprocess.run([python, '-c', witness], input=program, text=True,
+                                capture_output=True, timeout=175)
+        assert result.returncode == 0, result.stderr
+        report = json.loads(result.stdout)
+        assert report['initial'] == report['paused'] == [0., 0., 0., 0.]
+        assert report['samples'] > 1_000
+        min_x, min_z, min_a = report['minimum_xza']
+        max_x, max_z, max_a = report['maximum_xza']
+        assert machine['x_range_mm'][0] <= min_x < max_x <= machine['x_range_mm'][1]
+        assert machine['a_range_deg'][0] <= min_a < max_a <= machine['a_range_deg'][1]
+        x_rate, z_rate, a_rate = report['peak_rate_xza']
+        # Six-decimal HAL samples are one nominal servo cycle apart.
+        assert 0 < x_rate <= machine['x_max_mm_min']/60 + .002
+        assert 0 < a_rate <= machine['a_max_deg_min']/60 + .002
+        if name == 'chain-start':
+            _, (x, a), _ = decode(program)[-1]
+            assert report['final'] == pytest.approx([float(x), 0., 0., float(a)], abs=1e-5, rel=0)
+            assert min_z == max_z == z_rate == 0.
+        else:
+            drill = machine['drill']
+            retract = drill['retract_z_mm']
+            hole = decode_drill(program, retract_z=retract, surface_z=drill['surface_z_mm'])[-1]
+            assert report['final'] == pytest.approx([float(hole[0]), 0., retract, float(hole[1])],
+                                                    abs=1e-5, rel=0)
+            assert min_z == pytest.approx(-drill['depth_mm'], abs=.001)
+            assert report['minimum_z_during_index'] >= retract - .001
+
+
 CANONICAL = """PROGRAM_STOP()
 STRAIGHT_TRAVERSE(2.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000)
 SET_FEED_RATE(5.0000)

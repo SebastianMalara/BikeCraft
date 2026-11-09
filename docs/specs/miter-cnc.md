@@ -141,3 +141,39 @@ gradi/min, il tratto misto a 900 gradi/min viene respinto.
 La stima usa le destinazioni interpretate, la relazione inversa al tempo
 e il solo riferimento G54 con offset nullo. Accelerazioni, attrezzaggio,
 utensile e controller reale restano fuori da questa prova.
+
+### Pianificatore LinuxCNC con assi virtuali
+
+La prova facoltativa `test_linuxcnc_virtual_planner_runs_miter_and_drill`
+esegue due programmi generati dalla CLI in LinuxCNC, su quattro giunti
+virtuali XYZA. Ogni giunto rimanda la posizione comandata al proprio
+ingresso virtuale. Il profilo non carica driver hardware e usa una tabella
+parametri nuova. La prova verifica l'arresto M0 prima di qualsiasi
+spostamento, l'arrivo a destinazione, i limiti dichiarati e la retrazione Z
+durante l'indicizzazione X/A. Il campionatore HAL registra X, Z e A nello
+stesso ciclo nominale da 1 ms. La prova respinge lacune nella traccia e usa
+una tolleranza di 0,001 mm sulla retrazione.
+[Campionatore HAL](https://www.linuxcnc.org/docs/2.9/html/man/man9/sampler.9.html)
+
+Eseguire in un container Docker dedicato, senza device aggiunti e senza
+esporre il controller. Esempio provato su Debian 13 arm64:
+
+```sh
+container=bikecraft-linuxcnc-study
+scratch=$(mktemp -d)
+docker run --rm -d --name "$container" --shm-size=128m debian:13-slim sleep 900
+docker exec "$container" sh -ec '
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linuxcnc-uspace=1:2.9.4-2+deb13u1
+  chmod u-s /usr/bin/rtapi_app
+'
+printf '#!/bin/sh\nexec docker exec -i %s runuser -u nobody -- python3 "$@"\n' "$container" > "$scratch/linuxcnc-python"
+chmod +x "$scratch/linuxcnc-python"
+BIKECRAFT_LINUXCNC_SIMULATOR="$scratch/linuxcnc-python" python -m pytest -q tests/test_cnc_reference_parser.py -k virtual_planner
+docker stop "$container"
+```
+
+Il tempo reale dipende dall'ambiente di simulazione. Velocità e posizioni
+sono misurate sul comando virtuale, con le accelerazioni dichiarate nel
+provino. Restano da verificare macchina reale, utensile, fissaggio e offset
+di officina. Gli output BikeCraft rimangono marcati come simulazione.
