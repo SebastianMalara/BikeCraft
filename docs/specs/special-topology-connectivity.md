@@ -63,11 +63,74 @@ conserva il percorso fra sterzo e movimento e le connessioni alle piastre solo
 dopo la verifica geometrica delle estremità. Anche questi sono collegamenti
 nominali, non giunti realizzati.
 
+## Formato comune `nominal_graph`
+
+`project.connectivity` restituisce, per `frame`, `tandem` e `bakfiets`, il
+campo additivo `nominal_graph`. È la vista comune con cui interrogare membri e
+collegamenti senza assumere un solo triangolo. Il campo `graph` esistente
+resta invariato: la vista comune è una composizione dei sottografi già
+risolti, non una seconda geometria.
+
+Il formato ha questi campi:
+
+- `schema_version`: versione dello schema comune;
+- `topology`: `frame`, `tandem` o `bakfiets`;
+- `members`: elenco di `{id, cad_body, basis, sources}`; `sources` conserva
+  il grafo di origine (`frame`, `tandem_front`, `tandem_stations`,
+  `bakfiets_base`, `bakfiets_fixed`), l'ID originale e la sua base;
+- `connections`: elenco di `{a, b, basis}`; per i punti di ancoraggio
+  condivisi aggiunge `anchor`;
+- `anchors`: gli ancoraggi dichiarati, compresi quelli verso datum astratti;
+- `anchor_groups`: i punti di ancoraggio condivisi e i membri che vi
+  concorrono, con `position_mm` quando il sottografo lo espone;
+- `abstract_datums`, `shared_cad_bodies`, `non_material_proxies`, `components` e `status`.
+
+Le regole di composizione sono deliberate:
+
+- Il telaio riusa il rapporto di `frame.connectivity` senza rinominare i
+  membri; ogni voce ha `sources` con grafo `frame`.
+- Il tandem compone `front_frame` con i membri delle postazioni. Fonde solo i
+  corpi elencati in `front_frame_shared_cad_bodies`, cioè `BB_shell_PROXY` e
+  `Bent_seat_tube_PROXY`.
+- Il cargo compone `base_frame` con i quattro membri fissi dei due sterzi.
+  Fonde solo `Head_tube_PROXY`, elencato in `base_frame_shared_cad_bodies`.
+- Un corpo non dichiarato condiviso non viene fuso e non viene inventato. Il
+  cassone, il rinvio e il traverso restano dove il sottografo risolto li
+  colloca, oppure fuori se non sono membri.
+- I membri che condividono un `anchor_group` ricevono un collegamento
+  nominale con base `shared_nominal_anchor:<anchor>`. È la rappresentazione
+  del punto di incontro già dichiarato, non un giunto fisico.
+- `rear_axle` e gli altri datum astratti restano in `anchors` e
+  `abstract_datums`; non generano collegamenti. Un membro ancorato solo a un
+  datum resta separato.
+- Se due fonti usano lo stesso `id` per un corpo **non** condiviso, il secondo
+  membro riceve un ID qualificato `<source>:<id>` e resta separato. Gli host
+  materiali degli ancoraggi sono rimappati sull'ID canonico; per i tubi extra
+  si prova prima l'ID esatto, poi `extra_tube_<host>` e infine l'ID senza
+  prefisso. `joint_host.tube` segue la stessa regola. Gli host astratti non
+  vengono rimappati.
+
+Le prove sono in `tests/test_frame_connectivity.py`:
+`test_common_nominal_graph_reuses_frame_report_without_renaming`,
+`test_common_nominal_graph_for_step_through_and_cargo` e
+`test_common_nominal_graph_saved_studies_cli_and_mcp`. Il caso tandem
+step-through conserva il traverso basso e non ricrea il tubo orizzontale; il
+caso cargo con cassone non aggiunge il cassone né il rinvio e mantiene
+`rear_axle` astratto. CLI e MCP restituiscono lo stesso oggetto del core. La fixture
+`examples/open-branched-frame-study.json` verifica l'host
+`trave-principale` → `extra_tube_trave-principale`, mentre il tandem
+step-through verifica la rimappatura di `seat_tube` → `Bent_seat_tube_PROXY`.
+I test Rust `connectivity::common_tests` verificano inoltre che due fonti con
+lo stesso `id` e `cad_body` restino separate quando il corpo non è dichiarato
+condiviso, che un corpo condiviso venga fuso una sola volta e che gli host
+materiali degli ancoraggi siano rimappati mentre i datum astratti restino
+invariati.
+
 ## Criteri #20
 
 | Criterio | Stato | Evidenza | Residuo |
 | --- | --- | --- | --- |
-| Grafo telaio generico senza assumere un solo triangolo | Aperto | [Topologia del telaio](frame-topology.md#connettività-nominale) e `crates/bikecraft-core/src/connectivity.rs`: membri fissi per movimento, sterzo e piantone, ospiti enumerati, tubi aggiuntivi dritti e tondi | Non è un grafo arbitrario di membri e giunzioni. Tandem, cargo e beam usano grafi dedicati; un telaio senza piantone materiale resta fuori dal documento ordinario |
+| Grafo telaio generico senza assumere un solo triangolo | Parziale | [Topologia del telaio](frame-topology.md#connettività-nominale) e `crates/bikecraft-core/src/connectivity.rs`: membri fissi per movimento, sterzo e piantone, ospiti enumerati, tubi aggiuntivi dritti e tondi; `nominal_graph` compone i tre domini senza un triangolo unico | Non è un grafo arbitrario di membri e giunzioni. Tandem, cargo e beam usano grafi dedicati; un telaio senza piantone materiale resta fuori dal documento ordinario |
 | Cinematica cargo separata dal caso bici normale | Soddisfatto nello studio nominale | [Studio cargo](bakfiets-study.md): operazione separata, due assi, tirante e posa risolta; prove CLI, MCP e WASM | Cerniere, finecorsa e interferenze lungo la corsa restano fuori |
 | Interfacce motore documentate | Soddisfatto nello studio nominale | [Gruppo motore](power-unit-study.md): asse pedivelle, uscita, batteria e confronto dei punti dichiarati | Staffe, forature e montaggio di prodotto restano fuori |
 | Una fixture completa per ciascuna topologia supportata | Aperto | Le fixture nominali coprono tutte le topologie supportate: gli studi salvati e le varianti del documento telaio elencati sopra | «Completa» include assiemi e interfacce costruttive non ancora integrati. Non viene ridefinita come «nominale» per chiudere il criterio |

@@ -1,5 +1,5 @@
 //! Nominal member graph, not a physical-joint or structural assessment.
-use crate::{models::FrameSpec, CoreResult};
+use crate::{models::FrameSpec, CoreError, CoreResult};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -285,4 +285,581 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
         "components":components,"status":if components.len()==1 {"nominal_connected"} else {"nominal_disconnected"},
         "scope":"Nominal declared frame-member links only; abstract datums do not connect material. Proxy stays are simplified. Missing nominal links do not prove physical separation. No physical contact, joining, fabrication or strength is verified. Wheels, fork and non-frame assembly components are excluded."}),
     )
+}
+
+/// Common nominal graph: resolved members, connections and anchors of the
+/// supported topologies. It merges only CAD bodies explicitly declared shared
+/// and keeps abstract datums out of the material connections.
+pub fn common(kind: &str, graph: &Value) -> CoreResult<Value> {
+    if graph.is_null() {
+        return Ok(Value::Null);
+    }
+    let mut out = Common::default();
+    match kind {
+        "frame" => out.add_frame("frame", graph),
+        "tandem" => {
+            let front = graph
+                .get("front_frame")
+                .filter(|value| !value.is_null())
+                .ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/result/frame_connectivity",
+                        "Tandem graph has no resolved front frame",
+                    )
+                })?;
+            out.shared = json_strings(graph.get("front_frame_shared_cad_bodies"));
+            out.add_frame("tandem_front", front);
+            let abstract_anchors = json_strings(graph.get("abstract_anchors"));
+            out.add_fixed("tandem_stations", graph, &abstract_anchors);
+        }
+        "bakfiets" => {
+            let base = graph
+                .get("base_frame")
+                .filter(|value| !value.is_null())
+                .ok_or_else(|| {
+                    CoreError::new(
+                        "validation_error",
+                        "/result/frame_connectivity",
+                        "Bakfiets graph has no resolved base frame",
+                    )
+                })?;
+            out.shared = json_strings(graph.get("base_frame_shared_cad_bodies"));
+            out.add_frame("bakfiets_base", base);
+            out.add_fixed("bakfiets_fixed", graph, &BTreeSet::new());
+        }
+        _ => return Ok(Value::Null),
+    }
+    Ok(out.finish(kind))
+}
+
+fn json_strings(value: Option<&Value>) -> BTreeSet<String> {
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
+}
+
+#[derive(Default)]
+struct Common {
+    members: BTreeMap<String, Value>,
+    canonical: BTreeMap<(String, String), String>,
+    shared: BTreeSet<String>,
+    shared_ids: BTreeMap<String, String>,
+    connections: BTreeSet<(String, String, String)>,
+    anchors: Vec<Value>,
+    groups: BTreeMap<String, BTreeSet<String>>,
+    positions: BTreeMap<String, Value>,
+    abstracts: BTreeSet<String>,
+    non_material: Vec<Value>,
+}
+
+impl Common {
+    fn insert_member(&mut self, source: &str, id: &str, cad_body: &str, basis: &str) -> String {
+        if let Some(existing) = self.canonical.get(&(source.to_string(), id.to_string())) {
+            return existing.clone();
+        }
+        let shared_body = self.shared.contains(cad_body);
+        let canonical = if shared_body {
+            if let Some(existing) = self.shared_ids.get(cad_body) {
+                existing.clone()
+            } else {
+                let mut candidate = cad_body.to_string();
+                if self.members.contains_key(&candidate) {
+                    candidate = format!("shared:{cad_body}");
+                }
+                let base = candidate.clone();
+                let mut suffix = 2;
+                while self.members.contains_key(&candidate) {
+                    candidate = format!("{base}#{suffix}");
+                    suffix += 1;
+                }
+                self.shared_ids
+                    .insert(cad_body.to_string(), candidate.clone());
+                candidate
+            }
+        } else {
+            let mut candidate = id.to_string();
+            if self.members.contains_key(&candidate) {
+                candidate = format!("{source}:{id}");
+            }
+            let base = candidate.clone();
+            let mut suffix = 2;
+            while self.members.contains_key(&candidate) {
+                candidate = format!("{base}#{suffix}");
+                suffix += 1;
+            }
+            candidate
+        };
+        let source_entry = json!({"graph": source, "id": id, "basis": basis});
+        if shared_body {
+            if let Some(existing) = self.members.get_mut(&canonical) {
+                if existing["basis"].as_str() != Some(basis) {
+                    existing["basis"] = json!("shared_cad_body");
+                }
+                existing["sources"]
+                    .as_array_mut()
+                    .expect("sources array")
+                    .push(source_entry);
+            } else {
+                self.members.insert(
+                    canonical.clone(),
+                    json!({
+                        "id": canonical.clone(),
+                        "cad_body": cad_body,
+                        "basis": basis,
+                        "sources": [source_entry],
+                    }),
+                );
+            }
+        } else {
+            self.members.insert(
+                canonical.clone(),
+                json!({
+                    "id": canonical.clone(),
+                    "cad_body": cad_body,
+                    "basis": basis,
+                    "sources": [source_entry],
+                }),
+            );
+        }
+        self.canonical
+            .insert((source.to_string(), id.to_string()), canonical.clone());
+        canonical
+    }
+
+    fn mapped(&self, source: &str, id: &str) -> String {
+        self.canonical
+            .get(&(source.to_string(), id.to_string()))
+            .cloned()
+            .unwrap_or_else(|| id.to_string())
+    }
+
+    fn resolve_material_host(&self, source: &str, host: &str) -> Option<String> {
+        if let Some(canonical) = self.canonical.get(&(source.to_string(), host.to_string())) {
+            return Some(canonical.clone());
+        }
+        if host.starts_with("joint:") {
+            return None;
+        }
+        let prefixed = format!("extra_tube_{host}");
+        if let Some(canonical) = self.canonical.get(&(source.to_string(), prefixed.clone())) {
+            return Some(canonical.clone());
+        }
+        if let Some(stripped) = host.strip_prefix("extra_tube_") {
+            if let Some(canonical) = self
+                .canonical
+                .get(&(source.to_string(), stripped.to_string()))
+            {
+                return Some(canonical.clone());
+            }
+        }
+        None
+    }
+
+    fn remap_anchor(&self, source: &str, anchor: &Value, value: &mut Value) {
+        if let Some(member) = anchor["member"].as_str() {
+            value["member"] = json!(self.mapped(source, member));
+        }
+        if anchor["host_kind"].as_str() != Some("abstract_datum") {
+            if let Some(host) = anchor["host"].as_str() {
+                if let Some(canonical) = self.resolve_material_host(source, host) {
+                    value["host"] = json!(canonical);
+                }
+            }
+            if let Some(joint_host) = value.get_mut("joint_host") {
+                if let Some(tube) = joint_host["tube"].as_str().map(str::to_string) {
+                    if let Some(canonical) = self.resolve_material_host(source, &tube) {
+                        joint_host["tube"] = json!(canonical);
+                    }
+                }
+            }
+        }
+    }
+
+    fn add_frame(&mut self, source: &str, graph: &Value) {
+        for member in graph["members"].as_array().into_iter().flatten() {
+            let id = member["id"].as_str().unwrap_or("");
+            if id.is_empty() {
+                continue;
+            }
+            let cad_body = member["cad_body"].as_str().unwrap_or(id);
+            let basis = member["basis"].as_str().unwrap_or("");
+            self.insert_member(source, id, cad_body, basis);
+        }
+        for connection in graph["connections"].as_array().into_iter().flatten() {
+            let a = self.mapped(source, connection["a"].as_str().unwrap_or(""));
+            let b = self.mapped(source, connection["b"].as_str().unwrap_or(""));
+            if a.is_empty() || b.is_empty() || a == b {
+                continue;
+            }
+            let (a, b) = if a < b { (a, b) } else { (b, a) };
+            let basis = connection["basis"].as_str().unwrap_or("");
+            self.connections.insert((a, b, basis.to_string()));
+        }
+        for anchor in graph["anchors"].as_array().into_iter().flatten() {
+            let mut value = anchor.clone();
+            self.remap_anchor(source, anchor, &mut value);
+            self.anchors.push(value);
+        }
+        for datum in json_strings(graph.get("abstract_datums")) {
+            self.abstracts.insert(datum);
+        }
+        for proxy in graph["non_material_proxies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            self.non_material.push(proxy.clone());
+        }
+    }
+
+    fn add_fixed(&mut self, source: &str, graph: &Value, abstract_anchors: &BTreeSet<String>) {
+        let Some(members) = graph["members"].as_object() else {
+            return;
+        };
+        for (id, anchors) in members {
+            let canonical = self.insert_member(source, id, id, "shared_nominal_centerline_datum");
+            for anchor in anchors.as_array().into_iter().flatten() {
+                let Some(name) = anchor.as_str() else {
+                    continue;
+                };
+                if abstract_anchors.contains(name) {
+                    self.abstracts.insert(name.to_string());
+                    self.anchors.push(json!({
+                        "member": canonical,
+                        "host": name,
+                        "host_kind": "abstract_datum",
+                    }));
+                } else {
+                    self.groups
+                        .entry(name.to_string())
+                        .or_default()
+                        .insert(canonical.clone());
+                }
+            }
+        }
+        if let Some(positions) = graph["anchors_mm"].as_object() {
+            for (name, value) in positions {
+                self.positions.insert(name.clone(), value.clone());
+            }
+        }
+    }
+
+    fn finish(mut self, topology: &str) -> Value {
+        for (anchor, members) in &self.groups {
+            let members: Vec<&String> = members.iter().collect();
+            for (index, a) in members.iter().enumerate() {
+                for b in &members[index + 1..] {
+                    let (a, b) = if a < b { (a, b) } else { (b, a) };
+                    self.connections.insert((
+                        (*a).clone(),
+                        (*b).clone(),
+                        format!("shared_nominal_anchor:{anchor}"),
+                    ));
+                }
+            }
+        }
+        for member in self.members.values_mut() {
+            let mut sources = member["sources"].as_array().cloned().unwrap_or_default();
+            sources.sort_by_key(|source| {
+                (
+                    source["graph"].as_str().unwrap_or("").to_string(),
+                    source["id"].as_str().unwrap_or("").to_string(),
+                )
+            });
+            member["sources"] = Value::Array(sources);
+        }
+        let mut adjacency = BTreeMap::<String, BTreeSet<String>>::new();
+        for (a, b, _) in &self.connections {
+            adjacency.entry(a.clone()).or_default().insert(b.clone());
+            adjacency.entry(b.clone()).or_default().insert(a.clone());
+        }
+        let mut todo: BTreeSet<String> = self.members.keys().cloned().collect();
+        let mut components = Vec::<Vec<String>>::new();
+        while let Some(first) = todo.iter().next().cloned() {
+            todo.remove(&first);
+            let mut stack = vec![first];
+            let mut component = BTreeSet::new();
+            while let Some(node) = stack.pop() {
+                component.insert(node.clone());
+                if let Some(neighbours) = adjacency.get(&node) {
+                    for other in neighbours {
+                        if todo.remove(other) {
+                            stack.push(other.clone());
+                        }
+                    }
+                }
+            }
+            components.push(component.into_iter().collect());
+        }
+        self.anchors.sort_by_key(|anchor| {
+            (
+                anchor["member"].as_str().unwrap_or("").to_string(),
+                anchor["endpoint"].as_str().unwrap_or("").to_string(),
+                anchor["host"].as_str().unwrap_or("").to_string(),
+            )
+        });
+        let mut groups = Vec::<Value>::new();
+        for (anchor, members) in &self.groups {
+            let mut value = json!({
+                "anchor": anchor,
+                "members": members.iter().cloned().collect::<Vec<_>>(),
+                "basis": "shared_nominal_centerline_datum",
+            });
+            if let Some(position) = self.positions.get(anchor) {
+                value["position_mm"] = position.clone();
+            }
+            groups.push(value);
+        }
+        let connections = self
+            .connections
+            .iter()
+            .map(|(a, b, basis)| {
+                let mut value = json!({"a": a, "b": b, "basis": basis});
+                if let Some(anchor) = basis.strip_prefix("shared_nominal_anchor:") {
+                    value["anchor"] = json!(anchor);
+                }
+                value
+            })
+            .collect::<Vec<_>>();
+        let status = if components.len() == 1 {
+            "nominal_connected"
+        } else {
+            "nominal_disconnected"
+        };
+        json!({
+            "schema_version": 1,
+            "topology": topology,
+            "members": self.members.into_values().collect::<Vec<_>>(),
+            "connections": connections,
+            "anchors": self.anchors,
+            "anchor_groups": groups,
+            "abstract_datums": self.abstracts.into_iter().collect::<Vec<_>>(),
+            "shared_cad_bodies": self.shared.into_iter().collect::<Vec<_>>(),
+            "non_material_proxies": self.non_material,
+            "components": components,
+            "status": status,
+            "scope": "Nominal union of the resolved topology subgraphs. Duplicate CAD bodies are merged only when the topology declares them shared. Shared anchors are nominal meeting points, not physical joints. Abstract datums never connect material. No physical contact, welding, interference, fabrication or strength is verified."
+        })
+    }
+}
+
+#[cfg(test)]
+mod common_tests {
+    use super::common;
+    use serde_json::json;
+
+    fn front(members: serde_json::Value) -> serde_json::Value {
+        json!({"members": members, "connections": [], "anchors": [], "abstract_datums": []})
+    }
+
+    #[test]
+    fn merges_only_declared_shared_cad_bodies() {
+        let graph = json!({
+            "front_frame": front(json!([
+                {"id": "bb_shell", "cad_body": "BB_shell_PROXY", "basis": "study_proxy"}
+            ])),
+            "front_frame_shared_cad_bodies": ["BB_shell_PROXY"],
+            "members": {"BB_shell_PROXY": ["captain_bb"]},
+            "abstract_anchors": []
+        });
+        let merged = common("tandem", &graph).expect("common graph");
+        assert_eq!(merged["members"].as_array().expect("members").len(), 1);
+        assert_eq!(merged["members"][0]["id"], "BB_shell_PROXY");
+        assert_eq!(
+            merged["members"][0]["sources"]
+                .as_array()
+                .expect("sources")
+                .len(),
+            2
+        );
+
+        let graph = json!({
+            "front_frame": front(json!([
+                {"id": "bb_shell", "cad_body": "BB_shell_PROXY", "basis": "study_proxy"}
+            ])),
+            "front_frame_shared_cad_bodies": [],
+            "members": {"BB_shell_PROXY": ["captain_bb"]},
+            "abstract_anchors": []
+        });
+        let separate = common("tandem", &graph).expect("common graph");
+        assert_eq!(separate["members"].as_array().expect("members").len(), 2);
+    }
+
+    #[test]
+    fn shared_anchors_are_nominal_connections_and_abstract_datums_are_not() {
+        let graph = json!({
+            "front_frame": front(json!([])),
+            "front_frame_shared_cad_bodies": [],
+            "members": {"left": ["shared"], "right": ["shared"], "stay": ["rear_axle"]},
+            "abstract_anchors": ["rear_axle"]
+        });
+        let common = common("tandem", &graph).expect("common graph");
+        let connections = common["connections"].as_array().expect("connections");
+        assert!(connections.iter().any(|row| {
+            row["basis"] == "shared_nominal_anchor:shared" && row["anchor"] == "shared"
+        }));
+        assert!(!connections
+            .iter()
+            .any(|row| { row["a"] == "rear_axle" || row["b"] == "rear_axle" }));
+        assert!(common["anchors"]
+            .as_array()
+            .expect("anchors")
+            .iter()
+            .any(|row| {
+                row["member"] == "stay"
+                    && row["host"] == "rear_axle"
+                    && row["host_kind"] == "abstract_datum"
+            }));
+        assert_eq!(common["status"], "nominal_disconnected");
+        assert_eq!(
+            common["components"].as_array().expect("components").len(),
+            2
+        );
+    }
+    #[test]
+    fn same_id_and_cad_body_stay_separate_unless_declared_shared() {
+        let graph = json!({
+            "front_frame": front(json!([
+                {"id": "dup", "cad_body": "dup", "basis": "study_proxy"}
+            ])),
+            "front_frame_shared_cad_bodies": [],
+            "members": {"dup": ["anchored"]},
+            "abstract_anchors": []
+        });
+        let separate = common("tandem", &graph).expect("common graph");
+        let ids = separate["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .map(|member| member["id"].as_str().expect("id"))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(ids.len(), 2);
+        assert!(ids.contains("dup"));
+        assert!(ids.contains("tandem_stations:dup"));
+
+        let graph = json!({
+            "front_frame": front(json!([
+                {"id": "dup", "cad_body": "dup", "basis": "study_proxy"}
+            ])),
+            "front_frame_shared_cad_bodies": ["dup"],
+            "members": {"dup": ["anchored"]},
+            "abstract_anchors": []
+        });
+        let merged = common("tandem", &graph).expect("common graph");
+        assert_eq!(merged["members"].as_array().expect("members").len(), 1);
+        assert_eq!(
+            merged["members"][0]["sources"]
+                .as_array()
+                .expect("sources")
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn material_anchor_hosts_are_remapped_but_abstract_hosts_are_not() {
+        let graph = json!({
+            "front_frame": {
+                "members": [
+                    {"id": "seat_tube", "cad_body": "Bent_seat_tube_PROXY", "basis": "study_proxy"},
+                    {"id": "extra", "cad_body": "extra", "basis": "declared_extra_tube"}
+                ],
+                "connections": [
+                    {"a": "extra", "b": "seat_tube", "basis": "declared_attachment"}
+                ],
+                "anchors": [
+                    {"member": "extra", "endpoint": "start", "host": "seat_tube",
+                     "host_kind": "modeled_member", "fraction": 0.5,
+                     "joint_host": {"tube": "seat_tube", "fraction": 0.25}},
+                    {"member": "extra", "endpoint": "end", "host": "rear_axle",
+                     "host_kind": "abstract_datum", "fraction": null}
+                ],
+                "abstract_datums": ["rear_axle"]
+            },
+            "front_frame_shared_cad_bodies": ["Bent_seat_tube_PROXY"],
+            "members": {"Bent_seat_tube_PROXY": ["captain_bb"]},
+            "abstract_anchors": ["rear_axle"]
+        });
+        let common = common("tandem", &graph).expect("common graph");
+        let anchors = common["anchors"].as_array().expect("anchors");
+        let material = anchors
+            .iter()
+            .find(|anchor| anchor["endpoint"] == "start")
+            .expect("material anchor");
+        assert_eq!(material["member"], "extra");
+        assert_eq!(material["host"], "Bent_seat_tube_PROXY");
+        assert_eq!(material["joint_host"]["tube"], "Bent_seat_tube_PROXY");
+        let abstract_anchor = anchors
+            .iter()
+            .find(|anchor| anchor["endpoint"] == "end")
+            .expect("abstract anchor");
+        assert_eq!(abstract_anchor["host"], "rear_axle");
+        assert_eq!(common["abstract_datums"], json!(["rear_axle"]));
+        for connection in common["connections"].as_array().expect("connections") {
+            assert!(common["members"]
+                .as_array()
+                .expect("members")
+                .iter()
+                .any(|member| member["id"] == connection["a"]));
+            assert!(common["members"]
+                .as_array()
+                .expect("members")
+                .iter()
+                .any(|member| member["id"] == connection["b"]));
+        }
+    }
+    #[test]
+    fn prefixed_extra_tube_hosts_resolve_without_renaming_abstract_hosts() {
+        let graph = json!({
+            "members": [
+                {"id": "extra_tube_trave-principale", "cad_body": "extra_tube_trave_principale",
+                 "basis": "declared_extra_tube"},
+                {"id": "extra_tube_montante-ramo", "cad_body": "extra_tube_montante_ramo",
+                 "basis": "declared_extra_tube"}
+            ],
+            "connections": [
+                {"a": "extra_tube_montante-ramo", "b": "extra_tube_trave-principale",
+                 "basis": "declared_attachment"}
+            ],
+            "anchors": [
+                {"member": "extra_tube_montante-ramo", "endpoint": "end",
+                 "host": "trave-principale", "host_kind": "modeled_member",
+                 "fraction": 0.45,
+                 "joint_host": {"tube": "trave-principale", "fraction": 0.45}},
+                {"member": "extra_tube_montante-ramo", "endpoint": "start",
+                 "host": "rear_axle", "host_kind": "abstract_datum", "fraction": null}
+            ],
+            "abstract_datums": ["rear_axle"]
+        });
+        let common = common("frame", &graph).expect("common graph");
+        let anchors = common["anchors"].as_array().expect("anchors");
+        let material = anchors
+            .iter()
+            .find(|anchor| anchor["endpoint"] == "end")
+            .expect("material anchor");
+        assert_eq!(material["host"], "extra_tube_trave-principale");
+        assert_eq!(
+            material["joint_host"]["tube"],
+            "extra_tube_trave-principale"
+        );
+        let abstract_anchor = anchors
+            .iter()
+            .find(|anchor| anchor["endpoint"] == "start")
+            .expect("abstract anchor");
+        assert_eq!(abstract_anchor["host"], "rear_axle");
+        let ids = common["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .map(|member| member["id"].as_str().expect("id"))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert!(ids.contains("extra_tube_trave-principale"));
+        assert!(ids.contains("extra_tube_montante-ramo"));
+        assert!(!ids.contains("rear_axle"));
+    }
 }

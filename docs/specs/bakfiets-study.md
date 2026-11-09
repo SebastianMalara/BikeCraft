@@ -78,8 +78,10 @@ due sterzi; cassone e tirante non aggiungono membri né giunti. Un collegamento
 nominale non è un giunto fisico né una prova di saldatura o resistenza.
 `tests/test_bakfiets_base_frame.py` confronta le membership del grafo con
 quelle dei corpi SolidCraft e FreeCAD. La
-[matrice delle topologie speciali](special-topology-connectivity.md) elenca
-la fixture salvata, i canali CLI/MCP e i criteri #20 ancora aperti.
+[matrice delle topologie speciali](special-topology-connectivity.md#formato-comune-nominal_graph)
+elenca fixture, canali, formato e criteri #20 ancora aperti. La risposta
+include `nominal_graph`, la vista comune composta dai sottografi risolti e dal
+solo corpo condiviso `Head_tube_PROXY`.
 
 Lo stesso sottografo, con il `base_frame` additivo, è restituito come
 `frame_connectivity` da

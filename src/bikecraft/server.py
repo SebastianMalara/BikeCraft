@@ -1703,7 +1703,7 @@ def frame_connectivity(document: dict) -> dict:
 @mcp.tool()
 def project_connectivity(document: dict, kind: HostConnectivityKind | None = None,
                          configuration: dict | None = None, handlebar_deg: float | None = None) -> dict:
-    """Get the nominal graph for a frame, assembly or saved study. Saved studies select their own kind and options."""
+    """Get the nominal graph for a frame, assembly or saved study. Saved studies select their own kind and options. Frame, tandem and bakfiets include the common nominal_graph view."""
     payload = {"document": document}
     if kind is not None:
         payload["kind"] = kind

@@ -162,7 +162,11 @@ async def test_project_connectivity_cli_mcp_preserve_each_source_graph(tmp_path)
             original = native_runtime.run(operation, options)
             source_graph = original if kind == 'frame' else original['frame_connectivity']
             assert source_graph
-            expected = {'kind': kind, 'state': 'available', 'graph': source_graph}
+            expected = native_runtime.run('project.connectivity', {'kind': kind, **options})
+            assert expected['graph'] == source_graph
+            assert set(expected) == ({'kind', 'state', 'graph', 'nominal_graph'}
+                                     if kind in ('frame', 'bakfiets', 'tandem')
+                                     else {'kind', 'state', 'graph'})
             spec_file = tmp_path / 'project.json'
             spec_file.write_text(json.dumps(options['document']))
             args = ['project-connectivity', str(spec_file), '--kind', kind]
@@ -188,7 +192,8 @@ def test_project_connectivity_unavailable_and_rejects_misrouted_options():
     # relocated tandem axle, so that front frame stays out of scope.
     step['topology']['extra_tubes'][0]['end']['tube'] = 'rear_axle'
     result = native_runtime.run('project.connectivity', {'kind': 'tandem', 'document': step})
-    assert result == {'kind': 'tandem', 'state': 'unavailable', 'graph': None}
+    assert result == {'kind': 'tandem', 'state': 'unavailable', 'graph': None,
+                      'nominal_graph': None}
     for options, path in (
         ({'kind': 'unknown'}, '/payload/kind'),
         ({'kind': 'frame', 'configuration': {}}, '/payload/configuration'),
@@ -347,6 +352,11 @@ async def test_saved_special_studies_preserve_direct_graph_and_additive_fields(
     graph = solved[field]
     assert graph
     expected = {'kind': kind, 'state': 'available', 'graph': graph}
+    if kind in ('tandem', 'bakfiets'):
+        payload = {key: study[key] for key in ('document', 'configuration', 'handlebar_deg')
+                   if key in study}
+        expected['nominal_graph'] = native_runtime.run(
+            'project.connectivity', {'kind': kind, **payload})['nominal_graph']
     if additive:
         assert graph[additive]['members']
         shared = graph[f'{additive}_shared_cad_bodies']
@@ -372,3 +382,115 @@ async def test_saved_special_studies_preserve_direct_graph_and_additive_fields(
             reply = await session.call_tool('project_connectivity', arguments)
             assert not reply.isError and decode_result(reply) == expected
     assert source.read_text() == before
+
+
+def _common_case_inputs():
+    step = json.loads(Path('examples/step-through-study.json').read_text())
+    tandem = json.loads(Path('examples/tandem-two-station-study.json').read_text())
+    cargo = json.loads(Path('examples/bakfiets-long-john-study.json').read_text())
+    return (
+        ('tandem-step-through', 'tandem',
+         {'document': step, 'configuration': tandem},
+         {'BB_shell_PROXY', 'Bent_seat_tube_PROXY'}, 'captain_bb'),
+        ('bakfiets-step-through', 'bakfiets',
+         {'document': step, 'configuration': cargo, 'handlebar_deg': 32},
+         {'Head_tube_PROXY'}, 'middle_top'),
+    )
+
+
+def _assert_common_graph(common, kind, shared, anchor):
+    assert common['schema_version'] == 1 and common['topology'] == kind
+    ids = [member['id'] for member in common['members']]
+    assert ids == sorted(ids) and len(ids) == len(set(ids))
+    assert common['status'] == 'nominal_connected' and len(common['components']) == 1
+    assert 'extra_tube_traverso-basso' in ids
+    assert 'top_tube' not in ids
+    assert 'bucket' not in json.dumps(common) and 'tie_rod' not in json.dumps(common)
+    assert 'rear_axle' in common['abstract_datums']
+    assert any(anchor_row['host'] == 'rear_axle' for anchor_row in common['anchors'])
+    assert not any('rear_axle' in (row['a'], row['b']) for row in common['connections'])
+    assert all(row['a'] in ids and row['b'] in ids for row in common['connections'])
+    for row in common['anchors']:
+        assert row['member'] in ids
+        if row.get('host_kind') == 'abstract_datum':
+            assert row['host'] in common['abstract_datums']
+        elif row.get('host_kind') == 'modeled_member':
+            assert row['host'] in ids
+        if 'joint_host' in row:
+            assert row['joint_host']['tube'] in ids
+    for group in common['anchor_groups']:
+        assert set(group['members']) <= set(ids)
+    assert any(group['anchor'] == anchor and len(group['members']) >= 2
+               for group in common['anchor_groups'])
+    for body in shared:
+        matching = [member for member in common['members'] if member['cad_body'] == body]
+        assert len(matching) == 1 and matching[0]['id'] == body
+        assert {source['graph'] for source in matching[0]['sources']} == (
+            {'tandem_front', 'tandem_stations'} if kind == 'tandem'
+            else {'bakfiets_base', 'bakfiets_fixed'})
+
+
+@pytest.mark.parametrize('path', [ROAD, Path('examples/open-branched-frame-study.json')],
+                         ids=['road', 'open-branched'])
+def test_common_nominal_graph_reuses_frame_report_without_renaming(path):
+    document = json.loads(path.read_text())
+    result = native_runtime.run('project.connectivity', {'kind': 'frame', 'document': document})
+    common = result['nominal_graph']
+    graph = result['graph']
+    assert common['topology'] == 'frame'
+    assert common['status'] == graph['status'] and common['components'] == graph['components']
+    assert common['connections'] == graph['connections']
+    assert [member['id'] for member in common['members']] == [member['id'] for member in graph['members']]
+    assert all(member['sources'][0]['graph'] == 'frame' for member in common['members'])
+    assert common['shared_cad_bodies'] == []
+    member_ids = {member['id'] for member in common['members']}
+    for row in common['anchors']:
+        assert row['member'] in member_ids
+        if row.get('host_kind') == 'abstract_datum':
+            assert row['host'] in common['abstract_datums']
+        elif row.get('host_kind') == 'modeled_member':
+            assert row['host'] in member_ids
+    if path.name == 'open-branched-frame-study.json':
+        anchor = next(row for row in common['anchors']
+                      if row['member'] == 'extra_tube_montante-ramo' and row['endpoint'] == 'end')
+        assert anchor['host'] == 'extra_tube_trave-principale'
+
+
+@pytest.mark.parametrize('label,kind,options,shared,anchor', _common_case_inputs(),
+                         ids=[row[0] for row in _common_case_inputs()])
+def test_common_nominal_graph_for_step_through_and_cargo(label, kind, options, shared, anchor):
+    result = native_runtime.run('project.connectivity', {'kind': kind, **options})
+    assert result['state'] == 'available' and result['graph']
+    _assert_common_graph(result['nominal_graph'], kind, shared, anchor)
+
+
+@pytest.mark.asyncio
+async def test_common_nominal_graph_saved_studies_cli_and_mcp(tmp_path):
+    cases = (
+        ('examples/tandem-step-through-study-document.json', 'tandem'),
+        ('examples/bakfiets-bucket-study-document.json', 'bakfiets'),
+    )
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for path, kind in cases:
+            study = json.loads(Path(path).read_text())
+            saved = tmp_path / 'study.json'
+            saved.write_text(json.dumps(study))
+            payload = {key: study[key] for key in ('document', 'configuration', 'handlebar_deg')
+                       if key in study}
+            expected = native_runtime.run('project.connectivity', {'kind': kind, **payload})
+            output = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'project-connectivity',
+                                     str(saved)], env=env, text=True, capture_output=True)
+            assert output.returncode == 0
+            cli = json.loads(output.stdout)
+            reply = await session.call_tool('project_connectivity', {'document': study})
+            assert not reply.isError
+            mcp = decode_result(reply)
+            assert cli == mcp == expected
+            assert cli['graph'] == expected['graph']
+            common = cli['nominal_graph']
+            assert common['topology'] == kind and common['shared_cad_bodies']
+            assert common['status'] == 'nominal_connected'
+            assert 'bucket' not in json.dumps(common) and 'top_tube' not in json.dumps(common)

@@ -111,7 +111,9 @@ def test_saved_bucket_document_keeps_bucket_and_linkage_out_of_the_graph():
     # The saved study flows through the generic native connectivity query.
     payload = {key: raw[key] for key in ('document', 'configuration', 'handlebar_deg')}
     projected = native_runtime.run('project.connectivity', {'kind': 'bakfiets', **payload})
-    assert projected == {'kind': 'bakfiets', 'state': 'available', 'graph': graph}
+    assert projected['kind'] == 'bakfiets' and projected['state'] == 'available'
+    assert projected['graph'] == graph
+    assert projected['nominal_graph']['topology'] == 'bakfiets'
 
 
 def test_supported_extra_tube_hosts_are_declared_attachments():

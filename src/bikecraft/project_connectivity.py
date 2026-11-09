@@ -44,4 +44,16 @@ def query_project_connectivity(payload):
     if graph_field not in solved:
         raise ValueError('Study connectivity requires a native core with frame connectivity support')
     graph = solved[graph_field]
-    return {'kind': kind, 'state': 'unavailable' if graph is None else 'available', 'graph': graph}
+    result = {'kind': kind, 'state': 'unavailable' if graph is None else 'available', 'graph': graph}
+    if kind in ('tandem', 'bakfiets'):
+        # Reuse the core composer that produced the saved study's graph, so
+        # the common view has one implementation for native and host channels.
+        core_payload = {'document': document['document'], 'kind': kind}
+        for key in ('configuration', 'handlebar_deg'):
+            if key in document:
+                core_payload[key] = document[key]
+        projected = native_runtime.run('project.connectivity', core_payload)
+        if projected.get('graph') != graph:
+            raise ValueError('Common graph does not match the resolved study graph')
+        result['nominal_graph'] = projected.get('nominal_graph')
+    return result

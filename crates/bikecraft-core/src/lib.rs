@@ -426,7 +426,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 "available"
             };
-            Ok(json!({"kind":kind,"state":state,"graph":graph}))
+            let kind_name = kind.as_str().unwrap_or("");
+            let nominal = if matches!(kind_name, "frame" | "tandem" | "bakfiets") {
+                connectivity::common(kind_name, &graph)?
+            } else {
+                Value::Null
+            };
+            let mut result = json!({"kind":kind,"state":state,"graph":graph});
+            if matches!(kind_name, "frame" | "tandem" | "bakfiets") {
+                result["nominal_graph"] = nominal;
+            }
+            Ok(result)
         }
         "frame.connectivity" => {
             let document = object_member(p, "document")?;

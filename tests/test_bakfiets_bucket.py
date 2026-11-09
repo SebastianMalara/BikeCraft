@@ -113,7 +113,7 @@ async def test_bucket_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
     expected=native_runtime.run('project.connectivity',{'kind':'bakfiets',**payload})
     assert expected['state']=='available'
     graph=expected['graph']
-    assert set(expected)=={'kind','state','graph'}
+    assert set(expected)=={'kind','state','graph','nominal_graph'}
     assert set(graph)=={'basis','anchors_mm','members','base_frame','base_frame_shared_cad_bodies'}
     assert graph['basis']=='shared_nominal_centerline_datum'
     assert set(graph['anchors_mm'])=={'middle_bottom','middle_top','front_bottom','front_top'}
