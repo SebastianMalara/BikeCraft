@@ -201,6 +201,7 @@ def _main():
     station.add_argument('--fractions',type=float,nargs='+',help='Check 1–8 distinct fractions independently')
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
+    p.add_argument('--shared-archive-relay', help='Enable read-only archive access to this fixed relay origin')
     p=sub.add_parser('new',help='Create a generic project as JSON')
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
@@ -593,7 +594,7 @@ def _main():
     if args.command=='studio':
         from .studio import serve
         document=load_project(json.loads(args.spec.read_text()) if args.spec else native_runtime.run('project.new',{})['document'])
-        serve(document,args.port)
+        serve(document,args.port,args.shared_archive_relay)
         return
     if args.command=='annotations':
         result = native_runtime.run('project.annotations', {

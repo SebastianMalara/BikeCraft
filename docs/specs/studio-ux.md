@@ -1136,3 +1136,13 @@ tubi rimossi. Se il tubo proposto in precedenza è assente, l’editor propone
 il piantone. La posizione resta modificabile prima del salvataggio. Questo
 riguarda il riferimento nominale dell’attacco, senza verifica del montaggio
 fisico.
+
+### Archivio condiviso cifrato
+
+In **Condivisione cifrata → Apri una copia cifrata**, il dettaglio **Archivio
+condiviso** parte chiuso ed è disponibile solo se l'operatore ha scelto un relay
+all'avvio. L'utente inserisce il token, cerca e seleziona esplicitamente una
+copia; la chiave di decifratura è separata. Errori di token, rete o chiave
+conservano il progetto e permettono di correggere i campi. La conferma precede
+la sostituzione del documento. Il token non viene salvato e la chiave non viene
+inviata al servizio. [Contratto](project-archive.md#apertura-da-studio)

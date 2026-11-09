@@ -176,10 +176,14 @@ def unindex_share(url: str, owner_file: Path) -> None:
 
 def search_shared_archive(origin: str, token_file: Path, query: str = '') -> dict:
     """Search explicitly indexed public-to-archive metadata without decrypting projects."""
+    return search_shared_archive_with_token(origin, read_token(token_file), query)
+
+
+def search_shared_archive_with_token(origin: str, token: str, query: str = '') -> dict:
     target = _url(origin, resource=False)
     if not isinstance(query, str) or len(query) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
         raise ValueError('Ricerca non valida.')
-    raw = _request(target, 'GET', '/v1/archive', read_token(token_file), 200,
+    raw = _request(target, 'GET', '/v1/archive', _token(token), 200,
                    limit=1024 * 1024, content_type='application/json')
     try:
         value = json.loads(raw)
@@ -199,3 +203,13 @@ def search_shared_archive(origin: str, token_file: Path, query: str = '') -> dic
                           for row in rows if needle in row['title'].casefold()]}
     except (TypeError, KeyError, ValueError, UnicodeError) as exc:
         raise ValueError('Il servizio ha restituito un archivio non valido.') from exc
+
+
+def fetch_archive_bytes(origin: str, share_id: str, token: str) -> bytes:
+    """Fetch only a selected ID on the launch-configured origin."""
+    target = _url(origin, resource=False)
+    if not isinstance(share_id, str) or not _ID.fullmatch(share_id):
+        raise ValueError('ID della copia non valido.')
+    data = _request(target, 'GET', '/v1/shares/' + share_id, _token(token), 200,
+                    limit=MAX_SHARE_BYTES, content_type='application/octet-stream')
+    return _envelope(data)

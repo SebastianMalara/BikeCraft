@@ -120,4 +120,23 @@ loopback del relay si applicano all'archivio.
 
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. L’archivio condiviso offre un ruolo di lettura comune e pubblicazione/revoca del proprietario; restano account individuali, ruoli granulari, interfaccia Studio dell’archivio remoto e pubblicazione pubblica. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. L’archivio condiviso offre un ruolo di lettura comune e pubblicazione/revoca del proprietario; Studio può cercare e aprire copie dal relay scelto all’avvio; restano account individuali, ruoli granulari, pubblicazione remota da Studio e archivio pubblico. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+
+### Apertura da Studio
+
+L'operatore può abilitare la sola lettura dell'archivio scegliendo il relay
+all'avvio dello Studio, senza modificare la policy di rete del browser:
+
+```sh
+bikecraft studio --shared-archive-relay http://127.0.0.1:8775
+```
+
+La destinazione è fissa per quella sessione; per un relay remoto serve HTTPS.
+In **Condivisione cifrata → Apri una copia cifrata → Archivio condiviso**,
+inserisci il token archivio, cerca, scegli una copia e inserisci la chiave
+ricevuta separatamente. L'apertura richiede conferma e un errore lascia invariato
+il progetto. Il token viene inviato al relay tramite il servizio Studio locale;
+la chiave rimane nel browser. Entrambi i campi sono cancellati alla chiusura.
+Senza l'opzione di avvio il comando è nascosto e il servizio rifiuta le richieste
+all'archivio remoto. Studio non pubblica né revoca condivisioni: queste azioni
+restano esplicite via CLI o MCP.

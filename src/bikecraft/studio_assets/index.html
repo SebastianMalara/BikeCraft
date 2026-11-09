@@ -2412,6 +2412,21 @@
       </section>
       <section id="share-import-section" aria-labelledby="share-import-heading">
         <h3 id="share-import-heading" data-l10n="share.importHeading">Apri una copia cifrata</h3>
+        <details id="shared-archive" hidden>
+          <summary data-l10n="sharedArchive.title">Archivio condiviso</summary>
+          <p data-l10n="sharedArchive.help">Cerca nel relay scelto all’avvio. Il token dà accesso a tutte le copie pubblicate nell’archivio.</p>
+          <label for="shared-archive-token" data-l10n="sharedArchive.token">Token dell’archivio</label>
+          <input id="shared-archive-token" type="password" autocomplete="off" spellcheck="false" maxlength="43">
+          <label for="shared-archive-query" data-l10n="sharedArchive.query">Cerca per titolo</label>
+          <input id="shared-archive-query" type="search" maxlength="120">
+          <button id="shared-archive-search" type="button" data-l10n="sharedArchive.search">Cerca</button>
+          <label for="shared-archive-results" data-l10n="sharedArchive.results">Copie trovate</label>
+          <select id="shared-archive-results" disabled></select>
+          <p id="shared-archive-status" role="status" aria-live="polite"></p>
+          <label for="shared-archive-key" data-l10n="share.importKey">Chiave ricevuta separatamente</label>
+          <input id="shared-archive-key" type="password" autocomplete="off" spellcheck="false" maxlength="43">
+          <button id="shared-archive-open" type="button" disabled data-l10n="sharedArchive.open">Apri copia selezionata</button>
+        </details>
         <label for="share-file" data-l10n="share.file">File cifrato</label>
         <input id="share-file" type="file" accept=".bikecraft-share,application/octet-stream">
         <label for="share-import-key" data-l10n="share.importKey">Chiave ricevuta separatamente</label>

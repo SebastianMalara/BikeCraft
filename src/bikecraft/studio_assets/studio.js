@@ -3170,7 +3170,8 @@ async function api(path, payload) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  if (path.startsWith("/api/archive/") || ["/api/tandem-document", "/api/bakfiets-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
+  if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
+      || ["/api/tandem-document", "/api/bakfiets-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
@@ -4104,6 +4105,10 @@ $("#share-close").addEventListener("click", () => shareDialog.close());
 shareDialog.addEventListener("cancel", event => { if (shareBusy || replacing) event.preventDefault(); });
 shareDialog.addEventListener("close", () => {
   shareExportKey.value = ""; shareImportKey.value = ""; shareFile.value = "";
+  $("#shared-archive-token").value = ""; $("#shared-archive-key").value = ""; $("#shared-archive-query").value = "";
+  $("#shared-archive-results").replaceChildren(); $("#shared-archive-results").disabled = true;
+  $("#shared-archive-open").disabled = true; $("#shared-archive-status").textContent = "";
+  $("#shared-archive").open = false;
   shareMessage(); shareStatus.textContent = "";
   shareArchiveDocument = null;
   bindMessage($("#share-archive-source"), null);
@@ -4137,16 +4142,11 @@ $("#share-export").addEventListener("click", async () => {
     if (shareExportKey.value) { shareExportKey.focus(); shareExportKey.select(); }
   }
 });
-$("#share-import").addEventListener("click", async () => {
-  if (shareBusy || replacing) return;
-  shareSetBusy(true); shareMessage(); shareStatus.textContent = "";
-  try {
-    const file = shareFile.files[0];
-    if (!file || file.size < shareHeader.length + 12 + 16 || file.size > shareHeader.length + 12 + 16 + shareMaxBytes)
+async function shareOpenBytes(bytes, keyText = shareImportKey.value) {
+    if (bytes.length < shareHeader.length + 12 + 16 || bytes.length > shareHeader.length + 12 + 16 + shareMaxBytes)
       throw new Error("invalid file size");
-    const bytes = new Uint8Array(await file.arrayBuffer());
     if (!shareHeader.every((value, index) => bytes[index] === value)) throw new Error("invalid header");
-    const keyBytes = shareKeyBytes(shareImportKey.value);
+    const keyBytes = shareKeyBytes(keyText);
     const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
     keyBytes.fill(0);
     const plaintext = await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes.slice(shareHeader.length, shareHeader.length + 12),
@@ -4160,9 +4160,56 @@ $("#share-import").addEventListener("click", async () => {
         shareMessage(message);
         shareError.focus();
       }});
+ }
+
+$("#share-import").addEventListener("click", async () => {
+  if (shareBusy || replacing) return;
+  shareSetBusy(true); shareMessage(); shareStatus.textContent = "";
+  try {
+    const file = shareFile.files[0];
+    if (!file || file.size < shareHeader.length + 12 + 16 || file.size > shareHeader.length + 12 + 16 + shareMaxBytes)
+      throw new Error("invalid file size");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await shareOpenBytes(bytes);
   } catch {
     shareMessage(text("share.importError")); shareError.focus();
   } finally { shareSetBusy(false); }
+});
+
+const sharedToken = $("#shared-archive-token");
+const sharedQuery = $("#shared-archive-query");
+const sharedResults = $("#shared-archive-results");
+const sharedStatus = $("#shared-archive-status");
+const sharedOpen = $("#shared-archive-open");
+function clearSharedResults() {
+  sharedResults.replaceChildren(); sharedResults.disabled = true; sharedOpen.disabled = true;
+  sharedStatus.textContent = "";
+}
+sharedToken.addEventListener("input", clearSharedResults);
+sharedQuery.addEventListener("input", clearSharedResults);
+sharedResults.addEventListener("change", () => { sharedOpen.disabled = !sharedResults.value; });
+$("#shared-archive-search").addEventListener("click", async () => {
+  if (shareBusy) return;
+  clearSharedResults(); shareMessage(); shareSetBusy(true);
+  try {
+    const result = await api("/api/shared-archive/search", {token:sharedToken.value, query:sharedQuery.value});
+    if (result.shares.length) sharedResults.add(new Option(text("sharedArchive.choose"), ""));
+    for (const item of result.shares) sharedResults.add(new Option(item.title + " · " + new Date(item.expires_at * 1000).toLocaleString(), item.id));
+    sharedStatus.textContent = text(result.shares.length ? "sharedArchive.found" : "sharedArchive.empty", {count:result.shares.length});
+    sharedResults.disabled = !result.shares.length; sharedOpen.disabled = true;
+    if (result.shares.length) sharedResults.focus();
+  } catch { shareMessage(text("sharedArchive.error")); shareError.focus(); }
+  finally { shareSetBusy(false); }
+});
+sharedOpen.addEventListener("click", async () => {
+  if (shareBusy || replacing || !sharedResults.value) return;
+  shareSetBusy(true); shareMessage();
+  try {
+    const result = await api("/api/shared-archive/fetch", {token:sharedToken.value, id:sharedResults.value});
+    const raw = atob(result.envelope);
+    await shareOpenBytes(Uint8Array.from(raw, c => c.charCodeAt(0)), $("#shared-archive-key").value);
+  } catch { shareMessage(text("sharedArchive.openError")); shareError.focus(); }
+  finally { shareSetBusy(false); }
 });
 
 function showPresetDescription() {
@@ -4877,6 +4924,7 @@ async function startCore(resume) {
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
+    $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
     if (!documentState) {
       const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});

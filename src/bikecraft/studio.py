@@ -1,5 +1,6 @@
 """Loopback-only studio for editing BikeCraft documents and exporting CAD."""
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -190,7 +191,10 @@ _ARCHIVE_ROUTES = {
 }
 
 
-def make_server(document, port):
+def make_server(document, port, shared_archive_relay=None):
+    if shared_archive_relay is not None:
+        from .share_relay_client import _url
+        _url(shared_archive_relay, resource=False)
     token = secrets.token_urlsafe(24)
     artifacts = {}
     jobs = BuildJobs()
@@ -278,7 +282,7 @@ def make_server(document, port):
                     self.send_data(200, data, media)
             elif self.path == "/api/project":
                 try:
-                    self.reply(200, {"token": token, "tubes": catalog["tubes"],
+                    self.reply(200, {"token": token, "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
                                      "catalog_references": {"components": catalog["components"], "sources": [
                                          {"id": source["id"], "title": source["title"], "url": source.get("url")}
                                          for source in catalog["sources"]]},
@@ -339,18 +343,36 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document", "/api/bakfiets-document"}:
+            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document", "/api/bakfiets-document"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 # JSON escaping can expand a valid UTF-8 BCAD by up to 6×.
-                limit = 6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000
+                limit = (4096 if self.path.startswith("/api/shared-archive/") else
+                         6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000)
                 if not 0 < size <= limit:
                     raise ValueError("Dimensione del progetto non valida.")
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
+                if self.path in {"/api/shared-archive/search", "/api/shared-archive/fetch"}:
+                    if shared_archive_relay is None:
+                        self.reply(404, {"error": "Archivio condiviso non abilitato."})
+                        return
+                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                        self.reply(403, {"error": "Origine non valida."})
+                        return
+                    from .share_relay_client import search_shared_archive_with_token, fetch_archive_bytes
+                    if self.path.endswith('/search') and set(payload) == {'token','query'}:
+                        result = search_shared_archive_with_token(shared_archive_relay, payload['token'], payload['query'])
+                        self.reply(200, {'shares':[{'id':row['url'].rsplit('/',1)[1], 'title':row['title'], 'expires_at':row['expires_at']} for row in result['shares']]})
+                    elif self.path.endswith('/fetch') and set(payload) == {'token','id'}:
+                        envelope = fetch_archive_bytes(shared_archive_relay, payload['id'], payload['token'])
+                        self.reply(200, {'envelope':base64.b64encode(envelope).decode('ascii')})
+                    else:
+                        raise ValueError('Richiesta archivio condiviso non valida.')
+                    return
                 if self.path in _ARCHIVE_ROUTES:
                     method, allowed, required = _ARCHIVE_ROUTES[self.path]
                     if payload.keys() - allowed or required - payload.keys():
@@ -495,8 +517,8 @@ def make_server(document, port):
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def serve(document, port=8769):
-    with make_server(document, port) as server:
+def serve(document, port=8769, shared_archive_relay=None):
+    with make_server(document, port, shared_archive_relay) as server:
         print(f"BikeCraft · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
