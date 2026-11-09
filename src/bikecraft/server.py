@@ -1610,7 +1610,7 @@ async def tube_interior_check_stations(bundle: str, role: Literal['top_tube','do
 
 @mcp.tool()
 async def freecad_build(document: dict) -> dict:
-    """Build a native FreeCAD document from a standard frame or frame-and-wheels assembly."""
+    """Build a native FreeCAD document from a standard frame or an assembly with wheels and optional front end."""
     from .freecad_export import build_new_freecad
     return await asyncio.to_thread(build_new_freecad, document, output_root())
 

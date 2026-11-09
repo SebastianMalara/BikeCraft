@@ -32,10 +32,13 @@ richiedono una prova del proprio runtime.
   i profili assiali dei tubi butted e usa raccordi analitici per le curve
   standard risolte.
 - Il profilo assieme aggiunge cerchi, pneumatici e mozzi nominali sulle
-  posizioni risolte delle due ruote. Richieste con forcella o cockpit,
-  sella, trasmissione, freni o altri componenti montati vengono rifiutate
-  esplicitamente, come i telai con yoke, sezioni personalizzate, manicotti
-  o carro personalizzato. Aspetto e dati non geometrici restano nel progetto.
+  posizioni risolte delle due ruote. Quando presente, l’avantreno comprende
+  gli inviluppi cilindrici risolti di forcella, serie sterzo, attacco e manubrio.
+  Il telaio, le ruote e i riferimenti usano la geometria effettiva dell’assieme.
+  Richieste con sella, trasmissione, freni o altri componenti montati
+  vengono rifiutate esplicitamente, come i telai con yoke, sezioni
+  personalizzate, manicotti o carro personalizzato. Aspetto e dati non
+  geometrici restano nel progetto.
 - Nella scatola movimento i cilindri e il taglio sono oggetti nativi con
   espressioni. In FreeCAD, modifica **BB outer cylinder (edit width) →
   Height** e ricalcola. Il foro condivide l’altezza e la scatola resta
@@ -45,7 +48,7 @@ richiedono una prova del proprio runtime.
 
 La verifica riapre il documento, controlla la topologia con FreeCAD e confronta
 volumi, ingombri dei corpi di rivoluzione e riferimenti con il piano risolto.
-Il caso telaio ha 9 corpi e il caso con ruote ne ha 15, entrambi con 6
+Il caso telaio ha 9 corpi e il caso con ruote e avantreno ne ha 27, entrambi con 6
 riferimenti. Il controllo di modifica ricalcola una scatola da 68 a 72 mm.
 I corpi restano nominali e separati. Accoppiamenti, sgolature, filettatura e
 resistenza richiedono una verifica distinta.

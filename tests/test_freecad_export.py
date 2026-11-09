@@ -32,8 +32,12 @@ def test_freecad_plan_declares_scope_and_uses_resolved_reference_frames():
     assert {'chainstay_left', 'chainstay_drive'} <= {
         body['name'] for body in plan['bodies'] if body['kind'] == 'bent_tube'
     }
-    with pytest.raises(ValueError, match='frame-and-wheel'):
-        make_freecad_plan(_fixture('assembly_flat'))
+    assembly = _fixture('assembly_flat')
+    plan = make_freecad_plan(assembly)
+    assert plan['profile'] == 'frame_wheels_and_front_end'
+    assert len(plan['bodies']) == 27
+    with pytest.raises(ValueError, match='other attached geometry'):
+        make_freecad_plan({**assembly, 'seating': {}})
     legacy = _fixture('road')
     legacy['geometry']['chainstay_layout'] = 'legacy_yoke'
     with pytest.raises(ValueError, match='tubular chainstays'):
@@ -61,7 +65,6 @@ async def test_real_freecad_cli_and_mcp_native_documents_and_rebuild(tmp_path):
     assert frame['sha256'] == hashlib.sha256(target.read_bytes()).hexdigest()
     assert frame['bodies']['bb_shell']['bbox_mm'] == [[-20, -34, -20], [20, 34, 20]]
     document = _fixture('assembly_flat')
-    document.pop('front_end')
     env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path / 'mcp')}
     async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'],
                                                   env=env)) as (reader, writer):
@@ -70,7 +73,8 @@ async def test_real_freecad_cli_and_mcp_native_documents_and_rebuild(tmp_path):
             result = await session.call_tool('freecad_build', {'document': document})
             assert not result.isError
             assembly = decode_result(result)
-    assert len(assembly['bodies']) == 15 and len(assembly['datums']) == 6
+    assert len(assembly['bodies']) == 27 and len(assembly['datums']) == 6
+    assert {'front_end_fork_crown', 'front_end_headset_lower', 'front_end_handlebar_right'} <= assembly['bodies'].keys()
     expected_datums = make_freecad_plan(document)['datums']
     for name, expected in expected_datums.items():
         assert assembly['datums'][name]['origin_mm'] == pytest.approx(expected['origin_mm'])

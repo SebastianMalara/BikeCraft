@@ -28,18 +28,18 @@ def make_freecad_plan(document):
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized
-    geometry = frame['geometry']
+    if assembly and any(assembly.get(key) for key in (
+        'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
+    )):
+        raise ValueError('FreeCAD currently supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy.')
+    solved_assembly = native_runtime.run('assembly.solve', {'document': assembly}) if assembly else None
+    geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
     if (geometry['chainstay_layout'] != 'tubular' or
             any(geometry.get(key) for key in ('tube_overrides', 'rear_triangle', 'seat_sleeve', 'seat_sleeve_lower'))):
         raise ValueError('FreeCAD requires tubular chainstays and the standard frame tube profiles, without sleeves or a custom rear triangle.')
-    if assembly and any(assembly.get(key) for key in (
-        'front_end', 'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
-    )):
-        raise ValueError('FreeCAD currently supports frame-and-wheel assemblies. Remove other attached geometry in a study copy.')
-
-    resolved = native_runtime.run('frame.solve', {'document': frame})
+    resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame})
     points, proxies = resolved['points'], resolved['study_proxies']
-    datums = native_runtime.run('frame.interfaces', {'document': frame})['datums']
+    datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}})['datums']
     bodies = [
         _revolution(name, tube['start'], tube['end'],
                     _round_profile(tube['length'], tube['stock']['od'], tube['profile']))
@@ -64,11 +64,23 @@ def make_freecad_plan(document):
         bodies.append(_constant_tube('chainstay_' + side.lower(), path, chainstay['od'], chainstay['wall']))
         seat_path = {'radius': None, 'points': [seatstay['start'], seatstay['end']]}
         bodies.append(_constant_tube('seatstay_' + side.lower(), seat_path, seatstay['od'], seatstay['wall']))
-    if assembly:
-        solved_assembly = native_runtime.run('assembly.solve', {'document': assembly})
+    profile_name = 'frame'
+    if solved_assembly:
+        profile_name = 'frame_and_wheels'
         for side, wheel in solved_assembly['wheels'].items():
             for role, profile in wheel['profiles'].items():
                 bodies.append({'name': f'{side}_wheel_{role}', 'kind': 'revolution',
                                'start': wheel['center_mm'], 'axis': wheel['axis'], 'profile': profile})
+        front_end = solved_assembly.get('front_end')
+        if front_end:
+            profile_name = 'frame_wheels_and_front_end'
+            for primitive in front_end['primitives']:
+                if primitive['kind'] != 'cylinder':
+                    raise ValueError('FreeCAD does not support this front-end primitive.')
+                start, end = primitive['start_mm'], primitive['end_mm']
+                radius = primitive['diameter_mm'] / 2
+                length = norm(sub(end, start))
+                bodies.append(_revolution('front_end_' + primitive['id'], start, end,
+                                          [[0, 0], [0, radius], [length, radius], [length, 0]]))
     return {'version': 1, 'units': 'mm', 'label': geometry['name'],
-            'profile': 'frame_and_wheels' if assembly else 'frame', 'datums': datums, 'bodies': bodies}
+            'profile': profile_name, 'datums': datums, 'bodies': bodies}
