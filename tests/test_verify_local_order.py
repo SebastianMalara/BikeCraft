@@ -82,6 +82,7 @@ esac
         'scripts/studio_vendor_reference_smoke.cjs',
         'scripts/studio_detached_drawing_smoke.cjs',
         'scripts/studio_worker_recovery.cjs',
+        'scripts/guarded_transaction_smoke.cjs',
         'scripts/studio_encrypted_share.cjs',
         'scripts/studio_archive_share_smoke.cjs',
         'scripts/wasm_parity.cjs',
