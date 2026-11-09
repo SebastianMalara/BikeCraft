@@ -895,3 +895,7 @@ Nel riepilogo del fodero selezionato, una sovrapposizione dimostrata delle sezio
 ### Generazione CAD negli studi tandem e cargo
 
 In **Forcella e cockpit**, la generazione appare accanto allo scaricamento dei parametri. Calcolare resta il percorso principale. Il comando CAD si abilita per un risultato aggiornato da un documento telaio. Per il cargo serve una posa risolta. L’azione riporta il focus sullo stato generale dei job, dove restano cancellazione, recupero e accesso ai risultati. Il tipo di studio e l’angolo cargo identificano i risultati. Le prove coprono tastiera, 390/720/1366 px, Chrome al 200%, disabilitazione dopo un cambio di posa e ritorno del focus allo stato. Le prove HTTP separate verificano i file CAD reali e la revoca dei download dopo la manomissione delle opzioni. [Contratto](build-jobs.md#job-per-tandem-e-cargo)
+
+### Borracce nel controllo della sterzata delle guaine
+
+Nel dialogo delle guaine, **Controllo borracce** parte chiuso e la spunta parte disattivata. La selezione resta disponibile durante il calcolo e chiudere il dettaglio conserva il valore. Cambiare la spunta invalida i risultati come una modifica degli angoli. Il riepilogo per guaina mette in primo piano i conteggi delle coppie sovrapposte e indeterminate. Il dettaglio mostra esito e intervallo per posa e indica l’assenza di borracce fisse. I limiti riguardano le pose campionate. Verificati tastiera, caso senza borracce, riapertura del JSON, 390/720/1366 px e Chrome al 200%. [Contratto](cable-routing.md#borracce-fisse-nelle-pose-campionate)

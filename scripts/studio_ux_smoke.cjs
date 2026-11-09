@@ -1228,6 +1228,17 @@ async function exerciseCableSteering(page) {
   assert.equal(await dropper.locator('li').count(),9);
   assert.equal(await dropper.getByText(/Raggio non raggiungibile/).count(),2);
   await dropper.getByText(/Inviluppo campionato/).waitFor();
+  const options = dialog.locator('#cable-steering-clearance');
+  assert.equal(await options.getAttribute('open'),null);
+  assert.equal(await dropper.getByText(/Nessuna borraccia/).count(),0);
+  await options.locator('summary').press('Space');
+  await options.getByRole('checkbox').press('Space');
+  assert.equal(await results.isHidden(),true);
+  await options.locator('summary').press('Enter');
+  await run.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Analisi completata'}).waitFor();
+  await dropper.locator('summary').press('Enter');
+  await dropper.getByText('Nessuna borraccia fissata al telaio da verificare.').waitFor();
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
   await dialog.locator('#cable-steering-step').fill('10');
@@ -1264,6 +1275,56 @@ async function exerciseCableSteering(page) {
   await failed.locator('summary').press('Enter');
   await failed.getByText('Nessuna posa fattibile campionata: inviluppo non disponibile.').waitFor();
   await dialog.press('Escape');
+}
+
+async function exerciseCableBottleClearance(page) {
+  const fixture = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/cable-steering-study.json'), 'utf8')).payload;
+  fixture.document.accessories = [{id:'water',tube:'head_tube',distance_mm:10,clock_deg:0,
+    equipment:'bottle',bottle_diameter_mm:100,bottle_offset_mm:0}];
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'cable-bottles.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
+  }));
+  await openPanel(page,'panel-tubes','Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  await page.locator('#cable-panel > summary').press('Enter');
+  await page.locator('#cable-steering-open').press('Enter');
+  const dialog = page.locator('#cable-steering-dialog');
+  const options = dialog.locator('#cable-steering-clearance');
+  const check = options.getByRole('checkbox');
+  assert.equal(await options.getAttribute('open'),null);
+  await options.locator('summary').press('Space');
+  assert.equal(await check.isChecked(),false);
+  await check.press('Space');
+  await options.locator('summary').press('Enter');
+  assert.equal(await dialog.locator('#cable-steering-bottles').isChecked(),true);
+  for (const index of fixture.configuration.moving_waypoints['front-brake']) {
+    await dialog.locator(`input[data-route="front-brake"][data-index="${index}"]`).press('Space');
+  }
+  for (const [field,key] of [['from','from_deg'],['to','to_deg'],['step','step_deg']]) {
+    await dialog.locator('#cable-steering-' + field).fill(String(fixture.configuration[key]));
+  }
+  await dialog.locator('#cable-steering-run').press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Analisi completata'}).waitFor();
+  const route = dialog.locator('#cable-steering-results > details');
+  const summary = route.locator('summary');
+  assert.match(await summary.textContent(), /Sovrapposizioni 5 · indeterminate 0/);
+  assert.equal(await route.getAttribute('open'),null);
+  await summary.press('Enter');
+  assert.equal(await route.getByText(/water_bottle · Sovrapposizione · luce/).count(),5);
+  assert.equal(await route.getByText(/water_bottle · Separata · luce/).count(),4);
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+  await assertNoHorizontalOverflow(page);
+  if (await page.evaluate(() => innerWidth === 390)) {
+    await summary.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(artifacts,'bikecraft-ux-cable-bottles.png')});
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.activeElement?.id==='cable-steering-open');
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),loaded.document);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await file.path()));
+  assert.deepEqual(reopened.document,loaded.document);
 }
 
 async function exerciseCablesEnglish(page, capture = "") {
@@ -9956,6 +10017,13 @@ async function run() {
     await waitUntilReady(cablePage);
     await exerciseCables(cablePage);
     await exerciseCableSteering(cablePage);
+    const cableBottlePage = await browser.newPage({viewport:{width:390,height:844}});
+    cableBottlePage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cableBottlePage);
+    await cableBottlePage.goto(studioUrl.href);
+    await waitUntilReady(cableBottlePage);
+    await exerciseCableBottleClearance(cableBottlePage);
+    await cableBottlePage.close();
     const cableEnglish = await browser.newPage({viewport:{width:720,height:500}});
     cableEnglish.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cableEnglish);

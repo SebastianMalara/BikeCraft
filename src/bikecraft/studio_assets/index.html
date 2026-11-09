@@ -823,13 +823,21 @@
         <label data-l10n="cableStudy.step">Passo massimo (°)<input id="cable-steering-step" type="number" min="1" max="35" step="any" value="10" required></label>
       </div>
       <div id="cable-steering-points"></div>
+      <details id="cable-steering-clearance" class="advanced-controls">
+        <summary data-l10n="cableStudy.clearance">Controllo borracce</summary>
+        <label>
+          <input id="cable-steering-bottles" type="checkbox" aria-describedby="cable-steering-bottles-help">
+          <span data-l10n="cableStudy.bottles">Verifica le borracce fissate al telaio</span>
+        </label>
+        <p id="cable-steering-bottles-help" data-l10n="cableStudy.bottlesHelp">Confronta le guaine con le borracce nominali in ogni posa fattibile.</p>
+      </details>
       <p id="cable-steering-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions"><button type="submit" id="cable-steering-run" data-l10n="cableStudy.run">Analizza intervallo</button>
         <button type="button" id="cable-steering-close" data-l10n="common.close">Chiudi</button></div>
     </form>
     <p id="cable-steering-status" role="status"></p>
+    <p data-l10n="cableStudy.scope">Gli inviluppi riguardano le pose fattibili campionate. La verifica facoltativa riguarda solo le borracce fissate al telaio. Lunghezza costante, gioco, attrito e pose intermedie restano fuori dallo studio.</p>
     <section id="cable-steering-results" hidden aria-live="polite"></section>
-    <p data-l10n="cableStudy.scope">Solo pose campionate: non verifica pose intermedie, lunghezza costante, gioco, attrito o collisioni. Gli inviluppi includono solo pose fattibili.</p>
   </dialog>
   <dialog id="frame-bag-dialog" class="cargo-dialog" aria-labelledby="frame-bag-title">
     <h2 id="frame-bag-title" data-l10n="cargo.bag.title">Borsa nel triangolo</h2>

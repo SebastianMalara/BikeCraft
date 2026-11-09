@@ -5,6 +5,7 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
   const get = id => dialog.querySelector("#cable-steering-" + id);
   const form = get("form"), points = get("points"), error = get("error");
   const status = get("status"), results = get("results"), run = get("run");
+  const bottles = get("bottles");
   let ready = false, busy = false, generation = 0, snapshot = null, routes = [];
   const available = doc => (doc?.cables?.routes ?? []).some(route => route.waypoints.some(Array.isArray));
   const fingerprint = doc => JSON.stringify(doc);
@@ -56,6 +57,18 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
       points.append(group);
     }
   }
+  function bottleRows(clearances) {
+    const list = document.createElement("ul");
+    for (const [id, row] of Object.entries(clearances)) {
+      const item = document.createElement("li");
+      item.textContent = text("cableStudy.bottleRow", {
+        id, status:text("cableStudy.bottle." + row.status),
+        lower:number(row.lower_mm, 2), upper:number(row.upper_mm, 2),
+      });
+      list.append(item);
+    }
+    return list;
+  }
   function render(report) {
     results.replaceChildren();
     const spacing = document.createElement("p");
@@ -66,7 +79,20 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
       const summary = document.createElement("summary");
       summary.textContent = text("cableStudy.summary", {id:route.id,
         feasible:number(route.feasible_pose_count, 0), failed:number(route.failed_pose_count, 0)});
+      const checked = route.poses.filter(pose => pose.bottle_clearances);
+      const pairs = checked.flatMap(pose => Object.values(pose.bottle_clearances));
+      if (pairs.length) {
+        summary.textContent += " · " + text("cableStudy.bottleSummary", {
+          overlaps:number(pairs.filter(row => row.status === "overlap").length, 0),
+          unknown:number(pairs.filter(row => row.status === "indeterminate").length, 0),
+        });
+      }
       detail.append(summary);
+      if (checked.length && !pairs.length) {
+        const none = document.createElement("p");
+        none.textContent = text("cableStudy.noBottles");
+        detail.append(none);
+      }
       const bounds = document.createElement("p");
       bounds.textContent = route.sampled_envelope_mm
         ? text("cableStudy.bounds", {min:route.sampled_envelope_mm.min.map(v => number(v, 1)).join(", "),
@@ -81,6 +107,9 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
           status:known ? text("cableStudy.status." + pose.status) : pose.status});
         if (Number.isFinite(pose.length_mm)) row.textContent += " · " + text("cableStudy.length", {value:number(pose.length_mm, 1)});
         if (Number.isFinite(pose.available_radius_mm)) row.textContent += " · " + text("cableStudy.radius", {value:number(pose.available_radius_mm, 1)});
+        if (pose.bottle_clearances && Object.keys(pose.bottle_clearances).length) {
+          row.append(bottleRows(pose.bottle_clearances));
+        }
         list.append(row);
       }
       detail.append(list);
@@ -93,6 +122,7 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
     clear();
     snapshot = fingerprint(current());
     setup();
+    get("clearance").open = false;
     dialog.showModal();
     syncEntry();
   });
@@ -100,7 +130,7 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     clear(); snapshot = null;
-    if (!entry.disabled) entry.focus();
+    if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) entry.focus();
   });
   form.addEventListener("input", () => clear("cableStudy.changed"));
   form.addEventListener("submit", async event => {
@@ -123,13 +153,15 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
     status.textContent = text("cableStudy.running");
     try {
       const report = await request({document:doc, configuration:{moving_waypoints:moving,
-        from_deg:from.valueAsNumber, to_deg:to.valueAsNumber, step_deg:step.valueAsNumber}});
+        from_deg:from.valueAsNumber, to_deg:to.valueAsNumber, step_deg:step.valueAsNumber,
+        ...(bottles.checked && {include_frame_bottles:true})}});
       if (!dialog.open || ticket !== generation || snapshot !== fingerprint(current())) return;
       render(report);
       status.textContent = text("cableStudy.done");
     } catch (failure) {
       if (dialog.open && ticket === generation) {
-        fail("cableStudy.failed");
+        const budget = failure.message?.includes("Bottle clearance study exceeds");
+        fail(budget ? "cableStudy.bottleBudget" : "cableStudy.failed", budget ? step : undefined);
         onCoreError(failure);
       }
     } finally {

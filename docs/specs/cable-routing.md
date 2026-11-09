@@ -37,6 +37,13 @@ Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio
 
 ## Borracce fisse nelle pose campionate
 
+In Studio, sotto **Guide e percorsi cavi → Studia sterzata guaine**,
+apri **Controllo borracce** e attiva la verifica. Il riepilogo di ciascuna
+guaina conta le coppie posa–borraccia sovrapposte e indeterminate. Apri
+la guaina per leggere identificatore, esito e intervallo di luce della
+singola coppia. Se il telaio non ha borracce fisse, il rapporto lo indica
+per le guaine con pose fattibili.
+
 CLI e MCP accettano `include_frame_bottles: true` nella configurazione. Per ogni
 posa fattibile, `bottle_clearances` contiene una riga per ciascuna borraccia
 cilindrica risolta e montata su obliquo, orizzontale, piantone o sterzo. Ogni
