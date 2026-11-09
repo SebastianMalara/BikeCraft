@@ -16,6 +16,7 @@ from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets, output_root
 from .build_jobs import BuildJobs
+from .rear_flat_mount_report import RearFlatMountReportInput, rear_flat_mount_interface_report
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, ISForkAxleDatums, flat_mount_bolt_projection,
     is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
@@ -871,6 +872,16 @@ def brake_rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
     nominal deviations. Dimension C does not establish the rotor position.
     """
     return rear_flat_mount_lateral(hub_spacing_mm, datums)
+
+
+@mcp.tool()
+def brake_rear_flat_mount_report(request: RearFlatMountReportInput) -> dict:
+    """Review rear Flat Mount dimensions A, C, slot spacing and boss thickness.
+
+    Use one coordinate system and one selected hub, rotor and boss nominal.
+    Returns per-dimension evidence and gaps, without an overall fit verdict.
+    """
+    return rear_flat_mount_interface_report(request)
 
 
 @mcp.tool()

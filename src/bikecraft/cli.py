@@ -369,6 +369,8 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with dropout face and slot axes')
     source.add_argument('--cad', type=Path, help='Read selected dropout face and slot ends from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
+    p=sub.add_parser('brake-rear-flat-mount-report', help='Summarize rear Flat Mount interface dimensions')
+    p.add_argument('input', type=Path, help='JSON with shared datums and selected nominal dimensions')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
@@ -654,6 +656,9 @@ def _main():
         else:
             datums = RearFlatMountLateralDatums.model_validate_json(args.datums.read_text())
             result = rear_flat_mount_lateral(args.hub_spacing_mm, datums)
+    elif args.command=='brake-rear-flat-mount-report':
+        from .rear_flat_mount_report import RearFlatMountReportInput, rear_flat_mount_interface_report
+        result = rear_flat_mount_interface_report(RearFlatMountReportInput.model_validate_json(args.input.read_text()))
     elif args.command=='brake-is-fork-hole-check':
         from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None

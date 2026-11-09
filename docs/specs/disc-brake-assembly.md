@@ -155,6 +155,39 @@ tolleranze geometriche della tavola, la posizione del rotore, gli spazi o
 l’accoppiamento. Nei provini riaperti in SolidCraft e STEP le due cave
 misurano 7,05 e 8,05 mm. [Prova CAD, CLI e MCP](../../tests/test_flat_mount_lateral.py)
 
+### Rapporto cumulativo Flat Mount posteriore
+
+`bikecraft brake-rear-flat-mount-report misure.json` e il tool MCP
+`brake_rear_flat_mount_report` usano un solo riferimento geometrico e
+richiedono il diametro rotore (`rotor_diameter_mm`), la battuta del mozzo
+(`hub_spacing_mm`), lo spessore nominale comune (`nominal_thickness_mm`) e
+`evidence`. Si possono riutilizzare i datum estratti dai controlli CAD.
+L’input ammette `axle`, `dropout_face`, `forward_face`, `rear_face`,
+`forward_slot`, `rear_slot`, `forward_washer_seat` e `rear_washer_seat`.
+Le due facce di appoggio pinza sono condivise fra quota A e spessore.
+Le incertezze si dichiarano con `height_uncertainty_mm`,
+`lateral_uncertainty_mm`, `spacing_uncertainty_mm`,
+`forward_thickness_uncertainty_mm` e `rear_thickness_uncertainty_mm`.
+Il rapporto elenca i campi mancanti per ciascun controllo.
+
+La sezione `nominal_only` mostra A, C e la quota longitudinale di base
+di 34 mm tra i centri delle cave. Questa quota è la proiezione lungo
+la direzione ortogonale all’asse ruota e alle normali delle facce di
+appoggio pinza. Una variazione trasversale di C non modifica l’interasse
+longitudinale. Le tolleranze geometriche del disegno rimangono separate
+dallo scostamento nominale. La sezione `toleranced` riporta lo spessore
+dei due boss con la tolleranza pubblicata. Una misura dello spessore
+fuori quota resta visibile anche quando le altre quote coincidono
+con i nominali.
+
+Il rapporto non assegna un verdetto complessivo. Il piano del rotore
+richiede il mozzo e il disco effettivi. Supporto della rondella,
+ingaggio, interferenze e compatibilità richiedono le parti e le misure
+del montaggio. Anche la quota B e la geometria completa delle cave
+rimangono fuori da questo rapporto.
+[Disegno SRAM Rev C, p. 131](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131) ·
+[Prova CLI e MCP](../../tests/test_rear_flat_mount_report.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)
