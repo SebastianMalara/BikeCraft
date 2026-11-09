@@ -8412,6 +8412,27 @@ async function exerciseOvalLateralWallBound(page, layout) {
   if (layout !== 'reflow') {
     await section.screenshot({path:path.join(artifacts, `bikecraft-ux-oval-wall-${layout}.png`)});
   }
+
+  const fragile = structuredClone(fixture);
+  const first = 1 + 2*Number.EPSILON;
+  fragile.geometry.tube_overrides.top_tube = {
+    stock_length_mm:800, trim_start_mm:Number.EPSILON/2, source:'Original material station witness',
+    stations:[[0,1], [first,1], [first+Number.EPSILON,.25], [first+2*Number.EPSILON,1], [800,1]]
+      .map(([s_mm, wall_mm]) => ({s_mm, kind:'oval', width_mm:36, height_mm:26, wall_mm})),
+  };
+  const fragilePreview = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'thin-stock-station.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fragile)),
+  }));
+  if (!await page.locator('#panel-tubes').evaluate(el => el.open)) await openPanel(page, 'panel-tubes', 'Enter');
+  await member.selectOption('top_tube');
+  if (!await section.evaluate(el => el.open)) await summary.press('Enter');
+  const fragileTube = fragilePreview.tubing.top_tube;
+  assert.equal(fragileTube.minimum_lateral_wall_mm, null);
+  assert.equal(fragileTube.minimum_section_wall_exact_mm, null);
+  assert.ok(fragileTube.minimum_lateral_wall_bound_mm > 0 && fragileTube.minimum_lateral_wall_bound_mm < .001);
+  await section.getByText(labels.en + ' · 0 mm', {exact:true}).waitFor();
+  await section.getByText('Cross-section wall lower bound · 0.18 mm', {exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), fragilePreview.document);
 }
 
 async function exerciseTubingEnglish(page) {

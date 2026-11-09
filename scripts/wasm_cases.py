@@ -1290,6 +1290,18 @@ def main():
     ], stock_length=900, trim_start_mm=20, roll_deg=12,
        bends=[{'fraction':.5, 'offset_mm':18, 'radius_mm':70}])
     add('tubing-aero-lateral-wall-bound', 'frame.solve', {'document':aero_wall_document})
+    for reverse in (False, True):
+        lost_knot_document = copy.deepcopy(road)
+        first = 128. if reverse else 1. + 2*math.ulp(1.)
+        thin = math.nextafter(first, math.inf)
+        last = math.nextafter(thin, math.inf)
+        kind, height = ('round', 36) if reverse else ('oval', 26)
+        lost_knot_document['geometry']['tube_overrides'] = {'top_tube': tubing_stock(kind, [
+            (0,36,height,1,0), (first,36,height,1,0), (thin,36,height,.25,0),
+            (last,36,height,1,0), (800,36,height,1,0),
+        ], stock_length=800, trim_start_mm=190 if reverse else math.ulp(1.)/2, reverse=reverse)}
+        add('tubing-lost-knot-reverse' if reverse else 'tubing-lost-knot-forward',
+            'frame.solve', {'document':lost_knot_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1461,6 +1473,12 @@ def main():
         if (profile['minimum_lateral_wall_mm'] is not None
                 or not 0 < profile['minimum_lateral_wall_bound_mm'] < profile['minimum_section_wall_bound_mm']):
             raise RuntimeError('The non-elliptic profile must retain a distinct conservative wall bound')
+    for label in ('tubing-lost-knot-forward', 'tubing-lost-knot-reverse'):
+        profile = by_label[label]['result']['tubing']['top_tube']
+        if (profile['minimum_lateral_wall_mm'] is not None or profile['minimum_section_wall_exact_mm'] is not None
+                or not 0 < profile['minimum_lateral_wall_bound_mm'] < 1e-12
+                or not 0 < profile['minimum_section_wall_bound_mm'] <= .25):
+            raise RuntimeError('Rounded cut stations cannot establish an exact lateral wall distance')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

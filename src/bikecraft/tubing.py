@@ -248,6 +248,26 @@ def _stock_cut_bounds(stock, length):
     return stock.trim_start_mm, cut_end
 
 
+def _material_intervals_preserved(stock, length, resolved):
+    start, end = _stock_cut_bounds(stock, length)
+    pad = 32 * math.ulp(1.) * stock.stock_length_mm
+    # Knots just outside a rounded cut endpoint remain possible contributors.
+    if any(start-pad <= station.s_mm < start or end < station.s_mm <= end+pad
+           for station in stock.stations):
+        return False
+    original = [start, *(station.s_mm for station in stock.stations if start < station.s_mm < end), end]
+    if len(original) != len(resolved):
+        return False
+    intervals = [b-a for a, b in zip(original, original[1:])]
+    if stock.reverse:
+        intervals.reverse()
+    # Check both coordinates in case an evaluated section snapped back to
+    # a different material knot even though its cut coordinate survived.
+    return all(abs(abs(b[key] - a[key]) - source) <= source * 1e-8
+               for a, b, source in zip(resolved, resolved[1:], intervals)
+               for key in ('s_mm', 'stock_s_mm'))
+
+
 def _cut_has_constant_section(stock, length):
     start, end = _stock_cut_bounds(stock, length)
     return all((a.width_mm, a.height_mm, a.wall_mm) == (b.width_mm, b.height_mm, b.wall_mm)
@@ -294,10 +314,7 @@ def _curved_progress(stock, points, extent):
     return rate if progress > 1e-12 and math.isfinite(rate) and rate > 0 else None
 
 
-def _continuous_lateral_wall_bound(stock, length, points, extent):
-    rate = _curved_progress(stock, points, extent) if stock.bends else None
-    if stock.bends and rate is None:
-        return None
+def _original_wall_limits(stock, length, extent):
     epsilon = math.ulp(1.)
     start, end = _stock_cut_bounds(stock, length)
     pad = 32 * epsilon * stock.stock_length_mm
@@ -308,13 +325,20 @@ def _continuous_lateral_wall_bound(stock, length, points, extent):
                      if a.kind in ('round', 'oval') else 1.)
             sectional = min(sectional, min(a.wall_mm, b.wall_mm) * ratio)
             change = _inner_profile_change(a, b)
-            if not math.isfinite(change):
-                return None
-            upper = change * (1 + 64 * epsilon) + 32 * epsilon * extent
+            upper = (change * (1 + 64 * epsilon) + 32 * epsilon * extent
+                     if math.isfinite(change) else math.inf)
             slope = max(slope, upper / (b.s_mm - a.s_mm))
+    return sectional * (1 - 64 * epsilon), slope
+
+
+def _continuous_lateral_wall_bound(stock, length, points, extent):
+    rate = _curved_progress(stock, points, extent) if stock.bends else None
+    if stock.bends and rate is None:
+        return None
+    sectional, slope = _original_wall_limits(stock, length, extent)
     # λ|s-t| <= 2D and b <= D + L|s-t|, with a downward arithmetic margin.
     divisor = math.hypot(1, slope) if rate is None else 1 + 2 * (slope / rate)
-    bound = sectional * (1 - 64 * epsilon) / divisor
+    bound = sectional / divisor
     return bound if math.isfinite(bound) and bound >= sys.float_info.min else None
 
 
@@ -404,14 +428,21 @@ def resolve_tube(stock: TubeOverride,start,end):
     for a,b in zip(samples,samples[1:]):
         n=8; step=(b-a)/n
         volume+=step/3*sum((1 if i in (0,n) else 4 if i%2 else 2)*integrand(a+i*step) for i in range(n+1))
+    section_kind = stock.stations[0].kind
+    lost_intervals = (within_stock and not stock.bends and section_kind in ('round', 'oval')
+                      and not _material_intervals_preserved(stock, length, material_sections))
     exact_wall = None
     minimum_wall = None
     if within_stock and envelope['reason'] != 'non_planar_path':
-        minimum_wall = _minimum_section_wall(material_sections)
+        if lost_intervals:
+            bound, _ = _original_wall_limits(stock, length, max_extent)
+            minimum_wall = bound if math.isfinite(bound) and bound >= sys.float_info.min else None
+        else:
+            minimum_wall = _minimum_section_wall(material_sections)
         shapes = [station['section'] for station in material_sections]
         # Original intervals remain distinct if reversed cut coordinates round
         # closely spaced source knots to the same resolved station.
-        if (_cut_has_constant_section(stock, length)
+        if (not lost_intervals and _cut_has_constant_section(stock, length)
                 and all(section['kind'] in ('round', 'oval') and 'minimum_wall_exact_mm' in section
                            and all(section[k] == shapes[0][k] for k in ('kind', 'width_mm', 'height_mm', 'wall_mm'))
                            for section in shapes)):
@@ -422,11 +453,11 @@ def resolve_tube(stock: TubeOverride,start,end):
         # The 1-Lipschitz planar distance and fixed lateral coordinate together
         # give the same-section lower bound for every cross-station pair.
         lateral_wall = exact_wall
-    elif within_stock and not stock.bends:
+    elif within_stock and not stock.bends and not lost_intervals:
         lateral_wall = _straight_round_lateral_wall(material_sections)
     lateral_wall_bound = None
     if (envelope['reason'] is None and exact_wall is None
-            and (stock.bends or stock.stations[0].kind in ('rectangular', 'aero'))):
+            and (lost_intervals or stock.bends or section_kind in ('rectangular', 'aero'))):
         lateral_wall_bound = _continuous_lateral_wall_bound(stock, length, points, max_extent)
     elif lateral_wall is None and minimum_wall is not None:
         lateral_wall_bound = _straight_elliptic_lateral_wall_bound(stock, length, minimum_wall, exact_wall)

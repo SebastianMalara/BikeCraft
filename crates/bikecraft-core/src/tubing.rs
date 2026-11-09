@@ -525,6 +525,46 @@ fn stock_cut_bounds(stock: &TubeOverride, length: f64) -> (f64, f64) {
     }
 }
 
+fn material_intervals_preserved(stock: &TubeOverride, length: f64, resolved: &[Value]) -> bool {
+    let (start, end) = stock_cut_bounds(stock, length);
+    let pad = 32. * f64::EPSILON * stock.stock_length_mm;
+    // A source knot just outside a rounded endpoint cannot be assumed
+    // excluded. The fallback uses the same padding in stock coordinates.
+    if stock.stations.iter().any(|station| {
+        let s = station.s_mm;
+        (start - pad <= s && s < start) || (end < s && s <= end + pad)
+    }) {
+        return false;
+    }
+    let original: Vec<_> = std::iter::once(start)
+        .chain(
+            stock
+                .stations
+                .iter()
+                .map(|station| station.s_mm)
+                .filter(|s| start < *s && *s < end),
+        )
+        .chain(std::iter::once(end))
+        .collect();
+    if original.len() != resolved.len() {
+        return false;
+    }
+    let intervals = original.windows(2).map(|pair| pair[1] - pair[0]);
+    let intervals: Vec<_> = if stock.reverse {
+        intervals.rev().collect()
+    } else {
+        intervals.collect()
+    };
+    resolved.windows(2).zip(intervals).all(|(pair, source)| {
+        // Also detect an interval that survived as a knot but snapped back
+        // to the wrong source coordinate when the section was evaluated.
+        ["s_mm", "stock_s_mm"].iter().all(|key| {
+            let actual = (pair[1][key].as_f64().unwrap() - pair[0][key].as_f64().unwrap()).abs();
+            (actual - source).abs() <= source * 1e-8
+        })
+    })
+}
+
 fn cut_has_constant_section(stock: &TubeOverride, length: f64) -> bool {
     let (start, end) = stock_cut_bounds(stock, length);
     stock
@@ -588,17 +628,7 @@ fn curved_progress(stock: &TubeOverride, points: &[P], extent: f64) -> Option<f6
     (progress > 1e-12 && lambda.is_finite() && lambda > 0.).then_some(lambda)
 }
 
-fn continuous_lateral_wall_bound(
-    stock: &TubeOverride,
-    length: f64,
-    points: &[P],
-    extent: f64,
-) -> Option<f64> {
-    let curved_rate = if stock.bends.is_empty() {
-        None
-    } else {
-        Some(curved_progress(stock, points, extent)?)
-    };
+fn original_wall_limits(stock: &TubeOverride, length: f64, extent: f64) -> (f64, f64) {
     let (start, end) = stock_cut_bounds(stock, length);
     // Include full source intervals and pad cut comparisons for the few
     // floating-point additions/subtractions used to map either orientation.
@@ -619,18 +649,34 @@ fn continuous_lateral_wall_bound(
         sectional = sectional.min(a.wall_mm.min(b.wall_mm) * section_ratio);
         // An absolute margin also covers cancellation in dimension differences.
         let change = inner_profile_change(a, b);
-        if !change.is_finite() {
-            return None;
-        }
-        let upper = change * (1. + 64. * f64::EPSILON) + 32. * f64::EPSILON * extent;
+        let upper = if change.is_finite() {
+            change * (1. + 64. * f64::EPSILON) + 32. * f64::EPSILON * extent
+        } else {
+            f64::INFINITY
+        };
         slope = slope.max(upper / (b.s_mm - a.s_mm));
     }
+    (sectional * (1. - 64. * f64::EPSILON), slope)
+}
+
+fn continuous_lateral_wall_bound(
+    stock: &TubeOverride,
+    length: f64,
+    points: &[P],
+    extent: f64,
+) -> Option<f64> {
+    let curved_rate = if stock.bends.is_empty() {
+        None
+    } else {
+        Some(curved_progress(stock, points, extent)?)
+    };
+    let (sectional, slope) = original_wall_limits(stock, length, extent);
     // λ|s-t| <= 2D and b <= D + L|s-t|. Keep a downward arithmetic margin.
     let divisor = match curved_rate {
         Some(lambda) => 1. + 2. * (slope / lambda),
         None => 1.0_f64.hypot(slope),
     };
-    let bound = sectional * (1. - 64. * f64::EPSILON) / divisor;
+    let bound = sectional / divisor;
     (bound.is_normal() && bound > 0.).then_some(bound)
 }
 
@@ -768,11 +814,25 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .iter()
         .map(|s| Ok(evaluate(stock, &segments, *s)?.value))
         .collect::<CoreResult<Vec<_>>>()?;
-    let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
-        .then(|| minimum_section_wall(&station_values));
+    let section_kind = stock.stations[0].kind.as_str();
+    let lost_intervals = within_stock
+        && stock.bends.is_empty()
+        && matches!(section_kind, "round" | "oval")
+        && !material_intervals_preserved(stock, length, &station_values);
+    let minimum_wall = if within_stock && envelope["reason"] != "non_planar_path" {
+        if lost_intervals {
+            let (bound, _) = original_wall_limits(stock, length, max_extent);
+            (bound.is_normal() && bound > 0.).then_some(bound)
+        } else {
+            Some(minimum_section_wall(&station_values))
+        }
+    } else {
+        None
+    };
     // Original intervals detect variation even when reversed cut coordinates
     // round two very close material knots to the same resolved station.
     let exact_wall = if within_stock
+        && !lost_intervals
         && envelope["reason"] != "non_planar_path"
         && cut_has_constant_section(stock, length)
     {
@@ -798,15 +858,16 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     // lateral coordinate it bounds cross-station pairs by the section gap.
     let lateral_wall = if !stock.bends.is_empty() && envelope["reason"].is_null() {
         exact_wall
-    } else if within_stock && stock.bends.is_empty() {
+    } else if within_stock && stock.bends.is_empty() && !lost_intervals {
         straight_round_lateral_wall(&station_values)
     } else {
         None
     };
-    let section_kind = stock.stations[0].kind.as_str();
     let lateral_wall_bound = if envelope["reason"].is_null()
         && exact_wall.is_none()
-        && (!stock.bends.is_empty() || matches!(section_kind, "rectangular" | "aero"))
+        && (lost_intervals
+            || !stock.bends.is_empty()
+            || matches!(section_kind, "rectangular" | "aero"))
     {
         continuous_lateral_wall_bound(stock, length, &points, max_extent)
     } else if lateral_wall.is_none() {

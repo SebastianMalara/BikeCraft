@@ -158,6 +158,59 @@ def test_constant_straight_oval_uses_exact_section_gap_for_3d_bound():
         assert tube['minimum_lateral_wall_mm'] is None
 
 
+@pytest.mark.parametrize('kind', ['round','oval'])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_straight_wall_fallback_keeps_hidden_material_dip(kind, reverse):
+    if reverse:
+        # Around 128 mm, the spacing between stock knots is finer than the
+        # spacing near their reversed positions around 672 mm.
+        first, trim = 128., 190.
+    else:
+        # A half-ULP forward trim rounds two distinct stock knots to the
+        # same cut coordinate. The thin station is the later of the pair.
+        first, trim = 1. + 2*math.ulp(1.), math.ulp(1.)/2
+    thin = math.nextafter(first, math.inf)
+    last = math.nextafter(thin, math.inf)
+    height = 36 if kind == 'round' else 26
+    item = dict(stock_length_mm=800, trim_start_mm=trim, reverse=reverse, roll_deg=17,
+                source='Independent unresolved material dip',
+                stations=[dict(s_mm=s, kind=kind, width_mm=36, height_mm=height, wall_mm=wall)
+                          for s, wall in [(0,1), (first,1), (thin,.25), (last,1), (800,1)]])
+    spec = FrameSpec(tube_overrides={'top_tube':item})
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    for result in (solve(spec), native):
+        tube = result['tubing']['top_tube']
+        assert tube['continuous_envelope']['status'] == 'separated'
+        assert len(tube['stations']) < 5
+        assert all(station['section']['wall_mm'] > .25 for station in tube['stations'])
+        assert tube['minimum_section_wall_exact_mm'] is None
+        assert tube['minimum_lateral_wall_mm'] is None
+        # Independently the two major-axis vertices at the original dip
+        # are only 0.25 mm apart. The sectional fallback is based on the
+        # smallest wall and axis ratio in the unrounded stock intervals.
+        assert 0 < tube['minimum_section_wall_bound_mm'] <= .25
+        assert tube['minimum_section_wall_bound_mm'] == pytest.approx(.25 * height/36, abs=1e-12)
+        expected_lateral_bound = (.25*height/36) / math.hypot(1, .75/(thin-first))
+        assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx(expected_lateral_bound, rel=1e-10, abs=0)
+
+
+def test_straight_wall_fallback_covers_knot_next_to_rounded_cut_end():
+    from bikecraft.tubing import TubeOverride, resolve_tube
+    first = 120.
+    thin = math.nextafter(first, math.inf)
+    last = math.nextafter(thin, math.inf)
+    profile = TubeOverride.model_validate(dict(
+        stock_length_mm=200, trim_start_mm=20, source='Independent cut-end tolerance witness',
+        stations=[dict(s_mm=s, kind='round', width_mm=36, height_mm=36, wall_mm=w)
+                  for s,w in [(0,1), (first,1), (thin,.25), (last,1), (200,1)]],
+    ))
+    tube = resolve_tube(profile, [0,0,0], [100,0,0])
+    assert tube['stations'][-1]['stock_s_mm'] == first
+    assert tube['minimum_lateral_wall_mm'] is None
+    assert 0 < tube['minimum_section_wall_bound_mm'] <= .25
+    assert 0 < tube['minimum_lateral_wall_bound_mm'] < 1e-12
+
+
 def test_near_round_straight_profile_uses_elliptic_bound():
     item = stock('round')
     for station in item['stations']:

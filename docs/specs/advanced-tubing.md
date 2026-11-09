@@ -150,6 +150,14 @@ riduce il progresso stimato, aumenta la pendenza e arrotonda per difetto
 il risultato a fini di visualizzazione. Il minimo esatto rimane
 distinto, così come la verifica della topologia CAD.
 
+Se il rifilo o l'inversione di un tubo tondo od ovale diritto fanno
+coincidere stazioni distinte o deformano un intervallo materiale oltre
+la tolleranza numerica, il risultato non espone un minimo esatto.
+Usa invece i limiti in sezione e 3D ricavati dagli intervalli originali
+del grezzo, anche se una stazione sottile è invisibile nel disegno.
+Studio mantiene la stessa voce del limite 3D. Un valore positivo sotto
+il millesimo compare come `0 mm` per arrotondamento conservativo.
+
 ### Perimetro delle verifiche geometriche
 
 | Famiglia | Percorso diritto | Curve planari certificate |
