@@ -45,6 +45,11 @@ def build_matrix(inventory, parity=None, installed=None, *, worker=None, expecte
         raise ValueError('Unsupported or incomplete WASM parity report')
     if installed is not None and (installed.get('schema_version') != 1 or not isinstance(installed.get('comparison_scope'), dict)):
         raise ValueError('Unsupported or incomplete installed-wheel report')
+    installed_build = installed.get('runtime_build', {}) if installed else {}
+    if (not isinstance(installed_build, dict)
+            or (installed_build and not all(isinstance(installed_build.get(key), str)
+                                            for key in ('source_commit', 'build_id')))):
+        raise ValueError('Invalid runtime build evidence in installed-wheel report')
     coverage = parity['coverage'] if parity else {}
     core = coverage.get('core', [])
     by_operation = {row['operation']: row['witnesses'] for row in core}
@@ -95,7 +100,8 @@ def build_matrix(inventory, parity=None, installed=None, *, worker=None, expecte
             'legacy_miter_pdf':installed.get('legacy_miter_pdf'),
             'encrypted_sharing':installed.get('encrypted_sharing'),
             'runtime_sha256':installed.get('runtime_sha256'),
-            'revision':'not_recorded_in_report',
+            'revision':installed_build.get('source_commit', 'not_recorded_in_report'),
+            **({'build_id':installed_build['build_id']} if installed_build else {}),
         },
         'wasm_assets':assets,
         'python_host_paths':[
@@ -107,7 +113,7 @@ def build_matrix(inventory, parity=None, installed=None, *, worker=None, expecte
         ],
         'limits':[
             'No blanket parity, solver retirement or physical BikeCAD equivalence follows from these reports.',
-            'The installed-wheel report does not bind itself to a source revision; matching WASM hashes alone do not prove common provenance.',
+            'Standard installed-wheel reports omit the source revision. Runtime-only reports declare a build ID and commit. Matching WASM hashes alone do not prove common provenance.',
             'Host adapters, other projects, operations and platforms outside the supplied reports remain unproven.',
         ],
     }

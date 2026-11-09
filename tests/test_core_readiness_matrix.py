@@ -50,6 +50,15 @@ def test_distinguishes_partial_coverage_and_provenance():
     assert result['legacy_and_import_workflows']['legacy_normalize_witnesses']==['legacy']
 
 
+def test_installed_runtime_build_identity_remains_separate_from_gate():
+    wheel = installed()
+    wheel['runtime_build'] = {'source_commit': 'b' * 40, 'build_id': 'f' * 64}
+    result = module.build_matrix(inventory(), parity(), wheel, expected_revision='a' * 40)
+    assert result['revision_assessment'] == 'matches_expected'
+    assert result['installed_wheel']['revision'] == 'b' * 40
+    assert result['installed_wheel']['build_id'] == 'f' * 64
+
+
 def test_missing_dirty_mismatched_and_malformed_reports():
     absent=module.build_matrix(inventory())
     assert absent['revision_assessment']=='not_provided' and absent['installed_wheel'] is None
