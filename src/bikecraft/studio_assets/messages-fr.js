@@ -677,7 +677,7 @@ export const french = {
   "cnc.tool": "Centre de l’outil",
   "cnc.drill": "Coordonnées de perçage",
   "cnc.gcode": "Télécharger le G-code de simulation",
-  "cnc.drillGcode": "Télécharger le G-code de perçage",
+  "cnc.drillGcode": "Télécharger le G-code de simulation du perçage",
   "cnc.report": "Télécharger le rapport JSON",
   "cnc.entry": "Simuler la trajectoire CNC",
   "cnc.single": "Une seule extrémité",

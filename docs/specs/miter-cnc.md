@@ -22,6 +22,10 @@ Usare il [profilo di esempio](../../src/bikecraft/studio_assets/miter-cnc-exampl
 | `tool_diameter_mm` | Diametro del disco equivalente nello sviluppo. Zero restituisce la traccia nominale senza compensazione. |
 | `leave_stock_mm` | Sovrametallo assiale verso il lato di scarto. |
 
+## Classificazione: solo simulazione
+
+Ogni programma resta di sola simulazione su tutti e tre i canali. Il motore Rust scrive come prima riga del G-code `SIMULATION ONLY - VERIFY FIXTURE AND OFFSETS`, usa nomi file `*-sim.ngc` e imposta `scope: simulation_only` in ogni rapporto: programma singolo, ciascun elemento di `programs` e `drill`. Il profilo macchina rifiuta i campi sconosciuti, quindi non può dichiarare un ambito produttivo. In Studio entrambi i pulsanti di download del G-code dichiarano la simulazione in tutte le lingue. La prova [classificazione](../../tests/test_cnc_simulation_classification.py) legge l’output reale di CLI e MCP e controlla etichette e rifiuti dei campi. Non esiste un percorso produttivo: la validazione di postprocessor e macchina richiesta dall’issue #22 resta da fare e non è dichiarata da questa prova.
+
 ## Calcolo e perimetro
 
 Ogni programma copre un giro di 720 segmenti su un’estremità tonda. Per i foderi lo zero locale parte dall’attacco selezionato, con X lungo il tratto terminale diritto verso l’interno del fodero. Il rapporto conserva gli assi e la cucitura della dima. Una curva fuori dal tratto terminale può essere simulata con questa posa locale, con l’ingombro dell’intero tubo in rotazione da verificare. Le estremità lato forcellino usano l’inviluppo o il settore dichiarato nel progetto.

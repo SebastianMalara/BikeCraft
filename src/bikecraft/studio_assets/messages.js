@@ -677,7 +677,7 @@ export const messages = {
   "cnc.tool": {"it": "Centro utensile", "en": "Tool centre"},
   "cnc.drill": {"it": "Coordinate di foratura", "en": "Drilling coordinates"},
   "cnc.gcode": {"it": "Scarica G-code di simulazione", "en": "Download simulation G-code"},
-  "cnc.drillGcode": {"it": "Scarica G-code di foratura", "en": "Download drilling G-code"},
+  "cnc.drillGcode": {"it": "Scarica G-code di foratura (simulazione)", "en": "Download drilling simulation G-code"},
   "cnc.report": {"it": "Scarica rapporto JSON", "en": "Download JSON report"},
   "cnc.entry": {it:"Simula percorso CNC", en:"Simulate CNC toolpath"},
   "cnc.single": {"it": "Una sola estremità", "en": "One end only"},

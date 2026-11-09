@@ -677,7 +677,7 @@ export const spanish = {
   "cnc.tool": "Centro de la herramienta",
   "cnc.drill": "Coordenadas de taladrado",
   "cnc.gcode": "Descargar G-code de simulación",
-  "cnc.drillGcode": "Descargar G-code de taladrado",
+  "cnc.drillGcode": "Descargar G-code de simulación del taladrado",
   "cnc.report": "Descargar informe JSON",
   "cnc.entry": "Simular trayectoria CNC",
   "cnc.single": "Solo un extremo",

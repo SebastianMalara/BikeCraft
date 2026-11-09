@@ -677,7 +677,7 @@ export const german = {
   "cnc.tool": "Werkzeugmittelpunkt",
   "cnc.drill": "Bohrkoordinaten",
   "cnc.gcode": "Simulations-G-Code herunterladen",
-  "cnc.drillGcode": "Bohr-G-Code herunterladen",
+  "cnc.drillGcode": "Bohr-Simulations-G-Code herunterladen",
   "cnc.report": "JSON-Bericht herunterladen",
   "cnc.entry": "CNC-Werkzeugbahn simulieren",
   "cnc.single": "Nur ein Ende",
