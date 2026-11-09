@@ -1648,6 +1648,13 @@ async def freecad_build(document: dict) -> dict:
 
 
 @mcp.tool()
+async def freecad_step(document: dict) -> dict:
+    """Export verified solid geometry as STEP via local FreeCAD, without datums or sketches."""
+    from .freecad_export import build_new_freecad_step
+    return await asyncio.to_thread(build_new_freecad_step, document, output_root())
+
+
+@mcp.tool()
 async def assembly_build(document: AssemblyDocument, miter_joints: MiterJoints | None = None) -> dict:
     """Export a new SolidCraft and STEP assembly with dimensional checks."""
     return await build_assembly(document, miter_joints=miter_joints)

@@ -44,6 +44,29 @@ solido di studio, non collegato parametricamente. Lo step-through e le altre
 varianti non ammesse dal piano tandem sono rifiutati. Non sono modellati
 saldature, ruote o giunzioni e il file non è una verifica costruttiva.
 
+### STEP tramite FreeCAD
+
+Per esportare soltanto i solidi in STEP senza avviare SolidCraft:
+
+```sh
+bikecraft freecad-step progetto.json telaio.step
+```
+
+Il tool MCP equivalente è `freecad_step(document)`. Il percorso accetta gli
+stessi documenti supportati dalla generazione nativa: telaio, assieme con
+ruote/avantreno, studio tandem rigido e studio long-john senza cassone. Crea
+un FCStd verificato in una cartella temporanea privata, esporta solo i corpi
+espliciti e reimporta lo STEP in FreeCAD. Prima di pubblicare controlla unità
+millimetriche dichiarate, numero, validità, volumi, baricentri e ingombri come
+insieme di solidi, senza dipendere dai nomi o dall'ordine nello STEP. La
+cartella temporanea viene rimossa e un file esistente non è sovrascritto.
+
+Lo STEP contiene geometria di interscambio: non trasferisce i datum, gli sketch,
+i vincoli né l'editabilità parametrica del FCStd. Non certifica montaggio,
+interferenze, saldature o costruzione; mantenere il documento BikeCraft per
+rigenerare il modello. Le prove locali comprendono telaio, assieme, tandem e
+long-john con FreeCAD 1.1.4; non implicano prova su una diversa versione.
+
 La cartella di destinazione deve esistere. Un file già presente viene
 conservato. MCP `freecad_build(document)` scrive in una nuova sottocartella
 dell’output BikeCraft. Entrambi restituiscono profilo, percorso, SHA-256

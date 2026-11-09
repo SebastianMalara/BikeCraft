@@ -540,6 +540,9 @@ def _main():
     p=sub.add_parser('freecad-build', help='Generate and verify an editable FreeCAD frame, assembly or supported saved study')
     p.add_argument('spec', type=Path)
     p.add_argument('output', type=Path)
+    p=sub.add_parser('freecad-step', help='Export and verify STEP geometry through local FreeCAD')
+    p.add_argument('spec', type=Path)
+    p.add_argument('output', type=Path)
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')
     p.add_argument('request',type=Path); p.add_argument('--reference',action='store_true',help='Use the Python reference explicitly')
     p=sub.add_parser('job-start',help='Start an isolated persistent CAD job')
@@ -1180,6 +1183,9 @@ def _main():
         result=native_runtime.run('component.inspect',{'document':json.loads(args.spec.read_text())})
     elif args.command=='project-review':
         result=native_runtime.preview(json.loads(args.spec.read_text()))['project_review']
+    elif args.command=='freecad-step':
+        from .freecad_export import build_freecad_step
+        result=build_freecad_step(json.loads(args.spec.read_text()), args.output)
     elif args.command=='freecad-build':
         from .freecad_export import build_freecad
         result=build_freecad(json.loads(args.spec.read_text()), args.output)

@@ -105,3 +105,37 @@ def build_new_freecad(document, root):
     except Exception:
         folder.rmdir()
         raise
+
+
+def build_freecad_step(document, destination):
+    """Build and verify a new STEP through FreeCAD; never overwrite output."""
+    destination = Path(destination).absolute()
+    if destination.suffix.casefold() not in ('.step', '.stp'):
+        raise ValueError('Choose an output filename ending in .step or .stp.')
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f'Output already exists: {destination}')
+    with TemporaryDirectory(prefix='.bikecraft-freecad-step-', dir=destination.parent) as temporary:
+        temporary = Path(temporary)
+        native, output, metadata = temporary/'model.FCStd', temporary/'model.step', temporary/'report.json'
+        source = build_freecad(document, native)
+        metadata.write_text(json.dumps(source, allow_nan=False), encoding='utf-8')
+        result = run_freecad_script(Path(__file__).with_name('freecad_step_worker.py'),
+                                    [str(native),str(metadata),str(output)])
+        checked = json.loads(result.stdout)
+        if checked['units'] != 'mm' or checked['solid_count'] != len(source['bodies']) or checked['validated_bodies'] != len(source['bodies']) or checked['source_fcstd_sha256'] != source['sha256']:
+            raise ValueError('The STEP verification report does not match the FreeCAD source.')
+        digest = sha256(output.read_bytes()).hexdigest()
+        os.link(output, destination)
+    return {**checked, 'path':str(destination), 'sha256':digest, 'profile':source['profile'],
+            'document_sha256':source['document_sha256'],
+            'scope':'solid_geometry_only', **({'limitations':source['limitations']} if 'limitations' in source else {})}
+
+
+def build_new_freecad_step(document, root):
+    root.mkdir(parents=True, exist_ok=True)
+    folder = Path(mkdtemp(prefix='freecad-step-', dir=root))
+    try:
+        return build_freecad_step(document, folder/'model.step')
+    except Exception:
+        folder.rmdir()
+        raise
