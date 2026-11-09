@@ -55,7 +55,7 @@ async def test_rotor_search_and_coverage_through_cli_and_mcp():
             assert not response.isError
             report=decode_result(response)
     rotor=next(row for row in report['catalog']['component_kinds'] if row['kind']=='brake_rotor')
-    assert rotor['record_count']==4 and rotor['geometry_quality']=={'dimensioned':4}
+    assert rotor['record_count']==5 and rotor['geometry_quality']=={'dimensioned':5}
     assert 'not verified' in report['scope']['source_hashes']
     unknown=DimensionFilter(name='track_width',unit='mm',minimum=1)
     assert search(kind='brake_rotor',dimensions=[unknown]) == []
