@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 from .models import StrictModel
 
 
-STANDARD_HOSTS = {'seat_tube', 'head_tube', 'top_tube', 'down_tube', 'rear_axle'}
+STANDARD_HOSTS = {'seat_tube', 'head_tube', 'top_tube', 'down_tube', 'rear_axle', 'bb_shell'}
 
 
 class Attachment(StrictModel):
@@ -67,6 +67,9 @@ def resolve_extra_tubes(topology, geometry, spec):
     members = {}
 
     def position(anchor):
+        if anchor.tube == 'bb_shell':
+            bb = geometry['points']['bb']
+            return [bb[0], spec.bb_width * (anchor.fraction - .5), bb[2]]
         if anchor.tube == 'rear_axle':
             rear = geometry['points']['rear_axle']
             return [rear[0], spec.rear_old * (anchor.fraction - .5), rear[2]]

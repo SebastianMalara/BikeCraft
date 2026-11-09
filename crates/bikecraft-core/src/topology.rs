@@ -4,12 +4,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const STANDARD_HOSTS: [&str; 5] = [
+const STANDARD_HOSTS: [&str; 6] = [
     "seat_tube",
     "head_tube",
     "top_tube",
     "down_tube",
     "rear_axle",
+    "bb_shell",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -120,6 +121,20 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
+                if anchor.tube == "bb_shell" {
+                    let bb = frame["points"]["bb"]
+                        .as_array()
+                        .ok_or_else(|| CoreError::geometry("Missing bottom bracket"))?;
+                    return Ok([
+                        bb[0]
+                            .as_f64()
+                            .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
+                        spec.bb_width * (anchor.fraction - 0.5),
+                        bb[2]
+                            .as_f64()
+                            .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
+                    ]);
+                }
                 if anchor.tube == "rear_axle" {
                     let rear = frame["points"]["rear_axle"]
                         .as_array()

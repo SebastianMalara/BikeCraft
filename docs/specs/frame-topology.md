@@ -41,3 +41,18 @@ centri, lunghezze e volumi nominali, e riapertura del CAD nativo e STEP; non
 sono modellati tagli, giunzioni, saldature, collegamento al tubo sella o
 verifiche di spazio ruota e resistenza. La fixture è di studio, non una
 specifica per costruire il telaio. [Test](../../tests/test_frame_topology.py)
+
+### Ancoraggi sulla scatola movimento
+
+Il nuovo ospite `bb_shell` è il segmento **nominale** lungo l'asse della
+scatola movimento, centrato sul punto BB: frazione 0 a destra (−Y), 0,5 al
+centro e 1 a sinistra (+Y), con lunghezza `bb_width`. Se si cambia la
+larghezza, gli estremi e i tubi collegati si aggiornano. Il riferimento non
+rappresenta una superficie di saldatura o un fissaggio fisico.
+
+La [fixture spaziale](../../examples/bb-shell-braced-study.json) collega i due
+estremi della scatola a uno stesso riferimento sullo sterzo tramite due tubi
+cavi distinti; conserva orizzontale e obliquo. Le due aste possono intersecare
+altri corpi e non sono sgolate o saldate. Non è un telaio beam né una verifica
+strutturale o di costruibilità. Il grafo non è ancora generico e la rimozione
+dell'obliquo resta da implementare. [Prove](../../tests/test_frame_topology.py)

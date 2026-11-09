@@ -7708,6 +7708,36 @@ async function exerciseFrameTopology(page) {
   assert.equal(await extra.count(),0);
 }
 
+async function exerciseBbShellTopology(page) {
+  const fixture = path.resolve(__dirname,'../examples/bb-shell-braced-study.json');
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  assert.deepEqual(loaded.effective_geometry.topology.extra_tubes.map(t => t.start.tube), ['bb_shell','bb_shell']);
+  await openPanel(page,'panel-tubes','Enter');
+  const detail = page.locator('#topology-details');
+  if (!await detail.evaluate(el => el.open)) await detail.locator('summary').press('Enter');
+  const entry = detail.getByRole('button',{name:'Configura topologia'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
+  assert.match(await dialog.textContent(), /scatola movimento: 0% destra, 100% sinistra \(larghezza nominale\)/i);
+  const starts = dialog.getByLabel('Attacco iniziale');
+  assert.equal(await starts.nth(0).inputValue(), 'bb_shell');
+  assert.equal(await starts.nth(1).inputValue(), 'bb_shell');
+  assert.equal(await starts.nth(0).locator('option:checked').textContent(), 'Scatola movimento (asse nominale)');
+  await assertNoHorizontalOverflow(page);
+  const applied = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.deepEqual(applied.effective_geometry.topology.extra_tubes.map(t => t.start.tube), ['bb_shell','bb_shell']);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await saved.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'bb-study.json',mimeType:'application/json',buffer}));
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  assert.equal(await starts.nth(0).inputValue(), 'bb_shell');
+  assert.equal(await starts.nth(1).inputValue(), 'bb_shell');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => document.activeElement === el), true);
+}
+
 async function exerciseChainedTopology(page) {
   await page.evaluate(() => localStorage.setItem('bikecraft:preferences:v1',
     JSON.stringify({preferences_version:1, ui_language:'de'})));
@@ -9685,6 +9715,13 @@ async function run() {
     await waitUntilReady(topologyPage);
     await exerciseFrameTopology(topologyPage);
     await topologyPage.close();
+    const bbTopologyPage = await browser.newPage({viewport:{width:390,height:844}});
+    bbTopologyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(bbTopologyPage);
+    await bbTopologyPage.goto(studioUrl.href);
+    await waitUntilReady(bbTopologyPage);
+    await exerciseBbShellTopology(bbTopologyPage);
+    await bbTopologyPage.close();
     const chainedTopologyPage = await browser.newPage({viewport:{width:390,height:844}});
     chainedTopologyPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(chainedTopologyPage);

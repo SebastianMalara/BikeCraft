@@ -298,3 +298,95 @@ async def test_mixte_mcp_roundtrip_preserves_both_rails():
             rails = solved['result']['extra_tubes']
             assert len(rails) == 2
             assert [r['end'][1] for r in rails] == pytest.approx([-fixture.get('rear_old', 142)/2, fixture.get('rear_old', 142)/2])
+
+
+BB_BRACED = FIXTURE.with_name('bb-shell-braced-study.json')
+
+
+@pytest.mark.parametrize('width', [68, 83, 100])
+def test_bb_shell_host_resolves_distinct_ends_and_width_in_both_engines(width):
+    document = json.loads(BB_BRACED.read_text())
+    document['bb_width'] = width
+    spec = FrameSpec.model_validate(document)
+    reference = solve(spec)
+    native = native_runtime.run('frame.solve', {'document':document})
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    bottom, top = (reference['points'][key] for key in ('head_bottom', 'head_top'))
+    head = [a + .8*(b-a) for a, b in zip(bottom, top)]
+    for sign, py, rs in zip((-1, 1), reference['extra_tubes'], native['extra_tubes'], strict=True):
+        start = [0, sign*width/2, 0]
+        assert py['start'] == pytest.approx(start)
+        assert py['end'] == pytest.approx(head)
+        assert rs['start'] == pytest.approx(start)
+        assert rs['end'] == pytest.approx(head)
+        assert py['length_mm'] == pytest.approx(math.dist(start, head))
+        assert py['volume_mm3'] == pytest.approx(math.pi*(8**2-7.2**2)*math.dist(start, head))
+    assert {'top_tube', 'down_tube'} <= reference['tubes'].keys()
+    assert [member['start'][1] for member in reference['extra_tubes']] == [-width/2, width/2]
+    for view in ('side','top'):
+        drawing = draw_frame(spec, view)
+        assert all(f'data-extra-tube="rinforzo-{side}"' in drawing for side in ('destro','sinistro'))
+    report = native_runtime.run('frame.workshop', {'document':document})
+    rows = [row['id'] for row in report['cutlist']['members']]
+    assert 'extra_tube_rinforzo-destro' in rows and 'extra_tube_rinforzo-sinistro' in rows
+
+
+def test_bb_shell_host_interior_and_reserved_identifier():
+    document = json.loads(BB_BRACED.read_text())
+    document['topology']['extra_tubes'][0]['start']['fraction'] = .25
+    frame = solve(FrameSpec.model_validate(document))
+    assert frame['extra_tubes'][0]['start'] == pytest.approx([0, -document.get('bb_width',68)/4, 0])
+    native = native_runtime.run('frame.solve', {'document':document})
+    assert native['extra_tubes'][0]['start'] == pytest.approx(frame['extra_tubes'][0]['start'])
+    document['topology']['extra_tubes'][0]['id'] = 'bb_shell'
+    with pytest.raises(ValueError):
+        FrameSpec.model_validate(document)
+    with pytest.raises(native_runtime.NativeCoreError, match='unique'):
+        native_runtime.run('frame.solve', {'document':document})
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_bb_shell_braces_cad_and_step_roundtrip(tmp_path):
+    spec = FrameSpec.model_validate_json(BB_BRACED.read_text())
+    result = await build_frame(spec, root=tmp_path)
+    folder = Path(result['directory'])
+    frame = solve(spec)
+    h0, h1 = (frame['points'][key] for key in ('head_bottom','head_top'))
+    head = [a+.8*(b-a) for a,b in zip(h0,h1)]
+    validation = json.loads((folder/'validation.json').read_text())
+    for sign, side in ((-1,'destro'),(1,'sinistro')):
+        name = 'extra_tube_rinforzo_' + side
+        measure = json.loads((folder/(name+'-measure.json')).read_text())
+        start = [0, sign*spec.bb_width/2, 0]
+        length = math.dist(start,head)
+        assert measure['total']['volume_mm3'] == pytest.approx(math.pi*(8**2-7.2**2)*length, rel=.001)
+        body, = measure['bodies']
+        assert body['center_of_mass'] == pytest.approx([(a+b)/2 for a,b in zip(start,head)], abs=.001)
+        for axis in range(3):
+            unit = (head[axis]-start[axis])/length
+            radius_extent = 8*math.sqrt(1-unit*unit)
+            assert body['bbox']['min'][axis] == pytest.approx(min(start[axis], head[axis])-radius_extent, abs=.01)
+            assert body['bbox']['max'][axis] == pytest.approx(max(start[axis], head[axis])+radius_extent, abs=.01)
+        for stage in ('native_roundtrip','step_roundtrip'):
+            row, = [row for row in validation[stage]['body_checks'] if row['body'] == name]
+            assert row['closed'] and row['passed']
+
+
+@pytest.mark.asyncio
+async def test_bb_shell_host_mcp_and_cli():
+    env = {**os.environ, 'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    fixture = json.loads(BB_BRACED.read_text())
+    proc = subprocess.run([sys.executable,'-m','bikecraft.cli','solve',str(BB_BRACED)],
+                          env=env, text=True, capture_output=True, check=True)
+    cli = json.loads(proc.stdout)
+    assert [p['start'][1] for p in cli['extra_tubes']] == pytest.approx([-34,34])
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        request = {'contract_version':1,'operation':'frame.solve','payload':{'document':fixture}}
+        response = await session.call_tool('core_execute', {'request':request})
+        assert not response.isError
+        solved = decode_result(response)
+        assert solved['ok']
+        assert [p['start'][1] for p in solved['result']['extra_tubes']] == pytest.approx([-34,34])
