@@ -71,6 +71,9 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#14**. CLI e MCP possono verificare nello stesso studio la corona nominale rispetto allo yoke STEP fornito e i giri completi delle pedivelle rispetto ai foderi bassi espliciti nel CAD. Il caso verificato riguarda quote e datumi dichiarati. [Contratto](../harnesses/project-tasks.md)
 - **#38**. La wheel installata confronta il PDF A4 della stessa sgolatura su CLI, tool MCP e WASM nel browser offline. Verificato anche il rifiuto della giunzione non valida. [Prove](core-wasm-studio.md)
 - **#18**. Il visore CAD misura la distanza fra due vertici estremi della mesh visualizzata e mostra coordinate e differenze X, Y e Z. La misura è approssimata e si riferisce alla revisione indicata. [Flusso](studio-ux.md#misura-approssimata-sulla-mesh-cad)
+- **#14**. CLI e MCP confrontano la quota laterale X del Post Mount posteriore con il nominale SRAM relativo al mozzo dichiarato. Il disegno fornisce il nominale e il controllo espone scarto e incertezza. La verifica geometrica completa dei freni resta aperta. [Contratto](disc-brake-assembly.md)
+- **#18**. La misura fra estremi della mesh può limitare ciascun punto a un corpo distinto della revisione visualizzata. Verificata anche su un file OBJ prodotto da un job SolidCraft. [Flusso](studio-ux.md#distanze-fra-singoli-corpi-nella-mesh)
+- **#38**. La wheel installata offline verifica lo scambio cifrato tra Studio, CLI e MCP, con prove di chiave errata e file alterato. Il rapporto registra gli esiti senza credenziali. [Prove](core-wasm-studio.md)
 
 ## Stato per famiglia
 
