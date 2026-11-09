@@ -109,3 +109,70 @@ framework. Questo confronto non giustifica da solo una migrazione: restano
 memoria complessiva, uso prolungato, accessibilità con tecnologie assistive,
 manutenzione e flussi equivalenti da verificare. Non è una misura di parità
 con BikeCAD Pro.
+
+## Due controlli minimi equivalenti
+
+Il server pilota espone anche `/pilot-js`: un controllo JavaScript separato
+con lo stesso contenuto, stile e `pilot-bridge.js` del controllo Leptos. Entrambi
+usano il Worker esistente, validano reach, mantengono al massimo 50 stati e
+supportano annullamento e recupero. Non è il frontend Studio completo.
+La prova seguente confronta etichette, stato, errore, navigazione da tastiera,
+Worker, output e annullamento a desktop e 390 px:
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/equivalence.cjs
+BIKECRAFT_BROWSER_CHANNEL=chrome BIKECRAFT_COMPARE_SAMPLES=10 \
+  node pilot/leptos/compare-equivalent.cjs
+```
+
+Il secondo comando non sostituisce `compare.cjs`: scrive un rapporto separato
+`build/leptos-pilot/equivalent-comparison.json`, con campioni e impronte. Ogni
+coppia usa lo stesso progetto, dimensioni, scala, lingua, operazioni, documento
+e SVG; controlla anche il disegno visibile e l'assenza di anteprima server.
+Misura due modalità: un processo Chrome nuovo per ogni osservazione e un processo
+riutilizzato; entrambe usano contesti nuovi. C'è una coppia preliminare esclusa
+per modalità e l'ordine dei frontend alterna. L'avvio misura navigazione fino
+a pronto, **escludendo** il lancio del processo Chrome. La cache del sistema
+operativo e il carico dell'host non sono controllati: il processo nuovo non è
+una misura di macchina fredda. I tempi Worker comprendono il messaggio, non
+sono tempo CPU. Con dieci campioni il p95 nearest-rank è il massimo osservato.
+
+Per una stima memoria separata, avviare esplicitamente un secondo server di
+prova con `--memory-isolation` e usare la sua porta:
+
+```sh
+python pilot/leptos/serve.py --port 8777 --memory-isolation
+BIKECRAFT_PILOT_URL=http://127.0.0.1:8777 BIKECRAFT_BROWSER_CHANNEL=chrome \
+  BIKECRAFT_MEMORY_SAMPLES=5 node pilot/leptos/memory-equivalent.cjs
+```
+
+L'opzione applica COOP/COEP solo a quel server pilota; Studio normale non viene
+modificato. La prova usa un processo Chrome nuovo per campione e il flag locale
+`ForceEagerMeasureMemory`; misura dopo avvio e dopo dieci coppie modifica/undo,
+separatamente dai tempi, senza trattenere documenti o SVG nella strumentazione.
+Scrive `build/leptos-pilot/equivalent-memory.json` con campioni, mediana,
+attribuzioni e disponibilità; un'API non disponibile non diventa zero. La
+stima Chromium comprende pagina e Worker associati nel processo corrente, ma
+può omettere regioni e aggregare attribuzioni. I byte attribuiti al Worker non
+sono la sua memoria totale, né la stima è il picco o il consumo del processo OS.
+[Metodo Chrome](https://web.dev/articles/monitor-total-page-memory-usage).
+
+Esecuzione locale su base `d6bf6b10ba86c37fad5489122f1f82cb117877eb` con i
+file del pilot modificati, macOS arm64, Node 22.23.4 e Chrome 156.0.8078.81;
+viewport 1100 × 844, scala 1, lingua `it-IT`. Dieci coppie per modalità:
+
+| Modalità | Frontend | Avvio mediana / p95 | Modifica mediana / p95 | Undo mediana / p95 |
+| --- | --- | ---: | ---: | ---: |
+| Processo nuovo | JavaScript | 160,8 / 183,9 ms | 33,4 / 35,2 ms | 27,7 / 28,7 ms |
+| Processo nuovo | Leptos | 153,6 / 321,4 ms | 31,8 / 39,0 ms | 27,9 / 34,3 ms |
+| Processo riutilizzato | JavaScript | 130,5 / 181,4 ms | 33,0 / 40,7 ms | 27,6 / 41,2 ms |
+| Processo riutilizzato | Leptos | 131,3 / 155,9 ms | 32,4 / 35,5 ms | 26,3 / 27,8 ms |
+
+In cinque coppie separate con isolamento, la mediana della stima complessiva
+è stata 6.046.506 / 6.173.946 byte per JavaScript e 6.265.621 / 6.719.602 byte
+per Leptos, rispettivamente dopo avvio / dieci modifica-undo. In tutti i
+campioni Chrome ha attribuito una parte a `/core-worker.js`; l'attribuzione
+non misura necessariamente tutte le sue allocazioni. Gli hash del codice,
+del core e dei singoli risultati sono nei rispettivi JSON. Campioni così pochi
+non stabiliscono una distribuzione affidabile né rappresentano uso prolungato,
+altri pannelli o tecnologie assistive. Non si deduce una decisione di migrazione.

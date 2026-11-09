@@ -10,6 +10,8 @@ ASSETS = ROOT / 'pilot/leptos/assets'
 GENERATED = ROOT / 'build/leptos-pilot'
 FILES = {
     '/pilot': (ASSETS/'index.html', 'text/html; charset=utf-8'),
+    '/pilot-js': (ASSETS/'control.html', 'text/html; charset=utf-8'),
+    '/pilot-control.js': (ASSETS/'control.js', 'text/javascript; charset=utf-8'),
     '/pilot-app.js': (ASSETS/'pilot-app.js', 'text/javascript; charset=utf-8'),
     '/pilot-bridge.js': (ASSETS/'pilot-bridge.js', 'text/javascript; charset=utf-8'),
     '/pilot-style.css': (ASSETS/'pilot-style.css', 'text/css; charset=utf-8'),
@@ -20,10 +22,20 @@ FILES = {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port',type=int,default=8776)
+    parser.add_argument('--memory-isolation', action='store_true',
+                        help='Opt in to cross-origin isolation for local memory measurements')
     args = parser.parse_args()
     if not all(path.is_file() for path,_ in FILES.values()):
         raise SystemExit('Build the pilot first: python pilot/leptos/build.py')
     with make_server(from_geometry(FrameSpec()), args.port, pilot_assets=FILES) as server:
+        if args.memory_isolation:
+            base_handler = server.RequestHandlerClass
+            class IsolatedPilotHandler(base_handler):
+                def end_headers(self):
+                    self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+                    self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+                    super().end_headers()
+            server.RequestHandlerClass = IsolatedPilotHandler
         print(f'BikeCraft Leptos · http://127.0.0.1:{server.server_port}/pilot',flush=True)
         try: server.serve_forever()
         except KeyboardInterrupt: pass

@@ -114,7 +114,7 @@ fn App() -> impl IntoView {
     };
     view! {
         <main>
-            <h1>"Studio sperimentale Leptos"</h1>
+            <h1>"Studio sperimentale"</h1>
             <p>"Prova locale indipendente: il progetto dello Studio principale non viene modificato."</p>
             <form on:submit=submit aria-busy=move || pending.get().to_string()>
                 <label for="reach">"Reach (mm)"</label>

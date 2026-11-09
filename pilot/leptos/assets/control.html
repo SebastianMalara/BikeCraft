@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BikeCraft · Pilot JavaScript</title><link rel="stylesheet" href="/pilot-style.css"></head>
+<body>
+<main>
+  <h1>Studio sperimentale</h1>
+  <p>Prova locale indipendente: il progetto dello Studio principale non viene modificato.</p>
+  <form id="form" aria-busy="true">
+    <label for="reach">Reach (mm)</label>
+    <input id="reach" type="number" step="any" required aria-describedby="reach-help status" disabled>
+    <button id="apply" type="submit" disabled>Aggiorna disegno</button>
+    <button id="undo" type="button" disabled>Annulla</button>
+  </form>
+  <p id="reach-help">Inserisci un valore maggiore di 100 e minore di 700 mm.</p>
+  <p id="status" role="status" aria-live="polite">Avvio del motore locale…</p>
+  <section aria-label="Disegno laterale" id="drawing"></section>
+</main>
+<script type="module" src="/pilot-control.js"></script>
+</body></html>
