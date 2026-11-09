@@ -101,7 +101,7 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
     await dimension.selectOption({label:'Spessore rotore (mm)'});
     assert.equal(await minimum.inputValue(),'');
     assert.equal(await maximum.inputValue(),'');
-    assert.equal(await refs.locator('#vendor-results > li').count(),4);
+    assert.equal(await refs.locator('#vendor-results > li').count(),5);
     await query.fill('GROWTAC EQUAL');
     await dimension.selectOption({label:'Interasse fori di montaggio (mm)'});
     await minimum.fill('34');await maximum.fill('34');
