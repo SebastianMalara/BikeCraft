@@ -611,6 +611,13 @@ def main():
                     'waypoints': [[0,0,0], [100,0,0], [100,25,0]]}]}})
     cable_sweep = json.loads((ROOT / 'examples/cable-steering-study.json').read_text())['payload']
     add('cable-steering-five-housings', 'project.cable_steering', cable_sweep)
+    sweep_bottle_document = seat_control_step('cable-steering-mounted-bottle', 'assembly.accessories', {
+        'document': cable_sweep['document'], 'mounts': [
+            {'id': 'water', 'tube': 'head_tube', 'distance_mm': 10, 'clock_deg': 0,
+             'bottle_diameter_mm': 100, 'bottle_offset_mm': 0}]})
+    add('cable-steering-housing-bottle-bounds', 'project.cable_steering', {
+        'document': sweep_bottle_document,
+        'configuration': {**cable_sweep['configuration'], 'include_frame_bottles': True}})
     bad_cable_sweep = copy.deepcopy(cable_sweep)
     bad_cable_sweep['configuration']['moving_waypoints']['front-brake'] = [3]
     add('cable-steering-fixed-guide', 'project.cable_steering', bad_cable_sweep)

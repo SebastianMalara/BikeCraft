@@ -60,6 +60,9 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#18**. Studio può scegliere una modifica precedente dalla cronologia della sessione e usarla come riferimento per la vista laterale. La selezione lascia intatti progetto corrente, Annulla e Ripeti. [Flusso](drawing-comparison.md#studio)
 - **#20**. CLI e MCP esportano uno studio CAD long-john con secondo tubo sterzo e rinvio alla posa calcolata. Verificati volumi, posizioni e riapertura SolidCraft e STEP. Giunti, costruzione, ruote e struttura sono fuori dal modello nominale. [Contratto](bakfiets-study.md#studio-cad-nominale-long-john)
 - **#38**. Il controllo della wheel installata confronta documenti legacy e import CSV/BCAD selezionati su CLI, MCP e Studio, e registra impronte dei binari e limiti delle prove. La copertura completa e la dismissione del riferimento Python rimangono aperte. [Contratto](core-wasm-studio.md)
+- **#7**. Il rapporto dell’avantreno confronta la lunghezza assiale nominale del cannotto con misure dichiarate, richiedendo separatamente gli stack superiore e inferiore mancanti. Verificato uno studio basato sulle quote pubblicate SEIDO e su attacco e distanziali generici. [Contratto](parametric-components.md)
+- **#11**. CLI e MCP possono confrontare le guaine nominali e le borracce sul telaio a ogni posa calcolata, con limiti e testimone. Il risultato vale per le coppie modellate alla singola posa. [Contratto](cable-routing.md)
+- **#20**. Studio avvia i job CAD nominali di tandem e cargo dopo un calcolo valido. Il manifest conserva configurazione e, nel cargo, angolo. Verificati i download e il rigetto di opzioni manomesse. [Flusso](build-jobs.md#job-per-tandem-e-cargo)
 
 ## Stato per famiglia
 
