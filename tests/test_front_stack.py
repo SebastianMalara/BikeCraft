@@ -103,16 +103,36 @@ async def test_cli_matches_real_mcp_stdio(tmp_path, project):
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
-async def test_nominal_spacer_and_stem_reopen_with_independent_volumes(tmp_path, project):
+async def test_nominal_spacer_below_stem_reopens_at_measured_axial_positions(tmp_path, project):
     result = await build_assembly(AssemblyDocument.model_validate(project), root=tmp_path)
     output = Path(result['directory'])
     evidence = json.loads((output / 'validation.json').read_text())
-    expected = {'front_end_spacers': math.pi * (34.6 / 2)**2 * 30,
-                'front_end_stem_extension': math.pi * 12**2 * 40}
+    geometry = native_runtime.run('assembly.solve', {'document': project})['geometry']
+    axis = geometry['steering_axis']
+    head_top = geometry['points']['head_top']
+
+    def along(vector):
+        return math.fsum(value * direction for value, direction in zip(vector, axis))
+
     for file in ('native-measurements.json', 'step-measurements.json'):
         measured = {row['name']: row for row in json.loads((output / file).read_text())['bodies']}
-        for name, volume in expected.items():
-            assert measured[name]['closed']
-            # Match the CAD round-trip relative-volume tolerance for measured solids.
-            assert measured[name]['volume_mm3'] == pytest.approx(volume, rel=.001)
+        for role, center_mm, length_mm, radius_mm in (
+            ('headset_upper', 5, 10, 18.3), ('spacers', 25, 30, 17.3), ('stem_steerer_clamp', 60, 40, 19.3),
+        ):
+            body = measured[f'front_end_{role}']
+            assert body['closed']
+            center = body['center_of_mass']
+            position = along([coordinate - datum for coordinate, datum in zip(center, head_top)])
+            assert position == pytest.approx(center_mm, abs=.001)
+            # The fixture uses a constant section for each cylindrical proxy.
+            # Infer its axial extent from CAD volume, not the compiled endpoints.
+            assert body['volume_mm3'] / (math.pi * radius_mm**2) == pytest.approx(length_mm, rel=.001)
+
+        extension = measured['front_end_stem_extension']
+        assert extension['closed']
+        assert extension['volume_mm3'] == pytest.approx(math.pi * 12**2 * 40, rel=.001)
+        clamp = measured['front_end_stem_steerer_clamp']['center_of_mass']
+        half_stem = [tip - start for tip, start in zip(extension['center_of_mass'], clamp)]
+        assert math.hypot(*half_stem) == pytest.approx(20, abs=.001)
+        assert along(half_stem) == pytest.approx(20 * math.sin(math.radians(6)), abs=.001)
     assert all(row['passed'] for row in evidence['front_end_checks'])

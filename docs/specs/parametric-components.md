@@ -86,8 +86,11 @@ SEIDO MGV 410. Il modello interpreta 410 mm come distanza
 rettilinea. Aggiunge attacco generico da 40 mm a +6° e
 30 mm di distanziali sotto l’attacco. L’anteprima risolve
 242 mm fino alla sommità del morsetto con gli stack nominali
-12 e 10 mm. La prova CAD riapre il nativo e lo STEP e misura
-gli inviluppi cilindrici di attacco e distanziale. Gli stack
+12 e 10 mm. La prova CAD riapre il nativo e lo STEP. Dalla faccia
+superiore del tubo sterzo, i volumi e i baricentri misurati
+collocano il coperchio nominale tra 0 e 10 mm, i distanziali
+tra 10 e 40 mm e il morsetto del cannotto tra 40 e 80 mm.
+La misura CAD dell’estensione conferma 40 mm a +6°. Gli stack
 di un Cane Creek ZS specifico rimangono misure richieste.
 La lunghezza cannotto pubblicata da SEIDO non entra nel
 calcolo senza un datum di misura dichiarato. Il rapporto
@@ -95,6 +98,28 @@ non fornisce una quota di taglio né verifica serraggio, precarico,
 profilo rastremato, compatibilità o confronto fotografico.
 [Scheda SEIDO](https://www.seido-components.com/products/mgv-fork) ·
 [Prova](../../tests/test_front_stack.py)
+
+### Qualità geometrica di Comp Beacon 46 e RL726
+
+Il catalogo BikeCraft classifica il Ritchey Comp Beacon 46 cm come
+`published_dimensions_only`. Ritchey pubblica larghezza 460 mm, drop
+80 mm, reach 65 mm, flare 36°, flare out 6°, backsweep 4,5° e diametro
+31,8 mm per attacco e zona accessori. Il disegno riporta anche 586 mm
+alla larghezza delle estremità dei drop. Queste quote identificano la
+variante e alcune dimensioni di riferimento. Non definiscono il profilo
+3D completo né il diametro locale della sezione scelta per una leva
+cross-top. [Scheda Ritchey](https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar) ·
+[Disegno Ritchey](https://cdn.sanity.io/files/pbcwwn3b/production/c219fe70604c31e208185c7196d140ff65f5f519.pdf)
+
+Tektro pubblica per la RL726 il diametro esterno nominale del manubrio
+al morsetto, 26,0 mm. Il manuale della famiglia mostra la leva top-mount
+con morsetto incernierato e passaggio del cavo. La geometria della
+RL726 è documentata al livello del solo diametro di interfaccia.
+Ingombro, posizione del perno, profilo e corsa della leva richiedono
+altre misure. La RL726 non è una parte geometrica del catalogo BikeCraft.
+L’accoppiamento con il Beacon richiede una misura alla stazione effettiva
+della leva. [Catalogo Tektro, sezione Cyclocross](https://www.tektro.com/upload/Product/2025%20TEKTRO%20OE.pdf) ·
+[Manuale Tektro](https://www.tektro.com/upload/Product/RL720%20%E8%AA%AA%E6%98%8E%E6%9B%B8%28%E8%8B%B1%E6%97%A5%E6%96%87%29p1%262_251230.pdf)
 
 ### Coordinate pilotanti del manubrio
 
