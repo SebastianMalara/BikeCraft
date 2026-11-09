@@ -89,6 +89,7 @@ verify suspension-library "$node_bin" scripts/studio_suspension_library_smoke.cj
 verify frame-bag-library "$node_bin" scripts/studio_frame_bag_library_smoke.cjs
 verify dropout-library "$node_bin" scripts/studio_dropout_library_smoke.cjs
 verify bridge-library "$node_bin" scripts/studio_bridge_library_smoke.cjs
+verify sleeve-library "$node_bin" scripts/studio_sleeve_library_smoke.cjs
 verify vendor-references "$node_bin" scripts/studio_vendor_reference_smoke.cjs
 verify detached-drawing "$node_bin" scripts/studio_detached_drawing_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
