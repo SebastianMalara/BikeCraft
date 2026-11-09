@@ -71,6 +71,17 @@ def test_long_john_study_fixture():
         result['tie_rod_length_mm'], abs=1e-8)
     assert abs(pose['front_axle_mm'][1]) > 10
     assert neutral['rear_tire_radius_mm'] == 359
+    graph = result['frame_connectivity']
+    assert graph['basis'] == 'shared_nominal_centerline_datum'
+    assert graph['anchors_mm'] == {key: neutral[f'{key}_mm'] for key in
+                                  ('middle_bottom', 'middle_top', 'front_bottom', 'front_top')}
+    assert graph['members'] == {
+        'Head_tube_PROXY': ['middle_bottom', 'middle_top'],
+        'bakfiets_front_head': ['front_bottom', 'front_top'],
+        'bakfiets_upper_boom': ['middle_top', 'front_top'],
+        'bakfiets_lower_boom': ['middle_bottom', 'front_bottom'],
+    }
+    assert graph == run('project.bakfiets', payload(0, config, STEP_THROUGH))['frame_connectivity']
     assert config['front_tire_radius_mm'] == 250
     pitch = math.radians(neutral['ground_pitch_deg'])
     for axle, radius in ((neutral['rear_axle_mm'], neutral['rear_tire_radius_mm']),
@@ -86,6 +97,7 @@ def test_unreachable_pose_and_invalid_options():
     result = run('project.bakfiets', payload(65, {'handlebar_arm_mm': 150, 'fork_arm_mm': 25}))
     assert result['state'] == 'unreachable'
     assert result['pose'] is None
+    assert len(result['frame_connectivity']['members']) == 4
     assert result['tie_rod_length_mm'] > 0
     for invalid, path in [(payload(71), '/payload/handlebar_deg'),
                           (payload(30, {'fork_arm_mm': 0}), '/payload/configuration/fork_arm_mm')]:

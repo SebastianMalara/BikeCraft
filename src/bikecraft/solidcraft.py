@@ -421,6 +421,9 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     study = response['result']
     if study['state'] != 'solved' or study['pose'] is None:
         raise ValueError('Cargo steering pose is unreachable or singular')
+    graph = study.get('frame_connectivity')
+    if graph is None:
+        raise ValueError('Cargo CAD requires a native core with frame connectivity support')
     frame_response, frame_digest = _native_resolve('frame.solve', raw)
     if digest != frame_digest:
         raise ValueError('Native engine changed between cargo and frame resolution')
@@ -428,27 +431,17 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     geometry = copy.deepcopy(frame_response['result'])
     plan = _compile_frame(spec, geometry, frame_response, digest, look=raw.get('appearance'))
     neutral, pose = study['neutral'], study['pose']
-    anchors = {key: neutral[f'{key}_mm'] for key in
-               ('middle_bottom', 'middle_top', 'front_bottom', 'front_top')}
+    plan['bakfiets_frame_connectivity'] = graph
+    anchors, members = graph['anchors_mm'], graph['members']
     middle, front = anchors['middle_bottom'], anchors['front_bottom']
-    frame_sections = {
-        'front_head': ('front_bottom', 'front_top', 44., 2.),
-        'upper_boom': ('middle_top', 'front_top', 38., 1.2),
-        'lower_boom': ('middle_bottom', 'front_bottom', 44., 1.5),
-    }
-    plan['bakfiets_frame_connectivity'] = {
-        'basis': 'shared_nominal_centerline_datum',
-        'anchors_mm': anchors,
-        'members': {
-            'Head_tube_PROXY': ['middle_bottom', 'middle_top'],
-            **{f'bakfiets_{role}': [start, end]
-               for role, (start, end, _, _) in frame_sections.items()},
-        },
-    }
-    sections = {
-        role: (anchors[start], anchors[end], diameter, wall)
-        for role, (start, end, diameter, wall) in frame_sections.items()
-    }
+    sections = {}
+    for role, (diameter, wall) in {
+        'front_head': (44., 2.),
+        'upper_boom': (38., 1.2),
+        'lower_boom': (44., 1.5),
+    }.items():
+        start, end = members[f'bakfiets_{role}']
+        sections[role] = (anchors[start], anchors[end], diameter, wall)
     sections.update({
         # Cylinders join solved pivot centers; physical joints are not modeled.
         'input_arm': (middle, study['input_pin_mm'], 14., 1.5),

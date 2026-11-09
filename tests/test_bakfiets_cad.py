@@ -41,6 +41,7 @@ def test_long_john_frame_pose_datums_and_volumes():
 
 def assert_fixed_frame_graph(plan):
     graph = plan['bakfiets_frame_connectivity']
+    assert graph == plan['bakfiets']['frame_connectivity']
     assert graph['basis'] == 'shared_nominal_centerline_datum'
     assert graph['members'] == {
         'Head_tube_PROXY': ['middle_bottom', 'middle_top'],

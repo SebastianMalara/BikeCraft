@@ -255,6 +255,19 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     Ok(json!({
         "configuration": config, "handlebar_deg": angle_deg, "state": state, "pose": pose,
         "input_pin_mm": input, "tie_rod_length_mm": linkage.length,
+        "frame_connectivity": {
+            "basis": "shared_nominal_centerline_datum",
+            "anchors_mm": {
+                "middle_bottom": middle, "middle_top": middle_top,
+                "front_bottom": front, "front_top": front_top,
+            },
+            "members": {
+                "Head_tube_PROXY": ["middle_bottom", "middle_top"],
+                "bakfiets_front_head": ["front_bottom", "front_top"],
+                "bakfiets_upper_boom": ["middle_top", "front_top"],
+                "bakfiets_lower_boom": ["middle_bottom", "front_bottom"],
+            },
+        },
         "neutral": {
             "middle_bottom_mm": middle, "middle_top_mm": middle_top,
             "front_bottom_mm": front, "front_top_mm": front_top, "fork_crown_mm": crown,
