@@ -1465,6 +1465,7 @@ def main():
     review_document['fenders'] = {'rear':{'fixed_inner_radius_mm':320}}
     review_document['rack'] = {'deck_height_mm':315}
     review_document['accessories'] = [{'id':'cage','count':1,'equipment':'cage'}]
+    review_document['cargo'] = {'frame_bag':{'offset_z_mm':-24}}
     previews.append({'label':'project-review-side','document':review_document,'view':'side',
                      'reference':native_preview(review_document,'side'), 'reference_engine':'rust-native'})
     previews.append({'label':'annotated-side','document':annotated,'view':'side',

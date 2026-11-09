@@ -48,6 +48,7 @@ export const french = {
   "projectChecks.axle": "Diamètre de l’axe de fourche manquant",
   "projectChecks.fender": "Chevauchement avec le pneu ({part})",
   "projectChecks.rack": "Chevauchement du porte-bagages dans le modèle d’étude",
+  "projectChecks.cargo": "Chevauchement dans le modèle d’étude ({part})",
   "projectChecks.rearGap": "Chevauchement avec la roue arrière en vue latérale ({part})",
   "projectChecks.rearTyre": "Chevauchement avec le pneu arrière dans le modèle d’étude ({part})",
   "projectChecks.rearDrivetrain": "Chevauchement des enveloppes d’étude de la base ou du hauban et de la transmission ({part})",

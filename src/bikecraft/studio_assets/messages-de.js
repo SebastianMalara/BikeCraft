@@ -48,6 +48,7 @@ export const german = {
   "projectChecks.axle": "Durchmesser der Gabelachse fehlt",
   "projectChecks.fender": "Überlappung mit dem Reifen ({part})",
   "projectChecks.rack": "Gepäckträger überlappt im Studienmodell",
+  "projectChecks.cargo": "Überlappung im Studienmodell ({part})",
   "projectChecks.rearGap": "Überlappung mit dem Hinterrad in der Seitenansicht ({part})",
   "projectChecks.rearTyre": "Überlappung mit dem Hinterreifen im Studienmodell ({part})",
   "projectChecks.rearDrivetrain": "Studienhüllkörper von Strebe und Antrieb überlappen ({part})",

@@ -973,11 +973,27 @@ i codici e mantiene le azioni per raggiungere il controllo.
 
 Il rapporto copre il diametro dell’asse forcella mancante, i boss della
 gabbia, le sovrapposizioni nominali già mostrate per parafanghi,
-portapacchi, foderi e trasmissione e la sovrapposizione in vista laterale con la
-ruota posteriore. Un elenco vuoto indica l’assenza di rilievi in questo
+portapacchi, foderi, trasmissione, borse e carichi e la sovrapposizione in
+vista laterale con la ruota posteriore. Un elenco vuoto indica l’assenza di rilievi in questo
 insieme di controlli. La parità del rapporto viene verificata fra nativo e
 WebAssembly. Il riferimento Python storico resta fuori da questo nuovo
 contratto di presentazione.
+
+### Sovrapposizioni di borse e carichi
+
+Il rilievo `cargo_overlap` compare una volta per parte quando almeno una
+verifica di ingombro indica una sovrapposizione. Il campo `subject` identifica
+borsa nel triangolo, carico sulla piattaforma o singola borsa laterale. La
+voce apre **Tubi e costruzione → Attacchi e accessori → Borse e carichi**
+e porta il focus al pulsante dell’editor pertinente. Gli esiti indeterminati
+restano nel dettaglio della parte. Il movimento della scarpa ha un’analisi
+separata. Il rilievo riguarda gli ingombri del modello di studio.
+
+Verificati da tastiera la correzione di una borsa a pannello chiuso, la
+scomparsa del rilievo, annullamento e riapertura a 390, 720 e 1366 CSS px
+e in Chrome con zoom reale al 200%. La verifica CLI e MCP comprende una
+borsa nel triangolo, un carico sul portapacchi e una borsa laterale.
+La prova con screen reader e l’accoppiamento fisico restano aperti.
 
 ### Gruppo delle viste e bersagli delle preferenze
 

@@ -1167,6 +1167,20 @@ async function exerciseCargo(page) {
   assert.equal(shifted.document.cargo.frame_bag.offset_z_mm, -24);
   assert.equal(shifted.document.cargo.frame_bag.area_percent,undefined);
   await section.getByText('Obliquo · Sovrapposizione', {exact:true}).waitFor();
+  const review = page.locator('#review-project-checks');
+  await review.press('Enter');
+  const warning = page.getByRole('button', {name:'Sovrapposizione di studio (Borsa nel triangolo)'});
+  await warning.press('Enter');
+  assert.equal(await bagEntry.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), shifted.document);
+  await bagEntry.press('Enter');
+  await bag.locator('summary').press('Enter');
+  await lower.fill('0');
+  await editAndReadPreview(page, () => save.press('Enter'));
+  assert.equal(await review.isHidden(), true);
+  const repeated = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(repeated.document, shifted.document);
+  assert.equal(await review.isVisible(), true);
   await bagEntry.press('Enter');
   await bag.locator('summary').press('Enter');
   await bag.getByLabel('Usa una sagoma personalizzata').check();
@@ -1213,6 +1227,7 @@ async function exerciseCargo(page) {
     name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
   }));
   assert.deepEqual(reopened.document.cargo, restored.document.cargo);
+  assert.deepEqual(reopened.project_review, restored.project_review);
 }
 
 async function exerciseCableSteering(page) {
@@ -9716,19 +9731,21 @@ async function run() {
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const pageErrors = [];
   try {
-    if (process.argv.includes('--uci-only')) {
+    const focusedStudy = process.argv.includes('--uci-only') ? exerciseUci
+      : process.argv.includes('--cargo-only') ? exerciseCargo : null;
+    if (focusedStudy) {
       for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {
-        const uci = await browser.newPage({viewport:{width,height}});
-        uci.on('pageerror', error => pageErrors.push(error.message));
-        await observePreview(uci);
-        await uci.goto(studioUrl.href);
-        await waitUntilReady(uci);
-        await exerciseUci(uci, label);
-        await uci.close();
+        const study = await browser.newPage({viewport:{width,height}});
+        study.on('pageerror', error => pageErrors.push(error.message));
+        await observePreview(study);
+        await study.goto(studioUrl.href);
+        await waitUntilReady(study);
+        await focusedStudy(study, label);
+        await study.close();
       }
       assert.deepEqual(pageErrors, []);
       assert.deepEqual(serverCalculations, []);
-      console.log('Studio UCI profile smoke passed on desktop, 390 px mobile, and 720 px reflow.');
+      console.log('Focused Studio study passed on desktop, 390 px mobile, and 720 px reflow.');
       return;
     }
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });

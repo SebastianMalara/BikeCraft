@@ -2166,6 +2166,14 @@ fn project_review(preview: &Value) -> Value {
     {
         findings.push(json!({"kind":"rack_overlap"}));
     }
+    for subject in ["frame_bag", "rack_load", "pannier_left", "pannier_right"] {
+        if preview["cargo"][subject]["clearance"]
+            .as_object()
+            .is_some_and(|rows| rows.values().any(|row| row["status"] == "overlap"))
+        {
+            findings.push(json!({"kind":"cargo_overlap","subject":subject}));
+        }
+    }
     if let Some(mounts) = preview["accessories"]["mounts"].as_array() {
         for mount in mounts
             .iter()

@@ -87,3 +87,56 @@ async def test_rear_tire_review_matches_report_for_stays_and_bridge(tmp_path):
     assert all(row['status'] == 'clear' for row in cleared['rear_triangle']['clearance']['rows']
                if row['target_kind'] == 'tire')
     assert all(f['kind'] != 'rear_member_tire_overlap' for f in cleared['project_review']['findings'])
+
+
+@pytest.mark.asyncio
+async def test_cargo_review_reports_study_overlaps_once_per_part(tmp_path):
+    frame = native_runtime.run('project.new', {'preset':'road'})['document']
+    rack = native_runtime.run('assembly.rack', {
+        'document':frame, 'changes':{'deck_pitch_deg':0, 'deck_height_mm':342},
+    })['document']
+    rack = native_runtime.run('assembly.fenders', {'document':rack, 'changes':{'rear':{}}})['document']
+    changes = {
+        'frame_bag':{'offset_z_mm':-24},
+        'rack_load':{},
+        'pannier_left':{},
+        'pannier_right':{'drop_mm':-35, 'rail_gap_mm':-30},
+    }
+    project = native_runtime.run('assembly.cargo', {'document':rack, 'changes':changes})['document']
+    preview = native_runtime.preview(project)
+    assert preview['cargo']['frame_bag']['clearance']['down_tube']['status'] == 'overlap'
+    assert preview['cargo']['rack_load']['clearance']['rear_fender']['status'] == 'overlap'
+    right = preview['cargo']['pannier_right']['clearance']
+    assert right['rack_load']['status'] == 'overlap'
+    assert right['rear_fender']['status'] == 'indeterminate'
+    expected = {
+        'scope':'nominal_study_model',
+        'findings':[
+            {'kind':'rack_overlap'},
+            {'kind':'cargo_overlap', 'subject':'frame_bag'},
+            {'kind':'cargo_overlap', 'subject':'rack_load'},
+            {'kind':'cargo_overlap', 'subject':'pannier_right'},
+        ],
+    }
+    assert preview['project_review'] == expected
+    assert native_runtime.preview(project, 'top')['project_review'] == expected
+    source = tmp_path/'cargo.json'
+    source.write_text(json.dumps(project))
+    original = source.read_bytes()
+    cli = subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'project-review', str(source)])
+    assert json.loads(cli) == expected
+    server = StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'], env=os.environ.copy())
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            answer = await session.call_tool('project_review', {'document':project})
+            assert not answer.isError
+            assert decode_result(answer) == expected
+    assert source.read_bytes() == original
+
+    corrected = native_runtime.run('assembly.cargo', {'document':project, 'changes':{
+        'frame_bag':{'offset_z_mm':0},
+        'rack_load':None,
+        'pannier_right':{'drop_mm':25, 'rail_gap_mm':12},
+    }})['document']
+    assert native_runtime.preview(corrected)['project_review']['findings'] == [{'kind':'rack_overlap'}]

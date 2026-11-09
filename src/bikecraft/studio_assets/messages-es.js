@@ -48,6 +48,7 @@ export const spanish = {
   "projectChecks.axle": "Falta el diámetro del eje de la horquilla",
   "projectChecks.fender": "Solapamiento con el neumático ({part})",
   "projectChecks.rack": "Solapamiento del portaequipajes en el modelo de estudio",
+  "projectChecks.cargo": "Solapamiento en el modelo de estudio ({part})",
   "projectChecks.rearGap": "Solapamiento con la rueda trasera en vista lateral ({part})",
   "projectChecks.rearTyre": "Solapamiento con el neumático trasero en el modelo de estudio ({part})",
   "projectChecks.rearDrivetrain": "Solapamiento de envolventes de estudio del tirante o vaina y la transmisión ({part})",

@@ -48,6 +48,7 @@ export const messages = {
   "projectChecks.axle": {"it": "Diametro asse forcella da specificare", "en": "Fork axle diameter is missing"},
   "projectChecks.fender": {"it": "Sovrapposizione con la gomma ({part})", "en": "Tyre overlap ({part})"},
   "projectChecks.rack": {"it": "Sovrapposizione del portapacchi", "en": "Rack overlap in the study model"},
+  "projectChecks.cargo": {"it": "Sovrapposizione di studio ({part})", "en": "Study overlap ({part})"},
   "projectChecks.rearGap": {"it": "Sovrapposizione in vista laterale con la ruota posteriore ({part})", "en": "Rear wheel overlap in side view ({part})"},
   "projectChecks.rearTyre": {"it": "Sovrapposizione di studio con lo pneumatico posteriore ({part})", "en": "Study overlap with the rear tyre ({part})"},
   "projectChecks.rearDrivetrain": {"it": "Inviluppi di fodero e trasmissione sovrapposti ({part})", "en": "Stay and drivetrain study envelopes overlap ({part})"},

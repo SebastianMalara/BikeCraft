@@ -3320,6 +3320,13 @@ function syncBoardMetrics(result) {
   }
 }
 
+const cargoCheckTargets = new Map([
+  ["frame_bag", {part:"cargo.bag.title", target:"#frame-bag-open"}],
+  ["rack_load", {part:"cargo.load.title", target:"#rack-load-open"}],
+  ["pannier_left", {part:"cargo.pannier.left", target:"#pannier-left-open"}],
+  ["pannier_right", {part:"cargo.pannier.right", target:"#pannier-right-open"}],
+]);
+
 function syncProjectChecks(result, reset) {
   const checks = (result.project_review?.findings ?? []).flatMap(({kind, subject}) => {
     switch (kind) {
@@ -3329,6 +3336,10 @@ function syncProjectChecks(result, reset) {
         return [{label:"projectChecks.fender", part:"fender." + subject, target:"#fender-" + subject}];
       case "rack_overlap":
         return [{label:"projectChecks.rack", target:"#rack-open"}];
+      case "cargo_overlap": {
+        const item = cargoCheckTargets.get(subject);
+        return item ? [{label:"projectChecks.cargo", ...item}] : [];
+      }
       case "cage_boss_count":
       case "cage_boss_misalignment":
         return [{
