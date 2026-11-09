@@ -79,13 +79,22 @@ async function measure(browser, embedded, sample) {
     await page.addInitScript(() => {
       document.addEventListener('bikecraft:preview', event => { window.__sleeveBenchmarkPreview = event.detail; });
       // Main-thread blocking (long tasks, >50 ms) and slow interactions (Event Timing, >=16 ms).
-      window.__fluidity = {long: [], events: []};
-      try {
+      // observe() may only warn for an unsupported type, so support is checked explicitly and
+      // reported; zero must never mean "API absent".
+      const supported = PerformanceObserver.supportedEntryTypes || [];
+      window.__fluidity = {long: [], events: new Map(), supported: ['longtask', 'event'].every(type => supported.includes(type))};
+      if (window.__fluidity.supported) {
         new PerformanceObserver(list => { for (const entry of list.getEntries()) window.__fluidity.long.push([entry.startTime, entry.duration]); })
           .observe({type: 'longtask', buffered: true});
-        new PerformanceObserver(list => { for (const entry of list.getEntries()) if (entry.interactionId) window.__fluidity.events.push([entry.startTime, entry.duration]); })
-          .observe({type: 'event', durationThreshold: 16, buffered: true});
-      } catch (error) { window.__fluidity.unsupported = String(error); }
+        // Several entries (pointerdown, pointerup, click, keydown...) can share one interactionId: keep the longest per interaction.
+        new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) {
+            if (!entry.interactionId) continue;
+            const known = window.__fluidity.events.get(entry.interactionId);
+            if (!known || entry.duration > known[1]) window.__fluidity.events.set(entry.interactionId, [entry.startTime, entry.duration]);
+          }
+        }).observe({type: 'event', durationThreshold: 16, buffered: true});
+      }
     });
     const snapshot = () => page.evaluate(() => {
       const {document: project, svg} = window.__sleeveBenchmarkPreview;
@@ -170,14 +179,14 @@ async function measure(browser, embedded, sample) {
     await page.waitForTimeout(200);
     const fluidity = await page.evaluate(ready => {
       const f = window.__fluidity;
-      if (f.unsupported) throw new Error('Long task or Event Timing unsupported: ' + f.unsupported);
+      if (!f.supported) throw new Error('This browser does not list longtask and event in PerformanceObserver.supportedEntryTypes');
       const sum = list => list.reduce((total, [, duration]) => total + duration, 0);
       const startup = f.long.filter(([start]) => start < ready), flow = f.long.filter(([start]) => start >= ready);
-      const events = f.events.filter(([start]) => start >= ready);
+      const events = [...f.events.values()].filter(([start]) => start >= ready);
       return {
         startup_long_task_count: startup.length, startup_long_task_ms: sum(startup),
         flow_long_task_count: flow.length, flow_long_task_ms: sum(flow),
-        flow_slow_interaction_count: events.length, flow_max_interaction_ms: Math.max(0, ...events.map(([, duration]) => duration)),
+        flow_slow_interactions: events.length, flow_max_interaction_ms: Math.max(0, ...events.map(([, duration]) => duration)),
       };
     }, readyAt);
     const pilot_transfer_bytes = await page.evaluate(assets => performance.getEntriesByType('resource')
@@ -243,7 +252,7 @@ async function measure(browser, embedded, sample) {
     mode: memory ? 'memory' : 'timing',
     sleeve: lower ? 'lower' : 'upper',
     scope: memory ? 'Chromium measureUserAgentSpecificMemory estimate for the page and associated workers, not total OS memory. Bytes are split only by the attribution Chromium reports: page (Window only), worker (core-worker.js only), mixed (several scopes) and unattributed; a worker figure is what Chromium attributes, not the Worker total. Fresh browser per sample, initial and after ten edit/undo cycles. Transfer bytes are not memory.' :
-      'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Long tasks (>50 ms) and Event Timing interactions (>=16 ms) are counted from the first paint-ready mark; startup ones are kept apart; both include automation effects and are not a frame-rate or INP score. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
+      'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Long tasks (>50 ms) and Event Timing interactions (>=16 ms, one per interactionId, longest entry kept; support checked via supportedEntryTypes and the run fails if absent) are counted from the editor-ready mark; startup ones are kept apart; both include automation effects and are not a frame-rate or INP score. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
     conditions: {
       revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
       dirty: !!execFileSync('git', ['status', '--porcelain'], {cwd: root, encoding: 'utf8'}).trim(),
