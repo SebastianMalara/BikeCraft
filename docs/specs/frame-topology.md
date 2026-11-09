@@ -160,8 +160,11 @@ non lo rendono un grafo di telaio generale.
 ### Nodi nominali e circuiti
 
 In **Topologia del telaio → Nodi nominali XYZ** si dichiarano fino a otto
-punti, con coordinate in millimetri nel riferimento del telaio rispetto al BB:
-X avanti, Y a sinistra e Z in alto. Ogni coordinata è limitata a ±10000 mm.
+punti, con scostamenti in millimetri rispetto a BB, faccia inferiore o superiore
+dello sterzo, sommità piantone oppure asse posteriore. Il valore iniziale è BB.
+Gli assi restano quelli del telaio: X avanti, Y a sinistra e Z in alto, anche
+quando il riferimento si sposta o lo sterzo è inclinato. Ogni scostamento è
+limitato a ±10000 mm.
 Un tubo aggiuntivo può partire o terminare su un nodo. La scelta di uno stesso
 nodo per più tubi dichiara un collegamento nominale; il rapporto di
 connettività li raggruppa, senza attestare contatto, sgolatura o saldatura.
@@ -169,7 +172,12 @@ Nodi non collegati sono ammessi; un riferimento a un nodo rimosso deve essere
 riassegnato prima di applicare la modifica.
 
 Il JSON facoltativo `geometry.topology.joints` contiene voci come
-`{"id":"a","position_mm":[180,0,320]}`. Un estremo lo richiama con
+`{"id":"a","reference":"head_top","position_mm":[-200,0,-250]}`.
+Il campo `reference` può essere `bb`, `head_bottom`, `head_top`, `seat_top`
+o `rear_axle`; se assente significa `bb`. La posizione risolta è la somma
+del datum e dello scostamento. Il datum è astratto: scegliere `head_top`, per
+esempio, non collega il nodo al corpo sterzo. Solo tubi che condividono lo
+stesso nodo sono collegati nominalmente tra loro. Un estremo richiama il nodo con
 `{"tube":"joint:a","fraction":0}`; la frazione dev'essere zero perché il
 nodo è un punto. Gli ID sono slug distinti, lunghi al massimo 24 caratteri.
 Vecchi documenti senza `joints` mantengono il comportamento precedente.
@@ -182,3 +190,16 @@ cavi diritti indipendenti, con estremità piane. CAD nativo e STEP verificano i
 corpi nominali: costruibilità, spazio componenti, giunzioni e resistenza non
 sono verificati. Il modello conserva ancora piantone, sterzo e movimento
 standard e non è un grafo generale completo.
+
+La [fixture con riferimenti mobili](../../examples/relative-joint-loop-study.json)
+assegna i tre nodi rispettivamente a `head_top`, `seat_top` e `rear_axle`.
+Modificare le quote sposta i datum e quindi i nodi, mantenendo costanti gli
+scostamenti sugli assi del telaio. Il rapporto di connettività espone il
+riferimento e lo scostamento nei relativi ancoraggi, senza aggiungere un arco
+al corpo scelto come riferimento.
+
+Un telaio beam privo di piantone fisico resta fuori perimetro. Occorre separare
+il datum di posizione sella dal tubo materiale e aggiornare in modo coerente
+inserimento e foro del reggisella, manicotti, guide e accessori ospitati,
+disegno, distinta, CAD e analisi che richiedono quel tubo. Non basta nascondere
+il suo corpo nel disegno.

@@ -33,6 +33,7 @@ def main():
     documents['mixte_rear_stay'] = json.loads((ROOT / 'examples/mixte-rear-stay-study.json').read_text())
     documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
     documents['nominal_joint_loop'] = json.loads((ROOT / 'examples/nominal-joint-loop-study.json').read_text())
+    documents['relative_joint_loop'] = json.loads((ROOT / 'examples/relative-joint-loop-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
     reconnected = copy.deepcopy(isolated)
@@ -62,6 +63,11 @@ def main():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
     rear_host = documents['rear_chain_braced']
     add('nominal-joint-loop-solve', 'frame.solve', {'document':documents['nominal_joint_loop']})
+    add('relative-joint-loop-solve', 'frame.solve', {'document':documents['relative_joint_loop']})
+    moved_joint_loop = copy.deepcopy(documents['relative_joint_loop'])
+    moved_joint_loop['reach'] += 35
+    add('relative-joint-loop-moved', 'frame.solve', {'document':moved_joint_loop})
+    add('relative-joint-loop-connectivity', 'frame.connectivity', {'document':documents['relative_joint_loop']})
     add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
     add('connectivity-mixte-rear-stays', 'frame.connectivity', {'document':documents['mixte_rear_stay']})
     missing_rear_host = copy.deepcopy(rear_host)
@@ -1353,6 +1359,13 @@ def main():
     loop_links = by_label['connectivity-nominal-joint-loop']['result']['connections']
     if not any({link['a'], link['b']} == {'extra_tube_ab','extra_tube_bc'} for link in loop_links):
         raise RuntimeError('The shared nominal joint is absent from the graph')
+    before = by_label['relative-joint-loop-solve']['result']
+    after = by_label['relative-joint-loop-moved']['result']
+    if abs((after['extra_tubes'][0]['start'][0] - before['extra_tubes'][0]['start'][0]) - 35) > 1e-6:
+        raise RuntimeError('The datum-relative joint did not follow the head datum')
+    relative = by_label['relative-joint-loop-connectivity']['result']
+    if not any(row.get('host') == 'joint:a' and row.get('joint_reference') == 'head_top' for row in relative['anchors']):
+        raise RuntimeError('The nominal joint reference is missing from the graph')
     if not any({link['a'], link['b']} == {'extra_tube_rinforzo-carro', 'rear_chain_left'}
                for link in rear_host_links):
         raise RuntimeError('The declared rear-chain host is missing from the nominal graph')

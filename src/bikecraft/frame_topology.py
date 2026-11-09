@@ -1,6 +1,6 @@
 """Parametric extra frame members and optional standard top tube."""
 import math
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
@@ -29,6 +29,7 @@ JointCoordinate = Annotated[float, Field(strict=True)]
 class NominalJoint(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,23}$')
     position_mm: tuple[JointCoordinate, JointCoordinate, JointCoordinate]
+    reference: Literal["bb", "head_bottom", "head_top", "seat_top", "rear_axle"] = Field(default="bb", exclude_if=lambda value: value == "bb")
 
     @model_validator(mode="after")
     def bounded_coordinates(self):
@@ -87,7 +88,7 @@ def resolve_extra_tubes(topology, geometry, spec):
     from .tubing import _at
 
     members = {}
-    joints = {'joint:' + joint.id: joint.position_mm for joint in topology.joints}
+    joints = {'joint:' + joint.id: [a+b for a,b in zip(geometry['points'][joint.reference], joint.position_mm)] for joint in topology.joints}
 
     def position(anchor):
         if anchor.tube in joints:

@@ -8373,7 +8373,7 @@ async function exerciseNominalJointLoop(page) {
   assert.equal(await jointDetails.evaluate(el=>el.open),false);
   await jointDetails.locator('summary').press('Enter');
   const node=dialog.locator('#topology-joints [data-joint-id="a"]');
-  assert.match(await jointDetails.innerText(), /rispetto al movimento centrale/);
+  assert.match(await jointDetails.innerText(), /inizialmente il movimento centrale/);
   await dialog.locator('#add-topology-joint').press('Enter');
   const added=dialog.locator('#topology-joints [data-joint-id="nodo-1"]');
   assert.equal(await added.locator('[name="X"]').evaluate(el=>document.activeElement===el),true);
@@ -8409,6 +8409,34 @@ async function exerciseNominalJointLoop(page) {
   const buffer=await fs.readFile(await saved.path());
   const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'circuito.json',mimeType:'application/json',buffer}));
   assert.deepEqual(reopened.document.geometry.topology,loaded.document.geometry.topology);
+}
+
+async function exerciseRelativeJointLoop(page) {
+  const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/relative-joint-loop-study.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const details=page.locator('#topology-details');
+  if (!await details.evaluate(el=>el.open)) await details.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const dialog=page.locator('#topology-dialog');
+  const joints=dialog.locator('#topology-joints').locator('xpath=..');
+  await joints.locator('summary').press('Enter');
+  assert.match(await joints.innerText(),/riferimento è astratto/);
+  const node=dialog.locator('#topology-joints [data-joint-id="a"]');
+  assert.equal(await node.locator('[name="reference"]').inputValue(),'head_top');
+  await node.locator('[name="reference"]').selectOption('head_bottom');
+  const changed=await editAndReadPreview(page,()=>dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.equal(changed.document.geometry.topology.joints[0].reference,'head_bottom');
+  await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  const before=await page.locator('#drawing [data-extra-tube="ab"]').innerHTML();
+  await openPanel(page,'panel-geometry','Enter');
+  const moved=await editAndReadPreview(page,()=>page.locator('#field-reach').fill(String(loaded.document.geometry.reach+35)));
+  assert.notEqual(await page.locator('#drawing [data-extra-tube="ab"]').innerHTML(),before);
+  assert.deepEqual(moved.document.geometry.topology.joints,loaded.document.geometry.topology.joints);
+  await assertNoHorizontalOverflow(page);
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer=await fs.readFile(await saved.path());
+  const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'datum.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.geometry.topology,moved.document.geometry.topology);
 }
 
 async function exerciseRearChainHost(page) {
@@ -10222,7 +10250,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
+    const focusedStudy = process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
+      : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-only') ? exerciseTandem

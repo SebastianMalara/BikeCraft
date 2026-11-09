@@ -100,6 +100,13 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     bindMessage(title, "topology.jointChoice", {id:joint.id});
     const fields = document.createElement("div");
     fields.className = "input-grid tube-edit-grid";
+    const reference = document.createElement("select");
+    reference.name = "reference";
+    for (const [id, key] of [["bb", "shop.pointLabels.bb_center"], ["head_bottom", "shop.pointLabels.head_lower"],
+      ["head_top", "shop.pointLabels.head_upper"], ["seat_top", "shop.pointLabels.seat_top"],
+      ["rear_axle", "shop.pointLabels.rear_axle"]]) reference.add(localizedOption(key, id));
+    reference.value = joint.reference ?? "bb";
+    fields.append(label("topology.jointReference", reference));
     for (const [index, axis] of ["X", "Y", "Z"].entries()) {
       fields.append(label("topology.joint" + axis, number(axis, joint.position_mm[index], -10000, 10000)));
     }
@@ -206,8 +213,11 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const extra_tubes = [...rows.children].map(read);
-    const nominalJoints = [...joints.children].map(row => ({id:row.dataset.jointId,
-      position_mm:[...row.querySelectorAll("input")].map(input => input.valueAsNumber)}));
+    const nominalJoints = [...joints.children].map(row => {
+      const reference = row.querySelector('[name="reference"]').value;
+      return {id:row.dataset.jointId, position_mm:[...row.querySelectorAll("input")].map(input => input.valueAsNumber),
+        ...(reference !== "bb" && {reference})};
+    });
     for (const [index, tube] of extra_tubes.entries()) {
       const fields = [...rows.children[index].querySelectorAll("select")];
       const unavailable = fields.find(field => field.selectedOptions[0]?.disabled);

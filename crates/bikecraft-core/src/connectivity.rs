@@ -170,7 +170,19 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
                 } else {
                     "modeled_member"
                 };
-                anchors.push(json!({"member":id,"endpoint":endpoint,"host":host,"host_kind":kind,"fraction":anchor["fraction"]}));
+                let mut entry = json!({"member":id,"endpoint":endpoint,"host":host,"host_kind":kind,"fraction":anchor["fraction"]});
+                if kind == "nominal_joint" {
+                    if let Some(joint) = value["joints"].as_array().and_then(|joints| {
+                        joints
+                            .iter()
+                            .find(|joint| joint["id"].as_str() == host.strip_prefix("joint:"))
+                    }) {
+                        entry["joint_reference"] =
+                            joint.get("reference").cloned().unwrap_or(json!("bb"));
+                        entry["joint_offset_mm"] = joint["position_mm"].clone();
+                    }
+                }
+                anchors.push(entry);
                 if kind == "modeled_member" && members.contains_key(&target) {
                     link(&mut links, &id, &target, "declared_attachment");
                 }

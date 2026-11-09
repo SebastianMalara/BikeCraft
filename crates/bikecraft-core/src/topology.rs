@@ -39,6 +39,33 @@ pub struct ExtraTube {
 pub struct NominalJoint {
     id: String,
     position_mm: [f64; 3],
+    #[serde(default, skip_serializing_if = "JointReference::is_bb")]
+    reference: JointReference,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum JointReference {
+    #[default]
+    Bb,
+    HeadBottom,
+    HeadTop,
+    SeatTop,
+    RearAxle,
+}
+impl JointReference {
+    fn is_bb(&self) -> bool {
+        matches!(self, Self::Bb)
+    }
+    fn point_name(&self) -> &'static str {
+        match self {
+            Self::Bb => "bb",
+            Self::HeadBottom => "head_bottom",
+            Self::HeadTop => "head_top",
+            Self::SeatTop => "seat_top",
+            Self::RearAxle => "rear_axle",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -177,12 +204,14 @@ impl FrameTopology {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
                 if let Some(id) = anchor.tube.strip_prefix("joint:") {
-                    return self
+                    let joint = self
                         .joints
                         .iter()
                         .find(|joint| joint.id == id)
-                        .map(|joint| joint.position_mm)
-                        .ok_or_else(|| CoreError::geometry("Missing nominal joint"));
+                        .ok_or_else(|| CoreError::geometry("Missing nominal joint"))?;
+                    let origin =
+                        crate::interfaces::vector(&frame["points"][joint.reference.point_name()])?;
+                    return Ok(std::array::from_fn(|i| origin[i] + joint.position_mm[i]));
                 }
                 if matches!(
                     anchor.tube.as_str(),
