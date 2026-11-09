@@ -4049,7 +4049,7 @@ const shareFile = $("#share-file");
 const shareHeader = new TextEncoder().encode("BikeCraft share v1\n");
 const shareMaxBytes = 512_000;
 let shareBusy = false;
-let shareArchive = null;
+let shareArchiveDocument = null;
 let shareRestore = null;
 
 function shareMessage(message = "") {
@@ -4073,7 +4073,7 @@ function shareKeyBytes(text) {
   return decoded;
 }
 function openArchiveShare(document, entry, restore) {
-  shareArchive = {document, revision:entry.revision, name:entry.name};
+  shareArchiveDocument = document;
   shareRestore = restore;
   const source = $("#share-archive-source");
   source.hidden = false;
@@ -4082,7 +4082,7 @@ function openArchiveShare(document, entry, restore) {
   shareMessage(); shareStatus.textContent = "";
   try { shareDialog.showModal(); }
   catch (failure) {
-    shareArchive = null; shareRestore = null;
+    shareArchiveDocument = null; shareRestore = null;
     bindMessage(source, null); source.hidden = true;
     $("#share-import-section").hidden = false;
     throw failure;
@@ -4090,7 +4090,7 @@ function openArchiveShare(document, entry, restore) {
   $("#share-export").focus();
 }
 $("#open-encrypted-share").addEventListener("click", () => {
-  shareArchive = null; shareRestore = null;
+  shareArchiveDocument = null; shareRestore = null;
   $("#share-archive-source").hidden = true;
   $("#share-import-section").hidden = false;
   shareMessage(); shareStatus.textContent = "";
@@ -4102,7 +4102,7 @@ shareDialog.addEventListener("cancel", event => { if (shareBusy || replacing) ev
 shareDialog.addEventListener("close", () => {
   shareExportKey.value = ""; shareImportKey.value = ""; shareFile.value = "";
   shareMessage(); shareStatus.textContent = "";
-  shareArchive = null;
+  shareArchiveDocument = null;
   bindMessage($("#share-archive-source"), null);
   $("#share-archive-source").hidden = true;
   $("#share-import-section").hidden = false;
@@ -4110,7 +4110,7 @@ shareDialog.addEventListener("close", () => {
   if (restore) restore();
 });
 $("#share-export").addEventListener("click", async () => {
-  const source = shareArchive?.document ?? documentState;
+  const source = shareArchiveDocument ?? documentState;
   if (shareBusy || !source) return;
   shareSetBusy(true); shareMessage(); shareStatus.textContent = ""; shareExportKey.value = "";
   try {
