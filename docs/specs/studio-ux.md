@@ -1140,6 +1140,16 @@ invalido, stato da ricalcolare, salvataggio e riapertura senza modifiche al
 progetto. Verificati desktop, telefono a 390 px, reflow a 720 px e zoom
 Chrome reale al 200%. Il test automatizzato cambia l’attacco tramite il
 selettore nativo. Screen reader non verificato.
+**Orientamento utensile** parte chiuso e la spunta parte disattivata.
+Un selettore sceglie un solo boss dell’attacco corrente. L’indice si
+conserva passando fra attacchi e il vettore si conserva chiudendo il
+dettaglio o disattivando la spunta. Se il vettore è invalido, il dettaglio
+si apre e il focus torna ai campi di direzione. Il rapporto distingue
+verso e angolo dell’utensile dall’asse di inserimento della vite.
+L’opzione riguarda una posa statica e resta fuori dal JSON del progetto.
+La prova Chrome verifica recupero da vettori non unitari o entranti,
+selezione, risultato e ritorno al controllo coassiale su desktop, a 390
+e 720 px e al 200% effettivo. Screen reader non verificato.
 [Contratto e limiti](accessory-mounts.md#accesso-nominale-ai-boss)
 
 

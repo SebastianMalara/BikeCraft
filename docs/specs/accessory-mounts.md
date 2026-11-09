@@ -58,8 +58,10 @@ applicano a tutti gli ostacoli richiesti.
 
 Il risultato riguarda un solo ingombro statico. Per stabilire se
 l’utensile può raggiungere quella posa, ruotare o serrare la vite
-servono geometria reale, percorso e spazio operativo. Studio mantiene
-il controllo coassiale. [Prove](../../tests/test_boss_access.py)
+servono geometria reale, percorso e spazio operativo. In Studio, apri
+**Accesso ai boss → Orientamento utensile** e attiva la casella per
+scegliere un boss e inserire il vettore. La casella parte disattivata.
+[Prove](../../tests/test_boss_access.py)
 
 ### Ostacoli del portapacchi
 

@@ -1791,6 +1791,7 @@ async function exerciseBossAccess(page, label = 'mobile') {
   const run = study.getByRole('button',{name:'Calcola accesso'});
   const status = study.getByRole('status');
   const result = study.locator('#boss-access-results');
+  const toolSummary = study.getByText('Orientamento utensile',{exact:true});
   assert.equal(await study.getAttribute('open'),null);
   await disclosure.press('Enter');
   assert.equal(await run.isDisabled(),true);
@@ -1863,6 +1864,8 @@ async function exerciseBossAccess(page, label = 'mobile') {
   await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
   assert.equal(await result.isHidden(),true);
   await page.keyboard.press('Tab');
+  assert.equal(await toolSummary.evaluate(el => el === document.activeElement),true);
+  await page.keyboard.press('Tab');
   assert.equal(await run.evaluate(el => el === document.activeElement),true);
   await page.keyboard.press('Enter');
   await result.getByText('Portapacchi assente. Ostacoli del portapacchi non valutati.',{exact:true}).waitFor();
@@ -1911,6 +1914,66 @@ async function exerciseBossAccess(page, label = 'mobile') {
   assert.deepEqual(JSON.parse(bytes),rackProject.document);
   const reopened = await load(JSON.parse(bytes));
   assert.deepEqual(reopened.document,rackProject.document);
+
+  const rodBike = await load({...equipped,rack:{
+    deck_offset_mm:200,deck_height_mm:380,deck_length_mm:350,upper_fraction:.08,rod_diameter_mm:18,
+  }});
+  await revealStudy();
+  await rackOption.press('Space');
+  await radius.fill('2');
+  await study.getByRole('spinbutton',{name:'Lunghezza di approccio (mm)'}).fill('80');
+  const rod = result.getByText(/Asta superiore sinistra del portapacchi/);
+  await run.press('Enter');
+  await rod.filter({hasText:'Sovrapposizione nel modello'}).waitFor();
+  const bolt = await result.getByText(/direzione di inserimento/).textContent();
+  assert.equal(await study.locator('#boss-access-tool').getAttribute('open'),null);
+  await toolSummary.press('Space');
+  const enable = study.getByRole('checkbox',{name:'Usa un verso utensile dichiarato'});
+  assert.equal(await enable.isChecked(),false);
+  await page.keyboard.press('Tab');
+  assert.equal(await enable.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Space');
+  const boss = study.getByRole('combobox',{name:'Boss da orientare'});
+  const x = study.getByRole('spinbutton',{name:'X',exact:true});
+  const y = study.getByRole('spinbutton',{name:'Y',exact:true});
+  const z = study.getByRole('spinbutton',{name:'Z',exact:true});
+  await select.selectOption('acqua');
+  await boss.selectOption('2');
+  await select.selectOption('boss-nudo');
+  assert.equal(await boss.inputValue(),'1');
+  await select.selectOption('acqua');
+  assert.equal(await boss.inputValue(),'2');
+  await select.selectOption('boss-nudo');
+  await x.fill('0');
+  await y.fill('2');
+  await z.fill('0');
+  await toolSummary.press('Space');
+  await run.press('Enter');
+  const error = study.getByRole('alert');
+  await error.filter({hasText:'Inserisci un vettore di norma uno.'}).waitFor();
+  assert.equal(await x.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await result.isHidden(),true);
+  await y.fill('-1');
+  await run.press('Enter');
+  await error.filter({hasText:'Orienta il vettore verso l’esterno'}).waitFor();
+  assert.equal(await x.evaluate(el=>el===document.activeElement),true);
+  await x.fill('0.8660254037844386');
+  await y.fill('0.5');
+  await run.press('Enter');
+  await rod.filter({hasText:'Separato nel modello'}).waitFor();
+  await result.getByText(/Verso utensile X .*60° dall’asse del boss/).waitFor();
+  assert.equal(await result.getByText(/direzione di inserimento/).textContent(),bolt);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),rodBike.document);
+  await assertNoHorizontalOverflow(page);
+  await study.screenshot({path:path.join(artifacts,`bikecraft-ux-boss-tool-direction-${label}.png`)});
+
+  await enable.press('Space');
+  await run.press('Enter');
+  await rod.filter({hasText:'Sovrapposizione nel modello'}).waitFor();
+  assert.equal(await result.getByText(/Verso utensile/).count(),0);
+  await enable.press('Space');
+  assert.equal(await x.inputValue(),'0.8660254037844386');
+  assert.equal(await y.inputValue(),'0.5');
 
 }
 

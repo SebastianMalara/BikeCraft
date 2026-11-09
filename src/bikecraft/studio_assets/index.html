@@ -961,6 +961,20 @@
         <label class="choice"><input name="include_seat_tube" type="checkbox"><span data-l10n="bossAccess.seat">Includi il piantone</span></label>
         <label class="choice"><input name="include_rear_rack" type="checkbox" aria-describedby="boss-access-rack-help"><span data-l10n="bossAccess.rack">Includi il portapacchi come ostacolo</span></label>
         <p id="boss-access-rack-help" data-l10n="bossAccess.rackHelp">La piattaforma e le aste possono ostacolare l’utensile sui boss dell’attacco selezionato. I fissaggi del portapacchi restano da verificare.</p>
+        <details id="boss-access-tool" class="advanced-controls">
+          <summary data-l10n="bossAccess.tool">Orientamento utensile</summary>
+          <label class="choice"><input id="boss-access-tool-enabled" type="checkbox" aria-describedby="boss-access-tool-help"><span data-l10n="bossAccess.toolEnable">Usa un verso utensile dichiarato</span></label>
+          <p id="boss-access-tool-help" data-l10n="bossAccess.toolHelp">Un solo boss dell’attacco scelto. Vettore unitario uscente, senza unità: X avanti, Y a sinistra, Z in alto. La vite mantiene il proprio asse. La prova riguarda la posa statica.</p>
+          <fieldset id="boss-access-tool-fields" aria-describedby="boss-access-tool-help" hidden disabled>
+            <label for="boss-access-tool-boss" data-l10n="bossAccess.toolBoss">Boss da orientare</label>
+            <select id="boss-access-tool-boss"></select>
+            <div class="input-grid">
+              <label>X<input id="boss-access-tool-x" type="number" step="any" required></label>
+              <label>Y<input id="boss-access-tool-y" type="number" step="any" required></label>
+              <label>Z<input id="boss-access-tool-z" type="number" step="any" required></label>
+            </div>
+          </fieldset>
+        </details>
         <button id="boss-access-run" type="button" data-l10n="bossAccess.run">Calcola accesso</button>
       </fieldset>
       <p id="boss-access-status" role="status"></p>
