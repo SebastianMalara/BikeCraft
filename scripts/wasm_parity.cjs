@@ -46,6 +46,68 @@ function compareResponse(actual, reference, label) {
   if (reference.ok) { if (actual.errors.length) throw Error(`${label}: unexpected errors`); compare(actual.result, reference.result, [label]); }
   else { if ('result' in actual || !actual.errors.length) throw Error(`${label}: missing error`); compare(actual.errors[0].code, reference.errors[0].code, [label,'error','code']); compare(actual.errors[0].path,reference.errors[0].path,[label,'error','path']); }
 }
+// Called only after the comparisons have all succeeded. A fixture label is
+// evidence for its exercised path, not every input accepted by the operation.
+function verifiedCoverage(inventory, cases, result) {
+  const core = new Map();
+  const legacyNormalization = [];
+  cases.cases.forEach((fixture, index) => {
+    const {label, request, native, python} = fixture;
+    const response = result.responses[index];
+    const witness = {
+      label, outcome: response.ok ? 'success' : 'rejection',
+      compared_with: python ? [native.engine.id, python.engine.id] : [native.engine.id],
+    };
+    if (!response.ok) {
+      const {code, path} = response.errors[0];
+      witness.first_error = {code, path};
+    }
+    if (!core.has(request.operation)) core.set(request.operation, []);
+    core.get(request.operation).push(witness);
+    const document = request.payload.document;
+    if (request.operation === 'document.normalize' && response.ok && document &&
+        !('schema_version' in document) && !('assembly_version' in document)) {
+      legacyNormalization.push(label);
+    }
+  });
+  const presentation = [
+    {operation:'studio.preview', comparison:'SVG structure/text and preview result',
+      witnesses:cases.previews.map(({label, view, reference_engine}) => ({label, view, reference_engine}))},
+    {operation:'studio.sheet', comparison:'SVG structure/text and result, or first error code/path',
+      witnesses:cases.sheets.map(({label}, index) => ({
+        label, outcome:result.sheets[index].response.ok ? 'success' : 'rejection',
+      }))},
+    {operation:'studio.dxf', comparison:'exact export bytes from independently rendered WASM SVG',
+      witnesses:cases.dxf.map(({payload}) => ({view:payload.view, language:payload.language ?? null}))},
+    {operation:'studio.pdf', comparison:'exact encoder bytes from native SVG sheets', pages:cases.pdf.sheets.length},
+    {operation:'studio.raster', comparison:'exact encoder bytes from native SVG input',
+      formats:cases.images.map(({settings}) => settings.format)},
+    ...['construction', 'construction_fields', 'calibrate_photo'].map(operation => ({
+      operation:`studio.${operation}`, comparison:'result values', cases:1,
+    })),
+    {operation:'studio.compare', comparison:'SVG structure/text and result values', cases:1},
+    ...[['morph', 'animation'], ['steering_animation', 'steering_animation'], ['rider_animation', 'rider_animation']]
+      .map(([operation, fixture]) => ({
+        operation:`studio.${operation}`, comparison:'all SVG frames and result values',
+        frames:cases[fixture].native.result.frames.length,
+      })),
+    ...['morph', 'steering', 'rider'].map(operation => ({
+      operation:`studio.${operation}_gif`, comparison:'exact encoder bytes from WASM frames', cases:1,
+    })),
+    {operation:'studio.batch', status:'not_compared'},
+  ];
+  return {
+    core: [...core].sort(([left], [right]) => left.localeCompare(right)).map(([operation, witnesses]) => ({
+      operation, witnesses,
+    })),
+    presentation,
+    host_compatibility: inventory.operations.filter(row => row.boundary === 'host-compatibility').map(row => ({
+      operation:row.id, status:'not_compared', proof_suite:row.proof_suite ?? inventory.proof_suite,
+    })),
+    project_compatibility: {legacy_normalize_witnesses:legacyNormalization, browser_reopen:'not_exercised'},
+  };
+}
+
 async function main() {
   const browser = await chromium.launch({headless:true, ...(process.env.BIKECRAFT_BROWSER_CHANNEL ? {channel:process.env.BIKECRAFT_BROWSER_CHANNEL} : {})});
   try {
@@ -97,7 +159,7 @@ async function main() {
         }
         walk(a.documentElement,b.documentElement);
       }
-      const svgErrors = previews.map((p,i) => { try { if (!p.ok) throw Error(JSON.stringify(p.errors)); svgEqual(p.result.svg,cases.previews[i].python.svg); return null; } catch (e) { return String(e); } });
+      const svgErrors = previews.map((p,i) => { try { if (!p.ok) throw Error(JSON.stringify(p.errors)); svgEqual(p.result.svg,cases.previews[i].reference.svg); return null; } catch (e) { return String(e); } });
       const sheets = cases.sheets.map(c => {
         const response = JSON.parse(engine.sheet(JSON.stringify(c.payload)));
         let svgError;
@@ -141,7 +203,13 @@ async function main() {
       }
       const morph = JSON.parse(engine.morph(JSON.stringify(cases.animation.payload)));
       if (!morph.ok) throw Error(JSON.stringify(morph.errors));
-      morph.result.frames.forEach((frame,index)=>svgEqual(frame,cases.animation.native.result.frames[index]));
+      const compareFrames = (actual, expected, label) => {
+        if (!Array.isArray(actual) || actual.length !== expected.length) {
+          throw Error(`Native/WASM frame count differs for ${label}`);
+        }
+        actual.forEach((frame, index) => svgEqual(frame, expected[index]));
+      };
+      compareFrames(morph.result.frames, cases.animation.native.result.frames, 'morph');
       const gif = pdfModule.encode_gif(JSON.stringify(morph.result.frames),JSON.stringify(cases.animation.settings));
       const nativeGif = Uint8Array.from(atob(cases.animation.base64),c=>c.charCodeAt(0));
       if (gif.length !== nativeGif.length || !gif.every((byte,index)=>byte===nativeGif[index])) {
@@ -152,7 +220,7 @@ async function main() {
         const fixture = cases[name];
         const rendered = JSON.parse(engine[name](JSON.stringify(fixture.payload)));
         if (!rendered.ok) throw Error(JSON.stringify(rendered.errors));
-        rendered.result.frames.forEach((frame,index)=>svgEqual(frame,fixture.native.result.frames[index]));
+        compareFrames(rendered.result.frames, fixture.native.result.frames, name);
         const gif = pdfModule.encode_gif(JSON.stringify(rendered.result.frames),JSON.stringify(fixture.settings));
         const nativeGif = Uint8Array.from(atob(fixture.base64),c=>c.charCodeAt(0));
         if (gif.length !== nativeGif.length || !gif.every((byte,index)=>byte===nativeGif[index])) {
@@ -175,13 +243,17 @@ async function main() {
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
-      if (c.python) compareResponse(result.responses[i],c.python,c.label+' Python');
+      if (c.python) {
+        if (c.python.engine?.id !== 'python-reference') throw Error(`${c.label}: wrong Python reference identity`);
+        compareResponse(result.responses[i],c.python,c.label+' Python');
+      }
+      if (c.native.engine?.id !== 'rust-native') throw Error(`${c.label}: wrong native reference identity`);
       compareResponse(result.responses[i],c.native,c.label+' native');
     }
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
       if (!r.ok || r.engine?.id !== 'rust-wasm' || r.contract_version !== 1) throw Error(`${c.label}: invalid preview envelope`);
-      const actual={...r.result}, expected={...c.python}; delete actual.svg; delete expected.svg; compare(actual,expected,[c.label]);
+      const actual={...r.result}, expected={...c.reference}; delete actual.svg; delete expected.svg; compare(actual,expected,[c.label]);
     }
     for (let i=0;i<cases.sheets.length;i++) {
       const c=cases.sheets[i], actual=result.sheets[i], expected=structuredClone(c.native);
@@ -191,19 +263,19 @@ async function main() {
     }
     compareResponse({...result.construction, request_id:null},cases.construction.native,'construction');
     compare(result.constructionFields.result,cases.construction.catalog,['construction-catalog']);
-    const expectedComparison = cases.comparison.native;
+    const expectedComparison = structuredClone(cases.comparison.native);
     delete expectedComparison.result.svg;
     delete expectedComparison.result.current.svg;
     delete expectedComparison.result.reference.svg;
     compareResponse({...result.comparison, request_id:null},expectedComparison,'comparison');
     compareResponse({...result.calibration, request_id:null},cases.calibration.native,'calibration');
-    const expectedMorph = cases.animation.native;
+    const expectedMorph = structuredClone(cases.animation.native);
     delete expectedMorph.result.frames;
     compareResponse({...result.morph, request_id:null},expectedMorph,'morph');
-    const expectedSteering = cases.steering_animation.native;
+    const expectedSteering = structuredClone(cases.steering_animation.native);
     delete expectedSteering.result.frames;
     compareResponse({...result.steeringAnimation, request_id:null},expectedSteering,'steering-animation');
-    const expectedRider = cases.rider_animation.native;
+    const expectedRider = structuredClone(cases.rider_animation.native);
     delete expectedRider.result.frames;
     compareResponse({...result.riderAnimation, request_id:null},expectedRider,'rider-animation');
     await Promise.all(pendingTransfers);
@@ -220,7 +292,7 @@ async function main() {
       asset_sha256:assetSha256,
       case_labels:cases.cases.map(c=>c.label), preview_labels:cases.previews.map(c=>c.label),
       cases_sha256:crypto.createHash('sha256').update(JSON.stringify(cases.cases.map(c=>c.request))).digest('hex'),
-      operations, startup_ms:result.startup_ms,
+      operations, coverage:verifiedCoverage(inventory, cases, result), startup_ms:result.startup_ms,
       warm_solve_p95_ms:p95(result.samples.solve), warm_preview_p95_ms:p95(result.samples.preview),
       linear_memory_bytes:result.linear_memory_bytes, downloaded_response_body_bytes:transfers, warm_samples_ms:result.samples,
       methodology:'Fresh browser context; timed module import, WASM initialization and Engine construction; 10 warmups and 100 calls each including JSON serialization/parsing; decoded response body bytes; linear memory only; no browser layout, paint or total process memory.'};

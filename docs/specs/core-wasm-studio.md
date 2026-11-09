@@ -21,6 +21,20 @@ Lo script compila in release con `--locked` e genera il modulo e il glue web in 
 
 La CI costruisce gli asset, esegue le prove di interazione e recupero del Worker e confronta il WASM eseguito in Chromium con Python e Rust nativo. `scripts/wasm_parity.cjs` usa le fixture congelate e `scripts/wasm_cases.py`; copre le 11 operazioni di dominio, le modalità e gli errori di blocco, più le viste SVG laterale, dall'alto e cockpit. Il confronto usa le tolleranze CORE-01 e verifica struttura, attributi e testo SVG, senza richiedere formattazioni identiche dei numeri.
 
+Il report generato include una sezione `coverage`. Per ogni operazione
+di dominio mostra le fixture effettivamente confrontate, i motori di
+riferimento, gli esiti riusciti e i primi errori verificati. Per le
+anteprime distingue il riferimento Python dal risultato nativo. Per
+gli export separa il confronto del solo codificatore, con SVG nativo
+in ingresso, da quello eseguito a partire da un disegno o da fotogrammi
+generati in WASM. Il report include solo confronti completati con successo.
+
+La normalizzazione della fixture strada legacy è una verifica del
+contratto. Il runner di parità non prova la riapertura di file con
+l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
+La voce `studio.batch` è indicata come non confrontata da questo runner.
+Le prove del Worker e quelle sulla wheel installata restano separate.
+
 Il [report registrato](../research/core-wasm-baseline.json), rigenerabile in `build/wasm/parity-report.json`, conserva versioni, revisione e stato del checkout, impronte degli asset e degli input, campioni e ambiente. Le misure comprendono inizializzazione del modulo e del motore, p95 di solve e preview a caldo, dimensione dei corpi scaricati e memoria lineare WASM. Non rappresentano memoria totale del browser, rendering o latenza percepita dell'interfaccia; non dimostrano un'accelerazione rispetto a Python.
 
 L'elaborazione locale dopo il bootstrap non garantisce un primo caricamento offline né la distribuzione di binari precompilati. Pacchettizzazione, disponibilità delle risorse e prove di installazione restano a [CORE-05 / #38](https://github.com/SebastianMalara/BikeCraft/issues/38).

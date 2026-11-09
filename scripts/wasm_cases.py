@@ -36,6 +36,8 @@ def main():
         if not name.startswith('assembly_'):
             add(name + '-interfaces', 'frame.interfaces', {'document': document})
             add(name + '-normalize', 'document.normalize', {'document': document})
+    legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
+    add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     imported_bcad = execute({'contract_version':1, 'operation':'import.bcad', 'payload':{
         'bcad_text': (FIXTURES/'bcad_geometry.bcad').read_text(), 'preset':'road'}})
     if not imported_bcad['ok']:
@@ -1205,21 +1207,22 @@ def main():
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             # The Python reference checks the sleeve in frame.solve. Its older rear-gap
             # solver does not support a tapered seat tube in the full preview.
-            expected = native_preview(document, view) if name == 'seat_sleeve_taper' else preview(model, view)
+            native = name == 'seat_sleeve_taper'
+            expected = native_preview(document, view) if native else preview(model, view)
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
-                             'python':expected})
+                             'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference'})
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
     for label, document in [('oval',oval_gap),('aero',aero_gap)]:
         previews.append({'label':f'rear-gap-{label}-side','document':document,'view':'side',
-                         'python':native_preview(document,'side')})
+                         'reference':native_preview(document,'side'), 'reference_engine':'rust-native'})
     annotated = by_label['drawing-annotations']['result']['document']
     previews.append({'label':'annotated-side','document':annotated,'view':'side',
-                     'python':native_preview(annotated,'side')})
+                     'reference':native_preview(annotated,'side'), 'reference_engine':'rust-native'})
     painted = by_label['appearance-assembly']['result']['document']
     for view in ('side', 'top'):
         previews.append({'label':'painted-'+view,'document':painted,'view':view,
-                         'python':native_preview(painted,view)})
+                         'reference':native_preview(painted,view), 'reference_engine':'rust-native'})
     sheets = []
     for label, document, view, settings in [
         ('annotated-side-inches', annotated, 'side', {'paper':'a4','scale':10,'units':'in'}),
