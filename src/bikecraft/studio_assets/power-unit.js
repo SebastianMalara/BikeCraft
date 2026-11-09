@@ -245,6 +245,8 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   });
   entry.addEventListener("click",()=>{
     if (!ready) return;
+    ticket++;
+    pending = false;
     const main = currentDocument();
     if (portable || snapshot !== main) {
       configuration = undefined;
@@ -258,11 +260,17 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     bindMessage(get("error"), "");
     for (const group of dialog.querySelectorAll("details")) group.open = false;
     dialog.showModal();
+    sync();
     (configuration ? fields.get("kind") : get("calculate")).focus();
     if (!configuration || form.checkValidity()) calculate(configuration ? formConfiguration() : undefined,!configuration);
   });
   get("close").addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>{ ticket++; pending = false; entry.focus(); });
+  dialog.addEventListener("close",()=>{
+    if (dialog.open) return;
+    ticket++;
+    pending = false;
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) entry.focus();
+  });
   get("export").addEventListener("click",()=>download(JSON.stringify(configuration,null,2)+"\n","application/json","studio-gruppo-motore.json"));
   return {setReady(value) { ready = value; sync(); }};
 }

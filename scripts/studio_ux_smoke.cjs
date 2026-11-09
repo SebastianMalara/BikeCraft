@@ -3980,7 +3980,8 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.deepEqual(await saveStudy(),saved);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current.document);
   await assertNoHorizontalOverflow(page);
-  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-power-study-${label}.png`)});
+  await save.scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(artifacts,`bikecraft-ux-power-study-${label}.png`),animations:"disabled"});
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
   await open();
