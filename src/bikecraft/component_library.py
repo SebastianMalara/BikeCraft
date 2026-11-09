@@ -86,6 +86,8 @@ def validate_preset(value, *, allow_unsupported=False):
         FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
     elif family=='disc_brake':
         DiscBrake.model_validate(params)
+    elif family=='rim_brake_pad':
+        RimBrake.model_validate({'kind':'rim',**params})
     elif family=='rear_rack':
         from .rack import RearRack
         RearRack.model_validate(params)
@@ -130,6 +132,10 @@ def parameters(document,slot):
     elif family=='frame_pump':
         if document.pump is None: raise ValueError('Component slot is not present')
         data=document.pump.model_dump(mode='json')
+    elif family=='rim_brake_pad':
+        brake=getattr(document.brakes,slot.removeprefix('rim_pad_')) if document.brakes else None
+        if not isinstance(brake,RimBrake): raise ValueError('Component slot is not a rim brake')
+        data=brake.model_dump(mode='json')
     elif family=='disc_brake':
         brake=getattr(document.brakes,slot.removeprefix('brake_')) if document.brakes else None
         if brake is None or isinstance(brake,RimBrake): raise ValueError('Component slot is not a disc brake')
@@ -213,6 +219,10 @@ def apply(document,slot,preset):
         warnings.append('Added generic fender installation assumptions; mounting dimensions require review.')
     if family=='frame_pump' and doc.pump is None:
         warnings.append('Added generic pump installation assumptions; mounting dimensions require review.')
+    if family=='rim_brake_pad' and doc.brakes and isinstance(getattr(doc.brakes,slot.removeprefix('rim_pad_')), DiscBrake):
+        raise ValueError('Remove the existing disc brake before applying a rim brake pad preset.')
+    if family=='rim_brake_pad' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('rim_pad_')) is None):
+        warnings.append('Added generic rim brake installation assumptions; mounting dimensions require review.')
     if family=='disc_brake' and doc.brakes and isinstance(getattr(doc.brakes,slot.removeprefix('brake_')), RimBrake):
         raise ValueError('Remove the existing rim brake before applying a disc brake preset.')
     if family=='disc_brake' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('brake_')) is None):
@@ -227,6 +237,7 @@ def apply(document,slot,preset):
     kwargs={}
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
+    elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
     elif family in ('frame_pump','fender','rear_rack'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
@@ -261,6 +272,7 @@ def apply(document,slot,preset):
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
+    if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
     if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family=='fender': warnings.append('Generic fender shell only; mounting and compatibility are not verified.')
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')

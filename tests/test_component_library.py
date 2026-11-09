@@ -395,3 +395,65 @@ def test_rack_preset_defaults_invalid_and_zero_support_rollback(engine):
     errors=call(engine,'component.apply',{'document':installed,'slot':'rear_rack','preset':bad},ok=False)
     assert any('nonzero length' in error['message'] for error in errors)
     assert installed==frozen
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('side,family',[('front','central'),('rear','cantilever')])
+def test_rim_pad_preset_preserves_brake_installation(engine,side,family):
+    other='rear' if side=='front' else 'front'; slot='rim_pad_'+side
+    target=call(engine,'assembly.brakes',{'document':frame(),'changes':{
+        side:{'kind':'rim','mount_family':family,'angle_deg':75,'mount_radius_mm':300,
+              'mount_setback_mm':8,'boss_spacing_mm':84,'pad_drop_mm':6,'pad_gap_mm':2,
+              'pad_height_mm':8,'pad_length_mm':50},
+        other:{'mount_family':'post_mount'}}})['document']
+    before=copy.deepcopy(target);item=preset('rim_brake_pad')
+    item['evidence']['/parameters/pad_height_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':target,'slot':slot,'preset':item})
+    assert target==before
+    doc=result['document']; brake=doc['brakes'][side]
+    for key in ('kind','mount_family','angle_deg','mount_radius_mm','mount_setback_mm',
+                'boss_spacing_mm','pad_drop_mm','pad_gap_mm'):
+        assert brake[key]==target['brakes'][side][key]
+    assert doc['brakes'][other]==target['brakes'][other]
+    assert {k:brake[k] for k in item['parameters']}==item['parameters']
+    assert 'Generic rim brake pad envelopes only; mounting and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    copied=call(engine,'component.extract',{'document':doc,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert copied['evidence']['/parameters/pad_height_mm']['reference']=='caliper'
+    modified=call(engine,'assembly.brakes',{'document':doc,'changes':{side:{'pad_height_mm':9}}})['document']
+    assert call(engine,'component.inspect',{'document':modified})['bindings'][0]['status']=='modified'
+    copied=call(engine,'component.extract',{'document':modified,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert copied['evidence']['/parameters/pad_height_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':modified})['document']['component_presets']==modified['component_presets']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rim_pad_defaults_reject_disc_and_invalid_dimensions_atomically(engine):
+    item=preset('rim_brake_pad');source=frame();saved=copy.deepcopy(source)
+    result=call(engine,'component.apply',{'document':source,'slot':'rim_pad_rear','preset':item})
+    assert source==saved and result['document']['brakes']['rear']['kind']=='rim'
+    assert 'Added generic rim brake installation assumptions; mounting dimensions require review.' in result['warnings']
+    disc=call(engine,'assembly.brakes',{'document':source,'changes':{'front':{}}})['document']
+    before=copy.deepcopy(disc)
+    errors=call(engine,'component.apply',{'document':disc,'slot':'rim_pad_front','preset':item},ok=False)
+    assert any('Remove the existing disc brake' in row['message'] for row in errors)
+    assert disc==before
+    call(engine,'component.extract',{'document':disc,'slot':'rim_pad_front','id':'x','name':'x'},ok=False)
+    for changes in ({'pad_height_mm':2},{'pad_length_mm':71},{'pad_height_mm':True}):
+        bad=copy.deepcopy(item);bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+        call(engine,'component.apply',{'document':source,'slot':'rim_pad_front','preset':bad},ok=False)
+        assert source==saved
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rim_pad_preset_preserves_rear_bridge_hardware(engine):
+    from test_rim_brakes import brake_on_rear_bridge
+    target=brake_on_rear_bridge(lambda operation,payload:call(engine,operation,payload))
+    item=preset('rim_brake_pad')
+    result=call(engine,'component.apply',{'document':target,'slot':'rim_pad_rear','preset':item})['document']
+    assert result['brakes']['rear']['bridge_mount']==target['brakes']['rear']['bridge_mount']
+    before=call(engine,'assembly.solve',{'document':target})['brakes']['sides']['rear']
+    after=call(engine,'assembly.solve',{'document':result})['brakes']['sides']['rear']
+    assert before['mount_center_mm']==after['mount_center_mm']
+    assert before['bridge_mount']==after['bridge_mount']

@@ -7558,6 +7558,45 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseRimPadLibrary(page) {
+  const fixtures=path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
+  const frame=JSON.parse(await fs.readFile(path.join(fixtures,'road.json')));
+  const {wheels}=JSON.parse(await fs.readFile(path.join(fixtures,'assembly_flat.json')));
+  const brakes={front:{rotor_diameter_mm:160},rear:{kind:'rim',mount_family:'cantilever',
+    angle_deg:75,mount_radius_mm:300,boss_spacing_mm:84,pad_drop_mm:6,pad_gap_mm:2,
+    pad_height_mm:8,pad_length_mm:50}};
+  const input=page.locator('#file');
+  const original=await editAndReadPreview(page,()=>input.setInputFiles({name:'freni.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({assembly_version:1,frame,wheels,brakes}))}));
+  await openPanel(page,'panel-project','Enter');await page.locator('#open-component-library').press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('rim_brake_pad');
+  await dialog.locator('#library-slot').selectOption('rim_pad_front');
+  await dialog.locator('#library-preset').selectOption(JSON.stringify(['generic-rim-brake-pads',1]));
+  const verify=dialog.getByRole('button',{name:'Verifica applicazione'});
+  const apply=dialog.getByRole('button',{name:'Applica al progetto'});
+  await verify.press('Enter');
+  await dialog.locator('#library-error').filter({hasText:'Rimuovi il freno a disco esistente'}).waitFor();
+  assert.equal(await apply.isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  await dialog.locator('#library-slot').selectOption('rim_pad_rear');
+  await verify.press('Enter');await apply.waitFor();
+  await dialog.getByText('Inviluppi generici dei pattini. Verifica montaggio e compatibilità sul componente.',{exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(),/Altezza pattino/);
+  await assertNoHorizontalOverflow(page);
+  const mounted=await editAndReadPreview(page,()=>apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.brakes.front,original.document.brakes.front);
+  for(const key of ['kind','mount_family','angle_deg','mount_radius_mm','boss_spacing_mm','pad_drop_mm','pad_gap_mm'])
+    assert.deepEqual(mounted.document.brakes.rear[key],original.document.brakes.rear[key]);
+  assert.equal(mounted.document.brakes.rear.pad_height_mm,7);
+  assert.equal(mounted.document.component_presets.rim_pad_rear.id,'generic-rim-brake-pads');
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened=await editAndReadPreview(page,async()=>input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseRackLibrary(page) {
   const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
   const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
@@ -9371,6 +9410,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const rimPadLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    rimPadLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(rimPadLibraryPage);
+    await rimPadLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(rimPadLibraryPage);
+    await exerciseRimPadLibrary(rimPadLibraryPage);
+    await rimPadLibraryPage.close();
     const rackLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     rackLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(rackLibraryPage);

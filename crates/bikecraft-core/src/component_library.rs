@@ -272,6 +272,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let item: crate::pump::FramePump = parse(pump)?;
             model_error(item.validate())?;
         }
+        "rim_brake_pad" => {
+            let mut pad = value["parameters"].clone();
+            pad["kind"] = json!("rim");
+            let brakes: crate::brakes::Brakes = parse(json!({"front": pad}))?;
+            model_error(brakes.validate())?;
+        }
         "disc_brake" => {
             let brakes: crate::brakes::Brakes =
                 parse(json!({"front":value["parameters"], "rear":null}))?;
@@ -378,6 +384,13 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["fenders"][slot.strip_prefix("fender_").unwrap()]
     } else if name == "frame_pump" {
         &document["pump"]
+    } else if name == "rim_brake_pad" {
+        let side = slot.strip_prefix("rim_pad_").unwrap();
+        let brake = &document["brakes"][side];
+        if brake.is_null() || brake["kind"] != "rim" {
+            return error("Component slot is not a rim brake");
+        }
+        brake
     } else if name == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         let brake = &document["brakes"][side];
@@ -590,6 +603,15 @@ pub fn apply(
             "Added generic pump installation assumptions; mounting dimensions require review.",
         );
     }
+    if family == "rim_brake_pad" {
+        let side = slot.strip_prefix("rim_pad_").unwrap();
+        if !doc["brakes"][side].is_null() && doc["brakes"][side]["kind"] != "rim" {
+            return error("Remove the existing disc brake before applying a rim brake pad preset.");
+        }
+        if doc["brakes"][side].is_null() {
+            warnings.push("Added generic rim brake installation assumptions; mounting dimensions require review.");
+        }
+    }
     if family == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         if doc["brakes"][side]["kind"] == "rim" {
@@ -641,6 +663,10 @@ pub fn apply(
     } else if family == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         edits["brake_changes"] = json!({(side): component.clone()});
+    } else if family == "rim_brake_pad" {
+        let side = slot.strip_prefix("rim_pad_").unwrap();
+        component.insert("kind".into(), json!("rim"));
+        edits["brake_changes"] = json!({(side): component.clone()});
     } else if family != "frame_pump" && family != "fender" && family != "rear_rack" {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
@@ -680,6 +706,11 @@ pub fn apply(
     }
     if family == "disc_brake" {
         warnings.push("Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.");
+    }
+    if family == "rim_brake_pad" {
+        warnings.push(
+            "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
+        );
     }
     if family == "frame_pump" {
         warnings.push("Generic pump envelope only; mounting and compatibility are not verified.");

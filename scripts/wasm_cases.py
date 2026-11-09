@@ -262,6 +262,20 @@ def main():
     short_pump['parameters']['travel_mm'] = 10
     add('library-pump-incompatible-compression', 'component.apply',
         {'document':pump_document, 'slot':'frame_pump', 'preset':short_pump})
+    rim_pad_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rim-brake-pads')
+    installed_rim = execute({'contract_version':1, 'operation':'assembly.brakes', 'payload':{
+        'document':road, 'changes':{'rear':{'kind':'rim','mount_family':'cantilever','angle_deg':75,
+                                            'boss_spacing_mm':84,'pad_drop_mm':6,'pad_gap_mm':2}}}})
+    if not installed_rim['ok']:
+        raise RuntimeError('Rim brake installation witness could not be created')
+    add('library-rim-pad-preserve-installation', 'component.apply',
+        {'document':installed_rim['result']['document'], 'slot':'rim_pad_rear', 'preset':rim_pad_preset})
+    installed_disc = execute({'contract_version':1, 'operation':'assembly.brakes', 'payload':{
+        'document':road, 'changes':{'front':{}}}})
+    if not installed_disc['ok']:
+        raise RuntimeError('Disc brake installation witness could not be created')
+    add('library-rim-pad-reject-disc', 'component.apply',
+        {'document':installed_disc['result']['document'], 'slot':'rim_pad_front', 'preset':rim_pad_preset})
     rack_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rear-rack')
     installed_rack = execute({'contract_version':1, 'operation':'assembly.rack', 'payload':{
         'document':road, 'changes':{'deck_height_mm':400, 'deck_offset_mm':-60, 'deck_pitch_deg':7,

@@ -214,6 +214,19 @@
         "rod_diameter_mm"
       ],
       "generator_version": "rack-0.1.0"
+    },
+    {
+      "family": "rim_brake_pad",
+      "label": "Pattini freno a cerchio",
+      "slots": [
+        "rim_pad_front",
+        "rim_pad_rear"
+      ],
+      "parameter_fields": [
+        "pad_height_mm",
+        "pad_length_mm"
+      ],
+      "generator_version": "brakes-0.1.0"
     }
   ],
   "presets": [
@@ -1142,6 +1155,31 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/rod_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rim-brake-pads",
+      "revision": 1,
+      "name": "Pattini freno a cerchio generici",
+      "family": "rim_brake_pad",
+      "generator_version": "brakes-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "pad_height_mm": 7.0,
+        "pad_length_mm": 42.0
+      },
+      "evidence": {
+        "/parameters/pad_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/pad_length_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
