@@ -242,7 +242,7 @@ Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topol
 
 `tandem_document_create` raccoglie telaio e configurazione risolta in un documento di studio versionato distinto; `tandem_document_load` e `tandem_document_solve` lo validano e lo risolvono. `tandem_document_build` avvia un job CAD persistente verificato, consultabile con `build_job_status`. [Formato e limiti](specs/tandem-study.md#documento-portabile-dello-studio-cad)
 
-`beam_document_create`, `beam_document_load`, `beam_document_solve` e `beam_document_build` operano su uno studio beam distinto con tubi dichiarati e datum sella indipendente. La build sincrona omette il piantone e gli altri corpi non dichiarati. [Contratto e limiti](specs/beam-study.md)
+`beam_document_create`, `beam_document_load`, `beam_document_solve` e `beam_document_build` operano su uno studio beam distinto con tubi dichiarati e datum sella indipendente. `beam_document_create` accetta facoltativamente `rear_support` con piastre, asse e attacchi nominali dichiarati. La build sincrona omette il piantone e gli altri corpi non dichiarati. [Contratto e limiti](specs/beam-study.md)
 
 `project_power_unit` calcola ingombri, riferimenti e scostamenti dei punti dichiarati. `power_unit_build` genera il modello di studio in SolidCraft e STEP. Entrambi accettano il progetto e una configurazione facoltativa. [Parametri ed esempio](specs/power-unit-study.md#cli-mcp-e-cad)
 

@@ -496,8 +496,9 @@ def interface_check(hole,wheel_axle):
             'note':'Diameter comparison only; axle standard, threads and hub endcap fit are not certified.'}
 
 
-def resolve(spec,bb,seat_top,rear_axle,rear_old):
-    d=spec.dropouts;carrier=[rear_axle[0]+d.slider_position_mm,0,rear_axle[2]]
+def resolve_dropouts(d,rear_axle,rear_old):
+    """Resolve declared dropout plates independently of any stay bodies."""
+    carrier=[rear_axle[0]+d.slider_position_mm,0,rear_axle[2]]
     depths={'left':rear_old/2-d.left_reference_y_mm,'drive':rear_old/2+d.drive_reference_y_mm}
     if d.hub_seat_diameter_mm is not None and any(x>=d.plate_thickness_mm-1e-8 for x in depths.values()):
         raise ValueError('Hub seat recess exceeds dropout thickness')
@@ -517,6 +518,14 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
             reference,sign=(d.left_reference_y_mm,1) if side=='left' else (d.drive_reference_y_mm,-1)
             envelopes[side]=hood.envelope(carrier,reference,sign)
         dropouts['hood_envelopes']=envelopes
+    return dropouts
+
+
+def resolve(spec,bb,seat_top,rear_axle,rear_old):
+    d=spec.dropouts
+    dropouts=resolve_dropouts(d,rear_axle,rear_old)
+    carrier=dropouts['carrier_origin_mm']
+    depths={'left':rear_old/2-d.left_reference_y_mm,'drive':rear_old/2+d.drive_reference_y_mm}
     stays={}
     for role,stay in spec.stays.items():
         left=role.endswith('_left');base=bb if role.startswith('chain_') else seat_top

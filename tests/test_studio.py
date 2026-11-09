@@ -689,3 +689,18 @@ def test_beam_endpoints_guard_session_and_verify_artifacts(studio,tmp_path,monke
     (tmp_path/'manifest.json').write_text(json.dumps(manifest))
     assert request(studio,'POST','/api/beam-build',{'study':study,'core':initial['core']},token)[0]==422
     assert request(studio,'GET','/api/project')[1]['document']==initial['document']
+
+
+def test_beam_rear_support_endpoint_and_previous_profile(studio):
+    _, initial=request(studio,'GET','/api/project');token=initial['token']
+    physical=json.loads(Path('examples/beam-rear-support-study.json').read_text())
+    abstract=json.loads(Path('examples/explicit-beam-study.json').read_text())
+    code,new=request(studio,'POST','/api/beam-document',{'study':physical},token)
+    assert code==200 and new['study']==physical and len(new['beam']['modeled_bodies'])==11
+    assert len(new['beam']['rear_support']['connections'])==4
+    code,old=request(studio,'POST','/api/beam-document',{'study':abstract},token)
+    assert code==200 and old['study']==abstract and len(old['beam']['modeled_bodies'])==8
+    assert 'rear_support' not in old['beam']
+    invalid=json.loads(json.dumps(physical));invalid['rear_support']['axle_diameter_mm']=12
+    assert request(studio,'POST','/api/beam-document',{'study':invalid},token)[0]==422
+    assert request(studio,'GET','/api/project')[1]['document']==initial['document']

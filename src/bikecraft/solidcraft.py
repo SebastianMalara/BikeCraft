@@ -1137,6 +1137,20 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                                 raise BuildValidationError(f'{name}: beam shell volume differs by {relative_error:g}')
                             checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
                                            'relative_error':relative_error,'tolerance':.001,'closed':True,'passed':True})
+                        if rear := plan['beam'].get('rear_support'):
+                            axle=rear['axle']; body=by_name.get('beam_rear_axle')
+                            if not body or not body.get('closed') or body.get('kernel',{}).get('shells') != 1:
+                                raise BuildValidationError('beam_rear_axle: missing or open axle')
+                            radius=axle['diameter_mm']/2; start,end=axle['start_mm'],axle['end_mm']
+                            expected=math.pi*radius*radius*axle['length_mm'];actual=body['volume_mm3']
+                            relative_error=abs(actual-expected)/expected
+                            bounds={'min':[start[0]-radius,start[1],start[2]-radius],
+                                    'max':[start[0]+radius,end[1],start[2]+radius]}
+                            error=max(abs(a-b) for edge in ('min','max') for a,b in zip(body['bbox'][edge],bounds[edge]))
+                            if not math.isfinite(relative_error) or relative_error > .001 or not math.isfinite(error) or error > .01:
+                                raise BuildValidationError('beam_rear_axle: volume or bounds differ from declared axle')
+                            checks.append({'body':'beam_rear_axle','expected_volume_mm3':expected,'cad_volume_mm3':actual,
+                                           'relative_error':relative_error,'tolerance':.001,'max_bbox_error_mm':error,'closed':True,'passed':True})
                     miter_cuts = plan.get('miter_cuts', {})
                     miter_bounds = {name:miters_cad.stock_bounds(
                         plan['geometry']['tubes'][name], cuts, plan['geometry'].get('tubing', {}).get(name),

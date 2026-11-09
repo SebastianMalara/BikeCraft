@@ -1,4 +1,4 @@
-import {bindMessage, number} from "./i18n.js";
+import {bindMessage, number, text} from "./i18n.js";
 
 // The opened document belongs to this dialog, never to the active project.
 export function bindBeamStudy({entry, dialog, currentDocument, solve, build}) {
@@ -32,6 +32,9 @@ export function bindBeamStudy({entry, dialog, currentDocument, solve, build}) {
       const row = document.createElement("li");
       if (id === "Head_tube_PROXY") bindMessage(row, "beam.head");
       else if (id === "BB_shell_PROXY") bindMessage(row, "beam.bb");
+      else if (id === "rear_dropout_left") bindMessage(row, "beam.rearPlateLeft");
+      else if (id === "rear_dropout_drive") bindMessage(row, "beam.rearPlateDrive");
+      else if (id === "beam_rear_axle") bindMessage(row, "beam.rearAxleBody", () => ({diameter:number(result.rear_support.axle.diameter_mm,2), length:number(result.rear_support.axle.length_mm,2)}));
       else {
         const member = result.members.find(item => "extra_tube_" + item.id.replaceAll("-", "_") === id);
         if (member) bindMessage(row, "beam.member", () => ({id:member.id, diameter:number(member.diameter_mm, 2), wall:number(member.wall_mm, 2)}));
@@ -41,13 +44,24 @@ export function bindBeamStudy({entry, dialog, currentDocument, solve, build}) {
     }
     get("bodies").replaceChildren(...rows);
     const [x,y,z] = result.rear_axle_datum_mm;
+    const rear = result.rear_support;
+    bindMessage(get("scope"), rear ? "beam.rearScope" : "beam.scope");
+    bindMessage(get("axle-title"), rear ? "beam.rearAxle" : "beam.axle");
+    bindMessage(get("axle-help"), rear ? "beam.rearAxleHelp" : "beam.axleHelp");
     bindMessage(get("axle"), "beam.coordinates", () => ({x:number(x, 2), y:number(y, 2), z:number(z, 2)}));
+    get("rear-connections").hidden = !rear;
+    get("connection-list").replaceChildren(...(rear?.connections ?? []).map(connection => {
+      const row=document.createElement("li");
+      bindMessage(row,"beam.rearConnection",()=>({id:connection.member, endpoint:text("beam.endpoint."+connection.endpoint), side:text("beam.side."+connection.side)}));
+      return row;
+    }));
     get("result").hidden = false;
   }
   entry.addEventListener("click", () => {
     if (!ready) return;
     generation++; pending = false; project = currentDocument(); study = solved = undefined;
     get("result").hidden = true; get("downloads").hidden = true;
+    bindMessage(get("scope"), "beam.scope");
     bindMessage(get("status"), ""); showError(); busy(false);
     dialog.showModal(); get("file").focus();
   });

@@ -350,6 +350,7 @@ def _main():
     p.add_argument('--key', help='Optional idempotency key')
     p=sub.add_parser('beam-document-create', help='Capture an explicit nominal beam study')
     p.add_argument('spec', type=Path, help='Reference assembly with independent saddle datum')
+    p.add_argument('--rear-support', type=Path, help='Optional declared fixed dropout plates and axle in JSON')
     for action in ('load','solve','build'):
         p=sub.add_parser('beam-document-'+action, help=action.capitalize()+' a portable nominal beam study')
         p.add_argument('study', type=Path)
@@ -1098,7 +1099,8 @@ def _main():
         result = start_bakfiets_document_job(json.loads(args.study.read_text()), idempotency_key=args.key)
     elif args.command=='beam-document-create':
         from .beam_study import create_beam_document
-        result = create_beam_document(json.loads(args.spec.read_text())).model_dump(mode='json')
+        rear_support = json.loads(args.rear_support.read_text()) if args.rear_support else None
+        result = create_beam_document(json.loads(args.spec.read_text()),rear_support).model_dump(mode='json')
     elif args.command in ('beam-document-load','beam-document-solve'):
         from .beam_study import load_beam_document
         study, solved = load_beam_document(json.loads(args.study.read_text()))

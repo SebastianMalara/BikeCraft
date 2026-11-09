@@ -1230,3 +1230,9 @@ chiudere durante la build non ferma il processo e la risposta tardiva non viene
 applicata a una successiva apertura. Il progetto corrente e la cronologia
 restano invariati. Provati da tastiera errore e recupero, risposta tardiva,
 reflow e zoom; il dialogo non è stato verificato con screen reader.
+
+Per il profilo con supporto posteriore esplicito, l'inventario distingue le
+due piastre e l'asse solido dai soli datum astratti e riporta gli estremi
+dichiarati. L'avviso conserva visibili i limiti su contatto completo, ruota e
+giunzioni. La prova comprende recupero da file errato, passaggio fra i due
+profili, build reale, tastiera, 390 e 720 px, desktop e zoom Chrome al 200%.

@@ -599,10 +599,10 @@ def project_tandem(document: dict, configuration: dict | None = None) -> dict:
 
 
 @mcp.tool()
-def beam_document_create(document: dict) -> dict:
-    """Capture an explicit beam CAD study with an independent saddle datum."""
+def beam_document_create(document: dict, rear_support: dict | None = None) -> dict:
+    """Capture a beam study, optionally with declared fixed plates and axle."""
     from .beam_study import create_beam_document
-    return create_beam_document(document).model_dump(mode='json')
+    return create_beam_document(document,rear_support).model_dump(mode='json')
 
 
 @mcp.tool()

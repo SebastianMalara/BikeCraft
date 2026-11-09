@@ -4156,6 +4156,63 @@ async function exerciseTandem(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
 }
 
+async function exerciseBeamRearSupport(page) {
+  const road=path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(road));
+  await editAndReadPreview(page,()=>page.locator('#field-reach').fill('400'));
+  const current=await page.evaluate(()=>window.__lastPreview.document);
+  const undo=await page.locator('#undo-edit').isEnabled();
+  const fixture=JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/beam-rear-support-study.json'),'utf8'));
+  await openPanel(page,'panel-tubes','Enter');
+  const topology=page.locator('#topology-details');
+  if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  await page.locator('#open-beam-study').press('Enter');
+  const dialog=page.locator('#beam-study-dialog'),input=dialog.locator('#beam-study-file');
+  const invalid=structuredClone(fixture);invalid.rear_support.axle_diameter_mm=12;
+  await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid))});
+  await dialog.locator('#beam-study-error').filter({hasText:'Documento beam non valido'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-result').waitFor();
+  assert.equal(await dialog.locator('#beam-study-bodies > li').count(),11);
+  assert.match(await dialog.locator('#beam-study-axle-title').innerText(),/solido nominale/);
+  assert.match(await dialog.locator('#beam-study-scope').innerText(),/non sono verificati/i);
+  assert.equal(await dialog.locator('#beam-study-connection-list > li').count(),4);
+  assert.match(await dialog.locator('#beam-study-rear-connections').innerText(),/saldatura non sono verificati/);
+  const old=JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/explicit-beam-study.json'),'utf8'));
+  await input.setInputFiles({name:'abstract.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
+  await dialog.locator('#beam-study-axle-title').filter({hasText:'datum astratto'}).waitFor();
+  assert.equal(await dialog.locator('#beam-study-bodies > li').count(),8);
+  assert.equal(await dialog.locator('#beam-study-rear-connections').isHidden(),true);
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-axle-title').filter({hasText:'solido nominale'}).waitFor();
+  let sent;
+  await page.route('**/api/beam-build',async route=>{sent=route.request().postDataJSON();
+    if (process.env.BIKECRAFT_BEAM_REAR_REAL==='1') await route.continue();
+    else await route.fulfill({json:{body_count:11,download:{native:'/download/mock_token/native',step:'/download/mock_token/step'}}});
+  },{times:1});
+  await dialog.locator('#beam-study-build').press('Enter');
+  await dialog.locator('#beam-study-downloads').waitFor({state:'visible',timeout:300000});
+  assert.deepEqual(sent.study,fixture);
+  if (process.env.BIKECRAFT_BEAM_REAR_REAL==='1') {
+    for (const kind of ['native','step']) {
+      const href=await dialog.locator('#beam-study-'+kind).getAttribute('href');
+      const response=await page.request.get(new URL(href,studioUrl).href);
+      assert.equal(response.status(),200);assert.ok((await response.body()).length>100);
+    }
+  }
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  assert.equal(await page.locator('#undo-edit').isEnabled(),undo);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await dialog.locator('#beam-study-close').press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'open-beam-study');
+  const previous=await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.notDeepEqual(previous.document,current);
+  const redone=await editAndReadPreview(page,()=>page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document,current);
+}
+
 async function exerciseBeamStudyDocument(page) {
   const road=path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(road));
@@ -10739,7 +10796,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
+    const focusedStudy = process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
+      : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop

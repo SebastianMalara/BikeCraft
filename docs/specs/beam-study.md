@@ -24,7 +24,8 @@ ospite su piantone o su foderi non modellati, manicotti, profili dei tubi
 standard personalizzati, carro dichiarato e altri componenti montati sono
 respinti; anche livree e decalcomanie non sono supportate. Non vengono
 sostituiti con proxy. Le ruote necessarie al formato
-dell'assieme di riferimento non sono costruite.
+dell'assieme di riferimento non sono costruite. Il profilo originale senza
+retrotreno fisico resta leggibile e invariato.
 
 ```sh
 bikecraft beam-document-create riferimento-assieme.json > beam.json
@@ -39,17 +40,60 @@ La build è sincrona, usa il backend SolidCraft locale e riporta i percorsi
 ai file prodotti. Non usa il sistema di job persistenti.
 
 In Studio, apri **Tubi e costruzione → Topologia del telaio → Apri studio
-beam** e scegli un documento beam JSON già creato. Il dialogo mostra i corpi
-dichiarati e la posizione dell'asse posteriore come datum astratto. Il comando
+beam** e scegli un documento beam JSON già creato. Il dialogo distingue il
+datum astratto del profilo originale dai solidi del profilo con supporto
+posteriore. Il comando
 **Genera CAD dello studio** offre SolidCraft e STEP dopo la verifica del
 manifest; il progetto aperto e la cronologia non cambiano. Se si chiude il
 dialogo durante la build, il processo locale continua, ma la risposta non
 viene associata a un dialogo successivo: riaprilo e riprova dopo la fine.
 Un errore lascia disponibile il documento dello studio per un nuovo tentativo.
 
-L'esempio termina i tubi posteriori presso posizioni di riferimento dell'asse,
+L'esempio originale termina i tubi posteriori presso posizioni di riferimento dell'asse,
 ma non modella forcellini, asse o ruota posteriore: non prova appoggio ruota,
 allineamento, compatibilità o unione. Non sono modellati sgolature, saldature,
 giunzioni, supporto sella, collisioni, resistenza o costruibilità. Il corpo del
 piantone non è semplicemente nascosto: non compare nei comandi CAD né nei
 file nativo e STEP. [Verifiche](../../tests/test_beam_study.py)
+
+## Piastre-forcellino e asse dichiarati
+
+Il [secondo documento portabile](../../examples/beam-rear-support-study.json)
+usa `cad_profile: "explicit-tube-graph-rear-v1"` e contiene `rear_support`.
+Le due piastre forate generiche e l'asse cilindrico sono corpi separati: il
+modello contiene 11 solidi, senza piantone, reggisella, mozzo o ruota. Le facce
+interne delle piastre coincidono con le quote laterali OLD dichiarate;
+l'asse deve attraversare entrambe e avere almeno 0,2 mm di gioco diametrale
+nei fori. Queste quote sono ipotesi geometriche, non una norma o una verifica
+di compatibilità.
+
+Ogni voce di `rear_support.connections` dichiara un'estremità di tubo e una
+piastra. Il controllo richiede che il centro dell'estremità giaccia sulla
+faccia interna e che il suo raggio nominale sia entro il rettangolo e fuori
+dal foro. È richiesta almeno una dichiarazione per lato. Il controllo non
+dimostra l'accoppiamento della superficie completa, il taglio né la saldatura.
+Per costruire un nuovo documento, passare lo stesso oggetto `rear_support`
+al tool MCP `beam_document_create` oppure a `beam-document-create
+--rear-support supporto.json`. Il profilo astratto senza il campo conserva
+il comportamento precedente. [Test CLI/MCP e CAD](../../tests/test_beam_rear_support.py)
+
+Nella fixture le piastre misurano 45 × 30 × 8 mm, i fori hanno diametro
+12 mm e l'asse dichiarato Ø11,8 × 162 mm. SolidCraft verifica corpi, volumi,
+assi dei fori e riapertura nativo/STEP. Una lettura indipendente FreeCAD dello
+STEP ha trovato 11 solidi validi, gioco radiale 0,1 mm fra asse e ciascuna
+piastra, e intersezioni grezze tubo–piastra di circa 138 e 143 mm³ per lato.
+Quelle compenetrazioni indicano corpi non sgolati, non un giunto realizzato.
+Non sono modellati mozzo, ruota, filetti, serraggio, saldature o resistenza.
+
+La prova FreeCAD è opzionale, su macOS con l'app installata. Dopo la build,
+sostituire `CARTELLA` con la directory restituita:
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/beam-rear-freecad.py CARTELLA /tmp/beam-rear-freecad.json
+```
+
+Lo script rilegge lo STEP e identifica i corpi da volume e centro; non usa le
+misure SolidCraft come risultato. Se l'identificazione non è univoca fallisce.
