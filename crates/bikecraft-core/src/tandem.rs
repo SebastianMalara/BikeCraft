@@ -270,13 +270,13 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 && (top_retained || !tubes.is_empty())
                 && frame["tubes"].get("top_tube").is_some() == top_retained
                 && tubes.iter().all(|tube| {
-                    ["start", "end"].iter().all(|end| {
-                        match tube[end]["tube"].as_str() {
+                    ["start", "end"]
+                        .iter()
+                        .all(|end| match tube[end]["tube"].as_str() {
                             Some("seat_tube" | "down_tube" | "head_tube" | "bb_shell") => true,
                             Some("top_tube") => top_retained,
                             _ => false,
-                        }
-                    })
+                        })
                 })
         }
     };
