@@ -109,6 +109,26 @@ def decode_drill(program, *, retract_z, surface_z):
     return holes
 
 
+def _canonical_motions(trace):
+    entries = re.findall(r'SET_FEED_RATE\(([-0-9.]+)\)|STRAIGHT_(TRAVERSE|FEED)\(([^)]+)\)', trace)
+    motions, feed = [], None
+    for value, kind, payload in entries:
+        if value:
+            feed = Decimal(value)
+            continue
+        coordinates = payload.split(',')
+        if len(coordinates) < 4:
+            raise ProgramError('malformed canonical coordinates')
+        try:
+            point = tuple(Decimal(value.strip()) for value in coordinates[:4])
+        except InvalidOperation as exc:
+            raise ProgramError('malformed canonical coordinates') from exc
+        motions.append((kind, point, feed))
+        if kind == 'FEED':
+            feed = None  # The next feed move requires its own interpreted rate.
+    return motions
+
+
 def check_canonical_limits(program, trace, *, x_range, a_range, x_feed_max, a_feed_max):
     """Check an RS274 X/A trace; report rotational-rate print uncertainty.
 
@@ -118,22 +138,7 @@ def check_canonical_limits(program, trace, *, x_range, a_range, x_feed_max, a_fe
     acceleration, physical travel or machine-safety check.
     """
     moves = decode(program)
-    entries = re.findall(r'SET_FEED_RATE\(([-0-9.]+)\)|STRAIGHT_(TRAVERSE|FEED)\(([^)]+)\)', trace)
-    locations, feed = [], None
-    for rate, motion, payload in entries:
-        if rate:
-            feed = Decimal(rate)
-        elif motion:
-            coordinates = payload.split(',')
-            if len(coordinates) < 4:
-                raise ProgramError('malformed canonical coordinates')
-            try:
-                location = tuple(Decimal(value.strip()) for value in coordinates[:4])
-            except InvalidOperation as exc:
-                raise ProgramError('malformed canonical coordinates') from exc
-            locations.append((motion,location,feed))
-            if motion == 'FEED':
-                feed = None  # Each G93 block must generate an interpreted rate.
+    locations = _canonical_motions(trace)
     if len(locations) != len(moves) + 1 or locations[0][0] != 'TRAVERSE':
         raise ProgramError('canonical motion sequence mismatch')
     tol = Decimal('0.00005')  # RS274 text rounds each printed coordinate and rate.
@@ -186,18 +191,7 @@ def check_canonical_drill_limits(program, trace, *, x_range, a_range, z_range,
     for codes, params in blocks(program, 'XAZF'):
         if codes in ([('G', Decimal(0))], [('G', Decimal(1))]):
             statements.append((codes[0][1],params))
-    entries = re.findall(r'SET_FEED_RATE\(([-0-9.]+)\)|STRAIGHT_(TRAVERSE|FEED)\(([^)]+)\)',trace)
-    motions=[]; rate=None
-    for value,kind,payload in entries:
-        if value:
-            rate=Decimal(value)
-        elif kind:
-            values=payload.split(',')
-            if len(values)<4: raise ProgramError('malformed canonical coordinates')
-            try: point=tuple(Decimal(value.strip()) for value in values[:4])
-            except InvalidOperation as exc: raise ProgramError('malformed canonical coordinates') from exc
-            motions.append((kind,point,rate))
-            if kind=='FEED': rate=None
+    motions = _canonical_motions(trace)
     if len(statements)!=len(motions): raise ProgramError('canonical drill motion count mismatch')
     tolerance=Decimal('0.00005')
     bounds={'X':tuple(map(lambda n:Decimal(str(n)),x_range)),

@@ -245,21 +245,23 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
     for name, inputs, profile, format, movements in cases:
         program = subprocess.check_output([*cli, *inputs, '--machine', str(profile), '--format', format], text=True)
         source = tmp_path/f'{name}.ngc'
+        canonical = tmp_path/f'{name}.canon'
         source.write_text(program)
-        output = subprocess.run([interpreter, '-g', '-n', '2', str(source)], cwd=tmp_path,
+        output = subprocess.run([interpreter, '-g', '-n', '2', str(source), str(canonical)], cwd=tmp_path,
                                 text=True, capture_output=True, timeout=20)
         assert output.returncode == 0, output.stderr
-        assert assert_canonical_moves(program, output.stdout) == movements
+        trace = canonical.read_text()
+        assert assert_canonical_moves(program, trace) == movements
         if name != 'top-drill':
             machine=json.loads(profile.read_text())
-            bounds=check_canonical_limits(program,output.stdout, x_range=machine['x_range_mm'],
+            bounds=check_canonical_limits(program,trace, x_range=machine['x_range_mm'],
                 a_range=machine['a_range_deg'], x_feed_max=machine['x_max_mm_min'],
                 a_feed_max=machine['a_max_deg_min'])
             assert bounds['feed_moves']==movements-1
         if name == 'top-drill':
-            assert output.stdout.count('SET_FEED_RATE(60.0000)') == 2
+            assert trace.count('SET_FEED_RATE(60.0000)') == 2
             machine=json.loads(profile.read_text()); drill=machine['drill']
-            checked=check_canonical_drill_limits(program,output.stdout,x_range=machine['x_range_mm'],
+            checked=check_canonical_drill_limits(program,trace,x_range=machine['x_range_mm'],
                 a_range=machine['a_range_deg'],z_range=drill['z_range_mm'],retract_z=drill['retract_z_mm'],
                 surface_z=drill['surface_z_mm'],feed_max=drill['feed_mm_min'])
             assert checked=={'drill_holes':2,'motions':7}
@@ -269,7 +271,7 @@ def test_linuxcnc_rs274_interprets_real_cli_programs(tmp_path):
     bad, count = re.subn(r'(?m)^(G1 X[^\n]+) F[0-9.]+$', r'\1', top, count=1)
     assert count == 1
     source.write_text(bad)
-    output = subprocess.run([interpreter, '-g', '-n', '2', str(source)], cwd=tmp_path,
+    output = subprocess.run([interpreter, '-g', '-n', '2', str(source), str(source.with_suffix('.canon'))], cwd=tmp_path,
                             text=True, capture_output=True, timeout=20)
     assert output.returncode != 0
     assert 'F word missing with inverse time' in output.stderr
