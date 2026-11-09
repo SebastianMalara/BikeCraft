@@ -443,7 +443,9 @@ def _main():
     yoke = sub.add_parser('mount-yoke', help='Verify and position a supplied yoke STEP as a separate CAD reference')
     accessory = sub.add_parser('mount-accessory', help='Verify and position a supplied cage or adapter STEP')
     accessory.add_argument('kind', choices=('cage', 'adapter'))
-    accessory.add_argument('--boss-cylinder', type=Path, help='Optional named boss and finite cylindrical approach JSON')
+    approaches = accessory.add_mutually_exclusive_group()
+    approaches.add_argument('--boss-cylinder', type=Path, help='Optional named boss and finite cylindrical approach JSON')
+    approaches.add_argument('--boss-capsule', type=Path, help='Optional named boss and full capsule approach JSON')
     for mount_parser in (yoke, accessory):
         mount_parser.add_argument('spec', type=Path)
         mount_parser.add_argument('step', type=Path)
@@ -918,7 +920,8 @@ def _main():
         document = json.loads(args.spec.read_text())
         if args.command == 'mount-accessory':
             corridor = AccessoryCorridorCheck.model_validate_json(args.boss_cylinder.read_text()) if args.boss_cylinder else None
-            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data, corridor))
+            capsule = AccessoryCorridorCheck.model_validate_json(args.boss_capsule.read_text()) if args.boss_capsule else None
+            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data, corridor, capsule))
         else:
             result = asyncio.run(mount_supplied_yoke(
                 document, parameters, target, data, args.chainring_id,

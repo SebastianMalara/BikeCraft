@@ -65,3 +65,21 @@ Un'interrogazione CAD non verificabile restituisce `unknown`; contatto o quasi
 contatto non vengono dichiarati separati. Il controllo è facoltativo e il
 cilindro temporaneo non entra nei file CAD. Non verifica accessibilità fisica,
 altri ostacoli, forma reale dell'utensile, fissaggi o resistenza.
+
+Il controllo completo della capsula è un'opzione distinta: in CLI usare
+`--boss-capsule controllo.json`; in MCP passare lo stesso oggetto come
+`capsule_check` a `project_task_mount_supplied_accessory`. Non si possono
+richiedere insieme i due controlli. In assenza dell'opzione il comportamento
+preesistente non cambia.
+
+Il rapporto `boss_capsule_clearance` confronta il solo STEP con tre solidi
+CAD temporanei: cilindro finito e sfere centrate alle due estremità. I tre
+risultati `parts` sono conservati separatamente: le loro compenetrazioni non
+vengono sommate, perché i solidi si sovrappongono. Se tutte le parti sono
+separate, `distance_mm` è la minore delle distanze; una parte non verificabile
+rende il risultato complessivo `unknown`. Contatti e quasi contatti non sono
+separazione. I corpi temporanei non entrano nei file nativo e STEP pubblicati.
+La geometria è un inviluppo nominale: altri ostacoli, attrezzo e accesso fisico
+restano da verificare. La prova CAD usa una lastra che manca il cilindro ma
+interseca una calotta e confronta il volume con la formula della calotta,
+entro una tolleranza numerica dichiarata nei test.

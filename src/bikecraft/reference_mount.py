@@ -76,6 +76,44 @@ def _classify_clearance(result: dict, reference: str, envelope: str, scope: str 
     return report
 
 
+def _capsule_status(parts):
+    statuses = [part['status'] for part in parts.values()]
+    if len(statuses) != 3 or any(value not in {'unknown', 'envelope_overlap', 'contact_or_near', 'separated'}
+                                 for value in statuses) or 'unknown' in statuses:
+        return 'unknown'
+    if 'envelope_overlap' in statuses:
+        return 'envelope_overlap'
+    if 'contact_or_near' in statuses:
+        return 'contact_or_near'
+    return 'separated' if all(value == 'separated' for value in statuses) else 'unknown'
+
+
+def _valid_capsule_primitive(measured, label, cylinder):
+    """Reject unclosed, misplaced or mis-sized temporary solids before inspection."""
+    try:
+        body, = measured['bodies']
+        radius = cylinder['radius_mm']
+        start, axis, length = cylinder['start_mm'], cylinder['axis'], cylinder['length_mm']
+        if label == 'cylinder':
+            end = [a + length*b for a, b in zip(start, axis, strict=True)]
+            extents = [radius*math.sqrt(max(0., 1-b*b)) for b in axis]
+            low = [min(a, b)-r for a, b, r in zip(start, end, extents, strict=True)]
+            high = [max(a, b)+r for a, b, r in zip(start, end, extents, strict=True)]
+            volume, kind = math.pi*radius*radius*length, 'cylinder'
+        else:
+            center = start if label == 'start_sphere' else [a + length*b for a, b in zip(start, axis, strict=True)]
+            low, high = ([a-radius for a in center], [a+radius for a in center])
+            volume, kind = 4*math.pi*radius**3/3, 'sphere'
+        return (body['closed'] is True and body['kernel']['shells'] == 1
+                and body['face_types'].get(kind) == 1
+                and math.isclose(body['volume_mm3'], volume, rel_tol=.001, abs_tol=.001)
+                and all(math.isclose(a, b, abs_tol=.005, rel_tol=0)
+                        for key, expected in (('min', low), ('max', high))
+                        for a, b in zip(body['bbox'][key], expected, strict=True)))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def _placement(source: AssetDatum, target: tuple[float, float, float]) -> list[float]:
     matrix = []
     for axis, destination in zip((source.x_axis, source.y_axis, source.z_axis), target, strict=True):
@@ -96,7 +134,7 @@ async def _check_clearance(call, reference, envelope, scope):
 
 async def _insert_reference(executable, folder, baseline, asset_path, asset_name, matrix,
                             chainring=None, rear_tire=None, cranks=None, crank_sweeps=None, chainstay_sweeps=None,
-                            accessory_corridor=None):
+                            accessory_corridor=None, accessory_capsule=None):
     server = StdioServerParameters(command=executable, args=['mcp', '--headless', '--allow-path', str(folder)])
     native = folder / 'output' / 'reference.solidcraft'
     step = folder / 'output' / 'reference.step'
@@ -140,7 +178,7 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                     raise BuildValidationError('The STEP study did not reopen with the expected number of bodies.')
                 evidence = {'original_bodies': len(retained), 'reference_bodies': len(imported),
                             'native_reopened': True, 'step_reopened': True}
-                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps, accessory_corridor)):
+                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps, chainstay_sweeps, accessory_corridor, accessory_capsule)):
                     return evidence
                 reference = imported[0]['name']
                 names = [body['name'] for body in placed['bodies']]
@@ -207,6 +245,45 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                             pass
                     check.update(accessory_corridor)
                     evidence['boss_cylinder_clearance'] = check
+
+                if accessory_capsule is not None:
+                    scope = ('Supplied STEP solid versus one nominal capsule (finite cylinder and two spheres); '
+                             'other obstacles, real tool shape and physical access are not checked. '
+                             'Per-part overlaps are not additive because the solids overlap.')
+                    cylinder = accessory_capsule['cylinder']
+                    start = cylinder['start_mm']
+                    end = [a + cylinder['length_mm'] * b for a, b in zip(start, cylinder['axis'], strict=True)]
+                    parts = {}
+                    for label in ('cylinder', 'start_sphere', 'end_sphere'):
+                        name = 'BikeCraft_tool_capsule_' + uuid4().hex
+                        report = _classify_clearance({}, reference, name, scope)
+                        if identifiable and names.count(reference) == 1:
+                            try:
+                                if label == 'cylinder':
+                                    command = 'solid.cylinder'
+                                    params = {'diameter': 2*cylinder['radius_mm'], 'height': cylinder['length_mm'],
+                                              'base': start, 'axis': cylinder['axis']}
+                                else:
+                                    command = 'solid.sphere'
+                                    params = {'radius': cylinder['radius_mm'],
+                                              'center': start if label == 'start_sphere' else end}
+                                created = await call('execute', {'command': command, 'params': {
+                                    **params, 'operation':'new', 'body_name':name}})
+                                if (created.get('created_bodies') == [name] and not created.get('warning')
+                                        and not created.get('changed_bodies') and not created.get('removed_bodies')):
+                                    measured = await call('measure', {'body':name})
+                                    if _valid_capsule_primitive(measured, label, cylinder):
+                                        report = await _check_clearance(call, reference, name, scope)
+                            except Exception:
+                                pass
+                        parts[label] = report
+                    status = _capsule_status(parts)
+                    check = {'status':status, 'scope':scope, 'parts':parts, **accessory_capsule,
+                             'capsule':{'start_mm':start, 'end_mm':end, 'radius_mm':cylinder['radius_mm'],
+                                        'end_caps':'hemispherical'}}
+                    if status == 'separated':
+                        check['distance_mm'] = min(part['distance_mm'] for part in parts.values())
+                    evidence['boss_capsule_clearance'] = check
 
                 if chainring is not None:
                     evidence['chainring_envelope'] = (await check_temporary_cylinder(chainring, _CHAINRING_SCOPE))[reference]
@@ -348,18 +425,22 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
 
 async def mount_supplied_accessory(document: dict, kind: AccessoryKind, parameters: SuppliedStep,
                                    target: AssetDatum, data: bytes,
-                                   corridor_check: AccessoryCorridorCheck | None = None) -> dict:
+                                   corridor_check: AccessoryCorridorCheck | None = None,
+                                   capsule_check: AccessoryCorridorCheck | None = None) -> dict:
     """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
     if kind not in ('cage', 'adapter'):
         raise ValueError('An accessory STEP kind must be cage or adapter.')
     original = _normalize(document)
+    if corridor_check is not None and capsule_check is not None:
+        raise ValueError('Choose either the cylindrical or capsule approach check.')
+    chosen = corridor_check or capsule_check
     corridor = None
-    if corridor_check is not None:
-        configuration = {'tool_radius_mm':corridor_check.tool_radius_mm,
-                         'approach_length_mm':corridor_check.approach_length_mm}
+    if chosen is not None:
+        configuration = {'tool_radius_mm':chosen.tool_radius_mm,
+                         'approach_length_mm':chosen.approach_length_mm}
         report = native_runtime.run('project.boss_access', {'document':original, 'configuration':configuration})
-        matches = [row for row in report['rows'] if row['mount_id'] == corridor_check.mount_id
-                   and row['boss_index'] == corridor_check.boss_index]
+        matches = [row for row in report['rows'] if row['mount_id'] == chosen.mount_id
+                   and row['boss_index'] == chosen.boss_index]
         if len(matches) != 1:
             raise ValueError('The requested boss must exist exactly once in the saved project.')
         row = matches[0]
@@ -386,7 +467,8 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
     matrix = [value for row in placement['matrix4x4'][:3] for value in row]
     return await _publish_supplied_reference(
         load_project(original), data, kind, measurement, placement, target, matrix,
-        retain_source=True, accessory_corridor=corridor,
+        retain_source=True, accessory_corridor=corridor if corridor_check is not None else None,
+        accessory_capsule=corridor if capsule_check is not None else None,
     )
 
 

@@ -643,15 +643,17 @@ async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImpor
 @mcp.tool()
 async def project_task_mount_supplied_accessory(document: dict, kind: AccessoryKind,
                                                 parameters: SuppliedStep, target: AssetDatum,
-                                                step_base64: str, corridor_check: AccessoryCorridorCheck | None = None) -> dict:
+                                                step_base64: str, corridor_check: AccessoryCorridorCheck | None = None,
+                                                capsule_check: AccessoryCorridorCheck | None = None) -> dict:
     """Measure and position a supplied cage or adapter STEP in a separate CAD study.
 
     Requires one closed solid in millimetres, matching hash and declared XYZ
     dimensions, rights and source/target datums. Retains the supplied bytes
     alongside the reopened native and STEP study. Placement does not modify
-    the project or establish fit, bolt access or strength.
+    the project or establish fit, bolt access or strength. Choose at most one
+    of corridor_check (finite cylinder) or capsule_check (including end caps).
     """
-    return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64), corridor_check)
+    return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64), corridor_check, capsule_check)
 
 
 @mcp.tool()

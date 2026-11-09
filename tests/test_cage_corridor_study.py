@@ -115,6 +115,41 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
                     bodies = (await call(session, 'inspect_design', measure=False, sketches=False))['bodies']
                     assert len(bodies) == result['evidence']['original_bodies'] + 1
                     assert not any(body['name'].startswith('BikeCraft_tool_cylinder_') for body in bodies)
+    # A cage side is entirely beyond the cylinder end, but intersects its spherical cap.
+    cap_origin = [end[i] + 2.5*z[i] - 2*x[i] - 15*y[i] for i in range(3)]
+    cap_datum = AssetDatum.model_validate({'origin_mm':cap_origin, 'x_axis':x, 'y_axis':y, 'z_axis':z})
+    cylinder_only = await mount_supplied_accessory(assembly, 'cage', parameters, cap_datum, data, config)
+    capsule_result = await mount_supplied_accessory(assembly, 'cage', parameters, cap_datum, data,
+                                                    capsule_check=config)
+    assert cylinder_only['evidence']['boss_cylinder_clearance']['status'] == 'separated'
+    assert cylinder_only['evidence']['boss_cylinder_clearance']['distance_mm'] == pytest.approx(.5, abs=.001)
+    report = capsule_result['evidence']['boss_capsule_clearance']
+    assert report['status'] == 'envelope_overlap'
+    assert report['capsule']['start_mm'] == pytest.approx(start)
+    assert report['capsule']['end_mm'] == pytest.approx(end)
+    assert report['capsule']['end_caps'] == 'hemispherical'
+    assert report['parts']['cylinder']['status'] == 'separated'
+    assert report['parts']['start_sphere']['status'] == 'separated'
+    assert report['parts']['end_sphere']['status'] == 'envelope_overlap'
+    # Spherical cap height 1.5, radius 2: pi*h²*(r-h/3).
+    assert report['parts']['end_sphere']['overlap_volume_mm3'] == pytest.approx(math.pi * 1.5**2 * 1.5, abs=.02)
+    assert 'overlap_volume_mm3' not in report
+    assert capsule_result['evidence']['native_reopened'] and capsule_result['evidence']['step_reopened']
+    separated_capsule = await mount_supplied_accessory(assembly, 'cage', parameters, datum(20), data,
+                                                        capsule_check=config)
+    separated_report = separated_capsule['evidence']['boss_capsule_clearance']
+    assert separated_report['status'] == 'separated'
+    assert separated_report['distance_mm'] == pytest.approx(9, abs=.001)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for artifact in ('native', 'step'):
+                await call(session, 'open', path=capsule_result[artifact])
+                bodies = (await call(session, 'inspect_design', measure=False, sketches=False))['bodies']
+                assert not any(body['name'].startswith('BikeCraft_tool_capsule_') for body in bodies)
+    with pytest.raises(ValueError, match='either'):
+        await mount_supplied_accessory(assembly, 'cage', parameters, cap_datum, data, config, config)
+
     # The named MCP route accepts exactly the same declared boss and pose.
     mcp = StdioServerParameters(command=__import__('sys').executable, args=['-m','bikecraft.server'],
                                 env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
@@ -127,6 +162,12 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
                 'corridor_check':config.model_dump(mode='json')})
             assert not answer.isError
             assert decode_result(answer)['evidence']['boss_cylinder_clearance']['status'] == 'separated'
+            capsule_answer = await session.call_tool('project_task_mount_supplied_accessory', {
+                'document':assembly, 'kind':'cage', 'parameters':parameters.model_dump(mode='json'),
+                'target':cap_datum.model_dump(mode='json'), 'step_base64':base64.b64encode(data).decode(),
+                'capsule_check':config.model_dump(mode='json')})
+            assert not capsule_answer.isError
+            assert decode_result(capsule_answer)['evidence']['boss_capsule_clearance']['status'] == 'envelope_overlap'
     for name, value in [('project',assembly), ('parameters',parameters.model_dump(mode='json')),
                         ('target',datum(2).model_dump(mode='json')), ('corridor',config.model_dump(mode='json'))]:
         (tmp_path/f'{name}.json').write_text(json.dumps(value))
@@ -135,6 +176,12 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
         '--target', str(tmp_path/'target.json'), '--boss-cylinder', str(tmp_path/'corridor.json')],
         check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
     assert json.loads(cli.stdout)['evidence']['boss_cylinder_clearance']['status'] == 'envelope_overlap'
+    (tmp_path/'target-cap.json').write_text(cap_datum.model_dump_json())
+    capsule_cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'mount-accessory', 'cage',
+        str(tmp_path/'project.json'), str(source), '--parameters', str(tmp_path/'parameters.json'),
+        '--target', str(tmp_path/'target-cap.json'), '--boss-capsule', str(tmp_path/'corridor.json')],
+        check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
+    assert json.loads(capsule_cli.stdout)['evidence']['boss_capsule_clearance']['status'] == 'envelope_overlap'
 
 
 @pytest.mark.asyncio
@@ -163,3 +210,25 @@ async def test_missing_boss_is_rejected_before_inspecting_asset(monkeypatch):
     with pytest.raises(ValueError, match='no valid resolved approach pose'):
         await module.mount_supplied_accessory(document, 'cage', parameters, AssetDatum.model_validate(datum), b'',
             AccessoryCorridorCheck(mount_id='water', boss_index=1, tool_radius_mm=2, approach_length_mm=40))
+
+
+def test_capsule_status_fails_closed_for_incomplete_results():
+    from bikecraft.reference_mount import _capsule_status
+    def parts(*statuses): return {str(i): {'status': status} for i, status in enumerate(statuses)}
+    assert _capsule_status(parts('separated', 'separated', 'separated')) == 'separated'
+    assert _capsule_status(parts('separated', 'envelope_overlap', 'separated')) == 'envelope_overlap'
+    assert _capsule_status(parts('separated', 'contact_or_near', 'separated')) == 'contact_or_near'
+    assert _capsule_status(parts('envelope_overlap', 'unknown', 'separated')) == 'unknown'
+    assert _capsule_status(parts('separated', 'separated')) == 'unknown'
+
+
+def test_capsule_rejects_malformed_primitive_measurements():
+    from bikecraft.reference_mount import _valid_capsule_primitive
+    cylinder = {'start_mm':[0, 0, 0], 'axis':[0, 0, 1], 'length_mm':10, 'radius_mm':2}
+    body = {'closed':True, 'kernel':{'shells':1}, 'face_types':{'sphere':1},
+            'volume_mm3':4*math.pi*2**3/3, 'bbox':{'min':[-2,-2,-2], 'max':[2,2,2]}}
+    assert _valid_capsule_primitive({'bodies':[body]}, 'start_sphere', cylinder)
+    assert not _valid_capsule_primitive({'bodies':[body]}, 'end_sphere', cylinder)
+    assert not _valid_capsule_primitive({'bodies':[{**body, 'closed':False}]}, 'start_sphere', cylinder)
+    assert not _valid_capsule_primitive({'bodies':[{**body, 'volume_mm3':1}]}, 'start_sphere', cylinder)
+    assert not _valid_capsule_primitive({'bodies':[]}, 'start_sphere', cylinder)
