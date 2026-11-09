@@ -21,6 +21,18 @@ Il database iniziale è piccolo e verificabile: 26 record, 7 fonti. Il JSON vers
 
 L’agente può occuparsi di ricerca, estrazione, confronto e preparazione del record. Le dimensioni mancanti o contraddittorie restano visibili, invece di essere inventate per completare il modello.
 
+## Rotori Shimano con quote dichiarate
+
+Quattro record `brake_rotor` distinguono RT-6B750 a sei fori e RT-CL750
+CENTER LOCK, ciascuno nei diametri nominali 200 e 220 mm; lo spessore nominale
+pubblicato è 2,2 mm. Diametro, spessore e interfaccia riportano ciascuno la
+fonte del modello. Le pagine [RT-6B750](https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html)
+e [RT-CL750](https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html)
+sono citate, non distribuite. La qualità `dimensioned` riguarda solo queste
+quote: non sono note sagoma completa, pista frenante o dati CAD. La ricerca per
+diametro, spessore e interfaccia non verifica compatibilità di pinza, adattatore,
+mozzo o telaio; verificare le specifiche dei componenti effettivamente scelti.
+
 ## Yoke e forcellini
 
 Per uno yoke servono almeno: famiglia/materiale/processo, interfaccia scatola BB, estremi dei foderi, sezioni e spessori, posizione rispetto al BB, spazio pneumatico/corona e condizioni di chainline/Q-factor. Il kit JBYPM3019 è una prima scheda; non è lo yoke della Nordest.

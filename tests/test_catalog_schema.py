@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=7,tubes=23,sources=10)
+    assert catalog_validate(data)==dict(valid=True,components=11,tubes=23,sources=12)
     data['components'].clear()
-    assert len(load_catalog()['components'])==7
+    assert len(load_catalog()['components'])==11
 
 
 def test_dimension_filter_units_missing_and_conjunction():

@@ -79,6 +79,20 @@
       "sha256": "30f68063db64f7ef5b550c9b29c52a74e4680e28945c2e97d7f4853841507a07",
       "filename": "LICENSE",
       "redistribution": "MIT; bundled notice accompanies the extracted asset"
+    },
+    {
+      "id": "shimano-rt-6b750",
+      "title": "Shimano RT-6B750 disc brake rotor product page",
+      "reviewed_on": "2026-11-09",
+      "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
+      "redistribution": "Product information cited by link; no CAD or source page bundled"
+    },
+    {
+      "id": "shimano-rt-cl750",
+      "title": "Shimano RT-CL750 disc brake rotor product page",
+      "reviewed_on": "2026-11-09",
+      "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
+      "redistribution": "Product information cited by link; no CAD or source page bundled"
     }
   ],
   "tubes": [
@@ -787,6 +801,146 @@
       "interfaces": {
         "study_reference_target": "rear_axle_left"
       }
+    },
+    {
+      "id": "shimano-rt-6b750-200",
+      "kind": "brake_rotor",
+      "brand": "Shimano",
+      "name": "RT-6B750 200 mm",
+      "source_ids": [
+        "shimano-rt-6b750"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "rotor_diameter": 200,
+        "rotor_thickness": 2.2
+      },
+      "interfaces": {
+        "rotor_mount": "6-bolt"
+      },
+      "field_sources": {
+        "dimensions_mm.rotor_diameter": [
+          "shimano-rt-6b750"
+        ],
+        "dimensions_mm.rotor_thickness": [
+          "shimano-rt-6b750"
+        ],
+        "interfaces.rotor_mount": [
+          "shimano-rt-6b750"
+        ]
+      },
+      "compatibility_conditions": [
+        "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+      ],
+      "notes": [
+        "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+      ]
+    },
+    {
+      "id": "shimano-rt-6b750-220",
+      "kind": "brake_rotor",
+      "brand": "Shimano",
+      "name": "RT-6B750 220 mm",
+      "source_ids": [
+        "shimano-rt-6b750"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "rotor_diameter": 220,
+        "rotor_thickness": 2.2
+      },
+      "interfaces": {
+        "rotor_mount": "6-bolt"
+      },
+      "field_sources": {
+        "dimensions_mm.rotor_diameter": [
+          "shimano-rt-6b750"
+        ],
+        "dimensions_mm.rotor_thickness": [
+          "shimano-rt-6b750"
+        ],
+        "interfaces.rotor_mount": [
+          "shimano-rt-6b750"
+        ]
+      },
+      "compatibility_conditions": [
+        "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+      ],
+      "notes": [
+        "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+      ]
+    },
+    {
+      "id": "shimano-rt-cl750-200",
+      "kind": "brake_rotor",
+      "brand": "Shimano",
+      "name": "RT-CL750 200 mm",
+      "source_ids": [
+        "shimano-rt-cl750"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "rotor_diameter": 200,
+        "rotor_thickness": 2.2
+      },
+      "interfaces": {
+        "rotor_mount": "CENTER LOCK"
+      },
+      "field_sources": {
+        "dimensions_mm.rotor_diameter": [
+          "shimano-rt-cl750"
+        ],
+        "dimensions_mm.rotor_thickness": [
+          "shimano-rt-cl750"
+        ],
+        "interfaces.rotor_mount": [
+          "shimano-rt-cl750"
+        ]
+      },
+      "compatibility_conditions": [
+        "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+      ],
+      "notes": [
+        "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+      ]
+    },
+    {
+      "id": "shimano-rt-cl750-220",
+      "kind": "brake_rotor",
+      "brand": "Shimano",
+      "name": "RT-CL750 220 mm",
+      "source_ids": [
+        "shimano-rt-cl750"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "rotor_diameter": 220,
+        "rotor_thickness": 2.2
+      },
+      "interfaces": {
+        "rotor_mount": "CENTER LOCK"
+      },
+      "field_sources": {
+        "dimensions_mm.rotor_diameter": [
+          "shimano-rt-cl750"
+        ],
+        "dimensions_mm.rotor_thickness": [
+          "shimano-rt-cl750"
+        ],
+        "interfaces.rotor_mount": [
+          "shimano-rt-cl750"
+        ]
+      },
+      "compatibility_conditions": [
+        "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+      ],
+      "notes": [
+        "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+      ]
     }
   ],
   "curation": {
