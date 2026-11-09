@@ -628,3 +628,33 @@ Studio. Restano la topologia generale e le interfacce costruttive.
 P09 resta disponibile e P83 resta parziale. Il registro delle capacità
 resta a **71/90** e quello dei confronti diretti Pro a **3/90**.
 [Studio tandem](tandem-study.md)
+
+### Griglie della trasmissione e grafi degli studi salvati
+
+La revisione UX della trasmissione usa due griglie a scala fissa per corone
+e pignoni, con preset indipendenti, trascinamento e alternative da tastiera.
+Le dentature e la marcia attiva sono sotto il disegno; le altre regolazioni
+restano nel pannello avanzato. Il contratto del documento e del server MCP
+resta invariato. Le prove includono 50 → 50/42, cronologia, riapertura e
+MCP stdio. Il tocco è emulato via CDP; dispositivi fisici e screen reader
+non sono stati provati. Questo intervento UX non aggiunge una nuova
+operazione alla matrice di parità. [Contratto](drivetrain-assembly.md#uso-da-cli-e-mcp)
+
+I grafi nominali degli studi salvati includono ora il frontale tandem e il
+telaio base bakfiets tramite lo stesso costruttore di connettività del
+telaio. I membri condivisi con i sottografi precedenti sono espliciti.
+Lo step-through include il traverso dichiarato e non un orizzontale assente.
+I confronti CAD aggiunti verificano i piani di costruzione, non nuove
+riaperture in CAD. Studio mostra il frontale tandem in un dettaglio chiuso;
+il nuovo grafo base cargo è disponibile nei dati e via MCP, senza una vista
+dedicata. P81, P82 e P83 restano parziali per topologie e interfacce ancora
+assenti e per i limiti nominali. [Tandem](tandem-study.md) · [Bakfiets](bakfiets-study.md)
+
+L'audit del catalogo distingue famiglie scoperte e priorità future dalle
+referenze consegnate. Il catalogo comprende 26 componenti, 32 tubi e 29
+fonti; le quote commerciali non diventano automaticamente modelli CAD o
+prove di compatibilità. [Catalogo e limiti](../CATALOGO.md)
+
+Il registro delle capacità resta **71/90**; i confronti diretti verificati
+con BikeCAD Pro restano **3/90**. Nessun nuovo confronto BikeCAD è stato
+eseguito per queste modifiche.
