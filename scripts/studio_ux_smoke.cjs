@@ -10399,6 +10399,13 @@ async function run() {
     await waitUntilReady(cargoSteeringPage);
     await exerciseBakfiets(cargoSteeringPage);
     await cargoSteeringPage.close();
+    const cargoDocumentPage = await browser.newPage({viewport:{width:390,height:844}});
+    cargoDocumentPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cargoDocumentPage);
+    await cargoDocumentPage.goto(studioUrl.href);
+    await waitUntilReady(cargoDocumentPage);
+    await exerciseBakfietsStudyDocument(cargoDocumentPage);
+    await cargoDocumentPage.close();
     const tandemPage = await browser.newPage({viewport:{width:390,height:844}});
     tandemPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(tandemPage);
