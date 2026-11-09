@@ -27,7 +27,7 @@ def test_coverage_exposes_missing_quality_and_empty_family():
     frame = next(row for row in result['catalog']['component_kinds'] if row['kind'] == 'frame')
     assert frame['geometry_quality'] == {'unspecified':1}
     dropout = next(row for row in result['catalog']['component_kinds'] if row['kind'] == 'dropout')
-    assert dropout['geometry_quality'] == {'exact_asset':1, 'unspecified':1}
+    assert dropout['geometry_quality'] == {'dimensioned':1, 'exact_asset':1}
     sources = result['catalog']['sources']
     assert sum(row['record_count'] for row in result['catalog']['tube_families']) == result['catalog']['tube_records']
     assert sources['hash_declared'] + sources['hash_missing'] == sources['total']
