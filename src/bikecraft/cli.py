@@ -423,6 +423,7 @@ def _main():
         p=sub.add_parser(name); p.add_argument('job_id')
     sub.add_parser('core-schema',help='Export request and response JSON schemas for contract v1')
     sub.add_parser('schema')
+    sub.add_parser('catalog-coverage', help='Summarize declared catalog and reusable preset coverage')
     sub.add_parser('catalog-schema')
     p=sub.add_parser('catalog-validate'); p.add_argument('path',type=Path)
     sub.add_parser('catalog-manifest', help='Print reproducible catalog and source fingerprints')
@@ -867,6 +868,9 @@ def _main():
         payload=json.loads(args.spec.read_text())
         result=(native_runtime.run('assembly.solve',{'document':payload}) if args.command=='assembly-solve'
                 else asyncio.run(build_assembly(AssemblyDocument.model_validate(payload), miter_joints=args.miter_joint)))
+    elif args.command=='catalog-coverage':
+        from .catalog_coverage import coverage
+        result = coverage()
     elif args.command=='catalog-schema': result=Catalog.model_json_schema()
     elif args.command=='catalog-manifest':
         from .catalog import catalog_manifest

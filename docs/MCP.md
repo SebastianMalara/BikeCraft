@@ -28,6 +28,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | Strumento | Input principale | Risultato |
 |---|---|---|
 | `catalog_search` | query, kind, dimensions, interface, geometry_status opzionali | Record filtrati; compatibilità non valutata |
+| `catalog_coverage` | nessuno | Conteggi dichiarati per tipo, famiglia e provenienza; fonti e compatibilità non verificate |
 | `catalog_validate` | payload catalogo | Validazione schema, unità, ID e riferimenti alle fonti; nessuna installazione |
 | `catalog_sources` | nessuno | Fonti e criteri di cura |
 | `tube_cut` | codice, lunghezza, taglio iniziale, inversione | Stazioni/spessori e volume |

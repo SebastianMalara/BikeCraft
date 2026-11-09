@@ -118,6 +118,13 @@ def project_presets() -> dict:
 
 
 @mcp.tool()
+def catalog_coverage() -> dict:
+    """Summarize declared catalog and preset coverage; do not infer fit or verify sources."""
+    from .catalog_coverage import coverage
+    return coverage()
+
+
+@mcp.tool()
 def component_library() -> dict:
     """List supported reusable parts and generic study presets; no vendor accuracy is implied."""
     return native_runtime.run('component.library', {})

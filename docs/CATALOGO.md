@@ -77,6 +77,24 @@ trova il riferimento Tektro RL726. Lo stesso filtro in MCP usa `query`,
 della leva. Il tipo serve alla ricerca nel catalogo e non genera
 un componente dell’assieme. [Fonte Tektro CY2026, p. 50](https://www.tektro.com/upload/Product/CY2026%20-%20Tektro.pdf#page=50)
 
+## Riepilogo della copertura dichiarata
+
+`bikecraft catalog-coverage` e il tool MCP `catalog_coverage` restituiscono lo
+stesso rapporto JSON deterministico. Il catalogo delle fonti elenca i tipi di
+componente presenti, il numero di record per qualità geometrica dichiarata,
+quelli con conflitti e il numero di fonti con o senza hash. I record senza
+qualità sono `unspecified`; non vengono promossi automaticamente. I tubi sono
+conteggiati separatamente per famiglia, senza attribuire loro quei livelli.
+
+La libreria riutilizzabile elenca invece tutte le sue famiglie registrate,
+destinazioni, numero di preset, livelli geometrici e basi dell'evidenza per
+parametro; una famiglia senza preset resta visibile con conteggio zero. I due
+registri usano classificazioni diverse: il rapporto non li abbina né pretende
+di elencare tutte le famiglie possibili. Un hash dichiarato non significa che i
+byte della fonte siano stati verificati. Livelli, evidenza e asset sono dati
+dichiarati, non certificazioni di geometria, montaggio o compatibilità fisica.
+Per verificare i byte delle fonti usa la procedura sotto.
+
 ## Aggiornamento riproducibile
 
 Preparare un catalogo JSON candidato, registrando solo hash di file di fonte
