@@ -213,6 +213,8 @@ Per togliere l’orizzontale o aggiungere tubi a un telaio, passa `changes.topol
 
 `project_tandem` risolve due postazioni e i circuiti di sincronizzazione e trasmissione finale. Accetta il progetto di riferimento e una configurazione facoltativa separata. [Parametri, CLI e limiti](specs/tandem-study.md#cli-e-mcp)
 
+`tandem_build` usa lo stesso progetto e la stessa configurazione per creare un modello CAD nominale dei tubi. Restituisce gli artefatti SolidCraft e STEP separati dal progetto. [Contratto e limiti](specs/tandem-study.md#studio-cad-nominale)
+
 `project_power_unit` calcola ingombri, riferimenti e scostamenti dei punti dichiarati. `power_unit_build` genera il modello di studio in SolidCraft e STEP. Entrambi accettano il progetto e una configurazione facoltativa. [Parametri ed esempio](specs/power-unit-study.md#cli-mcp-e-cad)
 
 ### Tolleranze degli appoggi

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const {chromium} = require('playwright');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const header = Buffer.from('BikeCraft share v1\n');
@@ -67,7 +68,7 @@ async function exercise(page, context) {
   await rejected(bytes,key.toString('base64url').slice(0,42)+'!');
   await rejected(Buffer.alloc(header.length+12+16+512001),key.toString('base64url'));
   const invalidProject={schema_version:999,geometry:{name:'Invalid project'}};
-  await setFile(seal(invalidProject,key,nonce));await input.fill(key.toString('base64url'));
+  await setFile(seal(invalidProject,key,crypto.randomBytes(12)));await input.fill(key.toString('base64url'));
   const [invalidConfirm]=await Promise.all([page.waitForEvent('dialog'),action.press('Enter')]);
   await invalidConfirm.accept();
   await page.locator('#share-error').waitFor({state:'visible'});
@@ -90,19 +91,30 @@ async function exercise(page, context) {
 }
 async function main(){
   if (process.env.BIKECRAFT_SHARE_ZOOM === '1') {
-    const context=await chromium.launchPersistentContext(process.env.BIKECRAFT_SHARE_PROFILE || '/tmp/bikecraft-share-zoom',
+    const customProfile = process.env.BIKECRAFT_SHARE_PROFILE;
+    const profile = customProfile || fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-share-zoom-'));
+    const context=await chromium.launchPersistentContext(profile,
       {channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',viewport:null,args:['--window-size=1440,1000'],acceptDownloads:true});
     try {
       const page=context.pages()[0] || await context.newPage();
       await page.goto('chrome://settings/');
       await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');
+      await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(1));
+      await page.goto(base);
+      const baseline=await page.evaluate(()=>({width:innerWidth,dpr:devicePixelRatio}));
+      await page.goto('chrome://settings/');
+      await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');
       await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));
       await page.goto(base);
       const dimensions=await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio}));
-      assert.equal(dimensions.width,720);assert.equal(dimensions.dpr,2);
+      assert.ok(Math.abs(dimensions.width*2-baseline.width)<=2);
+      assert.equal(dimensions.dpr,baseline.dpr*2);
       await exercise(page,context);
       console.log('Encrypted sharing passed actual Chrome 200% zoom:',JSON.stringify(dimensions));
-    } finally {await context.close();}
+    } finally {
+      await context.close();
+      if (!customProfile) fs.rmSync(profile,{recursive:true,force:true});
+    }
     return;
   }
   const channel = process.env.BIKECRAFT_BROWSER_CHANNEL;

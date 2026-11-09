@@ -46,6 +46,12 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 
 - **#11**. Il CAD della posa salvata esporta cilindri e archi pieni per le guaine nominali risolte. Verificati 15 corpi per cinque guaine, riapertura nativa e STEP e aggiornamento del diametro da una revisione CAD. Rimangono separati il movimento campionato, la continuità e le collisioni. [Contratto](cable-routing.md#cad-e-interoperabilit%C3%A0)
 
+- **#3**. Un testimone strettamente interno a due sezioni nominali non locali identifica la sovrapposizione della parete di un fodero circolare 3D. Studio mostra le due stazioni sul fodero selezionato. Spessore minimo e validità del loft CAD generico restano da verificare. [Contratto](rear-triangle.md)
+- **#6**. Il preset generico del deragliatore posteriore riusa gabbia e pulegge conservando posa, marcia e passo catena. La verifica geometrica rifiuta le circonferenze primitive che si toccano o si sovrappongono. [Contratto](component-library.md)
+- **#11**. L’accesso ai boss può confrontare la capsula utensile dichiarata con orizzontale, obliquo e sterzo nominali. Il tubo che ospita il boss è escluso. [Contratto](accessory-mounts.md#accesso-nominale-ai-boss)
+- **#20**. CLI e MCP esportano uno studio CAD tandem con due scatole movimento e tubi separati. Verificati volumi, ingombri e riapertura. Giunzioni, carro reale e costruibilità richiedono verifiche ulteriori. [Contratto](tandem-study.md#studio-cad-nominale)
+- **#21**. Studio, CLI e MCP scambiano offline copie cifrate con chiave separata. Account, collegamenti remoti e revoca dei permessi restano aperti. [Contratto](project-archive.md#condivisione-privata-offline)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
