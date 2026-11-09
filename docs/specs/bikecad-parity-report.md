@@ -70,6 +70,7 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#38**. La verifica locale può anticipare il browser conservando tutti i controlli e la stessa condizione di pubblicazione. [Procedura](../planning/LOCAL-VERIFICATION.md)
 - **#14**. CLI e MCP possono verificare nello stesso studio la corona nominale rispetto allo yoke STEP fornito e i giri completi delle pedivelle rispetto ai foderi bassi espliciti nel CAD. Il caso verificato riguarda quote e datumi dichiarati. [Contratto](../harnesses/project-tasks.md)
 - **#38**. La wheel installata confronta il PDF A4 della stessa sgolatura su CLI, tool MCP e WASM nel browser offline. Verificato anche il rifiuto della giunzione non valida. [Prove](core-wasm-studio.md)
+- **#18**. Il visore CAD misura la distanza fra due vertici estremi della mesh visualizzata e mostra coordinate e differenze X, Y e Z. La misura è approssimata e si riferisce alla revisione indicata. [Flusso](studio-ux.md#misura-approssimata-sulla-mesh-cad)
 
 ## Stato per famiglia
 

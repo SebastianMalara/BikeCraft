@@ -96,3 +96,8 @@ In Studio il limite continuo compare sotto il riepilogo di ciascuna guaina,
 separato dall’inviluppo campionato. I minimi e i massimi sono arrotondati
 verso l’esterno al decimo di millimetro. I limiti restano visibili anche
 quando nessuna posa campionata è fattibile.
+
+La prova CAD opzionale ricrea la posa a 17,25° con una rotazione quaternionica
+dei waypoint. Verifica che i limiti misurati di tutti i 15 corpi delle cinque
+guaine, dopo riapertura SolidCraft e STEP, rientrino nel parallelepipedo continuo.
+[Prova CAD fuori griglia](../../tests/test_cables.py)

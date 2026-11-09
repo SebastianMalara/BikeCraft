@@ -906,14 +906,14 @@ Nell'anteprima CAD, **Distanza tra vertici** parte chiuso. Due selettori da
 tastiera scelgono fra i sei vertici della mesh con coordinate X/Y/Z minime
 e massime; in caso di parità è usato il primo vertice effettivamente presente
 nei triangoli. Il risultato mostra le due coordinate, le differenze e la distanza
-3D, tutte in millimetri. Sono coordinate della mesh visualizzata della revisione
-CAD indicata, non riferimenti del progetto attualmente aperto: la mesh e il
-risultato sono approssimati e non sostituiscono una quota CAD esatta. La
-selezione è temporanea; chiudendo o ricaricando l'anteprima viene azzerata.
+3D, tutte in millimetri. Le coordinate appartengono alla mesh approssimata
+della revisione CAD indicata. La selezione è temporanea e si azzera alla
+chiusura o al ricaricamento dell’anteprima.
 
 Verificati riprova dopo errore di caricamento, apertura e ritorno del focus da
 tastiera, risultato e azzeramento alla riapertura anche con progetto modificato,
-desktop e 390 px. La
-prova porta il focus al selettore e cambia l'opzione via automazione del browser;
-non verifica l'interazione con il menu nativo tramite screen reader. Verificato
-anche Chrome con zoom effettivo al 200% e viewport CSS di 720 px, senza overflow.
+desktop e 390 px. La prova porta il focus al selettore da tastiera e cambia
+l’opzione via automazione del browser. Restano la selezione da tastiera nel
+menu nativo e la prova con screen reader. Verificato Chrome con zoom effettivo
+al 200% e viewport CSS di 720 px. Una prova separata su un job SolidCraft reale
+confronta la distanza visualizzata con le coordinate dei vertici nell’OBJ.

@@ -186,3 +186,52 @@ async def test_five_nominal_housings_are_reopened_in_solidcraft_and_step(tmp_pat
     assert names <= step_names
     native_names = {row['body'] for row in validation['native_roundtrip']['body_checks'] if row['passed']}
     assert names <= native_names
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
+async def test_five_off_grid_housings_fit_the_continuous_envelope(tmp_path):
+    from bikecraft.assembly import AssemblyDocument
+    from bikecraft.solidcraft import build_assembly
+
+    payload = json.loads(Path('examples/cable-steering-study.json').read_text())['payload']
+    analysis = native_runtime.run('project.cable_steering', payload)
+    document, config = payload['document'], payload['configuration']
+    angle_deg = 17.25
+    assert all(angle_deg != pose['angle_deg'] for route in analysis['routes'] for pose in route['poses'])
+    origin, axis = analysis['axis_origin_mm'], analysis['axis']
+    half = math.radians(angle_deg / 2)
+    imaginary = [component * math.sin(half) for component in axis]
+
+    def cross(a, b):
+        return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
+
+    # Use quaternion rotation to place the off-grid pose independently of the sweep.
+    for route in document['cables']['routes']:
+        for index in config['moving_waypoints'][route['id']]:
+            local = sub(route['waypoints'][index-1], origin)
+            tangent = cross(imaginary, local)
+            radial = cross(imaginary, tangent)
+            route['waypoints'][index-1] = [
+                origin[i] + local[i] + 2*(math.cos(half)*tangent[i] + radial[i]) for i in range(3)
+            ]
+
+    build = await build_assembly(AssemblyDocument.model_validate(document), root=tmp_path)
+    folder = Path(build['directory'])
+    validation = json.loads((folder/'validation.json').read_text())
+    limits = {row['id']:row['continuous_outer_envelope_mm'] for row in analysis['routes']}
+    routes = validation['cable_housing']['routes']
+    assert len(routes) == 5
+    assert all(row['status'] == 'modeled' and len(row['bodies']) == 3 for row in routes)
+    for mode in ('native', 'step'):
+        measurements = json.loads((folder/f'{mode}-measurements.json').read_text())
+        boxes = {body['name']:body['bbox'] for body in measurements['bodies']}
+        names = {row['body']:row['step_body'] for row in validation[f'{mode}_roundtrip']['body_checks']
+                 if row['passed']}
+        for route in routes:
+            outer = limits[route['id']]
+            for body in route['bodies']:
+                actual = boxes[names[body]]
+                assert all(lo <= bound for lo,bound in zip(outer['min'],actual['min']))
+                assert all(bound <= hi for bound,hi in zip(actual['max'],outer['max']))
