@@ -258,6 +258,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             }
             model_error(models::frame_spec(&Value::Object(frame)))?;
         }
+        "rear_rack" => {
+            let rack: crate::rack::RearRack = parse(value["parameters"].clone())?;
+            model_error(rack.validate())?;
+        }
         "fender" => {
             let fenders: crate::fenders::Fenders = parse(json!({"front":value["parameters"]}))?;
             model_error(fenders.validate())?;
@@ -368,6 +372,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
     let name = row["family"].as_str().unwrap();
     let data = if name == "wheel" {
         &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
+    } else if name == "rear_rack" {
+        &document["rack"]
     } else if name == "fender" {
         &document["fenders"][slot.strip_prefix("fender_").unwrap()]
     } else if name == "frame_pump" {
@@ -569,6 +575,11 @@ pub fn apply(
     }
     let family = preset["family"].as_str().unwrap();
     let g = group(family);
+    if family == "rear_rack" && doc["rack"].is_null() {
+        warnings.push(
+            "Added generic rack installation assumptions; mounting dimensions require review.",
+        );
+    }
     if family == "fender" && doc["fenders"][slot.strip_prefix("fender_").unwrap()].is_null() {
         warnings.push(
             "Added generic fender installation assumptions; mounting dimensions require review.",
@@ -630,10 +641,12 @@ pub fn apply(
     } else if family == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "frame_pump" && family != "fender" {
+    } else if family != "frame_pump" && family != "fender" && family != "rear_rack" {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "fender" {
+    doc = if family == "rear_rack" {
+        assembly::set_rack(&doc, &Value::Object(component.clone()), resources)?
+    } else if family == "fender" {
         assembly::set_fenders(
             &doc,
             &json!({(slot.strip_prefix("fender_").unwrap()): component.clone()}),
@@ -673,6 +686,9 @@ pub fn apply(
     }
     if family == "fender" {
         warnings.push("Generic fender shell only; mounting and compatibility are not verified.");
+    }
+    if family == "rear_rack" {
+        warnings.push("Generic rack envelope only; mounting, load capacity and compatibility are not verified.");
     }
     if family == "crankset" || family == "cassette" {
         warnings.push("Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.");

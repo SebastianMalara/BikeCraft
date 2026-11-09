@@ -200,6 +200,20 @@
         "thickness_mm"
       ],
       "generator_version": "fenders-0.1.0"
+    },
+    {
+      "family": "rear_rack",
+      "label": "Portapacchi posteriore",
+      "slots": [
+        "rear_rack"
+      ],
+      "parameter_fields": [
+        "deck_length_mm",
+        "deck_width_mm",
+        "deck_thickness_mm",
+        "rod_diameter_mm"
+      ],
+      "generator_version": "rack-0.1.0"
     }
   ],
   "presets": [
@@ -1091,6 +1105,43 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rear-rack",
+      "revision": 1,
+      "name": "Portapacchi posteriore generico",
+      "family": "rear_rack",
+      "generator_version": "rack-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "deck_length_mm": 300.0,
+        "deck_width_mm": 125.0,
+        "deck_thickness_mm": 6.0,
+        "rod_diameter_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/deck_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/deck_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/deck_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/rod_diameter_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."

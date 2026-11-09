@@ -262,6 +262,18 @@ def main():
     short_pump['parameters']['travel_mm'] = 10
     add('library-pump-incompatible-compression', 'component.apply',
         {'document':pump_document, 'slot':'frame_pump', 'preset':short_pump})
+    rack_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rear-rack')
+    installed_rack = execute({'contract_version':1, 'operation':'assembly.rack', 'payload':{
+        'document':road, 'changes':{'deck_height_mm':400, 'deck_offset_mm':-60, 'deck_pitch_deg':7,
+                                   'upper_fraction':.4, 'lower_reference':'axle'}}})
+    if not installed_rack['ok']:
+        raise RuntimeError('Rack installation witness could not be created')
+    add('library-rack-preserve-installation', 'component.apply',
+        {'document':installed_rack['result']['document'], 'slot':'rear_rack', 'preset':rack_preset})
+    invalid_rack = copy.deepcopy(rack_preset)
+    invalid_rack['parameters']['deck_width_mm'] = 50
+    add('library-rack-invalid-width', 'component.apply',
+        {'document':installed_rack['result']['document'], 'slot':'rear_rack', 'preset':invalid_rack})
     fender_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-fender')
     installed_fender = execute({'contract_version':1, 'operation':'assembly.fenders', 'payload':{
         'document':road, 'changes':{'rear':{'start_deg':-15, 'sweep_deg':90, 'gap_mm':7,

@@ -4,7 +4,7 @@ import {localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear"]);
+const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -20,12 +20,15 @@ const fields = new Set([
   "rear_tire_height", "rear_tire_width", "brakes", "rotor_diameter_mm", "rotor_thickness_mm", "track_width_mm",
   "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
+  "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
   "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Added generic rack installation assumptions; mounting dimensions require review.", "library.warning.rackDefaults"],
+  ["Generic rack envelope only; mounting, load capacity and compatibility are not verified.", "library.warning.rack"],
   ["Added generic fender installation assumptions; mounting dimensions require review.", "library.warning.fenderDefaults"],
   ["Generic fender shell only; mounting and compatibility are not verified.", "library.warning.fender"],
   ["Added generic pump installation assumptions; mounting dimensions require review.", "library.warning.pumpDefaults"],
@@ -42,6 +45,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Rear rack support needs a nonzero length.", "library.error.rackSupport"],
   ["front fender stay must meet the shell within its angular span.", "library.error.fenderStay"],
   ["rear fender stay must meet the shell within its angular span.", "library.error.fenderStay"],
   ["Pump compression must fit its travel and leave at least 80 mm of length.", "pump.strokeError"],

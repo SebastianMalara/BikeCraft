@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 13
+    assert len(families) == 14
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -184,5 +184,32 @@ async def test_fender_preset_roundtrip_through_cli_and_mcp(tmp_path):
     project = tmp_path/'project.json'; project.write_text(json.dumps(target))
     preset_path = tmp_path/'fender.json'; preset_path.write_text(json.dumps(item))
     result = cli('component-apply', project, preset_path, '--slot', 'fender_rear', '--document')
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == doc
+
+
+@pytest.mark.asyncio
+async def test_rack_preset_roundtrip_through_cli_and_mcp(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,
+                           args=['-m', 'bikecraft.server'], env=env)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            async def call(name, payload):
+                result = await session.call_tool(name, payload)
+                assert not result.isError, result
+                return decode_result(result)
+            item = next(p for p in (await call('component_library', {}))['presets'] if p['family'] == 'rear_rack')
+            frame = (await call('project_new', {'preset':'road'}))['document']
+            target = (await call('assembly_rack', {'document':frame, 'changes':{
+                'deck_height_mm':400,'deck_offset_mm':-60,'upper_fraction':.4,'lower_reference':'axle'}}))['document']
+            applied = await call('component_preset_apply', {'document':target,'slot':'rear_rack','preset':item})
+            doc = applied['document']
+            for key in ('deck_height_mm','deck_offset_mm','upper_fraction','lower_reference'):
+                assert doc['rack'][key] == target['rack'][key]
+            assert (await call('component_presets_inspect', {'document':doc}))['bindings'][0]['status']=='matching'
+    project = tmp_path/'project.json'; project.write_text(json.dumps(target))
+    preset_path = tmp_path/'rack.json'; preset_path.write_text(json.dumps(item))
+    result = cli('component-apply', project, preset_path, '--slot', 'rear_rack', '--document')
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == doc

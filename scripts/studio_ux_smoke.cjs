@@ -7512,6 +7512,41 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseRackLibrary(page) {
+  const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
+  const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
+  const {wheels} = JSON.parse(await fs.readFile(path.join(fixtures, 'assembly_flat.json')));
+  const rack = {deck_length_mm:260,deck_width_mm:110,deck_height_mm:400,deck_offset_mm:-60,
+    deck_pitch_deg:7,upper_fraction:.4,upper_outboard_mm:8,lower_reference:'axle',
+    lower_radius_mm:20,lower_angle_deg:100,lower_outboard_mm:6};
+  const input = page.locator('#file');
+  const original = await editAndReadPreview(page, () => input.setInputFiles({name:'portapacchi.json',
+    mimeType:'application/json',buffer:Buffer.from(JSON.stringify({assembly_version:1,frame,wheels,rack}))}));
+  await openPanel(page, 'panel-project', 'Enter');
+  await page.locator('#open-component-library').press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('rear_rack');
+  assert.equal(await dialog.locator('#library-slot-label').isVisible(),false);
+  await dialog.locator('#library-preset').selectOption(JSON.stringify(['generic-rear-rack',1]));
+  await dialog.getByRole('button',{name:'Verifica applicazione'}).press('Enter');
+  const apply=dialog.getByRole('button',{name:'Applica al progetto'}); await apply.waitFor();
+  await dialog.getByText('Inviluppo generico del portapacchi. Verifica montaggio, portata e compatibilità sul componente.',{exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(), /Larghezza piattaforma/);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  await assertNoHorizontalOverflow(page);
+  const mounted=await editAndReadPreview(page,()=>apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  for(const key of ['deck_height_mm','deck_offset_mm','deck_pitch_deg','upper_fraction','upper_outboard_mm',
+    'lower_reference','lower_radius_mm','lower_angle_deg','lower_outboard_mm'])
+    assert.deepEqual(mounted.document.rack[key],original.document.rack[key]);
+  assert.equal(mounted.document.rack.deck_width_mm,125);
+  assert.equal(mounted.document.component_presets.rear_rack.id,'generic-rear-rack');
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened=await editAndReadPreview(page,async()=>input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseFenderLibrary(page) {
   const fixtures = path.resolve(__dirname, '../tests/fixtures/core_contract/v1');
   const frame = JSON.parse(await fs.readFile(path.join(fixtures, 'road.json')));
@@ -9287,6 +9322,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const rackLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    rackLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(rackLibraryPage);
+    await rackLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(rackLibraryPage);
+    await exerciseRackLibrary(rackLibraryPage);
+    await rackLibraryPage.close();
     const fenderLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     fenderLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(fenderLibraryPage);

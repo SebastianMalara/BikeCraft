@@ -340,3 +340,58 @@ def test_fender_preset_defaults_and_invalid_geometry(engine):
         call(engine,'component.validate',{'preset':bad},ok=False)
         call(engine,'component.apply',{'document':source,'slot':'fender_front','preset':bad},ok=False)
         assert source==before
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rack_preset_preserves_installation_and_evidence(engine):
+    target=call(engine,'assembly.rack',{'document':frame(),'changes':{
+        'deck_length_mm':260,'deck_width_mm':110,'deck_height_mm':400,'deck_offset_mm':-60,
+        'deck_pitch_deg':7,'upper_fraction':.4,'upper_outboard_mm':8,'lower_reference':'axle',
+        'lower_radius_mm':20,'lower_angle_deg':100,'lower_outboard_mm':6}})['document']
+    before=copy.deepcopy(target); item=preset('rear_rack')
+    item['evidence']['/parameters/deck_width_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':target,'slot':'rear_rack','preset':item})
+    assert target==before
+    doc=result['document']; rack=doc['rack']
+    for field in ('deck_height_mm','deck_offset_mm','deck_pitch_deg','upper_fraction','upper_outboard_mm',
+                  'lower_reference','lower_radius_mm','lower_angle_deg','lower_outboard_mm'):
+        assert rack[field]==target['rack'][field]
+    assert {key:rack[key] for key in item['parameters']}==item['parameters']
+    assert 'Generic rack envelope only; mounting, load capacity and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'rear_rack','id':'copy','name':'Copy'})['preset']
+    assert extracted['evidence']['/parameters/deck_width_mm']['reference']=='caliper'
+    changed=call(engine,'assembly.rack',{'document':doc,'changes':{'deck_width_mm':130}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':changed,'slot':'rear_rack','id':'changed','name':'Changed'})['preset']
+    assert extracted['evidence']['/parameters/deck_width_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':changed})['document']['component_presets']==changed['component_presets']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rack_preset_defaults_invalid_and_zero_support_rollback(engine):
+    import math
+    item=preset('rear_rack'); source=frame(); before=copy.deepcopy(source)
+    result=call(engine,'component.apply',{'document':source,'slot':'rear_rack','preset':item})
+    assert source==before
+    assert 'Added generic rack installation assumptions; mounting dimensions require review.' in result['warnings']
+    for changes in ({'deck_length_mm':100},{'deck_width_mm':True},{'deck_thickness_mm':26},{'rod_diameter_mm':4}):
+        bad=copy.deepcopy(item); bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+        call(engine,'component.apply',{'document':source,'slot':'rear_rack','preset':bad},ok=False)
+        assert source==before
+    # Construct a valid installation with a 125 mm deck. A different valid
+    # deck width makes the left upper support endpoints coincide exactly.
+    installed=call(engine,'assembly.rack',{'document':source,'changes':{}})['document']
+    solved=call(engine,'assembly.solve',{'document':installed})
+    axle=solved['wheels']['rear']['center_mm']; upper=solved['rack']['anchors']['left']['upper_mm']
+    theta=math.radians(solved['geometry']['ground_pitch_deg']); dx=upper[0]-.33*300-axle[0]
+    dz=upper[2]+3-axle[2]
+    pose={'deck_pitch_deg':math.degrees(theta),'deck_offset_mm':math.cos(theta)*dx-math.sin(theta)*dz,
+          'deck_height_mm':math.sin(theta)*dx+math.cos(theta)*dz}
+    installed=call(engine,'assembly.rack',{'document':installed,'changes':pose})['document']
+    frozen=copy.deepcopy(installed); bad=copy.deepcopy(item); bad['parameters']['deck_width_mm']=2*upper[1]
+    call(engine,'component.validate',{'preset':bad})
+    errors=call(engine,'component.apply',{'document':installed,'slot':'rear_rack','preset':bad},ok=False)
+    assert any('nonzero length' in error['message'] for error in errors)
+    assert installed==frozen
