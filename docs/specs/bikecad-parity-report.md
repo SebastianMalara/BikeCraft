@@ -11,6 +11,11 @@ la capacità è parziale. Le voci pianificate restano separate dalle funzioni
 disponibili. Il confronto diretto con Pro arricchisce l’evidenza quando è
 possibile. L’accettazione tecnica delle issue segue i loro criteri.
 
+Il [registro funzionale delle 90 operazioni](bikecad-capability-ledger-v1.md)
+documenta **71 disponibili (78,9%)**, **17 parziali** e **2 pianificate**
+sulla revisione `3c1959b`. Il conteggio si riferisce alle voci della roadmap
+e alle prove BikeCraft collegate.
+
 Sul [campione documentato di 46 scenari](progress-scorecard.md#come-leggere-la-tabella),
 **41** risultano verificati nel dominio BikeCraft e **5** parziali nel
 perimetro indicato. I canali e i limiti sono espliciti per
