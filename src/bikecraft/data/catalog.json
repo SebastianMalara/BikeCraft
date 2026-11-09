@@ -110,6 +110,16 @@
       "filename": "mdbc_fm_clearance_check_en_20220928.pdf",
       "page_numbering": "PDF page 1 of 2",
       "redistribution": "Manufacturer drawing cited by link; no source PDF or CAD bundled"
+    },
+    {
+      "id": "hope-pro5-straight-pull-pcd",
+      "title": "Hope Pro 5 Straight Pull: Spoke Hole PCD + Offsets, page 1",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.hopetech.com/_repository/1/documents/Pro5_PCD_Straight_Pull.pdf#page=1",
+      "sha256": "e1b8cbc8b7383e85d47264c5c61aaf9422c24d0676fe2d2813362e7100708b75",
+      "filename": "Pro5_PCD_Straight_Pull.pdf",
+      "page_numbering": "PDF page 1 of 1",
+      "redistribution": "Manufacturer drawing cited by link; no source PDF or CAD bundled"
     }
   ],
   "tubes": [
@@ -1049,6 +1059,44 @@
       ],
       "compatibility_conditions": [
         "Consult the manufacturer clearance sheet and current installation documentation for the specific frame, fork, rotor, adapter and caliper version."
+      ]
+    },
+    {
+      "id": "hope-pro5-front-100-cl-sp",
+      "kind": "hub",
+      "brand": "Hope",
+      "name": "PRO5 Front 100 CL SP",
+      "source_ids": [
+        "hope-pro5-straight-pull-pcd"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "spoke_hole_pcd_lhs_nds": 46,
+        "spoke_hole_pcd_rhs_ds": 46,
+        "flange_offset_lhs_nds": 21,
+        "flange_offset_rhs_ds": 33
+      },
+      "field_sources": {
+        "dimensions_mm.spoke_hole_pcd_lhs_nds": [
+          "hope-pro5-straight-pull-pcd"
+        ],
+        "dimensions_mm.spoke_hole_pcd_rhs_ds": [
+          "hope-pro5-straight-pull-pcd"
+        ],
+        "dimensions_mm.flange_offset_lhs_nds": [
+          "hope-pro5-straight-pull-pcd"
+        ],
+        "dimensions_mm.flange_offset_rhs_ds": [
+          "hope-pro5-straight-pull-pcd"
+        ]
+      },
+      "notes": [
+        "Hope straight-pull chart: offsets are measured from the hub centre line to the corresponding flange, left and right as marked in the drawing. Dimensions are for the named Front 100 CL SP row only. The chart has no printed revision; this reference pins the reviewed PDF by SHA-256.",
+        "No complete envelope, spoke fit, axle fit or compatibility is established by these dimensions."
+      ],
+      "compatibility_conditions": [
+        "Consult the manufacturer for the exact configuration, spokes, axle, rotor, fork and installation."
       ]
     }
   ],

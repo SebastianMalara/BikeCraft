@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=14,tubes=23,sources=14)
+    assert catalog_validate(data)==dict(valid=True,components=15,tubes=23,sources=15)
     data['components'].clear()
-    assert len(load_catalog()['components'])==14
+    assert len(load_catalog()['components'])==15
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -152,3 +152,24 @@ async def test_growtac_equal_clearance_reference_cli_mcp():
     assert source['url'].endswith('20220928.pdf#page=1')
     assert source['sha256']=='8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e'
     assert search('EQUAL Flat Mount',dimensions=[DimensionFilter(name='mount_hole_spacing',unit='mm',minimum=35)])==[]
+
+
+@pytest.mark.asyncio
+async def test_hope_pro5_front_spoke_dimensions_cli_mcp():
+    dim={'name':'flange_offset_lhs_nds','unit':'mm','minimum':21,'maximum':21}
+    filters={'query':'PRO5 Front 100 CL SP','kind':'hub','geometry_quality':'dimensioned','dimensions':[dim]}
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','PRO5 Front 100 CL SP','--kind','hub','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read,write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            report=decode_result(await session.call_tool('catalog_search',filters))
+            sources=decode_result(await session.call_tool('catalog_sources',{}))['sources']
+    assert report['compatibility']=='not_evaluated' and report['records']==cli
+    row,=cli
+    assert row['dimensions_mm']=={'spoke_hole_pcd_lhs_nds':46,'spoke_hole_pcd_rhs_ds':46,'flange_offset_lhs_nds':21,'flange_offset_rhs_ds':33}
+    assert all(ids==['hope-pro5-straight-pull-pcd'] for ids in row['field_sources'].values())
+    assert 'asset' not in row and 'envelope_mm' not in row
+    source,=[x for x in sources if x['id'] in row['source_ids']]
+    assert source['sha256']=='e1b8cbc8b7383e85d47264c5c61aaf9422c24d0676fe2d2813362e7100708b75'
+    assert search('PRO5 Front 100 CL SP',dimensions=[DimensionFilter(name='flange_offset_lhs_nds',unit='mm',minimum=22)])==[]
