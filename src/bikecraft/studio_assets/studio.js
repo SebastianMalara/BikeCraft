@@ -853,8 +853,17 @@ miterEntry.addEventListener("click", () => {
     option.toggleAttribute("data-curved", segment?.kind === "arc");
   }
   miterBridgeJoints.hidden = miterBridgeJoints.disabled = bridgeOptions.every(option => option.disabled);
-  if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) miterJoint.value = "top_head";
+  const topology = lastResult.effective_geometry.topology;
+  for (const option of miterJoint.querySelectorAll('option[value^="top_"]')) option.disabled = Boolean(topology?.omit_top_tube);
+  for (const option of miterJoint.querySelectorAll('option[value^="down_"]')) option.disabled = Boolean(topology?.omit_down_tube);
+  for (const choice of miterChoices.filter(choice => /^(top|down)_/.test(choice.value))) {
+    choice.disabled = choice.value.startsWith("top_") ? Boolean(topology?.omit_top_tube) : Boolean(topology?.omit_down_tube);
+  }
   miterRearJoints.hidden = miterRearJoints.disabled = !hasRear;
+  if ((!hasRear && isRearMiter()) || miterJoint.selectedOptions[0]?.disabled) {
+    const available = [...miterJoint.options].find(option => !option.disabled && !option.parentElement.disabled);
+    miterJoint.value = available?.value ?? "";
+  }
   miterRearBuildChoices.hidden = !hasRear;
   for (const choice of miterRearBuildChoices.querySelectorAll("input")) {
     const atDropout = choice.value.endsWith("_dropout");
@@ -1235,7 +1244,7 @@ for (const [component, entries] of frontEndGroups) {
     const suspensionHelp = document.createElement("p");
     suspensionHelp.id = "front-end-fork-suspension-help";
     bindMessage(suspensionHelp, "front.suspensionHelp");
-    suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry);
+    suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry, forkTravel.unavailable);
     details.append(fit, advanced, suspension);
   }
   if (component === "handlebar") {
@@ -2665,7 +2674,9 @@ function syncTubeInspector(reset = false) {
   }
   const top = tubeMember.querySelector('option[value="top_tube"]');
   top.disabled = Boolean(lastResult?.effective_geometry.topology?.omit_top_tube);
-  if (top.disabled && tubeMember.value === "top_tube") tubeMember.value = "down_tube";
+  const down = tubeMember.querySelector('option[value="down_tube"]');
+  down.disabled = Boolean(lastResult?.effective_geometry.topology?.omit_down_tube);
+  if (tubeMember.selectedOptions[0]?.disabled) tubeMember.value = !down.disabled ? "down_tube" : "seat_tube";
   const role = tubeMember.value;
   seatSleeve.sync(role === "seat_tube", lastResult, reset);
   const override = tubeOverride(role);
@@ -3101,7 +3112,8 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  miterEntry.disabled = !ready;
+  miterEntry.disabled = !ready || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
+    Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
   for (const tab of document.querySelectorAll("[data-view]")) {
     tab.disabled = locked || Boolean(drag) || (tab.dataset.view === "cockpit" && !documentState?.front_end);
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));

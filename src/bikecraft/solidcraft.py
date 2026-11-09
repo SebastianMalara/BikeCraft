@@ -190,9 +190,9 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
     cmds=[]
     # Master centreline sketch stays as a readable reference in the native document.
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
-    paths=[('head',[p['head_bottom'],p['head_top']]),
-           ('down',[p['bb'],p['down_head_joint']]),('seat',geometry['seat_path']),
-           ]
+    paths=[('head',[p['head_bottom'],p['head_top']]), ('seat',geometry['seat_path'])]
+    if 'down_tube' in geometry['tubes']:
+        paths.insert(1, ('down',[p['bb'],p['down_head_joint']]))
     if include_rear:
         paths.extend([('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])])
     if 'top_tube' in geometry['tubes']:

@@ -83,7 +83,7 @@ def solve(spec: FrameSpec):
     tubing={}
     for name,start,end,assignment in [("top_tube",top_seat,points["top_head_joint"],spec.top_tube),
                                        ("down_tube",points["bb"],points["down_head_joint"],spec.down_tube)]:
-        if name == "top_tube" and not spec.has_top_tube:
+        if (name == "top_tube" and not spec.has_top_tube) or (name == "down_tube" and not spec.has_down_tube):
             continue
         length=norm(sub(end,start))
         if name in spec.tube_overrides:
@@ -177,6 +177,8 @@ def solve(spec: FrameSpec):
         if straight and extent > math.dist(st, points['bb']) + 1e-8:
             raise ValueError('Seat sleeves overlap on the straight seat tube')
     if tubing: result['tubing']=tubing
+    if not spec.has_down_tube:
+        result['theoretical_datums'] = ['down_head_joint']
     if not spec.has_top_tube:
         points['top_seat_joint'] = top_seat
     if spec.topology and spec.topology.extra_tubes:

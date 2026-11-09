@@ -155,7 +155,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
       tableRow(memberLabels[row.id] ? text(memberLabels[row.id]) : row.id,
         [row.center_to_center_mm, row.developed_length_mm, row.stock.length_mm].map(number))));
     member.replaceChildren(...rows.map(row => new Option(memberLabels[row.id] ? text(memberLabels[row.id]) : row.id, row.id)));
-    member.value = rows.some(row => row.id === previous) ? previous : "down_tube";
+    member.value = rows.some(row => row.id === previous) ? previous : (rows.find(row => row.id === "down_tube")?.id ?? rows[0]?.id ?? "");
     showMember();
     find("fixture-results").hidden = false;
     find("cutlist-results").hidden = false;

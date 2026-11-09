@@ -7829,6 +7829,68 @@ async function exerciseBbShellTopology(page) {
   assert.equal(await entry.evaluate(el => document.activeElement === el), true);
 }
 
+async function exerciseOptionalDownTube(page) {
+  const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail = page.locator('#topology-details');
+  if (!await detail.evaluate(el => el.open)) await detail.locator('summary').press('Enter');
+  const entry = detail.getByRole('button',{name:'Configura topologia'});
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
+  await dialog.getByRole('button',{name:'Aggiungi tubo'}).press('Enter');
+  const remove = dialog.getByRole('checkbox',{name:'Rimuovi il tubo obliquo standard'});
+  await remove.press('Space');
+  const end = dialog.getByLabel('Attacco finale');
+  assert.equal(await end.locator('option[value="down_tube"]').evaluate(option => option.disabled), true);
+  const apply = dialog.getByRole('button',{name:'Applica topologia'});
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'due tubi presenti e diversi'}).waitFor();
+  await end.selectOption('head_tube');
+  await assertNoHorizontalOverflow(page);
+  const edited = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(edited.effective_geometry.topology.omit_down_tube, true);
+  assert.equal(edited.effective_geometry.topology.extra_tubes[0].end.tube, 'head_tube');
+  assert.equal(await page.locator('#drawing [data-tube="down_tube"]').count(), 0);
+  assert.equal(await page.locator('#tube-member option[value="down_tube"]').evaluate(option => option.disabled), true);
+  await detail.getByText(/Obliquo rimosso/).waitFor();
+  await page.locator('#open-miter').press('Enter');
+  const miter = page.locator('#miter-dialog');
+  await miter.waitFor();
+  assert.equal(await miter.locator('#miter-joint option[value="down_head"]').evaluate(option => option.disabled), true);
+  await page.locator('#close-miter').press('Enter');
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.locator('#open-steering').press('Enter');
+  const steering = page.locator('#steering-dialog');
+  await steering.waitFor();
+  assert.equal(await steering.locator('#steering-analysis option[value="front"]').evaluate(option => option.disabled), true);
+  assert.equal(await steering.locator('#steering-down-unavailable').isVisible(), true);
+  await steering.locator('#steering-close').press('Enter');
+  await openPanel(page,'panel-tubes','Enter');
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.equal(await page.locator('#drawing [data-tube="down_tube"]').count(), 1);
+  await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await file.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'no-down.json',mimeType:'application/json',buffer}));
+  assert.equal(await page.locator('#drawing [data-tube="down_tube"]').count(), 0);
+  await openPanel(page,'panel-tubes','Enter');
+  await entry.press('Enter');
+  assert.equal(await remove.isChecked(), true);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(el => document.activeElement === el), true);
+  await openPanel(page,'panel-cockpit','Enter');
+  await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
+  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  await page.getByText('Tipo e sospensione', {exact:true}).press('Space');
+  await editAndReadPreview(page, () => page.getByLabel('Tipo di forcella').selectOption('suspension'));
+  assert.equal(await page.locator('#open-fork-travel').isDisabled(), true);
+  assert.equal(await page.locator('#fork-travel-unavailable').isVisible(), true);
+  assert.match(await page.locator('#fork-travel-unavailable').textContent(), /richiede il tubo obliquo/);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseChainedTopology(page) {
   await page.evaluate(() => localStorage.setItem('bikecraft:preferences:v1',
     JSON.stringify({preferences_version:1, ui_language:'de'})));
@@ -9813,6 +9875,13 @@ async function run() {
     await waitUntilReady(bbTopologyPage);
     await exerciseBbShellTopology(bbTopologyPage);
     await bbTopologyPage.close();
+    const openDownPage = await browser.newPage({viewport:{width:390,height:844}});
+    openDownPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(openDownPage);
+    await openDownPage.goto(studioUrl.href);
+    await waitUntilReady(openDownPage);
+    await exerciseOptionalDownTube(openDownPage);
+    await openDownPage.close();
     const chainedTopologyPage = await browser.newPage({viewport:{width:390,height:844}});
     chainedTopologyPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(chainedTopologyPage);

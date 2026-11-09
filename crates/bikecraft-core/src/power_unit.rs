@@ -236,10 +236,16 @@ fn clearances(
     for (role, radius) in [
         (
             "down_tube",
-            frame["tubes"]["down_tube"]["stock"]["od"].as_f64().unwrap() / 2.,
+            frame["tubes"]["down_tube"]["stock"]["od"]
+                .as_f64()
+                .unwrap_or(0.)
+                / 2.,
         ),
         ("seat_tube", spec.seat_od / 2.),
     ] {
+        if role == "down_tube" && !spec.has_down_tube() {
+            continue;
+        }
         rows.insert(
             role.into(),
             tube_clearance(prism, role, radius, frame, spec)?,

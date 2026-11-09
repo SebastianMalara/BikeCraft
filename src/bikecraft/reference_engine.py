@@ -303,6 +303,9 @@ def _dispatch(operation, payload):
         from .appearance import Appearance
         doc = load_project(payload.document)
         look = Appearance.model_validate(payload.appearance)
+        frame = doc.frame if hasattr(doc, 'frame') else doc
+        if not frame.geometry.has_down_tube and any(mark.tube == 'down_tube' for mark in look.marks):
+            raise ValueError('The standard down tube is absent from this topology')
         if isinstance(doc, AssemblyDocument):
             doc = doc.model_copy(update={'frame':doc.frame.model_copy(update={'appearance':look})})
         else:

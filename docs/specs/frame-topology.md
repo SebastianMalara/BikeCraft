@@ -1,6 +1,6 @@
 # Topologia del telaio e tubi aggiuntivi
 
-In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare il tubo orizzontale standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite, anche se curvo. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
+In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite, anche se curvo. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
 
 Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per dimostrare che l’ordine dei membri non governa la risoluzione. [Progetto concatenato](../../examples/chained-reinforcement-study.json)
 
@@ -21,7 +21,7 @@ L’assenza dell’orizzontale lascia disponibili le quote e i riferimenti teori
 
 ## Automazione e salvataggio
 
-Il campo facoltativo `geometry.topology` conserva `omit_top_tube` e `extra_tubes`. Ogni tubo ha un identificatore stabile, due attacchi `{tube, fraction}`, `diameter_mm` e `wall_mm`. Le frazioni del documento vanno da 0 a 1. Su un assieme il campo risiede in `frame.geometry`.
+Il campo facoltativo `geometry.topology` conserva `omit_top_tube`, `omit_down_tube` facoltativo e `extra_tubes`. Ogni tubo ha un identificatore stabile, due attacchi `{tube, fraction}`, `diameter_mm` e `wall_mm`. Le frazioni del documento vanno da 0 a 1. Su un assieme il campo risiede in `frame.geometry`.
 
 Passa `changes: {topology: …}` a `project_geometry` via MCP. `changes: {topology: null}` ripristina la configurazione standard. Il comando CLI `geometry` usa la stessa operazione. Gli ospiti aggiuntivi si indicano con il loro ID. I nomi degli ospiti standard sono riservati e i membri vengono risolti dopo i loro ospiti. Il documento e i risultati mantengono l’ordine di inserimento. Un attacco a un tubo assente, un ciclo, due punti coincidenti o uno spessore incompatibile fanno fallire la modifica senza sostituire il progetto valido. Il blocco telaio si applica anche alla topologia.
 
@@ -56,3 +56,24 @@ cavi distinti; conserva orizzontale e obliquo. Le due aste possono intersecare
 altri corpi e non sono sgolate o saldate. Non è un telaio beam né una verifica
 strutturale o di costruibilità. Il grafo non è ancora generico e la rimozione
 dell'obliquo resta da implementare. [Prove](../../tests/test_frame_topology.py)
+
+### Telaio senza obliquo standard
+
+[Questo studio](../../examples/no-downtube-study.json) rimuove il corpo
+standard dell'obliquo e aggiunge due tubi cavi tra scatola movimento e
+piantone. In Studio attiva **Rimuovi il tubo obliquo standard** nella
+configurazione della topologia. CLI e MCP usano `omit_down_tube: true` in
+`geometry.topology`; il valore assente mantiene il comportamento precedente.
+La modifica è atomica: un tubo aggiuntivo, accessorio o guida che usa
+l'obliquo come ospite deve prima essere riposizionato o rimosso. Il blocco
+telaio protegge anche questa modifica.
+
+`down_head_joint` rimane un riferimento **teorico** per le quote salvate ed è
+identificato in `theoretical_datums` nei risultati di geometria,
+ma l'obliquo non è un tubo risolto, non entra nel CAD, nel disegno o nella
+distinta e le sue sgolature sono indisponibili. Una borsa a contorno automatico
+richiede i tubi del triangolo; per il telaio aperto serve un contorno esplicito.
+Le analisi che richiedono specificamente l'obliquo rifiutano la richiesta.
+I rinforzi della fixture sono grezzi che possono intersecare altri corpi;
+non sono verificate giunzioni, accessibilità, resistenza o costruibilità.
+Non è un telaio beam né un grafo generale completo.

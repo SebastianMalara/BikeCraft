@@ -91,7 +91,10 @@ impl Appearance {
     ) -> CoreResult<Vec<ResolvedMark<'_>>> {
         self.marks
             .iter()
-            .filter(|mark| mark.tube != "top_tube" || spec.has_top_tube())
+            .filter(|mark| {
+                (mark.tube != "top_tube" || spec.has_top_tube())
+                    && (mark.tube != "down_tube" || spec.has_down_tube())
+            })
             .map(|mark| {
                 let host = Host::for_tube(&mark.tube, geometry, spec, &Value::Null)?;
                 let sample = host.sample(host.length() * mark.station_pct / 100.)?;
@@ -188,6 +191,13 @@ pub fn apply(document: &Value, appearance: &Value) -> CoreResult<Value> {
     } else {
         &mut normalized
     };
+    if frame["geometry"]["topology"]["omit_down_tube"] == true
+        && look.marks.iter().any(|m| m.tube == "down_tube")
+    {
+        return Err(CoreError::geometry(
+            "The standard down tube is absent from this topology",
+        ));
+    }
     if look.is_empty() {
         frame.as_object_mut().unwrap().remove("appearance");
     } else {

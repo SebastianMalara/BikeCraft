@@ -1223,6 +1223,7 @@
       <option value="front" data-l10n="steering.front">Forcella, pneumatico e tubo obliquo</option>
       <option value="mounted" data-l10n="steering.mounted">Mani e leve rispetto a telaio e borracce</option>
     </select>
+    <p id="steering-down-unavailable" data-l10n="topology.requiresDown" hidden>Questo studio richiede il tubo obliquo standard.</p>
     <details id="steering-mounted-inputs" class="advanced-controls" hidden>
       <summary data-l10n="steering.mountedInputs">Quote di mani e leve</summary>
       <p id="steering-mounted-help" data-l10n="steering.mountedInputHelp">Lascia vuoto il raggio della mano per escluderla. La sfera è centrata sul punto di presa del cockpit. Attiva la leva per dichiararne l’ingombro.</p>
@@ -2466,6 +2467,7 @@
       <p data-l10n="topology.help">Posiziona tubi dritti lungo gli assi dei tubi ospiti. Gli attacchi vanno dallo 0% all’inizio al 100% alla fine.</p>
       <fieldset id="topology-controls">
         <label data-l10n="topology.omit" class="topology-toggle"><input type="checkbox" name="omit"> Rimuovi il tubo orizzontale standard</label>
+        <label data-l10n="topology.omitDown" class="topology-toggle"><input type="checkbox" name="omit_down"> Rimuovi il tubo obliquo standard</label>
         <div id="topology-members"></div>
         <button type="button" id="add-extra-tube" data-l10n="topology.add">Aggiungi tubo</button>
       </fieldset>

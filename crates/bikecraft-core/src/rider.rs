@@ -317,10 +317,21 @@ fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
             .map(|name| xz(&points[*name]))
             .collect::<CoreResult<Vec<_>>>()
     };
-    let mut paths = vec![
-        path(&["head_top", "head_bottom", "bb", "rear_axle", "seat_top"])?,
-        path(&["head_bottom", "fork_crown", "front_axle"])?,
-    ];
+    let mut paths = if geometry["tubes"]["down_tube"].is_object() {
+        vec![path(&[
+            "head_top",
+            "head_bottom",
+            "bb",
+            "rear_axle",
+            "seat_top",
+        ])?]
+    } else {
+        vec![
+            path(&["head_top", "head_bottom"])?,
+            path(&["bb", "rear_axle", "seat_top"])?,
+        ]
+    };
+    paths.push(path(&["head_bottom", "fork_crown", "front_axle"])?);
     if !omit_top_tube {
         paths.push(path(&["top_head_joint", "seat_top"])?);
     }

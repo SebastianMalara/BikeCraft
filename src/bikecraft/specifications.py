@@ -75,6 +75,8 @@ class SpecDocument(StrictModel):
 
     @model_validator(mode='after')
     def complete_evidence(self):
+        if not self.geometry.has_down_tube and any(mark.tube == 'down_tube' for mark in self.appearance.marks):
+            raise ValueError('The standard down tube is absent from this topology')
         unknown=set(self.evidence)-set(FrameSpec.model_fields)
         if unknown: raise ValueError(f'Evidence references unknown fields: {sorted(unknown)}')
         # Copy first: never mutate an evidence mapping owned by the caller.

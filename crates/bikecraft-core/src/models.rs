@@ -169,6 +169,13 @@ impl FrameSpec {
             .is_some_and(|topology| topology.omit_top_tube)
     }
 
+    pub fn has_down_tube(&self) -> bool {
+        !self
+            .topology
+            .as_ref()
+            .is_some_and(|topology| topology.omit_down_tube)
+    }
+
     pub fn validate(&self) -> CoreResult<()> {
         for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
             .into_iter()

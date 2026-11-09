@@ -390,3 +390,212 @@ async def test_bb_shell_host_mcp_and_cli():
         solved = decode_result(response)
         assert solved['ok']
         assert [p['start'][1] for p in solved['result']['extra_tubes']] == pytest.approx([-34,34])
+
+
+NO_DOWN = FIXTURE.with_name('no-downtube-study.json')
+
+
+def test_removed_down_tube_preserves_theoretical_datums_and_resolves_graph():
+    document = json.loads(NO_DOWN.read_text())
+    spec = FrameSpec.model_validate(document)
+    py = solve(spec)
+    native = native_runtime.run('frame.solve', {'document':document})
+    assert 'down_tube' not in py['tubes'] and 'down_tube' not in native['tubes']
+    assert 'top_tube' in py['tubes'] and len(py['extra_tubes']) == 2
+    assert py['points']['down_head_joint'] == pytest.approx(native['points']['down_head_joint'])
+    assert py['theoretical_datums'] == native['theoretical_datums'] == ['down_head_joint']
+    assert py['points']['down_head_joint'] != py['points']['head_bottom']
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    for view in ('side','top'):
+        svg = draw_frame(spec, view)
+        assert 'data-tube="down_tube"' not in svg
+        assert 'data-extra-tube="contrafforte-destro"' in svg
+    plan = compile_frame(spec)
+    assert not any(cmd['params'].get('body_name') == 'down_tube' for cmd in plan['commands'])
+    assert not any('down0' in cmd['params'].get('ids',[]) for cmd in plan['commands'])
+    report = native_runtime.run('frame.workshop', {'document':document})
+    assert 'down_tube' not in [row['id'] for row in report['cutlist']['members']]
+    with pytest.raises(native_runtime.NativeCoreError, match='down tube is absent'):
+        native_runtime.run('frame.miter', {'document':document,'joint':'down_head'})
+    assert native_runtime.run('frame.miter', {'document':document,'joint':'top_head'})
+    old = json.loads(FIXTURE.read_text())
+    normalized = native_runtime.run('document.normalize', {'document':old})['document']
+    assert 'omit_down_tube' not in normalized['geometry']['topology']
+
+
+def test_down_tube_removal_rejects_referenced_extra_tube_and_locked_frame():
+    document = json.loads(BRACED_DIAMOND.read_text())
+    original = copy.deepcopy(document)
+    topology = copy.deepcopy(document['topology'])
+    topology['omit_down_tube'] = True
+    with pytest.raises(ValueError, match='available host'):
+        FrameSpec.model_validate({**document, 'topology':topology})
+    with pytest.raises(native_runtime.NativeCoreError, match='available host'):
+        native_runtime.run('project.geometry', {'document':document,'changes':{'topology':topology}})
+    assert document == original
+    locked = native_runtime.run('project.geometry', {'document':document,'constraints':{'frame_locked':True}})['document']
+    with pytest.raises(native_runtime.NativeCoreError, match='[Ll]ocked'):
+        native_runtime.run('project.geometry', {'document':locked,'changes':{'topology':{'omit_down_tube':True}}})
+
+
+def test_down_tube_removal_rejects_mounted_accessory_atomically():
+    document = json.loads(Path('tests/fixtures/core_contract/v1/assembly_flat.json').read_text())
+    mounted = native_runtime.run('assembly.accessories', {'document':document,'mounts':[
+        {'id':'water','tube':'down_tube','equipment':'bosses'}]})['document']
+    original = copy.deepcopy(mounted)
+    with pytest.raises(native_runtime.NativeCoreError, match='down tube is absent'):
+        native_runtime.run('project.geometry', {'document':mounted,
+            'changes':{'topology':{'omit_down_tube':True,'extra_tubes':[]}}})
+    assert mounted == original
+    cleared = native_runtime.run('assembly.accessories', {'document':mounted,'mounts':[]})['document']
+    revised = native_runtime.run('project.geometry', {'document':cleared,
+        'changes':{'topology':{'omit_down_tube':True,'extra_tubes':[]}}})['document']
+    assert 'down_tube' not in native_runtime.run('assembly.solve', {'document':revised})['geometry']['tubes']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_removed_down_tube_cad_native_and_step_roundtrip(tmp_path):
+    spec = FrameSpec.model_validate_json(NO_DOWN.read_text())
+    result = await build_frame(spec, root=tmp_path)
+    folder = Path(result['directory'])
+    bodies = json.loads((folder/'semantic-map.json').read_text())['bodies']
+    assert 'down_tube' not in bodies
+    assert {'top_tube','extra_tube_contrafforte_destro','extra_tube_contrafforte_sinistro'} <= bodies.keys()
+    validation = json.loads((folder/'validation.json').read_text())
+    for stage in ('native_roundtrip','step_roundtrip'):
+        names = {row['body'] for row in validation[stage]['body_checks'] if row['closed'] and row['passed']}
+        assert 'down_tube' not in names
+        assert {'top_tube','extra_tube_contrafforte_destro','extra_tube_contrafforte_sinistro'} <= names
+
+
+@pytest.mark.parametrize('engine', ['reference','native'])
+def test_no_down_tube_absent_hosts_and_optional_bag_by_engine(engine):
+    from bikecraft import reference_engine
+    execute = reference_engine.execute if engine == 'reference' else native_runtime.execute
+    def call(op, payload):
+        return execute({'contract_version':1,'operation':op,'payload':payload})
+    frame = json.loads(NO_DOWN.read_text())
+    for op, payload in [
+        ('assembly.accessories', {'document':frame,'mounts':[{'id':'water','tube':'down_tube'}]}),
+        ('assembly.cables', {'document':frame,'changes':{'guides':[{'id':'cable','tube':'down_tube'}]}}),
+    ]:
+        response = call(op,payload)
+        assert not response['ok'] and 'down tube is absent' in response['errors'][0]['message'], response
+    auto = call('assembly.cargo', {'document':frame,'changes':{'frame_bag':{}}})
+    assert not auto['ok'] and 'custom frame bag outline' in auto['errors'][0]['message']
+    bag = call('assembly.cargo', {'document':frame,'changes':{'frame_bag':{'outline_mm':[[75,145],[145,275],[-10,280]]}}})
+    assert bag['ok'], bag
+    solved = call('assembly.solve', {'document':bag['result']['document']})
+    assert solved['ok'], solved
+    assert 'down_tube' not in solved['result']['cargo']['frame_bag']['clearance']
+
+
+def test_missing_down_tube_front_studies_fail_without_geometry():
+    document = json.loads(NO_DOWN.read_text())
+    mounted = native_runtime.run('assembly.front_end', {'document':document, 'changes':{
+        'suspension':{'travel_mm':100, 'compression_mm':20}}})['document']
+    for operation, extra in [('project.steering', {'analysis':'front'}), ('project.fork_travel', {})]:
+        result = native_runtime.execute({'contract_version':1,'operation':operation,'payload':{'document':mounted,**extra}})
+        assert not result['ok'] and 'result' not in result
+        assert 'requires a present down tube' in result['errors'][0]['message']
+    no_battery = native_runtime.run('project.power_unit', {'document':document, 'configuration':{'battery_mount':'none'}})
+    assert 'down_tube' not in no_battery['clearance']['housing']
+    with pytest.raises(native_runtime.NativeCoreError, match='down tube is absent'):
+        native_runtime.run('project.power_unit', {'document':document, 'configuration':{'battery_mount':'downtube_outer'}})
+
+
+@pytest.mark.asyncio
+async def test_down_tube_edit_cli_mcp_and_reference_transaction(tmp_path):
+    from bikecraft import reference_engine
+    source = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    topology = json.loads(NO_DOWN.read_text())['topology']
+    changes = {'topology':topology}
+    request = {'contract_version':1,'operation':'project.geometry','payload':{'document':source,'changes':changes}}
+    reference = reference_engine.execute(request)
+    assert reference['ok'], reference
+    env = {**os.environ, 'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    file = tmp_path/'road.json'
+    file.write_text(json.dumps(source))
+    cli = subprocess.run([sys.executable,'-m','bikecraft.cli','geometry',str(file),'--changes',json.dumps(changes)],
+                         env=env,text=True,capture_output=True,check=True)
+    document = json.loads(cli.stdout)
+    assert document == reference['result']['document']
+    assert document['geometry']['topology']['omit_down_tube'] is True
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('project_geometry', {'document':source,'changes':changes})
+        assert not response.isError
+        assert decode_result(response)['document'] == document
+        removed = await session.call_tool('project_geometry', {'document':document,'changes':{'topology':None}})
+        assert not removed.isError
+        restored = decode_result(removed)['document']
+        assert 'topology' not in restored['geometry']
+
+
+@pytest.mark.parametrize('engine', ['reference','native'])
+def test_down_tube_decal_and_cable_attachments_prevent_removal(engine):
+    from bikecraft import reference_engine
+    execute = reference_engine.execute if engine == 'reference' else native_runtime.execute
+    def call(operation,payload):
+        return execute({'contract_version':1,'operation':operation,'payload':payload})
+    road = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    look = json.loads(Path('examples/appearance-study.json').read_text())
+    for attach, payload in [('project.appearance',{'document':road,'appearance':look}),
+                            ('assembly.cables',{'document':road,'changes':{'guides':[{'id':'cable','tube':'down_tube'}]}})]:
+        made = call(attach,payload)
+        assert made['ok'], made
+        document = made['result']['document']
+        original = copy.deepcopy(document)
+        denied = call('project.geometry', {'document':document,'changes':{'topology':{'omit_down_tube':True}}})
+        assert not denied['ok'] and 'down tube is absent' in denied['errors'][0]['message'], denied
+        assert document == original
+    absent = json.loads(NO_DOWN.read_text())
+    rejected = call('project.appearance', {'document':absent,'appearance':look})
+    assert not rejected['ok'] and 'down tube is absent' in rejected['errors'][0]['message'], rejected
+
+
+def test_both_main_tubes_can_be_absent_without_inventing_material():
+    document = json.loads(NO_DOWN.read_text())
+    document['topology']['omit_top_tube'] = True
+    for op in ('frame.solve','studio.preview','frame.workshop'):
+        payload = {'document':document}
+        if op == 'studio.preview': payload['view'] = 'side'
+        result = native_runtime.run(op,payload)
+        if op == 'frame.solve':
+            assert 'top_tube' not in result['tubes'] and 'down_tube' not in result['tubes']
+            assert {'top_head_joint','top_seat_joint','down_head_joint'} <= result['points'].keys()
+        if op == 'frame.workshop':
+            assert not {'top_tube','down_tube'} & {row['id'] for row in result['cutlist']['members']}
+
+
+@pytest.mark.parametrize('engine', ['reference','native'])
+def test_mounted_steering_does_not_include_absent_down_tube(engine):
+    from bikecraft import reference_engine
+    execute = reference_engine.execute if engine == 'reference' else native_runtime.execute
+    def call(operation,payload):
+        response = execute({'contract_version':1,'operation':operation,'payload':payload})
+        assert response['ok'], response
+        return response['result']
+    frame = json.loads(NO_DOWN.read_text())
+    mounted = call('assembly.front_end', {'document':frame})['document']
+    report = call('project.steering', {'document':mounted,'analysis':'mounted',
+        'mounted_clearance':{'include_frame_tubes':True,'left':{'hand_radius_mm':30}}})
+    assert set(report['mounted_clearances']) == {'hand_left:top_tube','hand_left:head_tube'}
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_down_tube_cad_revision_removes_and_restores_body(tmp_path):
+    raw = json.loads(NO_DOWN.read_text())
+    removed = FrameSpec.model_validate(raw)
+    original = FrameSpec.model_validate({**raw, 'topology':None})
+    first = await build_frame(original, root=tmp_path)
+    second = await build_frame(removed, root=tmp_path, source_bundle=Path(first['directory']))
+    assert 'down_tube' in second['update_summary']['removed']
+    assert 'top_tube' in second['update_summary']['preserved']
+    result = await build_frame(original, root=tmp_path, source_bundle=Path(second['directory']))
+    assert 'down_tube' in result['update_summary']['added']
+    bodies = json.loads((Path(result['directory'])/'semantic-map.json').read_text())['bodies']
+    assert 'down_tube' in bodies

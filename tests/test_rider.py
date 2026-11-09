@@ -160,3 +160,18 @@ def test_playback_context_uses_the_actual_frame_topology():
     step_through = run('project.rider', revised, include_frames=True)
     assert len(step_through['bicycle']['paths_xz_mm']) == len(ordinary['bicycle']['paths_xz_mm']) - 1
     assert len(step_through['cycle']['frames']) == 72
+
+
+def test_playback_does_not_draw_a_removed_down_tube():
+    document = mounted()
+    revised = run('project.geometry', document, changes={'topology':{'omit_down_tube':True}})['document']
+    solved = run('assembly.solve', revised)['geometry']
+    result = run('project.rider', revised, include_frames=True)
+    points = solved['points']
+    head = [points['head_bottom'][0], points['head_bottom'][2]]
+    bb = [points['bb'][0], points['bb'][2]]
+    for path in result['bicycle']['paths_xz_mm']:
+        for a,b in zip(path,path[1:]):
+            assert not (a == pytest.approx(head) and b == pytest.approx(bb))
+            assert not (a == pytest.approx(bb) and b == pytest.approx(head))
+    assert len(result['cycle']['frames']) == 72

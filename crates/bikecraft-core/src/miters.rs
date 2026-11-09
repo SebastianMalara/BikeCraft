@@ -738,6 +738,11 @@ pub(crate) fn study_resolved(
             "The standard top tube is absent from this topology",
         ));
     }
+    if role == "down_tube" && !spec.has_down_tube() {
+        return Err(CoreError::geometry(
+            "The standard down tube is absent from this topology",
+        ));
+    }
     if let Some(ds) = head_diameters {
         if !is_head || ds.iter().any(|d| !(30. ..=90.).contains(d)) {
             return Err(CoreError::validation(

@@ -1,0 +1,41 @@
+{
+  "name": "Studio senza tubo obliquo",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": false,
+    "omit_down_tube": true,
+    "extra_tubes": [
+      {
+        "id": "contrafforte-destro",
+        "start": {
+          "tube": "bb_shell",
+          "fraction": 0.0
+        },
+        "end": {
+          "tube": "seat_tube",
+          "fraction": 0.55
+        },
+        "diameter_mm": 16,
+        "wall_mm": 0.8
+      },
+      {
+        "id": "contrafforte-sinistro",
+        "start": {
+          "tube": "bb_shell",
+          "fraction": 1.0
+        },
+        "end": {
+          "tube": "seat_tube",
+          "fraction": 0.55
+        },
+        "diameter_mm": 16,
+        "wall_mm": 0.8
+      }
+    ]
+  }
+}

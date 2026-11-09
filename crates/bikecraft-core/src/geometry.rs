@@ -140,7 +140,9 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
         ("top_tube", top_seat, top, &spec.top_tube),
         ("down_tube", bb, down, &spec.down_tube),
     ] {
-        if name == "top_tube" && !spec.has_top_tube() {
+        if (name == "top_tube" && !spec.has_top_tube())
+            || (name == "down_tube" && !spec.has_down_tube())
+        {
             continue;
         }
         let length = norm(sub(end, start));
@@ -318,6 +320,9 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     }
     if !tubing.is_empty() {
         result["tubing"] = Value::Object(tubing);
+    }
+    if !spec.has_down_tube() {
+        result["theoretical_datums"] = json!(["down_head_joint"]);
     }
     if !spec.has_top_tube() {
         result["points"]["top_seat_joint"] = json!(top_seat);

@@ -379,6 +379,11 @@ pub(crate) struct FrontStudy {
 }
 impl FrontStudy {
     pub(crate) fn parse(solved: &Value, origin: Vector, axis: Vector) -> CoreResult<Self> {
+        if !solved["geometry"]["tubes"]["down_tube"].is_object() {
+            return Err(CoreError::geometry(
+                "Down tube clearance study requires a present down tube",
+            ));
+        }
         let tube = FixedTube::parse(&solved["geometry"], "down_tube")?;
         let crown = solved["front_end"]["primitives"]
             .as_array()

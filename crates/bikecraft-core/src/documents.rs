@@ -311,6 +311,13 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
     }
     if let Some(value) = p.get("appearance") {
         let look = crate::appearance::read(value)?;
+        if geometry["topology"]["omit_down_tube"] == true
+            && look.marks.iter().any(|m| m.tube == "down_tube")
+        {
+            return Err(CoreError::geometry(
+                "The standard down tube is absent from this topology",
+            ));
+        }
         if !look.is_empty() {
             document["appearance"] = json!(look);
         }

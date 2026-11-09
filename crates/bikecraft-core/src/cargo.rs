@@ -392,7 +392,7 @@ fn resolve_bag(
     let [bb, down, top, seat] = reference;
     let reference = [bb?, down?, top?, seat?].map(|[x, _, z]| [x, z]);
     let auto = bag.outline_mm.is_none();
-    if auto && !spec.has_top_tube() {
+    if auto && (!spec.has_top_tube() || !spec.has_down_tube()) {
         return Err(CoreError::geometry(
             "An open frame requires a custom frame bag outline.",
         ));
@@ -400,7 +400,10 @@ fn resolve_bag(
     let hosts = [
         (
             "down_tube",
-            n(&geometry["tubes"]["down_tube"]["stock"]["od"])? / 2.,
+            geometry["tubes"]["down_tube"]["stock"]["od"]
+                .as_f64()
+                .unwrap_or(0.)
+                / 2.,
         ),
         ("head_tube", spec.head_od.max(spec.head_diameters()[1]) / 2.),
         (
@@ -465,7 +468,9 @@ fn resolve_bag(
     };
     let mut clearance = serde_json::Map::new();
     for (role, radius) in hosts {
-        if role == "top_tube" && !spec.has_top_tube() {
+        if (role == "top_tube" && !spec.has_top_tube())
+            || (role == "down_tube" && !spec.has_down_tube())
+        {
             continue;
         }
         clearance.insert(

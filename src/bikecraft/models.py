@@ -96,6 +96,10 @@ class FrameSpec(StrictModel):
     def has_top_tube(self):
         return self.topology is None or not self.topology.omit_top_tube
 
+    @property
+    def has_down_tube(self):
+        return self.topology is None or not self.topology.omit_down_tube
+
     @model_validator(mode="after")
     def physical(self):
         if self.bb_bore is not None and self.bb_bore >= self.bb_od:

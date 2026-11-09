@@ -270,6 +270,10 @@ export function bindSteering({entry, dialog, currentDocument, language, request,
 
   entry.addEventListener("click", () => {
     snapshot = currentDocument();
+    const missingDown = Boolean((snapshot.frame?.geometry ?? snapshot.geometry)?.topology?.omit_down_tube);
+    analysis.querySelector('option[value="front"]').disabled = missingDown;
+    get("down-unavailable").hidden = !missingDown;
+    if (missingDown && analysis.value === "front") analysis.value = "toe";
     animation.open = mountedInputs.open = false;
     angle.value = 0;
     angle.removeAttribute("aria-invalid");

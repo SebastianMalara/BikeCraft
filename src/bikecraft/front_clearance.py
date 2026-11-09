@@ -155,6 +155,8 @@ class FixedTube:
 
 class FrontClearances:
     def __init__(self, solved, origin, axis):
+        if 'down_tube' not in solved['geometry']['tubes']:
+            raise ValueError('Down tube clearance study requires a present down tube')
         self.tube = FixedTube(solved['geometry'], 'down_tube')
         self.crown = next((p for p in (solved['front_end'] or {}).get('primitives', [])
                            if p['id'] == 'fork_crown'), None)

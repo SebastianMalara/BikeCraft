@@ -28,6 +28,7 @@ def main():
     documents['chained_reinforcement'] = json.loads((ROOT / 'examples/chained-reinforcement-study.json').read_text())
     documents['mixte_study'] = json.loads((ROOT / 'examples/mixte-study.json').read_text())
     documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
+    documents['no_downtube_study'] = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -251,6 +252,11 @@ def main():
     bb_shell = documents['bb_shell_study']
     add('bb-shell-study-wider', 'project.geometry', {'document':bb_shell, 'changes':{'bb_width':100}})
     add('bb-shell-study-workshop', 'frame.workshop', {'document':bb_shell})
+    open_down = documents['no_downtube_study']
+    add('no-down-edit', 'project.geometry', {'document':road, 'changes':{'topology':open_down['topology']}})
+    add('no-down-restore', 'project.geometry', {'document':open_down, 'changes':{'topology':None}})
+    add('no-down-workshop', 'frame.workshop', {'document':open_down})
+    add('no-down-miter-rejected', 'frame.miter', {'document':open_down, 'joint':'down_head'})
     invalid_chain = copy.deepcopy(chained['topology'])
     invalid_chain['extra_tubes'][1]['start']['tube'] = 'rinforzo'
     add('chained-reinforcement-cycle', 'project.geometry', {'document':chained,
@@ -1398,6 +1404,11 @@ def main():
     cleared = by_label['tubing-clear-last']
     if not cleared['ok'] or 'tube_overrides' in cleared['result']['document']['geometry']:
         raise RuntimeError('Clearing the last override must restore the legacy document representation')
+    if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
+            or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
+        raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')
+    if any(row['id'] == 'down_tube' for row in by_label['no-down-workshop']['result']['cutlist']['members']):
+        raise RuntimeError('No-downtube workshop contains removed material')
     radius = by_label['tubing-exact-rounded-radius']
     if radius['ok'] or 'radius' not in radius['errors'][0]['message'].lower():
         raise RuntimeError('A rounded section must reject a bend radius below its exact radial maximum')

@@ -34,6 +34,8 @@ pub struct ExtraTube {
 #[serde(default, deny_unknown_fields)]
 pub struct FrameTopology {
     pub omit_top_tube: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub omit_down_tube: bool,
     pub extra_tubes: Vec<ExtraTube>,
 }
 
@@ -71,6 +73,7 @@ impl FrameTopology {
             for anchor in [&tube.start, &tube.end] {
                 if !(0. ..=1.).contains(&anchor.fraction)
                     || (self.omit_top_tube && anchor.tube == "top_tube")
+                    || (self.omit_down_tube && anchor.tube == "down_tube")
                 {
                     return Err(CoreError::validation(
                         "Extra tube requires an available host and a fraction from 0 to 1",

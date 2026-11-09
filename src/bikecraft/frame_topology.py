@@ -24,6 +24,7 @@ class ExtraTube(StrictModel):
 
 class FrameTopology(StrictModel):
     omit_top_tube: bool = Field(default=False, strict=True)
+    omit_down_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode='after')
@@ -35,7 +36,7 @@ class FrameTopology(StrictModel):
             hosts = {tube.start.tube, tube.end.tube}
             if len(hosts) != 2 or tube.wall_mm * 2 >= tube.diameter_mm:
                 raise ValueError('Invalid extra tube section or identical host tubes')
-            if self.omit_top_tube and 'top_tube' in hosts:
+            if (self.omit_top_tube and 'top_tube' in hosts) or (self.omit_down_tube and 'down_tube' in hosts):
                 raise ValueError('Extra tube requires an available host and a fraction from 0 to 1')
         self.resolution_order()
         return self

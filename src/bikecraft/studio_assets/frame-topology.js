@@ -5,6 +5,7 @@ const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle", "
 export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   const form = dialog.querySelector("form");
   const omit = form.elements.omit;
+  const omitDown = form.elements.omit_down;
   const rows = dialog.querySelector("#topology-members");
   const add = dialog.querySelector("#add-extra-tube");
   const save = dialog.querySelector("#apply-topology");
@@ -54,7 +55,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
       field.replaceChildren();
       for (const host of hosts) {
         const option = localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : host === "bb_shell" ? "topology.bbShellAxis" : "tube.role." + host, host);
-        option.disabled = host === "top_tube" && omit.checked;
+        option.disabled = (host === "top_tube" && omit.checked) || (host === "down_tube" && omitDown.checked);
         field.add(option);
       }
       for (const id of members) {
@@ -100,6 +101,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     if (!ready || dialog.open) return;
     const topology = current();
     omit.checked = Boolean(topology?.omit_top_tube);
+    omitDown.checked = Boolean(topology?.omit_down_tube);
     rows.replaceChildren();
     for (const tube of topology?.extra_tubes ?? []) append(tube);
     showError();
@@ -136,12 +138,13 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     while (used.has("aggiuntivo-" + index)) index++;
     const id = "aggiuntivo-" + index;
     const row = append({id, start: {tube: "seat_tube", fraction: 0.48},
-      end: {tube: "down_tube", fraction: 0.72}, diameter_mm: 28.6, wall_mm: 1});
+      end: {tube: omitDown.checked ? "head_tube" : "down_tube", fraction: 0.72}, diameter_mm: 28.6, wall_mm: 1});
     update();
     row.querySelector("select").focus();
   });
   form.addEventListener("input", () => showError());
   omit.addEventListener("change", update);
+  omitDown.addEventListener("change", update);
   entry.addEventListener("click", () => open());
   cancel.addEventListener("click", close);
   dialog.addEventListener("cancel", event => {
@@ -170,7 +173,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
     busy = true;
     showError();
     update();
-    await apply(omit.checked || extra_tubes.length ? {omit_top_tube: omit.checked, extra_tubes} : null,
+    await apply(omit.checked || omitDown.checked || extra_tubes.length ? {omit_top_tube: omit.checked, ...(omitDown.checked && {omit_down_tube:true}), extra_tubes} : null,
       close, failure => {
         showError(failure.message);
         error.focus();
@@ -186,7 +189,8 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
       const summary = entry.parentElement.querySelector("p");
       const count = topology?.extra_tubes?.length ?? 0;
       bindMessage(summary, "topology.summary", () => ({
-        state:text(topology?.omit_top_tube ? "topology.omitted" : "topology.present"),
+        state:text(topology?.omit_top_tube ? "topology.omitted" : "topology.present") +
+          (topology?.omit_down_tube ? " · " + text("topology.downOmitted") : ""),
         count:plural("topology.extra", count),
       }));
     },

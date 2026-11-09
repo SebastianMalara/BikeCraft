@@ -1,5 +1,5 @@
 import {formatClearanceRange, hull} from "./steering.js";
-import {number, text} from "./i18n.js";
+import {bindMessage, number, text} from "./i18n.js";
 
 const ns = "http://www.w3.org/2000/svg";
 
@@ -54,6 +54,9 @@ function scene(svg, report) {
 }
 
 export function bindForkTravel({entry, dialog, current, request, requestDomain}) {
+  const unavailable = document.createElement("p");
+  unavailable.id = "fork-travel-unavailable";
+  bindMessage(unavailable, "topology.requiresDown");
   const get = (name) => dialog.querySelector("#fork-travel-" + name);
   const slider = get("slider");
   const play = get("play");
@@ -259,6 +262,7 @@ export function bindForkTravel({entry, dialog, current, request, requestDomain})
     if (!entry.disabled) entry.focus();
   });
   return {
+    unavailable,
     setReady(ready) {
       if (dialog.open && domainSnapshot && domainSnapshot !== JSON.stringify(current())) invalidateDomain("forkDomain.projectChanged");
       if (dialog.open && fixedSnapshot && fixedSnapshot !== JSON.stringify(current())) {
@@ -268,7 +272,11 @@ export function bindForkTravel({entry, dialog, current, request, requestDomain})
         status.textContent = text("forkDomain.projectChanged");
       }
       entry.hidden = !current()?.front_end?.suspension;
-      entry.disabled = !ready || entry.hidden;
+      const missingDown = Boolean(current()?.frame?.geometry?.topology?.omit_down_tube);
+      unavailable.hidden = entry.hidden || !missingDown;
+      if (!unavailable.hidden) entry.setAttribute("aria-describedby", unavailable.id);
+      else entry.removeAttribute("aria-describedby");
+      entry.disabled = !ready || entry.hidden || missingDown;
     },
   };
 }
