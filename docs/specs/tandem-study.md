@@ -100,8 +100,9 @@ contatti, saldature e resistenza non sono verificati. Prova senza browser:
 `tests/test_studio_tandem_front_frame_ui.py`; la prova nel browser è `scripts/studio_tandem_front_frame_smoke.cjs`
 (tastiera, stato aperto conservato, assenza del top tube nello step-through, stato
 obsoleto, 1366 e 390 px; `--zoom200` per Chrome al 200%). Richiede un Studio con core WASM
-ricostruito da `351d831` o successivo. Non ancora eseguita; il test con DOM minimale
-non è una prova browser. Se il tandem si
+ricostruito da `351d831` o successivo. Eseguita su Chrome con core WASM costruito
+da `351d831`: 1366 px, 390 px e zoom reale al 200% superati, senza errori di pagina.
+Screen reader non provato. Il test con DOM minimale non è una prova browser. Se il tandem si
 risolve senza grafo, il dettaglio lo indica e gli altri risultati restano
 consultabili. Durante una modifica conserva apertura e focus sul riepilogo
 e mostra un avviso fino al ricalcolo. Il percorso è stato verificato sul
