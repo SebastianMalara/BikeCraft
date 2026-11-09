@@ -49,6 +49,7 @@ export const portuguese = {
   "projectChecks.fender": "Sobreposição com o pneu ({part})",
   "projectChecks.rack": "Sobreposição do porta-bagagens no modelo de estudo",
   "projectChecks.rearGap": "Sobreposição com a roda traseira na vista lateral ({part})",
+  "projectChecks.rearTyre": "Sobreposição com o pneu traseiro no modelo de estudo ({part})",
   "projectChecks.rearDrivetrain": "Sobreposição dos volumes de estudo da escora e da transmissão ({part})",
   "project.newTitle": "Novo projeto",
   "project.newDefault": "Novo quadro",

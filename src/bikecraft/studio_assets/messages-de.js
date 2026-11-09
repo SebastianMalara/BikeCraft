@@ -49,6 +49,7 @@ export const german = {
   "projectChecks.fender": "Überlappung mit dem Reifen ({part})",
   "projectChecks.rack": "Gepäckträger überlappt im Studienmodell",
   "projectChecks.rearGap": "Überlappung mit dem Hinterrad in der Seitenansicht ({part})",
+  "projectChecks.rearTyre": "Überlappung mit dem Hinterreifen im Studienmodell ({part})",
   "projectChecks.rearDrivetrain": "Studienhüllkörper von Strebe und Antrieb überlappen ({part})",
   "project.newTitle": "Neues Projekt",
   "project.newDefault": "Neuer Rahmen",

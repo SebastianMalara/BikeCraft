@@ -1008,3 +1008,23 @@ stessa voce quando è ancora presente. Se la voce sparisce, il focus torna
 al riepilogo o allo stato del progetto quando non restano avvisi. La prova
 riproduce la perdita del focus prima della correzione e verifica i tre
 esiti a 390, 720 e 1366 CSS px e con zoom Chrome effettivo al 200%.
+
+### Sovrapposizioni nominali tra gomma e carro
+
+Quando il rapporto del carro indica una sovrapposizione con il profilo
+nominale della gomma posteriore, il riepilogo mostra una voce per fodero o
+ponticello. Il comando porta da tastiera alla tabella degli ingombri della
+parte selezionata. Gli esiti inconcludenti restano distinti nella tabella.
+CLI e MCP restituiscono `rear_member_tire_overlap` con l’identificativo della
+parte. Il profilo nominale riguarda il modello di studio, senza carichi o
+deformazioni della gomma.
+
+### Contrasto dei campioni segnalati dall’audit
+
+Controllati i colori calcolati dal browser per i campioni segnalati da
+axe-core nei 22 stati a 390 e 1366 CSS px. I testi di aiuto su fondo
+dialogo hanno un rapporto di circa 7,0:1. Testo scuro e sfondo di bottoni,
+tabella e alone della quota BB sono tra 14,2:1 e 15,0:1. Il punto
+decorativo in testata ha un rapporto di 10,9:1 e il testo di stato
+adiacente di 14,4:1. La prova riguarda gli stati e i colori predefiniti
+del campione. [Metodo di calcolo W3C](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)

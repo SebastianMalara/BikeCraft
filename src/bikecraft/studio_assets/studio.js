@@ -3300,8 +3300,12 @@ function syncProjectChecks(result, reset) {
           mountId:subject,
           target:`#accessory-list button[data-mount="${CSS.escape(subject)}"]`,
         }];
+      case "rear_member_tire_overlap":
       case "stay_drivetrain_overlap":
-        return [{label:"projectChecks.rearDrivetrain", part:"rear.part." + subject, stay:subject}];
+        return [{
+          label:kind === "rear_member_tire_overlap" ? "projectChecks.rearTyre" : "projectChecks.rearDrivetrain",
+          part:"rear.part." + subject, stay:subject,
+        }];
       case "rear_wheel_side_overlap":
         return [{label:"projectChecks.rearGap", part:rearGapBodies.get(subject), target:"#field-rear_wheel_gap"}];
       default:

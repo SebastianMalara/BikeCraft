@@ -3155,6 +3155,28 @@ async function exerciseProjectChecks(page) {
   }));
   assert.deepEqual(reopenedCages.document, correctedCages.document);
   assert.equal(await checks.isHidden(), true);
+
+  const tyreFixture = await fs.readFile(path.join(__dirname, '../tests/fixtures/rear_clearance_assumed_29.json'));
+  const tyreProject = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'tyre-clearance.json', mimeType:'application/json', buffer:tyreFixture,
+  }));
+  assert.deepEqual(tyreProject.project_review.findings
+    .filter(({kind}) => kind === 'rear_member_tire_overlap').map(({subject}) => subject),
+    ['chain_left','chain_drive','seat_left','seat_drive']);
+  await review.press('Enter');
+  const warning = checks.getByRole('button', {name:'Sovrapposizione di studio con la gomma posteriore (Fodero basso lato trasmissione)'});
+  await warning.press('Enter');
+  const clearance = page.locator('#rear-clearance-details');
+  assert.equal(await page.locator('#rear-member').inputValue(), 'chain_drive');
+  assert.equal(await clearance.locator('summary').evaluate(el => el === document.activeElement), true);
+  assert.match(await clearance.locator('[data-status=overlap]').textContent(), /Gomma posteriore/i);
+  await openPanel(page, 'panel-wheels', 'Enter');
+  await page.locator('[data-select-wheel=rear]').press('Enter');
+  const tyreWidth = page.locator('[data-wheel-details=rear]').getByRole('spinbutton',{name:'Larghezza gomma',exact:true});
+  const tyreCleared = await editAndReadPreview(page, () => tyreWidth.fill('30'));
+  assert.equal(tyreCleared.project_review.findings.some(({kind}) => kind === 'rear_member_tire_overlap'), false);
+  await review.press('Enter');
+  assert.equal(await warning.isHidden(), true);
   await assertNoHorizontalOverflow(page);
 }
 

@@ -2184,26 +2184,31 @@ fn project_review(preview: &Value) -> Value {
     }
     if let Some(rows) = preview["rear_triangle"]["clearance"]["rows"].as_array() {
         let mut affected = Vec::new();
-        for row in rows {
+        for row in rows.iter().filter(|row| row["status"] == "overlap") {
             let stay = row["stay_id"].as_str().unwrap_or_default();
             let target = row["target_kind"].as_str().unwrap_or_default();
-            if row["status"] == "overlap"
-                && matches!(
-                    stay,
-                    "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
-                )
-                && matches!(
-                    target,
-                    "chainring_pitch_proxy"
-                        | "crank_proxy"
-                        | "crank_sweep"
-                        | "sprocket_outer_envelope"
-                        | "chainring_bolt_sweep"
-                )
-                && !affected.contains(&stay)
-            {
-                affected.push(stay);
-                findings.push(json!({"kind":"stay_drivetrain_overlap","subject":stay}));
+            let is_stay = matches!(
+                stay,
+                "chain_left" | "chain_drive" | "seat_left" | "seat_drive"
+            );
+            let kind = match target {
+                "tire" if is_stay || matches!(stay, "chain_bridge" | "seat_bridge") => {
+                    "rear_member_tire_overlap"
+                }
+                "chainring_pitch_proxy"
+                | "crank_proxy"
+                | "crank_sweep"
+                | "sprocket_outer_envelope"
+                | "chainring_bolt_sweep"
+                    if is_stay =>
+                {
+                    "stay_drivetrain_overlap"
+                }
+                _ => continue,
+            };
+            if !affected.contains(&(kind, stay)) {
+                affected.push((kind, stay));
+                findings.push(json!({"kind":kind,"subject":stay}));
             }
         }
     }
