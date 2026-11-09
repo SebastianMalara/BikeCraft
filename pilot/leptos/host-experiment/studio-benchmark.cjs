@@ -13,6 +13,9 @@ const root = path.resolve(__dirname, '../../..');
 const base = process.env.BIKECRAFT_PILOT_URL || 'http://127.0.0.1:8776';
 const channel = process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium';
 const memory = process.argv.includes('--memory');
+const lower = process.argv.includes('--lower');
+const sleeveKey = lower ? 'seat_sleeve_lower' : 'seat_sleeve';
+const entryId = lower ? 'seat-sleeve-edit-lower' : 'seat-sleeve-edit';
 const samples = Number(process.env.BIKECRAFT_EMBEDDED_SAMPLES || (memory ? 5 : 10));
 if (!Number.isInteger(samples) || samples < 3 || samples > 30) {
   throw new Error('BIKECRAFT_EMBEDDED_SAMPLES must be an integer from 3 to 30');
@@ -69,12 +72,13 @@ async function measure(browser, embedded, sample) {
     const editor_ready_ms = elapsed(startup);
     const initial_memory_bytes = memory ? await measureMemory(page) : null;
     const initial = await snapshot();
+    assert.equal(initial.project.geometry[sleeveKey] ?? null, null, 'initial sleeve must be absent');
     const panel = page.locator('#panel-tubes');
     if (!await panel.evaluate(element => element.open)) await panel.locator(':scope > summary').press('Enter');
     await page.locator('#tube-member').selectOption('seat_tube');
     const sleeve = page.locator('#seat-sleeve-entry');
     if (!await sleeve.evaluate(element => element.open)) await sleeve.locator(':scope > summary').press('Enter');
-    const entry = page.locator('#seat-sleeve-edit');
+    const entry = page.locator('#' + entryId);
     const dialog = page.locator(embedded ? 'dialog:has(#host-sleeve-form)' : '#seat-sleeve-dialog');
     const field = name => dialog.locator('[name="' + name + '"]');
     const apply = dialog.getByRole('button', {name: 'Applica manicotto', exact: true});
@@ -86,8 +90,8 @@ async function measure(browser, embedded, sample) {
     const submit = async () => {
       await apply.press('Enter');
       await dialog.waitFor({state: 'hidden'});
-      await page.waitForFunction(() => window.__sleeveBenchmarkPreview.document.geometry.seat_sleeve?.length_mm === 65);
-      await page.waitForFunction(() => document.activeElement?.id === 'seat-sleeve-edit');
+      await page.waitForFunction(key => window.__sleeveBenchmarkPreview.document.geometry[key]?.length_mm === 65, sleeveKey);
+      await page.waitForFunction(id => document.activeElement?.id === id, entryId);
     };
     const undo = async () => {
       const button = page.locator('#undo-edit:enabled');
@@ -96,7 +100,7 @@ async function measure(browser, embedded, sample) {
         await button.waitFor();
         await button.press('Enter');
       }
-      await page.waitForFunction(() => !window.__sleeveBenchmarkPreview.document.geometry.seat_sleeve);
+      await page.waitForFunction(key => !window.__sleeveBenchmarkPreview.document.geometry[key], sleeveKey);
       await page.locator('#save:enabled').waitFor();
     };
     let start = performance.now();
@@ -107,7 +111,7 @@ async function measure(browser, embedded, sample) {
     await field('setback_mm').fill('300');
     start = performance.now();
     await apply.press('Enter');
-    const alert = dialog.getByRole('alert').filter({hasText: 'restare sopra la piega'});
+    const alert = dialog.getByRole('alert').filter({hasText: lower ? 'restare sotto la piega' : 'restare sopra la piega'});
     await alert.waitFor({state: 'visible'});
     await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert');
     const invalid_ms = elapsed(start);
@@ -181,8 +185,9 @@ async function measure(browser, embedded, sample) {
   }
   const report = {
     mode: memory ? 'memory' : 'timing',
+    sleeve: lower ? 'lower' : 'upper',
     scope: memory ? 'Chromium page and associated workers estimate, not total OS memory. Fresh browser per sample, after ten edit/undo cycles.' :
-      'Local timings include Playwright and rendering, not isolated CPU time. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
+      'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
     conditions: {
       revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
       dirty: !!execFileSync('git', ['status', '--porcelain'], {cwd: root, encoding: 'utf8'}).trim(),
@@ -190,6 +195,8 @@ async function measure(browser, embedded, sample) {
       assets: Object.fromEntries([
         'src/bikecraft/studio_assets/studio.js',
         'src/bikecraft/studio_assets/seat-sleeve.js',
+        'src/bikecraft/studio_assets/core-worker.js',
+        'pilot/leptos/host-experiment/bridge.mjs',
         'src/bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm',
         'pilot/leptos/assets/studio-sleeve-experiment.js',
         'build/leptos-pilot/bikecraft_leptos_pilot_bg.wasm',
@@ -200,7 +207,8 @@ async function measure(browser, embedded, sample) {
     },
     summary, rows,
   };
-  const out = path.join(root, 'build/leptos-pilot', memory ? 'embedded-memory.json' : 'embedded-comparison.json');
+  const suffix = lower ? '-lower' : '';
+  const out = path.join(root, 'build/leptos-pilot', memory ? `embedded-memory${suffix}.json` : `embedded-comparison${suffix}.json`);
   fs.mkdirSync(path.dirname(out), {recursive: true});
   fs.writeFileSync(out, JSON.stringify(report, null, 2) + '\n');
   console.log(out, JSON.stringify(summary));
