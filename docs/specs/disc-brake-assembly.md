@@ -244,6 +244,35 @@ radiali. L’orientamento del gruppo attorno all’asse ruota, il piano di
 accoppiamento laterale, lo spazio pinza/rotore e la compatibilità sono
 oggetto di verifiche distinte. [Prove CAD, CLI e MCP](../../tests/test_is_fork_axle_datum.py)
 
+#### Lettura locale degli assi dal CAD
+
+`bikecraft brake-is-fork-cad-check forcella.step --configuration sram_is_fork_mount --selection selezione.json`
+accetta STEP o SolidCraft fino a 32 MiB. Usa una copia temporanea e riporta l’impronta
+SHA-256, il backend e le identità CAD misurate. Per ogni ruolo `axle`, `upper_hole`,
+`lower_hole`, indica `body` e un `diameter_mm` di selezione, oltre alle due
+incertezze e al campo `evidence` del controllo precedente. Il diametro
+seleziona il cilindro entro ±0,05 mm e resta separato dal confronto delle
+tolleranze SRAM. Se più cilindri hanno lo stesso diametro sullo stesso
+corpo, indica anche il nome della faccia CAD in `face`. Se la selezione
+rimane ambigua, il comando si ferma senza un verdetto.
+
+SolidCraft deve trovare tre assi distinti con superfici cilindriche esatte
+su corpi chiusi. Due sonde temporanee verificano il vuoto interno e il
+materiale circostante nella parte centrale di ogni cilindro. Un cilindro
+esterno pieno viene respinto. Asole, superfici triangolate, sedi aperte
+lateralmente e selezioni che il kernel non può confermare richiedono una
+misura separata. La verifica riguarda la sezione centrale. La continuità
+del foro fino alle facce terminali resta da verificare. Il risultato
+`datums` può essere passato anche al tool MCP di confronto. Il comando
+locale lascia intatto il CAD originale.
+
+Le tre distanze pubblicate nel disegno fissano la forma del triangolo
+asse–fori. Le quote 70 e 50 localizzano invece il centro della zona di
+rispetto pinza Ø60. La tavola non quota un legame angolare fra il triangolo
+e quella zona e non identifica esplicitamente la linea di riferimento
+della quota laterale 7 +1/−0 rispetto all’asse ruota. Il risultato rimane
+circoscritto alle distanze radiali misurate. [SRAM Rev C, p. 129](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=129)
+
 ## Freni a pattino
 
 In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.

@@ -1,5 +1,6 @@
 """Axle-relative IS drawing evidence on explicit CAD bores."""
 import asyncio
+import hashlib
 import json
 import math
 import os
@@ -79,6 +80,7 @@ async def test_is_axle_from_reopened_cad_and_cli_mcp(tmp_path):
     cad = StdioServerParameters(command=executable,
                                args=['mcp', '--headless', '--allow-path', str(tmp_path)])
     arguments = []
+    artifacts = []
     async with stdio_client(cad) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -122,6 +124,17 @@ async def test_is_axle_from_reopened_cad_and_cli_mcp(tmp_path):
                 upper, lower = [axis['point_mm'] for axis in datums[1:]]
                 assert math.hypot(upper[0] - lower[0], upper[2] - lower[2]) == pytest.approx(51)
                 arguments.append(_declarations(*datums))
+                artifacts.append((native, step))
+
+            await call(session, 'new_design', name='Two competing axle candidates')
+            await call(session, 'batch', commands=[
+                command('solid.cylinder', diameter=40, height=4, base=[0, 10, 0],
+                        axis=[0, 1, 0], operation='new', body_name='ambiguous'),
+                *[command('solid.cylinder', diameter=6.2, height=6, base=[x, 9, 0],
+                          axis=[0, 1, 0], operation='cut', targets=['ambiguous']) for x in (-8, 8)],
+            ], verbose=False, rollback=True)
+            ambiguous_file = tmp_path / 'ambiguous.step'
+            await call(session, 'export', path=str(ambiguous_file))
 
     env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
@@ -143,3 +156,44 @@ async def test_is_axle_from_reopened_cad_and_cli_mcp(tmp_path):
                 assert result['status'] == expected
                 assert result['dimensions']['lower']['offset_mm'] == pytest.approx(
                     49.7 if expected == 'within' else 50.7)
+
+    selection = {
+        'axle': {'body': 'axle', 'diameter_mm': 10},
+        'upper_hole': {'body': 'upper', 'diameter_mm': 6.2},
+        'lower_hole': {'body': 'lower', 'diameter_mm': 6.2},
+        'upper_uncertainty_mm': .01, 'lower_uncertainty_mm': .01,
+        'evidence': 'SolidCraft isolated CAD',
+    }
+
+    async def cad_cli(file, request):
+        path = tmp_path / 'selection.json'
+        path.write_text(json.dumps(request))
+        original = file.read_bytes()
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, '-m', 'bikecraft.cli', 'brake-is-fork-cad-check', str(file),
+            '--configuration', CONFIGURATION, '--selection', str(path), env=env,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await process.communicate()
+        assert file.read_bytes() == original
+        return process.returncode, stdout, stderr, hashlib.sha256(original).hexdigest()
+
+    for files, expected in zip(artifacts, ('within', 'outside')):
+        for file in files:
+            code, stdout, stderr, digest = await cad_cli(file, selection)
+            assert code == 0, stderr.decode()
+            result = json.loads(stdout)
+            assert result['status'] == expected
+            assert result['cad_measurement']['sha256'] == digest
+            assert result['cad_measurement']['axes']['lower_hole']['diameter_mm'] == pytest.approx(6.2)
+            assert result['dimensions']['lower']['offset_mm'] == pytest.approx(
+                49.7 if expected == 'within' else 50.7)
+
+    for file, axle, error in (
+        (ambiguous_file, {'body': 'ambiguous', 'diameter_mm': 6.2}, b'found 2'),
+        (artifacts[0][0], {'body': 'axle', 'diameter_mm': 16}, b'verified bore void'),
+    ):
+        code, stdout, stderr, _ = await cad_cli(file, {**selection, 'axle': axle})
+        assert code == 2
+        assert not stdout and error in stderr
+        assert b'Traceback' not in stderr

@@ -362,6 +362,10 @@ def _main():
     p=sub.add_parser('brake-is-fork-axle-check', help='Compare SRAM IS fork bore axes with the wheel axle')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     p.add_argument('--datums', type=Path, help='JSON with measured wheel and bore axes and uncertainty')
+    p=sub.add_parser('brake-is-fork-cad-check', help='Measure selected bore axes in a local CAD file')
+    p.add_argument('cad', type=Path)
+    p.add_argument('--configuration', required=True, choices=('sram_is_fork_mount',))
+    p.add_argument('--selection', required=True, type=Path, help='JSON identifying axle and bore surfaces')
     p=sub.add_parser('brake-post-mount-lateral-check', help='Compare measured SRAM rear Post Mount lateral datum X with the published nominal')
     p.add_argument('--configuration', help='Select sram_rear_post_mount')
     p.add_argument('--hub-standard', help='Select 10x135_qr, 12x142, 12x148_boost or 12x157_super_boost')
@@ -610,6 +614,10 @@ def _main():
         from .brake_evidence import ISForkAxleDatums, is_fork_axle_datum
         datums = ISForkAxleDatums.model_validate_json(args.datums.read_text()) if args.datums is not None else None
         result = is_fork_axle_datum(args.configuration, datums)
+    elif args.command=='brake-is-fork-cad-check':
+        from .is_fork_cad import ISForkCADSelection, is_fork_axle_from_cad
+        selection = ISForkCADSelection.model_validate_json(args.selection.read_text())
+        result = asyncio.run(is_fork_axle_from_cad(args.cad, selection, args.configuration))
     elif args.command=='brake-post-mount-lateral-check':
         from .brake_evidence import post_mount_lateral_datum
         result=post_mount_lateral_datum(args.configuration, args.hub_standard, args.offset_mm,
