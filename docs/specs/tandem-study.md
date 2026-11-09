@@ -56,3 +56,36 @@ solo documenti telaio diamond standard con tubo sella rettilineo, senza sezioni 
 tubi aggiuntivi, manicotti o carro esplicito; le altre forme vengono rifiutate. Il fascicolo
 verifica dimensioni e volumi nominali e la riapertura dei corpi nativi e STEP; non dimostra
 la costruibilità né la compatibilità fisica.
+
+### Documento portabile dello studio CAD
+
+Il [documento tandem di esempio](../../examples/tandem-study-document.json)
+contiene in un solo JSON il telaio v1 normalizzato e tutte le 17 impostazioni
+dello studio. Il formato è distinto dai documenti telaio e assieme: usa
+`study_document_version: 1`, `kind: tandem` e il profilo esplicito
+`cad_profile: nominal-planar-v1`. Questo profilo identifica le sezioni
+ipotizzate descritte sopra; non è un componente commerciale né un progetto
+costruttivo. Il creatore risolve anche i valori predefiniti prima di salvarli;
+un documento riaperto con campi mancanti, sconosciuti o versioni non supportate
+viene rifiutato. I dati, le evidenze e i vincoli del telaio sono conservati.
+
+```sh
+bikecraft tandem-document-create examples/tandem-reference-frame.json \
+  --configuration examples/tandem-two-station-study.json > studio-tandem.json
+bikecraft tandem-document-load studio-tandem.json
+bikecraft tandem-document-solve studio-tandem.json
+bikecraft tandem-document-build studio-tandem.json
+```
+
+L'ultimo comando avvia un job CAD persistente; consultarne lo stato con
+`bikecraft job-status JOB_ID`. I tool MCP corrispondenti sono
+`tandem_document_create`, `tandem_document_load`, `tandem_document_solve` e `tandem_document_build`;
+`build_job_status` verifica l'integrità del job. Il job conserva e verifica
+separatamente il telaio e la configurazione normalizzati insieme all'identità
+del motore; il JSON portabile originale va conservato per riaprire lo studio.
+Non si garantisce identità binaria del CAD generato con motori futuri.
+
+Il formato non estende il salvataggio principale di Studio: la creazione e la
+riapertura di questo documento sono per ora disponibili solo tramite CLI e
+MCP. I limiti nominali del CAD, inclusi foderi semplificati e assenza di
+forcellini, giunzioni, ruote e trasmissione montata, restano invariati.

@@ -422,6 +422,34 @@ async def tandem_build(document: dict, configuration: dict | None = None) -> dic
 
 
 @mcp.tool()
+def tandem_document_create(document: dict, configuration: dict | None = None) -> dict:
+    """Capture a portable nominal tandem study with all resolved settings."""
+    from .tandem_document import create_tandem_document
+    return create_tandem_document(document, configuration).model_dump(mode='json')
+
+
+@mcp.tool()
+def tandem_document_load(study: dict) -> dict:
+    """Validate and normalize a portable tandem document without changing it."""
+    from .tandem_document import load_tandem_document
+    return load_tandem_document(study)[0].model_dump(mode='json')
+
+
+@mcp.tool()
+def tandem_document_solve(study: dict) -> dict:
+    """Validate and solve a portable tandem study without modifying it."""
+    from .tandem_document import load_tandem_document
+    return load_tandem_document(study)[1]
+
+
+@mcp.tool()
+def tandem_document_build(study: dict, idempotency_key: str | None = None) -> dict:
+    """Start a verified persistent CAD job from portable tandem inputs."""
+    from .tandem_document import start_tandem_document_job
+    return start_tandem_document_job(study, idempotency_key=idempotency_key)
+
+
+@mcp.tool()
 def project_tandem(document: dict, configuration: dict | None = None) -> dict:
     """Study two tandem stations, wheelbase and both theoretical chain circuits."""
     payload = {"document": document}

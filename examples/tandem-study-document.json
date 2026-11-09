@@ -1,0 +1,253 @@
+{
+  "study_document_version": 1,
+  "kind": "tandem",
+  "cad_profile": "nominal-planar-v1",
+  "document": {
+    "schema_version": 1,
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "conventions": {
+      "coordinates": "bb_origin_x_forward_y_left_z_up",
+      "seat_angle_reference": "bb_to_seat_top_chord"
+    },
+    "geometry": {
+      "name": "Riferimento sintetico tandem",
+      "reach": 385.0,
+      "stack": 555.0,
+      "head_angle": 73.0,
+      "head_length": 140.0,
+      "seat_angle": 73.5,
+      "seat_length": 500.0,
+      "chainstay": 410.0,
+      "bb_drop": 70.0,
+      "rear_old": 142.0,
+      "bb_width": 68.0,
+      "bb_od": 40.0,
+      "bb_bore": null,
+      "chainstay_layout": "tubular",
+      "head_od": 52.0,
+      "head_id": 44.0,
+      "seat_od": 28.6,
+      "seat_wall": 0.8,
+      "seat_bend_height": 130.0,
+      "seat_bend_offset": 0.0,
+      "top_joint_inset": 25.0,
+      "down_joint_inset": 35.0,
+      "fork_length": 370.0,
+      "fork_offset": 45.0,
+      "lower_headset_stack": 12.0,
+      "front_bsd": 622.0,
+      "front_tire_height": 28.0,
+      "rear_bsd": 622.0,
+      "rear_tire_height": 28.0,
+      "rear_tire_width": 28.0,
+      "top_tube": {
+        "code": "ZONL12670",
+        "trim_start": 15.0,
+        "reverse": false
+      },
+      "down_tube": {
+        "code": "ZONA12750",
+        "trim_start": 10.0,
+        "reverse": false
+      },
+      "source_id": "user-project"
+    },
+    "constraints": {
+      "mode": "reach_stack",
+      "locked_fields": [],
+      "frame_locked": false,
+      "rear_mode": "chainstay",
+      "bb_mode": "bb_drop"
+    },
+    "evidence": {
+      "name": {
+        "basis": "assumed",
+        "reference": null,
+        "note": ""
+      },
+      "reach": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_angle": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "chainstay": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_drop": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_old": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "bb_bore": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "chainstay_layout": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "head_id": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_od": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_wall": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_bend_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "seat_bend_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "top_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "down_joint_inset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "fork_length": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "fork_offset": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "lower_headset_stack": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "front_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "front_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_bsd": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_tire_height": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "rear_tire_width": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "top_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "down_tube": {
+        "basis": "assumed",
+        "reference": null,
+        "note": "Illustrative starting value; not a measured dimension."
+      },
+      "source_id": {
+        "basis": "declared",
+        "reference": null,
+        "note": "Created as a new project."
+      }
+    },
+    "origin_format": "native_v1"
+  },
+  "configuration": {
+    "boom_x_mm": 805.0,
+    "stoker_bb_z_mm": 27.0,
+    "stoker_seat_length_mm": 480.0,
+    "stoker_seat_angle_deg": 73.0,
+    "captain_saddle_rise_mm": 170.0,
+    "stoker_saddle_rise_mm": 170.0,
+    "stoker_bar_back_mm": 130.0,
+    "stoker_bar_rise_mm": 20.0,
+    "timing_captain_teeth": 42,
+    "timing_stoker_teeth": 42,
+    "drive_ring_teeth": 46,
+    "rear_cog_teeth": 18,
+    "timing_captain_line_mm": 45.0,
+    "timing_stoker_line_mm": 45.0,
+    "drive_ring_line_mm": 48.0,
+    "rear_cog_line_mm": 48.0,
+    "chain_pitch_mm": 12.7
+  }
+}

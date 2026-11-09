@@ -292,6 +292,16 @@ def _main():
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
     p.add_argument('--build', action='store_true', help='Build a nominal tandem frame study in SolidCraft and STEP')
+    p=sub.add_parser('tandem-document-create', help='Capture a portable nominal tandem study')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path)
+    p=sub.add_parser('tandem-document-load', help='Validate and normalize a portable tandem study')
+    p.add_argument('study', type=Path)
+    p=sub.add_parser('tandem-document-solve', help='Validate and solve a portable tandem study')
+    p.add_argument('study', type=Path)
+    p=sub.add_parser('tandem-document-build', help='Start a verified CAD job from a portable tandem study')
+    p.add_argument('study', type=Path)
+    p.add_argument('--key', help='Optional idempotency key')
     p=sub.add_parser('bakfiets', help='Solve a two-axis cargo steering study')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
@@ -925,6 +935,20 @@ def _main():
             if configuration is not None:
                 payload['configuration'] = configuration
             result = native_runtime.run('project.power_unit',payload)
+    elif args.command=='tandem-document-create':
+        from .tandem_document import create_tandem_document
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        result = create_tandem_document(json.loads(args.spec.read_text()), configuration).model_dump(mode='json')
+    elif args.command=='tandem-document-load':
+        from .tandem_document import load_tandem_document
+        source, _ = load_tandem_document(json.loads(args.study.read_text()))
+        result = source.model_dump(mode='json')
+    elif args.command=='tandem-document-solve':
+        from .tandem_document import load_tandem_document
+        _, result = load_tandem_document(json.loads(args.study.read_text()))
+    elif args.command=='tandem-document-build':
+        from .tandem_document import start_tandem_document_job
+        result = start_tandem_document_job(json.loads(args.study.read_text()), idempotency_key=args.key)
     elif args.command=='tandem':
         payload = {'document':json.loads(args.spec.read_text())}
         if args.configuration is not None:
