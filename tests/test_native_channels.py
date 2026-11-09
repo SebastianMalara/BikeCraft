@@ -57,13 +57,14 @@ def test_cli_native_roundtrip_and_rejected_lock(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_native_cli_and_mcp_work_without_reference_geometry_module(tmp_path):
+@pytest.mark.parametrize('scope', ['geometry', 'assembly'])
+async def test_native_cli_and_mcp_work_without_reference_module(tmp_path, scope):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from bikecraft.solidcraft import decode_result
 
     (tmp_path / 'sitecustomize.py').write_text(
-        "import sys\nsys.modules['bikecraft._reference_geometry'] = None\n")
+        f"import sys\nsys.modules['bikecraft._reference_{scope}'] = None\n")
     source = str(Path('src').resolve())
     regular = {**os.environ, 'PYTHONPATH': source}
     masked = {**regular, 'PYTHONPATH': os.pathsep.join((str(tmp_path), source))}
@@ -80,6 +81,12 @@ async def test_native_cli_and_mcp_work_without_reference_geometry_module(tmp_pat
     native = json.loads(cli('solve', project).stdout)
     assert native['points']['head_top'][0] == document['geometry']['reach']
 
+    if scope == 'assembly':
+        assembly_document = json.loads(cli('front-end', project, '--changes', '{"handlebar_kind":"drop"}').stdout)
+        project.write_text(json.dumps(assembly_document))
+        mounted = json.loads(cli('assembly-solve', project).stdout)
+        assert 'handlebar_left_hood' in mounted['front_end']['datums']
+
     params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=masked)
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:
@@ -90,16 +97,25 @@ async def test_native_cli_and_mcp_work_without_reference_geometry_module(tmp_pat
             result = await session.call_tool('frame_solve', {'spec': document['geometry']})
             assert not result.isError
             assert decode_result(result)['points'] == native['points']
+            if scope == 'assembly':
+                result = await session.call_tool('assembly_solve', {'document': assembly_document})
+                assert not result.isError
+                assert decode_result(result) == mounted
+                result = await session.call_tool('assembly_draw', {'document': assembly_document, 'view': 'cockpit'})
+                assert not result.isError
+                assert '<svg' in decode_result(result)['svg']
 
     request = tmp_path / 'solve.json'
-    request.write_text(json.dumps({'contract_version':1, 'operation':'frame.solve',
-                                   'payload':{'document':document}}))
+    operation = 'assembly.solve' if scope == 'assembly' else 'frame.solve'
+    request.write_text(json.dumps({'contract_version':1, 'operation':operation,
+                                   'payload':{'document':assembly_document if scope == 'assembly' else document}}))
     disabled = cli('core-run', request, '--reference', check=False)
     assert disabled.returncode == 2
     assert json.loads(disabled.stdout)['errors'][0]['code'] == 'internal_error'
     reference = json.loads(cli('core-run', request, '--reference', env=regular).stdout)
     assert reference['ok'] and reference['engine']['id'] == 'python-reference'
-    assert reference['result']['points']['head_top'] == native['points']['head_top']
+    points = reference['result']['geometry']['points'] if scope == 'assembly' else reference['result']['points']
+    assert points['head_top'] == native['points']['head_top']
 
 
 def test_cli_missing_native_host_is_actionable(tmp_path):

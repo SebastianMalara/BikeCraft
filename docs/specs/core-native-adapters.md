@@ -383,3 +383,19 @@ riapertura SolidCraft e STEP, via CLI o MCP secondo il percorso.
 Il risultato riguarda questi flussi. Gli adattatori host Python sono
 rimasti attivi e il comando esplicito di riferimento richiede ancora
 l’oracolo Python.
+
+Il corpo del solve di assieme di riferimento risiede in
+`_reference_assembly.py`. L’API Python `assembly.resolve_assembly` lo
+carica su richiesta, anche quando il chiamante fornisce la geometria già
+risolta. Il test dei canali nativi blocca l’import di quel modulo e prova
+montaggio e solve via CLI, solve e disegno cockpit via MCP stdio e il
+controllo negativo del comando esplicito `core-run --reference`.
+La lista di esclusione della wheel runtime-only resta quella precedente:
+questo incremento separa il sorgente senza rimuoverlo dalla wheel.
+
+Restano nell’host i modelli e la validazione dei documenti in `assembly.py`,
+il calcolo delle dimensioni montate e i profili condivisi, il parsing
+CSV/BCAD, l’I/O di CLI, MCP e Studio e la preparazione e orchestrazione CAD
+(`build_jobs.py` e `solidcraft.py`). Questi sono distinti dal solve di
+riferimento. La prova riguarda i percorsi citati e non l’assenza di ogni
+helper Python di geometria o calcolo dal pacchetto.
