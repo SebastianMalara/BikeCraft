@@ -1314,7 +1314,7 @@ def main():
     })['result']}
     assert construction['native']['ok'], construction['native']
     comparison_current = copy.deepcopy(gravel)
-    measured_reach = {'basis':'measured', 'reference':'Workshop comparison fixture', 'note':None}
+    measured_reach = {'basis':'measured', 'reference':'Workshop comparison fixture', 'note':''}
     comparison_current.setdefault('evidence', {})['reach'] = measured_reach
     comparison = {'current':comparison_current,'reference':road,'anchor':'rear_axle'}
     comparison = {'payload':comparison,'native':native_execute({
@@ -1325,7 +1325,8 @@ def main():
     calibration = {'payload':calibration,'native':native_execute({
         'contract_version':1,'operation':'studio.calibrate_photo','payload':calibration,
     })}
-    assert comparison['native']['ok'] and calibration['native']['ok']
+    assert comparison['native']['ok'], comparison['native']
+    assert calibration['native']['ok'], calibration['native']
     assert any(row['field'] == 'reach' and row['after'] == measured_reach
                for row in comparison['native']['result']['evidence_changes'])
     morph = {'from':road,'to':gravel,'frame_count':3,'alignment':'rear_wheel'}
