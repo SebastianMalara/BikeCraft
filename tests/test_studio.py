@@ -778,13 +778,53 @@ def test_freecad_studio_rejects_bad_artifact_and_input_identity(studio, tmp_path
     assert request(studio,'POST','/api/freecad-build',payload,initial['token'])[0] == 422
 
 
+@pytest.mark.parametrize(('fixture', 'profile'), [
+    ('bakfiets-study-document.json', 'nominal-long-john-v1'),
+    ('tandem-study-document.json', 'nominal-planar-tandem-v1'),
+])
+def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatch, fixture, profile):
+    import bikecraft.freecad_export as exporter
+    import bikecraft.studio as module
+
+    monkeypatch.setattr(module, 'output_root', lambda: tmp_path)
+    _, initial = request(studio, 'GET', '/api/project')
+    study = json.loads((Path('examples') / fixture).read_text())
+    payload = {'document': study, 'core': initial['core']}
+    output = tmp_path / 'freecad-studio' / 'freecad-test' / 'model.FCStd'
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b'local fixture')
+    result = {
+        'path': str(output), 'sha256': hashlib.sha256(output.read_bytes()).hexdigest(),
+        'document_sha256': hashlib.sha256(json.dumps(study, sort_keys=True, separators=(',', ':'),
+                                                      allow_nan=False).encode()).hexdigest(),
+        'profile': profile, 'freecad_version': '1.1.4',
+    }
+    def export(document, destination):
+        assert document == study
+        assert destination == output.parent.parent
+        return result
+    monkeypatch.setattr(exporter, 'build_new_freecad', export)
+    status, response = request(studio, 'POST', '/api/freecad-build', payload, initial['token'])
+    assert status == 200 and response['profile'] == profile
+    status, _, data = request(studio, 'GET', response['download'], raw_response=True)
+    assert status == 200 and data == b'local fixture'
+    result['profile'] = 'frame'
+    assert request(studio, 'POST', '/api/freecad-build', payload, initial['token'])[0] == 422
+    assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
 @pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD runtime')
-@pytest.mark.parametrize(('fixture','profile'), [('road','frame'),('assembly_flat','frame_wheels_and_front_end')])
+@pytest.mark.parametrize(('fixture', 'profile'), [
+    ('tests/fixtures/core_contract/v1/road.json', 'frame'),
+    ('tests/fixtures/core_contract/v1/assembly_flat.json', 'frame_wheels_and_front_end'),
+    ('examples/bakfiets-study-document.json', 'nominal-long-john-v1'),
+    ('examples/tandem-study-document.json', 'nominal-planar-tandem-v1'),
+])
 def test_real_freecad_studio_download(studio, tmp_path, monkeypatch, fixture, profile):
     import bikecraft.studio as module
     monkeypatch.setattr(module,'output_root',lambda:tmp_path)
     _, initial = request(studio,'GET','/api/project')
-    document = json.loads((Path(__file__).parent/'fixtures/core_contract/v1'/f'{fixture}.json').read_text())
+    document = json.loads(Path(fixture).read_text())
     status, result = request(studio,'POST','/api/freecad-build',{'document':document,'core':initial['core']},initial['token'])
     assert status == 200, result
     assert result['profile'] == profile

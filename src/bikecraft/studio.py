@@ -526,7 +526,15 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                             or payload['core'] != resource_metadata['core']):
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
                         return
-                    native_runtime.preview(payload['document'])
+                    document = payload['document']
+                    kind = document.get('kind') if isinstance(document, dict) else None
+                    if kind == 'bakfiets':
+                        profiles = ('nominal-long-john-v1',)
+                    elif kind == 'tandem':
+                        profiles = ('nominal-planar-tandem-v1',)
+                    else:
+                        native_runtime.preview(document)
+                        profiles = ('frame', 'frame_and_wheels', 'frame_wheels_and_front_end')
                     if not freecad_lock.acquire(blocking=False):
                         self.reply(409, {'code':'freecad_busy','error':'È già in corso una generazione FreeCAD.'})
                         return
@@ -535,7 +543,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                         from .freecad_runtime import FreeCADRuntimeError, FreeCADUnavailableError
                         root = output_root() / 'freecad-studio'
                         try:
-                            result = build_new_freecad(payload['document'], root)
+                            result = build_new_freecad(document, root)
                         except FreeCADUnavailableError:
                             self.reply(503, {'code':'freecad_unavailable','error':'FreeCAD non disponibile. Controlla installazione e configurazione.'})
                             return
@@ -549,10 +557,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                             raise ValueError('Percorso FreeCAD non valido.')
                         with path.open('rb') as stream:
                             data = stream.read(64 * 1024 * 1024 + 1)
-                        document_bytes = json.dumps(payload['document'], sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+                        document_bytes = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
                         if (not data or len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != result['sha256']
                                 or hashlib.sha256(document_bytes).hexdigest() != result['document_sha256']
-                                or result.get('profile') not in ('frame','frame_and_wheels','frame_wheels_and_front_end')
+                                or result.get('profile') not in profiles
                                 or not isinstance(result.get('freecad_version'), str)
                                 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', result['freecad_version'])):
                             raise ValueError('Artefatto FreeCAD non valido.')
