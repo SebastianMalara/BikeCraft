@@ -526,7 +526,7 @@ def _main():
         return
     if args.command=='core-schema':
         from .core_contract import CoreRequest, CoreResponse
-        from .reference_engine import operation_schemas
+        from .core_payloads import operation_schemas
         print(json.dumps({'contract_version':1,'request':CoreRequest.model_json_schema(),
                           'response':CoreResponse.model_json_schema(),'operations':operation_schemas()},indent=2))
         return

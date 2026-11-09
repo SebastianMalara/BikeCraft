@@ -54,9 +54,27 @@ def test_benchmark_report_is_reproducible_in_structure(tmp_path):
             assert measured['python_peak_bytes'] > 0
 
 
+def test_core_schema_exports_all_operations_without_reference_engine():
+    program = """
+import sys
+
+sys.modules['bikecraft.reference_engine'] = None
+sys.argv = ['bikecraft', 'core-schema']
+from bikecraft.cli import main
+main()
+"""
+    exported = subprocess.check_output(
+        [sys.executable, '-c', program], text=True,
+        env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())},
+    )
+    assert exported == invoke('core-schema').stdout
+    inventory = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
+    assert set(json.loads(exported)['operations']) == {row['id'] for row in inventory['operations']}
+
+
 def test_inventory_operations_fixtures_and_proofs_remain_linked():
     import ast
-    from bikecraft.reference_engine import operation_schemas
+    from bikecraft.core_payloads import operation_schemas
     matrix = json.loads(Path('docs/specs/core-operations-v1.json').read_text())
     assert {row['id'] for row in matrix['operations']} == set(operation_schemas())
     for row in matrix['operations']:

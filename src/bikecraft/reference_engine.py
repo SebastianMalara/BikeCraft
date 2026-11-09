@@ -5,273 +5,23 @@ adapter records its digest; it is not a pure or resource-injected core.
 """
 import hashlib
 from importlib.resources import files
-from typing import Any, Literal
 
-from pydantic import Field, StrictBool, StrictStr, ValidationError, ValidationInfo, field_validator
+from pydantic import ValidationError
 
 from . import __version__
 from .assembly import AssemblyDocument, promote_assembly, add_front_end, add_seating, add_drivetrain, add_mass_properties, load_project, resolve_assembly
-from .core_contract import ContractModel, CoreRequest, CoreResponse, MiterStudyJoint, MiterCncJoint
+from .core_contract import CoreRequest, CoreResponse
+from .core_payloads import PAYLOAD_MODELS, operation_schemas as operation_schemas
 from .catalog import get_tube, trimmed_profile, tube_volume
 from .geometry import solve
 from .interfaces import PlacementRequest, frame_interfaces, place_component
-from .presets import CSVImportPreset, RowIndex, import_with_preset
+from .presets import CSVImportPreset, import_with_preset
 from .projects import create_project, list_project_presets
-from .annotations import AnnotationList
 from . import templates
 from .specifications import (compare_documents, load_document, normalize_document,
                              NUMERIC_GEOMETRY_FIELDS, SpecDocument)
-from .steering_mounted import MountedClearance, MountedClearanceError
-from .cables import CableSweep, CableSweepError
-from .boss_access import BossAccessConfiguration
-
-
-class ProjectNew(ContractModel):
-    preset: StrictStr = 'blank'
-    name: StrictStr | None = None
-
-
-class DocumentPayload(ContractModel):
-    document: dict[str, Any]
-
-
-class ProjectGeometry(DocumentPayload):
-    changes: dict[str, Any] | None = None
-    mode: StrictStr | None = None
-    values: dict[str, Any] | None = None
-    constraints: dict[str, Any] | None = None
-    wheel_changes: dict[str, Any] = Field(default_factory=dict)
-    front_end_changes: dict[str, Any] = Field(default_factory=dict)
-    seating_changes: dict[str, Any] = Field(default_factory=dict)
-    drivetrain_changes: dict[str, Any] = Field(default_factory=dict)
-    brake_changes: dict[str, Any] = Field(default_factory=dict)
-    mass_properties_changes: dict[str, Any] = Field(default_factory=dict)
-
-
-class ProjectEvidence(DocumentPayload):
-    changes: dict[str, Any]
-
-
-class AssemblyFrontEnd(DocumentPayload):
-    changes: dict[str, Any] = Field(default_factory=dict)
-
-
-class ImportCSV(ContractModel):
-    csv_text: StrictStr
-    preset: dict[str, Any]
-    rows: list[RowIndex] | None = None
-
-
-class ImportBCAD(ContractModel):
-    bcad_text: StrictStr
-    preset: StrictStr
-    name: StrictStr | None = None
-
-
-class DocumentCompare(ContractModel):
-    before: dict[str, Any]
-    after: dict[str, Any]
-
-
-class ComponentPlace(ContractModel):
-    request: dict[str, Any]
-
-
-class RearTrianglePayload(DocumentPayload):
-    configuration: dict[str, Any] | None = None
-
-
-class ComponentPresetPayload(ContractModel):
-    preset: dict[str, Any]
-
-
-class ComponentLibraryPayload(ContractModel):
-    library: dict[str, Any]
-
-
-class ComponentExtractPayload(DocumentPayload):
-    slot: StrictStr
-    id: StrictStr
-    name: StrictStr
-    revision: int = Field(default=1, strict=True)
-
-
-class ComponentApplyPayload(DocumentPayload):
-    slot: StrictStr
-    preset: dict[str, Any]
-
-
-class AssemblyOptionalEquipment(DocumentPayload):
-    changes: dict | None
-
-
-class AssemblyFenders(DocumentPayload):
-    changes: dict
-
-
-class AssemblyAccessories(DocumentPayload):
-    mounts: list[dict]
-
-
-class LeanPayload(DocumentPayload):
-    side: Literal["left", "right"] = "right"
-    angle_deg: float = Field(default=0, ge=0, le=80, strict=True)
-    phase: Literal["lowest", "current"] = "lowest"
-
-
-class PowerUnitPayload(DocumentPayload):
-    configuration: dict = Field(default_factory=dict)
-
-
-class TandemPayload(DocumentPayload):
-    configuration: dict = Field(default_factory=dict)
-
-
-class BakfietsPayload(DocumentPayload):
-    configuration: dict = Field(default_factory=dict)
-    handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
-
-
-class BossAccessPayload(DocumentPayload):
-    configuration: BossAccessConfiguration
-
-
-class CableSteeringPayload(DocumentPayload):
-    configuration: CableSweep
-
-
-class SteeringPayload(DocumentPayload):
-    analysis: Literal["toe", "front", "mounted"] = "toe"
-    mounted_clearance: MountedClearance | None = None
-    angle_deg: float = Field(default=0, strict=True)
-    step_deg: float | None = Field(default=None, ge=1, le=35, strict=True)
-    tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
-
-    @field_validator("mounted_clearance", mode="before")
-    @classmethod
-    def mounted_mode(cls, value, info: ValidationInfo):
-        if info.data.get("analysis") != "mounted":
-            raise ValueError("Mounted clearance inputs require mounted analysis")
-        return value
-
-    @field_validator("angle_deg")
-    @classmethod
-    def angle_range(cls, value: float, info: ValidationInfo):
-        limit = 110 if info.data.get("analysis") == "front" else 70
-        if not -limit <= value <= limit:
-            raise ValueError(f"angle_deg must be between {-limit} and {limit}")
-        return value
-
-
-class ForkSteeringEnvelopePayload(DocumentPayload):
-    from_deg: float = Field(default=-30, ge=-110, le=110, strict=True)
-    to_deg: float = Field(default=30, ge=-110, le=110, strict=True)
-    max_step_deg: float = Field(default=15, ge=5, le=35, strict=True)
-    max_step_mm: float = Field(default=10, ge=2.5, le=25, strict=True)
-    tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
-
-
-class ForkTravelPayload(DocumentPayload):
-    steering_angle_deg: float = Field(default=0, ge=-110, le=110, strict=True)
-    max_step_mm: float = Field(default=5, ge=2.5, le=25, strict=True)
-    tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
-
-
-class WorkshopSetup(ContractModel):
-    origin: Literal['bb', 'rear_axle'] = 'bb'
-    tilt_deg: float = Field(default=0, ge=-45, le=45, strict=True)
-    head_lower_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
-    head_upper_extension_mm: float = Field(default=0, ge=-100, le=100, strict=True)
-
-
-class FrameWorkshop(DocumentPayload):
-    setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
-
-
-class FrameMiter(DocumentPayload):
-    joint: MiterStudyJoint
-    head_diameters_mm: tuple[float, float] | None = None
-    measure_volume: StrictBool = False
-    template_language: Literal["it", "en", "de", "es", "fr", "pt"] = "it"
-    template_format: Literal["pdf", "dxf"] | None = None
-    paper: Literal["a4", "a3", "letter"] | None = None
-
-
-class FrameMiterCnc(DocumentPayload):
-    joint: MiterCncJoint
-    machine: dict
-    end_joint: MiterCncJoint | None = None
-    head_diameters_mm: tuple[float, float] | None = None
-
-
-class UciPayload(DocumentPayload):
-    profile: StrictStr = 'uci-road-mass-2026-02'
-    measurements: dict = Field(default_factory=dict)
-
-
-class TemplateExtract(DocumentPayload):
-    kind: templates.TemplateKind
-
-
-class TemplateApply(DocumentPayload):
-    template: dict
-
-
-class ProjectAppearance(DocumentPayload):
-    appearance: dict
-
-
-class ProjectAnnotations(DocumentPayload):
-    annotations: AnnotationList
-
-
-class TubeCut(ContractModel):
-    code: StrictStr
-    length: float = Field(strict=True)
-    trim_start: float = Field(default=0, strict=True)
-    reverse: StrictBool = False
-
-
-class ProjectRider(DocumentPayload):
-    configuration: dict[str, Any] | None = None
-    phase_deg: float | None = Field(default=None, strict=True)
-    include_frames: StrictBool = False
-
-
-class AssemblyRider(DocumentPayload):
-    configuration: dict[str, Any] | None
-
-
-class ProjectFit(DocumentPayload):
-    scheme: dict[str, Any] | Literal['rider-direct'] | None = None
-    measurements: dict[str, Any] | None = None
-
-
-class ProjectFitApply(ProjectFit):
-    target: StrictStr
-
-
-_PAYLOADS = {'project.new': ProjectNew, 'project.presets': ContractModel,
-             'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
-             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
-             'project.uci': UciPayload,
-             'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
-             'project.rider': ProjectRider, 'assembly.rider': AssemblyRider,
-             'project.fork_travel': ForkTravelPayload, 'project.fork_steering_envelope': ForkSteeringEnvelopePayload,
-             'project.template.extract': TemplateExtract, 'project.template.apply': TemplateApply,
-             'document.normalize': DocumentPayload, 'document.compare': DocumentCompare,
-             'component.place': ComponentPlace, 'tube.cut': TubeCut,
-             'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
-             'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
-             'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
-             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
-             'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
-
-
-def operation_schemas():
-    """JSON schemas for each payload in the contract operation registry."""
-    return {name: model.model_json_schema() for name, model in _PAYLOADS.items()}
+from .steering_mounted import MountedClearanceError
+from .cables import CableSweepError
 
 
 def catalog_metadata():
@@ -500,7 +250,7 @@ def _dispatch(operation, payload):
     if operation == 'import.bcad':
         from .bcad import import_bcad
         return import_bcad(payload.bcad_text, payload.preset, payload.name,
-                           run=lambda op, data: _dispatch(op, _PAYLOADS[op].model_validate(data)))
+                           run=lambda op, data: _dispatch(op, PAYLOAD_MODELS[op].model_validate(data)))
     if operation == 'import.csv':
         return import_with_preset(payload.csv_text, CSVImportPreset.model_validate(payload.preset), payload.rows)
     raise AssertionError('Operation was not validated')
@@ -526,10 +276,10 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     except ValidationError as exc:
         return reply(errors=[{'code':'invalid_request', 'path':_pointer(error['loc']), 'message':error['msg']}
                              for error in exc.errors(include_url=False)])
-    if parsed.operation not in _PAYLOADS:
+    if parsed.operation not in PAYLOAD_MODELS:
         return reply(errors=[{'code':'unknown_operation', 'path':'/operation', 'message':'Unknown operation'}])
     try:
-        payload = _PAYLOADS[parsed.operation].model_validate(parsed.payload)
+        payload = PAYLOAD_MODELS[parsed.operation].model_validate(parsed.payload)
     except ValidationError as exc:
         errors = exc.errors(include_url=False)
         # The native steering contract locates shape validation at the mounted option.
