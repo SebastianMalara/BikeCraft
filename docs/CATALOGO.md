@@ -1,12 +1,29 @@
 # Curare il catalogo componenti
 
-Il database iniziale è piccolo e verificabile: 26 record, 7 fonti. Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
+Il catalogo distribuito è piccolo e verificabile: 26 componenti, 32 tubi e 29 fonti. Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
+
+I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizione [vendor-components.md](specs/vendor-components.md) resta una snapshot alla base `0c99c97` (25 componenti, 32 tubi e 28 fonti) e non descrive lo stato corrente.
+
+| Voce | Conteggio |
+|---|---:|
+| Componenti | 26 |
+| Tubi | 32 |
+| Fonti | 29 |
+| Fonti con SHA-256 dichiarato | 12 |
+| Fonti senza SHA-256 | 17 |
+| Record di componente `dimensioned` | 22 |
+| Record di componente `metadata` | 2 |
+| Record di componente `exact_asset` | 1 |
+| Record di componente `unspecified` | 1 |
+| Conflitti dichiarati | 1 |
+
+Le famiglie presenti sono `brake_rotor` (5), `crankset` (3), `hub` (3), `bb_shell` (2), `brake_lever` (2), `disc_brake_caliper` (2), `dropout` (2), `rim_brake_caliper` (2), e `frame`, `fork`, `handlebar`, `headset`, `yoke` (1 ciascuna). I record recenti includono SRAM Paceline X 160 mm Center Lock, Shimano GRX FC-RX820-2, Hope Pro5 front 100/110 e rear 135, Growtac EQUAL 140/160 e le scatole Paragon T47 BB2040/BB2042.
 
 ## Livelli di affidabilità
 
 - **Tubo circolare documentato:** diametro, lunghezza e zone di spessore trascritte dal catalogo. Il generatore supporta questa geometria; la transizione dello spessore resta un’interpolazione lineare esplicitamente assunta.
 - **Dimensioni pubblicate:** dati sufficienti per una scheda o alcuni riferimenti d’installazione, non per ricostruire tutta la superficie del componente. Esempi: forcella SEIDO e manubrio Ritchey.
-- **Solo metadati:** identità, fonte e informazioni disponibili; non si genera una forma esatta. Esempi iniziali: yoke BFS e disegno forcellini Paragon.
+- **Solo metadati:** identità, fonte e informazioni disponibili; non si genera una forma esatta. Esempi: manubrio Ritchey Beacon e leva Tektro RL726.
 - **Proxy di progetto:** appartiene alla specifica o al generatore, non diventa un componente di marca perché gli assomiglia.
 
 ## Procedura per un nuovo componente
@@ -52,17 +69,38 @@ prodotto, quindi il record rimane al livello del modello. [Force 1 Wide](https:/
 · [Servizio Force 1 Wide](https://www.sram.com/en/service/models/fc-frc-1w-d2)
 · [RED](https://www.sram.com/en/sram/models/fc-red-e1)
 
-## Rotori Shimano con quote dichiarate
+## Rotori con quote dichiarate
 
-Quattro record `brake_rotor` distinguono RT-6B750 a sei fori e RT-CL750
-CENTER LOCK, ciascuno nei diametri nominali 200 e 220 mm; lo spessore nominale
-pubblicato è 2,2 mm. Diametro, spessore e interfaccia riportano ciascuno la
-fonte del modello. Le pagine [RT-6B750](https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html)
-e [RT-CL750](https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html)
-sono citate, non distribuite. La qualità `dimensioned` riguarda solo queste
-quote: non sono note sagoma completa, pista frenante o dati CAD. La ricerca per
-diametro, spessore e interfaccia non verifica compatibilità di pinza, adattatore,
-mozzo o telaio; verificare le specifiche dei componenti effettivamente scelti.
+Cinque record `brake_rotor` coprono due famiglie. Quattro Shimano distinguono
+RT-6B750 a sei fori e RT-CL750 CENTER LOCK, ciascuno nei diametri nominali 200
+e 220 mm, con spessore nominale pubblicato di 2,2 mm. Il quinto è SRAM
+Paceline X 160 mm Center Lock: la tabella di pagina 92 riporta diametro esterno
+160 mm, spessore 1,85 mm e diametro carrier 115 mm; la sezione Z-Z aggiunge gli
+offset verso le flange dei rivetti (0,3 e 2,6 mm), la distanza dalla faccia di
+montaggio alla spline della ghiera (10,8 mm) e il diametro spline di 40,3 mm.
+
+Diametro, spessore e interfaccia riportano ciascuno la fonte del modello. Le
+pagine Shimano e il [PDF SRAM, p. 92](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92)
+sono citati, non distribuiti; la fonte SRAM è registrata con SHA-256
+`1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a`. La qualità
+`dimensioned` riguarda solo queste quote: non sono note sagoma completa, pista
+frenante, envelope 3D o dati CAD. La ricerca per diametro, spessore e interfaccia
+non verifica compatibilità di pinza, adattatore, mozzo o telaio; verificare le
+specifiche dei componenti effettivamente scelti.
+
+## Altre famiglie recenti
+
+- **Freni a disco.** Due record Growtac EQUAL distinguono Ø140 senza adattatore
+  e posteriore Ø160 con adattatore non incluso; l'interasse fori dichiarato è
+  34 mm dalla tavola del 28 settembre 2022. L'adattatore non è catalogato.
+- **Mozzi.** Tre record Hope Pro5 Center Lock Straight Pull: anteriore 100,
+  anteriore 110 e posteriore 135. La riga 135 riporta la nota della tavola per
+  142×12; PCD e offset sono separati per lato, senza dedurre battuta, end cap o
+  compatibilità.
+- **Guarniture.** Shimano GRX FC-RX820-2 è un record `dimensioned` 2×12 con
+  chainline, Q-factor e PCD dalla tabella Shimano 2024–2025; le lunghezze di
+  pedivella restano opzioni del modello. Le guarniture SRAM sono nella sezione
+  sopra.
 
 ## Yoke e forcellini
 
@@ -107,6 +145,9 @@ L’evoluzione utile del formato è un insieme di **interfacce con sistemi di ri
 - [Ritchey Comp Beacon](https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar).
 - [Bicycle Fabrication Supply JBYPM3019](https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell).
 - [Paragon DR0079, scheda Firsthand](https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric).
+
+Le fonti correnti sono 29; oltre al seed includono SRAM Road Frame Fit 2024
+(Paceline X), Growtac EQUAL, Hope Pro5, Shimano GRX 2024–2025 e Paragon T47.
 
 Le masse e le quote non costituiscono approvazione del produttore. Il database non contiene né prezzi né disponibilità corrente.
 
@@ -182,8 +223,9 @@ il database; un hash mancante, errato o un ID sconosciuto interrompe l'operazion
 Il risultato JSON riporta le fonti verificate e quelle non controllate, oltre al
 manifest incorporato nello snapshot. Con `--require-all-sources` la creazione
 riesce solo se tutte le fonti hanno un hash e sono state fornite e verificate.
-Il seed attuale non soddisfa ancora questa condizione: diverse fonti non hanno
-un hash registrato. Conservare il rapporto JSON con la revisione del catalogo.
+Il catalogo corrente non soddisfa ancora questa condizione: 12 fonti su 29 hanno
+un hash dichiarato e 17 no. `--require-all-sources` resta quindi non soddisfatto.
+Conservare il rapporto JSON con la revisione del catalogo.
 La verifica riguarda i byte locali, non dimostra che le quote siano trascritte
 correttamente, che una pagina web sia aggiornata o che esistano diritti d'uso.
 
