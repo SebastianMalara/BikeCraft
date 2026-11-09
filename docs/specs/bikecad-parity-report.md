@@ -94,6 +94,9 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#11**. La sagoma automatica della borsa può usare una percentuale dell’area laterale disponibile dopo il margine. Studio, CLI e MCP condividono il modello e mantengono larghezza, posa e luce distinte. [Contratto](cargo-envelopes.md#area-della-sagoma-automatica)
 - **#22**. Il profilo UCI del 19 ottobre 2026 aggiunge le misure dichiarate dei raggi per ruota. Riguarda il sottoinsieme numerico documentato per strada con partenza in gruppo. [Regole UCI](uci-checks.md)
 
+- **#6**. Il riferimento Hope Pro 5 anteriore conserva diametro dei cerchi dei fori raggi e offset delle flange per lato, con fonte identificata. L’impiego nella ruota richiede quote e dati ulteriori. [Catalogo](../CATALOGO.md)
+- **#20**. L’obliquo si può rimuovere conservando il datum teorico sullo sterzo. Geometria, disegno, distinta e CAD omettono il corpo. Un attacco senza ospite viene rifiutato e gli studi che richiedono il tubo restano indisponibili. [Topologia](frame-topology.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
