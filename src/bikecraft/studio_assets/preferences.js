@@ -148,7 +148,12 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
     }
   });
   get("close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => { importTicket++; entry.focus(); });
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    importTicket++;
+    const focused = document.activeElement;
+    if (!entry.disabled && (focused === document.body || dialog.contains(focused))) entry.focus();
+  });
   refresh();
   return {current: () => current};
 }

@@ -5941,6 +5941,15 @@ async function exerciseConstructionTable(page) {
   await page.keyboard.press('Escape');
 }
 
+async function closeWithoutStealingFocus(dialog, target) {
+  await dialog.evaluate((node, selector) => new Promise(resolve => {
+    node.addEventListener('close', resolve, {once:true});
+    node.close();
+    document.querySelector(selector).focus();
+  }), target);
+  assert.equal(await dialog.page().locator(target).evaluate(node => node === document.activeElement), true);
+}
+
 async function exerciseWorkshopEnglish(page) {
   const root = path.resolve(__dirname,'../tests/fixtures/core_contract/v1');
   const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'road.json')));
@@ -6010,10 +6019,17 @@ async function exerciseWorkshopEnglish(page) {
   await uci.getByRole('button',{name:'Close',exact:true}).press('Enter');
   assert.equal(await uciEntry.evaluate(el => el === document.activeElement),true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+  await uciEntry.press('Enter');
+  await uci.waitFor();
+  await closeWithoutStealingFocus(uci,'#open-preferences');
   await page.locator('#open-preferences').press('Enter');
   await page.locator('#preferences-ui-language').selectOption('it');
   await page.locator('#preferences-save').press('Enter');
-  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  const preferences = page.locator('#preferences-dialog');
+  await preferences.waitFor({state:'hidden'});
+  await page.locator('#open-preferences').press('Enter');
+  await preferences.waitFor();
+  await closeWithoutStealingFocus(preferences,'#open-drawing-export');
   await page.getByRole('button',{name:'Esporta disegno'}).press('Enter');
   const italianDialog = page.getByRole('dialog',{name:'Esporta disegno'});
   await italianDialog.locator('#construction-export > summary').press('Enter');

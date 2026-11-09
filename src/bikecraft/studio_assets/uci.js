@@ -118,6 +118,10 @@ export function bindUci({entry, dialog, current, request, download}) {
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => { if (pending) event.preventDefault(); });
-  dialog.addEventListener("close", () => { if (!entry.disabled) entry.focus(); });
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    const focused = document.activeElement;
+    if (!entry.disabled && (focused === document.body || dialog.contains(focused))) entry.focus();
+  });
   return {dialog, setReady(value) { ready = value; sync(); }};
 }
