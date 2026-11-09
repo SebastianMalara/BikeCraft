@@ -233,14 +233,14 @@ def test_runtime_only_build_id_artifact_validation_and_no_overwrite(monkeypatch,
     (staged / pilot.MANIFEST).write_bytes(data)
 
     wheel = tmp_path / 'pilot.whl'
-    def archive(*, oracle=False, changed=False):
+    def archive(*, oracle=None, changed=False):
         with ZipFile(wheel, 'w') as package:
             for name, path in pilot.ASSETS.items():
                 package.writestr('bikecraft/' + path,
                                  b'wrong' if changed and name == 'bikecraft_wasm.js' else (staged / name).read_bytes())
             package.writestr('bikecraft/_native/' + pilot.MANIFEST, data)
-            if oracle:
-                package.writestr('bikecraft/reference_engine.py', 'excluded code')
+            if oracle is not None:
+                package.writestr(f'bikecraft/{oracle}', 'excluded code')
 
     archive()
     pilot.validate_wheel(wheel, manifest, staged)
@@ -254,12 +254,15 @@ def test_runtime_only_build_id_artifact_validation_and_no_overwrite(monkeypatch,
         pilot.publish(wheel, out)
     assert (out / wheel.name).read_bytes() == original
     assert list(out.iterdir()) == [out / wheel.name]
-    archive(oracle=True)
-    with pytest.raises(ValueError, match='includes the Python oracle'):
-        pilot.validate_wheel(wheel, manifest, staged)
+    for name in ('_reference_assembly.py', '_reference_geometry.py', 'reference_engine.py'):
+        archive(oracle=name)
+        with pytest.raises(ValueError, match='includes the Python oracle'):
+            pilot.validate_wheel(wheel, manifest, staged)
 
 
 def test_runtime_only_build_uses_same_snapshot_for_all_artifacts(monkeypatch, tmp_path):
+    import hashlib
+    import json
     from zipfile import ZipFile
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
     import runtime_only_wheel as pilot
@@ -306,5 +309,10 @@ def test_runtime_only_build_uses_same_snapshot_for_all_artifacts(monkeypatch, tm
     monkeypatch.setattr(pilot.subprocess, 'run', run)
     monkeypatch.setattr(pilot, 'build_wasm', wasm)
     pilot.build_runtime_only(root, output, 'aarch64-apple-darwin', lambda path: path.stat())
-    assert (output / 'pilot.whl').is_file()
+    with ZipFile(output / 'pilot.whl') as wheel:
+        manifest = json.loads(wheel.read('bikecraft/_native/' + pilot.MANIFEST))
+    assert manifest['reference_source_sha256'] == {
+        name: hashlib.sha256(name.encode()).hexdigest()
+        for name in ('_reference_assembly.py', '_reference_geometry.py', 'reference_engine.py')
+    }
     assert not captured['source'].exists()

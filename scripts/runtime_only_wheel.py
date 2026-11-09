@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from build_wasm import build_wasm
 
 
-ORACLE_FILES = ('_reference_geometry.py', 'reference_engine.py')
+ORACLE_FILES = ('_reference_assembly.py', '_reference_geometry.py', 'reference_engine.py')
 ASSETS = {'bikecraft-core-cli': '_native/bikecraft-core-cli'}
 for name in ('bikecraft_wasm', 'bikecraft_sheet_pdf'):
     for filename in (f'{name}.js', f'{name}_bg.wasm'):

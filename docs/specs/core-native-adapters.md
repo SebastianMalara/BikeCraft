@@ -303,7 +303,8 @@ e confronto con il riferimento Python.
 La variante parte da un checkout pulito e usa una copia del commit
 per compilare il nativo e i due moduli WebAssembly nello stesso
 albero, con output Cargo privato. Dal pacchetto sperimentale sono
-esclusi `reference_engine.py` e `_reference_geometry.py`.
+esclusi `reference_engine.py`, `_reference_geometry.py` e
+`_reference_assembly.py`.
 Gli adattatori host Python rimangono nel pacchetto. La wheel ha
 lo stesso nome e tag della variante standard. Conservare le due
 varianti in cartelle distinte e scegliere per impronta SHA-256.
@@ -390,8 +391,8 @@ carica su richiesta, anche quando il chiamante fornisce la geometria già
 risolta. Il test dei canali nativi blocca l’import di quel modulo e prova
 montaggio e solve via CLI, solve e disegno cockpit via MCP stdio e il
 controllo negativo del comando esplicito `core-run --reference`.
-La lista di esclusione della wheel runtime-only resta quella precedente:
-questo incremento separa il sorgente senza rimuoverlo dalla wheel.
+La wheel runtime-only esclude anche questo modulo e include nel
+manifesto l’impronta del suo sorgente.
 
 Restano nell’host i modelli e la validazione dei documenti in `assembly.py`,
 il calcolo delle dimensioni montate e i profili condivisi, il parsing
