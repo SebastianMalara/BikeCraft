@@ -8,12 +8,15 @@ const {chromium}=require('playwright');
 const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 (async()=>{
   const zoom=process.env.BIKECRAFT_VENDOR_ZOOM==='1';
+  const desktop=process.env.BIKECRAFT_VENDOR_VIEWPORT==='desktop';
+  const viewport=desktop?{width:1440,height:1000}:{width:390,height:844};
   const profile=zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-vendor-')) : null;
-  const browser=zoom ? await chromium.launchPersistentContext(profile,{channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',viewport:null,args:['--window-size=1440,1000']})
+  const browser=zoom ? await chromium.launchPersistentContext(profile,{channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',headless:true,viewport:null,args:['--window-size=1440,1000']})
     : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
   try {
-    const page=zoom ? browser.pages()[0] : await browser.newPage({viewport:{width:390,height:844}});
+    const page=zoom ? browser.pages()[0] : await browser.newPage({viewport});
     if(zoom){await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
+    else assert.equal(await page.evaluate(()=>innerWidth),viewport.width);
     let bootstrapCount=0;
     await page.route('**/api/project',async route=>{
       bootstrapCount++;
@@ -103,11 +106,20 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
     await dimension.selectOption({label:'Interasse fori di montaggio (mm)'});
     await minimum.fill('34');await maximum.fill('34');
     assert.equal(await refs.locator('#vendor-results > li').count(),2);
-    const equal=refs.locator('#vendor-results > li').filter({hasText:'Ø140 without adapter'});assert.equal(await equal.count(),1);
-    assert.match(await equal.textContent(),/Interasse fori di montaggio\s*34 mm/);
-    assert.match(await equal.textContent(),/Ø140 without adapter/);
-    assert.equal(await equal.locator('a').getAttribute('href'),'https://growtac.com/wp/wp-content/uploads/mdbc_fm_clearance_check_en_20220928.pdf#page=1');
-    await minimum.fill('35');await maximum.fill('35');assert.equal(await equal.count(),0);
+    for(const [search,marker,pageNumber,name] of [
+      ['140 without adapter','Ø140 without adapter',1,'GROWTAC · EQUAL Flat Mount · Ø140 without adapter (2022 drawing)'],
+      ['160 with adapter','Ø160 with adapter',2,'GROWTAC · EQUAL Flat Mount · rear Ø160 with adapter (2022 drawing)'],
+    ]){
+      await query.fill(search);
+      const equal=refs.locator('#vendor-results > li').filter({hasText:marker});
+      assert.equal(await equal.count(),1);
+      assert.equal(await equal.locator('h4').textContent(),name);
+      assert.match(await equal.textContent(),/Interasse fori di montaggio\s*34 mm/);
+      const link=equal.locator('a');assert.equal(await link.count(),1);
+      assert.equal(await link.getAttribute('href'),`https://growtac.com/wp/wp-content/uploads/mdbc_fm_clearance_check_en_20220928.pdf#page=${pageNumber}`);
+      assert.equal(await link.textContent(),`GROWTAC EQUAL Flat Mount Clearance Check Sheet, 28 September 2022, page ${pageNumber}`);
+    }
+    await minimum.fill('35');await maximum.fill('35');assert.equal(await refs.locator('#vendor-results > li').count(),0);
     await query.fill('Duplex');
     await dimension.selectOption({label:'Diametro esterno attacco manubrio (mm)'});
     await minimum.fill('22.2');await maximum.fill('22.2');
@@ -215,6 +227,6 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
       assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await dialog.locator('#close-component-library').press('Enter');await dialog.waitFor({state:'hidden'});
     }
-    console.log('Commercial reference browser witness passed.');
+    console.log(`Commercial reference browser witness passed (${zoom?'zoom 200%':desktop?'desktop 1440 px':'390 px'}).`);
   }finally{await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});
