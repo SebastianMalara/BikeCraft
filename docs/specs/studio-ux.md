@@ -1264,3 +1264,14 @@ con MCP. Import o servizio non validi mostrano l'errore e consentono il
 recupero. Riepilogo e conferma precedono la sostituzione; una conferma
 separata protegge modifiche non salvate. Tastiera, desktop, 390/720 px e zoom
 Chrome al 200% verificati; screen reader non verificato.
+
+### Collegamento nominale del fodero alla piastra
+
+Il controllo resta nel dettaglio **Offset degli attacchi** del singolo
+fodero. Passare a un altro fodero conserva il valore nella bozza.
+Se l'estremità esce dalla piastra, il motore respinge la modifica e
+Studio riapre gli offset, seleziona il fodero interessato e porta il
+focus al messaggio. Applicazione e rimozione modificano solo la
+dichiarazione del collegamento. Tastiera, salvataggio e riapertura,
+desktop, 390/720 px e Chrome al 200% verificati. Screen reader da
+verificare. [Contratto](frame-topology.md)

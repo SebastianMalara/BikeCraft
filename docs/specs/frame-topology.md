@@ -122,8 +122,9 @@ sella e forcellini: questi offset non dichiarano di per sé un collegamento a un
 corpo, quindi compaiono in `anchors` come riferimenti astratti e non aggiungono
 archi. I ponticelli collegano i foderi loro ospiti. Per dichiarare un
 collegamento nominale tra l’estremità di un fodero e la piastra dello stesso
-lato, imposta `end_on_dropout: true` nella riga del fodero in
-`rear_triangle.stays` tramite il documento o `project.geometry`.
+lato, apri **Carro posteriore → Foderi → Offset degli attacchi** in Studio
+e seleziona **Collega il fodero alla piastra nel grafo**. Nel documento e in
+`project.geometry` l'opzione è `end_on_dropout: true` in `rear_triangle.stays`.
 È ammesso per piastre fisse senza incasso mozzo, con l’estremità
 entro il profilo e lo spessore della piastra e fuori dal foro asse.
 Un’estremità sostenuta solo dalla cuffia non basta. Il rapporto

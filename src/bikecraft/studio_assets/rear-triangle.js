@@ -31,7 +31,9 @@ const clearanceStates = {
   clear: "rear.state.clear", overlap: "rear.state.overlap",
   inconclusive: "rear.state.inconclusive", unknown: "rear.state.unknown",
 };
+const dropoutLinkError = "Declared dropout endpoint requires a fixed plate without a hub recess and an endpoint on the plate";
 const errors = new Map([
+  [dropoutLinkError, "rear.error.dropoutLink"],
   ["Slider position must lie within its travel", "rear.error.sliderTravel"],
   ["Axle slot must remain inside the plate", "rear.error.axleSlot"],
   ["Invalid dropout hood cylinder", "rear.error.hood"],
@@ -98,7 +100,7 @@ function bridgeEditor(container, role, title) {
   fieldset.id = "rear-editor-" + role;
   fieldset.className = "tube-row";
   const label = document.createElement("label");
-  label.className = "rear-bridge-toggle";
+  label.className = "rear-toggle";
   const enabled = document.createElement("input");
   enabled.type = "checkbox";
   enabled.id = "rear-" + role;
@@ -126,7 +128,7 @@ function bridgeEditor(container, role, title) {
   profile.className = "advanced-controls";
   const profileSummary = document.createElement("summary");
   const ovalLabel = document.createElement("label");
-  ovalLabel.className = "rear-bridge-toggle";
+  ovalLabel.className = "rear-toggle";
   const oval = document.createElement("input");
   oval.type = "checkbox";
   ovalLabel.append(oval, text("rear.bridge.useOval"));
@@ -143,7 +145,7 @@ function bridgeEditor(container, role, title) {
   const drillingSummary = document.createElement("summary");
   bindMessage(drillingSummary, "rear.bridge.drilling");
   const drillLabel = document.createElement("label");
-  drillLabel.className = "rear-bridge-toggle";
+  drillLabel.className = "rear-toggle";
   const drill = document.createElement("input");
   drill.type = "checkbox";
   drillLabel.append(drill, text("rear.bridge.addHole"));
@@ -156,7 +158,7 @@ function bridgeEditor(container, role, title) {
   const nutSummary = document.createElement("summary");
   bindMessage(nutSummary, "rear.bridge.nutSeat");
   const nutLabel = document.createElement("label");
-  nutLabel.className = "rear-bridge-toggle";
+  nutLabel.className = "rear-toggle";
   const nut = document.createElement("input");
   nut.type = "checkbox";
   nutLabel.append(nut, text("rear.bridge.addNutSeat"));
@@ -261,6 +263,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const overlays = byId("rear-plan-overlay");
   const member = byId("rear-member");
   const stayMember = byId("rear-stay-member");
+  const dropoutLink = byId("rear-stay-dropout-link");
   const bendRows = byId("rear-bend-rows");
   const applyButton = byId("rear-apply");
   const cancelButton = byId("rear-cancel");
@@ -539,6 +542,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     stayMember.value = role;
     const stay = draft.stays[role];
     for (const [key, input] of size) input.value = stay[key];
+    dropoutLink.checked = stay.end_on_dropout === true;
     const dimensions = {...stay.dropout_flange?.cylinder, ...stay.dropout_flange};
     for (const [key, input] of flange) input.value = dimensions[key] ?? "";
     syncEnvelopeInputs(flange);
@@ -579,6 +583,8 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   function stashStay() {
     const stay = draft.stays[draftStay];
     for (const [key, input] of size) stay[key] = input.valueAsNumber;
+    if (dropoutLink.checked) stay.end_on_dropout = true;
+    else delete stay.end_on_dropout;
     if (flange.get("diameter_mm").value !== "") {
       const {center_angle_deg, sweep_deg, wall_mm, ...cylinder} = Object.fromEntries(
         [...flange].map(([key, input]) => [key, input.valueAsNumber]));
@@ -738,6 +744,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
               }
             }
           }
+        } else if (failure.message.endsWith(dropoutLinkError)) {
+          byId("rear-stay-details").open = true;
+          byId("rear-stay-offsets").open = true;
         } else if (/bend|stay.*radius/i.test(failure.message)) {
           byId("rear-stay-details").open = true;
           byId("rear-stay-bends").open = true;

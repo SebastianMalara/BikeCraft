@@ -9125,6 +9125,65 @@ async function exerciseRelativeJointLoop(page) {
   assert.deepEqual(reopened.document.geometry.topology,moved.document.geometry.topology);
 }
 
+async function exerciseDropoutLink(page) {
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../examples/mixte-curved-host-study.json')));
+  const entry = page.locator('#configure-rear-triangle:enabled');
+  const dialog = page.locator('#rear-triangle-editor');
+  const member = dialog.locator('#rear-stay-member');
+  const link = dialog.getByRole('checkbox',{name:'Collega il fodero alla piastra nel grafo'});
+  const offset = dialog.locator('#rear-stay-offset-fields fieldset').nth(1).locator('[data-rear-value="X"]');
+  const apply = dialog.locator('#rear-apply:enabled');
+  const disclosure = async id => {
+    const detail = dialog.locator(id);
+    if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
+  };
+  async function openEditor() {
+    await waitUntilReady(page);
+    if (!await page.locator('#panel-tubes').evaluate(el => el.open)) await openPanel(page,'panel-tubes','Enter');
+    await entry.waitFor();
+    await entry.press('Enter');
+    await apply.waitFor();
+    await disclosure('#rear-stay-details');
+    await member.selectOption('chain_left');
+  }
+  await openEditor();
+  assert.equal(await link.isVisible(),false);
+  await disclosure('#rear-stay-offsets');
+  assert.equal(await link.isChecked(),false);
+  await link.press('Space');
+  await member.selectOption('seat_left');
+  assert.equal(await link.isChecked(),false);
+  await member.selectOption('chain_left');
+  assert.equal(await link.isChecked(),true);
+  const originalOffset = await offset.inputValue();
+  await offset.fill('30');
+  await apply.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Il collegamento richiede una piastra fissa'}).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'rear-editor-error');
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
+  assert.equal(await link.isChecked(),true);
+  await offset.fill(originalOffset);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
+  const saved = await editAndReadPreview(page, () => apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(() => document.activeElement?.id === 'configure-rear-triangle');
+  const geometry = structuredClone(saved.document.geometry);
+  assert.equal(geometry.rear_triangle.stays.chain_left.end_on_dropout,true);
+  delete geometry.rear_triangle.stays.chain_left.end_on_dropout;
+  assert.deepEqual(geometry,loaded.document.geometry);
+  const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await file.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'plate.json',mimeType:'application/json',buffer}));
+  await openEditor();
+  await disclosure('#rear-stay-offsets');
+  assert.equal(await link.isChecked(),true);
+  await link.press('Space');
+  const cleared = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(cleared.document.geometry.rear_triangle.stays.chain_left.end_on_dropout,undefined);
+}
+
 async function exerciseHostedJoint(page) {
   const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-curved-host-study.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -11091,6 +11150,7 @@ async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
+    : process.argv.includes('--dropout-link-zoom') ? exerciseDropoutLink
     : process.argv.includes('--rider-view-zoom') ? exerciseRiderView
     : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary
     : process.argv.includes('--rim-library-zoom') ? exerciseRimLibrary
@@ -11164,6 +11224,7 @@ async function run() {
     const focusedStudy = process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
+      : process.argv.includes('--dropout-link-only') ? exerciseDropoutLink
       : process.argv.includes('--hosted-joint-only') ? exerciseHostedJoint
       : process.argv.includes('--drawing-view-only') ? exerciseDrawingView
       : process.argv.includes('--project-wizard-only') ? exerciseProjectWizard
@@ -11539,6 +11600,13 @@ async function run() {
     await waitUntilReady(rearHostPage);
     await exerciseRearChainHost(rearHostPage);
     await rearHostPage.close();
+    const dropoutLinkPage = await browser.newPage({viewport:{width:390,height:844}});
+    dropoutLinkPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(dropoutLinkPage);
+    await dropoutLinkPage.goto(studioUrl.href);
+    await waitUntilReady(dropoutLinkPage);
+    await exerciseDropoutLink(dropoutLinkPage);
+    await dropoutLinkPage.close();
     const nominalJointPage = await browser.newPage({viewport:{width:390,height:844}});
     nominalJointPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(nominalJointPage);
