@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -21,7 +22,7 @@ from .geometry import solve
 from .projects import geometry_controls
 from .bcad import import_bcad, MAX_BYTES as MAX_BCAD_BYTES
 from .presets import CSVImportPreset, import_with_preset
-from .solidcraft import build_assembly, build_frame
+from .solidcraft import build_assembly, build_frame, output_root
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
 from . import native_runtime, wheel_integrity
@@ -202,6 +203,7 @@ def make_server(document, port, shared_archive_relay=None):
     job_downloads = {}
     build_lock = threading.Lock()
     mesh_lock = threading.Lock()
+    freecad_lock = threading.Lock()
     catalog = load_catalog()
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
     resource_metadata = {
@@ -324,6 +326,14 @@ def make_server(document, port, shared_archive_relay=None):
                             return
                         path = jobs.artifact(*target)
                         data = path.read_bytes()
+                    elif target.get('freecad'):
+                        path = target['path']
+                        if path.is_symlink() or path.resolve() != target['resolved']:
+                            raise JobNotFound('Artefatto non disponibile.')
+                        with path.open('rb') as stream:
+                            data = stream.read(64 * 1024 * 1024 + 1)
+                        if not data or len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != target['artifact_sha256']:
+                            raise JobNotFound('Artefatto non disponibile.')
                     else:
                         path = target['path']; data = path.read_bytes()
                         manifest_bytes=target['manifest'].read_bytes()
@@ -349,7 +359,7 @@ def make_server(document, port, shared_archive_relay=None):
                 "/api/public-archive/search", "/api/public-archive/fetch",
                 "/api/public-archive/publish", "/api/public-archive/unpublish",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
-                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry",
+                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build",
                 "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
                 "/api/beam-document", "/api/beam-build",
@@ -495,6 +505,51 @@ def make_server(document, port, shared_archive_relay=None):
                     if set(payload) != {'job_id'}: raise ValueError('Richiesta job non valida.')
                     action = jobs.cancel if self.path.endswith('/cancel') else jobs.retry
                     self.reply(200, public_job(action(payload['job_id'])))
+                    return
+                if self.path == "/api/freecad-build":
+                    if set(payload) != {'document', 'core'}:
+                        raise ValueError('La generazione FreeCAD accetta documento e versione del motore.')
+                    if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
+                            or payload['core'] != resource_metadata['core']):
+                        self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
+                        return
+                    native_runtime.preview(payload['document'])
+                    if not freecad_lock.acquire(blocking=False):
+                        self.reply(409, {'code':'freecad_busy','error':'È già in corso una generazione FreeCAD.'})
+                        return
+                    try:
+                        from .freecad_export import build_new_freecad
+                        from .freecad_runtime import FreeCADRuntimeError, FreeCADUnavailableError
+                        root = output_root() / 'freecad-studio'
+                        try:
+                            result = build_new_freecad(payload['document'], root)
+                        except FreeCADUnavailableError:
+                            self.reply(503, {'code':'freecad_unavailable','error':'FreeCAD non disponibile. Controlla installazione e configurazione.'})
+                            return
+                        except FreeCADRuntimeError:
+                            self.reply(503, {'code':'freecad_failed','error':'Generazione FreeCAD non riuscita.'})
+                            return
+                        path = Path(result['path'])
+                        if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != 'model.FCStd'
+                                or path.parent.parent.resolve() != root.resolve() or path.resolve().parent.parent != root.resolve()
+                                or not path.parent.name.startswith('freecad-')):
+                            raise ValueError('Percorso FreeCAD non valido.')
+                        with path.open('rb') as stream:
+                            data = stream.read(64 * 1024 * 1024 + 1)
+                        document_bytes = json.dumps(payload['document'], sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+                        if (not data or len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != result['sha256']
+                                or hashlib.sha256(document_bytes).hexdigest() != result['document_sha256']
+                                or result.get('profile') not in ('frame','frame_and_wheels','frame_wheels_and_front_end')
+                                or not isinstance(result.get('freecad_version'), str)
+                                or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', result['freecad_version'])):
+                            raise ValueError('Artefatto FreeCAD non valido.')
+                        url = f"/download/{secrets.token_urlsafe(18)}/freecad"
+                        artifacts[url] = {'freecad':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
+                        self.reply(200, {'download':url, 'sha256':result['sha256'],
+                                         'document_sha256':result['document_sha256'], 'profile':result['profile'],
+                                         'freecad_version':result['freecad_version']})
+                    finally:
+                        freecad_lock.release()
                     return
                 if self.path == "/api/build/start":
                     if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):

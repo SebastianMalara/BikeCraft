@@ -61,6 +61,7 @@ esac
     python_steps = ['py311', 'py312']
     browser_steps = [
         'scripts/studio_ux_smoke.cjs',
+        'scripts/studio_freecad_smoke.cjs',
         'scripts/studio_rear_review_smoke.cjs',
         'scripts/studio_suspension_library_smoke.cjs',
         'scripts/studio_frame_bag_library_smoke.cjs',

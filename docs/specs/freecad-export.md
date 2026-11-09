@@ -64,3 +64,21 @@ dai percorsi di esportazione del prodotto.
 ```sh
 BIKECRAFT_FREECAD_INTEGRATION=1 pytest tests/test_freecad_export.py tests/test_freecad_runtime.py
 ```
+
+## Studio
+
+Vicino a **Genera 3D**, apri **Esporta FreeCAD** e scegli **Genera file
+FreeCAD**. Studio usa la revisione corrente e mostra la versione di FreeCAD e
+l'impronta breve del documento; **Scarica FCStd** recupera il file verificato.
+Se il progetto cambia, l'indicazione passa alla revisione precedente e una nuova
+generazione produce un file distinto. Se un tentativo non riesce, il link al
+precedente file verificato rimane disponibile insieme all’avviso. Il percorso richiede FreeCAD locale e
+rispetta i limiti geometrici indicati sopra. Genera 3D, SolidCraft e STEP
+restano disponibili separatamente. I file sono creati in sottocartelle nuove
+dell'output BikeCraft, senza sovrascrivere una destinazione esistente.
+
+La prova Studio copre tastiera, desktop, 390 px e zoom Chrome 200%, download,
+stato dopo modifica e recupero da telaio non supportato o FreeCAD assente. La
+suite ordinaria usa un servizio simulato; la prova con FreeCAD locale si avvia
+con `BIKECRAFT_FREECAD_REAL=1 node scripts/studio_freecad_smoke.cjs` mentre
+Studio è avviato. Resta da verificare con uno screen reader.

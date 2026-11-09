@@ -704,3 +704,90 @@ def test_beam_rear_support_endpoint_and_previous_profile(studio):
     invalid=json.loads(json.dumps(physical));invalid['rear_support']['axle_diameter_mm']=12
     assert request(studio,'POST','/api/beam-document',{'study':invalid},token)[0]==422
     assert request(studio,'GET','/api/project')[1]['document']==initial['document']
+
+
+def test_freecad_studio_checks_token_version_identity_and_download(studio, tmp_path, monkeypatch):
+    import bikecraft.freecad_export as exporter
+    import bikecraft.studio as module
+    from bikecraft.freecad_runtime import FreeCADUnavailableError, FreeCADExecutionError
+    root = tmp_path/'freecad-studio'
+    monkeypatch.setattr(module, 'output_root', lambda: tmp_path)
+    _, initial = request(studio, 'GET', '/api/project')
+    token, document, core = initial['token'], initial['document'], initial['core']
+    generated = []
+    def build(snapshot, base):
+        assert base == root
+        folder = base / f'freecad-{len(generated)}'
+        folder.mkdir(parents=True)
+        file = folder/'model.FCStd'
+        file.write_bytes(b'valid fake FreeCAD archive')
+        generated.append(file)
+        return {'path':str(file), 'sha256':hashlib.sha256(file.read_bytes()).hexdigest(),
+                'document_sha256':hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',', ':'),allow_nan=False).encode()).hexdigest(),
+                'profile':'frame','freecad_version':'1.1.4'}
+    monkeypatch.setattr(exporter, 'build_new_freecad', build)
+    payload = {'document':document,'core':core}
+    assert request(studio,'POST','/api/freecad-build',payload)[0] == 403
+    assert request(studio,'POST','/api/freecad-build',{**payload,'core':{}},token)[0] == 409
+    assert generated == []
+    code, first = request(studio,'POST','/api/freecad-build',payload,token)
+    assert code == 200 and first['profile'] == 'frame'
+    assert first['download'].startswith('/download/') and first['download'].endswith('/freecad')
+    code, headers, data = request(studio,'GET',first['download'],raw_response=True)
+    assert code == 200 and data == b'valid fake FreeCAD archive' and b'attachment;' in headers
+    code, second = request(studio,'POST','/api/freecad-build',payload,token)
+    assert code == 200 and second['download'] != first['download'] and generated[0] != generated[1]
+    generated[0].write_bytes(b'altered')
+    assert request(studio,'GET',first['download'])[0] == 404
+    assert request(studio,'GET',second['download'],raw_response=True)[0] == 200
+    def unavailable(*args): raise FreeCADUnavailableError('not installed')
+    monkeypatch.setattr(exporter,'build_new_freecad',unavailable)
+    code, failure = request(studio,'POST','/api/freecad-build',payload,token)
+    assert code == 503 and failure['code'] == 'freecad_unavailable'
+    def failed(*args): raise FreeCADExecutionError(__import__('subprocess').CompletedProcess([], 1, '', 'private stderr'))
+    monkeypatch.setattr(exporter,'build_new_freecad',failed)
+    code, failure = request(studio,'POST','/api/freecad-build',payload,token)
+    assert code == 503 and failure['code'] == 'freecad_failed' and 'private stderr' not in json.dumps(failure)
+    assert request(studio,'GET','/api/project')[1]['document'] == document
+
+
+def test_freecad_studio_rejects_bad_artifact_and_input_identity(studio, tmp_path, monkeypatch):
+    import bikecraft.freecad_export as exporter
+    import bikecraft.studio as module
+    monkeypatch.setattr(module,'output_root',lambda:tmp_path)
+    _, initial = request(studio,'GET','/api/project')
+    file = tmp_path/'freecad-studio'/'freecad-test'/'model.FCStd'
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b'artifact')
+    result = {'path':str(file),'sha256':hashlib.sha256(file.read_bytes()).hexdigest(),
+              'document_sha256':'0'*64,'profile':'frame','freecad_version':'1.1.4'}
+    monkeypatch.setattr(exporter,'build_new_freecad',lambda *args:result)
+    payload = {'document':initial['document'],'core':initial['core']}
+    assert request(studio,'POST','/api/freecad-build',payload,initial['token'])[0] == 422
+    result['document_sha256'] = hashlib.sha256(json.dumps(initial['document'],sort_keys=True,separators=(',', ':'),allow_nan=False).encode()).hexdigest()
+    result['sha256'] = 'f'*64
+    assert request(studio,'POST','/api/freecad-build',payload,initial['token'])[0] == 422
+    result['sha256'] = hashlib.sha256(file.read_bytes()).hexdigest()
+    result['freecad_version'] = 'invalid'
+    assert request(studio,'POST','/api/freecad-build',payload,initial['token'])[0] == 422
+    result['freecad_version'] = '1.1.4'
+    outside = tmp_path/'outside'; outside.mkdir()
+    (outside/'model.FCStd').write_bytes(b'artifact')
+    alias = tmp_path/'freecad-studio'/'freecad-alias'; alias.symlink_to(outside, target_is_directory=True)
+    result['path'] = str(alias/'model.FCStd')
+    assert request(studio,'POST','/api/freecad-build',payload,initial['token'])[0] == 422
+
+
+@pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD runtime')
+@pytest.mark.parametrize(('fixture','profile'), [('road','frame'),('assembly_flat','frame_wheels_and_front_end')])
+def test_real_freecad_studio_download(studio, tmp_path, monkeypatch, fixture, profile):
+    import bikecraft.studio as module
+    monkeypatch.setattr(module,'output_root',lambda:tmp_path)
+    _, initial = request(studio,'GET','/api/project')
+    document = json.loads((Path(__file__).parent/'fixtures/core_contract/v1'/f'{fixture}.json').read_text())
+    status, result = request(studio,'POST','/api/freecad-build',{'document':document,'core':initial['core']},initial['token'])
+    assert status == 200, result
+    assert result['profile'] == profile
+    status, _, data = request(studio,'GET',result['download'],raw_response=True)
+    assert status == 200 and data.startswith(b'PK') and hashlib.sha256(data).hexdigest() == result['sha256']
+    assert request(studio,'GET','/api/project')[1]['document'] == initial['document']

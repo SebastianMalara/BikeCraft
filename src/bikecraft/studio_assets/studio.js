@@ -168,6 +168,7 @@ const redoEdit = $("#redo-edit");
 let buildJob, completedBuild, buildTimer, buildError;
 let unavailableUpdateSource;
 let buildRequestInFlight = false;
+let freecadBusy = false, freecadResult;
 let buildPollGeneration = 0;
 let documentFingerprint, projectFingerprint;
 let projectGeneration = 0;
@@ -3211,6 +3212,8 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
+  $("#freecad-build").disabled = !ready || freecadBusy;
+  if (freecadResult && !freecadBusy) bindMessage($("#freecad-status"), freecadResult.key === documentKey ? "freecad.ready" : "freecad.stale", {version:freecadResult.result.freecad_version, revision:freecadResult.result.document_sha256.slice(0,12), scope:text("freecad.profile." + freecadResult.result.profile)});
   miterEntry.disabled = !ready || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
     Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
   for (const tab of document.querySelectorAll("[data-view]")) {
@@ -3249,7 +3252,7 @@ async function api(path, payload) {
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
-  else if (path === "/api/beam-build") options.signal = AbortSignal.timeout(315_000);
+  else if (path === "/api/beam-build" || path === "/api/freecad-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
@@ -4877,6 +4880,35 @@ function startBuild(source = null, joints = source?.record.miter_joints ?? [], s
   };
   runBuildCommand("/api/build/start", buildJob.payload);
 }
+
+$("#freecad-build").addEventListener("click", async () => {
+  if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
+  const key = documentKey, snapshot = structuredClone(documentState);
+  freecadBusy = true;
+  $("#freecad-error").hidden = true;
+  bindMessage($("#freecad-error"), "");
+  bindMessage($("#freecad-status"), "freecad.pending");
+  syncControls();
+  try {
+    const result = await api("/api/freecad-build", {document:snapshot, core:coreResources.core});
+    freecadResult = {key, result};
+    $("#freecad-download").href = result.download;
+    $("#freecad-download").hidden = false;
+  } catch (error) {
+    const id = error.code === "core_mismatch" ? "freecad.mismatch"
+      : error.code === "freecad_busy" ? "freecad.busy"
+      : error.code === "freecad_unavailable" ? "freecad.unavailable"
+      : error.message?.startsWith("FreeCAD requires tubular chainstays") ? "freecad.frameUnsupported"
+      : error.message?.startsWith("FreeCAD currently supports frame, wheel and front-end geometry") ? "freecad.assemblyUnsupported"
+      : "freecad.failed";
+    bindMessage($("#freecad-error"), id);
+    $("#freecad-error").hidden = false;
+    if (!freecadResult) bindMessage($("#freecad-status"), "");
+  } finally {
+    freecadBusy = false;
+    syncControls();
+  }
+});
 
 $("#build").addEventListener("click", () => {
   const source = updateSource();

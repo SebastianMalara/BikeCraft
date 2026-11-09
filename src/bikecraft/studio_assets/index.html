@@ -97,6 +97,14 @@
         <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
         <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
+        <details id="freecad-options" class="advanced-controls">
+          <summary data-l10n="freecad.title">Esporta FreeCAD</summary>
+          <p data-l10n="freecad.help">Crea un nuovo file FCStd locale con telaio a tubi e, se presenti, ruote e avantreno nominale. Richiede FreeCAD configurato; gli altri componenti e telai speciali non sono ancora supportati.</p>
+          <button id="freecad-build" type="button" disabled data-l10n="freecad.generate">Genera file FreeCAD</button>
+          <p id="freecad-status" role="status" aria-live="polite" tabindex="-1"></p>
+          <p id="freecad-error" role="alert" hidden></p>
+          <a id="freecad-download" class="button-link" hidden data-l10n="freecad.download">Scarica FCStd</a>
+        </details>
       </div>
     </div>
     <div class="project-feedback">
