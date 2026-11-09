@@ -1110,6 +1110,13 @@
         <div id="tandem-chains" class="input-grid"></div>
       </details>
       <div class="actions"><button type="submit" id="tandem-calculate" class="primary" data-l10n="tandem.calculate">Calcola tandem</button></div>
+      <details id="tandem-study-details" class="advanced-controls">
+        <summary data-l10n="tandem.study.title">Documento dello studio</summary>
+        <p data-l10n="tandem.study.help">Apri o salva un documento tandem separato, con il proprio telaio. Il progetto corrente non cambia.</p>
+        <label><span data-l10n="tandem.study.open">Apri documento tandem</span><input id="tandem-study-file" type="file" accept="application/json,.json"></label>
+        <p id="tandem-study-source"></p>
+        <button id="tandem-study-save" type="button" disabled data-l10n="tandem.study.save">Salva documento tandem</button>
+      </details>
       <p id="tandem-status" role="status"></p>
       <p id="tandem-error" role="alert" class="dialog-error"></p>
       <section id="tandem-result" hidden>

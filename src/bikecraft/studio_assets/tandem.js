@@ -71,7 +71,7 @@ function draw(svg, result) {
   svg.replaceChildren(nodes.pop(),...nodes);
 }
 
-export function bindTandem({entry, dialog, currentDocument, request, download, build}) {
+export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
   const fields = new Map();
@@ -92,17 +92,22 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   let ticket = 0;
   let pending = false;
   let snapshot;
+  let currentAtOpen;
   let configuration;
   let result;
   let stale = true;
 
   function sync() {
     entry.disabled = !ready;
-    get("calculate").disabled = !ready || pending;
+    const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
+    get("calculate").disabled = !ready || pending || changed;
+    if (changed && dialog.open) bindMessage(get("error"), "tandem.study.changed");
     get("export").disabled = pending || !result || stale;
+    get("study-file").disabled = !ready || pending;
+    get("study-save").disabled = !ready || pending || !result || stale || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
     const frameOnly = Boolean(snapshot?.assembly_version);
     get("build-frame-only").hidden = !frameOnly;
-    get("build").disabled = !buildReady || frameOnly || snapshot !== currentDocument()
+    get("build").disabled = !buildReady || frameOnly || currentAtOpen !== currentDocument()
       || pending || !result || stale;
     bindMessage(get("status"), pending ? "special.tandem.pending" : !ready ? "special.waiting" : "");
   }
@@ -147,7 +152,8 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   }
 
   form.addEventListener("submit",event=>{ event.preventDefault(); calculate(); });
-  form.addEventListener("input",()=>{
+  form.addEventListener("input",event=>{
+    if (event.target === get("study-file")) return;
     stale = true;
     bindMessage(get("error"), "");
     if (result) bindMessage(get("freshness"), "special.stale");
@@ -160,7 +166,10 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   },true);
   entry.addEventListener("click",()=>{
     if (!ready) return;
+    ticket++; pending = false;
     snapshot = currentDocument();
+    currentAtOpen = snapshot;
+    bindMessage(get("study-source"), "tandem.study.current");
     result = undefined;
     get("result").hidden = true;
     bindMessage(get("error"), "");
@@ -171,14 +180,53 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   });
   get("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{
+    if (dialog.open) return;
     ticket++;
     pending = false;
     if (!dialog.open && (document.activeElement === document.body || dialog.contains(document.activeElement))) entry.focus();
   });
+  get("study-file").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || pending || !ready) return;
+    const mine = ++ticket, main = currentDocument();
+    pending = true; bindMessage(get("error"), ""); sync();
+    try {
+      if (file.size > 512_000) throw new Error("too large");
+      const payload = JSON.parse(await file.text());
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      const {study} = await validateStudy({study:payload});
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      const solved = await request({document:study.document, configuration:study.configuration});
+      if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      snapshot = study.document; currentAtOpen = main;
+      configuration = study.configuration; result = solved; stale = false;
+      for (const [key,input] of fields) { input.value = configuration[key]; input.disabled = false; }
+      bindMessage(get("study-source"), "tandem.study.loaded", {name:snapshot.geometry.name});
+      get("result").hidden = false; bindMessage(get("freshness"), ""); draw(get("plot"), result);
+      bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.ground.wheelbase_mm, 2)}));
+      report(get("timing"), result.timing); report(get("drive"), result.final_drive);
+      bindMessage(get("ratio"), "special.ratio", () => ({value:number(result.timing.speed_ratio, 2)}));
+    } catch (error) {
+      if (mine === ticket && dialog.open) bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError" ? "tandem.study.unavailable" : "tandem.study.invalid");
+    } finally { if (mine === ticket) { pending = false; sync(); } }
+  });
+  get("study-save").addEventListener("click", async () => {
+    if (pending || !result || stale || snapshot?.assembly_version || currentAtOpen !== currentDocument()) return;
+    const mine = ++ticket, frame = snapshot, main = currentDocument(), config = result.configuration;
+    pending = true; bindMessage(get("error"), ""); sync();
+    try {
+      const {study} = await validateStudy({document:frame, configuration:config});
+      if (mine !== ticket || !dialog.open || frame !== snapshot || main !== currentDocument()) return;
+      download(JSON.stringify(study,null,2)+"\n", "application/json", "bikecraft-tandem-study.json");
+    } catch (error) {
+      if (mine === ticket && dialog.open) bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError" ? "tandem.study.unavailable" : "tandem.study.invalid");
+    } finally { if (mine === ticket) { pending = false; sync(); } }
+  });
   get("export").addEventListener("click",()=>download(JSON.stringify(configuration,null,2)+"\n","application/json","studio-tandem.json"));
   get("build").addEventListener("click", () => {
     dialog.close();
-    build({configuration:result.configuration});
+    build({configuration:result.configuration}, snapshot);
   });
   return {
     setReady(value) { ready = value; sync(); },

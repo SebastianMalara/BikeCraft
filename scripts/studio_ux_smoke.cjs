@@ -3901,6 +3901,69 @@ async function exerciseTandem(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
 }
 
+async function exerciseTandemStudyDocument(page) {
+  const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  const fixture = JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/tandem-study-document.json'),'utf8'));
+  await editAndReadPreview(page, () => page.locator('#field-reach').fill('400'));
+  const current = await page.evaluate(() => window.__lastPreview.document);
+  const undo = await page.locator('#undo-edit').isEnabled();
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Tandem',{exact:true}).press('Enter');
+  await page.locator('#open-tandem').press('Enter');
+  const dialog=page.locator('#tandem-dialog');
+  await dialog.locator('#tandem-plot').waitFor();
+  await dialog.locator('#tandem-study-details > summary').press('Enter');
+  const input=dialog.locator('#tandem-study-file');
+  await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await dialog.locator('#tandem-error').filter({hasText:'Documento tandem non valido'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  await page.route('**/api/tandem-document', route=>route.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await input.setInputFiles({name:'tandem.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#tandem-error').filter({hasText:'Validazione del documento non disponibile'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  let release, started;
+  const begun = new Promise(resolve=>{started=resolve}), held = new Promise(resolve=>{release=resolve});
+  await page.route('**/api/tandem-document', async route=>{started(); await held; await route.continue();},{times:1});
+  await input.setInputFiles({name:'tandem.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await begun;
+  await dialog.locator('#tandem-close').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-tandem').press('Enter');
+  await dialog.locator('#tandem-plot').waitFor();
+  const response = page.waitForResponse(r=>r.url().endsWith('/api/tandem-document'));
+  release(); await response;
+  assert.match(await dialog.locator('#tandem-study-source').textContent(),/progetto corrente/);
+  if (!await dialog.locator('#tandem-study-details').evaluate(el=>el.open)) await dialog.locator('#tandem-study-details > summary').press('Enter');
+  await input.setInputFiles({name:'tandem.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#tandem-study-source').filter({hasText:'Telaio dello studio caricato'}).waitFor();
+  assert.equal(await dialog.getByLabel('Distanza orizzontale movimenti (mm)').inputValue(),'805');
+  assert.equal(await dialog.locator('#tandem-error').innerText(),'');
+  const [file]=await Promise.all([page.waitForEvent('download'),dialog.locator('#tandem-study-save').press('Enter')]);
+  assert.equal(file.suggestedFilename(),'bikecraft-tandem-study.json');
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),fixture);
+  await assertNoHorizontalOverflow(page);
+  let payload;
+  await page.route('**/api/build/start',async route=>{
+    payload=route.request().postDataJSON();
+    if (process.env.BIKECRAFT_TANDEM_REAL_JOB === '1') await route.continue();
+    else await route.fulfill({json:{job_id:'a'.repeat(32),status:'complete',input_sha256:'b'.repeat(64),attempt:1,error:null,update_eligible:false,study:payload.study,body_count:11,download:{native:'/fake-native',step:'/fake-step',manifest:'/fake-manifest'}}});
+  },{times:1});
+  await dialog.locator('#tandem-build').press('Enter');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#build-revision').filter({hasText:'Tandem'}).waitFor();
+  assert.deepEqual(payload.document,fixture.document);
+  assert.deepEqual(payload.study.configuration,fixture.configuration);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  assert.equal(await page.locator('#undo-edit').isEnabled(),undo);
+  assert.notDeepEqual(payload.document,current);
+  assert.equal(await page.locator('#build-artifact-state').getAttribute('data-stale'),'true');
+  const previous = await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.notDeepEqual(previous.document,current);
+  const restored = await editAndReadPreview(page,()=>page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(restored.document,current);
+}
+
 async function exerciseBakfiets(page) {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
@@ -9912,7 +9975,9 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
+    const focusedStudy = process.argv.includes('--tandem-only') ? exerciseTandem
+      : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument
+      : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;

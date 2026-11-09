@@ -339,7 +339,7 @@ def make_server(document, port):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end"}:
+            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document"}:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -356,6 +356,16 @@ def make_server(document, port):
                     if payload.keys() - allowed or required - payload.keys():
                         raise ValueError('Richiesta archivio non valida.')
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
+                    return
+                if self.path == "/api/tandem-document":
+                    from .tandem_document import create_tandem_document, load_tandem_document
+                    if set(payload) == {'study'}:
+                        source, _ = load_tandem_document(payload['study'])
+                    elif set(payload) == {'document', 'configuration'}:
+                        source = create_tandem_document(payload['document'], payload['configuration'])
+                    else:
+                        raise ValueError('Documento tandem non valido.')
+                    self.reply(200, {'study':source.model_dump(mode='json')})
                     return
                 if self.path in {"/api/build/cancel", "/api/build/retry"}:
                     if set(payload) != {'job_id'}: raise ValueError('Richiesta job non valida.')

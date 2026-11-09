@@ -46,7 +46,7 @@ def load_tandem_document(payload):
     result = compile_tandem(source.document.model_dump(mode='json'), source.configuration)['tandem']
     if set(source.configuration) != set(result['configuration']):
         raise ValueError('Tandem study configuration must contain every resolved field')
-    return source, result
+    return source.model_copy(update={'configuration':result['configuration']}), result
 
 
 def start_tandem_document_job(payload, *, idempotency_key=None, root=None):

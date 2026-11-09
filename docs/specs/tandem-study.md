@@ -85,7 +85,21 @@ separatamente il telaio e la configurazione normalizzati insieme all'identità
 del motore; il JSON portabile originale va conservato per riaprire lo studio.
 Non si garantisce identità binaria del CAD generato con motori futuri.
 
-Il formato non estende il salvataggio principale di Studio: la creazione e la
-riapertura di questo documento sono per ora disponibili solo tramite CLI e
-MCP. I limiti nominali del CAD, inclusi foderi semplificati e assenza di
+In Studio, nel dialogo **Studio tandem → Documento dello studio**, si può
+salvare il documento completo o aprirne uno salvato. Il telaio importato resta
+uno snapshot separato: il progetto principale e la sua cronologia non
+cambiano. Il comando CAD usa lo snapshot dello studio, che può quindi essere
+diverso dal progetto corrente; i risultati sono indicati come riferiti a una
+revisione diversa quando i telai differiscono. L'apertura e il salvataggio del
+documento richiedono il servizio locale per la stessa validazione della CLI;
+con servizio non disponibile il progetto e lo studio precedente restano
+invariati. Il salvataggio JSON principale e l'esportazione dei soli parametri
+mantengono il loro comportamento.
+
+Provati apertura e salvataggio da tastiera, file non valido, errore del servizio
+e riprova, risposta tardiva dopo chiusura e riapertura, job con lo snapshot
+importato, annulla/ripeti e progetto invariato a 390, 720 e 1366 CSS px e con
+zoom Chrome reale al 200%. Il test browser riproduce anche un job SolidCraft
+reale dallo snapshot importato; le prove CLI/MCP verificano riapertura nativa e
+STEP. Screen reader non provato. I limiti nominali del CAD, inclusi foderi semplificati e assenza di
 forcellini, giunzioni, ruote e trasmissione montata, restano invariati.

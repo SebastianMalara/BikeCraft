@@ -291,7 +291,8 @@ bindMessage(tandemEntry.querySelector("summary"), "special.tandem.entry");
 bindMessage(tandemEntry.querySelector("button"), "special.tandem.open");
 const tandem = bindTandem({
   entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
-  build: options => startBuild(null, [], {kind:"tandem", ...options}),
+  build: (options, snapshot) => startBuild(null, [], {kind:"tandem", ...options}, snapshot),
+  validateStudy: payload => api("/api/tandem-document", payload),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
@@ -3167,7 +3168,7 @@ async function api(path, payload) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
-  if (path.startsWith("/api/archive/")) options.signal = AbortSignal.timeout(25_000);
+  if (path.startsWith("/api/archive/") || path === "/api/tandem-document") options.signal = AbortSignal.timeout(25_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
@@ -4733,12 +4734,15 @@ async function runBuildCommand(path, payload) {
   }
 }
 
-function startBuild(source = null, joints = source?.record.miter_joints ?? [], study = null) {
+function startBuild(source = null, joints = source?.record.miter_joints ?? [], study = null, snapshot = documentState) {
+  const external = snapshot !== documentState;
+  const key = external ? JSON.stringify(snapshot) : documentKey;
   buildJob = {
-    key: documentKey, projectKey, projectGeneration, name: lastResult.effective_geometry.name,
+    key, projectKey: external ? key : projectKey, projectGeneration: external ? -1 : projectGeneration,
+    name: external ? snapshot.geometry.name : lastResult.effective_geometry.name,
     source: source ? {job_id: source.id, input_sha256: source.record.input_sha256} : null,
     payload: {
-      document: documentState, core: coreResources.core, idempotency_key: crypto.randomUUID(),
+      document: snapshot, core: coreResources.core, idempotency_key: crypto.randomUUID(),
       ...(source && {source_job_id: source.id}),
       ...(joints.length && {miter_joints: joints}),
       ...(study && {study}),

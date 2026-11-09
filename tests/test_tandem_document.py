@@ -35,6 +35,11 @@ def test_tandem_document_explicit_portable_and_legacy_unchanged():
     assert result['configuration']['boom_x_mm'] == 805
     assert result['stoker']['bb_mm'] == pytest.approx(direct['stoker']['bb_mm'])
     assert set(source.configuration) == set(direct['configuration'])
+    noncanonical = copy.deepcopy(made)
+    noncanonical['configuration']['boom_x_mm'] = 805
+    normalized, _ = load_tandem_document(noncanonical)
+    assert type(normalized.configuration['boom_x_mm']) is float
+    assert type(noncanonical['configuration']['boom_x_mm']) is int
     assert load_project(frame).model_dump(mode='json') == made['document']
     with pytest.raises(ValueError):
         load_project(made)  # The new envelope is not a legacy frame.
