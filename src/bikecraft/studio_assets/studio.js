@@ -171,7 +171,8 @@ const redoEdit = $("#redo-edit");
 let buildJob, completedBuild, buildTimer, buildError;
 let unavailableUpdateSource;
 let buildRequestInFlight = false;
-let freecadBusy = false, freecadResult;
+let freecadBusy = false;
+const freecadResults = new Map();
 let buildPollGeneration = 0;
 let documentFingerprint, projectFingerprint;
 let projectGeneration = 0;
@@ -270,61 +271,84 @@ const steering = bindSteering({
     else attachDrivetrain.focus();
   },
 });
+function freecadRequest(document, format) {
+  return {document, core:coreResources.core, ...(format === "step" && {format})};
+}
+
+function freecadStatusValues(result) {
+  return {
+    version:result.freecad_version, revision:result.document_sha256.slice(0,12),
+    scope:text("freecad.profile." + result.profile),
+  };
+}
+
+function showFreecadDownload(link, result, format) {
+  link.hidden = !result;
+  if (result) link.href = result.download;
+  else link.removeAttribute("href");
+  bindMessage(link, format === "step" ? "freecad.downloadStep" : "freecad.download");
+}
+
 function bindStudyFreecad({dialog, get, current, validateStudy}) {
   const group = get("freecad");
   const button = get("freecad-build");
+  const format = get("freecad-format");
   const status = get("freecad-status");
   const alert = get("freecad-error");
   const link = get("freecad-download");
+  const files = new Map();
   let selected, pending = false, generation = 0;
 
-  function reset() {
-    ++generation;
-    pending = false;
-    if (document.activeElement === link || (!selected && document.activeElement === button)) {
-      group.querySelector("summary").focus();
-    }
-    link.hidden = true;
-    link.removeAttribute("href");
+  function clearError() {
     alert.hidden = true;
     bindMessage(alert, "");
-    bindMessage(status, "");
   }
 
   function sync() {
     const candidate = dialog.open ? current() : null;
     if (candidate?.result !== selected) {
       selected = candidate?.result;
-      reset();
+      ++generation;
+      pending = false;
+      files.clear();
+      if (document.activeElement === link || (!selected && document.activeElement === button)) {
+        group.querySelector("summary").focus();
+      }
+      clearError();
     }
     button.disabled = !candidate || (candidate.blocked && !pending);
     button.setAttribute("aria-disabled", String(button.disabled || pending));
+    format.disabled = pending;
+    const file = files.get(format.value);
+    showFreecadDownload(link, file, format.value);
+    bindMessage(status, pending ? "freecad.pending" : file ? "freecad.ready" : "",
+      file ? () => freecadStatusValues(file) : undefined);
   }
 
-  dialog.addEventListener("close", () => { if (!dialog.open) sync(); });
+  format.addEventListener("change", () => {
+    clearError();
+    sync();
+  });
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    format.value = "fcstd";
+    sync();
+  });
   button.addEventListener("click", async () => {
     const candidate = current();
     if (button.disabled || pending || !dialog.open || !candidate) return;
-    reset();
-    const mine = generation;
+    clearError();
+    const mine = ++generation, outputFormat = format.value;
     const active = () => mine === generation && dialog.open && current()?.result === candidate.result;
     pending = true;
-    bindMessage(status, "freecad.pending");
     sync();
     try {
       const {study} = await validateStudy(candidate.payload);
       if (!active()) return;
-      const result = await api("/api/freecad-build", {document:study, core:coreResources.core});
-      if (!active()) return;
-      bindMessage(status, "freecad.ready", () => ({
-        version:result.freecad_version, revision:result.document_sha256.slice(0,12),
-        scope:text("freecad.profile." + result.profile),
-      }));
-      link.href = result.download;
-      link.hidden = false;
+      const result = await api("/api/freecad-build", freecadRequest(study, outputFormat));
+      if (active()) files.set(outputFormat, result);
     } catch (error) {
       if (!active()) return;
-      bindMessage(status, "");
       bindMessage(alert, freecadErrorMessage(error));
       alert.hidden = false;
     } finally {
@@ -3316,7 +3340,13 @@ function syncControls() {
   $("#save").disabled = !ready;
   syncBuild(ready);
   $("#freecad-build").disabled = !ready || freecadBusy;
-  if (freecadResult && !freecadBusy) bindMessage($("#freecad-status"), freecadResult.key === documentKey ? "freecad.ready" : "freecad.stale", {version:freecadResult.result.freecad_version, revision:freecadResult.result.document_sha256.slice(0,12), scope:text("freecad.profile." + freecadResult.result.profile)});
+  $("#freecad-format").disabled = freecadBusy;
+  const outputFormat = $("#freecad-format").value;
+  const file = freecadResults.get(outputFormat);
+  showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
+  bindMessage($("#freecad-status"), freecadBusy ? "freecad.pending"
+    : !file ? "" : file.key === documentKey ? "freecad.ready" : "freecad.stale",
+    file ? () => freecadStatusValues(file.result) : undefined);
   miterEntry.disabled = !ready || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
     Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
   for (const tab of document.querySelectorAll("[data-view]")) {
@@ -5029,23 +5059,26 @@ function freecadErrorMessage(error) {
       : "freecad.failed";
 }
 
+$("#freecad-format").addEventListener("change", () => {
+  $("#freecad-error").hidden = true;
+  bindMessage($("#freecad-error"), "");
+  syncControls();
+});
+
 $("#freecad-build").addEventListener("click", async () => {
   if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
   const key = documentKey, snapshot = structuredClone(documentState);
+  const outputFormat = $("#freecad-format").value;
   freecadBusy = true;
   $("#freecad-error").hidden = true;
   bindMessage($("#freecad-error"), "");
-  bindMessage($("#freecad-status"), "freecad.pending");
   syncControls();
   try {
-    const result = await api("/api/freecad-build", {document:snapshot, core:coreResources.core});
-    freecadResult = {key, result};
-    $("#freecad-download").href = result.download;
-    $("#freecad-download").hidden = false;
+    const result = await api("/api/freecad-build", freecadRequest(snapshot, outputFormat));
+    freecadResults.set(outputFormat, {key, result});
   } catch (error) {
     bindMessage($("#freecad-error"), freecadErrorMessage(error));
     $("#freecad-error").hidden = false;
-    if (!freecadResult) bindMessage($("#freecad-status"), "");
   } finally {
     freecadBusy = false;
     syncControls();

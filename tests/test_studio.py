@@ -813,6 +813,50 @@ def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatc
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
 
 
+def test_freecad_studio_step_download_and_format_boundaries(studio, tmp_path, monkeypatch):
+    import bikecraft.freecad_export as exporter
+    import bikecraft.studio as module
+
+    monkeypatch.setattr(module, 'output_root', lambda: tmp_path)
+    _, initial = request(studio, 'GET', '/api/project')
+    document = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
+    payload = {'document': document, 'core': initial['core']}
+    token = initial['token']
+    assert request(studio, 'POST', '/api/freecad-build', {**payload, 'format': 'stl'}, token)[0] == 422
+    outputs = {}
+    for format_, folder, filename, data in (
+        ('fcstd', 'freecad-native-test', 'model.FCStd', b'PK native witness'),
+        ('step', 'freecad-step-test', 'model.step', b'ISO-10303-21;'),
+    ):
+        path = tmp_path / 'freecad-studio' / folder / filename
+        path.parent.mkdir(parents=True)
+        path.write_bytes(data)
+        outputs[format_] = {
+            'path': str(path), 'sha256': hashlib.sha256(data).hexdigest(), 'profile': 'frame',
+            'freecad_version': '1.1.4',
+            'document_sha256': hashlib.sha256(json.dumps(document, sort_keys=True,
+                                                        separators=(',', ':')).encode()).hexdigest(),
+        }
+    monkeypatch.setattr(exporter, 'build_new_freecad', lambda *_: outputs['fcstd'])
+    monkeypatch.setattr(exporter, 'build_new_freecad_step', lambda *_: outputs['step'])
+    code, native = request(studio, 'POST', '/api/freecad-build', payload, token)
+    assert code == 200
+    code, step = request(studio, 'POST', '/api/freecad-build', {**payload, 'format': 'step'}, token)
+    assert code == 200
+    assert native['download'] != step['download']
+    for artifact, format_ in ((native, 'fcstd'), (step, 'step')):
+        code, headers, data = request(studio, 'GET', artifact['download'], raw_response=True)
+        path = Path(outputs[format_]['path'])
+        assert code == 200 and data == path.read_bytes()
+        assert f'filename="{path.name}"'.encode() in headers
+        assert hashlib.sha256(data).hexdigest() == artifact['sha256']
+    monkeypatch.setattr(exporter, 'build_new_freecad_step', lambda *_: outputs['fcstd'])
+    assert request(studio, 'POST', '/api/freecad-build', {**payload, 'format': 'step'}, token)[0] == 422
+    Path(outputs['step']['path']).write_bytes(b'tampered')
+    assert request(studio, 'GET', step['download'])[0] == 404
+    assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
 @pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD runtime')
 @pytest.mark.parametrize(('fixture', 'profile'), [
     ('tests/fixtures/core_contract/v1/road.json', 'frame'),
@@ -820,16 +864,25 @@ def test_freecad_studio_checks_saved_study_artifact(studio, tmp_path, monkeypatc
     ('examples/bakfiets-study-document.json', 'nominal-long-john-v1'),
     ('examples/tandem-study-document.json', 'nominal-planar-tandem-v1'),
 ])
-def test_real_freecad_studio_download(studio, tmp_path, monkeypatch, fixture, profile):
+@pytest.mark.parametrize('export_format', ['fcstd', 'step'])
+def test_real_freecad_studio_download(studio, tmp_path, monkeypatch, fixture, profile, export_format):
     import bikecraft.studio as module
     monkeypatch.setattr(module,'output_root',lambda:tmp_path)
     _, initial = request(studio,'GET','/api/project')
     document = json.loads(Path(fixture).read_text())
-    status, result = request(studio,'POST','/api/freecad-build',{'document':document,'core':initial['core']},initial['token'])
+    payload = {'document': document, 'core': initial['core']}
+    if export_format == 'step':
+        payload['format'] = 'step'
+    status, result = request(studio, 'POST', '/api/freecad-build', payload, initial['token'])
     assert status == 200, result
     assert result['profile'] == profile
-    status, _, data = request(studio,'GET',result['download'],raw_response=True)
-    assert status == 200 and data.startswith(b'PK') and hashlib.sha256(data).hexdigest() == result['sha256']
+    status, headers, data = request(studio, 'GET', result['download'], raw_response=True)
+    assert status == 200 and hashlib.sha256(data).hexdigest() == result['sha256']
+    if export_format == 'step':
+        assert data.startswith(b'ISO-10303-21;') and b'SI_UNIT(.MILLI.,.METRE.)' in data
+        assert b'filename="model.step"' in headers
+    else:
+        assert data.startswith(b'PK') and b'filename="model.FCStd"' in headers
     assert request(studio,'GET','/api/project')[1]['document'] == initial['document']
 
 

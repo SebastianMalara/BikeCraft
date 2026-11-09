@@ -166,7 +166,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
 
   form.addEventListener("submit", event => { event.preventDefault(); calculate(!configured); });
   form.addEventListener("input", event => {
-    if (event.target === view || event.target === get("study-file")) return;
+    if (event.target === view || event.target === get("study-file") || event.target === get("freecad-format")) return;
     dirty = true;
     bindMessage(get("error"), "");
     bindMessage(get("pose-state"), result ? "special.stale" : "");

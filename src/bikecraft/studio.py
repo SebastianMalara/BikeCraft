@@ -520,8 +520,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     self.reply(200, public_job(action(payload['job_id'])))
                     return
                 if self.path == "/api/freecad-build":
-                    if set(payload) != {'document', 'core'}:
-                        raise ValueError('La generazione FreeCAD accetta documento e versione del motore.')
+                    if set(payload) - {'document', 'core', 'format'} or not {'document', 'core'} <= set(payload):
+                        raise ValueError('La generazione FreeCAD accetta documento, versione del motore e formato facoltativo.')
+                    export_format = payload.get('format', 'fcstd')
+                    if export_format not in ('fcstd', 'step'):
+                        raise ValueError('Formato FreeCAD non valido. Scegli fcstd o step.')
+                    step = export_format == 'step'
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
                             or payload['core'] != resource_metadata['core']):
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
@@ -539,11 +543,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                         self.reply(409, {'code':'freecad_busy','error':'È già in corso una generazione FreeCAD.'})
                         return
                     try:
-                        from .freecad_export import build_new_freecad
+                        from .freecad_export import build_new_freecad, build_new_freecad_step
                         from .freecad_runtime import FreeCADRuntimeError, FreeCADUnavailableError
                         root = output_root() / 'freecad-studio'
                         try:
-                            result = build_new_freecad(document, root)
+                            build = build_new_freecad_step if step else build_new_freecad
+                            result = build(document, root)
                         except FreeCADUnavailableError:
                             self.reply(503, {'code':'freecad_unavailable','error':'FreeCAD non disponibile. Controlla installazione e configurazione.'})
                             return
@@ -551,9 +556,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                             self.reply(503, {'code':'freecad_failed','error':'Generazione FreeCAD non riuscita.'})
                             return
                         path = Path(result['path'])
-                        if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != 'model.FCStd'
+                        filename, prefix = ('model.step', 'freecad-step-') if step else ('model.FCStd', 'freecad-')
+                        if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != filename
                                 or path.parent.parent.resolve() != root.resolve() or path.resolve().parent.parent != root.resolve()
-                                or not path.parent.name.startswith('freecad-')):
+                                or not path.parent.name.startswith(prefix)):
                             raise ValueError('Percorso FreeCAD non valido.')
                         with path.open('rb') as stream:
                             data = stream.read(64 * 1024 * 1024 + 1)

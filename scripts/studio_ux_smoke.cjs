@@ -4712,6 +4712,36 @@ async function exerciseFreecadStudyExports(page, layout) {
     headers:{'content-disposition':'attachment; filename="model.FCStd"'},
     body:'mock FCStd',
   }));
+  await page.route('**/download/study-step-test/freecad', route => route.fulfill({
+    headers:{'content-disposition':'attachment; filename="model.step"'},
+    body:'ISO-10303-21; mock',
+  }));
+  const main = page.locator('#freecad-options');
+  await main.locator('summary').press('Enter');
+  const mainFormat = main.getByLabel('Formato');
+  const mainAction = main.getByRole('button',{name:'Genera file FreeCAD'});
+  assert.equal(await mainFormat.inputValue(),'fcstd');
+  const mainResult = {
+    download:'/download/study-test/freecad', profile:'frame', freecad_version:'1.1.4',
+    document_sha256:'d'.repeat(64), sha256:'a'.repeat(64),
+  };
+  respond = route => route.fulfill({json:mainResult});
+  await mainAction.press('Enter');
+  await main.getByRole('link',{name:'Scarica FCStd'}).waitFor();
+  assert.equal('format' in calls.at(-1),false);
+  await mainFormat.selectOption('step');
+  assert.equal(await main.locator('#freecad-download').isVisible(),false);
+  respond = route => route.fulfill({json:{...mainResult,download:'/download/study-step-test/freecad'}});
+  await mainAction.press('Enter');
+  const mainStep = main.getByRole('link',{name:'Scarica STEP'});
+  await mainStep.waitFor();
+  assert.equal(calls.at(-1).format,'step');
+  assert.deepEqual(calls.at(-1).document,original.document);
+  const [mainFile] = await Promise.all([page.waitForEvent('download'),mainStep.press('Enter')]);
+  assert.equal(mainFile.suggestedFilename(),'model.step');
+  await mainFormat.selectOption('fcstd');
+  await main.getByRole('link',{name:'Scarica FCStd'}).waitFor();
+  await main.locator('summary').press('Enter');
   for (const [kind, group, profile, caption] of [
     ['bakfiets','Cargo a passo lungo','nominal-long-john-v1','studio cargo a passo lungo'],
     ['tandem','Tandem','nominal-planar-tandem-v1','studio tandem'],
@@ -4750,6 +4780,21 @@ async function exerciseFreecadStudyExports(page, layout) {
     const [file] = await Promise.all([page.waitForEvent('download'),download.press('Enter')]);
     assert.equal(file.suggestedFilename(),'model.FCStd');
     assert.equal(await fs.readFile(await file.path(),'utf8'),'mock FCStd');
+    const format = detail.getByLabel('Formato');
+    assert.equal(await format.inputValue(),'fcstd');
+    await format.selectOption('step');
+    assert.equal(await download.isVisible(),false);
+    respond = route => route.fulfill({json:{...completed,download:'/download/study-step-test/freecad'}});
+    await Promise.all([page.waitForResponse('**/api/freecad-build'),action.press('Enter')]);
+    const stepDownload = detail.getByRole('link',{name:'Scarica STEP'});
+    await stepDownload.waitFor();
+    assert.deepEqual(calls.at(-1),{...payload,format:'step'});
+    const [stepFile] = await Promise.all([page.waitForEvent('download'),stepDownload.press('Enter')]);
+    assert.equal(stepFile.suggestedFilename(),'model.step');
+    assert.match(await fs.readFile(await stepFile.path(),'utf8'),/^ISO-10303-21;/);
+    await format.selectOption('fcstd');
+    await download.waitFor();
+    assert.equal(await download.getAttribute('href'),completed.download);
 
     // A new calculation after editing must discard a late artifact.
     let release;
@@ -4808,7 +4853,7 @@ async function exerciseFreecadStudyExports(page, layout) {
     assert.equal(await dialog.locator(`#${kind}-freecad-build`).isDisabled(),true);
     await page.keyboard.press('Escape');
   }
-  assert.equal(calls.length,8);
+  assert.equal(calls.length,12);
 }
 
 async function exerciseSpecialCadJobs(page) {

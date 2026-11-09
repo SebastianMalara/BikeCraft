@@ -100,6 +100,12 @@
         <details id="freecad-options" class="advanced-controls">
           <summary data-l10n="freecad.title">Esporta FreeCAD</summary>
           <p data-l10n="freecad.help">Crea un file FCStd locale. Include telaio tubolare, tubi tondi o ovali diritti o con curve planari a sezione costante e, se presenti, ruote e avantreno nominale. Richiede FreeCAD configurato.</p>
+          <label><span data-l10n="freecad.format">Formato</span>
+            <select id="freecad-format">
+              <option value="fcstd">FCStd</option>
+              <option value="step">STEP</option>
+            </select>
+          </label>
           <button id="freecad-build" type="button" disabled data-l10n="freecad.generate">Genera file FreeCAD</button>
           <p id="freecad-status" role="status" aria-live="polite" tabindex="-1"></p>
           <p id="freecad-error" role="alert" hidden></p>
@@ -1278,6 +1284,12 @@
       <details id="tandem-freecad" class="advanced-controls">
         <summary data-l10n="freecad.title">Esporta FreeCAD</summary>
         <p data-l10n="freecad.study.tandem"></p>
+        <label><span data-l10n="freecad.format">Formato</span>
+          <select id="tandem-freecad-format">
+            <option value="fcstd">FCStd</option>
+            <option value="step">STEP</option>
+          </select>
+        </label>
         <button id="tandem-freecad-build" type="button" disabled data-l10n="freecad.generate">Genera file FreeCAD</button>
         <p id="tandem-freecad-status" role="status"></p>
         <p id="tandem-freecad-error" role="alert" class="dialog-error" hidden></p>
@@ -1334,6 +1346,12 @@
       <details id="bakfiets-freecad" class="advanced-controls">
         <summary data-l10n="freecad.title">Esporta FreeCAD</summary>
         <p data-l10n="freecad.study.bakfiets"></p>
+        <label><span data-l10n="freecad.format">Formato</span>
+          <select id="bakfiets-freecad-format">
+            <option value="fcstd">FCStd</option>
+            <option value="step">STEP</option>
+          </select>
+        </label>
         <button id="bakfiets-freecad-build" type="button" disabled data-l10n="freecad.generate">Genera file FreeCAD</button>
         <p id="bakfiets-freecad-status" role="status"></p>
         <p id="bakfiets-freecad-error" role="alert" class="dialog-error" hidden></p>

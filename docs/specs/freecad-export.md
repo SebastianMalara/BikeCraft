@@ -137,20 +137,23 @@ BIKECRAFT_FREECAD_INTEGRATION=1 pytest tests/test_freecad_export.py tests/test_f
 
 ## Studio
 
-Vicino a **Genera 3D**, apri **Esporta FreeCAD** e scegli **Genera file
-FreeCAD**. Studio usa la revisione corrente e mostra la versione di FreeCAD e
-l'impronta breve del documento; **Scarica FCStd** recupera il file verificato.
+Vicino a **Genera 3D**, apri **Esporta FreeCAD** e scegli il formato, **FCStd**
+(predefinito) o **STEP**, poi **Genera file FreeCAD**. Studio usa la revisione
+corrente e mostra la versione di FreeCAD e l'impronta breve del documento.
+**Scarica FCStd** o **Scarica STEP** recupera il file verificato per il formato
+selezionato. Cambiare formato conserva il download già generato per l'altro
+formato. Lo STEP contiene i solidi verificati alla riapertura in FreeCAD.
 Se il progetto cambia, l'indicazione passa alla revisione precedente e una nuova
 generazione produce un file distinto. Se un tentativo non riesce, il link al
 precedente file verificato rimane disponibile insieme all’avviso. Il percorso richiede FreeCAD locale e
-rispetta i limiti geometrici indicati sopra. Genera 3D, SolidCraft e STEP
-restano disponibili separatamente. I file sono creati in sottocartelle nuove
+rispetta i limiti geometrici indicati sopra. Il flusso **Genera 3D** di
+SolidCraft rimane separato. I file sono creati in sottocartelle nuove
 dell'output BikeCraft, senza sovrascrivere una destinazione esistente.
 
 Nei dialoghi **Cargo a passo lungo** e **Tandem**, apri **Esporta FreeCAD**
-dopo il calcolo e scegli **Genera file FreeCAD**. L'export usa lo studio
-portabile della posa risolta, anche quando caricato da un file salvato.
-**Scarica FCStd** compare dopo la verifica dell'artefatto. Una modifica
+dopo il calcolo e scegli il formato prima di generare il file. L'export usa
+lo studio portabile della posa risolta, anche quando caricato da un file
+salvato. Il download compare dopo la verifica dell'artefatto. Una modifica
 o la chiusura del dialogo invalida il link per quella vista. Sono abilitati
 long-john senza cassone e tandem rigido con grafo nominale disponibile.
 Il progetto principale e la sua cronologia restano distinti dallo studio.
@@ -165,4 +168,5 @@ Per i dialoghi degli studi, i casi browser sono disponibili con
 `node scripts/studio_ux_smoke.cjs --freecad-study-only` e
 `node scripts/studio_ux_smoke.cjs --freecad-study-zoom`. Il test
 `test_real_freecad_studio_download` riapre i quattro profili con FreeCAD
-locale e verifica l'impronta dei file scaricati dal server Studio.
+locale in entrambi i formati e verifica l'impronta dei file scaricati dal
+server Studio.

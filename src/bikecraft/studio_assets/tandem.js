@@ -168,7 +168,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
 
   form.addEventListener("submit",event=>{ event.preventDefault(); calculate(); });
   form.addEventListener("input",event=>{
-    if (event.target === get("study-file")) return;
+    if (event.target === get("study-file") || event.target === get("freecad-format")) return;
     stale = true;
     bindMessage(get("error"), "");
     if (result) bindMessage(get("freshness"), "special.stale");
