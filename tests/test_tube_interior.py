@@ -79,6 +79,17 @@ async def test_interior_cli_and_mcp_and_tampered_bundle(tmp_path):
             response = await session.call_tool('tube_interior_check',{'bundle':str(folder),'role':'top_tube','fraction':.25})
             assert not response.isError
             assert decode_result(response) == cli
+    before_multi = {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir() if p.is_file()}
+    multi_cli = json.loads(subprocess.run([sys.executable,'-m','bikecraft.cli','tube-interior-check',str(folder),
+                                '--tube','top_tube','--fractions','.25','.75'],check=True,capture_output=True,text=True,env=env).stdout)
+    assert [row['status'] for row in multi_cli['stations']] == ['verified','verified']
+    async with stdio_client(params) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            response = await session.call_tool('tube_interior_check_stations',{'bundle':str(folder),'role':'top_tube','fractions':[.25,.75]})
+            assert not response.isError
+            assert decode_result(response) == multi_cli
+    assert before_multi == {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir() if p.is_file()}
     (folder/'frame.step').write_bytes(b'altered')
     with pytest.raises(InteriorSectionError,match='integrity'):
         await verify_tube_interior(folder,'top_tube')
@@ -93,3 +104,42 @@ async def test_split_warning_rejects_without_claiming_a_section():
                 'created_bodies':['top_tube (1)'],'removed_bodies':[]}
     with pytest.raises(InteriorSectionError, match='unambiguous'):
         await _check_file(call,Path('/unused'),'top_tube',{'center_mm':[0,0,0],'axis':[1,0,0]})
+
+
+@pytest.mark.asyncio
+async def test_multiple_stations_preserve_unverified_and_source(monkeypatch, tmp_path):
+    import bikecraft.tube_interior as interior
+    source = {'manifest_sha256':'manifest-a'}
+    monkeypatch.setattr(interior, '_preflight', lambda bundle, role, fractions: (tmp_path, source, [], 'cad'))
+    async def witness(bundle, role, fraction):
+        if fraction == .5:
+            raise InteriorSectionError('The CAD split did not produce exactly two unambiguous bodies')
+        return {'fraction':fraction, 'source_manifest_sha256':'manifest-a', 'native':{'passed':True}, 'step':{'passed':True}}
+    monkeypatch.setattr(interior, 'verify_tube_interior', witness)
+    report = await interior.verify_tube_interior_stations(tmp_path, 'top_tube', [.25,.5,.75])
+    assert [row['status'] for row in report['stations']] == ['verified','unverified','verified']
+    assert 'witness' not in report['stations'][1] and 'unambiguous' in report['stations'][1]['reason']
+    assert 'global minimum' in report['scope']
+    for fractions in ([], [.5,.5], [.5]*9):
+        with pytest.raises(InteriorSectionError):
+            await interior.verify_tube_interior_stations(tmp_path, 'top_tube', fractions)
+    with pytest.raises(InteriorSectionError):
+        await interior.verify_tube_interior_stations(tmp_path, 'top_tube', None)
+
+
+@pytest.mark.asyncio
+async def test_multi_rechecks_global_preflight_after_station_failure(monkeypatch, tmp_path):
+    import bikecraft.tube_interior as interior
+    calls = 0
+    def preflight(bundle, role, fractions):
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise InteriorSectionError('Invalid or incompatible CAD bundle: integrity')
+        return tmp_path, {'manifest_sha256':'a'}, [], 'cad'
+    async def failed(*args):
+        raise InteriorSectionError('failed split')
+    monkeypatch.setattr(interior, '_preflight', preflight)
+    monkeypatch.setattr(interior, 'verify_tube_interior', failed)
+    with pytest.raises(InteriorSectionError, match='integrity'):
+        await interior.verify_tube_interior_stations(tmp_path, 'top_tube', [.25,.75])

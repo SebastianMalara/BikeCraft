@@ -104,6 +104,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
 | `tube_interior_check` | bundle, role, fraction opzionale | Sezione interna di un tubo tondo rastremato su copie temporanee del nativo e STEP; prova limitata alla stazione scelta. [Contratto](specs/advanced-tubing.md#sezione-interna-cad-su-copia) |
+| `tube_interior_check_stations` | bundle, role, fractions | Fino a otto sezioni indipendenti, con esito locale o non verificabile; nessuna prova del minimo globale. |
 | `build_job_start` | document, idempotency_key, source_job_id e miter_joints opzionali | Job persistente nuovo o aggiornamento da una sorgente verificata, con [tagli opzionali](specs/miter-templates.md#tagli-opzionali-nel-modello-cad); [contratto](specs/cad-revision-updates.md) |
 | `build_job_status` | job_id | Stato del job e verifica degli artefatti |
 | `build_job_cancel` | job_id | Richiesta di annullamento; attendere lo stato terminale |

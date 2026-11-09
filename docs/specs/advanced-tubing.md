@@ -117,3 +117,12 @@ non certifica la parete minima fra le stazioni, i raccordi curvi o ovali, la
 parete normale alla superficie, l'assenza generale di auto-intersezioni o la
 resistenza. Se il taglio non è verificabile il controllo fallisce, senza
 sostituire un risultato stimato.
+
+
+Per campionare più sezioni dello stesso tubo, usare `bikecraft tube-interior-check
+CARTELLA --tube top_tube --fractions 0.25 0.75` oppure il tool MCP
+`tube_interior_check_stations`. Sono ammesse da una a otto frazioni distinte;
+preflight e integrità del fascicolo sono obbligatori. Ogni sezione riusa la
+prova singola in una sessione isolata: `verified` contiene le misure locali,
+`unverified` indica che quella sezione non ha prodotto una misura affidabile.
+Non viene calcolato né certificato un minimo globale tra i campioni.

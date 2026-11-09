@@ -83,40 +83,52 @@ async def _check_file(call, path, body, section):
     return {'left':reports['left'][1], 'right':reports['right'][0], 'passed':True}
 
 
-async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) -> dict:
-    """Verify one normal section on native and STEP copies of a verified bundle."""
+def _verified_body_mapping(validation_path, role):
+    try:
+        validation = json.loads(validation_path.read_text())
+        body = tubing_cad.body_name(role)
+        mapped = {}
+        for stage in ('native_roundtrip','step_roundtrip'):
+            rows = [row for row in validation[stage]['body_checks']
+                    if row.get('body') == body and row.get('passed') is True and row.get('closed') is True]
+            if len(rows) != 1 or not isinstance(rows[0].get('step_body'), str):
+                raise InteriorSectionError(f'No unambiguous verified {stage} body')
+            mapped[stage] = rows[0]['step_body']
+        return body, mapped
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise InteriorSectionError('Invalid CAD validation report') from exc
+
+
+def _preflight(bundle, role, fractions):
     folder = Path(bundle).resolve()
     try:
         manifest = json.loads((folder/'manifest.json').read_text())
-        source = cad_updates.verify_source(folder,manifest,backend_identity())
-        section = _section_spec(source['plan'],role,fraction)
+        source = cad_updates.verify_source(folder, manifest, backend_identity())
+        sections = [_section_spec(source['plan'], role, fraction) for fraction in fractions]
     except InteriorSectionError:
         raise
     except (OSError, KeyError, TypeError, ValueError) as exc:
         raise InteriorSectionError(f'Invalid or incompatible CAD bundle: {exc}') from exc
     executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
-    if not executable:
+    if not executable or not shutil.which(executable):
         raise InteriorSectionError('solidcraft-cli is unavailable')
     if not {'frame.solidcraft','frame.step','validation.json'} <= source['manifest']['artifacts'].keys():
         raise InteriorSectionError('CAD bundle has no verified validation report')
+    _verified_body_mapping(folder/'validation.json', role)
+    return folder, source, sections, executable
+
+
+async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) -> dict:
+    """Verify one normal section on native and STEP copies of a verified bundle."""
+    folder, source, sections, executable = _preflight(bundle, role, [fraction])
+    section = sections[0]
     with tempfile.TemporaryDirectory(prefix='bikecraft-section-') as tmp:
         copies = Path(tmp)
         for name in ('frame.solidcraft','frame.step','validation.json'):
             shutil.copyfile(folder/name,copies/name)
             if cad_updates._sha(copies/name) != source['manifest']['artifacts'][name]['sha256']:
                 raise InteriorSectionError('CAD artifact changed while copying')
-        try:
-            validation = json.loads((copies/'validation.json').read_text())
-            body = tubing_cad.body_name(role)
-            mapped = {}
-            for stage in ('native_roundtrip','step_roundtrip'):
-                rows = [row for row in validation[stage]['body_checks']
-                        if row.get('body') == body and row.get('passed') is True and row.get('closed') is True]
-                if len(rows) != 1 or not isinstance(rows[0].get('step_body'), str):
-                    raise InteriorSectionError(f'No unambiguous verified {stage} body')
-                mapped[stage] = rows[0]['step_body']
-        except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
-            raise InteriorSectionError('Invalid CAD validation report') from exc
+        body, mapped = _verified_body_mapping(copies/'validation.json', role)
         try:
             async with asyncio.timeout(120):
                 async with stdio_client(StdioServerParameters(command=executable,args=['mcp','--headless','--allow-path',str(copies)])) as (r,w):
@@ -126,6 +138,8 @@ async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) ->
                             return decode_result(await session.call_tool(name,args))
                         native = await _check_file(call,copies/'frame.solidcraft',mapped['native_roundtrip'],section)
                         step = await _check_file(call,copies/'frame.step',mapped['step_roundtrip'],section)
+        except TimeoutError as exc:
+            raise InteriorSectionError('CAD section verification timed out') from exc
         except ExceptionGroup as exc:
             cause = exc
             while isinstance(cause, ExceptionGroup) and cause.exceptions:
@@ -135,3 +149,28 @@ async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) ->
             'center_mm':section['center_mm'],'native':native,'step':step,
             'source_manifest_sha256':source['manifest_sha256'], 'radial_wall_tolerance_mm':.002,
             'scope':'Single split section only; not a minimum-wall proof over the tube or a structural qualification.'}
+
+
+async def verify_tube_interior_stations(bundle: Path, role: str, fractions: list[float]) -> dict:
+    """Collect independent local section witnesses, never a global minimum."""
+    if not isinstance(fractions, list) or not 1 <= len(fractions) <= 8:
+        raise InteriorSectionError('Choose between 1 and 8 section fractions')
+    folder, source, _, _ = _preflight(bundle, role, fractions)
+    if len(set(fractions)) != len(fractions):
+        raise InteriorSectionError('Section fractions must be distinct')
+    rows = []
+    for fraction in fractions:
+        try:
+            witness = await verify_tube_interior(folder, role, fraction)
+            if witness['source_manifest_sha256'] != source['manifest_sha256']:
+                raise InteriorSectionError('CAD source manifest changed during checks')
+            rows.append({'fraction': fraction, 'status': 'verified', 'witness': witness})
+        except InteriorSectionError as exc:
+            # Re-check global inputs before classifying a local kernel failure.
+            _, current, _, _ = _preflight(folder, role, fractions)
+            if current['manifest_sha256'] != source['manifest_sha256']:
+                raise InteriorSectionError('CAD source manifest changed during checks') from exc
+            rows.append({'fraction': fraction, 'status': 'unverified', 'reason': str(exc)})
+    return {'body': tubing_cad.body_name(role), 'source_manifest_sha256': source['manifest_sha256'],
+            'stations': rows,
+            'scope': 'Independent sampled sections only; unverified stations are not measurements. No global minimum-wall proof or structural qualification.'}

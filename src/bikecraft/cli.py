@@ -196,7 +196,9 @@ def _main():
     p=sub.add_parser('tube-interior-check',help='Verify a tapered tube section on temporary CAD copies')
     p.add_argument('bundle',type=Path)
     p.add_argument('--tube',choices=['top_tube','down_tube','seat_tube'],required=True)
-    p.add_argument('--fraction',type=float,default=.5)
+    station=p.add_mutually_exclusive_group()
+    station.add_argument('--fraction',type=float,default=None)
+    station.add_argument('--fractions',type=float,nargs='+',help='Check 1–8 distinct fractions independently')
     p=sub.add_parser('studio',help='Run the local 2D editor')
     p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
     p=sub.add_parser('new',help='Create a generic project as JSON')
@@ -524,8 +526,12 @@ def _main():
                           'response':CoreResponse.model_json_schema(),'operations':operation_schemas()},indent=2))
         return
     if args.command=='tube-interior-check':
-        from .tube_interior import verify_tube_interior
-        print(json.dumps(asyncio.run(verify_tube_interior(args.bundle,args.tube,args.fraction)),indent=2,allow_nan=False))
+        from .tube_interior import verify_tube_interior, verify_tube_interior_stations
+        if args.fractions is not None:
+            report = asyncio.run(verify_tube_interior_stations(args.bundle,args.tube,args.fractions))
+        else:
+            report = asyncio.run(verify_tube_interior(args.bundle,args.tube,args.fraction if args.fraction is not None else .5))
+        print(json.dumps(report,indent=2,allow_nan=False))
         return
     if args.command=='studio':
         from .studio import serve

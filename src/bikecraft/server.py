@@ -1334,6 +1334,14 @@ async def tube_interior_check(bundle: str, role: Literal['top_tube','down_tube',
 
 
 @mcp.tool()
+async def tube_interior_check_stations(bundle: str, role: Literal['top_tube','down_tube','seat_tube'],
+                                       fractions: list[float]) -> dict:
+    """Check 1–8 sections independently; unverified sections are not measurements or a global minimum."""
+    from .tube_interior import verify_tube_interior_stations
+    return await verify_tube_interior_stations(Path(bundle),role,fractions)
+
+
+@mcp.tool()
 async def assembly_build(document: AssemblyDocument, miter_joints: MiterJoints | None = None) -> dict:
     """Export a new SolidCraft and STEP assembly with dimensional checks."""
     return await build_assembly(document, miter_joints=miter_joints)
