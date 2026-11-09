@@ -37,3 +37,21 @@ forcella ruota di circa 21,781°. L’interasse neutro a terra è circa
 Le quote sono dichiarate per lo studio geometrico.
 
 P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano telaio cargo come documento CAD completo, cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale e confronto diretto con Pro. [Guida cargo BikeCAD](https://www.bikecad.ca/bakfiets)
+
+### Studio CAD nominale long-john
+
+`bikecraft bakfiets progetto.json --configuration studio-bakfiets.json --angle-deg 32 --build`
+e MCP `bakfiets_build` generano uno studio nativo SolidCraft e STEP alla posa risolta.
+Il telaio sorgente è riprodotto con il compilatore telaio esistente; il secondo sterzo
+usa i riferimenti anteriori risolti. Due tubi cavi nominali collegano gli estremi dei
+canotti, mentre altre aste cave uniscono i pin calcolati del rinvio. Il proxy forcella
+è un solo tubo centrale da corona ad asse ruota ruotato. La posa irraggiungibile o
+singolare viene respinta. Il documento di partenza deve essere un telaio, non
+un'assemblea. Per cambiare la posa o le dimensioni, rigenera il file CAD.
+
+Sezioni ipotizzate OD × parete in mm: canotto anteriore 44 × 2, tubi di collegamento
+38 × 1,2 e 44 × 1,5, bracci 14 × 1,5, tirante 12 × 1 e proxy forcella 28,6 × 1,2.
+Corpi separati e non sgolati possono sovrapporsi. Nessun perno, snodo, cuscinetto,
+finecorsa, ruota, cassone o giunto strutturale è modellato. Il fascicolo confronta
+quote, volumi e riapertura dei corpi nativi e STEP; non certifica interferenze,
+resistenza, cinematica sotto carico o idoneità alla costruzione.

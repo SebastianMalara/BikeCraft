@@ -14,7 +14,7 @@ from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
-from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, output_root
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets, output_root
 from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
@@ -353,6 +353,13 @@ def project_tandem(document: dict, configuration: dict | None = None) -> dict:
     if configuration is not None:
         payload["configuration"] = configuration
     return native_runtime.run("project.tandem", payload)
+
+
+@mcp.tool()
+async def bakfiets_build(document: dict, handlebar_deg: float = 0,
+                         configuration: dict | None = None) -> dict:
+    """Build a nominal cargo frame and linkage study in SolidCraft and STEP."""
+    return await build_bakfiets(document, configuration, handlebar_deg)
 
 
 @mcp.tool()

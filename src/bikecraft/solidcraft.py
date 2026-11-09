@@ -372,6 +372,71 @@ async def build_tandem(document, configuration=None, *, root=None):
     plan = compile_tandem(source.model_dump(mode='json'), configuration)
     return await build_plan(source.geometry, plan, source, root=root)
 
+
+def compile_bakfiets(document, configuration=None, handlebar_deg=0):
+    """Build a nominal two-axis long-john from the resolved linkage pose.
+
+    Cargo tubes, arms and fork are assumed circular hollow envelopes. This is
+    not a joint, fork or load-bearing construction design.
+    """
+    import copy
+    from .assembly import load_project
+    source = load_project(document)
+    if not isinstance(source, SpecDocument):
+        raise ValueError('Cargo CAD study requires a frame document, not an assembly')
+    raw = source.model_dump(mode='json')
+    options = {'handlebar_deg':handlebar_deg}
+    if configuration is not None:
+        options['configuration'] = configuration
+    response, digest = _native_resolve('project.bakfiets', raw, **options)
+    study = response['result']
+    if study['state'] != 'solved' or study['pose'] is None:
+        raise ValueError('Cargo steering pose is unreachable or singular')
+    frame_response, frame_digest = _native_resolve('frame.solve', raw)
+    if digest != frame_digest:
+        raise ValueError('Native engine changed between cargo and frame resolution')
+    spec = source.geometry
+    geometry = copy.deepcopy(frame_response['result'])
+    plan = _compile_frame(spec, geometry, frame_response, digest, look=raw.get('appearance'))
+    neutral, pose = study['neutral'], study['pose']
+    middle, front = neutral['middle_bottom_mm'], neutral['front_bottom_mm']
+    sections = {
+        # Hypothetical structure between the two separately resolved axes.
+        'front_head': (front, neutral['front_top_mm'], 44., 2.),
+        'upper_boom': (neutral['middle_top_mm'], neutral['front_top_mm'], 38., 1.2),
+        'lower_boom': (middle, front, 44., 1.5),
+        # Cylinders join solved pivot centers; physical joints are not modeled.
+        'input_arm': (middle, study['input_pin_mm'], 14., 1.5),
+        'output_arm': (front, pose['fork_pin_mm'], 14., 1.5),
+        'tie_rod': (study['input_pin_mm'], pose['fork_pin_mm'], 12., 1.),
+        'fork_proxy': (neutral['fork_crown_mm'], pose['front_axle_mm'], 28.6, 1.2),
+    }
+    for role, (start, end, diameter, wall) in sections.items():
+        length = norm(sub(end, start))
+        if not math.isfinite(length) or length <= 1e-6:
+            raise ValueError(f'Invalid cargo {role} length')
+        name = 'bakfiets_' + role
+        profile = [(0,wall),(length,wall)]
+        plan['commands'] += round_tube(name,start,end,diameter,profile)
+        geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
+            'profile':profile,'volume_mm3':math.pi*(diameter*wall-wall*wall)*length}
+    plan['bakfiets'] = study
+    plan['limitations'] = [item for item in plan['limitations']
+                           if not item.startswith('Cockpit, wheels, fork and existing cage')]
+    plan['limitations'] += [
+        'Nominal long-john study: front head, connecting tubes, linkage arms, tie rod and central fork proxy are assumed hollow circular sections at the chosen solved pose.',
+        'The input and output pivot axes are distinct. No bearings, pins, rod ends, stops, wheels, bucket, structural joints or manufacturing qualification are modeled.',
+        'Unmitered bodies overlap without welds; fork proxy is a single central tube, not a complete fork. Steering motion, loaded clearances and fabrication are not certified.'
+    ]
+    return plan
+
+
+async def build_bakfiets(document, configuration=None, handlebar_deg=0, *, root=None):
+    from .assembly import load_project
+    source = load_project(document)
+    plan = compile_bakfiets(source.model_dump(mode='json'), configuration, handlebar_deg)
+    return await build_plan(source.geometry, plan, source, root=root)
+
 def decode_result(result):
     texts=[c.text for c in result.content if getattr(c,'type',None)=='text']
     if result.isError:
@@ -902,7 +967,7 @@ async def _certify_step_straight_stays(call, geometry, original, reopened, miter
                       for side,stay in geometry.get('study_proxies', {}).get('seatstays', {}).items()}
     candidates.update({name:{'start':tube['start'], 'end':tube['end'],
                              'od':tube['stock']['od'], 'wall':tube['profile'][0][1]}
-                       for name,tube in geometry['tubes'].items() if name.startswith('tandem_')})
+                       for name,tube in geometry['tubes'].items() if name.startswith(('tandem_', 'bakfiets_'))})
     proofs = {}
     native = {body['name']: body for body in original['bodies']}
     step_names = Counter(body['name'] for body in reopened['bodies'])

@@ -11,7 +11,7 @@ from .specifications import SpecDocument, load_document
 from .catalog import search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
 from .presets import CSVImportPreset, save_preset, list_presets, import_with_preset
-from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets
 from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
 from .project_archive import ArchiveUnavailable, ProjectArchive
@@ -290,6 +290,7 @@ def _main():
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
     p.add_argument('--angle-deg', type=float, default=0)
+    p.add_argument('--build', action='store_true', help='Build a nominal cargo frame and linkage study in SolidCraft and STEP')
     p=sub.add_parser('boss-access', help='Study nominal boss access against modeled bottles')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, required=True)
@@ -751,7 +752,8 @@ def _main():
         payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
         if args.configuration is not None:
             payload['configuration'] = json.loads(args.configuration.read_text())
-        result = native_runtime.run('project.bakfiets',payload)
+        result = (asyncio.run(build_bakfiets(payload['document'], payload.get('configuration'), args.angle_deg))
+                  if args.build else native_runtime.run('project.bakfiets',payload))
     elif args.command=='boss-access':
         result = native_runtime.run('project.boss_access', {'document':json.loads(args.spec.read_text()),
             'configuration':json.loads(args.configuration.read_text())})
