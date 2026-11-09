@@ -2276,8 +2276,13 @@ async function exerciseFitAnatomy(page) {
   await openPanel(page,'panel-seating','Enter');
   await page.getByRole('button',{name:'Fit assistito'}).press('Enter');
   const dialog = page.getByRole('dialog',{name:'Fit assistito'});
-  const advanced = dialog.getByText('Schema e formule personalizzate',{exact:true});
+  // The initial Worker response enables the fieldset and moves focus to the target.
+  await dialog.locator('#fit-controls:enabled #fit-target').waitFor();
+  const scheme = dialog.locator('#fit-scheme-details');
+  const advanced = scheme.locator(':scope > summary');
+  assert.equal(await scheme.getAttribute('open'),null);
   await advanced.press('Enter');
+  await dialog.locator('#fit-scheme-details[open]').waitFor();
   await dialog.getByRole('button',{name:'Usa rilievo del ciclista'}).press('Enter');
   await dialog.getByText('Rilievo diretto del ciclista',{exact:true}).waitFor();
   assert.equal(await dialog.locator('#fit-measurements input').count(),5);
