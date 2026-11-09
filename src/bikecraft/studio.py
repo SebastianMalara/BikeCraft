@@ -193,7 +193,7 @@ _ARCHIVE_ROUTES = {
 }
 
 
-def make_server(document, port, shared_archive_relay=None):
+def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
     if shared_archive_relay is not None:
         from .share_relay_client import _url
         _url(shared_archive_relay, resource=False)
@@ -272,6 +272,14 @@ def make_server(document, port, shared_archive_relay=None):
             path = urlsplit(self.path).path
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
+            elif pilot_assets is not None and path in pilot_assets:
+                asset, media = pilot_assets[path]
+                try:
+                    data = Path(asset).read_bytes()
+                except OSError:
+                    self.reply(503, {"error":"Risorsa del prototipo non disponibile. Ricompila e riprova."})
+                else:
+                    self.send_data(200, data, media)
             elif path in ASSETS:
                 name, media = ASSETS[path]
                 asset = files("bikecraft").joinpath("studio_assets", name)

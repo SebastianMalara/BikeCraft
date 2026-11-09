@@ -1,0 +1,7 @@
+:root { font: 100%/1.5 system-ui, sans-serif; color:#182c31; background:#f4f7f5; }
+body { margin:0; } main { max-width:78rem; margin:auto; padding:1rem; }
+h1 { font-size:1.5rem; } form { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; }
+label { font-weight:600; } input,button { font:inherit; min-height:2.75rem; padding:.35rem .75rem; box-sizing:border-box; }
+input { width:9rem; } button { cursor:pointer; } button:focus-visible,input:focus-visible { outline:3px solid #075f78; outline-offset:2px; }
+#status { min-height:1.5em; } #drawing { background:white; border:1px solid #b6c8c6; overflow:auto; }
+#drawing svg { display:block; width:100%; height:auto; min-width:0; }
