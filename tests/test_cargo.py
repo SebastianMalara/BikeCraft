@@ -331,28 +331,70 @@ async def test_frame_bag_pdf_is_vector_custom_page_shared_by_cli_mcp(tmp_path):
         native_runtime.run('studio.frame_bag_pdf',{'document':too_large})
 
 
-def test_frame_bag_pdf_ruler_measures_100mm_independent_poppler(tmp_path):
+def raster_bag_pdf(poppler, path, page, output):
+    subprocess.run(
+        [poppler, '-f', str(page), '-l', str(page), '-r', '254', '-gray',
+         '-singlefile', str(path), str(output)],
+        check=True, capture_output=True, timeout=30,
+    )
+    with output.with_suffix('.pgm').open('rb') as stream:
+        assert stream.readline().strip() == b'P5'
+        width, height = map(int, stream.readline().split())
+        assert stream.readline().strip() == b'255'
+        return width, height, stream.read()
+
+
+def assert_bag_ruler(width, height, pixels, bottom_margin_mm):
+    runs = []
+    ruler_y = height - 10 * bottom_margin_mm
+    for y in range(ruler_y - 4, ruler_y + 5):
+        row = pixels[y * width:(y + 1) * width]
+        start = None
+        for x, value in enumerate(row + bytes([255])):
+            if value < 100 and start is None:
+                start = x
+            elif value >= 100 and start is not None:
+                runs.append(x - start)
+                start = None
+    assert any(997 <= run <= 1004 for run in runs)
+
+
+@pytest.mark.parametrize('paper', ['full', 'a4'])
+def test_frame_bag_pdf_scale_and_seams_independent_poppler(tmp_path, paper):
     import base64
     import shutil
-    poppler=shutil.which('pdftoppm')
-    if not poppler: pytest.skip('Poppler is not installed')
-    frame=native_runtime.run('project.new',{'preset':'road'})['document']
-    document=native_runtime.run('assembly.cargo',{'document':frame,'changes':{'frame_bag':{}}})['document']
-    result=native_runtime.run('studio.frame_bag_pdf',{'document':document})
-    path=tmp_path/'bag.pdf';path.write_bytes(base64.b64decode(result['content_base64'],validate=True))
-    out=tmp_path/'bag';subprocess.run([poppler,'-r','254','-gray','-singlefile',str(path),str(out)],check=True,capture_output=True,timeout=30)
-    with out.with_suffix('.pgm').open('rb') as stream:
-        assert stream.readline().strip()==b'P5'
-        width,height=map(int,stream.readline().split())
-        assert stream.readline().strip()==b'255'
-        pixels=stream.read()
-    assert width==pytest.approx(result['width_mm']*10,abs=2)
-    assert height==pytest.approx(result['height_mm']*10,abs=2)
-    runs=[]
-    for y in range(height-300,height):
-        row=pixels[y*width:(y+1)*width]
-        start=None
-        for x,value in enumerate(row+b'\xff'):
-            if value<100 and start is None: start=x
-            elif value>=100 and start is not None: runs.append(x-start);start=None
-    assert any(997<=run<=1004 for run in runs)
+    poppler = shutil.which('pdftoppm')
+    if not poppler:
+        pytest.skip('Poppler is not installed')
+    frame = native_runtime.run('project.new', {'preset': 'road'})['document']
+    document = native_runtime.run(
+        'assembly.cargo', {'document': frame, 'changes': {'frame_bag': {'area_percent': 77}}},
+    )['document']
+    result = native_runtime.run('studio.frame_bag_pdf', {'document': document, 'paper': paper})
+    path = tmp_path / 'bag.pdf'
+    path.write_bytes(base64.b64decode(result['content_base64'], validate=True))
+    first = raster_bag_pdf(poppler, path, 1, tmp_path / 'first')
+    assert first[:2] == pytest.approx([result['width_mm'] * 10, result['height_mm'] * 10], abs=2)
+    assert_bag_ruler(*first, 7 if paper == 'a4' else 15)
+    if paper == 'a4':
+        assert result['columns'] > 1 and result['rows'] > 1
+        # At 254 dpi, 1 mm is 10 px. Insets skip antialiasing at the clip
+        # edges and threshold 70 excludes the gray registration crosses.
+        for page, shift, xs, ys in [
+            (2, (1760, 0), range(122, 218), range(122, 2848)),
+            (result['columns'] + 1, (0, 2630), range(122, 1978), range(122, 218)),
+        ]:
+            adjacent = raster_bag_pdf(poppler, path, page, tmp_path / 'adjacent')
+            assert adjacent[:2] == first[:2]
+            assert_bag_ruler(*adjacent, 7)
+            width = first[0]
+            dx, dy = shift
+            common = mismatched = 0
+            for y in ys:
+                for x in xs:
+                    left = first[2][(y + dy) * width + x + dx] < 70
+                    right = adjacent[2][y * width + x] < 70
+                    common += left and right
+                    mismatched += left != right
+            assert common > 50
+            assert mismatched <= max(10, common // 20)
