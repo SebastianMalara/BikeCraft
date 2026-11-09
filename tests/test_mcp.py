@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import os
+import sqlite3
 import sys
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -411,7 +412,14 @@ async def test_real_stdio_domain_tools(tmp_path):
             error=await s.call_tool('tube_cut',{'code':'ZONL12670','length':1000})
             assert error.isError
             result=decode_result(await s.call_tool('catalog_export_database',{}))
-            assert result['components']==30
+            catalog=json.loads(Path('src/bikecraft/data/catalog.json').read_text())
+            expected={row['id'] for row in catalog['components']} | {row['code'] for row in catalog['tubes']}
+            snapshot=Path(result['path'])
+            assert snapshot.is_file()
+            with sqlite3.connect(snapshot) as db:
+                actual={row[0] for row in db.execute('SELECT id FROM components')}
+            assert actual==expected
+            assert result['components']==len(expected)
 
 
 @pytest.mark.asyncio
