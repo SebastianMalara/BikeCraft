@@ -25,6 +25,20 @@ fn dot(a: Vector, b: Vector) -> f64 {
     (0..3).map(|i| a[i] * b[i]).sum()
 }
 
+pub(crate) fn capsule_distance(start: Vector, end: Vector, radius: f64) -> impl Fn(Vector) -> f64 {
+    let delta = sub(end, start);
+    let length_squared = dot(delta, delta);
+    move |point| {
+        let offset = sub(point, start);
+        let station = if length_squared > 0. {
+            (dot(offset, delta) / length_squared).clamp(0., 1.)
+        } else {
+            0.
+        };
+        distance(offset, scale(delta, station)) - radius
+    }
+}
+
 pub(crate) fn rotation(origin: Vector, axis: Vector, angle: f64) -> impl Fn(Vector) -> Vector {
     let (sn, cs) = angle.to_radians().sin_cos();
     move |point| {

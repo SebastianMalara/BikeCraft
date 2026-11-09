@@ -1,6 +1,6 @@
 //! Cockpit-attached study shapes against fixed frame tubes and bottles.
 use super::{
-    dot,
+    capsule_distance,
     front_clearance::{cylinder_distance, FixedTube},
     rotation, sample_sweep, status, sub, Prism, EPSILON,
 };
@@ -155,21 +155,11 @@ pub(crate) fn analyze(
     let config: Configuration = serde_json::from_value(input.clone()).map_err(|_| {
         invalid("Expected left or right hand radius or lever capsule with numeric dimensions")
     })?;
-    let mut tubes = if config.include_frame_tubes {
-        ["top_tube", "down_tube"]
-            .into_iter()
-            .filter(|id| solved["geometry"]["tubes"][id].is_object())
-            .map(|id| Ok((id, FixedTube::parse(&solved["geometry"], id)?)))
-            .collect::<CoreResult<Vec<_>>>()?
+    let tubes = if config.include_frame_tubes {
+        FixedTube::frame(&solved["geometry"], head_diameters)?
     } else {
         Vec::new()
     };
-    if config.include_frame_tubes {
-        tubes.push((
-            "head_tube",
-            FixedTube::head(&solved["geometry"], head_diameters[0], head_diameters[1])?,
-        ));
-    }
     let include_frame_bag = config.include_frame_bag;
     let shapes = capsules(solved, config)?;
     let bottles = bottles(solved, document)?;
@@ -187,21 +177,9 @@ pub(crate) fn analyze(
             let end = rotate(shape.end);
             let delta = sub(end, start);
             let length = distance(shape.start, shape.end);
-            let length_squared = dot(delta, delta);
             let segments = (length / (2. * tolerance)).ceil().clamp(1., 64.) as u32;
             for (id, tube) in &tubes {
-                let mut row = tube.clearance(
-                    |point| {
-                        let offset = sub(point, start);
-                        let station = if length_squared > 0. {
-                            (dot(offset, delta) / length_squared).clamp(0., 1.)
-                        } else {
-                            0.
-                        };
-                        distance(offset, scale(delta, station)) - shape.radius
-                    },
-                    tolerance,
-                );
+                let mut row = tube.clearance(capsule_distance(start, end, shape.radius), tolerance);
                 row["moving_id"] = json!(shape.id);
                 row["fixed_id"] = json!(id);
                 row["fixed_basis"] = json!(tube.basis());

@@ -99,7 +99,7 @@ pub(crate) fn bounded_prism(
     report
 }
 
-pub(super) struct Span {
+pub(crate) struct Span {
     grid: Vec<Vector>,
     length: f64,
     radius: f64,
@@ -110,7 +110,7 @@ struct Section {
     height: f64,
     station: f64,
 }
-pub(super) enum FixedTube {
+pub(crate) enum FixedTube {
     Straight(Prism, f64),
     Envelope {
         spans: Vec<Span>,
@@ -120,6 +120,22 @@ pub(super) enum FixedTube {
 }
 
 impl FixedTube {
+    pub(crate) fn frame(
+        geometry: &Value,
+        head_diameters: [f64; 2],
+    ) -> CoreResult<Vec<(&'static str, Self)>> {
+        let mut tubes = ["top_tube", "down_tube"]
+            .into_iter()
+            .filter(|id| geometry["tubes"][id].is_object())
+            .map(|id| Ok((id, Self::parse(geometry, id)?)))
+            .collect::<CoreResult<Vec<_>>>()?;
+        tubes.push((
+            "head_tube",
+            Self::head(geometry, head_diameters[0], head_diameters[1])?,
+        ));
+        Ok(tubes)
+    }
+
     /// Filled head tube envelope. A taper uses conservative radius bounds per
     /// short span and witnesses on the actual conical surface or axis.
     pub(super) fn head(geometry: &Value, lower_od: f64, upper_od: f64) -> CoreResult<Self> {
@@ -285,7 +301,7 @@ impl FixedTube {
         }
     }
 
-    pub(super) fn clearance(&self, target: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
+    pub(crate) fn clearance(&self, target: impl Fn(Vector) -> f64, tolerance: f64) -> Value {
         match self {
             Self::Straight(prism, r) => bounded_prism(prism, target, tolerance, *r),
             Self::Envelope {
@@ -321,7 +337,7 @@ impl FixedTube {
         }
     }
 
-    pub(super) fn basis(&self) -> &'static str {
+    pub(crate) fn basis(&self) -> &'static str {
         match self {
             Self::Straight(..) => "straight_ellipse",
             Self::Envelope { .. } => "bounded_profile_envelope",

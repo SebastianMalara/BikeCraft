@@ -624,10 +624,25 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 angle,
             )
         }
-        "project.boss_access" => boss_access::analyze(
-            &solve_steering_document(object_member(p, "document")?, resources)?,
-            object_member(p, "configuration")?,
-        ),
+        "project.boss_access" => {
+            let document = assembly::promote_document(object_member(p, "document")?)?;
+            let configuration = object_member(p, "configuration")?;
+            let head_diameters = if configuration["include_frame_tubes"] == true {
+                let frame = assembly::effective_geometry(&document)?;
+                let lower = frame["head_od"]
+                    .as_f64()
+                    .ok_or_else(|| CoreError::geometry("Missing head tube diameter"))?;
+                Some([lower, frame["head_upper_od"].as_f64().unwrap_or(lower)])
+            } else {
+                None
+            };
+            boss_access::analyze(
+                &assembly::solve(&document, resources)?,
+                configuration,
+                &document["accessories"],
+                head_diameters,
+            )
+        }
         "project.cable_steering" => {
             let document = object_member(p, "document")?;
             let configuration = object_member(p, "configuration")?;

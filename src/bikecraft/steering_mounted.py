@@ -4,9 +4,9 @@ import math
 from pydantic import BaseModel, ConfigDict, Field
 
 from .cargo import shape_distance
-from .front_clearance import FixedTube, cylinder_distance
+from .front_clearance import FixedTube, capsule_distance, cylinder_distance
 from .geometry import add, cross, norm, scale, sub
-from .steering import EPSILON, classify, dot, rotation, sample_sweep
+from .steering import EPSILON, classify, rotation, sample_sweep
 
 
 class MountedClearanceError(ValueError):
@@ -72,11 +72,7 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
             length = norm(delta)
             bottles.append((part['id'], start, scale(delta, 1 / length), length, part['diameter_mm'] / 2))
 
-    tube_ids = ('top_tube', 'down_tube') if config.include_frame_tubes else ()
-    tubes = {tube: FixedTube(solved['geometry'], tube) for tube in tube_ids
-             if solved['geometry']['tubes'].get(tube) is not None}
-    if config.include_frame_tubes:
-        tubes['head_tube'] = FixedTube.head(solved['geometry'], *head_diameters)
+    tubes = FixedTube.frame(solved['geometry'], head_diameters) if config.include_frame_tubes else {}
     bag = (solved.get('cargo') or {}).get('frame_bag') if config.include_frame_bag else None
     bag = bag['primitives'][0] if bag else None
     fixed_ids = (*tubes, *(bottle[0] for bottle in bottles), *(['frame_bag'] if bag else []))
@@ -89,16 +85,9 @@ def analyze(solved, document, angle, step, tolerance, config, head_diameters):
             segments = max(1, min(64, math.ceil(length / (2 * tolerance))))
             start, end = rotate(start), rotate(end)
             delta = sub(end, start)
-            length_squared = dot(delta, delta)
-
-            def capsule_distance(point):
-                offset = sub(point, start)
-                station = max(0, min(1, dot(offset, delta) / length_squared)) if length_squared > 0 else 0
-                return math.dist(offset, scale(delta, station)) - radius
-
             for tube_id, tube in tubes.items():
                 rows[f'{shape}:{tube_id}'] = {
-                    **tube.clearance(capsule_distance, tolerance),
+                    **tube.clearance(capsule_distance(start, end, radius), tolerance),
                     'moving_id': shape, 'fixed_id': tube_id, 'fixed_basis': tube.basis,
                 }
             points = [add(start, scale(delta, i / segments)) for i in range(segments + 1)]

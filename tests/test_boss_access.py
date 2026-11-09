@@ -70,7 +70,8 @@ def test_boss_capsule_witness_and_unmodeled_scope(core):
 
 @pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
-    {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1}])
+    {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1},
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_frame_tubes':1}])
 def test_invalid_tool_geometry_is_rejected(core, configuration):
     doc = fixture(core)
     original = copy.deepcopy(doc)
@@ -85,7 +86,7 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
         assert response['ok'], response
         return response['result']
     document = fixture(ref)
-    configuration = {'tool_radius_mm':5, 'approach_length_mm':100}
+    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True}
     project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
     project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
@@ -118,3 +119,37 @@ def test_tangent_is_indeterminate_in_both_engines():
         assert a['upper_mm'] == pytest.approx(b['upper_mm'], abs=1e-6)
     pair = ref['rows'][0]['bottle_pairs'][0]
     assert pair['status'] == 'indeterminate' and pair['lower_mm'] <= 0 <= pair['upper_mm']
+
+
+
+def test_frame_pair_witness_lies_inside_nonhost_tube(core):
+    road = core('project.new', {'preset': 'road'})['document']
+    document = core('assembly.accessories', {'document': road, 'mounts': [
+        {'id':'tool', 'tube':'down_tube', 'distance_mm':400, 'clock_deg':90, 'count':1, 'equipment':'bosses'},
+    ]})['document']
+    config = {'tool_radius_mm':10, 'approach_length_mm':250}
+    default = core('project.boss_access', {'document':document, 'configuration':config})
+    row, = core('project.boss_access', {'document':document,
+        'configuration':{**config, 'include_frame_tubes':True}})['rows']
+    assert 'frame_tube_pairs' not in default['rows'][0]
+    assert row['bottle_status'] == 'not_evaluated'
+    top, head = row['frame_tube_pairs']
+    assert [top['tube_id'], head['tube_id']] == ['top_tube', 'head_tube']
+    assert top['status'] == 'overlap' and top['upper_mm'] < 0
+    assert head['status'] == 'separated' and head['lower_mm'] > 0
+
+    def separation(point, origin, end):
+        delta = [b - a for a, b in zip(origin, end, strict=True)]
+        offset = [p - a for p, a in zip(point, origin, strict=True)]
+        fraction = sum(a * b for a, b in zip(delta, offset, strict=True)) / sum(v * v for v in delta)
+        projected = [a + max(0, min(1, fraction)) * d for a, d in zip(origin, delta, strict=True)]
+        return fraction, math.dist(point, projected)
+
+    solved = core('assembly.solve', {'document':document})
+    tube = solved['geometry']['tubes']['top_tube']
+    point = top['witness_mm']
+    station, radial = separation(point, tube['start'], tube['end'])
+    assert 0 <= station <= 1 and radial < tube['stock']['od'] / 2
+    corridor = row['corridor']
+    _, clearance = separation(point, corridor['start_mm'], corridor['end_mm'])
+    assert clearance - config['tool_radius_mm'] == pytest.approx(top['upper_mm'], abs=1e-6)

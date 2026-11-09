@@ -240,11 +240,11 @@
       "id": "project.boss_access",
       "boundary": "core-target",
       "required_payload_fields": ["document", "configuration"],
-      "result": "nominal per-boss approach capsule and bounded clearance pairs for modeled bottles only",
+      "result": "nominal per-boss approach capsule with bounded clearance for modeled bottles and optional nonhost frame tubes",
       "fixtures": ["road.json"],
       "independent_proof": "Check datum and inward direction, independently place overlap witness within the bottle, reject invalid tools and verify tangent uncertainty and native/reference parity.",
       "proof_suite": "tests/test_boss_access.py",
-      "tests": ["test_boss_capsule_witness_and_unmodeled_scope", "test_invalid_tool_geometry_is_rejected", "test_tangent_is_indeterminate_in_both_engines"],
+      "tests": ["test_boss_capsule_witness_and_unmodeled_scope", "test_invalid_tool_geometry_is_rejected", "test_tangent_is_indeterminate_in_both_engines", "test_frame_pair_witness_lies_inside_nonhost_tube"],
       "comparison": ["exact", "length_mm_absolute", "unit_vector_component_absolute"]
     },
     {

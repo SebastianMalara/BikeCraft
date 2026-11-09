@@ -1,12 +1,21 @@
-//! A declared capsule against modeled finite bottle cylinders at the saved pose.
+//! A declared tool capsule against modeled obstructions at the saved pose.
 use crate::{
     interfaces::{add, distance, scale, vector},
-    steering::{front_clearance::cylinder_distance, status},
+    steering::{
+        capsule_distance,
+        front_clearance::{cylinder_distance, FixedTube},
+        status,
+    },
     CoreError, CoreResult,
 };
 use serde_json::{json, Value};
 
-pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value> {
+pub(crate) fn analyze(
+    solved: &Value,
+    configuration: &Value,
+    accessories: &Value,
+    head_diameters: Option<[f64; 2]>,
+) -> CoreResult<Value> {
     let field_error = |field, message| {
         CoreError::new(
             "validation_error",
@@ -27,11 +36,29 @@ pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value
         300.,
         "Approach length must be 5–300 mm",
     )?;
+    let include_frame_tubes = configuration
+        .get("include_frame_tubes")
+        .map(|value| {
+            value
+                .as_bool()
+                .ok_or_else(|| field_error("include_frame_tubes", "Expected true or false"))
+        })
+        .transpose()?
+        .unwrap_or(false);
+    let tubes = match head_diameters {
+        Some(diameters) => FixedTube::frame(&solved["geometry"], diameters)?,
+        None => Vec::new(),
+    };
     if let Some(field) = configuration
         .as_object()
         .into_iter()
         .flat_map(|fields| fields.keys())
-        .find(|key| !matches!(key.as_str(), "tool_radius_mm" | "approach_length_mm"))
+        .find(|key| {
+            !matches!(
+                key.as_str(),
+                "tool_radius_mm" | "approach_length_mm" | "include_frame_tubes"
+            )
+        })
     {
         return Err(field_error(field, "Unknown boss access field"));
     }
@@ -59,6 +86,12 @@ pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value
         .into_iter()
         .flatten()
     {
+        let host = accessories
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|entry| entry["id"] == mount["id"])
+            .and_then(|entry| entry["tube"].as_str());
         for (index, boss) in mount["bosses"].as_array().into_iter().flatten().enumerate() {
             let face = vector(&boss["face_mm"])?;
             let axis = vector(&boss["axis"])?;
@@ -96,10 +129,30 @@ pub(crate) fn analyze(solved: &Value, configuration: &Value) -> CoreResult<Value
                 let upper = samples[index] + NUMERIC_MARGIN_MM;
                 pairs.push(json!({"bottle_id":id,"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),"witness_center_mm":witness}));
             }
-            rows.push(json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
+            let mut row = json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
                 "insertion_direction":scale(axis,-1.), "corridor":{"kind":"capsule","start_mm":face,"end_mm":end,"radius_mm":tool_radius_mm,"end_caps":"hemispherical","inward_cap_depth_mm":tool_radius_mm},
-                "bottle_status":if pairs.is_empty() {"not_evaluated"} else {"pairs_evaluated"},"bottle_pairs":pairs}));
+                "bottle_status":if pairs.is_empty() {"not_evaluated"} else {"pairs_evaluated"},"bottle_pairs":pairs});
+            if include_frame_tubes {
+                let frame_pairs: Vec<_> = tubes
+                    .iter()
+                    .filter(|(id, _)| Some(*id) != host)
+                    .map(|(id, tube)| {
+                        let mut clearance =
+                            tube.clearance(capsule_distance(face, end, tool_radius_mm), 1.);
+                        clearance["tube_id"] = json!(id);
+                        clearance["tube_basis"] = json!(tube.basis());
+                        clearance
+                    })
+                    .collect();
+                row["frame_tube_pairs"] = json!(frame_pairs);
+            }
+            rows.push(row);
         }
     }
-    Ok(json!({"scope":"modeled_bottle_pairs_only", "rows":rows}))
+    let scope = if include_frame_tubes {
+        "modeled_bottle_and_frame_tube_pairs"
+    } else {
+        "modeled_bottle_pairs_only"
+    };
+    Ok(json!({"scope":scope, "rows":rows}))
 }

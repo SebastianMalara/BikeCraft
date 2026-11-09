@@ -14,6 +14,18 @@ def elliptical_prism(start, end, u, v, a, b):
     }
 
 
+def capsule_distance(start, end, radius):
+    delta = sub(end, start)
+    length_squared = dot(delta, delta)
+
+    def distance(point):
+        offset = sub(point, start)
+        station = max(0, min(1, dot(offset, delta) / length_squared)) if length_squared > 0 else 0
+        return norm(sub(offset, scale(delta, station))) - radius
+
+    return distance
+
+
 def cylinder_distance(point, start, axis, length, radius):
     v = sub(point, start)
     longitudinal = dot(v, axis)
@@ -67,6 +79,13 @@ class FixedTube:
             n = max(1, math.ceil(norm(sub(end,start))/8))
             grid = [add(start, scale(sub(end,start), i/n)) for i in range(n+1)]
             self.spans.append((grid, norm(sub(end,start))/n, radius))
+
+    @classmethod
+    def frame(cls, geometry, head_diameters):
+        tubes = {role: cls(geometry, role) for role in ('top_tube', 'down_tube')
+                 if geometry['tubes'].get(role) is not None}
+        tubes['head_tube'] = cls.head(geometry, *head_diameters)
+        return tubes
 
     @classmethod
     def head(cls, geometry, lower_od, upper_od):

@@ -369,9 +369,15 @@ def _dispatch(operation, payload):
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
         return analyze(solved, payload.side, payload.angle_deg, payload.phase)
     if operation == 'project.boss_access':
+        from .assembly import effective_frame
         from .boss_access import analyze
-        solved = resolve_assembly(promote_assembly(load_project(payload.document)))
-        return analyze(solved, payload.configuration)
+        doc = promote_assembly(load_project(payload.document))
+        head_diameters = None
+        if payload.configuration.include_frame_tubes:
+            frame = effective_frame(doc)
+            head_diameters = (frame.head_od, frame.head_upper_od or frame.head_od)
+        hosts = {mount.id: mount.tube for mount in doc.accessories or []}
+        return analyze(resolve_assembly(doc), payload.configuration, hosts, head_diameters)
     if operation == 'project.cable_steering':
         from .cables import steering_sweep
         document = promote_assembly(load_project(payload.document))

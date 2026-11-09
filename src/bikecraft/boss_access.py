@@ -1,6 +1,6 @@
-"""Nominal boss approach capsule against modeled bottle cylinders only."""
+"""Nominal boss approach capsule against modeled obstructions."""
 from pydantic import Field
-from .front_clearance import cylinder_distance
+from .front_clearance import FixedTube, capsule_distance, cylinder_distance
 from .geometry import add, norm, scale, sub
 from .models import StrictModel
 from .steering import classify
@@ -9,9 +9,11 @@ from .steering import classify
 class BossAccessConfiguration(StrictModel):
     tool_radius_mm: float = Field(ge=1, le=30, strict=True)
     approach_length_mm: float = Field(ge=5, le=300, strict=True)
+    include_frame_tubes: bool = Field(default=False, strict=True)
 
 
-def analyze(solved, config):
+def analyze(solved, config, hosts, head_diameters):
+    tubes = FixedTube.frame(solved['geometry'], head_diameters) if config.include_frame_tubes else {}
     bottles = []
     for part in solved.get('accessories', {}).get('primitives', []):
         if part['kind'] != 'cylinder':
@@ -38,9 +40,16 @@ def analyze(solved, config):
                 upper = samples[witness_index] + numeric_margin_mm
                 pairs.append({'bottle_id': bottle, 'lower_mm': lower, 'upper_mm': upper,
                               'status': classify(lower, upper), 'witness_center_mm': witness})
-            rows.append({'mount_id': mount['id'], 'boss_index': index, 'face_mm': face,
+            row = {'mount_id': mount['id'], 'boss_index': index, 'face_mm': face,
                          'insertion_direction': scale(axis, -1), 'corridor': {'kind': 'capsule',
                          'start_mm': face, 'end_mm': end, 'radius_mm': config.tool_radius_mm,
                          'end_caps': 'hemispherical', 'inward_cap_depth_mm': config.tool_radius_mm},
-                         'bottle_status': 'pairs_evaluated' if pairs else 'not_evaluated', 'bottle_pairs': pairs})
-    return {'scope': 'modeled_bottle_pairs_only', 'rows': rows}
+                         'bottle_status': 'pairs_evaluated' if pairs else 'not_evaluated', 'bottle_pairs': pairs}
+            if config.include_frame_tubes:
+                row['frame_tube_pairs'] = [
+                    {**tube.clearance(capsule_distance(face, end, config.tool_radius_mm), 1.), 'tube_id': role, 'tube_basis': tube.basis}
+                    for role, tube in tubes.items() if role != hosts.get(mount['id'])
+                ]
+            rows.append(row)
+    scope = 'modeled_bottle_and_frame_tube_pairs' if config.include_frame_tubes else 'modeled_bottle_pairs_only'
+    return {'scope': scope, 'rows': rows}

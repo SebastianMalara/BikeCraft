@@ -607,6 +607,11 @@ def main():
         equipped = seat_control_step(label+'-assembly', 'assembly.accessories', {'document':road, 'mounts':[
             {'id':'water', 'tube':'down_tube', **mount}]})
         add(label, 'project.boss_access', {'document':equipped, 'configuration':tool})
+    mounted_tool = seat_control_step('boss-tool-frame-assembly', 'assembly.accessories', {
+        'document':road, 'mounts':[{'id':'tool','tube':'down_tube','distance_mm':400,
+                                  'clock_deg':90,'count':1,'equipment':'bosses'}]})
+    add('boss-tool-frame-pairs', 'project.boss_access', {'document':mounted_tool, 'configuration':{
+        'tool_radius_mm':10, 'approach_length_mm':250, 'include_frame_tubes':True}})
     add('boss-tool-invalid-radius', 'project.boss_access', {
         'document':road, 'configuration':{**tool, 'tool_radius_mm':0}})
     add('lean-bare', 'project.lean', {'document': road, 'angle_deg': 25})
