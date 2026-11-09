@@ -31,6 +31,19 @@ Esegui `bikecraft mount-accessory cage progetto.json parte.step --parameters par
 
 Lo studio conserva lo STEP originale byte per byte in `source.step`, affiancato dallo STEP dell’intero studio e dal file SolidCraft. Il rapporto registra impronte, dimensioni misurate sul sorgente, trasformazione rigida e riapertura dei due file CAD. Il tipo è una dichiarazione dell’utente. La posa è definita dai due datum, quindi non crea un attacco funzionale nel progetto. I diritti, l’accoppiamento fisico e l’accesso ai bulloni richiedono verifiche separate. Le prove usano due solidi sintetici distinti, misurano quote e volume dopo riapertura e non attestano alcun modello commerciale. [Prove CLI, MCP e SolidCraft](../../tests/test_supplied_accessory.py)
 
+### Prova locale con due modelli esistenti
+
+La prova informativa ha usato i file STEP originali pubblicati dagli autori. Nessun file sorgente o CAD derivato è incluso nel repository.
+
+| Parte | Provenienza | SHA-256 sorgente | Ingombro X/Y/Z sui suoi assi (mm) | Volume sorgente (mm³) |
+| --- | --- | --- | --- | ---: |
+| Gabbia ASA Bottle Cage and Lock Holder, Vincent | [Printables 139328](https://www.printables.com/model/139328-asa-bottle-cage-and-lock-holder), file 573412, CC BY-NC secondo i metadati Printables | `a73ea78ec53539e02e814e19d868f0f86169f08948dc61dc7c207a29cb40d7c4` | 82,550000 × 85,033099 × 164,730486 | 69765,348128 |
+| Adattatore Single Bottle Mount v1, 15°, paschmann / OpenAero | [STEP a revisione fissata](https://github.com/paschmann/OpenAero/blob/096d958ca8ebcddd5d8546472277a03973029886/Bottle%20Mounts/Single%20Bottle/15%20Degree/Bottle%20Mount%20v1.step) | `1292fde4dce3c4ca274496b37e186293871bbc900fe902b1f7c90e3e3a07033a` | 151,707487 × 21,085719 × 57,195104 | 53520,465704 |
+
+Per OpenAero, il [file di licenza](https://github.com/paschmann/OpenAero/blob/096d958ca8ebcddd5d8546472277a03973029886/LICENSE.md) dichiara CC BY-SA 4.0, mentre il [README](https://github.com/paschmann/OpenAero/blob/096d958ca8ebcddd5d8546472277a03973029886/README.md#-risk-disclaimer) dichiara finalità informative e non commerciali. La prova si limita all’uso informativo locale e lascia aperta l’interpretazione dei diritti di redistribuzione. Nel file dell’adattatore, i contesti geometrici usano millimetri e l’unità metro separata serve alla proprietà derivata di densità.
+
+La gabbia è stata importata via MCP e l’adattatore via CLI sul [telaio road](../../tests/fixtures/core_contract/v1/road.json), con datum sorgente all’origine, assi cartesiani concordi e traslazione `[950, 40, -100]` mm. La parte era fuori dall’ingombro del telaio per identificarla senza ambiguità. Le quote attese provenivano dalla misura separata dei file originali, con tolleranza dichiarata 0,01 mm. SolidCraft CLI 0.30.1 ha riaperto e misurato entrambi i file SolidCraft e STEP in una nuova sessione. Ciascuno aveva nove corpi del telaio e un riferimento chiuso. Sottratta la traslazione, la differenza massima sui limiti del riferimento era inferiore a 0,000001 mm. La differenza di volume era inferiore a 0,001 mm³. Per entrambi, `source.step` e il blob STEP incorporato nel file SolidCraft erano identici al sorgente. Le misure verificano la conservazione delle quote CAD in queste pose. L’accoppiamento ai boss, le tolleranze produttive e i carichi richiedono prove distinte.
+
 ## Yoke STEP fornito dall’utente
 
 `project_task_mount_supplied_yoke` accetta `document`, `parameters` e `step_base64` come l’importazione, più `target` esplicito. `parameters.metadata.datum` descrive l’origine e gli assi del pezzo nel sistema locale STEP; `target` ha gli stessi campi `origin_mm`, `x_axis`, `y_axis`, `z_axis` nel sistema telaio con BB all’origine, X avanti, Y a sinistra e Z in alto. Gli assi devono essere ortonormali e destrorsi. I due datum vengono allineati con orientamento concorde, senza scala. La posizione del datum è dichiarata, non riconosciuta nel solido.
