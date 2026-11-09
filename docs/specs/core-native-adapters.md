@@ -352,27 +352,29 @@ il solver. La variante corrente usa il checkout corrispondente per
 `core-run --reference` e restituisce `reference_unavailable` se il
 modulo manca.
 
-La build macOS arm64 da `de4a44e` ha prodotto la wheel SHA-256
-`4d52a3fea1a40a56d59a3a2ec504cd74ad82bef12d0dea53f6e8bfba5dcd6203`,
-con build ID
-`f53edeb0bf866b521613d6e0a829bc585295eeacb3298c06471d2abe3abf03c2`.
-La verifica installata su Python 3.11 ha ricalcolato il build ID e
-confrontato le impronte dei cinque asset. Chrome ha provato modifica e
-riapertura offline, import CSV e BCAD, PDF di sgolatura e cifratura con
-CLI e MCP. Le prove riguardano le fixture elencate dal verificatore
-installato.
+Le due wheel verificate provengono da `1d3b1ebaf29055ffc7316fad66a92b5b3171cdee`.
 
-La stessa revisione ha prodotto in una VM Debian 13 ARM64 la wheel SHA-256
-`e6e0109aafaf57f303b7659344e317fe2028c337951bd8aa845b639f1aec7e46`,
-con build ID
-`ea4a6aae7b70d3b4764e05aa7cdd6632ef7511ad76aec47911f28a7482ef3d95`.
-L’installazione da cache locale su Python 3.13 e le prove con Chromium
-hanno verificato Studio offline, CLI, MCP e le cinque impronte degli
-asset. Entrambe le prove riguardano la variante `de4a44e`, che escludeva
-i moduli di riferimento del telaio e dell’adattatore. La verifica
-installata va ripetuta per la variante che esclude anche il modulo
-dell’assieme. Il builder standard e il riferimento nel checkout restano
-disponibili.
+| Ambiente della prova installata | SHA-256 wheel | Build ID |
+| --- | --- | --- |
+| macOS arm64, Python 3.11 | `ba49625d7bab3f10e9ff126c702ec71f3d1722b890df7a948dbac8cec5319d4c` | `f266764141fd2a3ee349c558bef2849b4732091c8ffc2e814edd7d3885bd105c` |
+| Debian 13 ARM64, Python 3.13 | `d4ce16fd5c048aced29739b66bea1ea8bab50698e18001968cd6c52e81c8c9f5` | `b700cd6d0ec166b30f88073664731d03539d5a321ac1687f39c17ca4a742e91a` |
+
+Entrambe contengono i cinque asset dello stesso commit, escludono i tre
+moduli di riferimento e passano modifica, salvataggio e riapertura offline
+in Studio, confronto con CLI e MCP, import legacy BCAD/CSV, PDF di sgolatura
+e condivisione cifrata nelle fixture del verificatore. Il confronto nativo/WASM
+della revisione ha 542 casi e 266 anteprime, con testimoni per tutte le 51
+operazioni del core. CSV e BCAD hanno prove host separate.
+
+Su macOS, SolidCraft CLI 0.30.1 ha riaperto **9 corpi chiusi del telaio**
+da CLI e **47 corpi chiusi dell’assieme** da MCP, sia nel nativo sia in STEP.
+Il test con backend assente ha preservato il piano e restituito un errore
+senza file CAD. La prova Debian copre i flussi Studio, CLI e MCP della wheel.
+La generazione CAD con SolidCraft è stata provata su macOS.
+
+Sui due sistemi il riferimento esplicito ha restituito
+`reference_unavailable` dalla wheel runtime e ha risolto il telaio
+dal checkout del commit corrispondente.
 
 ### Matrice delle prove disponibili
 
