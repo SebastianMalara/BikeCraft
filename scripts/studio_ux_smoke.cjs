@@ -3072,6 +3072,53 @@ async function exerciseProjectChecks(page) {
   assert.ok(cleared.controls.rear_wheel_gap > 0);
   assert.equal(await review.isHidden(), true);
   assert.equal(await checks.isHidden(), true);
+
+  const cages = structuredClone(cleared.document);
+  cages.frame.geometry.seat_bend_offset = 20;
+  cages.accessories = [
+    {id:'single',count:1,equipment:'cage'},
+    {id:'bent',count:2,equipment:'cage',tube:'seat_tube',clock_deg:-90,distance_mm:98},
+    {id:'bare',count:1,equipment:'bosses',distance_mm:240},
+  ];
+  page.once('dialog', confirmation => confirmation.accept());
+  const loadedCages = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'cage-checks.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(cages)),
+  }));
+  assert.deepEqual(loadedCages.accessories.mounts.map(mount => mount.equipment_status),
+    ['incompatible','incompatible','bosses_only']);
+  assert.equal(await review.innerText(), 'Controlli da rivedere (2)');
+  await review.press('Space');
+  const cageEditor = page.locator('#accessory-dialog');
+  const single = page.locator('#accessory-list [data-mount="single"]');
+  await checks.getByRole('button',{name:'La gabbia single richiede almeno due boss'}).press('Enter');
+  assert.equal(await single.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loadedCages.document);
+  await single.press('Enter');
+  await cageEditor.locator('[name=count]').selectOption('2');
+  await editAndReadPreview(page, () => cageEditor.locator('#accessory-save').press('Enter'));
+  await page.waitForFunction(() => document.activeElement?.dataset.mount === 'single');
+  assert.equal(await review.innerText(), 'Controlli da rivedere (1)');
+
+  await review.press('Enter');
+  const bent = page.locator('#accessory-list [data-mount="bent"]');
+  await checks.getByRole('button',{name:'Boss disallineati per la gabbia bent'}).press('Enter');
+  assert.equal(await bent.evaluate(el => el === document.activeElement), true);
+  await bent.press('Enter');
+  await cageEditor.locator('[name=distance_mm]').fill('210');
+  const correctedCages = await editAndReadPreview(page, () => cageEditor.locator('#accessory-save').press('Enter'));
+  assert.deepEqual(correctedCages.accessories.mounts.map(mount => mount.equipment_status),
+    ['aligned','aligned','bosses_only']);
+  await page.waitForFunction(() => document.activeElement?.dataset.mount === 'bent');
+  assert.equal(await review.isHidden(), true);
+  const correctedDownload = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const correctedFile = await correctedDownload;
+  const correctedBytes = await fs.readFile(await correctedFile.path());
+  const reopenedCages = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:correctedFile.suggestedFilename(), mimeType:'application/json', buffer:correctedBytes,
+  }));
+  assert.deepEqual(reopenedCages.document, correctedCages.document);
+  assert.equal(await checks.isHidden(), true);
   await assertNoHorizontalOverflow(page);
 }
 

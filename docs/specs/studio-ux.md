@@ -942,3 +942,14 @@ del visore. Il test verifica nome dei selettori, descrizione associata, ruolo
 del risultato, aggiornamento e dimensione del testo. Provati Chromium a
 390, 720 e 1366 CSS px e zoom browser effettivo al 200% (1440 → 720 CSS px,
 DPR 1 → 2). L’annuncio vocale e il menu nativo con screen reader restano da provare.
+
+### Attacchi gabbia da rivedere
+
+In **Progetto → Controlli da rivedere**, l’ultima anteprima valida distingue
+una gabbia con meno di due boss da boss disallineati sul modello. Un attacco
+configurato come solo boss non genera questi avvisi. Ogni voce porta da
+tastiera all’attacco esatto in **Attacchi e accessori**. Da lì si può aprire
+l’editor esistente e il focus torna all’attacco dopo la correzione. Il riepilogo
+si aggiorna dopo il calcolo e conserva lo stato corretto alla riapertura del
+progetto. Verificati i due casi a 390, 720 e 1366 CSS px e in Chrome con zoom
+effettivo al 200%. Screen reader e accoppiamento fisico restano da verificare.

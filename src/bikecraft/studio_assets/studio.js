@@ -3297,6 +3297,14 @@ function syncProjectChecks(result, reset) {
   if (Object.values(result.rack?.clearance ?? {}).some(row => row.status === "overlap")) {
     checks.push({label:"projectChecks.rack", target:"#rack-open"});
   }
+  for (const mount of result.accessories?.mounts ?? []) {
+    if (mount.equipment_status !== "incompatible") continue;
+    checks.push({
+      label:mount.bosses.length < 2 ? "projectChecks.cageNeedsBosses" : "projectChecks.cageMisaligned",
+      mountId:mount.id,
+      target:`#accessory-list button[data-mount="${CSS.escape(mount.id)}"]`,
+    });
+  }
   const drivetrainEnvelopes = new Set(["chainring_pitch_proxy", "crank_proxy", "crank_sweep",
     "sprocket_outer_envelope", "chainring_bolt_sweep"]);
   const stayIds = new Set(["chain_left", "chain_drive", "seat_left", "seat_drive"]);
@@ -3317,11 +3325,12 @@ function syncProjectChecks(result, reset) {
   const count = () => ({count:number(checks.length)});
   bindMessage(projectChecksTitle, "projectChecks.title", count);
   bindMessage($("#review-project-checks-label"), "projectChecks.title", count);
-  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target, stay}) => {
+  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target, stay, mountId}) => {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    bindMessage(button, label, () => part ? {part:text(part)} : {});
+    if (mountId) bindMessage(button, label, {id:mountId});
+    else bindMessage(button, label, () => part ? {part:text(part)} : {});
     button.addEventListener("click", () => {
       if (stay) {
         openInspector("panel-tubes");
