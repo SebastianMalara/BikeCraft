@@ -59,6 +59,14 @@ REAR_FLAT_MOUNT_HEIGHT_MM = {140: 16, 160: 21, 180: 26, 200: 31, 220: 36}
 RearFlatMountRotor = Literal[140, 160, 180, 200, 220]
 
 
+REAR_FLAT_MOUNT_THICKNESS_SOURCE = {
+    **REAR_FLAT_MOUNT_HEIGHT_SOURCE,
+    'dimension': 'Rear mount thickness, section Z–Z',
+}
+RearFlatMountThickness = Literal[10, 15, 20, 25, 30, 35]
+REAR_FLAT_MOUNT_THICKNESSES_MM = (10, 15, 20, 25, 30, 35)
+
+
 IS_FORK_SOURCE = {
     **POST_MOUNT_SOURCE,
     'page': 129,
@@ -140,17 +148,29 @@ class BrakeDatumPlane(BaseModel):
         return value
 
 
-class RearFlatMountHeightEvidence(BaseModel):
+class RearFlatMountPlaneEvidence(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
-class RearFlatMountHeightDatums(RearFlatMountHeightEvidence):
+class RearFlatMountHeightDatums(RearFlatMountPlaneEvidence):
     axle: ForkDatumAxis
     forward_face: BrakeDatumPlane
     rear_face: BrakeDatumPlane
+
+
+class RearFlatMountBossThickness(RearFlatMountPlaneEvidence):
+    caliper_face: BrakeDatumPlane
+    washer_seat: BrakeDatumPlane
+
+
+class RearFlatMountThicknessDatums(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    forward_boss: RearFlatMountBossThickness | None = None
+    rear_boss: RearFlatMountBossThickness | None = None
 
 
 class BoltProjection(BaseModel):
@@ -393,6 +413,48 @@ def rear_flat_mount_height(rotor_diameter_mm: int, datums: RearFlatMountHeightDa
                   'positive toward the caliper. The drawing supplies no explicit tolerance for A. '
                   'This report does not evaluate slot position, face profile tolerance, bolt engagement, '
                   'rotor clearance, compatibility or installation safety.'),
+    }
+
+
+def rear_flat_mount_thickness(nominal_thickness_mm: RearFlatMountThickness,
+                              datums: RearFlatMountThicknessDatums) -> dict:
+    """Compare the two frame boss thicknesses with SRAM section Z–Z."""
+    from .geometry import sub, unit
+
+    if nominal_thickness_mm not in REAR_FLAT_MOUNT_THICKNESSES_MM:
+        raise ValueError('Select a published SRAM rear mount thickness')
+    tolerance = Decimal('0.5')
+    minimum, maximum = nominal_thickness_mm - tolerance, nominal_thickness_mm + tolerance
+    bosses = {}
+    for role in ('forward_boss', 'rear_boss'):
+        boss = getattr(datums, role)
+        row = {'opposed_for_projection': None, 'thickness_mm': None, 'interval_mm': None,
+               'status': 'unknown'}
+        if boss is not None:
+            axis = unit(boss.caliper_face.outward_normal)
+            other = unit(boss.washer_seat.outward_normal)
+            opposed = math.dist(axis, [-value for value in other]) <= 1e-8
+            row['opposed_for_projection'] = opposed
+            if opposed:
+                delta = sub(boss.caliper_face.point_mm, boss.washer_seat.point_mm)
+                measured = Decimal(str(round(math.fsum(a * b for a, b in zip(delta, axis)), 9)))
+                if measured > 0:
+                    uncertainty = Decimal(str(boss.uncertainty_mm))
+                    interval = max(Decimal(0), measured - uncertainty), measured + uncertainty
+                    row.update(thickness_mm=float(measured), interval_mm=list(map(float, interval)),
+                               status=_classification(interval, boss.evidence, minimum, maximum))
+        bosses[role] = row
+    return {
+        'check': 'sram_rear_flat_mount_thickness',
+        'source': REAR_FLAT_MOUNT_THICKNESS_SOURCE.copy(),
+        'nominal_thickness_mm': nominal_thickness_mm,
+        'published_range_mm': [float(minimum), float(maximum)],
+        'datums': datums.model_dump(mode='json'),
+        'bosses': bosses,
+        'status': _overall_status(bosses),
+        'scope': ('Frame material between the caliper mating plane and the washer seating plane. '
+                  'Flatness, parallelism tolerances, washer support, slot geometry, bolt length, '
+                  'engagement, compatibility and installation safety are outside this check.'),
     }
 
 

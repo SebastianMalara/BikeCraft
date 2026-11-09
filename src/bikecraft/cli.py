@@ -357,6 +357,12 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with axle and planar mating-face datums')
     source.add_argument('--cad', type=Path, help='Read selected axle and mating faces from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
+    p=sub.add_parser('brake-rear-flat-mount-thickness', help='Compare both SRAM rear Flat Mount boss thicknesses')
+    p.add_argument('--nominal-thickness-mm', required=True, type=int, choices=(10, 15, 20, 25, 30, 35))
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--datums', type=Path, help='JSON with the caliper and washer seating planes')
+    source.add_argument('--cad', type=Path, help='Read selected seating planes from a local CAD file')
+    p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
@@ -620,6 +626,17 @@ def _main():
         else:
             datums = RearFlatMountHeightDatums.model_validate_json(args.datums.read_text())
             result = rear_flat_mount_height(args.rotor_diameter_mm, datums)
+    elif args.command=='brake-rear-flat-mount-thickness':
+        from .brake_evidence import RearFlatMountThicknessDatums, rear_flat_mount_thickness
+        if (args.cad is None) != (args.selection is None):
+            raise ValueError('--cad and --selection must be supplied together')
+        if args.cad is not None:
+            from .flat_mount_cad import RearFlatMountCADThicknessSelection, rear_flat_mount_thickness_from_cad
+            selection = RearFlatMountCADThicknessSelection.model_validate_json(args.selection.read_text())
+            result = asyncio.run(rear_flat_mount_thickness_from_cad(args.cad, args.nominal_thickness_mm, selection))
+        else:
+            datums = RearFlatMountThicknessDatums.model_validate_json(args.datums.read_text())
+            result = rear_flat_mount_thickness(args.nominal_thickness_mm, datums)
     elif args.command=='brake-is-fork-hole-check':
         from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None

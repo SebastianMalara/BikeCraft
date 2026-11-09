@@ -118,3 +118,101 @@ async def test_flat_mount_height_from_native_and_step_and_cli_mcp(tmp_path):
             )
             stdout, stderr = await process.communicate()
             assert process.returncode == 2 and not stdout and b'two distinct' in stderr
+
+
+@pytest.mark.parametrize('nominal', [10, 15, 20, 25, 30, 35])
+def test_flat_mount_boss_interval_requires_both_seat_planes(nominal):
+    from bikecraft.brake_evidence import RearFlatMountThicknessDatums, rear_flat_mount_thickness
+
+    caliper = {'point_mm': [3, 7, 80], 'outward_normal': [0, 0, 1]}
+    seat = {'point_mm': [9, 5, 80 - nominal], 'outward_normal': [0, 0, -2]}
+    boss = {'caliper_face': caliper, 'washer_seat': seat,
+            'uncertainty_mm': .5, 'evidence': 'Opposed plane measurement'}
+    measured = RearFlatMountThicknessDatums.model_validate({'forward_boss': boss, 'rear_boss': boss})
+    report = rear_flat_mount_thickness(nominal, measured)
+    assert report['status'] == 'within'
+    assert report['bosses']['forward_boss']['interval_mm'] == [nominal - .5, nominal + .5]
+
+    bad = {**boss, 'washer_seat': {**seat, 'point_mm': [9, 5, 79 - nominal]}, 'uncertainty_mm': .1}
+    report = rear_flat_mount_thickness(nominal, RearFlatMountThicknessDatums.model_validate({'rear_boss': bad}))
+    assert report['status'] == 'outside'
+    assert report['bosses']['forward_boss']['status'] == 'unknown'
+
+    crossing = {**boss, 'uncertainty_mm': .51}
+    tilted = {**boss, 'washer_seat': {**seat, 'outward_normal': [0, .01, -1]}}
+    report = rear_flat_mount_thickness(nominal, RearFlatMountThicknessDatums.model_validate(
+        {'forward_boss': crossing, 'rear_boss': tilted}))
+    assert report['status'] == 'unknown'
+    assert report['bosses']['forward_boss']['thickness_mm'] == nominal
+    assert report['bosses']['rear_boss']['opposed_for_projection'] is False
+    assert report['bosses']['rear_boss']['thickness_mm'] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_thickness_uses_counterbore_seat_on_reopened_cad(tmp_path):
+    executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
+    cad = StdioServerParameters(command=executable,
+                               args=['mcp', '--headless', '--allow-path', str(tmp_path)])
+    paths = (tmp_path / 'bosses.solidcraft', tmp_path / 'bosses.step')
+    selections = []
+    async with stdio_client(cad) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            await call(session, 'new_design', name='Flat Mount thickness measurement coupons')
+            commands = []
+            for x, role, seat_height in ((0, 'forward', 4), (34, 'rear', 3.3)):
+                commands.extend([
+                    command('solid.cylinder', diameter=16, height=14, base=[x, 0, 0],
+                            axis=[0, 0, 1], operation='new', body_name=role),
+                    command('solid.cylinder', diameter=11, height=seat_height + 1, base=[x, 0, -1],
+                            axis=[0, 0, 1], operation='cut', targets=[role]),
+                    command('solid.cylinder', diameter=5.2, height=16, base=[x, 0, -1],
+                            axis=[0, 0, 1], operation='cut', targets=[role]),
+                ])
+            await call(session, 'batch', commands=commands, verbose=False, rollback=True)
+            await call(session, 'save', path=str(paths[0]))
+            await call(session, 'export', path=str(paths[1]))
+            for file in paths:
+                assert not (await call(session, 'open', path=str(file))).get('errors')
+                selection = {}
+                for role in ('forward', 'rear'):
+                    topology = await call(session, 'body_topology', body=role, faces='all')
+                    planes = [face for face in topology['faces'] if face.get('plane_normal')]
+                    cap, = [face for face in planes if face['plane_normal'][2] > .99]
+                    base, seat = sorted((face for face in planes if face['plane_normal'][2] < -.99),
+                                        key=lambda face: face['point'][2])
+                    assert cap['point'][2] - base['point'][2] == pytest.approx(14)
+                    selection[f'{role}_boss'] = {
+                        'caliper_face': {'body': role, 'face': cap['name']},
+                        'washer_seat': {'body': role, 'face': seat['name']},
+                        'uncertainty_mm': .02,
+                        'evidence': 'Isolated CAD counterbore coupon',
+                    }
+                selections.append(selection)
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for file, selection in zip(paths, selections):
+                path = tmp_path / 'seats.json'
+                path.write_text(json.dumps(selection))
+                original = file.read_bytes()
+                process = await asyncio.create_subprocess_exec(
+                    sys.executable, '-m', 'bikecraft.cli', 'brake-rear-flat-mount-thickness',
+                    '--nominal-thickness-mm', '10', '--cad', str(file), '--selection', str(path), env=env,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                )
+                stdout, stderr = await process.communicate()
+                assert process.returncode == 0, stderr.decode()
+                assert file.read_bytes() == original
+                result = json.loads(stdout)
+                assert result.pop('cad_measurement')['sha256'] == hashlib.sha256(original).hexdigest()
+                assert result['bosses']['forward_boss']['thickness_mm'] == 10
+                assert result['bosses']['forward_boss']['status'] == 'within'
+                assert result['bosses']['rear_boss']['thickness_mm'] == 10.7
+                assert result['bosses']['rear_boss']['status'] == result['status'] == 'outside'
+                assert await call(session, 'brake_rear_flat_mount_thickness', nominal_thickness_mm=10,
+                                  datums=result['datums']) == result

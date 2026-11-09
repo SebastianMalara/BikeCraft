@@ -94,6 +94,36 @@ Cave, filetti, profilo, sedi aperte senza alesaggio di riferimento,
 interferenze e montaggio reale richiedono verifiche separate.
 [Prova CAD, CLI e MCP](../../tests/test_flat_mount_height.py)
 
+### Spessore dei boss Flat Mount posteriori SRAM
+
+La sezione Z–Z della stessa tavola quota lo spessore del supporto
+posteriore tra il piano di appoggio pinza e la sede opposta della rondella.
+La tavola elenca i nominali 10, 15, 20, 25, 30 e 35 mm con tolleranza
+±0,5 mm. La tavola successiva mostra la sede della rondella. Il valore
+riguarda il materiale del telaio tra le due superfici di contatto,
+anche quando la sede è incassata. [Disegno SRAM Rev C, pp. 131–132](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131)
+
+`bikecraft brake-rear-flat-mount-thickness --nominal-thickness-mm 10 --datums boss.json`
+e il tool MCP `brake_rear_flat_mount_thickness` richiedono il nominale
+comune del progetto. Per ciascun `forward_boss` e `rear_boss` dichiara
+`caliper_face` e `washer_seat` come piani con `point_mm` e
+`outward_normal`, oltre a `uncertainty_mm` ed `evidence`. Le normali
+devono essere opposte per definire una distanza univoca tra i piani.
+Il confronto riguarda gli intervalli. Un boss interamente fuori quota
+determina `outside` anche quando l’altro è indeterminato. `within`
+richiede che entrambi rientrino. Misure mancanti o intervalli a cavallo
+del limite restano `unknown`.
+
+Con `--cad telaio.step --selection selezione.json` al posto di `--datums`,
+ogni piano si indica con `body` e `face`. Per ogni boss le due superfici
+devono essere piane, esatte e appartenere allo stesso corpo del telaio.
+La CLI misura una copia temporanea e restituisce i datumi riusabili in MCP.
+Due provini con lo stesso ingombro da 14 mm e sedi incassate di profondità
+diversa danno 10,0 e 10,7 mm, sia in SolidCraft sia in STEP. Il controllo
+non verifica appoggio della rondella, tolleranze di forma, cava, scelta
+della vite, presa del filetto o sicurezza di montaggio.
+[Prova CAD, CLI e MCP](../../tests/test_flat_mount_height.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

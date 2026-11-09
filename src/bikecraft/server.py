@@ -20,6 +20,7 @@ from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, ISForkAxleDatums, flat_mount_bolt_projection,
     is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
     RearFlatMountHeightDatums, RearFlatMountRotor, rear_flat_mount_height,
+    RearFlatMountThickness, RearFlatMountThicknessDatums, rear_flat_mount_thickness,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -789,6 +790,18 @@ def brake_rear_flat_mount_height(rotor_diameter_mm: RearFlatMountRotor,
     no explicit tolerance on A.
     """
     return rear_flat_mount_height(rotor_diameter_mm, datums)
+
+
+@mcp.tool()
+def brake_rear_flat_mount_thickness(nominal_thickness_mm: RearFlatMountThickness,
+                                    datums: RearFlatMountThicknessDatums) -> dict:
+    """Compare two measured rear Flat Mount frame boss thicknesses.
+
+    Select the common design nominal from SRAM section Z–Z. For each boss,
+    declare its two opposed seating planes and thickness uncertainty. Bolt
+    selection, engagement and installation safety are outside this check.
+    """
+    return rear_flat_mount_thickness(nominal_thickness_mm, datums)
 
 
 @mcp.tool()
