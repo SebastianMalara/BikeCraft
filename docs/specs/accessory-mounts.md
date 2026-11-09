@@ -34,3 +34,21 @@ indipendente da `include_frame_tubes` e parte disattivata, così i risultati del
 richieste precedenti rimangono invariati. Il controllo riguarda soltanto la
 capsula e il piantone nominali alla posa salvata, non la compatibilità fisica
 della vite o l'accesso a componenti e utensili non modellati.
+
+### Esperimento CAD: gabbia e corridoio cilindrico
+
+La prova opzionale `BIKECRAFT_INTEGRATION=1 pytest tests/test_cage_corridor_study.py`
+genera una gabbia a U sintetica, la esporta in STEP e la colloca con il normale
+percorso di accessorio fornito. Dopo la riapertura identifica il corpo e verifica
+la sua posizione; confronta poi due cilindri nominali dichiarati con quel solo
+corpo mediante `inspect.clearance`. Per un cilindro dimostra sovrapposizione con
+volume prossimo a `16π` mm³ (tolleranza 0,02 mm³); per l'altro verifica una luce
+di 9 mm con un calcolo indipendente. I cilindri esistono solo nella sessione
+di prova e non modificano i file pubblicati.
+
+È un esperimento riproducibile, non una funzione di controllo nel job accessorio:
+il cilindro non include le semisfere della capsula di `project.boss_access`, e
+non è associato a un boss o utensile reale. La prova non verifica accessibilità
+fisica, fissaggi o resistenza. Mancano il collegamento a un boss scelto e la
+validazione della posa prima di poter confrontare la capsula nominale con una
+gabbia STEP tramite l'interfaccia pubblica.
