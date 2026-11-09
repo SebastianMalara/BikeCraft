@@ -44,6 +44,8 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#14**. CLI e MCP confrontano la profondità di filettatura completa dichiarata su due boss Post Mount posteriori con il limite SRAM della revisione documentata. Il risultato riguarda solo la profondità dichiarata e la sua incertezza. [Contratto](disc-brake-assembly.md)
 - **#38**. Il recupero del Worker è ripetibile in Chrome al 200% reale, con un errore di caricamento seguito da recupero, modifica e riapertura JSON offline da tastiera. [Prove UX](studio-ux.md)
 
+- **#11**. Il CAD della posa salvata esporta cilindri e archi pieni per le guaine nominali risolte. Verificati 15 corpi per cinque guaine, riapertura nativa e STEP e aggiornamento del diametro da una revisione CAD. Rimangono separati il movimento campionato, la continuità e le collisioni. [Contratto](cable-routing.md#cad-e-interoperabilit%C3%A0)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.

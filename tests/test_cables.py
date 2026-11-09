@@ -137,3 +137,52 @@ async def test_cables_solidcraft_guides_and_one_wall_ports(tmp_path):
     assert len(validation['cable_checks']) == 5
     assert all(row['passed'] for row in validation['cable_checks'])
     assert all(row['passed'] and row['closed'] for row in validation['step_roundtrip']['body_checks'])
+
+
+def test_cable_housing_planning_preserves_unmodeled_routes():
+    import math
+    from bikecraft.cables_cad import MAX_HOUSING_SEGMENTS, arc_housing_bounds, housing_plan
+    from bikecraft.solidcraft import command
+
+    angle = 3 * math.pi / 4
+    arc = {'kind': 'arc', 'start_mm': [10, 0, 0], 'end_mm': [10 * math.cos(angle), 10 * math.sin(angle), 0],
+           'center_mm': [0, 0, 0], 'normal': [0, 0, 1], 'radius_mm': 10, 'angle_rad': angle}
+    lower, upper, volume = arc_housing_bounds({**arc, 'diameter_mm': 4})
+    assert lower == pytest.approx([12 * math.cos(angle), 0, -2])
+    assert upper == pytest.approx([12, 12, 2])
+    assert volume == pytest.approx(math.pi * 4 * 10 * angle)
+
+    valid = {'id': 'valid', 'status': 'feasible', 'diameter_mm': 4, 'segments': [arc]}
+    tight = {**valid, 'id': 'tight', 'diameter_mm': 12, 'segments': [{**arc, 'radius_mm': 5}]}
+    unresolved = {**valid, 'id': 'unresolved', 'status': 'insufficient_length', 'segments': []}
+    commands, plan = housing_plan({'routes': [valid, tight, unresolved]}, command)
+    assert [row['status'] for row in plan['routes']] == ['modeled', 'bend_too_tight_for_solid', 'insufficient_length']
+    assert [step['params']['body_name'] for step in commands if step['command'] == 'solid.pipe'] == ['cable_housing_valid_1']
+    segment = {'kind': 'line', 'start_mm': [0, 0, 0], 'end_mm': [10, 0, 0]}
+    too_many = {'routes': [{**valid, 'segments': [segment] * count, 'id': str(count)}
+                           for count in (MAX_HOUSING_SEGMENTS // 2, MAX_HOUSING_SEGMENTS // 2 + 1)]}
+    commands, plan = housing_plan(too_many, command)
+    assert not commands and not plan['primitives']
+    assert all(row['status'] == 'cad_segment_limit' and not row['bodies'] for row in plan['routes'])
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires installed SolidCraft')
+async def test_five_nominal_housings_are_reopened_in_solidcraft_and_step(tmp_path):
+    from bikecraft.assembly import AssemblyDocument
+    from bikecraft.solidcraft import build_assembly
+
+    data = json.loads(Path('examples/cable-steering-study.json').read_text())['payload']['document']
+    result = await build_assembly(AssemblyDocument.model_validate(data), root=tmp_path)
+    folder = Path(result['directory'])
+    validation = json.loads((folder / 'validation.json').read_text())
+    housing = validation['cable_housing']
+    assert len(housing['routes']) == 5
+    assert all(route['status'] == 'modeled' and len(route['bodies']) == 3 for route in housing['routes'])
+    names = {name for route in housing['routes'] for name in route['bodies']}
+    assert len(names) == 15
+    assert {row['body'] for row in housing['body_checks'] if row['passed']} == names
+    step_names = {row['body'] for row in validation['step_roundtrip']['body_checks'] if row['passed']}
+    assert names <= step_names
+    native_names = {row['body'] for row in validation['native_roundtrip']['body_checks'] if row['passed']}
+    assert names <= native_names

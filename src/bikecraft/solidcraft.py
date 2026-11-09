@@ -452,7 +452,10 @@ def compile_assembly(document, *, miter_joints=None):
         cable_commands, cuts = cables_cad.compile_cuts(assembly['cables'], plan['geometry'], command)
         plan['commands'] += cable_commands
         plan['cable_port_cuts'] = cuts
-        plan['limitations'].append('Cable guides are generic sleeves and pads. Cable routes are centerline studies. Ports cut one wall on standard straight top and down tubes only; other ports are drawing markers.')
+        housing_commands, housing = cables_cad.housing_plan(assembly['cables'], command)
+        plan['commands'] += housing_commands
+        plan['cable_housing'] = housing
+        plan['limitations'].append('Cable guides use generic sleeves and pads. Feasible nominal housings use separate circular solids at the saved pose, subject to CAD segment limits. They do not verify interference, motion or installation. Ports cut one wall on standard straight top and down tubes only; other ports are drawing markers.')
     if assembly.get('cargo'):
         plan['limitations'].append('Cargo uses rigid study envelopes. Fabric, straps, loaded shape, and structural capacity are not modeled.')
     for family in ('drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo'):
@@ -765,6 +768,8 @@ def _validate_mechanical_bounds(assembly, measurements, family):
         if kind == 'fender_shell':
             from .fenders import shell_bounds
             lower, upper, expected_volume = shell_bounds(primitive)
+        elif kind == 'arc_pipe':
+            lower, upper, expected_volume = cables_cad.arc_housing_bounds(primitive)
         elif kind == 'annulus':
             center=primitive['center_mm']; r=primitive['outer_radius_mm']; inner=primitive['inner_radius_mm']; t=primitive['thickness_mm']
             ext=[r*math.sqrt(max(0,1-a*a)) + t/2*abs(a) for a in primitive['axis']]
@@ -1067,6 +1072,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     pump_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'pump') if 'assembly' in plan else []
                     rack_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'rack') if 'assembly' in plan else []
                     cable_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'cables') if 'assembly' in plan else []
+                    housing_checks = _validate_mechanical_bounds(plan, measurements, 'cable_housing')
                     cargo_checks = _validate_mechanical_bounds(plan['assembly'], measurements, 'cargo') if 'assembly' in plan else []
                     before_map = await cad_updates.collect_map(call,plan,folder/'plan.json')
                     if source is not None and before_map != updated_map:
@@ -1141,6 +1147,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         validation['rack_checks'] = rack_checks
                     if cable_checks:
                         validation['cable_checks'] = cable_checks
+                    if plan.get('cable_housing', {}).get('routes'):
+                        validation['cable_housing'] = {'routes': plan['cable_housing']['routes'],
+                                                       'body_checks': housing_checks}
                     if power_unit_checks:
                         validation['power_unit_checks'] = power_unit_checks
                     if cargo_checks:

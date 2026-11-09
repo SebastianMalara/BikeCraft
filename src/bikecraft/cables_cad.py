@@ -1,8 +1,86 @@
-"""One-wall capsule cuts in the standard round front-triangle stock."""
+"""One-wall cable ports and nominal solid housings from resolved routes."""
 import math
 
-from .geometry import add, cross, norm, scale, sub
+from .geometry import add, cross, norm, scale, sub, unit
+from .rear_triangle_cad import arc_path_commands
 from .steering import dot
+
+
+MAX_HOUSING_SEGMENTS = 64
+MIN_SEGMENT_MM = .01
+
+
+def housing_plan(cables, command):
+    """Preserve the source routes and avoid unioning their potentially intersecting segments."""
+    routes, primitives = [], []
+    for route in cables['routes']:
+        segments = route['segments']
+        diameter = route['diameter_mm']
+        row = {'id': route['id'], 'status': route['status'], 'bodies': []}
+        routes.append(row)
+        if route['status'] != 'feasible':
+            continue
+        if any(segment['radius_mm'] <= diameter / 2 + MIN_SEGMENT_MM
+               for segment in segments if segment['kind'] == 'arc'):
+            row['status'] = 'bend_too_tight_for_solid'
+            continue
+        if not segments or any(_segment_length(segment) < MIN_SEGMENT_MM for segment in segments):
+            row['status'] = 'segment_below_cad_resolution'
+            continue
+        for i, segment in enumerate(segments, 1):
+            item_id = f"{route['id']}_{i}"
+            kind = 'arc_pipe' if segment['kind'] == 'arc' else 'cylinder'
+            primitives.append({**segment, 'kind': kind, 'id': item_id, 'diameter_mm': diameter})
+            row['bodies'].append('cable_housing_' + item_id)
+        row['status'] = 'modeled'
+
+    if len(primitives) > MAX_HOUSING_SEGMENTS:
+        for row in routes:
+            if row['status'] == 'modeled':
+                row.update(status='cad_segment_limit', bodies=[])
+        primitives.clear()
+
+    commands = []
+    for item in primitives:
+        name = 'cable_housing_' + item['id']
+        options = {'diameter': item['diameter_mm'], 'operation': 'new', 'body_name': name, 'name': name}
+        if item['kind'] == 'arc_pipe':
+            path = name + '_path'
+            commands.extend(arc_path_commands(path, item))
+            commands.append(command('solid.pipe', path_sketch=path, path=['a1'], **options))
+        else:
+            delta = sub(item['end_mm'], item['start_mm'])
+            commands.append(command('solid.cylinder', base=item['start_mm'], axis=unit(delta),
+                                    height=norm(delta), **options))
+        commands.append(command('appearance.assign', bodies=[name], color='#343a36'))
+    return commands, {'routes': routes, 'primitives': primitives}
+
+
+def _segment_length(segment):
+    if segment['kind'] == 'arc':
+        return segment['radius_mm'] * segment['angle_rad']
+    return math.dist(segment['start_mm'], segment['end_mm'])
+
+
+def arc_housing_bounds(item):
+    """Exact extrema of the round cross-section swept along this circular arc."""
+    center, normal = item['center_mm'], item['normal']
+    start_axis = unit(sub(item['start_mm'], center))
+    tangent = cross(normal, start_axis)
+    bend_radius, angle = item['radius_mm'], item['angle_rad']
+    housing_radius = item['diameter_mm'] / 2
+    lower, upper = [], []
+    for origin, n, u, v in zip(center, normal, start_axis, tangent, strict=True):
+        stationary = math.atan2(v, u)
+        angles = [0., angle, *(a for a in (stationary, stationary + math.pi)
+                               if 0 < a < angle)]
+        projections = [u * math.cos(a) + v * math.sin(a) for a in angles]
+        lo, hi = min(projections), max(projections)
+        # Each coordinate of both supporting surfaces increases with the
+        # radial projection because the bend radius exceeds the housing radius.
+        lower.append(origin + bend_radius * lo - housing_radius * math.hypot(lo, n))
+        upper.append(origin + bend_radius * hi + housing_radius * math.hypot(hi, n))
+    return lower, upper, math.pi * housing_radius**2 * bend_radius * angle
 
 
 def _simpson(function, low, high, count):
