@@ -3,10 +3,14 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from .brake_cad import CADBoreSelector, CADPlaneSelector, measure_bore, measure_plane, open_brake_cad
+from .brake_cad import (
+    CADBoreSelector, CADPlaneSelector, CADSlotSelector, measure_bore, measure_plane,
+    measure_slot_center, open_brake_cad,
+)
 from .brake_evidence import (
     RearFlatMountHeightDatums, RearFlatMountPlaneEvidence, RearFlatMountThicknessDatums,
-    rear_flat_mount_height, rear_flat_mount_thickness,
+    RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_height,
+    rear_flat_mount_lateral, rear_flat_mount_thickness,
 )
 from .solidcraft import backend_identity
 
@@ -80,4 +84,35 @@ async def rear_flat_mount_thickness_from_cad(path: Path, nominal_thickness_mm: i
             }
     report = rear_flat_mount_thickness(nominal_thickness_mm, RearFlatMountThicknessDatums.model_validate(datums))
     report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(), 'bosses': measured}
+    return report
+
+
+class RearFlatMountCADLateralSelection(RearFlatMountPlaneEvidence):
+    dropout_face: CADPlaneSelector
+    forward_slot: CADSlotSelector | None = None
+    rear_slot: CADSlotSelector | None = None
+
+
+async def rear_flat_mount_lateral_from_cad(path: Path, hub_spacing_mm: RearFlatMountHubSpacing,
+                                          selection: RearFlatMountCADLateralSelection) -> dict:
+    slots = {role: getattr(selection, role) for role in ('forward_slot', 'rear_slot')
+             if getattr(selection, role) is not None}
+    if not slots:
+        raise ValueError('Select at least one slot')
+    if len(slots) == 2:
+        forward, rear = slots.values()
+        if forward.body == rear.body and set(forward.end_faces) & set(rear.end_faces):
+            raise ValueError('Select distinct cylindrical end surfaces for each slot')
+    async with open_brake_cad(path) as (call, bodies, digest):
+        dropout = await measure_plane(call, selection.dropout_face, 'dropout_face', bodies)
+        measured = {role: await measure_slot_center(call, slot, role, bodies) for role, slot in slots.items()}
+    datums = RearFlatMountLateralDatums.model_validate({
+        'dropout_face': {key: dropout[key] for key in ('point_mm', 'outward_normal')},
+        **{role: {key: slot[key] for key in ('point_mm', 'direction')} for role, slot in measured.items()},
+        'uncertainty_mm': selection.uncertainty_mm,
+        'evidence': selection.evidence,
+    })
+    report = rear_flat_mount_lateral(hub_spacing_mm, datums)
+    report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(),
+                                 'dropout_face': dropout, 'slots': measured}
     return report

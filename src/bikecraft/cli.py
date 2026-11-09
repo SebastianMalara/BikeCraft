@@ -363,6 +363,12 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with the caliper and washer seating planes')
     source.add_argument('--cad', type=Path, help='Read selected seating planes from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
+    p=sub.add_parser('brake-rear-flat-mount-lateral', help='Measure SRAM rear Flat Mount dimension C')
+    p.add_argument('--hub-spacing-mm', required=True, type=int, choices=(135, 142, 148, 157))
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--datums', type=Path, help='JSON with dropout face and slot axes')
+    source.add_argument('--cad', type=Path, help='Read selected dropout face and slot ends from a local CAD file')
+    p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
@@ -637,6 +643,17 @@ def _main():
         else:
             datums = RearFlatMountThicknessDatums.model_validate_json(args.datums.read_text())
             result = rear_flat_mount_thickness(args.nominal_thickness_mm, datums)
+    elif args.command=='brake-rear-flat-mount-lateral':
+        from .brake_evidence import RearFlatMountLateralDatums, rear_flat_mount_lateral
+        if (args.cad is None) != (args.selection is None):
+            raise ValueError('--cad and --selection must be supplied together')
+        if args.cad is not None:
+            from .flat_mount_cad import RearFlatMountCADLateralSelection, rear_flat_mount_lateral_from_cad
+            selection = RearFlatMountCADLateralSelection.model_validate_json(args.selection.read_text())
+            result = asyncio.run(rear_flat_mount_lateral_from_cad(args.cad, args.hub_spacing_mm, selection))
+        else:
+            datums = RearFlatMountLateralDatums.model_validate_json(args.datums.read_text())
+            result = rear_flat_mount_lateral(args.hub_spacing_mm, datums)
     elif args.command=='brake-is-fork-hole-check':
         from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None

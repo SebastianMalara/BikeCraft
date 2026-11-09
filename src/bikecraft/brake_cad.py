@@ -12,7 +12,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StringConstraints
 
-from .geometry import add, scale, unit
+from .geometry import add, scale, sub, unit
 from .reference_mount import _check_clearance
 from .solidcraft import _sha256, decode_result
 
@@ -34,6 +34,13 @@ class CADPlaneSelector(BaseModel):
 
     body: _Name
     face: _Name
+
+
+class CADSlotSelector(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    body: _Name
+    end_faces: tuple[_Name, _Name]
 
 
 async def _require_closed_body(call, body, role, bodies):
@@ -101,6 +108,79 @@ async def measure_bore(call, selector, role, bodies):
                 raise ValueError(f'{role}: material around the selected cylinder is inconclusive')
     return {'body': selector.body, 'faces': bore['names'], 'diameter_mm': 2 * radius,
             'point_mm': bore['origin'], 'direction': direction}
+
+
+async def measure_slot_center(call, selector, role, bodies):
+    """Extract a slot centreline from two named half-cylinder end surfaces."""
+    await _require_closed_body(call, selector.body, role, bodies)
+    if selector.end_faces[0] == selector.end_faces[1]:
+        raise ValueError(f'{role}: select two distinct slot end faces')
+    topology = await call('body_topology', {'body': selector.body, 'faces': 'cylinders'})
+    raw_faces = await call('body_topology', {'body': selector.body, 'faces': 'all'})
+    cylinders = []
+    for name in selector.end_faces:
+        matches = [row for row in topology['cylinders'] if name in row['names']]
+        if len(matches) != 1:
+            raise ValueError(f'{role}: expected one cylindrical end for {name}')
+        cylinder, = matches
+        faces = [face for face in raw_faces['faces'] if face['name'] in cylinder['names']
+                 and face.get('exact') is True and face.get('cylinder')]
+        extent = cylinder['extent'][1] - cylinder['extent'][0]
+        if extent <= .1 or len(faces) != len(cylinder['names']):
+            raise ValueError(f'{role}: expected an exact cylindrical slot end')
+        cylinders.append(cylinder)
+
+    first, second = cylinders
+    axis, other = unit(first['axis']), unit(second['axis'])
+    sign = 1 if math.fsum(a * b for a, b in zip(axis, other)) >= 0 else -1
+    delta = sub(second['origin'], first['origin'])
+    axial = math.fsum(a * b for a, b in zip(delta, axis))
+    if (math.dist(axis, scale(other, sign)) > 1e-8 or math.hypot(*sub(delta, scale(axis, axial))) <= 1e-7
+            or abs(first['radius'] - second['radius']) > 1e-6):
+        raise ValueError(f'{role}: slot ends must have distinct parallel axes and equal radii')
+    interval = sorted(axial + sign * value for value in second['extent'])
+    if math.dist(first['extent'], interval) > 1e-5:
+        raise ValueError(f'{role}: slot ends must share an axial extent')
+    # Both caps must connect to the same planar sidewalls along axial
+    # tangent edges. Use their geometry rather than tessellated face area.
+    def adjacent(cylinder):
+        neighbors = {}
+        names = set(cylinder['names'])
+        extent = cylinder['extent'][1] - cylinder['extent'][0]
+        for edge in raw_faces['edges']:
+            pair = set(edge['name'].rsplit('~', 1)[0].split('|'))
+            if len(pair) != 2 or len(pair & names) != 1:
+                continue
+            vector = sub(edge['end'], edge['start'])
+            projected = math.fsum(a * b for a, b in zip(vector, axis))
+            if (abs(abs(projected) - extent) > 1e-5
+                    or math.hypot(*sub(vector, scale(axis, projected))) > 1e-5
+                    or abs(edge['length'] - extent) > 1e-5):
+                continue
+            name, = pair - names
+            neighbors.setdefault(name, []).append(edge['mid'])
+        return neighbors
+
+    walls_first, walls_second = adjacent(first), adjacent(second)
+    common = walls_first.keys() & walls_second.keys()
+    walls = [face for face in raw_faces['faces'] if face['name'] in common
+             and face.get('exact') is True and face.get('plane_normal')]
+    if len(walls) != 2 or math.dist(unit(walls[0]['plane_normal']), scale(unit(walls[1]['plane_normal']), -1)) > 1e-8:
+        raise ValueError(f'{role}: slot ends must share two exact opposed sidewalls')
+    for cylinder, neighbors in ((first, walls_first), (second, walls_second)):
+        radial = []
+        for wall in walls:
+            points = neighbors[wall['name']]
+            if len(points) != 1:
+                raise ValueError(f'{role}: ambiguous slot end boundary')
+            relative = sub(points[0], cylinder['origin'])
+            offset = math.fsum(a * b for a, b in zip(relative, axis))
+            radial.append(sub(relative, scale(axis, offset)))
+        if (math.dist(radial[0], scale(radial[1], -1)) > 1e-5 or
+                any(abs(math.hypot(*value) - cylinder['radius']) > 1e-5 for value in radial)):
+            raise ValueError(f'{role}: expected diametrically opposed slot tangencies')
+    return {'body': selector.body, 'end_faces': list(selector.end_faces),
+            'point_mm': scale(add(first['origin'], second['origin']), .5), 'direction': axis}
 
 
 @asynccontextmanager

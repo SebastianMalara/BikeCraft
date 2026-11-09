@@ -124,6 +124,37 @@ non verifica appoggio della rondella, tolleranze di forma, cava, scelta
 della vite, presa del filetto o sicurezza di montaggio.
 [Prova CAD, CLI e MCP](../../tests/test_flat_mount_height.py)
 
+### Offset laterale delle cave Flat Mount posteriori SRAM
+
+La quota **C** della tavola *Flat Mount Thru Bolt Frame Specification*
+(SRAM GEN.0000000007996 Rev C, p. 131) va dalla battuta del mozzo sul
+forcellino lato freno al centro di ciascuna cava. I nominali sono
+3,55 mm con battuta mozzo da 135 mm e 7,05 mm con battuta da 142, 148
+o 157 mm. Il verso positivo è dalla faccia di battuta verso il mozzo.
+La tavola rimanda alla specifica del mozzo per la posizione del disco
+e non indica una tolleranza dimensionale esplicita per C.
+[Disegno SRAM](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131)
+
+`bikecraft brake-rear-flat-mount-lateral --hub-spacing-mm 142 --datums datums.json`
+e il tool MCP `brake_rear_flat_mount_lateral` ricevono `dropout_face`
+con `point_mm` e `outward_normal` verso il mozzo, `forward_slot` e
+`rear_slot` con `point_mm` e `direction` di attraversamento della cava,
+`uncertainty_mm` ed `evidence`. Il rapporto mostra distanza con segno,
+intervallo e scostamento dal nominale. Una cava mancante o un asse
+inclinato rispetto al piano rende incompleta la misura.
+
+Con `--cad telaio.step --selection selezione.json` al posto di `--datums`,
+indica `body` e `face` per la battuta e `body` ed `end_faces` per ogni
+cava. SolidCraft misura una copia temporanea. Per ogni cava verifica due
+estremità semicilindriche esatte con assi paralleli distinti, uguale raggio
+ed estensione assiale, collegate da due pareti laterali piane, comuni
+e opposte, lungo bordi di tangenza. Il
+centro è la mezzeria degli assi dei due cilindri. Le soglie numeriche di
+riconoscimento appartengono alla lettura CAD. La misura non verifica le
+tolleranze geometriche della tavola, la posizione del rotore, gli spazi o
+l’accoppiamento. Nei provini riaperti in SolidCraft e STEP le due cave
+misurano 7,05 e 8,05 mm. [Prova CAD, CLI e MCP](../../tests/test_flat_mount_lateral.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

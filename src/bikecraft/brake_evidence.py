@@ -67,6 +67,12 @@ RearFlatMountThickness = Literal[10, 15, 20, 25, 30, 35]
 REAR_FLAT_MOUNT_THICKNESSES_MM = (10, 15, 20, 25, 30, 35)
 
 
+REAR_FLAT_MOUNT_LATERAL_SOURCE = {**REAR_FLAT_MOUNT_HEIGHT_SOURCE, 'dimension': 'C'}
+RearFlatMountHubSpacing = Literal[135, 142, 148, 157]
+REAR_FLAT_MOUNT_LATERAL_MM = {135: Decimal('3.55'), 142: Decimal('7.05'),
+                              148: Decimal('7.05'), 157: Decimal('7.05')}
+
+
 IS_FORK_SOURCE = {
     **POST_MOUNT_SOURCE,
     'page': 129,
@@ -171,6 +177,12 @@ class RearFlatMountThicknessDatums(BaseModel):
 
     forward_boss: RearFlatMountBossThickness | None = None
     rear_boss: RearFlatMountBossThickness | None = None
+
+
+class RearFlatMountLateralDatums(RearFlatMountPlaneEvidence):
+    dropout_face: BrakeDatumPlane
+    forward_slot: ForkDatumAxis | None = None
+    rear_slot: ForkDatumAxis | None = None
 
 
 class BoltProjection(BaseModel):
@@ -455,6 +467,45 @@ def rear_flat_mount_thickness(nominal_thickness_mm: RearFlatMountThickness,
         'scope': ('Frame material between the caliper mating plane and the washer seating plane. '
                   'Flatness, parallelism tolerances, washer support, slot geometry, bolt length, '
                   'engagement, compatibility and installation safety are outside this check.'),
+    }
+
+
+def rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
+                            datums: RearFlatMountLateralDatums) -> dict:
+    """Compare nominal C with each declared slot centreline offset."""
+    from .geometry import sub, unit
+
+    if hub_spacing_mm not in REAR_FLAT_MOUNT_LATERAL_MM:
+        raise ValueError('Select a hub spacing from the SRAM dimension C table')
+    nominal = REAR_FLAT_MOUNT_LATERAL_MM[hub_spacing_mm]
+    normal = unit(datums.dropout_face.outward_normal)
+    uncertainty = Decimal(str(datums.uncertainty_mm))
+    slots = {}
+    for role in ('forward_slot', 'rear_slot'):
+        slot = getattr(datums, role)
+        row = {'parallel_for_projection': None, 'offset_mm': None, 'deviation_mm': None, 'interval_mm': None}
+        if slot is not None:
+            parallel = abs(math.fsum(a * b for a, b in zip(unit(slot.direction), normal))) <= 1e-8
+            row['parallel_for_projection'] = parallel
+            if parallel:
+                delta = sub(slot.point_mm, datums.dropout_face.point_mm)
+                offset = Decimal(str(round(math.fsum(a * b for a, b in zip(delta, normal)), 9)))
+                row.update(offset_mm=float(offset), deviation_mm=float(offset - nominal),
+                           interval_mm=[float(offset - uncertainty), float(offset + uncertainty)])
+        slots[role] = row
+    return {
+        'check': 'sram_rear_flat_mount_lateral',
+        'source': REAR_FLAT_MOUNT_LATERAL_SOURCE.copy(),
+        'hub_spacing_mm': hub_spacing_mm,
+        'nominal_offset_mm': float(nominal),
+        'published_tolerance_mm': None,
+        'datums': datums.model_dump(mode='json'),
+        'slots': slots,
+        'status': 'measured' if all(row['offset_mm'] is not None for row in slots.values()) else 'unknown',
+        'scope': ('Dimension C only: signed distance from the brake-side dropout hub seating face to each '
+                  'slot centreline, positive toward the hub. The drawing supplies no explicit dimensional '
+                  'tolerance on C. The rotor seating plane depends on the hub specification. Slot form, '
+                  'GD&T, compatibility and installation safety are outside this check.'),
     }
 
 

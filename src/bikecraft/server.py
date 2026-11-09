@@ -21,6 +21,7 @@ from .brake_evidence import (
     is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
     RearFlatMountHeightDatums, RearFlatMountRotor, rear_flat_mount_height,
     RearFlatMountThickness, RearFlatMountThicknessDatums, rear_flat_mount_thickness,
+    RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_lateral,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -859,6 +860,17 @@ def brake_rear_flat_mount_thickness(nominal_thickness_mm: RearFlatMountThickness
     selection, engagement and installation safety are outside this check.
     """
     return rear_flat_mount_thickness(nominal_thickness_mm, datums)
+
+
+@mcp.tool()
+def brake_rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
+                                  datums: RearFlatMountLateralDatums) -> dict:
+    """Measure rear Flat Mount dimension C from a dropout face and slot axes.
+
+    Select the exact SRAM hub spacing row. Report the signed distances and
+    nominal deviations. Dimension C does not establish the rotor position.
+    """
+    return rear_flat_mount_lateral(hub_spacing_mm, datums)
 
 
 @mcp.tool()
