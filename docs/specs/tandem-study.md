@@ -16,6 +16,27 @@ bikecraft tandem progetto.json --configuration studio-tandem.json
 
 Senza configurazione si usano i parametri di studio. Su MCP, `project_tandem` accetta `document` e `configuration` facoltativa. `core_execute` espone la stessa operazione come `project.tandem`. Studio, CLI e MCP usano il core Rust. Il calcolo legge il progetto come riferimento e mantiene separati i parametri del tandem.
 
+### Esempio riproducibile a due postazioni
+
+Il [telaio di riferimento sintetico](../../examples/tandem-reference-frame.json) è un
+normale documento telaio; la [configurazione tandem](../../examples/tandem-two-station-study.json)
+è un file separato con tutti i parametri espliciti. Non è un documento tandem completo.
+Dal checkout, con BikeCraft installato:
+
+```sh
+bikecraft tandem examples/tandem-reference-frame.json --configuration examples/tandem-two-station-study.json
+bikecraft tandem examples/tandem-reference-frame.json --configuration examples/tandem-two-station-study.json --build
+```
+
+Il primo comando risolve le due postazioni e i circuiti; il secondo richiede
+SolidCraft e genera lo studio CAD nominale descritto sotto. Il movimento posteriore
+è a `[-805, 0, 27]` mm rispetto a quello anteriore, e la distanza tra movimenti
+è `sqrt(805² + 27²)` mm. Entrambe le catene sono studi geometrici teorici, non
+componenti CAD montati. Le prove `tests/test_tandem.py` confrontano CLI e MCP;
+la prova opzionale `BIKECRAFT_INTEGRATION=1 pytest tests/test_tandem_cad.py -k real_tandem`
+costruisce e riapre nativo e STEP, verificando corpi, sezioni e volumi nominali.
+La fixture non dimostra giunzioni, compatibilità fisica o resistenza strutturale.
+
 P83 resta parziale. Il modello ha due postazioni, geometria schematica e catene a lunghezza teorica continua. Restano il documento CAD tandem completo, più di due postazioni, fasi e interferenze delle pedivelle, collegamenti e tensionamento reali e confronto diretto con Pro. [Guida tandem BikeCAD](https://www.bikecad.ca/tandems)
 
 ### Studio CAD nominale

@@ -17,6 +17,8 @@ from bikecraft.solidcraft import decode_result
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'tests/fixtures/core_contract/v1'
 ROAD = FIXTURES / 'road.json'
+EXAMPLE_FRAME = ROOT / 'examples/tandem-reference-frame.json'
+EXAMPLE_CONFIG = ROOT / 'examples/tandem-two-station-study.json'
 
 
 def payload(options=None, file=ROAD):
@@ -92,3 +94,27 @@ async def test_tandem_cli_and_mcp(tmp_path):
             result = await session.call_tool('project_tandem',payload(options))
             assert not result.isError
             assert decode_result(result) == json.loads(cli.stdout)
+
+
+@pytest.mark.asyncio
+async def test_saved_two_station_example_cli_and_mcp():
+    document = json.loads(EXAMPLE_FRAME.read_text())
+    config = json.loads(EXAMPLE_CONFIG.read_text())
+    before = json.dumps(document, sort_keys=True)
+    env = {**os.environ, 'PYTHONPATH':str(ROOT/'src')}
+    output = subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'tandem',
+        str(EXAMPLE_FRAME), '--configuration', str(EXAMPLE_CONFIG)], env=env, text=True)
+    cli = json.loads(output)
+    assert cli['configuration'] == config
+    boom = next(member for member in cli['members'] if member['id'] == 'boom')
+    assert boom['points'] == [[0, 0, 0], [-805, 0, 27]]
+    assert cli['timing']['state'] == cli['final_drive']['state'] == 'solved'
+    assert cli['timing']['center_distance_mm'] == pytest.approx(math.hypot(805, 27))
+    assert json.dumps(document, sort_keys=True) == before
+    parameters = StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = await session.call_tool('project_tandem', {'document':document, 'configuration':config})
+            assert not result.isError
+            assert decode_result(result) == cli

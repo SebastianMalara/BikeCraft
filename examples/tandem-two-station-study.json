@@ -1,0 +1,19 @@
+{
+  "boom_x_mm": 805,
+  "stoker_bb_z_mm": 27,
+  "stoker_seat_length_mm": 480,
+  "stoker_seat_angle_deg": 73,
+  "captain_saddle_rise_mm": 170,
+  "stoker_saddle_rise_mm": 170,
+  "stoker_bar_back_mm": 130,
+  "stoker_bar_rise_mm": 20,
+  "timing_captain_teeth": 42,
+  "timing_stoker_teeth": 42,
+  "drive_ring_teeth": 46,
+  "rear_cog_teeth": 18,
+  "timing_captain_line_mm": 45,
+  "timing_stoker_line_mm": 45,
+  "drive_ring_line_mm": 48,
+  "rear_cog_line_mm": 48,
+  "chain_pitch_mm": 12.7
+}
