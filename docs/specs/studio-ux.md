@@ -849,3 +849,7 @@ Apri **Progetto → Libreria parti** e scegli **Pompa da telaio**. La verifica m
 ## Modifica delle fonti delle quote
 
 In **Progetto → Fonti delle quote**, il dialogo mostra solo quote numeriche presenti nel telaio e conserva le bozze quando cambi quota. Per una fonte misurata, importata o di catalogo, un riferimento mancante riporta il focus al campo da completare. **Salva fonti** applica tutte le bozze come singola modifica. Il confronto delle revisioni può mostrare il cambiamento di provenienza anche a geometria invariata.
+
+### Sterzata delle guaine
+
+In **Guide e percorsi cavi**, **Studia sterzata guaine** apre uno studio temporaneo. I punti liberi da ruotare si scelgono per percorso; le guide sono indicate come fisse. Intervallo e passo sono modificabili. I risultati distinguono pose fattibili e non fattibili e mostrano limiti solo per le pose fattibili campionate. Modifica dei dati e cambio progetto invalidano il rapporto; la chiusura restituisce il focus. Non sono verificati pose intermedie, lunghezza costante, gioco, attrito o collisioni. Verificati tastiera, errori e recupero, risultato obsoleto, cinque guaine, pose tutte non fattibili, progetto invariato, 390 px e reflow a 720 px. Zoom reale al 200% e screen reader restano da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)

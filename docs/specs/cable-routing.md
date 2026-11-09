@@ -33,4 +33,4 @@ bikecraft core-run examples/cable-steering-study.json
 bikecraft cable-steering progetto.json --configuration sterzata-cavi.json
 ```
 
-Su MCP, `project_cable_steering` accetta `document` e `configuration`. La modalità è disponibile anche nel core WASM. L’editor Studio continua a configurare il percorso statico.
+Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Guide e percorsi cavi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.

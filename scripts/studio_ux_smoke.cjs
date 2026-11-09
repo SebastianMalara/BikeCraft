@@ -1163,6 +1163,78 @@ async function exerciseCargo(page) {
   assert.deepEqual(reopened.document.cargo, restored.document.cargo);
 }
 
+async function exerciseCableSteering(page) {
+  const fixture = JSON.parse(await fs.readFile(path.join(__dirname, '../examples/cable-steering-study.json'), 'utf8')).payload;
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'cables.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
+  }));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#accessories-panel > summary').press('Enter');
+  await page.locator('#cable-panel > summary').press('Enter');
+  const entry = page.locator('#cable-steering-open');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Studia la sterzata delle guaine'});
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  const run = dialog.locator('#cable-steering-run');
+  await run.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'Seleziona almeno un punto libero'}).waitFor();
+  for (const [id, indices] of Object.entries(fixture.configuration.moving_waypoints)) {
+    for (const index of indices) await dialog.locator(`input[data-route="${id}"][data-index="${index}"]`).press('Space');
+  }
+  await dialog.locator('#cable-steering-from').fill('60');
+  await dialog.locator('#cable-steering-to').fill('-60');
+  await run.press('Enter');
+  await dialog.getByRole('alert').filter({hasText:'angolo iniziale'}).waitFor();
+  await dialog.locator('#cable-steering-from').fill('-60');
+  await dialog.locator('#cable-steering-to').fill('60');
+  await dialog.locator('#cable-steering-step').fill('15');
+  await run.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Analisi completata'}).waitFor();
+  const results = dialog.locator('#cable-steering-results');
+  assert.equal(await results.locator('details').count(),5);
+  const dropper = results.locator('details').filter({hasText:'dropper'});
+  await dropper.locator('summary').filter({hasText:'pose fattibili: 7 · non fattibili: 2'}).press('Enter');
+  assert.equal(await dropper.locator('li').count(),9);
+  assert.equal(await dropper.getByText(/Raggio non raggiungibile/).count(),2);
+  await dropper.getByText(/Inviluppo campionato/).waitFor();
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
+  await dialog.locator('#cable-steering-step').fill('10');
+  assert.equal(await results.isHidden(),true);
+  await page.evaluate(() => { window.__holdCore = true; });
+  await run.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Analisi in corso'}).waitFor();
+  await dialog.locator('#cable-steering-step').fill('12');
+  await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
+  await run.waitFor({state:'visible'});
+  await page.waitForFunction(() => !document.querySelector('#cable-steering-run').disabled);
+  assert.equal(await results.isHidden(),true);
+  await dialog.press('Escape');
+  assert.equal(await entry.evaluate(el => el === document.activeElement),true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
+  const allFailed = structuredClone(fixture.document);
+  const route = allFailed.cables.routes[0];
+  route.bend_radius_mm = 200;
+  route.waypoints = [[385, 0, 555], [405, 0, 555], [405, 20, 555]];
+  allFailed.cables = {routes:[route]};
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'cable-failed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(allFailed)),
+  }));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  if (await page.locator('#accessories-panel').getAttribute('open') === null) await page.locator('#accessories-panel > summary').press('Enter');
+  if (await page.locator('#cable-panel').getAttribute('open') === null) await page.locator('#cable-panel > summary').press('Enter');
+  await entry.press('Enter');
+  await dialog.locator(`input[data-route="${route.id}"][data-index="1"]`).press('Space');
+  await dialog.locator('#cable-steering-from').fill('0');
+  await dialog.locator('#cable-steering-to').fill('1');
+  await run.press('Enter');
+  await dialog.getByRole('status').filter({hasText:'Analisi completata'}).waitFor();
+  const failed = results.locator('details').first();
+  await failed.locator('summary').press('Enter');
+  await failed.getByText('Nessuna posa fattibile campionata: inviluppo non disponibile.').waitFor();
+  await dialog.press('Escape');
+}
+
 async function exerciseCablesEnglish(page, capture = "") {
   const language = async locale => {
     await page.locator('#open-preferences').press('Enter');
@@ -9313,6 +9385,7 @@ async function run() {
     await cablePage.goto(studioUrl.href);
     await waitUntilReady(cablePage);
     await exerciseCables(cablePage);
+    await exerciseCableSteering(cablePage);
     const cableEnglish = await browser.newPage({viewport:{width:720,height:500}});
     cableEnglish.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cableEnglish);

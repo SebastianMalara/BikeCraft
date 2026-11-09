@@ -8,6 +8,7 @@ import {bindPedalFit} from "./pedal-fit.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
 import {bindCables} from "./cables.js";
+import {bindCableSteering} from "./cable-steering.js";
 import {bindRack} from "./rack.js";
 import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
@@ -611,6 +612,12 @@ const cargo = bindCargo({
   reportFailure: error => status(error, true),
 });
 
+const cableSteering = bindCableSteering({
+  entry: $("#cable-steering-open"), dialog: $("#cable-steering-dialog"),
+  unavailable: $("#cable-steering-unavailable"), current: () => documentState,
+  request: payload => core.request(++revision, {operation:"project.cable_steering", payload, resultOnly:true}),
+  onCoreError: onExportCoreError,
+});
 const cables = bindCables({
   panel: $("#cable-panel"),
   guideDialog: $("#cable-guide-dialog"),
@@ -2985,6 +2992,7 @@ function syncControls() {
   pump.setReady(ready);
   rack.setReady(ready);
   cables.setReady(ready);
+  cableSteering.setReady(ready);
   cargo.setReady(ready);
   steering.setReady(ready);
   forkTravel.setReady(ready);
@@ -3310,6 +3318,7 @@ function render(result, resetInputs) {
   pump.sync(documentState, result.pump);
   rack.sync(documentState, result.rack);
   cables.sync(documentState, result.cables);
+  cableSteering.sync(documentState);
   cargo.sync(documentState, result.cargo);
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;

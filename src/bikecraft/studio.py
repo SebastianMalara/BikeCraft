@@ -47,6 +47,7 @@ ASSETS = {
     "/rack.js": ("rack.js", "text/javascript; charset=utf-8"),
     "/cargo.js": ("cargo.js", "text/javascript; charset=utf-8"),
     "/cables.js": ("cables.js", "text/javascript; charset=utf-8"),
+    "/cable-steering.js": ("cable-steering.js", "text/javascript; charset=utf-8"),
     "/pump.js": ("pump.js", "text/javascript; charset=utf-8"),
     "/fenders.js": ("fenders.js", "text/javascript; charset=utf-8"),
     "/accessories.js": ("accessories.js", "text/javascript; charset=utf-8"),

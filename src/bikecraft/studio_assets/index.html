@@ -808,6 +808,24 @@
       </div>
     </form>
   </dialog>
+  <dialog id="cable-steering-dialog" class="cable-dialog" aria-labelledby="cable-steering-title">
+    <h2 id="cable-steering-title" data-l10n="cableStudy.title">Studia la sterzata delle guaine</h2>
+    <p data-l10n="cableStudy.help">Seleziona i punti liberi che ruotano con lo sterzo. Le guide e gli altri punti restano fissi; i percorsi senza selezione non sono valutati.</p>
+    <form id="cable-steering-form">
+      <div class="input-grid">
+        <label data-l10n="cableStudy.from">Da (°)<input id="cable-steering-from" type="number" min="-70" max="70" step="any" value="-70" required></label>
+        <label data-l10n="cableStudy.to">A (°)<input id="cable-steering-to" type="number" min="-70" max="70" step="any" value="70" required></label>
+        <label data-l10n="cableStudy.step">Passo massimo (°)<input id="cable-steering-step" type="number" min="1" max="35" step="any" value="10" required></label>
+      </div>
+      <div id="cable-steering-points"></div>
+      <p id="cable-steering-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions"><button type="submit" id="cable-steering-run" data-l10n="cableStudy.run">Analizza intervallo</button>
+        <button type="button" id="cable-steering-close" data-l10n="common.close">Chiudi</button></div>
+    </form>
+    <p id="cable-steering-status" role="status"></p>
+    <section id="cable-steering-results" hidden aria-live="polite"></section>
+    <p data-l10n="cableStudy.scope">Solo pose campionate: non verifica pose intermedie, lunghezza costante, gioco, attrito o collisioni. Gli inviluppi includono solo pose fattibili.</p>
+  </dialog>
   <dialog id="frame-bag-dialog" class="cargo-dialog" aria-labelledby="frame-bag-title">
     <h2 id="frame-bag-title" data-l10n="cargo.bag.title">Borsa nel triangolo</h2>
     <p data-l10n="cargo.bag.help">Genera una sagoma dal telaio oppure modifica i vertici di una sagoma già salvata.</p>
@@ -903,6 +921,8 @@
         <button id="cable-route-new" type="button" disabled data-l10n="cables.route.add">Aggiungi percorso</button>
       </div>
       <ul id="cable-list"></ul>
+      <button id="cable-steering-open" type="button" disabled data-l10n="cableStudy.open">Studia sterzata guaine</button>
+      <p id="cable-steering-unavailable" data-l10n="cableStudy.unavailable">Aggiungi un percorso con almeno un punto libero per studiare la sterzata.</p>
     </details>
     <h3 data-l10n="fender.group">Parafanghi</h3>
     <div class="actions">
