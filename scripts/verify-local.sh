@@ -105,6 +105,7 @@ verify rack-load-library "$node_bin" scripts/studio_rack_load_library_smoke.cjs
 verify vendor-references "$node_bin" scripts/studio_vendor_reference_smoke.cjs
 verify detached-drawing "$node_bin" scripts/studio_detached_drawing_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
+verify guarded-transaction "$node_bin" scripts/guarded_transaction_smoke.cjs
 verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
 verify archive-encrypted-share "$node_bin" scripts/studio_archive_share_smoke.cjs
 verify shared-archive "$BIKECRAFT_PY312" scripts/studio_shared_archive_smoke.py

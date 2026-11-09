@@ -86,6 +86,18 @@ const base=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773';
   await page.locator('#undo-edit').press('Enter');
   await page.waitForFunction(reach=>window.__preview.document.geometry.reach===reach,oldReach);
   assert.equal(await page.locator('#undo-edit').isDisabled(),true);
+  // A superseded transaction finishing must not clear the newer one's busy state.
+  await page.evaluate(()=>{window.__ok=true;window.__hold=true;window.__start(87);});
+  await page.waitForFunction(()=>Boolean(window.__held));
+  await page.evaluate(()=>{
+    window.__oldHeld=window.__held;window.__held=null;window.__hold=true;window.__ok=false;window.__replacement=null;
+    window.__module.commitProjectEdit('project.geometry',{changes:{reach:window.__preview.document.geometry.reach+3}},'Newer edit').then(v=>window.__replacement=v);
+  });
+  await page.waitForFunction(()=>window.__done===false && Boolean(window.__held));
+  assert.equal(await page.locator('#save').isDisabled(),true,'newer edit remains busy');
+  await page.evaluate(()=>window.__release());await page.waitForFunction(()=>window.__replacement!==null);
+  assert.equal(await page.evaluate(()=>window.__replacement),true);
+  await page.evaluate(()=>window.__oldHeld());await page.locator('#save:enabled').waitFor();
   assert.deepEqual(errors,[]);console.log('Guarded Studio transactions: cancellation, lock, stale, history, saved project and Worker recovery passed.');
  }finally{await context.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

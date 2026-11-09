@@ -158,7 +158,7 @@ let view = preferences.current().start_view;
 let renderedView = view;
 let revision = 0;
 let timer;
-let replacing = false;
+let replacing = 0;
 let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
@@ -3721,7 +3721,7 @@ async function restoreHistory(from, to, message, trigger) {
   const target = from.at(-1);
   const active = document.activeElement;
   const reviewHadFocus = !trigger && (active === reviewProjectChecks || projectChecks.contains(active));
-  replacing = true;
+  replacing++;
   syncControls();
   try {
     const targetView = viewForProject(renderedView, target.document);
@@ -3741,7 +3741,7 @@ async function restoreHistory(from, to, message, trigger) {
       status(error.message, true);
     }
   } finally {
-    replacing = false;
+    replacing--;
     syncControls();
     if (trigger && coreState === "ready") {
       const opposite = trigger === undoEdit ? redoEdit : undoEdit;
@@ -3868,7 +3868,7 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
   const restoreGuardedStatus = () => {
     if (guard && lastStatus === pendingStatus && previousStatus !== undefined) status(previousStatus, previousError);
   };
-  replacing = true;
+  replacing++;
   syncControls();
   status(pendingStatus);
   let succeeded = false;
@@ -3907,7 +3907,7 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
       onError?.(error);
     }
   } finally {
-    replacing = false;
+    replacing--;
     syncControls();
   }
   if (succeeded) onSuccess?.();
@@ -4147,7 +4147,7 @@ function viewForProject(requestedView, document) {
 
 async function replaceProject(load, options) {
   const {unsaved, message, dialog, reportError, projectView = renderedView} = options;
-  replacing = true;
+  replacing++;
   syncControls();
   if (!dialog?.open) status({id: "project.loading"});
   try {
@@ -4176,7 +4176,7 @@ async function replaceProject(load, options) {
       }
     }
   } finally {
-    replacing = false;
+    replacing--;
     syncControls();
   }
 }
