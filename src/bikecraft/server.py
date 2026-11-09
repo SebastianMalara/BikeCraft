@@ -1642,7 +1642,7 @@ async def tube_interior_check_stations(bundle: str, role: Literal['top_tube','do
 
 @mcp.tool()
 async def freecad_build(document: dict) -> dict:
-    """Build a verified FreeCAD frame, supported assembly, or saved nominal long-john study without bucket."""
+    """Build a verified FreeCAD frame, supported assembly, or saved nominal tandem or long-john study without bucket."""
     from .freecad_export import build_new_freecad
     return await asyncio.to_thread(build_new_freecad, document, output_root())
 

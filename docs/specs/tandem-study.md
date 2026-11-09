@@ -82,6 +82,12 @@ non provato.
 
 ### Documento portabile dello studio CAD
 
+Lo studio tandem salvato a diamante rigido è esportabile anche come documento
+FreeCAD nativo con `bikecraft freecad-build examples/tandem-study-document.json tandem.FCStd`
+o con il tool MCP `freecad_build`. Include due scatole movimento e i tubi
+nominali risolti, come corpi separati; lo step-through resta fuori dal perimetro
+CAD. [Ambito, datum e verifica](freecad-export.md).
+
 Il [documento tandem di esempio](../../examples/tandem-study-document.json)
 contiene in un solo JSON il telaio v1 normalizzato e tutte le 17 impostazioni
 dello studio. Il formato è distinto dai documenti telaio e assieme: usa

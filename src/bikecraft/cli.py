@@ -537,7 +537,7 @@ def _main():
     for name in ('assembly-solve', 'assembly-build'):
         p=sub.add_parser(name); p.add_argument('spec',type=Path)
         if name == 'assembly-build': miter_options(p)
-    p=sub.add_parser('freecad-build', help='Generate and verify an editable FreeCAD frame, assembly or saved long-john study')
+    p=sub.add_parser('freecad-build', help='Generate and verify an editable FreeCAD frame, assembly or supported saved study')
     p.add_argument('spec', type=Path)
     p.add_argument('output', type=Path)
     p=sub.add_parser('core-run',help='Run a versioned request through the native core')

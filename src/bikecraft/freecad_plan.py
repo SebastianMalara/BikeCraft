@@ -85,6 +85,57 @@ def _custom_tube(name, tube, stock):
     raise ValueError(_FRAME_SCOPE)
 
 
+def _add_study_tubes(plan, source_plan, names):
+    for name in names:
+        tube = source_plan['geometry']['tubes'][name]
+        start, end = tube['start'], tube['end']
+        length = norm(sub(end, start))
+        plan['bodies'].append(_revolution(name, start, end,
+            _round_profile(length, tube['stock']['od'], tube['profile'])))
+
+
+def _tandem_freecad_plan(document):
+    """Reuse the saved tandem's validated SolidCraft centrelines and sections."""
+    from .tandem_document import load_tandem_document
+    from .solidcraft import compile_tandem
+
+    source, solved = load_tandem_document(document)
+    frame = source.document.model_dump(mode='json')
+    solidcraft = compile_tandem(frame, source.configuration)
+    if solidcraft['tandem'] != solved:
+        raise ValueError('Tandem study changed between geometry resolutions.')
+    plan = make_freecad_plan(frame)
+    # The tandem rear end is formed by the two nominal centre-plane stays.
+    removed = {'chainstay_left', 'chainstay_drive', 'seatstay_left', 'seatstay_drive'}
+    plan['bodies'] = [body for body in plan['bodies'] if body['name'] not in removed]
+    _add_study_tubes(plan, solidcraft, (
+        'tandem_boom', 'tandem_stoker_seat', 'tandem_stoker_top',
+        'tandem_seat_stay', 'tandem_chain_stay', 'tandem_stoker_bb',
+    ))
+    anchors = solved['frame_connectivity']['anchors_mm']
+    plan['datums']['rear_axle']['origin_mm'] = anchors['rear_axle']
+    plan['datums']['stoker_bb_axis'] = {**plan['datums']['bb_axis'], 'name': 'stoker_bb_axis',
+                                         'origin_mm': anchors['stoker_bb']}
+    stoker = solidcraft['geometry']['tubes']['tandem_stoker_bb']
+    midpoint = [(a + b) / 2 for a, b in zip(stoker['start'], stoker['end'])]
+    axis = sub(stoker['end'], stoker['start'])
+    length = norm(axis)
+    if (norm(sub(midpoint, anchors['stoker_bb'])) > 1e-7 or length <= 0
+            or norm(sub([v / length for v in axis], plan['datums']['stoker_bb_axis']['z_axis'])) > 1e-7):
+        raise ValueError('Tandem stoker bottom bracket axis differs from its resolved datum.')
+    aliases = {'Head_tube_PROXY': 'head_tube', 'BB_shell_PROXY': 'bb_shell',
+               'Bent_seat_tube_PROXY': 'seat_tube'}
+    solids = [aliases.get(c['params']['body_name'], c['params']['body_name'])
+              for c in solidcraft['commands'] if c['command'].startswith('solid.')
+              and 'body_name' in c['params']]
+    names = [body['name'] for body in plan['bodies']]
+    if len(solids) != len(set(solids)) or len(names) != len(set(names)) or set(solids) != set(names):
+        raise ValueError('FreeCAD tandem body inventory differs from the SolidCraft plan.')
+    plan['profile'] = 'nominal-planar-tandem-v1'
+    plan['limitations'] = solidcraft['limitations']
+    return plan
+
+
 def _bakfiets_freecad_plan(document):
     """Reuse the saved study's validated SolidCraft centrelines and sections."""
     from .bakfiets_document import BakfietsStudyDocument, load_bakfiets_document
@@ -101,13 +152,7 @@ def _bakfiets_freecad_plan(document):
     plan = make_freecad_plan(frame)
     roles = ('front_head', 'upper_boom', 'lower_boom', 'input_arm',
              'output_arm', 'tie_rod', 'fork_proxy')
-    for role in roles:
-        name = 'bakfiets_' + role
-        tube = solidcraft['geometry']['tubes'][name]
-        start, end = tube['start'], tube['end']
-        length = norm(sub(end, start))
-        plan['bodies'].append(_revolution(name, start, end,
-            _round_profile(length, tube['stock']['od'], tube['profile'])))
+    _add_study_tubes(plan, solidcraft, ('bakfiets_' + role for role in roles))
     plan['profile'] = 'nominal-long-john-v1'
     plan['limitations'] = solidcraft['limitations']
     return plan
@@ -115,6 +160,8 @@ def _bakfiets_freecad_plan(document):
 
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
+    if isinstance(document, dict) and document.get('kind') == 'tandem':
+        return _tandem_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'bakfiets':
         return _bakfiets_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']

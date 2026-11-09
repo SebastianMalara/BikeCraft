@@ -27,6 +27,23 @@ non certifica montaggio, resistenza o fabbricazione. Il comando CLI e lo stesso
 tool MCP accettano il documento di studio esplicito; il pulsante FreeCAD del
 progetto Studio continua a operare sul progetto corrente, non sullo studio.
 
+Per lo studio tandem salvato a diamante rigido, senza tubi personalizzati,
+manicotti o carro speciale, è disponibile anche:
+
+```sh
+bikecraft freecad-build examples/tandem-study-document.json tandem.FCStd
+```
+
+Il profilo `nominal-planar-tandem-v1` contiene i componenti del telaio anteriore,
+i cinque tubi nominali tandem e due scatole movimento separate. I foderi
+standard del telaio sorgente sono sostituiti dalle due aste mediane tandem;
+l'asse posteriore e la seconda scatola usano i datum tandem risolti. Prima della
+scrittura l'inventario è confrontato con il piano SolidCraft. Il parametro
+`BBOuter.Height` rimane modificabile per la scatola anteriore; la seconda è un
+solido di studio, non collegato parametricamente. Lo step-through e le altre
+varianti non ammesse dal piano tandem sono rifiutati. Non sono modellati
+saldature, ruote o giunzioni e il file non è una verifica costruttiva.
+
 La cartella di destinazione deve esistere. Un file già presente viene
 conservato. MCP `freecad_build(document)` scrive in una nuova sottocartella
 dell’output BikeCraft. Entrambi restituiscono profilo, percorso, SHA-256
