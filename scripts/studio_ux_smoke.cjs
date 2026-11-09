@@ -4887,6 +4887,10 @@ async function exerciseCadPreview(page) {
 
 async function exerciseCadBodyMeasurement(page) {
   await setBuildTestEnglish(page);
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-large-text').press('Space');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   const mesh = [
     'o front', 'v 0 0 0', 'v 4 0 0', 'v 0 3 0', 'vn 0 0 1', 'f 1//1 2//1 3//1',
     'o rear', 'v 10 5 2', 'v 14 5 2', 'v 10 8 2', 'f 4//1 5//1 6//1',
@@ -4907,7 +4911,13 @@ async function exerciseCadBodyMeasurement(page) {
   const ready = dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'});
   await ready.waitFor();
   await measure.locator(':scope > summary').press('Enter');
-  await measure.getByText('Approximate 3D distance: 15 mm',{exact:true}).waitFor();
+  const distance = measure.getByRole('status');
+  await distance.filter({hasText:'Approximate 3D distance: 15 mm'}).waitFor();
+  const firstVertex = measure.getByRole('combobox',{name:'First vertex'});
+  assert.equal(await firstVertex.evaluate(el=>el.getAttribute('aria-describedby')), 'cad-preview-measure-help');
+  assert.match(await firstVertex.ariaSnapshot(), /combobox "First vertex"/);
+  assert.match(await distance.ariaSnapshot(), /status[\s\S]*Approximate 3D distance: 15 mm/);
+  assert.equal(await distance.evaluate(el=>getComputedStyle(el).fontSize), '15px');
   assert.equal(await group.getAttribute('open'),null);
   await group.locator('summary').press('Space');
   const first = group.getByRole('combobox',{name:'First body'});
@@ -4917,7 +4927,7 @@ async function exerciseCadBodyMeasurement(page) {
   assert.deepEqual(await first.locator('option').allTextContents(),['Whole mesh','front','rear']);
   await first.selectOption({label:'rear'});
   await second.selectOption({label:'front'});
-  await measure.getByText('Approximate 3D distance: 8.06 mm',{exact:true}).waitFor();
+  await distance.filter({hasText:'Approximate 3D distance: 8.06 mm'}).waitFor();
   await measure.getByText('First: X 10, Y 5, Z 2 mm',{exact:true}).waitFor();
   await measure.getByText('Second: X 4, Y 0, Z 0 mm',{exact:true}).waitFor();
   await second.selectOption({label:'rear'});

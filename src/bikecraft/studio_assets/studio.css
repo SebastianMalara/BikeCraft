@@ -531,7 +531,7 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #preferences-status:empty { display: none; }
 
 :root[data-large-text="true"] :is(button, .button-link, .editor-label, .input-grid label, dt) { font-size: 15px; }
-:root[data-large-text="true"] :is(.inspector p, .board-caption, details > summary) { font-size: 15px; }
+:root[data-large-text="true"] :is(.inspector p, #cad-preview-dialog p, .board-caption, details > summary) { font-size: 15px; }
 :root[data-large-text="true"] :is(input, select) { font-size: 17px; }
 
 .archive-search { display: flex; align-items: end; gap: 8px; margin-top: 13px; }

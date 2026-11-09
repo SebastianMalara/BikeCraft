@@ -929,3 +929,14 @@ confronta la distanza fra due corpi di un job SolidCraft reale con le coordinate
 dei vertici referenziati dall’OBJ. Verificati focus, mobile, desktop e zoom
 reale 200%. La misura resta approssimata e vale per la mesh della revisione
 mostrata.
+
+### Risultato accessibile nel visore CAD
+
+I selettori dei vertici hanno come descrizione le istruzioni della misura. La
+distanza è uno stato autonomo nell’albero di accessibilità. Coordinate e
+differenze rimangono testo navigabile senza quattro annunci per ogni cambio.
+La preferenza **Testo dell’editor più grande** include istruzioni e risultati
+del visore. Il test verifica nome dei selettori, descrizione associata, ruolo
+del risultato, aggiornamento e dimensione del testo. Provati Chromium a
+390, 720 e 1366 CSS px e zoom browser effettivo al 200% (1440 → 720 CSS px,
+DPR 1 → 2). L’annuncio vocale e il menu nativo con screen reader restano da provare.

@@ -1315,10 +1315,10 @@
     </details>
     <details id="cad-preview-measure" class="advanced-controls" hidden>
       <summary data-l10n="cadPreview.measure.title">Distanza tra vertici</summary>
-      <p data-l10n="cadPreview.measure.help">Scegli due vertici estremi della mesh. A parità di quota si usa il primo vertice. La distanza 3D è approssimata e riguarda questa revisione, non una quota CAD esatta.</p>
+      <p id="cad-preview-measure-help" data-l10n="cadPreview.measure.help">Scegli due vertici estremi della mesh. A parità di quota si usa il primo vertice. La distanza 3D è approssimata e riguarda questa revisione, non una quota CAD esatta.</p>
       <div class="input-grid">
         <label><span data-l10n="cadPreview.measure.a">Primo vertice</span>
-          <select id="cad-preview-measure-a">
+          <select id="cad-preview-measure-a" aria-describedby="cad-preview-measure-help">
             <option value="0" data-l10n="cadPreview.measure.xmin">X minimo</option>
             <option value="1" data-l10n="cadPreview.measure.xmax">X massimo</option>
             <option value="2" data-l10n="cadPreview.measure.ymin">Y minimo</option>
@@ -1328,7 +1328,7 @@
           </select>
         </label>
         <label><span data-l10n="cadPreview.measure.b">Secondo vertice</span>
-          <select id="cad-preview-measure-b">
+          <select id="cad-preview-measure-b" aria-describedby="cad-preview-measure-help">
             <option value="0" data-l10n="cadPreview.measure.xmin">X minimo</option>
             <option value="1" data-l10n="cadPreview.measure.xmax">X massimo</option>
             <option value="2" data-l10n="cadPreview.measure.ymin">Y minimo</option>
@@ -1345,12 +1345,10 @@
           <label><span data-l10n="cadPreview.measure.bodyB">Secondo corpo</span><select id="cad-preview-measure-body-b"></select></label>
         </div>
       </details>
-      <div role="status" aria-live="polite">
-        <p id="cad-preview-measure-coords-a"></p>
-        <p id="cad-preview-measure-coords-b"></p>
-        <p id="cad-preview-measure-delta"></p>
-        <p id="cad-preview-measure-distance"></p>
-      </div>
+      <p id="cad-preview-measure-coords-a"></p>
+      <p id="cad-preview-measure-coords-b"></p>
+      <p id="cad-preview-measure-delta"></p>
+      <p id="cad-preview-measure-distance" role="status" aria-atomic="true"></p>
     </details>
     <div class="actions cad-preview-actions">
       <div id="cad-preview-controls" role="group" aria-label="Controlli anteprima CAD" data-l10n-aria-label="cadPreview.controls" hidden>
