@@ -19,15 +19,15 @@ Il runtime cerca prima il percorso impostato in `BIKECRAFT_CORE_BINARY`, poi il 
 Su macOS arm64, con Python 3.11 o successivo, Hatchling, gli strumenti Xcode da riga di comando, Rust 1.93 con i target `aarch64-apple-darwin` e `wasm32-unknown-unknown`, e `wasm-bindgen` 0.2.106:
 
 ```sh
-python scripts/build_macos_wheel.py
+python scripts/build_macos_wheel.py --runtime-only --out-dir build/runtime-macos-arm64
 python -m venv .venv-wheel
-.venv-wheel/bin/python -m pip install dist/bikecraft-*-py3-none-macosx_11_0_arm64.whl
+.venv-wheel/bin/python -m pip install build/runtime-macos-arm64/bikecraft-*-py3-none-macosx_11_0_arm64.whl
 .venv-wheel/bin/bikecraft studio
 ```
 
 Lo script compila dalla stessa revisione il core nativo e i moduli WASM in modalità release con `Cargo.lock`. Ogni build della wheel usa una cartella Cargo temporanea privata, anche se `CARGO_TARGET_DIR` è impostato. Così un’altra build in un checkout separato non può sostituire i file da impacchettare. Le compilazioni da sorgente al di fuori di questo script mantengono la configurazione Cargo abituale. Controlla architettura e versione minima dichiarata dal binario prima di creare la wheel. La wheel include anche il catalogo e gli asset Studio. Conservare la stessa revisione e le versioni degli strumenti di build per riprodurre l'artefatto. L'installazione usa le normali dipendenze Python, reperibili anche da una cache locale.
 
-Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questo percorso copre la distribuzione locale su macOS arm64. Restano da verificare macOS Intel, Linux, Windows e la pubblicazione automatica.
+Studio richiede il server locale per il bootstrap. Dopo il caricamento, anteprima, modifica, apertura e salvataggio dei progetti possono funzionare senza rete nella scheda già aperta. La build CAD, il montaggio di riferimenti STEP e l’importazione di yoke richiedono `solidcraft-cli` esterno, individuato nel `PATH` o tramite `BIKECRAFT_SOLIDCRAFT_CLI`. Questa procedura copre macOS arm64. Debian 13 ARM64 ha una procedura separata. Restano da verificare macOS Intel, Windows, altre distribuzioni e la pubblicazione automatica.
 
 Nella wheel installata, BikeCraft confronta il binario incluso e i quattro
 file del runtime WebAssembly con le impronte SHA-256 del `RECORD` della
@@ -265,12 +265,15 @@ rustup target add aarch64-unknown-linux-gnu wasm32-unknown-unknown
 python -m venv /tmp/bikecraft-linux-builder
 /tmp/bikecraft-linux-builder/bin/python -m pip install hatchling
 BIKECRAFT_WASM_BINDGEN=/percorso/wasm-bindgen \
-  /tmp/bikecraft-linux-builder/bin/python scripts/build_linux_arm64_wheel.py --out-dir /tmp/bikecraft-linux-dist
-sha256sum /tmp/bikecraft-linux-dist/*.whl
+  /tmp/bikecraft-linux-builder/bin/python scripts/build_linux_arm64_wheel.py \
+  --runtime-only --out-dir /tmp/bikecraft-linux-runtime
+sha256sum /tmp/bikecraft-linux-runtime/*.whl
 ```
 
-Il builder verifica host e intestazione ELF, usa output Cargo privati e rifiuta
-sorgenti Git sporche, inclusi file non tracciati non ignorati, o un cambio di commit durante la compilazione. Il controllo viene ripetuto dopo Hatch prima di pubblicare la wheel.
+Il builder verifica host e intestazione ELF e usa output Cargo privati.
+La variante runtime richiede un checkout pulito e compila da una copia del
+commit. La variante standard verifica che il checkout rimanga pulito e che
+il commit resti invariato fino alla pubblicazione della wheel.
 Il tag è `py3-none-linux_aarch64`: non dichiara compatibilità manylinux né una
 versione minima universale di glibc. Usare l'ambiente Linux di destinazione o
 uno compatibile; le dipendenze e librerie di sistema restano da verificare.
@@ -282,7 +285,7 @@ lo stesso verificatore installato (servono Node 22, Playwright e Chromium locali
 ```sh
 python -m venv /tmp/bikecraft-linux-check
 /tmp/bikecraft-linux-check/bin/python -m pip install --no-index \
-  --find-links /percorso/wheelhouse /tmp/bikecraft-linux-dist/*.whl
+  --find-links /percorso/wheelhouse /tmp/bikecraft-linux-runtime/*.whl
 /tmp/bikecraft-linux-check/bin/python -m pip check
 NODE_PATH=/percorso/node_modules PLAYWRIGHT_BROWSERS_PATH=/percorso/browser \
   /tmp/bikecraft-linux-check/bin/python -I scripts/verify_installed_wheel.py \
@@ -293,21 +296,25 @@ Questa procedura costruisce un candidato locale; la verifica reale su Debian,
 le sue librerie e le dipendenze nella wheelhouse è necessaria prima di
 attribuire supporto a quella piattaforma.
 
-### Wheel sperimentale senza solver Python di riferimento
+### Wheel runtime per la distribuzione locale
 
-I builder locali per macOS arm64 e Linux aarch64 accettano
-`--runtime-only --out-dir CARTELLA`. Usare una cartella separata e
-priva di wheel. Il comando standard resta disponibile per rollback
-e confronto con il riferimento Python.
+La distribuzione locale usa la wheel prodotta con
+`--runtime-only --out-dir CARTELLA`. Usare una cartella nuova per ogni
+piattaforma e revisione. Per riprodurre il riferimento e il rollback
+conservare separatamente il checkout o la wheel costruita senza
+`--runtime-only`. Installare le due varianti in ambienti distinti.
 
 La variante parte da un checkout pulito e usa una copia del commit
 per compilare il nativo e i due moduli WebAssembly nello stesso
-albero, con output Cargo privato. Dal pacchetto sperimentale sono
+albero, con output Cargo privato. Dal pacchetto runtime sono
 esclusi `reference_engine.py`, `_reference_geometry.py` e
 `_reference_assembly.py`.
-Gli adattatori host Python rimangono nel pacchetto. La wheel ha
-lo stesso nome e tag della variante standard. Conservare le due
-varianti in cartelle distinte e scegliere per impronta SHA-256.
+Rimangono gli adattatori Python per CLI e MCP, il server locale di Studio,
+gli importatori BCAD e CSV, il catalogo, l’archivio, l’I/O e l’orchestrazione
+del CAD. Restano anche i modelli, la validazione e gli helper condivisi.
+Il solve nativo e quello nel browser usano il core Rust. SolidCraft resta
+una dipendenza esterna. La wheel ha lo stesso nome e tag della variante
+standard. Scegliere per SHA-256 e tenere le varianti separate anche nelle cache.
 
 Il manifesto `bikecraft/_native/runtime_build.json` contiene il
 commit completo, il target, la versione, gli hash dei cinque

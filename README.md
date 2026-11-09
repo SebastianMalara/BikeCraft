@@ -30,7 +30,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 
 Richiede Python 3.11+ e il core Rust compilato; `solidcraft-cli` serve per costruire il CAD. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md). Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
 
-Per Mac Apple Silicon è disponibile la [build locale della wheel con core nativo e moduli browser](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64).
+Per l’installazione locale, usa la wheel runtime con core nativo e WASM per [macOS Apple Silicon](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64) o [Debian ARM64](docs/specs/core-native-adapters.md#wheel-locale-linux-aarch64). Il [riferimento Python](docs/specs/core-native-adapters.md#wheel-runtime-per-la-distribuzione-locale) resta riproducibile dal sorgente della stessa revisione.
 
 ```sh
 python3.12 -m venv .venv
