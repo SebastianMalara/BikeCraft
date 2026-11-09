@@ -4015,7 +4015,7 @@ async function exerciseAppearance(page) {
   assert.deepEqual(reopened.document.appearance,painted.document.appearance);
 }
 
-async function exercisePowerUnit(page) {
+async function exercisePowerUnit(page, layout = 'mobile') {
   await openPanel(page,'panel-cockpit','Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
@@ -4027,14 +4027,33 @@ async function exercisePowerUnit(page) {
   const sequence = await page.evaluate(()=>window.__previewSequence);
   const neutral = await plot.locator('.housing').getAttribute('points');
   assert.equal(await plot.locator('.battery').count(),1);
-  await angle.fill('30');
+  const placement = dialog.locator('#power-unit-placement');
+  const summary = placement.locator('summary');
+  const references = placement.locator('dl');
+  const support = placement.locator('#power-unit-placement-battery');
+  assert.equal(await placement.evaluate(el => el.open),false);
+  await summary.press('Enter');
+  assert.match(await references.innerText(),/Asse pedivelle \(riferimento astratto\)/);
+  assert.match(await support.innerText(),/Obliquo, lato interno.*posizione.*distanza/);
+  await angle.evaluate(el => {
+    el.value = '30';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  assert.equal(await references.isVisible(),false);
+  assert.match(await placement.innerText(),/Risultato precedente/);
+  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
   await solve.press('Enter');
   await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
   assert.notEqual(await plot.locator('.housing').getAttribute('points'),neutral);
   await assertNoHorizontalOverflow(page);
-  await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-power-unit-mobile.png')});
+  if (layout !== 'zoom200') await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-power-unit-${layout}.png`)});
   await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
   const mount = dialog.getByLabel('Supporto batteria');
+  assert.equal(await placement.evaluate(el => el.open),true);
+  await mount.selectOption('downtube_outer');
+  await solve.press('Enter');
+  await support.filter({hasText:'Obliquo, lato esterno'}).waitFor();
+  if (layout !== 'zoom200') await placement.screenshot({path:path.join(artifacts,`bikecraft-ux-power-placement-${layout}.png`)});
   await mount.selectOption('rear_rack');
   await solve.press('Enter');
   await dialog.getByRole('alert').filter({hasText:'Configura un portapacchi'}).waitFor();
@@ -4042,6 +4061,7 @@ async function exercisePowerUnit(page) {
   await mount.selectOption('none');
   await solve.press('Enter');
   await plot.locator('.battery').waitFor({state:'detached'});
+  await support.filter({hasText:'Senza batteria'}).waitFor();
   await dialog.getByText('Carica parametri e punti di attacco',{exact:true}).press('Enter');
   const config = {kind:'gearbox',battery_mount:'none',source:'Dima di prova',mount_pairs:[
     {unit_mm:[20,0,0],frame_mm:[20,0,0]}, {unit_mm:[-20,0,0],frame_mm:[-20,0,0]},
@@ -4051,6 +4071,7 @@ async function exercisePowerUnit(page) {
   });
   await dialog.getByText('Punti dichiarati entro la tolleranza impostata.',{exact:true}).waitFor();
   assert.equal(await dialog.getByLabel('Tipo di gruppo').inputValue(),'gearbox');
+  assert.match(await dialog.locator('#power-unit-source').innerText(),/Fonte dichiarata Dima di prova/);
   await dialog.getByText('Scostamenti dei punti',{exact:true}).press('Enter');
   assert.equal(await dialog.locator('#power-unit-mounts dd').count(),2);
   const [file] = await Promise.all([page.waitForEvent('download'),
@@ -4123,6 +4144,8 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.equal(await save.isDisabled(),true);
   await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
   await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  await dialog.locator('#power-unit-placement > summary').press('Enter');
+  await dialog.locator('#power-unit-placement-battery').filter({hasText:'Piano del portapacchi (riferimento d’assieme)'}).waitFor();
   const before = await saveStudy();
   assert.equal('battery_preset' in before,false);
   await dialog.getByText('Preset batteria',{exact:true}).press('Space');
@@ -11255,6 +11278,7 @@ async function exerciseRearWheelGap(page) {
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
+    : process.argv.includes('--power-placement-zoom') ? exercisePowerUnit
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
     : process.argv.includes('--bakfiets-zoom') ? exerciseBakfiets

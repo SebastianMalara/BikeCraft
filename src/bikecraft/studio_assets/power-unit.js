@@ -98,12 +98,18 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   let portable = false;
   let configuration, batteryPreset, housingPreset;
   let stale = true;
+  let placementAvailable = false;
 
   function sync() {
     entry.disabled = !ready;
     get("calculate").disabled = !ready || pending;
     get("export").disabled = !configuration || pending || stale;
     get("study-save").disabled = get("export").disabled;
+    const placementStale = stale || projectAtOpen !== currentDocument();
+    get("placement-content").hidden = placementStale || !placementAvailable;
+    bindMessage(get("placement-state"), placementStale ? "special.stale"
+      : placementAvailable ? "" : "power.placement.unavailable");
+
     presetSelect.disabled = pending || !presets.size;
     housingSelect.disabled = pending || !housingChoices.size;
     get("housing-preset-apply").disabled = !configuration || stale || pending || !housingChoices.has(housingSelect.value);
@@ -119,6 +125,16 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     bindMessage(get("mounting"), "special.power." + result.mounting.status);
     bindMessage(get("source"), result.configuration.source ? "special.power.source" : "special.power.generic", () => ({source:result.configuration.source}));
     bindMessage(get("offset"), "special.numberMm", () => ({value:number(result.output_to_rear_center_distance_mm, 2)}));
+    const links = result.frame_connectivity?.links ?? [];
+    placementAvailable = links.some(link => link.basis === "crank_referenced_pose");
+    const battery = links.find(link => link.member === "battery" && link.basis === "nominal_surface_offset");
+    bindMessage(get("placement-battery"), battery ? "power.placement.surface" : "power.none", battery ? () => ({
+      support: text(battery.host === "rear_rack" ? "power.placement.rack"
+        : battery.member_face === "positive_local_z" ? "power.outer" : "power.inner"),
+      station: number(battery.station_pct, 2),
+      gap: number(battery.gap_mm, 2),
+    }) : undefined);
+
     const mounts = get("mounts");
     mounts.replaceChildren();
     get("mount-details").hidden = !result.mounting.pairs.length;

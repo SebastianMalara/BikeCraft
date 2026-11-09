@@ -95,6 +95,16 @@ dell'assieme e il CAD di questo studio genera soltanto il telaio e gli
 inviluppi del gruppo e della batteria. Le coppie `mount_pairs` restano
 confronti di coordinate prive di un corpo ospite dichiarato.
 
+In Studio, apri **Riferimenti di posa nominale** nel risultato per leggere
+l’asse pedivelle astratto e il riferimento della batteria, se presente, con
+posizione lungo il supporto e distanza dalla superficie. Il portapacchi è
+indicato come riferimento dell’assieme. La fonte dichiarata o il carattere
+generico dello studio restano visibili nel rapporto. Durante le modifiche
+il riepilogo conserva il focus e mostra l’avviso di risultato precedente
+fino al ricalcolo. Verificati tastiera, recupero, salvataggio e riapertura
+su desktop, a 390 px e in reflow a 720 px. Focus e ricalcolo verificati
+anche a zoom reale Chrome 200%. Screen reader non provato.
+
 P84 resta parziale. Restano interfacce di prodotto con staffe e forature, corpi reali o integrati nell’obliquo, verifiche di montaggio e confronto diretto con Pro. [Gearbox in BikeCAD](https://www.bikecad.ca/pinion) · [Motore e batteria in BikeCAD](https://www.bikecad.ca/shimano_steps) · [Motore integrato in BikeCAD](https://www.bikecad.ca/vinka)
 
 ### Involucro riutilizzabile
