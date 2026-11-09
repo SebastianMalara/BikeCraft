@@ -612,3 +612,10 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 #share-archive-source { overflow-wrap: anywhere; }
 
 #archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
+.quick-drive { padding:12px 14px; border-top:1px solid var(--line); }
+.quick-drive h2 { margin:0 0 .5rem; font-size:1rem; }
+.quick-drive-slider { display:grid; grid-template-columns:minmax(5rem,auto) minmax(0,1fr) auto; align-items:center; gap:.65rem; }
+.quick-drive-slider input { width:100%; min-width:0; }
+.quick-drive p { margin:.4rem 0; }
+.quick-drive details { margin:.5rem 0; }
+.quick-drive select { max-width:100%; }

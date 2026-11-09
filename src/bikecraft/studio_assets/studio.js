@@ -1,4 +1,5 @@
 import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
+import {bindQuickDrivetrain} from "./quick-drivetrain.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -705,6 +706,10 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
+const quickDrivetrain = bindQuickDrivetrain({
+  commit: (changes, success, failure) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}, success, failure),
+  advanced: () => { openInspector("panel-drivetrain"); if (documentState.drivetrain) selectDrivetrain("crankset", true); $("#drivetrain-panel").focus(); },
+});
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
 const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
@@ -3132,6 +3137,7 @@ function syncControls() {
   $("#seating-fit-restore").disabled = !ready || !documentState.seating;
   seatingPositionMode.disabled = !ready || !documentState.seating || Boolean(documentState.seating.independent_fit_datum);
   attachDrivetrain.disabled = !ready;
+  quickDrivetrain.setReady(ready);
   brakes.setReady(ready);
   accessories.setReady(ready);
   bossAccess.setReady(ready);
@@ -3529,6 +3535,7 @@ function render(result, resetInputs) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
+  quickDrivetrain.render(documentState);
   syncPlanChainline(result.drivetrain?.metrics, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
