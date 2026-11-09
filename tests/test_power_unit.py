@@ -16,6 +16,8 @@ from bikecraft.solidcraft import build_power_unit, decode_result
 
 ROOT = Path(__file__).resolve().parents[1]
 ROAD = ROOT / 'tests/fixtures/core_contract/v1/road.json'
+PARAMETERS = ROOT / 'examples/power-unit-study.json'
+PORTABLE = ROOT / 'examples/power-unit-study-document.json'
 DOCUMENT = json.loads(ROAD.read_text())
 
 
@@ -83,13 +85,58 @@ async def test_power_unit_cli_and_mcp(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_named_power_unit_fixture_replays_in_cli_and_mcp():
+    fixture = json.loads(PORTABLE.read_text())
+    env = {**os.environ,'PYTHONPATH':str(ROOT/'src')}
+
+    def cli(*arguments):
+        return json.loads(subprocess.check_output(
+            [sys.executable,'-m','bikecraft.cli',*map(str,arguments)], env=env, text=True))
+
+    assert cli('power-unit-document-create',ROAD,'--configuration',PARAMETERS) == fixture
+    assert cli('power-unit-document-load',PORTABLE) == fixture
+    solved = cli('power-unit-document-solve',PORTABLE)
+    assert solved['crank_axis'] == {'origin_mm':[0,0,0], 'axis':[0,1,0]}
+    assert solved['output_mm'] == [-38,-52,8]
+    assert solved['mounting']['status'] == 'aligned'
+    assert len(solved['mounting']['pairs']) == 2
+    assert all(pair['radial_offset_mm'] == pair['axial_offset_mm'] == 0
+               for pair in solved['mounting']['pairs'])
+    assert {item['id'] for item in solved['primitives']} == {'housing','battery'}
+
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            for tool, expected in [('power_unit_document_load',fixture), ('power_unit_document_solve',solved)]:
+                result = await session.call_tool(tool,{'study':fixture})
+                assert not result.isError
+                assert decode_result(result) == expected
+
+
+@pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
 async def test_power_unit_native_and_step_roundtrip(tmp_path):
-    result = await build_power_unit(DOCUMENT, {'rotation_deg':30}, root=tmp_path)
+    from bikecraft.power_unit_document import load_power_unit_document
+
+    fixture = json.loads(PORTABLE.read_text())
+    portable, solved = load_power_unit_document(fixture)
+    result = await build_power_unit(portable.document.model_dump(mode='json'), portable.configuration, root=tmp_path)
     folder = Path(result['directory'])
     checks = json.loads((folder/'validation.json').read_text())
     assert {row['body'] for row in checks['power_unit_checks']} == {'power_unit_housing','power_unit_battery'}
     assert all(row['passed'] for row in checks['power_unit_checks'])
+    for section in ('native_roundtrip','step_roundtrip'):
+        assert checks[section]['body_checks']
+        assert all(body['closed'] and body['passed'] for body in checks[section]['body_checks'])
+    primitives = {primitive['id']:primitive for primitive in solved['primitives']}
+    for artifact in ('native', 'step'):
+        report = json.loads((folder/f'{artifact}-measurements.json').read_text())
+        bodies = {body['name']:body for body in report['bodies']}
+        for part, dimensions in [('housing',(225,118,136)), ('battery',(310,72,78))]:
+            body = bodies[f'power_unit_{part}']
+            assert body['volume_mm3'] == pytest.approx(math.prod(dimensions), rel=1e-6)
+            assert body['center_of_mass'] == pytest.approx(primitives[part]['center_mm'], abs=1e-6)
     mapping = json.loads((folder/'semantic-map.json').read_text())
     assert 'BB_shell_PROXY' not in mapping['bodies']
     assert Path(result['step']).is_file() and Path(result['native']).is_file()

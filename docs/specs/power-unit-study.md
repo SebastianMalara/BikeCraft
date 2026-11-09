@@ -30,6 +30,25 @@ MCP espone gli equivalenti `power_unit_document_create`,
 studio si usano il documento incorporato e la configurazione con
 `power-unit --build` o `power_unit_build`.
 
+### Fixture portatile con motore e batteria
+
+La [fixture portatile](../../examples/power-unit-study-document.json) è
+generata dal [telaio road](../../tests/fixtures/core_contract/v1/road.json)
+e dalla [configurazione pubblicata](../../examples/power-unit-study.json).
+Si apre direttamente nel dialogo Studio oppure via CLI e MCP. Il provino
+dichiara un ingombro motore/gearbox, due coppie di punti di attacco
+nominalmente allineate e un ingombro batteria all’interno dell’obliquo.
+L’asse pedivelle passa per l’origine. L’uscita è a
+`[-38, -52, 8]` mm nel riferimento del telaio.
+
+Le prove rigenerano la fixture via CLI e confrontano la risoluzione in
+CLI e MCP. La prova CAD estrae il telaio e la configurazione dal documento validato e riapre
+nativo e STEP, controllando i due ingombri, i loro volumi e il
+posizionamento. Punti di attacco e uscita rimangono riferimenti nominali.
+La fixture rappresenta uno studio di ingombri e lascia fuori componenti
+commerciali, staffe, fori e cinematica della trasmissione.
+[Prova](../../tests/test_power_unit.py)
+
 ### Preset batteria della libreria
 
 Apri **Posizione e ingombro della batteria → Preset batteria** e applica
