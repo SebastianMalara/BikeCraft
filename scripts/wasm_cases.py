@@ -1228,6 +1228,13 @@ def main():
     if not legacy_cases['legacy-road-miter-pdf']['result']['template_export']['content_base64']:
         raise RuntimeError('The legacy miter PDF is empty')
     by_label = {case['label']:case['native'] for case in requests}
+    if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
+            or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
+        raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')
+    if any(row['id'] == 'down_tube' for row in by_label['no-down-workshop']['result']['cutlist']['members']):
+        raise RuntimeError('No-downtube workshop contains removed material')
+    if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:
+        raise RuntimeError('Removing the down tube accepted an automatic frame bag')
     for label in ('library-suspension-preserve', 'library-suspension-extract', 'library-suspension-replace-binding'):
         if not by_label[label]['ok']:
             raise RuntimeError('Suspension preset witness failed: ' + label)
@@ -1406,11 +1413,6 @@ def main():
     cleared = by_label['tubing-clear-last']
     if not cleared['ok'] or 'tube_overrides' in cleared['result']['document']['geometry']:
         raise RuntimeError('Clearing the last override must restore the legacy document representation')
-    if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
-            or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
-        raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')
-    if any(row['id'] == 'down_tube' for row in by_label['no-down-workshop']['result']['cutlist']['members']):
-        raise RuntimeError('No-downtube workshop contains removed material')
     radius = by_label['tubing-exact-rounded-radius']
     if radius['ok'] or 'radius' not in radius['errors'][0]['message'].lower():
         raise RuntimeError('A rounded section must reject a bend radius below its exact radial maximum')
